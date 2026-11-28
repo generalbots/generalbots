@@ -337,12 +337,16 @@
     var payload = {
       account_id: accountId,
       to: (document.getElementById("compose-to") || {}).value || "",
-      cc: (form.querySelector('input[name="cc"]') || {}).value || "",
-      bcc: (form.querySelector('input[name="bcc"]') || {}).value || "",
       subject: (document.getElementById("compose-subject") || {}).value || "",
       body: hiddenBody ? hiddenBody.value || "" : "",
       is_html: true,
     };
+    // The API parses cc/bcc as mail addresses; an empty string is not an
+    // address and makes /api/email/send answer 500. Send them only if present.
+    var cc = (form.querySelector('input[name="cc"]') || {}).value || "";
+    var bcc = (form.querySelector('input[name="bcc"]') || {}).value || "";
+    if (cc.trim()) payload.cc = cc.trim();
+    if (bcc.trim()) payload.bcc = bcc.trim();
     if (scheduled && scheduled.value) payload.scheduled_at = scheduled.value;
     // The JWT is reserved for the same-origin OAuth exchange; the opaque suite
     // token authenticates the account list and send calls.

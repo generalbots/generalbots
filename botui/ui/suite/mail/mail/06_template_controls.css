@@ -1,0 +1,333 @@
+/* Template-slot controls (mail-templates.js) are real <button>/<input>
+   elements. The shared rules in 01_mail_layout.css colour them but leave the
+   UA border/background intact, so the folder rail renders as a stack of
+   native buttons. Reset the UA chrome here and lay the rail out with the
+   identity tokens from DESIGN-SYSTEM.md — no app-specific colours. */
+
+.mail-sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3);
+    border-bottom: 1px solid var(--id-border);
+    flex-wrap: wrap;
+}
+
+.mail-sidebar-header button {
+    appearance: none;
+    font: inherit;
+    font-size: var(--id-text-sm);
+    white-space: nowrap;
+}
+
+.mail-folders,
+.mail-sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--id-space-2);
+}
+
+.mail-sidebar-footer {
+    margin-top: auto;
+    border-top: 1px solid var(--id-border);
+}
+
+.mail-folders .nav-item,
+.mail-sidebar-footer .nav-item {
+    appearance: none;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: var(--id-text-sm);
+    text-align: left;
+    border-radius: var(--id-radius-control);
+    min-height: 32px;
+}
+
+.mail-folders .nav-item:hover,
+.mail-sidebar-footer .nav-item:hover {
+    background: var(--id-surface-hover);
+}
+
+.mail-folders .nav-item.active {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-weight: 600;
+}
+
+.mail-folders .nav-item:focus-visible,
+.mail-sidebar-footer .nav-item:focus-visible,
+.mail-sidebar-header button:focus-visible,
+.mail-toolbar button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.mail-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.mail-toolbar {
+    padding: var(--id-space-3);
+    border-bottom: 1px solid var(--id-border);
+}
+
+.mail-toolbar .search-box {
+    position: relative;
+    width: 100%;
+    max-width: none;
+}
+
+.mail-toolbar .mail-search {
+    flex: 1;
+    min-width: 0;
+}
+
+.btn-icon {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--id-text-secondary);
+    border-radius: var(--id-radius-control);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    padding: var(--id-space-1);
+    font: inherit;
+}
+
+.btn-icon:hover {
+    background: var(--id-surface-hover);
+    color: var(--id-text);
+}
+
+.search-filters {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: var(--z-dropdown, 20);
+    min-width: 240px;
+    padding: var(--id-space-3);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-float);
+}
+
+.filter-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-1) 0;
+    font-size: var(--id-text-sm);
+    color: var(--id-text-secondary);
+}
+
+.filter-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    background: var(--id-paper);
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-1) var(--id-space-2);
+    color: var(--id-text);
+    font: inherit;
+    font-size: var(--id-text-sm);
+}
+
+.bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
+    background: var(--id-accent-soft);
+    border-bottom: 1px solid var(--id-border);
+}
+
+.bulk-actions .selected-count {
+    margin-right: auto;
+    color: var(--id-accent-text);
+    font-size: var(--id-text-sm);
+}
+
+.btn-danger {
+    appearance: none;
+    font: inherit;
+    font-size: var(--id-text-sm);
+    padding: var(--id-space-1) var(--id-space-3);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-control);
+    cursor: pointer;
+}
+
+.btn-danger:hover {
+    background: var(--id-danger);
+    color: var(--id-on-accent);
+}
+
+/* Compose template fields — the modal shell is styled in 02_modal.css. */
+.compose-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3) var(--id-space-4);
+}
+
+.compose-input {
+    width: 100%;
+    min-width: 0;
+    background: var(--id-paper);
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-2) var(--id-space-3);
+    color: var(--id-text);
+    font: inherit;
+    font-size: var(--id-text-sm);
+}
+
+.compose-input::placeholder {
+    color: var(--id-text-secondary);
+}
+
+.compose-input:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.compose-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+}
+
+.compose-row .compose-input {
+    flex: 1;
+}
+
+.btn-link {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--id-accent-text);
+    font: inherit;
+    font-size: var(--id-text-sm);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-link:hover {
+    text-decoration: underline;
+}
+
+.cc-bcc {
+    display: flex;
+    gap: var(--id-space-2);
+}
+
+.compose-form .compose-toolbar {
+    padding: var(--id-space-1) 0;
+    gap: var(--id-space-1);
+}
+
+.compose-form .compose-body {
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-control);
+    background: var(--id-paper);
+    min-height: 180px;
+}
+
+.compose-form .compose-body::before {
+    color: var(--id-text-secondary);
+}
+
+.compose-form .compose-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    padding-top: var(--id-space-2);
+    border-top: 1px solid var(--id-border);
+}
+
+.schedule-wrap {
+    position: relative;
+    margin-left: auto;
+}
+
+.schedule-menu {
+    position: absolute;
+    bottom: 100%;
+    right: 0;
+    min-width: 200px;
+    display: none;
+    padding: var(--id-space-1);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-float);
+    z-index: var(--z-dropdown, 20);
+}
+
+.schedule-menu.show {
+    display: block;
+}
+
+.schedule-menu button {
+    appearance: none;
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    color: var(--id-text);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-2) var(--id-space-3);
+    font: inherit;
+    font-size: var(--id-text-sm);
+    cursor: pointer;
+}
+
+.schedule-menu button:hover {
+    background: var(--id-surface-hover);
+}
+
+/* Add-account dialog extras not covered by 02_modal.css. */
+.form-row {
+    display: flex;
+    gap: var(--id-space-3);
+    padding: 0 var(--id-space-4);
+}
+
+.form-row .form-group {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+}
+
+.oauth-connect {
+    padding: var(--id-space-3) var(--id-space-4);
+    border-top: 1px solid var(--id-border);
+}
+
+.oauth-hint {
+    margin: 0 0 var(--id-space-2);
+    color: var(--id-text-secondary);
+    font-size: var(--id-text-sm);
+}
+
+.oauth-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}

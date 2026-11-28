@@ -218,8 +218,18 @@ pub async fn send_email(
 
     let email = email_builder.body(final_body).map_err(|e| EmailError(format!("Failed to build email: {e}")))?;
 
-    let mut transport = SmtpTransport::relay(&smtp_server)
-        .map_err(|e| EmailError(format!("Failed to create SMTP transport: {e}")))?
+    // SmtpTransport::relay is implicit TLS (SMTPS/465). Using it for a
+    // submission port (587) makes rustls speak TLS to a plaintext socket and
+    // fails with "corrupt message of type InvalidContentType". Select the
+    // STARTTLS builder for submission ports, keeping implicit TLS on 465.
+    let transport_builder = if smtp_port == 465 {
+        SmtpTransport::relay(&smtp_server)
+    } else {
+        SmtpTransport::starttls_relay(&smtp_server)
+    }
+    .map_err(|e| EmailError(format!("Failed to create SMTP transport: {e}")))?;
+
+    let mut transport = transport_builder
         .port(u16::try_from(smtp_port).unwrap_or(587))
         .credentials(credentials);
     if let Some(mechanism) = oauth_mechanism {
