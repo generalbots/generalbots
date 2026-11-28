@@ -1,222 +1,42 @@
 # CRM 🟡 PREVIEW - Customer Relationship Management
 
-> **Manage your sales pipeline from lead to close**
+## What it is
 
+CRM is the sales workspace: a pipeline of deals plus leads, opportunities, accounts, contacts and quotes.
 
-<img src="../../assets/suite/crm-screen.svg" alt="Crm Interface Screen" style="max-width: 100%; height: auto;">
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
----
+<img src="../../assets/suite/crm-screen.svg" alt="CRM pipeline screen">
 
-## Overview
+## Open it
 
-CRM is your complete sales management solution following Microsoft Dynamics nomenclature. Track leads through qualification, manage opportunities in a visual pipeline, and convert them to accounts and contacts when deals close.
+| Task | Where | Label you will see |
+|---|---|---|
+| Open the app | Desktop launcher | **CRM** |
+| Switch areas | Tab strip | **Pipeline**, **Deals**, **Opportunities**, **Accounts**, **Contacts**, **Campaigns**, **Quotes & Orders**, **History** |
 
----
+1. Click **Start**, then **CRM**.
+2. Choose the area you need from the tab strip.
 
-## Key Concepts (Dynamics Nomenclature)
+## Do this
 
-| Entity | Description |
-|--------|-------------|
-| **Lead** | Unqualified prospect - someone who might become a customer |
-| **Opportunity** | Qualified lead in the active sales process |
-| **Account** | Company/organization (converted customer) |
-| **Contact** | Person at an Account |
-| **Activity** | Tasks, calls, emails linked to any entity |
+| Task | Control | Label you will see |
+|---|---|---|
+| Move through the pipeline | Stage columns | **Lead**, **Qualified**, **Proposal**, **Negotiation**, **Won**, **Lost** |
+| Read pipeline totals | Summary cards | **Total Pipeline Value**, **Conversion Rate**, **Avg Deal Size**, **Won This Month** |
+| Add a deal | Deals tab | **New Deal**, **Title**, **Contact**, **Account**, **Value**, **Stage**, **Probability**, **Expected Close** |
+| Add a lead or opportunity | Pipeline / Opportunities | **Add Lead**, **New Opportunity** |
+| Add an account or contact | Accounts / Contacts | **New Account**, **New Contact**, **Industry**, **Phone**, **City**, **Annual Revenue** |
+| Filter deals | Status filter | **All**, **New**, **Qualified**, **Proposal**, **Negotiation**, **Won**, **Lost** |
 
-### Entity Flow
+## Limits
 
-```
-Lead ──(qualify)──► Opportunity ──(convert)──► Account + Contact
-```
+- The stage list above is the one shipped in the pipeline; it is not a customisable sales process on this surface.
+- The summary cards are computed from the records in the workspace; the page documents no forecast model.
 
----
+## Related
 
-## Features
-
-### Pipeline View (Kanban)
-
-The default view shows your sales pipeline as a Kanban board with drag-and-drop functionality:
-
-| Stage | Description |
-|-------|-------------|
-| **Lead** | New unqualified prospects |
-| **Qualified** | Leads that meet your criteria |
-| **Proposal** | Opportunities with sent proposals |
-| **Negotiation** | Active deal discussions |
-| **Won** | Successfully closed deals |
-| **Lost** | Deals that didn't close |
-
-**Drag cards between columns** to update opportunity stages instantly.
-
-### Leads Management
-
-Track and qualify incoming prospects:
-
-- **Name** - Contact name
-- **Company** - Organization name
-- **Email** - Primary contact email
-- **Phone** - Contact phone number
-- **Source** - Where the lead came from (web, referral, event, etc.)
-- **Status** - New, Contacted, Qualified
-
-### Opportunities
-
-Manage active sales deals:
-
-- **Opportunity Name** - Deal identifier
-- **Account** - Associated company
-- **Value** - Expected deal amount
-- **Stage** - Current pipeline position
-- **Probability** - Win likelihood percentage
-- **Expected Close** - Target close date
-- **Owner** - Sales representative
-
-### Accounts
-
-Company records for your customers:
-
-- **Account Name** - Company name
-- **Industry** - Business sector
-- **Phone** - Main phone number
-- **City** - Location
-- **Annual Revenue** - Company size indicator
-- **Contacts** - Number of associated contacts
-
-### Contacts
-
-People at your customer accounts:
-
-- **Name** - Full name
-- **Account** - Associated company
-- **Title** - Job title/role
-- **Email** - Contact email
-- **Phone** - Direct phone
-
----
-
-## Pipeline Summary Metrics
-
-Real-time dashboard showing:
-
-| Metric | Description |
-|--------|-------------|
-| **Total Pipeline Value** | Sum of all active opportunity values |
-| **Conversion Rate** | Percentage of leads that convert to wins |
-| **Avg Deal Size** | Average value of won opportunities |
-| **Won This Month** | Total value closed this month |
-
----
-
-## Navigation Tabs
-
-| Tab | View |
-|-----|------|
-| **Pipeline** | Kanban board of opportunities |
-| **Leads** | Table of all leads |
-| **Opportunities** | Table of all opportunities |
-| **Accounts** | Table of all accounts |
-| **Contacts** | Table of all contacts |
-
----
-
-## Email Tab
-
-The **Email** tab in CRM shows all emails linked to the selected contact. Click any contact row to load their emails via `GET /api/ui/email/list?contact_email=`.
-
-Click **Compose Email** to open the email modal which posts to `POST /api/crm/email/send`. The email is automatically linked to the contact via `email_crm_links`.
-
-## Enabling CRM
-
-Add `crm` to `apps=` in `botserver/.product`:
-
-```
-apps=...,crm
-```
-
-## API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/crm/leads` | GET | List leads with filters |
-| `/api/crm/leads` | POST | Create new lead |
-| `/api/crm/leads/:id` | GET | Get lead details |
-| `/api/crm/leads/:id` | PUT | Update lead |
-| `/api/crm/leads/:id/qualify` | POST | Qualify lead to opportunity |
-| `/api/crm/opportunities` | GET | List opportunities |
-| `/api/crm/opportunities` | POST | Create opportunity |
-| `/api/crm/opportunity/:id/stage` | POST | Update opportunity stage |
-| `/api/crm/accounts` | GET | List accounts |
-| `/api/crm/accounts` | POST | Create account |
-| `/api/crm/contacts` | GET | List contacts |
-| `/api/crm/contacts` | POST | Create contact |
-| `/api/crm/pipeline` | GET | Get pipeline data by stage |
-| `/api/crm/count` | GET | Get counts by stage |
-| `/api/crm/stats/*` | GET | Get various statistics |
-| `/api/crm/search` | GET | Search across all CRM entities |
-
----
-
-## @ Mentions in Chat
-
-Reference CRM entities directly in chat conversations:
-
-| Mention | Example |
-|---------|---------|
-| `@lead:` | @lead:John Smith |
-| `@opportunity:` | @opportunity:Enterprise Deal |
-| `@account:` | @account:Acme Corp |
-| `@contact:` | @contact:Jane Doe |
-
-Hover over a mention to see entity details. Click to navigate to the record.
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `N` | New lead (when in CRM) |
-| `Escape` | Close modal |
-| `/` | Focus search |
-
----
-
-## Filtering Options
-
-### Leads Filter
-
-- All Leads
-- New
-- Contacted
-- Qualified
-
----
-
-## Best Practices
-
-### Lead Management
-
-1. **Respond quickly** - Follow up on new leads within 24 hours
-2. **Qualify early** - Move quality leads to Opportunities promptly
-3. **Track source** - Know where your best leads come from
-
-### Pipeline Health
-
-1. **Update stages daily** - Keep pipeline accurate
-2. **Set realistic close dates** - Update Expected Close as needed
-3. **Review weekly** - Identify stuck opportunities
-
-### Data Quality
-
-1. **Complete profiles** - Fill in all available information
-2. **Link contacts to accounts** - Maintain relationships
-3. **Log activities** - Track all customer interactions
-
----
-
-## See Also
-
-- [Billing](./billing.md) — Create invoices from won opportunities
-- [Products](./products.md) — Add products to quotes and invoices
-- [Analytics](./analytics.md) — CRM reports and dashboards
-- [Tasks](./tasks.md) — Create follow-up tasks from CRM
+- [Billing](./billing.md)
+- [Products](./products.md)
+- [Analytics](./analytics.md)
+- [Tasks](./tasks.md)

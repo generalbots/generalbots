@@ -1,39 +1,40 @@
 # Retail 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/retail-screen.svg" alt="Retail Management screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Retail appears in the General Bots desktop">
 
-<img src="../../assets/suite/retail-screen.svg" alt="Retail Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Retail is the operations view for shops that hold stock in more than one place: branch performance, promotions, suppliers and stock alerts in one screen.
+Retail covers retail operations and inventory (registry description for `retail`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `retail` as preview-only. Turn on **Preview mode**, click **Start**, type **Retail** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Branches** | Store branches with their own identifiers (for example `BR-01`) and performance figures |
-| **Stock alerts** | Items that need attention, surfaced rather than searched for |
-| **Top products** | Best-performing items by branch |
-| **Promotions** | Active promotions and the pricing rules behind them |
-| **Suppliers** | Supplier records associated with the branch |
-| **Product search** | Find an item by SKU or product name |
+| Overview | **Dashboard**, **Today's Revenue**, **Orders**, **Low Stock SKUs**, **Active Promotions** |
+| Manage sites | **Branches**, **All Branches**, **+ New Branch** |
+| Check inventory | **Stock**, **Stock Alerts**, **Search SKU or product...** |
+| Adjust prices | **Pricing** |
+| Run a campaign | **Promotions**, **+ New Promotion** |
+| Manage vendors | **Suppliers**, **+ New Supplier** |
 
-## Where the data comes from
-
-Retail reads the catalog and pricing configured in [Products](./products.md) and the sales recorded through [POS](./pos.md). It is a reporting and operations layer over those, not a separate inventory system — which means discrepancies here usually originate upstream.
-
-## Opening it
-
-Retail is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Retail** from the app menu.
+1. Open **Retail Management** and read the **Dashboard** counters.
+2. Use **Branches** to select a site or add one with **+ New Branch**.
+3. Check **Stock** with **Search SKU or product...**, then adjust **Pricing** or add a **Promotion**.
 
 ## Limits
 
-- Pricing rules are loaded from the backend; until they arrive the pricing view stays empty.
-- Branch-level reporting assumes products are associated with branches in the catalog.
+- Preview-only: the registry assigns `retail` to `LauncherVisibility::Preview`.
+- The creation forms present in the markup are **Branch**, **Promotion** and **Supplier**; no other creation form is declared.
 
-## See Also
+## Related
 
-- [POS](./pos.md) - Point of sale
-- [Products](./products.md) - Catalog, services and price lists
-- [Sales](./sales.md) - Pipeline and forecasting
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Products](./products.md) — catalog, services and price lists
+- [POS](./pos.md) — point of sale
+- [Sales](./sales.md) — CRM pipeline vocabulary
+- [Suite apps](./README.md)

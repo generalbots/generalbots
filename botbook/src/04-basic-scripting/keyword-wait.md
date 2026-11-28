@@ -1,9 +1,8 @@
 # WAIT Keyword 🟡 BETA
 
-The **WAIT** keyword pauses script execution for a specified duration.  
-It is used to introduce delays between actions, synchronize processes, or control timing in automation flows.
+`WAIT` pauses a script for a number of seconds.
 
----
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
 ## Syntax
 
@@ -11,57 +10,27 @@ It is used to introduce delays between actions, synchronize processes, or contro
 WAIT seconds
 ```
 
----
-
-## Parameters
-
-- `seconds` — The number of seconds to pause execution.  
-  Can be an integer or floating-point value.  
-  The maximum allowed duration is 300 seconds (5 minutes).
-
----
-
-## Description
-
-`WAIT` suspends the script for the specified duration.  
-During this time, the bot does not process other commands or messages.  
-This keyword is useful for pacing interactions, waiting for external events, or throttling API calls.
-
-If the provided value is invalid (negative or non-numeric), the command raises a runtime error.  
-The system automatically caps the wait time to prevent excessively long pauses.
-
----
-
 ## Example
 
 ```basic
-' Wait for 2 seconds before continuing
-TALK "Processing your request..."
-WAIT 2
-TALK "Done!"
+WAIT 5
 ```
 
----
+## What it does
 
-## Implementation Notes
+`WAIT` suspends execution for the given interval before the next statement runs.
 
-- Implemented in Rust under `src/basic/mod.rs` and `src/shared/utils.rs`.  
-- Uses `std::thread::sleep` with a `Duration` derived from the provided seconds.  
-- The engine ensures that the wait does not exceed the configured timeout limit.  
-- During the wait, no other BASIC commands are executed.
+## Limits
 
----
+- Registered with positional arguments only — the signature shown is the exact form; named arguments are not part of the keyword.
+- In RUNTIME mode a wait holds the script thread; see [Execution Modes](./execution-modes.md).
 
-## Related Keywords
+## Related
 
-- [`SET SCHEDULE`](keyword-set-schedule.md) — Defines scheduled tasks for automation.  
-- [`PRINT`](keyword-print.md) — Outputs messages or debugging information.  
-- [`TALK`](keyword-talk.md) — Sends messages to the user.  
-- [`HEAR`](keyword-hear.md) — Receives user input after a delay.
-
----
-
-## Summary
-
-`WAIT` is a simple but essential keyword for controlling timing in BASIC scripts.  
-It allows developers to create natural pauses, synchronize workflows, and manage execution pacing effectively.
+- [Execution Modes](./execution-modes.md)
+- [`SET SCHEDULE`](keyword-set-schedule.md)
+- [`PRINT`](keyword-print.md)
+- [`TALK`](keyword-talk.md)
+- [`HEAR`](keyword-hear.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

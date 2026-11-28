@@ -1,77 +1,72 @@
 # Chapter 11: Hardware & Scaling 🟡 BETA
 
-This chapter covers hardware requirements and horizontal scaling strategies for General Bots.
+Choose hardware from the pinned components, measure capacity against the recorded SLOs, and scale only when a measurement justifies it.
+
+![The admin operating loop](../assets/guides/admin-map.svg)
 
 ## Overview
 
-General Bots is designed from the ground up to scale horizontally. The architecture supports:
-
-- **Multi-tenancy**: Complete isolation between organizations
-- **Regional sharding**: Data locality for compliance and performance
-- **Database partitioning**: Efficient handling of high-volume tables
-- **Stateless services**: Easy horizontal pod autoscaling
+This chapter covers the machines that run General Bots and the limits that tell you when to add capacity. Component versions and checksums come from `botserver/3rdparty.toml`; the product version comes from the root `Cargo.toml`; performance budgets come from `ops/slo.yaml`.
 
 ## Chapter Contents
 
-- [Sharding Architecture](./sharding.md) - How data is distributed across shards
-- [Database Optimization](./database-optimization.md) - Schema design for billion-scale
+| Runbook | Use when |
+|---|---|
+| [Supported platforms](./hardware.md) | Choosing a host or checking the installer's requirements |
+| [Buying guide](./buying-guide.md) | Selecting a small board for an edge deployment |
+| [Desktop hardware](./desktop-hardware.md) | Sizing a desktop for a local model |
+| [Local LLM](./local-llm.md) | Verifying the pinned llama.cpp release and model |
+| [Mobile](./mobile.md) | Installing BotDevice on Android or HarmonyOS |
+| [Database optimization](./database-optimization.md) | Investigating a slow query or a growing table |
+| [Sharding](./sharding.md) | Splitting tenants across databases |
+| [SLOs](./slo.md) | Deciding whether a regression is a breach |
 
 ## Key Concepts
 
 ### Tenant Isolation
 
-Every piece of data in General Bots is associated with a `tenant_id`. This enables:
-
-1. Complete data isolation between organizations
-2. Per-tenant resource limits and quotas
-3. Tenant-specific configurations
-4. Easy data export/deletion for compliance
+Capacity changes must not weaken tenant scoping. A shared database still scopes every query by the verified owner.
 
 ### Shard Architecture
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      Load Balancer                          │
-└─────────────────────────┬───────────────────────────────────┘
-                          │
-        ┌─────────────────┼─────────────────┐
-        │                 │                 │
-        ▼                 ▼                 ▼
-   ┌─────────┐       ┌─────────┐       ┌─────────┐
-   │ Region  │       │ Region  │       │ Region  │
-   │   USA   │       │   EUR   │       │   APAC  │
-   └────┬────┘       └────┬────┘       └────┬────┘
-        │                 │                 │
-   ┌────┴────┐       ┌────┴────┐       ┌────┴────┐
-   │ Shard 1 │       │ Shard 2 │       │ Shard 3 │
-   │ Shard 4 │       │ Shard 5 │       │ Shard 6 │
-   └─────────┘       └─────────┘       └─────────┘
-```
+A shard is a database with an explicit tenant-to-shard mapping. Read the mapping from its table, never from a client value.
 
 ### Database Design Principles
 
-1. **SMALLINT enums** instead of VARCHAR for domain values (2 bytes vs 20+ bytes)
-2. **Partitioned tables** for high-volume data (messages, sessions, analytics)
-3. **Composite primary keys** including `shard_id` for distributed queries
-4. **Snowflake-like IDs** for globally unique, time-sortable identifiers
+`table!` and `joinable!` macros live only in the `botschema` crate. Change the schema with a migration, then regenerate the schema and update `botschema`.
 
 ## When to Scale
 
-| Users | Sessions/day | Messages/day | Recommended Setup |
-|-------|--------------|--------------|-------------------|
-| < 10K | < 100K | < 1M | Single node |
-| 10K-100K | 100K-1M | 1M-10M | 2-3 nodes, single region |
-| 100K-1M | 1M-10M | 10M-100M | Multi-node, consider sharding |
-| 1M-10M | 10M-100M | 100M-1B | Regional shards |
-| > 10M | > 100M | > 1B | Global shards with Citus/CockroachDB |
+Scale when a measured statistic breaches the budget in `ops/slo.yaml` or when a resource limit repeatedly refuses legitimate work. Do not scale on a single slow turn.
 
 ## Quick Start
 
-To enable sharding in your deployment:
+```bash
+# Read the pinned components and the current performance budgets.
+grep -A6 '\[components.tables\]' botserver/3rdparty.toml
+grep -A6 '\[components.cache\]' botserver/3rdparty.toml
+sed -n '1,80p' ops/slo.yaml
 
-1. Configure shard mapping in `shard_config` table
-2. Set `SHARD_ID` environment variable per instance
-3. Deploy region-specific instances
-4. Configure load balancer routing rules
+# Measure against a snapshot instead of guessing.
+python3 scripts/check_slo.py --help
+```
 
-See [Sharding Architecture](./sharding.md) for detailed setup instructions.
+## Verify
+
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Version | `botserver/3rdparty.toml` | component pin read from the manifest |
+| Budget | `ops/slo.yaml` | objective named and measured |
+| Gate | `scripts/check_slo.py` | a breached snapshot exits non-zero |
+| Isolation | tenant probe | still refused across tenants |
+
+## Roll back
+
+🔴 Restore the prior resource limit or shard mapping from a snapshot and re-run the verification table. A capacity change that breaks tenant isolation is an incident under [incident response](../09-security/incident-response.md).
+
+## Related
+
+- [Admin scale guide](../admin/07-scale.md)
+- [Operations runbooks](../10-configuration-deployment/operations/README.md)
+- [Database optimization](./database-optimization.md)
+- [Sharding architecture](./sharding.md)

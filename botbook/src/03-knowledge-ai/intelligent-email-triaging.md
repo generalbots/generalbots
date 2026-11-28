@@ -1,79 +1,57 @@
 # Intelligent Email Triaging 🟡 BETA
 
-> **LLM-powered email classification and automated calendar conflict resolution**
+Email triage in `botemail` classifies an incoming message into a small set of categories using the configured LLM.
+
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Overview
 
-The Intelligent Email Triaging system automatically classifies incoming emails, extracts tasks and meeting requests, and resolves calendar conflicts without human intervention. It integrates with the Mail app and Calendar app to provide an autonomous email management experience.
+`triage_email(headers, body_text)` calls `call_llm_triage` and returns an `EmailTriagingResult`: a category, a confidence value and a reasoning string. The input `EmailHeaders` carries message id, from, to, cc, subject, date and thread references.
 
 ## Email Classification
 
-When new email arrives via IMAP/SMTP, the system classifies it into one of four categories:
+| Category | Identifier |
+|---|---|
+| Urgent | `urgent` |
+| Meeting request | `meeting_request` |
+| Informational | `informational` |
+| Spam | `spam` |
 
-| Category | Description | Action |
-|----------|-------------|--------|
-| **Urgent Action Required** | Time-sensitive, requires immediate response | Flag as high priority, notify user |
-| **Informational** | Newsletter, notification, status update | Archive or low-priority folder |
-| **Meeting Request** | Calendar invitation or scheduling proposal | Extract datetime, check Calendar |
-| **Spam/Ignore** | Unsolicited, promotional, or bulk | Auto-trash or spam folder |
+`FromStr` also accepts `meeting request` and `meeting` as aliases for `meeting_request`; unknown values are rejected.
 
 ## Calendar Conflict Resolution Flow
 
-```
-Meeting Request Email received
-  │
-  ▼
-Extract proposal (date, time, attendees)
-  │
-  ▼
-Cross-reference Calendar via botcalendar API
-  │
-  ├── No conflict → Auto-accept, send confirmation
-  └── Conflict found →
-       ├── Query LLM for nearby free slots
-       ├── Draft response with alternative times
-       └── Present to user for approval
-```
+| Step | Mechanism |
+|---|---|
+| 1. Inbound message enters the unified inbox | `botemail::unified_inbox` |
+| 2. Headers and body are classified | `email_triage::triage_email` |
+| 3. A meeting request is offered to the calendar flow | Calendar app |
+| 4. The agent confirms or rejects the meeting | UI action |
 
 ## Calendar Conflict Detector
 
-The conflict resolution engine in `botcalendar`:
-
-- Parses `.ics`/iCalendar attachments
-- Detects overlapping events within configurable working hours
-- Uses LLM to rank alternative free slots by attendee availability
-- Drafts a response email with optimal alternatives
+The calendar surface decides whether a proposed slot conflicts with existing events. Triage itself returns a category only; it does not create or move events.
 
 ## LLM-Assisted Draft Refinement
 
-Users can refine email drafts interactively:
-
-```basic
-' In BASIC script
-HEAR "Make this email more formal" AS command
-' System regenerates draft body via LLM
-REFINE DRAFT WITH "more formal"
-```
-
-From the Mail UI, users type natural language commands like:
-- "Make this message more formal"
-- "Suggest next Tuesday afternoon"
-- "Summarize this thread"
-
-## Configuration
-
-| config.csv key | Description | Default |
-|----------------|-------------|---------|
-| `calendar-work-hours-start` | Start of work day | `09:00` |
-| `calendar-work-hours-end` | End of work day | `18:00` |
+Refining a draft is a separate generation call. Triage output can inform the prompt, but no category automatically sends a message.
 
 ## UI
 
 See [Mail - Email Client](../07-user-interface/apps/mail.md) for the email interface and [Calendar - Scheduling](../07-user-interface/apps/calendar.md) for calendar integration.
 
-## Feature Flag
+## Limits
 
-Enable with `mail` feature flag:
-```toml
-botserver = { features = ["mail"] }
-```
+- Triage is classification, not automatic action; no category triggers sending by itself.
+- A missing LLM configuration prevents classification.
+- Confidence and reasoning are model-produced text, not a calibrated score.
+
+## Related
+
+- [Chapter overview](./README.md) - Index of this chapter.
+
+## See Also
+
+- [Email Integration](./email.md) - Mail configuration
+- [Mail app](../07-user-interface/apps/mail.md) - UI surface
+- [Calendar app](../07-user-interface/apps/calendar.md) - Scheduling

@@ -1,97 +1,69 @@
 # Runbook: LLM provider outage
 
-Alert: `first_token_p95` or `answer_p95` burn, or `error_rate` burn caused by
-LLM calls. Panel: **Analytics → Operations → LLM cost & tokens** (failed
-calls) and **SLO burn**.
+Identify whether the provider or the local model server is failing, contain the blast radius, and restore completions.
 
-## Trigger
+*Admin guide · provider outage runbook*
 
-- The provider returns 5xx, times out, or rejects the key.
-- First-token latency crosses the threshold long enough to burn the budget.
-- A quota is exhausted and calls start failing.
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Completions fail or first-token latency rises | Vault read access, test session | Read metrics, probe provider, switch or disable | Failed calls stop, latency back inside budget | Restore the previous provider value |
 
-## Impact
+## When to use
 
-Chat answers stall or fail. Tool calls that do not need the model keep working,
-and so do channels that use scripted replies, so the product degrades instead
-of stopping. Users must see an explanation and a retry action — never a blank
-answer.
+Use this runbook when `llm_metrics` shows failures or first-token latency above the accepted budget.
 
-## Diagnosis
+## Before you start
+
+- `llm_metrics` records one row per turn with `ttft_ms` and a success flag. The provider is built at boot from Vault, so a change needs a restart of the caching process.
+- Per-bot settings live under `secret/gbo/<org_id>/<branch_id>/<bot_id>`; resolve ids with SQL before writing.
+- [Model routing](../../13-ai-os/model-routing.md) describes the routing behaviour; a fallback is only real if a consumer uses it.
+
+## Steps
 
 ```bash
-# 1. What is failing, and with which error?
+# 1. Are these errors or latency, and for which provider?
 psql -h localhost -U postgres -d botserver -c \
-  "SELECT model, COUNT(*) AS failures, MAX(error) AS last_error
+  "SELECT model, success, COUNT(*) AS n,
+          percentile_cont(0.95) WITHIN GROUP (ORDER BY ttft_ms) AS p95
      FROM llm_metrics
-    WHERE NOT success AND timestamp > NOW() - INTERVAL '30 minutes'
-    GROUP BY model ORDER BY failures DESC;"
+    WHERE timestamp > NOW() - INTERVAL '1 hour'
+    GROUP BY model, success ORDER BY n DESC;"
 
-# 2. Is it latency or errors? p95 of both signals in the last hour.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY ttft_ms)    AS ttft_p95,
-          percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS answer_p95,
-          COUNT(*) FILTER (WHERE NOT success) AS failures,
-          COUNT(*) AS calls
-     FROM llm_metrics WHERE timestamp > NOW() - INTERVAL '1 hour';"
+# 2. Is the provider reachable at all? Use the configured host, not a
+#    hardcoded address from an old page.
+curl -s -o /dev/null -w '%{http_code}\n' "${LLM_URL}"
 
-# 3. Is the provider reachable at all?
-curl -s -o /dev/null -w '%{http_code}\n' <llm-url>
+# 3. For self-hosted deployments, is the local model server up?
+sudo incus exec <container> -- pgrep -a llama-server
 
-# 4. Is the local model server up (self-hosted deployments)?
-sudo incus exec llm -- pgrep -a llama-server || sudo incus exec llm -- systemctl status llm
+# 4. Contain: switch the affected bot to a working provider in Vault, then
+#    restart the caching process. If none works, disable that bot only
+#    (see runbook-disable-tenant.md).
+sudo incus exec <container> -- systemctl restart botserver
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/health
 ```
 
-## Mitigation
+## Verify
 
-1. **Switch provider or model.** Model routing supports a fallback chain; the
-   configured chain is documented in [Model Routing](../../13-ai-os/model-routing.md).
-   Point the bot (or the global fallback in `secret/gbo/llm`) at a healthy
-   model, then restart the process so the provider is rebuilt.
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Failures | `llm_metrics` query | failed calls stop accumulating |
+| Latency | p95 of `ttft_ms` | back inside the recorded budget |
+| Completion | one test turn | streams a response |
+| Scope | other bots | unaffected by the switch |
+| Secrets | Vault and logs | no key value printed |
 
-```bash
-vault kv put secret/gbo/llm url=<healthy-chat-completions-url> model=<healthy-model> openai_key=<key>
-sudo incus exec bot -- systemctl restart botserver
-```
+## Roll back
 
-2. **Stop the burn while the provider is down.** A degraded answer is better
-   than a hung request: reduce the per-request timeout and let the fallback
-   message run. The user-facing text must name the outage and offer a retry.
-
-3. **Protect the budget.** If a single bot or tenant is consuming the quota,
-   drain it with [drain or disable a tenant](./runbook-disable-tenant.md)
-   before rotating providers, so the fallback capacity serves everyone else.
-
-4. **Never mock in production.** A mock provider is for staging drills only;
-   in production, degrade with an explicit message and keep the real error in
-   `llm_metrics` so the postmortem has evidence.
-
-## Verification
-
-```bash
-# Failed calls must stop accumulating.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT COUNT(*) FROM llm_metrics
-    WHERE NOT success AND timestamp > NOW() - INTERVAL '5 minutes';"
-
-# And first-token latency must return under the threshold.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY ttft_ms)
-     FROM llm_metrics WHERE timestamp > NOW() - INTERVAL '10 minutes';"
-```
-
-Expected: no new failures, `ttft_p95` under the 2 s threshold in
-`ops/slo.yaml`, and the SLO panel back to `within budget` within one burn
-window. Then run one real chat turn in the browser: the answer must stream
-normally, not fall back.
-
-## Rollback
-
-Restore the previous provider entry (Vault keeps versions) and restart. If the
-fallback is what is failing, remove it so traffic returns to the primary.
+🔴 Put the previous Vault provider values back, restart the caching process and re-run the table. Do not leave a fallback enabled merely because it succeeded once; record the provider incident with its evidence.
 
 ## Escalation
 
-Owner: `ai-oncall`. Escalate to `platform-oncall` when the outage also affects
-the local model server or the vector database, and to the incident commander
-when the outage lasts more than 30 minutes (SEV1 by duration).
+Owner: platform on-call with the provider contact. Escalate to the incident commander when multiple providers fail at once.
+
+## Related
+
+- [Disable tenant runbook](./runbook-disable-tenant.md)
+- [LLM configuration](../llm-config.md)
+- [Model routing](../../13-ai-os/model-routing.md)
+- [Rotate secrets runbook](./runbook-rotate-secrets.md)

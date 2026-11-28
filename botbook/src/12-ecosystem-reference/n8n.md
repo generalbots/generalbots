@@ -1,361 +1,149 @@
 # n8n Migration Guide 🟡 BETA
 
-Migrating workflows and automations from n8n to General Bots.
+This guide maps n8n workflows to BASIC scripts and scheduled jobs in General Bots.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-n8n is a workflow automation platform with a visual node-based editor. General Bots provides equivalent automation capabilities through BASIC scripting, offering more flexibility and integrated features without execution limits.
+This guide maps n8n workflow ideas to BASIC scripts and scheduled jobs; there is no n8n importer in the repository.
 
 ## Why Migrate
 
-| Aspect | n8n | General Bots |
-|--------|-----|--------------|
-| Automation | Visual workflows | BASIC scripts (more powerful) |
-| Pricing | Per-execution limits | Unlimited executions |
-| AI Integration | Via API nodes | Native LLM keywords |
-| Chat/Bot | Not included | Full multi-channel |
-| Productivity Suite | Not included | Email, calendar, files, tasks |
-| Knowledge Base | Not included | Built-in RAG |
-| Self-hosting | Available | Available |
+The reason is to keep automation logic in the bot repository and to run it beside a private knowledge base rather than in a hosted workflow service.
 
 ## Workflow Mapping
 
-### Triggers
+| n8n concept | General Bots counterpart |
+|---|---|
+| Trigger | `ON` handler or a scheduled job |
+| Node | A BASIC statement or registered keyword |
+| HTTP request node | `GET` / `POST` keywords where registered |
+| Function node | A tool `.bas` script |
+| Credential store | Vault |
 
-| n8n Trigger | General Bots Equivalent |
-|-------------|------------------------|
-| Schedule Trigger | `SET SCHEDULE` |
-| Webhook | `WEBHOOK` |
-| Email Trigger (IMAP) | `ON "email:received"` |
-| Database Trigger | `ON "table:tablename:insert"` |
-| Manual Trigger | Direct script execution |
-| Cron | `SET SCHEDULE "cron expression"` |
+## Triggers
 
-### Common Nodes
+Use only triggers present in the keyword registry; an unregistered trigger name is not a feature.
 
-| n8n Node | General Bots Equivalent |
-|----------|------------------------|
-| HTTP Request | `GET`, `POST`, `PUT`, `DELETE` |
-| Set | Variable assignment |
-| IF | `IF/THEN/ELSE/END IF` |
-| Switch | `SWITCH/CASE/END SWITCH` |
-| Code (JavaScript) | BASIC script |
-| Function | BASIC subroutines |
-| Merge | Array operations |
-| Split In Batches | `FOR EACH` |
-| Wait | `WAIT` |
-| Send Email | `SEND MAIL` |
-| Slack | `POST` to Slack webhook |
-| Discord | `POST` to Discord webhook |
-| Google Sheets | `GET`/`POST` to Sheets API |
-| Airtable | `GET`/`POST` to Airtable API |
-| MySQL/PostgreSQL | `FIND`, `INSERT`, `UPDATE`, `DELETE` |
-| MongoDB | `GET`/`POST` to MongoDB API |
+## Common Nodes
+
+Map each node to a keyword, then check the generated BASIC reference before writing the script.
 
 ## Migration Examples
 
-### Scheduled Data Sync
+Start with a scheduled sync, then a webhook-driven workflow, then error handling.
 
-**n8n workflow:**
-```
-Schedule Trigger → HTTP Request → IF → Google Sheets
-```
+## Scheduled Data Sync
 
-**General Bots equivalent:**
+Use a registered scheduling keyword to run a tool that reads a source and writes to a bot table.
 
-```basic
-SET SCHEDULE "every hour"
+## Webhook Processing
 
-data = GET "https://api.example.com/data"
+Chat cannot call raw REST; a webhook workflow belongs to the API side of the full platform (root `AGENTS.md`).
 
-IF data.status = "active" THEN
-    FOR EACH item IN data.items
-        INSERT "synced_data", #{
-            id: item.id,
-            name: item.name,
-            value: item.value,
-            synced_at: NOW()
-        }
-    NEXT item
-END IF
+## Multi-Step API Orchestration
 
-TALK "Synced " + LEN(data.items) + " items"
-```
+Split the workflow into small tools so each step can be tested and retried independently.
 
-### Webhook Processing
+## Error Handling
 
-**n8n workflow:**
-```
-Webhook → Set → IF → Send Email + Slack
-```
-
-**General Bots equivalent:**
-
-```basic
-WEBHOOK "order-received"
-
-order = body
-customer_name = order.customer.name
-order_total = order.total
-
-IF order_total > 1000 THEN
-    SEND MAIL TO "sales@company.com" SUBJECT "Large Order" BODY "Order from " + customer_name + ": $" + order_total
-    
-    POST "https://hooks.slack.com/services/xxx", #{
-        text: "Large order received: $" + order_total
-    }
-END IF
-```
-
-### Multi-Step API Orchestration
-
-**n8n workflow:**
-```
-Webhook → HTTP Request (API 1) → Code → HTTP Request (API 2) → IF → Multiple outputs
-```
-
-**General Bots equivalent:**
-
-```basic
-WEBHOOK "process-lead"
-
-lead = body
-
-' Step 1: Enrich lead data
-enriched = POST "https://api.clearbit.com/enrich", #{email: lead.email}
-
-' Step 2: Score the lead
-WITH lead_data
-    .email = lead.email
-    .company = enriched.company.name
-    .industry = enriched.company.industry
-    .size = enriched.company.employees
-END WITH
-
-score = SCORE LEAD lead_data
-
-' Step 3: Route based on score
-IF score.status = "hot" THEN
-    POST "https://api.salesforce.com/leads", lead_data
-    SEND MAIL TO "sales@company.com" SUBJECT "Hot Lead" BODY lead_data
-ELSEIF score.status = "warm" THEN
-    POST "https://api.hubspot.com/contacts", lead_data
-ELSE
-    INSERT "cold_leads", lead_data
-END IF
-```
-
-### Error Handling
-
-**n8n approach:** Error Trigger node
-
-**General Bots equivalent:**
-
-```basic
-SET SCHEDULE "every 5 minutes"
-
-TRY
-    result = GET "https://api.example.com/health"
-    IF result.status <> "healthy" THEN
-        THROW "Service unhealthy: " + result.message
-    END IF
-CATCH
-    SEND MAIL TO "ops@company.com" SUBJECT "Alert: Service Down" BODY ERROR_MESSAGE
-    POST "https://hooks.slack.com/services/xxx", #{text: "Service alert: " + ERROR_MESSAGE}
-END TRY
-```
+Use `ON ERROR` handling where registered and log the failing step; never silence an error with a default value.
 
 ## Exporting n8n Workflows
 
-### Export Process
+Export the workflow JSON to `/tmp` and use it as a checklist; no converter reads it.
 
-1. In n8n, select the workflow
-2. Click the three-dot menu → Download
-3. Save the JSON file
-4. Analyze nodes and connections
-5. Translate to BASIC script
+## Export Process
 
-### JSON Structure Analysis
+Use the source platform's export function and keep the file outside the repository.
 
-n8n exports workflows as JSON:
+## JSON Structure Analysis
 
-```json
-{
-  "nodes": [
-    {"type": "n8n-nodes-base.httpRequest", "parameters": {...}},
-    {"type": "n8n-nodes-base.if", "parameters": {...}}
-  ],
-  "connections": {...}
-}
-```
-
-Map each node type to the equivalent BASIC keyword.
+List nodes, triggers and credentials by hand; those are the items to recreate.
 
 ## Feature Comparison
 
-### What You Gain
+| Feature | General Bots |
+|---|---|
+| Visual editor | Not part of the desktop edition |
+| Script logic | BASIC in the bot repository |
+| Credentials | Vault |
+| Chat access | Keywords, tools and app commands |
 
-**Native AI integration:**
-```basic
-USE KB "company-docs"
-response = LLM "Analyze this data and provide insights: " + data
-```
+## What You Gain
 
-**Multi-channel chat:**
-```basic
-TALK "How can I help you?"
-HEAR question
-answer = LLM question
-TALK answer
-```
+Versioned scripts, Vault-held credentials and direct access from chat through tools.
 
-**Built-in productivity:**
-```basic
-CREATE TASK "Follow up with " + customer_name DUE DATEADD(NOW(), 3, "day")
-BOOK "Meeting with " + customer_name AT meeting_time
-SEND MAIL TO customer_email SUBJECT "Confirmation" BODY message
-```
+## What Changes
 
-**Knowledge base:**
-```basic
-USE KB "product-docs"
-USE KB "pricing-info"
-answer = LLM customer_question
-```
-
-### What Changes
-
-| n8n Approach | General Bots Approach |
-|--------------|----------------------|
-| Visual drag-and-drop | Text-based BASIC scripts |
-| Node connections | Sequential code flow |
-| Credentials UI | config.csv settings |
-| Execution history UI | Log files + monitoring |
-| Community nodes | HTTP keywords + custom code |
+Visual flows become text scripts; a node library becomes a keyword registry.
 
 ## Credentials Migration
 
-### n8n Credentials
+Store each credential in Vault under the documented path; nothing is copied from an n8n credential store automatically.
 
-n8n stores credentials separately. Export and configure in General Bots:
+## n8n Credentials
 
-**config.csv:**
-```csv
-key,value
-slack-webhook-url,https://hooks.slack.com/services/xxx
-api-key-clearbit,your-api-key
-salesforce-token,your-token
-```
-
-**Usage in BASIC:**
-```basic
-slack_url = GET CONFIG "slack-webhook-url"
-POST slack_url, #{text: "Message"}
-```
+Export names, not values; re-enter values into Vault through the CLI.
 
 ## Migration Checklist
 
-### Pre-Migration
+1. Export workflows and list nodes, triggers and credentials.
+2. Write one tool script per workflow using registered keywords.
+3. Store credentials in Vault.
+4. Run each workflow against test data.
+5. Verify the scheduled or webhook trigger.
 
-- [ ] Export all n8n workflows as JSON
-- [ ] Document active schedules and triggers
-- [ ] List all credentials and API keys
-- [ ] Identify critical workflows for priority migration
-- [ ] Set up General Bots environment
+## Pre-Migration
 
-### Migration
+Record the product version 7.1.2 from the root `Cargo.toml`.
 
-- [ ] Translate workflows to BASIC scripts
-- [ ] Configure credentials in config.csv
-- [ ] Set up webhooks with same endpoints
-- [ ] Configure schedules
-- [ ] Test each workflow individually
+## Migration
 
-### Post-Migration
+Keep scripts in the bot repository; the work-dir `.ast` files are build artifacts.
 
-- [ ] Run parallel execution for verification
-- [ ] Compare outputs between systems
-- [ ] Monitor for errors
-- [ ] Decommission n8n workflows
-- [ ] Document new BASIC scripts
+## Post-Migration
+
+Compare outputs from the old and new workflows on a fixed input.
 
 ## Common Patterns
 
-### Batch Processing
+| Pattern | Handling |
+|---|---|
+| Batch processing | A tool that iterates a table |
+| Conditional branching | `IF` / `ELSE` in BASIC |
+| Data transformation | String and table keywords that are registered |
 
-**n8n:** Split In Batches node
+## Batch Processing
 
-**General Bots:**
-```basic
-items = GET "https://api.example.com/items"
-batch_size = 10
-total = LEN(items)
+Process one batch per run so a failure is isolated.
 
-FOR i = 0 TO total - 1 STEP batch_size
-    batch = SLICE(items, i, i + batch_size)
-    FOR EACH item IN batch
-        PROCESS_ITEM(item)
-    NEXT item
-    WAIT 1000  ' Rate limiting
-NEXT i
-```
+## Conditional Branching
 
-### Conditional Branching
+Use BASIC `IF` blocks with registered comparison syntax.
 
-**n8n:** IF node with multiple branches
+## Data Transformation
 
-**General Bots:**
-```basic
-SWITCH status
-    CASE "new"
-        HANDLE_NEW()
-    CASE "pending"
-        HANDLE_PENDING()
-    CASE "complete"
-        HANDLE_COMPLETE()
-    DEFAULT
-        HANDLE_UNKNOWN()
-END SWITCH
-```
-
-### Data Transformation
-
-**n8n:** Set node or Code node
-
-**General Bots:**
-```basic
-' Transform data
-WITH transformed
-    .full_name = data.first_name + " " + data.last_name
-    .email = LOWER(data.email)
-    .created = NOW()
-    .source = "api"
-END WITH
-```
+Check the generated BASIC reference for the exact keyword before using it.
 
 ## Best Practices
 
-**Start with simple workflows.** Migrate straightforward automations first to build familiarity with BASIC syntax.
-
-**Use descriptive variable names.** BASIC scripts are more readable than node graphs when well-written.
-
-**Add comments.** Document your scripts for future maintenance:
-
-```basic
-' Daily sales report - sends summary to management
-' Runs at 6 PM on weekdays
-SET SCHEDULE "0 18 * * 1-5"
-```
-
-**Leverage native features.** Don't just replicate n8n workflows—take advantage of General Bots' integrated AI, chat, and productivity features.
-
-**Test incrementally.** Verify each migrated workflow before moving to the next.
+Keep tools small, never hardcode a credential, and test with the LLM mock rather than a paid model.
 
 ## See Also
 
-- [SET SCHEDULE](../04-basic-scripting/keyword-set-schedule.md) - Scheduling reference
-- [WEBHOOK](../04-basic-scripting/keyword-webhook.md) - Webhook creation
-- [HTTP Keywords](../04-basic-scripting/keywords-http.md) - API integration
-- [Platform Comparison](./comparison-matrix.md) - Full feature comparison
+Authority: root `AGENTS.md` (Bot Scripts Architecture, Adding New Features Workflow) and the generated BASIC reference.
+
+## Limits
+
+- No n8n import tool or node-for-node compatibility layer exists.
+- No keyword is assumed to exist without the generated reference.
+- The desktop edition exposes Chat and Drive; workflow APIs belong to the full platform.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [BASIC vs Automation Tools](../04-basic-scripting/basic-vs-automation-tools.md)
+- [Webhook Integrations and Jobs Examples](../04-basic-scripting/examples-consolidated.md)
+- [Migration Overview](./overview.md)

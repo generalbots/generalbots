@@ -1,481 +1,146 @@
 # How To: Create Your First Bot 🟡 BETA
 
-> **Tutorial 1 of the Getting Started Series**
->
-> *Follow these simple steps to create a working bot in 10 minutes*
+**What it is.** A bot is a set of files in Drive: a `.gbai` workspace containing the bot's `.gbot` configuration, `.gbdialog` scripts, `.gbkb` knowledge and `.gbdrive` files. For a git-owned bot, the `.gbot` and `.gbdialog` folders come from the bot's ALM repository.
 
----
+**Open it.** Open the suite shell and choose **Chat**. The launcher also exposes **Sources** for repositories, apps, prompts, templates and MCP servers.
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│   ┌─────────────────────────────────────────────────────────────────┐   │
-│   │                                                                 │   │
-│   │     🤖  CREATE YOUR FIRST BOT                                   │   │
-│   │                                                                 │   │
-│   │     ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐   │   │
-│   │     │  Step   │───▶│  Step   │───▶│  Step   │───▶│  Step   │   │   │
-│   │     │   1     │    │   2     │    │   3     │    │   4     │   │   │
-│   │     │ Access  │    │ Create  │    │Configure│    │  Test   │   │   │
-│   │     │ Suite   │    │  Bot    │    │  Bot    │    │  Bot    │   │   │
-│   │     └─────────┘    └─────────┘    └─────────┘    └─────────┘   │   │
-│   │                                                                 │   │
-│   └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+**Do this.** Materialise the bot in Drive, confirm the drive monitor loaded it, then talk to it in Chat.
 
----
+**Limits.** There is no "Create Bot" wizard in the suite markup. Do not follow instructions that name such a button.
 
 ## Objective
 
-By the end of this tutorial, you will have:
-- Created a new bot instance
-- Configured basic settings
-- Written a simple greeting
-- Tested your bot by talking to it
-
----
+Have a bot you can address in Chat that answers a simple message.
 
 ## Time Required
 
-⏱️ **10 minutes**
-
----
+Depends on how the bot is provisioned. No estimate is published in the source; measure against the drive monitor's own load log.
 
 ## Prerequisites
 
-Before you begin, make sure you have:
-
-- [ ] Access to General Bots Suite (URL provided by your administrator)
-- [ ] A web browser (Chrome, Firefox, Safari, or Edge)
-- [ ] Administrator or Bot Creator permissions
-
----
+- A running suite and API service.
+- Drive credentials from Vault for any file operation.
+- For a git-owned bot, a repository containing `PROMPT-{CHANNEL}.md` in `.gbot/`.
 
 ## Step 1: Access the Suite
 
 ### 1.1 Open Your Browser
 
-Launch your preferred web browser by clicking its icon.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  🌐 Browser                                                     [─][□][×]│
-├─────────────────────────────────────────────────────────────────────────┤
-│  ← → ↻  │ https://your-company.bot:9000                          │ ☆ │  │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│                          Loading...                                     │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Open a browser on the machine that can reach the suite service. The shell address is the suite's HTTP endpoint.
 
 ### 1.2 Navigate to Your General Bots URL
 
-Type your General Bots address in the address bar and press **Enter**.
-
-💡 **Tip**: Your URL will look something like:
-- `http://localhost:3000` (suite, development)
-- `https://bots.yourcompany.com` (production)
-- `https://app.pragmatismo.cloud` (cloud hosted)
+Use the address of your own deployment. Do not copy an address from a documentation example; the host comes from your proxy configuration.
 
 ### 1.3 Log In (If Required)
 
-If you see a login screen:
-1. Enter your **username** or **email**
-2. Enter your **password**
-3. Click **Sign In**
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│                    ┌────────────────────────────┐                       │
-│                    │    🤖 General Bots         │                       │
-│                    │                            │                       │
-│                    │  Username:                 │                       │
-│                    │  ┌────────────────────┐    │                       │
-│                    │  │ admin@company.com  │    │                       │
-│                    │  └────────────────────┘    │                       │
-│                    │                            │                       │
-│                    │  Password:                 │                       │
-│                    │  ┌────────────────────┐    │                       │
-│                    │  │ ••••••••••••       │    │                       │
-│                    │  └────────────────────┘    │                       │
-│                    │                            │                       │
-│                    │  ┌────────────────────┐    │                       │
-│                    │  │     Sign In  ──►   │    │                       │
-│                    │  └────────────────────┘    │                       │
-│                    │                            │                       │
-│                    └────────────────────────────┘                       │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-✅ **Checkpoint**: You should now see the General Bots Suite interface.
-
----
+The desktop edition signs in with the administrator created by the first-run wizard. The login service is the only domain that serves sign-in.
 
 ## Step 2: Create a New Bot
 
 ### 2.1 Open the Apps Menu
 
-Click the **nine-dot grid icon** (⋮⋮⋮) in the top-right corner of the screen.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  🤖 General Bots                                    [⋮⋮⋮] ◄── Click here │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│                                                                         │
-```
+Use **All Apps** in the launcher to list registered apps.
 
 ### 2.2 Select "Sources"
 
-From the apps menu that appears, click **Sources**.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│                         ┌───────────────────┐                           │
-│                         │   💬 Chat         │                           │
-│                         │   📁 Drive        │                           │
-│                         │   ✓  Tasks        │                           │
-│                         │   ✉  Mail         │                           │
-│                         │   📝 Paper        │                           │
-│                         │   📊 Analytics    │                           │
-│                         │ ▶ 📋 Sources ◀───┼─── Click here             │
-│                         │   🎨 Designer     │                           │
-│                         │   ⚙️  Settings     │                           │
-│                         └───────────────────┘                           │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+**Sources** groups repositories, apps, prompts, templates and MCP servers. It is a discovery surface, not the bot creation path.
 
 ### 2.3 Click "New Bot"
 
-In the Sources application, locate and click the **New Bot** button.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Sources                                                                │
-├─────────────────────────────────────────────────────────────────────────┤
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                  │
-│  │  Templates   │  │   Prompts    │  │    Bots      │ ◄── Active Tab   │
-│  └──────────────┘  └──────────────┘  └──────────────┘                  │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Your Bots                              ┌─────────────────┐             │
-│  ─────────                              │  ➕ New Bot     │ ◄── Click  │
-│                                         └─────────────────┘             │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │  No bots yet. Create your first bot!                            │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+No such button exists in the suite markup. Provision the bot in Drive or in its ALM repository instead.
 
 ### 2.4 Enter Bot Details
 
-A dialog box will appear. Fill in the following fields:
-
-| Field | What to Enter | Example |
-|-------|---------------|---------|
-| **Bot Name** | A unique identifier (no spaces) | `mycompany` |
-| **Display Name** | Friendly name shown to users | `My Company Assistant` |
-| **Description** | What your bot does | `Helps employees find information` |
-| **Template** | Starting point (select from dropdown) | `default` |
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                          Create New Bot                           [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Bot Name *                                                             │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ mycompany                                                       │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│  ⚠️ Use lowercase letters, numbers, and hyphens only                    │
-│                                                                         │
-│  Display Name *                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ My Company Assistant                                            │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Description                                                            │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ Helps employees find information and complete tasks             │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Template                                                               │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ default                                                     [▼] │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│                    ┌──────────┐  ┌──────────────────┐                  │
-│                    │  Cancel  │  │  Create Bot ──►  │                  │
-│                    └──────────┘  └──────────────────┘                  │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+The bot name comes from the folder prefix in Drive: `{workspace}.gbai/{bot}.gbdialog/…`. Keep it lowercase and unique within the workspace.
 
 ### 2.5 Click "Create Bot"
 
-Click the **Create Bot** button to create your bot.
-
-💡 **Tip**: The bot creation process takes a few seconds. You'll see a progress indicator.
-
-✅ **Checkpoint**: Your new bot should appear in the bot list.
-
----
+No such button exists. Push the repository or upload the package with `oc`, then wait for the drive monitor to register the bot.
 
 ## Step 3: Configure Basic Settings
 
 ### 3.1 Open Bot Settings
 
-Click on your new bot to select it, then click **Settings** (or the ⚙️ icon).
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Your Bots                                                              │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │  🤖 mycompany                                              [⚙️]  │◄──│
-│  │     My Company Assistant                                        │   │
-│  │     Status: ● Active                                            │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-                                                                    │
-                                                          Click the ⚙️ icon
-```
+Bot-level settings live in `config.csv` inside the bot's `.gbot` package. Credentials belong in Vault, not in that file.
 
 ### 3.2 Set the Welcome Message
 
-Find the **Welcome Message** field and enter a friendly greeting:
-
-```
-Welcome Message:
-
-┌─────────────────────────────────────────────────────────────────────────┐
-│ Hello! 👋 I'm your Company Assistant. I can help you with:             │
-│                                                                         │
-│ • Finding documents and information                                     │
-│ • Answering questions about policies                                    │
-│ • Creating tasks and reminders                                          │
-│                                                                         │
-│ How can I help you today?                                               │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Author the greeting in `start.bas` with `TALK`. A channel prompt lives in `PROMPT-{CHANNEL}.md`.
 
 ### 3.3 Configure AI Model (Optional)
 
-If you have API keys for AI services, configure them:
-
-| Setting | Description | Example Value |
-|---------|-------------|---------------|
-| **LLM Provider** | AI service to use | `anthropic` |
-| **Model** | Specific model | `claude-sonnet-4.5` |
-| **API Key** | Your API key | `sk-...` |
-
-⚠️ **Warning**: Keep your API keys secret. Never share them.
+LLM settings are read from the bot's Vault path, then the global fallback. Do not hardcode a model name in documentation.
 
 ### 3.4 Save Settings
 
-Click the **Save** button to save your configuration.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Bot Settings                                                     [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  [General]  [AI Model]  [Channels]  [Advanced]                         │
-│                                                                         │
-│  ─────────────────────────────────────────────────────────────────     │
-│                                                                         │
-│                                              ┌────────────────────┐     │
-│                                              │    💾 Save         │◄────│
-│                                              └────────────────────┘     │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-                                                         Click Save
-```
-
-✅ **Checkpoint**: Your settings are saved. The bot is ready to test.
-
----
+For Drive-owned content, upload the changed file with `oc`; the drive monitor reloads it. For a git-owned bot, commit and push in the ALM repository. Never edit a materialised repo copy directly in Drive.
 
 ## Step 4: Test Your Bot
 
 ### 4.1 Open Chat
 
-Click the **Chat** app from the Apps Menu (⋮⋮⋮).
+Open the shell and choose **Chat**. Chat opens automatically in the reduced desktop edition.
 
 ### 4.2 Select Your Bot
 
-If you have multiple bots, select yours from the bot dropdown:
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  💬 Chat                              [mycompany           ▼]           │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│      ┌─────────────────────────────────────────────────────────────┐   │
-│      │  🤖 My Company Assistant                                    │   │
-│      │                                                             │   │
-│      │  Hello! 👋 I'm your Company Assistant. I can help          │   │
-│      │  you with:                                                  │   │
-│      │                                                             │   │
-│      │  • Finding documents and information                        │   │
-│      │  • Answering questions about policies                       │   │
-│      │  • Creating tasks and reminders                             │   │
-│      │                                                             │   │
-│      │  How can I help you today?                                  │   │
-│      └─────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-├─────────────────────────────────────────────────────────────────────────┤
-│  Type your message...                                            [↑]   │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+On a platform host, the bot comes from the Host header; a `?bot=` query parameter on another host is ignored.
 
 ### 4.3 Send a Test Message
 
-Type a simple message and press **Enter**:
-
-```
-You: Hello!
-```
+Type a short message in the composer and choose **Send**.
 
 ### 4.4 Verify the Response
 
-Your bot should respond! If it does, congratulations — your bot is working!
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│      ┌─────────────────────────────────────────────────────────────┐   │
-│      │  👤 You                                                     │   │
-│      │  Hello!                                                     │   │
-│      └─────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│      ┌─────────────────────────────────────────────────────────────┐   │
-│      │  🤖 My Company Assistant                                    │   │
-│      │  Hello! How can I assist you today?                         │   │
-│      └─────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-✅ **Checkpoint**: Your bot responds to messages. Setup complete!
-
----
+Check that the answer arrives as streamed bot frames and that any suggestion buttons appear. See [First Conversation](../../01-getting-started/first-conversation.md).
 
 ## 🎉 Congratulations!
 
-You have successfully created your first bot! Here's what you accomplished:
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│    ✓ Accessed General Bots Suite                                        │
-│    ✓ Created a new bot instance                                         │
-│    ✓ Configured basic settings                                          │
-│    ✓ Tested the bot with a conversation                                 │
-│                                                                         │
-│    Your bot "mycompany" is now ready to use!                            │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
----
+You now have a bot reachable in Chat. Continue with a dialog or a knowledge document.
 
 ## Troubleshooting
 
 ### Problem: "Create Bot" button is disabled
 
-**Cause**: Required fields are empty or invalid.
-
-**Solution**: 
-1. Check that Bot Name contains only lowercase letters, numbers, and hyphens
-2. Ensure Display Name is not empty
-3. Verify a template is selected
+There is no such button. Check the drive monitor log instead.
 
 ### Problem: Bot doesn't respond
 
-**Cause**: AI model not configured or API key invalid.
-
-**Solution**:
-1. Open bot settings
-2. Verify AI model configuration
-3. Check that API key is correct
-4. Ensure you have API credits remaining
+Check that `PROMPT-{CHANNEL}.md` is present and that the drive monitor registered the bot; a missing prompt silently uses the generic fallback.
 
 ### Problem: "Permission denied" error
 
-**Cause**: Your account doesn't have bot creation rights.
-
-**Solution**:
-1. Contact your administrator
-2. Request "Bot Creator" or "Administrator" role
+Re-read Drive credentials from Vault and configure `oc` again. Do not put credentials in the repository.
 
 ### Problem: Page won't load
 
-**Cause**: Network or server issue.
-
-**Solution**:
-1. Check your internet connection
-2. Try refreshing the page (F5 or Ctrl+R)
-3. Clear browser cache
-4. Contact your system administrator
-
----
+Check the suite service and reload. A 200 from a fallback page does not prove the right page loaded; compare the title.
 
 ## What You Learned
 
-In this tutorial, you learned:
-
-| Concept | Description |
-|---------|-------------|
-| **Bot Instance** | A unique bot with its own configuration |
-| **Bot Name** | Technical identifier used internally |
-| **Display Name** | Friendly name shown to users |
-| **Template** | Pre-built starting point for your bot |
-| **Welcome Message** | First message users see |
-
----
+- Where a bot's files live and which parts are git-owned.
+- Why the drive monitor, not a wizard, makes a bot available.
+- How to confirm the bot in Chat.
 
 ## Next Steps
 
-Now that you have a working bot, continue learning:
-
-| Next Tutorial | What You'll Learn |
-|---------------|-------------------|
-| [Your First Conversation](../../01-getting-started/first-conversation.md) | Understanding how conversations work |
-| [Add Knowledge Base Documents](./add-kb-documents.md) | Teaching your bot from files |
-| [Write Your First Dialog](./write-first-dialog.md) | Creating custom conversation flows |
-
----
+- [Write Your First Dialog](./write-first-dialog.md)
+- [Add Documents to Knowledge Base](./add-kb-documents.md)
+- [How To... Tutorials](./README.md)
 
 ## Quick Reference
 
 ### Bot Naming Rules
 
-- ✅ `mycompany` — Good
-- ✅ `hr-assistant` — Good
-- ✅ `support2024` — Good
-- ❌ `My Company` — No spaces
-- ❌ `HR_Bot` — No underscores
-- ❌ `Support@2024` — No special characters
+| Rule | Source |
+|---|---|
+| Folder prefix identifies the bot | `{workspace}.gbai/{bot}.gbdialog/` |
+| Names are lowercase in Drive object keys | Drive monitor discovery |
+| `-dev` is reserved for twin databases | `is_reserved_dev_bot_name` |
 
 ### Essential Settings Checklist
 
-- [ ] Bot Name (unique identifier)
-- [ ] Display Name (user-friendly)
-- [ ] Welcome Message (first impression)
-- [ ] AI Model (for responses)
-- [ ] Language (for localization)
-
----
-
-*Tutorial 1 of 30 • [Back to How-To Index](./README.md) • [Next: Your First Conversation →](../../01-getting-started/first-conversation.md)*
+1. `PROMPT-{CHANNEL}.md` present in `.gbot/`.
+2. `start.bas` compiled and registered as a tool.
+3. Vault entry for the bot's LLM settings, or a global fallback.
+4. Bot visible in Chat after the drive monitor loads it.

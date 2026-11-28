@@ -1,416 +1,191 @@
 # Notion Migration Guide 🟡 BETA
 
-Migrating content and workflows from Notion to General Bots.
+This guide maps Notion pages and databases to Drive documents and bot tables.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Notion is a collaborative workspace combining notes, databases, and project management. General Bots provides equivalent functionality through its knowledge base, task management, and AI-powered conversation features—with the added benefit of self-hosting and native automation.
+This guide maps Notion content to Drive documents and bot tables; no Notion importer is shipped in this repository.
 
 ## Why Migrate
 
-| Aspect | Notion | General Bots |
-|--------|--------|--------------|
-| Hosting | Cloud only | Self-hosted |
-| Pricing | $10-15/user/month | No per-user fees |
-| AI Features | $10/user/month add-on | Native (any LLM) |
-| Automation | Limited | Full BASIC scripting |
-| Chat/Bot | Not included | Multi-channel |
-| API Creation | Not available | Instant webhooks |
-| Data Sovereignty | Their servers | Your infrastructure |
+The reason is private, versioned content: pages become documents in a bot knowledge base and scripts live in git.
 
 ## Content Mapping
 
-### Notion to General Bots
+| Notion object | General Bots counterpart |
+|---|---|
+| Page | Document in `.gbkb/` or `.gbdrive/` |
+| Database | Table in the application database |
+| Board | Not part of the Chat and Drive edition |
+| Notion AI | Prompt plus selected engine |
 
-| Notion Feature | General Bots Equivalent |
-|----------------|------------------------|
-| Pages | Knowledge base documents (.gbkb) |
-| Databases | Tables (CSV/database) |
-| Kanban boards | Task boards |
-| Calendar | Calendar API |
-| Comments | Conversation history |
-| Templates | Bot templates |
-| Integrations | BASIC scripts + webhooks |
-| Notion AI | LLM keyword |
+## Notion to General Bots
+
+Export pages to files, place answer sources under `.gbkb/`, and keep user files under `.gbdrive/`.
 
 ## Migration Process
 
-### Step 1: Export Notion Content
+1. Export the workspace to `/tmp`.
+2. Organise pages by topic.
+3. Copy documents into the bot bucket with `oc`.
+4. Recreate any required table through a migration and `botschema`.
+5. Verify a fixed question set.
 
-Navigate to Settings & Members, then Settings, and scroll to Export content. Choose the Markdown & CSV export format and download the ZIP file.
+## Step 1: Export Notion Content
 
-The export includes pages as Markdown files, databases as CSV files, and attachments in folders.
+Use the provider export and keep the archive outside the repository.
 
-### Step 2: Prepare Knowledge Base
+## Step 2: Prepare Knowledge Base
 
-Organize exported content for General Bots:
+Remove stale pages and group the rest by topic.
 
-```
-my-bot.gbkb/
-├── company-info/
-│   ├── about.md
-│   ├── policies.md
-│   └── procedures.md
-├── products/
-│   ├── catalog.md
-│   └── pricing.md
-└── support/
-    ├── faq.md
-    └── troubleshooting.md
-```
+## Step 3: Import Documents
 
-### Step 3: Import Documents
+Use `oc cp` into `{bot}.gbai/{bot}.gbkb/docs/`.
 
-Place Markdown files in your `.gbkb` folder. General Bots automatically indexes them for RAG:
+## Step 4: Convert Databases
 
-```basic
-USE KB "company-info"
-USE KB "products"
-USE KB "support"
+A database becomes a table only when a workflow needs it; change schema through a migration and `botschema`.
 
-TALK "How can I help you?"
-HEAR question
-answer = LLM question
-TALK answer
-```
+## Step 5: Recreate Task Boards
 
-### Step 4: Convert Databases
-
-Transform Notion CSV exports to General Bots tables:
-
-```basic
-' Import Notion database export
-data = READ "notion-export/Projects.csv"
-
-FOR EACH row IN data
-    INSERT "projects", #{
-        name: row["Name"],
-        status: row["Status"],
-        due_date: row["Due Date"],
-        assignee: row["Assignee"],
-        imported_at: NOW()
-    }
-NEXT row
-
-TALK "Imported " + LEN(data) + " projects"
-```
-
-### Step 5: Recreate Task Boards
-
-Convert Notion Kanban boards to General Bots task boards:
-
-```basic
-' Create project for Notion board
-project_id = CREATE PROJECT "Product Roadmap" WITH DESCRIPTION "Migrated from Notion"
-
-' Import tasks
-tasks = READ "notion-export/Roadmap.csv"
-
-FOR EACH task IN tasks
-    status = SWITCH task["Status"]
-        CASE "Not Started" : "todo"
-        CASE "In Progress" : "in_progress"
-        CASE "Done" : "done"
-        DEFAULT : "todo"
-    END SWITCH
-    
-    CREATE TASK task["Name"] IN PROJECT project_id WITH STATUS status
-NEXT task
-```
+Task boards are not part of `apps=chat,drive`; use the full platform's task app when needed.
 
 ## Notion AI to General Bots
 
-### Document Summarization
+AI behaviour is a prompt plus a knowledge base, not a page-level AI feature.
 
-Notion AI allows highlighting text and selecting "Summarize" but is limited to Notion content. General Bots provides broader capability:
+## Document Summarization
 
-```basic
-USE KB "documents"
-summary = LLM "Summarize the key points from our Q3 report"
-TALK summary
-```
+Ask the assistant about an imported document; no dedicated summarize keyword is assumed.
 
-### Content Generation
+## Content Generation
 
-Where Notion AI uses the `/ai` command for basic prompting, General Bots offers full control:
+Generation follows the selected engine and the bot prompt.
 
-```basic
-SET CONTEXT "You are a technical writer. Write clear, concise documentation."
+## Q&A on Documents
 
-TALK "What would you like me to write?"
-HEAR topic
-
-content = LLM "Write comprehensive documentation about: " + topic
-WRITE "/docs/" + SLUGIFY(topic) + ".md", content
-TALK "Documentation created!"
-```
-
-### Q&A on Documents
-
-Notion AI asks questions about single page content. General Bots searches across your entire knowledge base:
-
-```basic
-' Load entire knowledge base
-USE KB "all-docs"
-USE KB "wiki"
-USE KB "procedures"
-
-' Answer questions across all content
-TALK "Ask me anything about our documentation"
-HEAR question
-answer = LLM question
-TALK answer
-```
+Retrieval configuration lives under `botserver/src/core/bot/kb_context/`.
 
 ## Automation Migration
 
-### Notion Automations (Limited)
+Notion automations become BASIC scripts with registered triggers; no converter exists.
 
-Notion has basic automations for status changes, due date reminders, and Slack notifications.
+## Notion Automations (Limited)
 
-### General Bots Equivalent
+List the automations that must be recreated before writing scripts.
 
-Status change automation:
+## General Bots Equivalent
 
-```basic
-ON "table:projects:update"
-    IF params.old_status <> params.new_status THEN
-        IF params.new_status = "complete" THEN
-            SEND MAIL TO params.owner_email SUBJECT "Project Completed" BODY "Your project " + params.name + " is now complete!"
-        END IF
-    END IF
-END ON
-```
-
-Due date reminders:
-
-```basic
-SET SCHEDULE "every day at 9am"
-
-upcoming = FIND "tasks", "due_date = DATEADD(NOW(), 1, 'day') AND status <> 'done'"
-
-FOR EACH task IN upcoming
-    SEND MAIL TO task.assignee_email SUBJECT "Task Due Tomorrow" BODY "Reminder: " + task.name + " is due tomorrow"
-NEXT task
-```
-
-Slack notifications:
-
-```basic
-ON "table:tasks:insert"
-    POST "https://hooks.slack.com/services/xxx", #{
-        text: "New task created: " + params.name,
-        channel: "#tasks"
-    }
-END ON
-```
+Use registered keywords and tools; check the generated BASIC reference first.
 
 ## Database Migration
 
-### Notion Database Properties
+A Notion database maps to a table only after a deliberate schema change.
 
-| Notion Property | General Bots Equivalent |
-|-----------------|------------------------|
-| Title | TEXT column |
-| Text | TEXT column |
-| Number | NUMERIC column |
-| Select | TEXT with validation |
-| Multi-select | JSONB array |
-| Date | DATE/TIMESTAMP column |
-| Person | User reference |
-| Files | File path references |
-| Checkbox | BOOLEAN column |
-| URL | TEXT column |
-| Email | TEXT column |
-| Phone | TEXT column |
-| Formula | Computed in BASIC |
-| Relation | Foreign key |
-| Rollup | AGGREGATE queries |
+## Notion Database Properties
 
-### Formula Migration
+Map each property to a column type in `botschema`; do not copy a `table!` into a feature crate.
 
-Notion formulas like `prop("Price") * prop("Quantity")` translate to BASIC calculations:
+## Formula Migration
 
-```basic
-' Calculate on insert/update
-total = price * quantity
-INSERT "orders", #{item: item, price: price, quantity: quantity, total: total}
+Formulas become script logic; no formula engine is documented here.
 
-' Or query with calculation
-SELECT "*, price * quantity as total FROM orders"
-```
+## Relation Migration
 
-### Relation Migration
-
-Notion relations link databases together. General Bots uses foreign keys:
-
-```basic
-' Create related tables
-CREATE TABLE "projects" (id, name, status)
-CREATE TABLE "tasks" (id, project_id, name, assignee)
-
-' Query with join
-tasks = FIND "tasks", "project_id = '" + project_id + "'"
-
-' Or use JOIN keyword
-result = JOIN "projects", "tasks", "projects.id = tasks.project_id"
-```
+Declare a relationship in `botschema`, not by naming convention.
 
 ## Template Migration
 
-### Notion Templates
+Templates in this repository live under `bottemplates/` as reference material, not as a Notion import.
 
-Notion templates are pre-filled pages. Convert to General Bots templates as BASIC scripts.
+## Notion Templates
 
-Meeting notes template:
-
-```basic
-' meeting-notes.bas
-PARAM meeting_title AS string
-PARAM attendees AS string
-PARAM date AS date
-
-DESCRIPTION "Create meeting notes document"
-
-template = "# " + meeting_title + "
-
-**Date:** " + FORMAT(date, "MMMM d, yyyy") + "
-**Attendees:** " + attendees + "
+Reuse the structure of an existing template rather than assuming a Notion template can be imported.
 
 ## Agenda
-1. 
-2. 
-3. 
+
+Meeting content is a document; the desktop edition has no agenda app in `apps=chat,drive`.
 
 ## Discussion Notes
 
+Store notes as documents under `.gbkb/` when they should inform answers.
 
 ## Action Items
-- [ ] 
-- [ ] 
+
+Track follow-up work as issues with evidence, not as a documentation plan.
 
 ## Next Meeting
-"
 
-WRITE "/meetings/" + FORMAT(date, "yyyy-MM-dd") + "-" + SLUGIFY(meeting_title) + ".md", template
-TALK "Meeting notes created: " + meeting_title
-```
+No scheduling UI is part of the reduced edition; use the full platform when scheduling is required.
 
-### Project Template
+## Project Template
 
-```basic
-' new-project.bas
-PARAM project_name AS string
-PARAM owner AS string
-
-DESCRIPTION "Create new project with standard structure"
-
-project_id = CREATE PROJECT project_name WITH DESCRIPTION "Created by template"
-ADD USER TO PROJECT project_id, owner, "owner"
-
-' Create standard tasks
-CREATE TASK "Define requirements" IN PROJECT project_id
-CREATE TASK "Create timeline" IN PROJECT project_id
-CREATE TASK "Assign resources" IN PROJECT project_id
-CREATE TASK "Kickoff meeting" IN PROJECT project_id
-CREATE TASK "First milestone review" IN PROJECT project_id
-
-TALK "Project '" + project_name + "' created with 5 starter tasks"
-```
+See the [Project App User Guide](../03-knowledge-ai/project-app.md) for the full-platform project surface.
 
 ## What You Gain
 
-### Self-Hosting
+Private documents, a local engine option and versioned scripts.
 
-Your data stays on your infrastructure. No concerns about Notion's data practices or service availability.
+## Self-Hosting
 
-### Native AI Without Extra Cost
+The stack components are pinned in `botserver/3rdparty.toml` and installed offline for the desktop edition.
 
-Notion charges $10/user/month for AI features. General Bots includes AI at no additional cost—use any LLM provider.
+## Native AI Without Extra Cost
 
-### Full Automation
+The local engine requires no provider key; the free engine uses an outside provider under its own limits.
 
-Go beyond Notion's limited automations with complete BASIC scripting:
+## Full Automation
 
-```basic
-SET SCHEDULE "every monday at 9am"
+Available through BASIC scripts where the full platform is deployed.
 
-' Generate weekly report
-projects = FIND "projects", "status = 'active'"
-tasks_completed = AGGREGATE "tasks", "COUNT", "id", "completed_at > DATEADD(NOW(), -7, 'day')"
+## Multi-Channel Access
 
-SET CONTEXT "You are a project manager. Create a concise weekly summary."
-report = LLM "Summarize: " + LEN(projects) + " active projects, " + tasks_completed + " tasks completed this week"
+The government edition is Chat and Drive; other channels belong to the full platform.
 
-SEND MAIL TO "team@company.com" SUBJECT "Weekly Project Summary" BODY report
-```
+## Custom APIs
 
-### Multi-Channel Access
-
-Access your knowledge base through any channel:
-
-```basic
-' Same bot works on web, WhatsApp, Teams, Slack
-TALK "How can I help you today?"
-HEAR question
-
-USE KB "company-wiki"
-answer = LLM question
-TALK answer
-```
-
-### Custom APIs
-
-Create APIs instantly—something not possible in Notion:
-
-```basic
-WEBHOOK "project-status"
-
-project = FIND "projects", "id = '" + params.id + "'"
-tasks = FIND "tasks", "project_id = '" + params.id + "'"
-
-WITH response
-    .project = project
-    .task_count = LEN(tasks)
-    .completed = LEN(FILTER(tasks, "status = 'done'"))
-END WITH
-```
+Chat reaches capabilities through keywords, tools and app commands, not raw REST.
 
 ## Migration Checklist
 
-### Pre-Migration
+1. Export pages and databases.
+2. Copy documents into `.gbkb/` and verify answers.
+3. Recreate required tables through migrations.
+4. Write scripts for automations using registered keywords.
+5. Deploy and verify in a fresh session.
 
-Before starting, export all Notion content in Markdown & CSV format. Inventory your databases and their properties. Document active integrations. Identify critical templates that need recreation. Set up your General Bots environment.
+## Pre-Migration
 
-### Migration
+Record the product version 7.1.2 from the root `Cargo.toml`.
 
-During the migration, organize Markdown files into the .gbkb structure. Import database CSVs to tables. Convert formulas to BASIC calculations. Recreate task boards as projects. Migrate templates to BASIC scripts. Set up automations to replace Notion workflows.
+## Migration
 
-### Post-Migration
+Use `oc` for Drive content and git for scripts and prompts.
 
-After migration, verify all content is searchable in the knowledge base. Test database queries. Confirm automations work correctly. Train your team on the new interface. Redirect any Notion integrations to General Bots.
+## Post-Migration
+
+Compare a fixed question set before retiring the Notion workspace.
 
 ## Best Practices
 
-Organize your knowledge base thoughtfully by grouping related documents in collections for better RAG results.
-
-Simplify database structures because Notion encourages complex relations while General Bots works best with cleaner schemas.
-
-Leverage AI for migration by using General Bots' LLM to help transform and summarize Notion content:
-
-```basic
-content = READ "notion-export/long-document.md"
-summary = LLM "Create a concise summary of this document: " + content
-WRITE "/summaries/document-summary.md", summary
-```
-
-Keep templates as scripts since BASIC templates are more powerful than Notion's static templates.
+Keep exports in `/tmp`, verify each batch, and do not put a secret in a document.
 
 ## See Also
 
-- [Knowledge Base](../03-knowledge-ai/README.md) - KB configuration
-- [Projects](../03-knowledge-ai/projects.md) - Project management
-- [Template Variables](../04-basic-scripting/template-variables.md) - Dynamic content
-- [Platform Comparison](./comparison-matrix.md) - Full feature comparison
+Authority: root `AGENTS.md`, `DESIGN-SYSTEM.md` §0, `botschema/README.md` and the generated BASIC reference.
+
+## Limits
+
+- No Notion importer, board app or formula engine is part of the desktop edition.
+- No price or date from the source platform is published here.
+- A database becomes a table only after a migration and a `botschema` change.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [Knowledge Base](../03-knowledge-ai/README.md)
+- [Projects](../03-knowledge-ai/projects.md)
+- [Template Variables](../04-basic-scripting/template-variables.md)

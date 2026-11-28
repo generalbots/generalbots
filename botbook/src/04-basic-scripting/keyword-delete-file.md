@@ -1,67 +1,37 @@
 # DELETE FILE 🟡 BETA
 
-> **Deprecated:** The `DELETE FILE` keyword has been unified into the [`DELETE`](keyword-delete.md) keyword. Use `DELETE` instead.
+`DELETE FILE` removes a file from bot storage.
 
----
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-## Unified DELETE Keyword
-
-The `DELETE` keyword now automatically detects file paths and handles file deletion:
+## Syntax
 
 ```basic
-' Delete a file - just use DELETE
-DELETE "path/to/file.txt"
-
-' DELETE auto-detects:
-' - URLs → HTTP DELETE
-' - table, filter → Database DELETE  
-' - path → File DELETE
+DELETE FILE "path"
 ```
 
----
-
-## Migration
-
-### Old Syntax (Deprecated)
+## Example
 
 ```basic
-' Old way - no longer needed
-DELETE FILE "temp/report.pdf"
+DELETE FILE "inbox/old.txt"
 ```
 
-### New Syntax (Recommended)
+## What it does
 
-```basic
-' New way - unified DELETE
-DELETE "temp/report.pdf"
-```
+`DELETE FILE` deletes the named file. The catalog also exposes a unified `DELETE` form.
 
----
+## Limits
 
-## Examples
+- Registered with positional arguments only — the signature shown is the exact form; named arguments are not part of the keyword.
+- Available only when the `drive` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
 
-```basic
-' Delete a temporary file
-DELETE "temp/processed.csv"
+## Related
 
-' Delete uploaded file
-DELETE "uploads/" + filename
-
-' Delete with error handling
-ON ERROR RESUME NEXT
-DELETE "temp/large-file.pdf"
-IF ERROR THEN
-    TALK "Could not delete file: " + ERROR MESSAGE
-END IF
-ON ERROR GOTO 0
-```
-
----
-
-## See Also
-
-- [DELETE](keyword-delete.md) — Unified delete keyword (HTTP, Database, File)
-- [READ](keyword-read.md) — Read file contents
-- [WRITE](keyword-write.md) — Write file contents
-- [COPY](keyword-copy.md) — Copy files
-- [MOVE](keyword-move.md) — Move/rename files
+- [`DELETE`](keyword-delete.md)
+- [DELETE](keyword-delete.md)
+- [READ](keyword-read.md)
+- [WRITE](keyword-write.md)
+- [COPY](keyword-copy.md)
+- [MOVE](keyword-move.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

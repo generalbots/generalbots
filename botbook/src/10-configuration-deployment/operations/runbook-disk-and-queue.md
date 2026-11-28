@@ -1,123 +1,68 @@
 # Runbook: disk full, failed migration or stuck queue
 
-Alert: `api_p95` burn (the database slows down when the disk is full) or a queue
-panel that keeps growing. Panel: **Analytics → Operations → Queue depth** and
-**Requests by endpoint class**.
+Free space without losing product data, diagnose a migration before re-running it, and clear a queue only after proving the runs are dead.
 
-## Trigger
+*Admin guide · resource recovery runbook*
 
-- The disk that holds PostgreSQL, OtterIO or the logs is above 90 %.
-- A migration failed and the process is retrying on every boot.
-- Queue depth grows while running stays flat (nothing is draining).
-- Dead letters accumulate in the queue panel.
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Disk alerts, boot retry on a migration, queue depth not falling | Snapshot, backup dump | Rotate logs, prune counters, inspect migration, mark dead runs | Free space, boot clean, depth falling | Restore from snapshot or dump |
 
-## Impact
+## When to use
 
-A full disk stops writes first (new messages, new sessions), then reads. A
-stuck queue looks like slow answers to users because each turn waits behind
-work that never finishes.
+Use this runbook when disk usage grows, a migration fails at boot, or queued runs stay in `running` past their deadline.
 
-## Diagnosis
+## Before you start
+
+- Take a snapshot and a database dump before touching a schema. Never re-run a migration blindly.
+- The middleware keeps 30 days of operational counters; lowering retention does not touch product data.
+- Log rotation is the cheapest space and loses no product data; moving OtterIO data is the last resort.
+
+## Steps
 
 ```bash
 # 1. Where is the space going?
 df -h /
-sudo incus exec tables -- df -h /var/lib/postgresql
-sudo incus exec drive -- df -h /opt/gbo/data
+sudo incus exec <container> -- du -sh /opt/gbo/data /opt/gbo/logs
 
-# 2. Largest directories on the host.
-sudo du -sh /opt/gbo/data/* /opt/gbo/logs/* 2>/dev/null | sort -h | tail -10
-
-# 3. Queue state: depth, running and dead letters per queue.
-#    The same numbers the dashboard shows:
+# 2. Queue state: depth, running and dead letters per queue.
 psql -h localhost -U postgres -d botserver -c \
-  "SELECT status, COUNT(*) FROM agent_runs GROUP BY status ORDER BY 2 DESC;"
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT COUNT(*) FROM handoff_queue WHERE status = 'queued';"
+  "SELECT queue, status, COUNT(*) FROM runs GROUP BY queue, status ORDER BY 3 DESC;"
 
-# 4. A failed migration leaves the process retrying at boot.
-sudo incus exec bot -- tail -200 /opt/gbo/logs/stdout.log | grep -iE "migration|diesel"
-
-# 5. Which table is growing fastest?
+# 3. A failed migration leaves the process retrying at boot; read the exact
+#    failing statement first.
 psql -h localhost -U postgres -d botserver -c \
-  "SELECT relname, pg_size_pretty(pg_total_relation_size(relid)) AS size
-     FROM pg_catalog.pg_statio_user_tables
-    ORDER BY pg_total_relation_size(relid) DESC LIMIT 10;"
+  "SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 5;"
+grep -E "migration|ERROR" /opt/gbo/logs/stdout.log | tail -30
+
+# 4. Rotate logs first, then prune only operational counters, then vacuum.
+sudo incus exec <container> -- find /opt/gbo/logs -name "*.log.*" -mtime +7 -delete
+
+# 5. Runs stuck in 'running' past their deadline are dead: mark them failed
+#    so the scheduler can retry or the operator can see the failure.
 ```
 
-## Mitigation — disk
+## Verify
 
-```bash
-# 1. Rotate logs first: it is the cheapest space and never loses product data.
-sudo find /opt/gbo/logs -name "*.log.*" -mtime +7 -delete
-sudo find /opt/gbo/logs -name "stdout.log" -size +500M -exec truncate -s 200M {} \;
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Disk | `df -h /` | headroom restored |
+| Logs | `find /opt/gbo/logs` | rotated, no product data removed |
+| Migration | `schema_migrations` and boot log | boot completes without retry loop |
+| Queue | query on `runs` | depth falls, dead runs marked failed |
+| Health | `curl` on `/health` | `200` |
 
-# 2. Prune the operational counters. The middleware keeps 30 days; lowering the
-#    retention is safe and does not touch product data.
-psql -h localhost -U postgres -d botserver -c \
-  "DELETE FROM ops_request_metrics WHERE bucket < NOW() - INTERVAL '7 days';"
+## Roll back
 
-# 3. Vacuum the tables that grew.
-psql -h localhost -U postgres -d botserver -c "VACUUM (ANALYZE) message_history;"
-
-# 4. Only then consider moving OtterIO data to a larger volume.
-```
-
-## Mitigation — failed migration
-
-```bash
-# 1. Read the exact failing statement; never re-run blindly.
-sudo incus exec bot -- grep -A 20 "migration" /opt/gbo/logs/stdout.log | tail -40
-
-# 2. Take a dump before touching the schema.
-sudo incus exec tables -- pg_dump -U postgres -F c -f /tmp/pre-migration.dump botserver
-
-# 3. If the migration is partially applied, follow
-#    restore PostgreSQL/OtterIO before rolling the binary back.
-```
-
-## Mitigation — stuck queue
-
-```bash
-# 1. Find the oldest queued run and its age.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT id, status, created_at, started_at, error
-     FROM agent_runs WHERE status IN ('queued','running')
-    ORDER BY created_at ASC LIMIT 10;"
-
-# 2. Runs stuck in 'running' past their deadline are dead: mark them failed so
-#    the scheduler can retry or the operator can see the failure.
-psql -h localhost -U postgres -d botserver -c \
-  "UPDATE agent_runs SET status = 'failed', finished_at = NOW(),
-          error = COALESCE(error, 'reaped by runbook-disk-and-queue')
-    WHERE status = 'running' AND started_at < NOW() - INTERVAL '2 hours';"
-
-# 3. Restart the worker that drains the queue if depth still does not fall.
-sudo incus exec bot -- systemctl restart botserver
-```
-
-## Verification
-
-```bash
-df -h /
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT status, COUNT(*) FROM agent_runs GROUP BY status;"
-```
-
-Expected: disk below 80 %, `queued` depth falling between two consecutive
-reads, and the Queue depth panel showing a wait p95 that stops growing. A smoke
-chat must answer within the SLO.
-
-## Rollback
-
-Nothing here is destructive except the reaper update and the counter prune, and
-both are additive (status change, retention delete). A migration rollback is a
-binary rollback plus a database restore — follow
-[deploy and rollback](./runbook-deploy-rollback.md) and
-[restore PostgreSQL/OtterIO](./runbook-restore-backup.md).
+🔴 Restore from the snapshot or dump if a prune removed anything still needed, then re-run the table. A partially applied migration is handled with [restore PostgreSQL/OtterIO](./runbook-restore-backup.md), not with a binary rollback.
 
 ## Escalation
 
-Owner: `platform-oncall`. Escalate to `storage-oncall` when the volume that is
-full holds OtterIO, and to the incident commander when the queue cannot be
-drained without dropping work.
+Owner: platform on-call. Escalate if space keeps growing after rotation or if a migration cannot be applied cleanly.
+
+## Related
+
+- [Deploy and rollback runbook](./runbook-deploy-rollback.md)
+- [Restore backup runbook](./runbook-restore-backup.md)
+- [System limits](../system-limits.md)
+- [Admin operate guide](../../admin/05-operate.md)

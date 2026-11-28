@@ -1,38 +1,36 @@
 # App Store 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/store-screen.svg" alt="App Store screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where App Store appears in the General Bots desktop">
 
-<img src="../../assets/suite/store-screen.svg" alt="Store Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-The App Store lists the applications available to this installation and lets you install, pin and manage what appears on your desktop.
+App Store browses, installs and manages applications for the desktop (registry description for `store`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `store` as preview-only. Turn on **Preview mode**, click **Start**, type **App Store** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Browse** | Every application the backend offers, with name and description |
-| **Search** | Find an app by name from the search box |
-| **Install / manage** | Add an application to your desktop or remove it from your own layout |
-| **Popularity** | The backend keeps install counts so ranking survives navigation |
+| Open the store | **App Store** |
+| Find an app | **Search the store...** |
+| Check loading | **Loading the store…** |
 
-## How this relates to the Preview switch
+1. Open **App Store**.
+2. Use **Search the store...** to find an application.
+3. Wait for **Loading the store…** to clear before choosing an entry.
 
-Two different gates control what you see, and it is worth knowing which is which:
+## Limits
 
-| Gate | Who decides | Effect |
-|---|---|---|
-| **Preview mode** | The administrator, in the `.product` file | Hides unreleased applications from everyone until they turn Preview mode on |
-| **App Store install** | You | Controls your own desktop layout, within what the installation makes available |
+- Preview-only: the registry assigns `store` to `LauncherVisibility::Preview`.
+- The shipped markup declares the search field and the loading state; no further labelled control is present in `botui/ui/suite/store/`.
 
-Installing from the store cannot reveal an application the product configuration has withheld — Preview mode decides that.
+## Related
 
-## Opening it
-
-The App Store is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **App Store** from the app menu.
-
-## See Also
-
-- [Product configuration](../../12-ecosystem-reference/README.md#preview_apps) - The `apps` and `preview_apps` lists
-- [Desktop](./desktop.md) - The shell the store installs into
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Desktop](./desktop.md) — virtual desktop connection
+- [Preview apps](../../12-ecosystem-reference/README.md#preview_apps)
+- [Suite apps](./README.md)

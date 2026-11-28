@@ -1,201 +1,59 @@
 # Terminal API 🟡 BETA
 
-> **WebSocket-based terminal for interactive shell sessions**
+The terminal family holds the routes mounted for terminal sessions.
 
----
-
-## Base URL
-
-```
-/api/terminal
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Endpoints
 
-### WebSocket Connection
+Exact lines from the [Generated api-terminal reference](./generated/api-terminal.md); the generated page is the full table.
 
-**`GET /api/terminal/ws`**
+| Method | Path |
+|---|---|
+| GET | `/api/terminal/audit` |
+| GET | `/api/terminal/create` |
+| POST | `/api/terminal/create` |
+| GET | `/api/terminal/exec` |
+| POST | `/api/terminal/exec` |
+| GET | `/api/terminal/kill` |
+| POST | `/api/terminal/kill` |
+| GET | `/api/terminal/list` |
 
-Opens a WebSocket connection for an interactive terminal session.
+## Example
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | No | Optional session ID to resume a previous terminal session |
+Minimal HTTP exchange for the first verified route (schemas are not modeled in the generated reference).
 
-**Protocol:**
-- Connect via WebSocket to `ws://host/api/terminal/ws?token=<session_token>`
-- Send JSON messages to execute commands
-- Receive JSON messages with command output
-
-**Message Format (Client → Server):**
-```json
-{
-  "type": "input",
-  "data": "ls -la\n"
-}
+```http
+GET /api/terminal/audit HTTP/1.1
+Host: localhost:8080
+Authorization: Bearer <token>
 ```
 
-**Message Format (Server → Client):**
-```json
-{
-  "type": "output",
-  "data": "total 48\ndrwxr-xr-x  6 user user 4096 Jan 15 10:30 .\n"
-}
+```http
+HTTP/1.1 200 OK
 ```
 
-**Message Types:**
+## What it does
 
-| Type | Direction | Description |
-|------|-----------|-------------|
-| `input` | Client → Server | Command input or keystroke |
-| `output` | Server → Client | Command output or error |
-| `resize` | Client → Server | Terminal resize event |
-| `exit` | Both | Terminal session ended |
+| Capability | Verified endpoint | Registered in |
+|---|---|---|
+| Terminal audit | `GET /api/terminal/audit` | `botserver/src/main_module/routes/computer_use_routes.rs` |
+| Create terminal | `GET /api/terminal/create` | `botserver/src/api/terminal/routes/mod.rs` |
+| Create terminal | `POST /api/terminal/create` | `botserver/src/api/terminal/routes/mod.rs` |
+| Terminal exec | `GET /api/terminal/exec` | `botserver/src/main_module/routes/computer_use_routes.rs` |
+| Terminal exec | `POST /api/terminal/exec` | `botserver/src/main_module/routes/computer_use_routes.rs` |
+| Terminal kill | `GET /api/terminal/kill` | `botserver/src/api/terminal/routes/mod.rs` |
+| Terminal kill | `POST /api/terminal/kill` | `botserver/src/api/terminal/routes/mod.rs` |
+| List terminal | `GET /api/terminal/list` | `botserver/src/api/terminal/routes/mod.rs` |
 
-**Resize Message:**
-```json
-{
-  "type": "resize",
-  "cols": 120,
-  "rows": 40
-}
-```
+## Limits
 
----
+- The [Generated api-terminal reference](./generated/api-terminal.md) is authoritative: no endpoint outside its table is inferred here.
+- Routes require an authenticated session unless listed in the anonymous allowlist in `botsecurity-auth/src/auth_api/public_routes.rs`.
+- The generated table does not model request or response fields; consult the mounted handler for them.
 
-### List Sessions
+## Related
 
-**`GET /api/terminal/list`**
-
-Returns all active terminal sessions.
-
-**Response:**
-```json
-{
-  "success": true,
-  "sessions": [
-    {
-      "id": "term-a1b2c3",
-      "user_id": "u123",
-      "pid": 45678,
-      "started_at": "2026-01-15T10:30:00Z",
-      "last_active": "2026-01-15T10:35:00Z",
-      "status": "running"
-    }
-  ]
-}
-```
-
----
-
-### Create Session
-
-**`POST /api/terminal/create`**
-
-Creates a new terminal session without opening a WebSocket connection.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `shell` | string | No | Shell to use (default: system default, e.g., `/bin/bash`) |
-| `workdir` | string | No | Initial working directory |
-| `env` | object | No | Additional environment variables |
-
-**Request Body:**
-```json
-{
-  "shell": "/bin/bash",
-  "workdir": "/opt/gbo",
-  "env": {
-    "TERM": "xterm-256color"
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "session": {
-    "id": "term-d4e5f6",
-    "pid": 45679,
-    "shell": "/bin/bash",
-    "created_at": "2026-01-15T10:40:00Z"
-  }
-}
-```
-
----
-
-### Kill Session
-
-**`POST /api/terminal/kill`**
-
-Terminates an active terminal session.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | ID of the terminal session to kill |
-
-**Request Body:**
-```json
-{
-  "session_id": "term-a1b2c3"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Terminal session term-a1b2c3 terminated"
-}
-```
-
----
-
-## Error Responses
-
-| Status | Description |
-|--------|-------------|
-| `400` | Invalid request (missing required parameters) |
-| `401` | Unauthorized (missing or invalid token) |
-| `404` | Session not found |
-| `429` | Rate limit exceeded (too many concurrent sessions) |
-| `500` | Internal server error |
-
----
-
-## Usage Example
-
-```javascript
-// Connect to terminal via WebSocket
-const ws = new WebSocket('ws://localhost:8080/api/terminal/ws?token=mytoken');
-
-ws.onopen = () => {
-  // Send a command
-  ws.send(JSON.stringify({ type: 'input', data: 'whoami\n' }));
-};
-
-ws.onmessage = (event) => {
-  const msg = JSON.parse(event.data);
-  if (msg.type === 'output') {
-    process.stdout.write(msg.data);
-  }
-};
-
-// Resize terminal
-ws.send(JSON.stringify({ type: 'resize', cols: 120, rows: 40 }));
-```
-
----
-
-## See Also
-
-- [Security API](security-api.md) — Command execution security and SafeCommand
-- [System API](system-api.md) — System status and version checks
+- [Generated api-terminal reference](./generated/api-terminal.md) - Full verified route table.
+- [Security API](security-api.md)
+- [System API](system-api.md)

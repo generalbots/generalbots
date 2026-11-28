@@ -1,37 +1,43 @@
 # Memory 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+## What it is
 
+Memory shows the personal profile the assistant has learned, with add, import and export controls.
 
-<img src="../../assets/suite/memory-screen.svg" alt="Memory Interface Screen" style="max-width: 100%; height: auto;">
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-Memory is the profile your assistant builds about you — preferences, context and facts it should carry between conversations. The app is where you read it, correct it and export it.
+<img src="../../assets/suite/memory-screen.svg" alt="Memory profile screen">
 
-## What it does
+## Open it
 
-| Capability | Detail |
-|---|---|
-| **View memories** | Every stored memory is listed and readable, so nothing is remembered behind your back |
-| **Add a memory** | Write one directly instead of waiting for the assistant to infer it |
-| **Import** | Bring in existing memories in bulk |
-| **Search** | Filter the list by text |
-| **Filter by kind** | Separate kinds of memory — preferences, facts, context — are grouped and filtered independently |
+| Task | Where | Label you will see |
+|---|---|---|
+| Open the app | Desktop launcher, after Preview mode is on | **Memory** |
+| Edit the profile | Header action | **Edit in Settings** |
 
-## Why it matters
+1. Turn on **Preview mode** in the sidebar.
+2. Click **Start**, then **Memory**.
 
-An assistant that remembers is more useful and also easier to get wrong. Keeping the memory list visible and editable is what makes it trustworthy: if a memory is stale or wrong, you can remove it rather than argue with it.
+## Do this
 
-## Opening it
+| Task | Control | Label you will see |
+|---|---|---|
+| Add an entry | Add action | **Add Memory**, **Kind**, **Content** |
+| Classify the entry | Kind choices | **Fact**, **Preference**, **Goal**, **Event** |
+| Save or discard | Dialog actions | **Save**, **Cancel** |
+| Move data in | Header action | **Import**, **Import Memories**, **Dry run — validate and preview counts without writing**, **Run Import** |
+| Move data out | Header action | **Export** |
+| Read the privacy line | Header | **Privacy:** |
 
-Memory is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Memory** from the app menu.
+A dry run validates and previews counts without writing; choose **Run Import** to write them.
 
 ## Limits
 
-- There is no per-memory expiry or automatic review prompt; housekeeping is manual.
-- Import is bulk-oriented — for surgical edits, add and delete individual memories instead.
+- The app does not train or retrain a model; it edits the stored profile.
+- The privacy label is shown on the surface; no external destination is named here.
 
-## See Also
+## Related
 
-- [Memory Management](../../03-knowledge-ai/memory-management.md) - How memory works
-- [Episodic Memory](../../03-knowledge-ai/episodic-memory.md) - Conversation-level recall
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Memory management](../../03-knowledge-ai/memory-management.md)
+- [Episodic memory](../../03-knowledge-ai/episodic-memory.md)
+- [Apps overview](./README.md)

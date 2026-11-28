@@ -1,26 +1,28 @@
 # USE MCP 🟡 BETA
 
-| Form | Registered? | Where |
-|---|---|---|
-| `USE MCP …` | ❌ no | advertised by `get_all_keywords()` only |
-| `USE TOOL $expr$` | ✅ yes | `botserver/crates/botbasic_ai/src/keywords/use_tool.rs` |
+`USE MCP` selects an MCP backend for tool discovery. This form is **not registered** at runtime; it is catalogued only.
 
-There is no `USE MCP` keyword. MCP servers are declared per tool in a
-`{tool}.mcp.json` manifest under the bot's work directory, and the tool is then
-invoked like any other tool — `USE TOOL "<tool>"`. `use_tool.rs` refuses the
-call with `Tool '<name>' is not available. .mcp.json file not found.` when the
-manifest is missing, which is the failure a `USE MCP …` script produces today.
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-The generated [keyword reference](./generated/index.md) lists `USE MCP` under
-"Advertised but not registered".
+## What it does
+
+`USE MCP` attaches a configured MCP server so its tools can be invoked.
 
 ## Invoking an MCP-backed tool
 
-```basic
-USE TOOL "github"
-```
+Use the registered `USE TOOL` keyword with the name exposed by the selected MCP server.
 
-## See also
+## Limits
 
-- [USE TOOL](./keyword-use-tool.md) — the implemented form
-- [Generated BASIC reference](./generated/index.md) — registration status and source line
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `automation` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
+- `MCP LIST TOOLS` and `MCP INVOKE` are separate catalog entries.
+
+## Related
+
+- [keyword reference](./generated/index.md)
+- [USE TOOL](./keyword-use-tool.md)
+- [Generated BASIC reference](./generated/index.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

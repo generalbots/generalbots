@@ -1,450 +1,166 @@
 # Testing 🟡 BETA
 
-botserver follows comprehensive testing practices to ensure reliability, performance, and maintainability of the codebase.
+Tests are split by the boundary they cross and run one crate at a time in the development container.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Overview
 
-Testing in botserver covers:
-- Unit tests for individual functions
-- Integration tests for components
-- End-to-end tests for workflows
-- Performance benchmarks
-- BASIC script testing
+Tests are split by boundary: unit tests beside the code, integration tests under `bottest/tests/integration/`, end-to-end suites under `bottest/tests/e2e/`.
 
 ## Test Organization
 
-### Directory Structure
+| Directory | Contents |
+|---|---|
+| crate `src/` | Inline `#[cfg(test)]` modules |
+| `bottest/tests/unit/` | Workspace unit policy checks |
+| `bottest/tests/integration/` | Cross-crate workflows, tenant isolation |
+| `bottest/tests/e2e/` | Browser flows through CDP |
 
-```
-src/
-├── module/
-│   ├── mod.rs         # Module code
-│   └── mod.test.rs    # Module tests
-├── basic/keywords/
-│   ├── keyword.rs     # Keyword implementation
-│   └── keyword.test.rs # Keyword tests
-tests/
-├── integration/       # Integration tests
-└── e2e/              # End-to-end tests
-```
+## Directory Structure
 
-### Test Files
+`bottest` supplies harness, services, mocks, fixtures and a CLI driver; it is a binary and test crate with features `integration`, `e2e` and `full`.
 
-Tests are colocated with source code:
-- `module.rs` - Implementation
-- `module.test.rs` - Tests
-- Or inline `#[cfg(test)]` modules
+## Test Files
+
+A test file name states the behaviour it covers; suites are registered as Cargo test targets in `bottest/Cargo.toml`.
 
 ## Running Tests
 
-### All Tests
+1. `cargo test -p <crate> --lib` for a crate.
+2. `cargo test -p botserver --bin botserver` for the server binary.
+3. `cargo test -p bottest --features integration tenant_isolation` before touching tenant-scoped handlers.
+4. `cargo test -p bottest --features e2e` for browser suites.
 
-```bash
-# Run all tests
-cargo test
+## All Tests
 
-# Run with output
-cargo test -- --nocapture
+One crate at a time: the full workspace graph does not fit the 4.5 GiB development container.
 
-# Run specific test
-cargo test test_name
+## Test Coverage
 
-# Run tests in module
-cargo test module_name::
-```
-
-### Test Coverage
-
-There is **no coverage instrumentation in this repository**: no
-`cargo-tarpaulin`, no `llvm-cov`, and no coverage gate in `.github/workflows/`.
-A coverage percentage quoted in a pull request therefore has no CI counterpart,
-and `cargo tarpaulin` is not a supported local command here.
-
-What the CI actually runs (`.github/workflows/ci.yml`):
-
-| Job | Command | Scope |
-|---|---|---|
-| `unit-tests` | `cargo test -p botserver --bin botserver` | The binary crate's unit tests |
-| `workspace-tests` | `cargo test -p <crate> --lib` (matrix) | 17 library crates |
-| `bottest-unit` | `cargo test -p bottest --test unit` | Cross-crate unit module |
-| `feature-manifest` | `cargo test -p botcore --no-default-features --features desktop-local,chat,drive manifest_reports_only_requested_features` | Feature unification guard |
-| `evaluate` | `cargo run -p boteval --bin boteval-run -- --gate …` | Paid model evaluation |
-
-`botserver` is a binary crate, so `cargo test -p botserver --lib` fails with
-"no library targets found" and tests nothing. The `--bin botserver` form is
-mandatory; the `unit-tests` job exists specifically to keep that regression from
-returning. Local runs use the same commands without the CI cache.
+The per-crate function inventory is on the [Unit test coverage by crate](./unit-coverage.md) page; line and branch coverage come from the CI coverage job.
 
 ## Unit Testing
 
-### Basic Test Structure
+A unit test asserts one behaviour of one module and needs no external service.
 
-```rust
-#[cfg(test)]
-mod tests {
-    use super::*;
+## Basic Test Structure
 
-    #[test]
-    fn test_function_success() {
-        // Arrange
-        let input = "test";
-        
-        // Act
-        let result = function_under_test(input);
-        
-        // Assert
-        assert_eq!(result, expected);
-    }
+Arrange, act, assert; keep the setup in a fixture when it is reused.
 
-    #[test]
-    #[should_panic(expected = "error message")]
-    fn test_function_failure() {
-        function_that_panics();
-    }
-}
-```
+## Async Tests
 
-### Async Tests
-
-```rust
-#[tokio::test]
-async fn test_async_function() {
-    let result = async_function().await;
-    assert!(result.is_ok());
-}
-```
+Use `#[tokio::test]` where the code is async; keep the runtime single-threaded for determinism.
 
 ## Integration Testing
 
-### Database Tests
+Integration tests start the services the workflow needs and assert across crate boundaries.
 
-```rust
-#[test]
-fn test_database_operation() {
-    // Use test database
-    let conn = establish_test_connection();
-    
-    // Run migrations
-    run_pending_migrations(&conn).unwrap();
-    
-    // Test operation
-    let result = create_user(&conn, "test_user");
-    assert!(result.is_ok());
-    
-    // Cleanup
-    rollback_transaction(&conn);
-}
-```
+## Database Tests
 
-### API Tests
+Use a throwaway database; never point a test at the developer or production database.
 
-```rust
-#[tokio::test]
-async fn test_api_endpoint() {
-    // Create test app
-    let app = create_test_app().await;
-    
-    // Make request
-    let response = app
-        .oneshot(
-            Request::builder()
-                .uri("/api/health")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    
-    // Assert response
-    assert_eq!(response.status(), StatusCode::OK);
-}
-```
+## API Tests
+
+Register the route in source before testing it; a route that does not exist is not a test target.
 
 ## BASIC Script Testing
 
-### Testing Keywords
+Script tests compile a `.bas` source through `botbasic_compiler` and assert the registered keyword behaviour.
 
-```rust
-#[test]
-fn test_custom_keyword() {
-    let mut engine = Engine::new();
-    let state = create_test_state();
-    
-    // Register keyword
-    register_keyword(&state, &mut engine);
-    
-    // Execute script
-    let script = r#"
-        let result = MY_KEYWORD("input");
-        result
-    "#;
-    
-    let result: String = engine.eval(script).unwrap();
-    assert_eq!(result, "expected output");
-}
-```
+## Testing Keywords
 
-### Testing Script Compilation
+Search the keyword registry first; an unregistered keyword cannot be tested as a feature.
 
-```rust
-#[test]
-fn test_script_compilation() {
-    let compiler = BasicCompiler::new(test_state(), test_bot_id());
-    
-    let script_path = "test.bas";
-    let result = compiler.compile_file(script_path, "work_dir");
-    
-    assert!(result.is_ok());
-    assert!(result.unwrap().mcp_tool.is_some());
-}
-```
+## Testing Script Compilation
+
+Compiler tests live in `botbasic_compiler`; script runtime tests live under `bottest/tests/integration/basic_runtime/`.
 
 ## Test Utilities
 
-### Test Fixtures
+Fixtures, mocks and port allocation live in `bottest/src/`; reuse them instead of starting ad-hoc services.
 
-```rust
-// test_utils.rs
-pub fn create_test_state() -> Arc<AppState> {
-    Arc::new(AppState {
-        conn: create_test_pool(),
-        config: test_config(),
-        // ... other fields
-    })
-}
+## Test Fixtures
 
-pub fn create_test_user() -> User {
-    User {
-        id: Uuid::new_v4(),
-        username: "test_user".to_string(),
-        email: "test@example.com".to_string(),
-        // ...
-    }
-}
-```
+Fixtures recreate data for each case so tests stay independent of order.
 
-### Mock Objects
+## Mock Objects
 
-```rust
-use mockall::*;
-
-#[automock]
-trait EmailService {
-    fn send_email(&self, to: &str, subject: &str, body: &str) -> Result<()>;
-}
-
-#[test]
-fn test_with_mock() {
-    let mut mock = MockEmailService::new();
-    mock.expect_send_email()
-        .times(1)
-        .returning(|_, _, _| Ok(()));
-    
-    // Use mock in test
-}
-```
+LLM, Zitadel, Teams and WhatsApp mocks avoid live providers and paid calls.
 
 ## Performance Testing
 
-### Benchmarks
+Measure a single crate or service; do not run a full workspace benchmark in the dev container.
 
-```rust
-#![feature(test)]
-extern crate test;
+## Benchmarks
 
-#[cfg(test)]
-mod bench {
-    use super::*;
-    use test::Bencher;
+No benchmark suite is documented here; performance gates are CI jobs.
 
-    #[bench]
-    fn bench_function(b: &mut Bencher) {
-        b.iter(|| {
-            function_to_benchmark()
-        });
-    }
-}
-```
+## Load Testing
 
-### Load Testing
-
-```bash
-# Using cargo-stress
-cargo install cargo-stress
-cargo stress --test load_test
-
-# Custom load test
-#[test]
-#[ignore] // Run with --ignored flag
-fn test_high_load() {
-    let handles: Vec<_> = (0..100)
-        .map(|_| {
-            thread::spawn(|| {
-                // Simulate load
-            })
-        })
-        .collect();
-    
-    for handle in handles {
-        handle.join().unwrap();
-    }
-}
-```
+Load tests are operator evidence, not a local default.
 
 ## Test Best Practices
 
-### Test Naming
+- Deterministic mocks over live providers.
+- One assertion theme per test.
+- No test depends on another test's state.
+- No boteval locally.
 
-```rust
-// Good: Descriptive names
-#[test]
-fn test_user_creation_with_valid_email_succeeds() {}
+## Test Naming
 
-#[test]
-fn test_user_creation_with_invalid_email_fails() {}
+Use the `test_` prefix and name the behaviour.
 
-// Bad: Generic names
-#[test]
-fn test1() {}
-```
+## Test Independence
 
-### Test Independence
+Each case recreates its data and releases its ports.
 
-```rust
-// Each test should be independent
-#[test]
-fn test_independent_1() {
-    let state = create_fresh_state();
-    // Test logic
-}
+## Test Data
 
-#[test]
-fn test_independent_2() {
-    let state = create_fresh_state(); // Fresh state
-    // Test logic
-}
-```
-
-### Test Data
-
-```rust
-// Use builders for test data
-struct UserBuilder {
-    username: String,
-    email: String,
-}
-
-impl UserBuilder {
-    fn new() -> Self {
-        Self {
-            username: "test_user".to_string(),
-            email: "test@example.com".to_string(),
-        }
-    }
-    
-    fn with_username(mut self, username: &str) -> Self {
-        self.username = username.to_string();
-        self
-    }
-    
-    fn build(self) -> User {
-        User {
-            username: self.username,
-            email: self.email,
-            // ...
-        }
-    }
-}
-```
+Data comes from fixtures, never from production or Drive.
 
 ## Continuous Integration
 
-The repository runs four test jobs in `.github/workflows/ci.yml`:
-`unit-tests`, `workspace-tests`, `bottest-unit` and `feature-manifest`. Each is
-guarded by `if: ${{ github.server_url == 'https://github.com' }}` so a
-self-hosted mirror does not attempt them.
-
-```bash
-cargo test -p botserver --bin botserver   # unit-tests
-cargo test -p <crate> --lib               # workspace-tests (17 crates)
-cargo test -p bottest --test unit         # bottest-unit
-```
-
-`clippy` and `rustfmt` are **not** part of `ci.yml`; clippy passing with zero
-warnings is a local rule, not a workflow gate.
-
-See [GitHub Actions Workflows](./github-actions.md) for every job, the pinning
-conventions and the BotBook/migration gates.
+`.github/workflows/ci.yml` runs the gates on pushes and pull requests; the Forgejo runner mirrors them.
 
 ## Test Documentation
 
-### Document Test Purpose
+Document the purpose of a non-obvious test in the test module, not in a separate plan.
 
-```rust
-/// Tests that user creation fails when email is invalid.
-/// 
-/// This test ensures that the email validation logic
-/// properly rejects malformed email addresses.
-#[test]
-fn test_invalid_email_rejection() {
-    // Test implementation
-}
-```
+## Document Test Purpose
+
+State which regression the test prevents.
 
 ## Common Testing Patterns
 
-### Arrange-Act-Assert
+Arrange-Act-Assert and Given-When-Then are both used; choose one and keep it consistent in a file.
 
-```rust
-#[test]
-fn test_pattern() {
-    // Arrange
-    let input = prepare_test_data();
-    let expected = "expected result";
-    
-    // Act
-    let result = function_under_test(input);
-    
-    // Assert
-    assert_eq!(result, expected);
-}
-```
+## Arrange-Act-Assert
 
-### Given-When-Then
+Separate setup, action and assertion.
 
-```rust
-#[test]
-fn test_user_story() {
-    // Given: A user with valid credentials
-    let user = create_valid_user();
-    
-    // When: The user attempts to login
-    let result = login(user.username, user.password);
-    
-    // Then: The login should succeed
-    assert!(result.is_ok());
-}
-```
+## Given-When-Then
 
-### Deterministic chat mock
+Use for conversation and workflow cases.
 
-Browser chat tests need a provider that answers exactly once. Use the
-repo-owned mock instead of an ad-hoc `/tmp` script:
+## Deterministic chat mock
 
-```bash
-python3 scripts/mock_llm.py                  # 127.0.0.1:8090, MOCK_MODE=answer
-MOCK_MODE=tool MOCK_TOOL=drive_fetch python3 scripts/mock_llm.py
-```
-
-`answer` streams one content chunk, one `finish_reason=stop` and one `[DONE]`
-per request; `tool` streams a single tool call. The reply is
-`MOCK-OK <sha256-prefix>` of the last user message, so a test can match the
-answer to the turn. `ATTACH-TEST` in the prompt streams a docx attachment link.
-Point the bot's `llm-url` at the mock (Vault value, never committed). A
-completed assistant frame now carries a non-empty `message_id`, so the
-assertion "one user turn → one bot message" does not depend on content
-deduplication.
+The LLM mock returns a fixed reply so a chat assertion never depends on a model.
 
 ## Summary
 
-Comprehensive testing ensures botserver's reliability and makes refactoring safe. Focus on writing clear, independent tests that cover both success and failure cases, and maintain good test coverage across the codebase.
+A test is evidence: it must reproduce the behaviour without paid calls, external credentials or ordering assumptions.
+
+## Limits
+
+- `cargo test -p botserver` alone tests nothing; use `--bin botserver`.
+- `integration` and `e2e` are separate features; `full` enables both.
+- Boteval runs on CI only.
+- The tenant isolation suite is mandatory before any tenant, bucket or org scoped change.
+
+## Related
+
+- [GitHub Actions Workflows](./github-actions.md)
+- [Testing Architecture](./architecture.md)
+- [Unit test coverage by crate](./unit-coverage.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

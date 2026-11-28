@@ -1,30 +1,31 @@
 # LAST Keyword 🟡 BETA
 
-**Syntax**
+`LAST` returns the final element of a list.
 
-```
-LAST "text"
-```
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-**Parameters**
-
-- `"text"` – A string expression from which the last word will be extracted.
-
-**Description**
-
-`LAST` returns the final whitespace‑separated token of the provided string. If the string is empty or contains only whitespace, the result is an empty string. This keyword is useful for retrieving the trailing part of a user’s input or any delimited text.
-
-**Example**
+## Syntax
 
 ```basic
-SET command = LAST user_input
-TALK "You entered the last word: " + command
+LAST(list)
 ```
 
-If `user_input` is `"search books about Rust"`, `LAST` returns `"Rust"`.
+## Example
 
-**Implementation Notes**
+```basic
+LAST(items)
+```
 
-- The keyword splits the string on any whitespace (spaces, tabs, newlines) and returns the last element.
-- It does not modify the original string.
-- Case‑insensitive; the returned word preserves the original casing.
+## What it does
+
+`LAST` is a registered engine function used as a call expression; it reads the last element of a list.
+
+## Limits
+
+- Registered with positional arguments only — the signature shown is the exact form; named arguments are not part of the keyword.
+- Registered as an engine function, not a statement (`crates/botbasic_core/src/keywords/last.rs`).
+
+## Related
+
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

@@ -1,38 +1,37 @@
 # Timer 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/timer-screen.svg" alt="Timer screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Timer appears in the General Bots desktop">
 
-<img src="../../assets/suite/timer-screen.svg" alt="Timer Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Timer is a countdown and focus timer that lives in the suite, so a session timer does not have to live on another device.
+Timer is a Pomodoro and countdown timer with notifications (registry description for `timer`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `timer` as always visible. Click **Start**, type **Timer** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Countdown** | Set a duration and run it down |
-| **Focus sessions** | Built for work intervals rather than one-off alarms |
-| **Desktop presence** | Runs as a window in the desktop shell, alongside the work it times |
+| Pick a mode | **Focus**, **Short Break**, **Long Break** |
+| Start the count | **Start** |
+| Hold the count | **Pause** |
+| Begin again | **Reset** |
+| Read the notification | **Time's up! Take a break.** |
 
-## Choosing between the time apps
+1. Choose **Focus**, **Short Break** or **Long Break**.
+2. Choose **Start**; use **Pause** to hold the count and **Reset** to begin again.
+3. At the end, the app shows **Time's up! Take a break.**
 
-The suite has three time-related surfaces, and they are not interchangeable:
+## Limits
 
-| App | Purpose |
-|---|---|
-| **Timer** | A countdown for the next N minutes |
-| [Time Clock](./timeclock.md) | Attendance and worked hours, with overtime records |
-| [Clock widget](clock-widget.md) | Always-on current time on the desktop |
+- The shipped UI offers exactly three modes: **Focus**, **Short Break** and **Long Break**; no fourth mode is declared in `botui/ui/suite/timer/`.
 
-Use Timer for attention, Time Clock for the record, and the Clock widget for orientation.
+## Related
 
-## Opening it
-
-Timer is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Timer** from the app menu.
-
-## See Also
-
-- [Clock widget](./clock-widget.md) - Desktop clock
-- [Time Clock](./timeclock.md) - Attendance and hours
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Time Clock](./timeclock.md) — attendance and overtime
+- [Clock Widget](./clock-widget.md)
+- [Suite apps](./README.md)

@@ -1,105 +1,132 @@
 # Microsoft 365 Migration Guide 🟡 BETA
 
-Migrating from Microsoft 365 to self-hosted infrastructure.
+This guide describes what can and cannot move from Microsoft 365 to a self-hosted General Bots deployment.
+
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Microsoft 365 (formerly Office 365) includes multiple services that need to be migrated to different self-hosted components.
+| Capability | What ships |
+|---|---|
+| Surfaces | Chat and Drive only in the government edition (`apps=chat,drive`) |
+| Engines | On this computer, own server or key, free model, subscription agent |
+| Data | Local engine keeps text on the machine; other engines are chosen explicitly |
+| Install | Offline installer with SHA-256 checked assets in `botserver-installers/` |
+| Version | 7.1.2 from the root `Cargo.toml` |
 
 ## Service Mapping
 
-| Microsoft 365 Service | Self-Hosted Alternative | Migration Tool |
-|----------------------|------------------------|----------------|
-| Exchange Online | Mail server (Stalwart, etc.) | imapsync |
-| OneDrive | OtterIO or Nextcloud | rclone |
-| SharePoint | OtterIO + Wiki/CMS | rclone + export tools |
-| Teams | Mattermost, General Bots, etc. | Export/Import APIs |
-| Azure AD | Keycloak, Authentik, Zitadel | LDAP export |
+| Microsoft 365 service | General Bots counterpart |
+|---|---|
+| Exchange Online | Stack mail server (Stalwart) in a self-hosted deployment |
+| OneDrive / SharePoint | `.gbdrive/` and `.gbkb/` in OtterIO buckets |
+| Azure AD / Entra | Zitadel in the full product; local administrator in the desktop edition |
+| Word / Excel files | Documents in Drive, used in chat |
 
 ## Migration Steps
 
-### 1. Email Migration (Exchange Online)
+1. Export mail, files and directory data with provider tools.
+2. Classify each artifact into script, document, file or setting.
+3. Copy documents into the bot bucket with `oc`.
+4. Configure mail and identity outside the repository.
+5. Verify access and one answer from an imported document.
 
-Before beginning the email migration, ensure IMAP access is enabled in Exchange Online, your target mail server is configured, and you have user credentials or app passwords available.
+## 1. Email Migration (Exchange Online)
 
-The migration process uses imapsync for mailbox migration. Migrate in batches to avoid throttling from Microsoft's servers, and preserve folder structure and flags during transfer.
+Export through the provider tooling. No mailbox converter ships in this repository.
 
-Keep in mind that Exchange uses proprietary features such as categories that may not transfer cleanly. Calendar and contacts require separate migration using CalDAV and CardDAV protocols. Shared mailboxes require special handling and may need to be migrated individually.
+## 2. File Migration (OneDrive/SharePoint)
 
-### 2. File Migration (OneDrive/SharePoint)
+Use `oc` with credentials from `secret/gbo/drive`; place answer sources under `.gbkb/` and user files under `.gbdrive/`.
 
-Prerequisites include having the OneDrive sync client or API access configured, sufficient storage on the target system, and adequate network bandwidth for the transfer.
+## 3. User Migration (Azure AD)
 
-Use rclone with the OneDrive backend for the migration process. Maintain folder structure during transfer and preserve timestamps where possible.
-
-Be aware that SharePoint metadata won't transfer automatically and may need manual recreation. Version history is typically lost during migration. Permissions need to be recreated on the target system.
-
-### 3. User Migration (Azure AD)
-
-Prepare for user migration by setting up Azure AD Connect or API access, and ensure your target identity provider is ready to receive users.
-
-Export users via PowerShell or Graph API, transform the data to the target format such as LDIF or JSON, then import to your new identity provider.
-
-Important considerations include that passwords cannot be exported from Azure AD, so users will need to reset their passwords. MFA settings require reconfiguration on the new system. Group memberships need mapping to equivalent structures in the target system.
+The full product uses Zitadel; the government desktop edition signs in with the administrator created by the wizard.
 
 ## Common Challenges
 
-### API Throttling
+| Challenge | Handling |
+|---|---|
+| API throttling | Export in small batches |
+| Data volume | Verify each batch with a checksum |
+| Feature parity | Compare against Chat and Drive, not the whole Suite |
 
-Microsoft throttles API calls to protect their infrastructure. Plan for a slow, steady migration rather than attempting bulk transfers. Use batch operations where possible and consider running migrations during off-peak hours.
+## API Throttling
 
-### Data Volume
+Provider-side; batch the export and retry later rather than changing the local import.
 
-Large organizations may have accumulated terabytes of OneDrive and SharePoint data, years of email history, and thousands of users. Factor this into your timeline and resource planning.
+## Data Volume
 
-### Feature Parity
+Track transfer size locally and verify each bucket after copy.
 
-Some M365 features have no direct equivalent in self-hosted solutions. Power Automate workflows will need to be recreated using different automation tools. SharePoint lists and forms require alternative solutions. Teams channel history may be difficult to preserve in its original format.
+## Feature Parity
+
+The desktop edition exposes Chat and Drive only; collaboration apps are out of scope.
 
 ## Tools and Utilities
 
-### PowerShell for Export
+Provider export tools and `oc`. No Microsoft-specific utility is committed here.
 
-The Azure AD PowerShell module handles user export operations. Exchange Online PowerShell provides mailbox information. SharePoint Online PowerShell helps with site inventory and metadata export.
+## PowerShell for Export
 
-### Graph API
+Run on the operator's machine against the source tenant; store credentials outside the repository.
 
-The Graph API provides programmatic access to most M365 services and is useful for custom migration scripts. Using it requires app registration and appropriate permissions in your Azure tenant.
+## Graph API
 
-### Third-Party Tools
+Provider-side export API; no token is documented in this book.
 
-Commercial options include BitTitan MigrationWiz and Sharegate, which provide guided migration experiences. Various open-source scripts are available on GitHub for more customized approaches.
+## Third-Party Tools
+
+Any third-party exporter is the operator's choice; it is not part of this codebase.
 
 ## Post-Migration
 
-### DNS Changes
+1. Update DNS and user instructions.
+2. Verify health on port 8080.
+3. Confirm one chat answer from an imported file.
+4. Keep the source tenant readable until validation passes.
 
-Update MX records to point to your new email server. Update autodiscover records for email client configuration. Consider keeping a hybrid setup temporarily to catch any missed emails during the transition.
+## DNS Changes
 
-### User Communication
+Handled by Caddy configuration on the proxy container; validate before reload.
 
-Provide new login credentials to all users. Document any changed procedures and differences from the M365 experience. Offer training sessions on the new tools to ensure smooth adoption.
+## User Communication
 
-### Validation
+Explain the four engines and the privacy line in Settings.
 
-Verify email delivery works correctly in both directions. Test file access to ensure permissions transferred properly. Confirm authentication works for all migrated users.
+## Validation
+
+Compare a fixed question set with the source documents.
 
 ## Cost Considerations
 
-### Subscription Overlap
+Hardware plus any external engine; no subscription price is published here.
 
-You may need to maintain M365 subscriptions during the migration period. Consider read-only licenses for archive access if you need to retain access to historical data.
+## Subscription Overlap
 
-### Data Transfer Costs
+Keep the source subscription until validation is complete.
 
-Factor in egress charges from Microsoft when transferring large amounts of data. Account for bandwidth costs if transferring over the internet rather than dedicated connections.
+## Data Transfer Costs
+
+Provider-side; keep the export local.
 
 ## Timeline Estimates
 
-Small organizations with fewer than 50 users typically complete migration in 1-2 weeks. Medium organizations with 50-500 users usually require 1-2 months. Large organizations with more than 500 users should plan for 2-6 months.
-
-Factors affecting timeline include data volume, network speed, complexity of the existing setup, and user training needs.
+No duration is promised; it depends on the data and the verification results.
 
 ## Next Steps
 
-Review the [Common Concepts](./common-concepts.md) guide for general migration principles. See [Validation](./validation.md) for detailed testing procedures to verify your migration succeeded.
+Read [Common Migration Concepts](./common-concepts.md) and [Validation](./validation.md).
+
+## Limits
+
+- No automated Microsoft 365 migration tool exists in this repository.
+- No price, date or quota is asserted for the source platform.
+- The desktop edition cannot replace every Microsoft 365 service.
+
+## Related
+
+- [Common Migration Concepts](./common-concepts.md)
+- [Validation](./validation.md)
+- [Google Workspace Migration Guide](./google-workspace.md)
+- [Migration Overview](./overview.md)

@@ -1,446 +1,204 @@
 # End-to-End Testing 🟡 BETA
 
-End-to-end (E2E) testing validates complete user workflows from platform loading through authentication, interaction, and logout.
+End-to-end suites drive the real browser through Chrome DevTools Protocol and keep evidence for every case.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Overview
 
-E2E tests simulate real user interactions:
-
-1. **Platform Loading** - UI and API infrastructure operational
-2. **botserver Initialization** - Backend service running and ready
-3. **User Authentication** - Login workflow functional
-4. **Chat Interaction** - Message sending and receiving
-5. **Logout** - Session management and access control
+End-to-end suites drive the real browser through Chrome DevTools Protocol using `chromiumoxide` in `bottest`; they do not require a WebDriver binary.
 
 ## Complete Platform Flow Test
 
-The main E2E test validates the entire user journey:
-
-```rust
-#[tokio::test]
-async fn test_complete_platform_flow_login_chat_logout() {
-    // Setup
-    let ctx = E2ETestContext::setup_with_browser().await?;
-    let browser = ctx.browser.as_ref().unwrap();
-
-    // Phase 1: Platform Loading
-    verify_platform_loading(&ctx).await?;
-
-    // Phase 2: botserver Running
-    verify_botserver_running(&ctx).await?;
-
-    // Phase 3: User Login
-    test_user_login(browser, &ctx).await?;
-
-    // Phase 4: Chat Interaction
-    test_chat_interaction(browser, &ctx).await?;
-
-    // Phase 5: Logout
-    test_user_logout(browser, &ctx).await?;
-
-    ctx.close().await;
-}
-```
+`bottest/tests/e2e/platform_flow.rs` covers platform loading, server readiness, authentication, chat interaction and logout. Other suites cover auth flow, dashboard, desktop-local chat and the Vibe workbench.
 
 ## Test Phases
 
-### Phase 1: Platform Loading
+| Phase | What is asserted |
+|---|---|
+| Platform loading | The suite shell route responds |
+| botserver initialization | `/health` becomes ready |
+| User authentication | `/api/auth` establishes a session |
+| Chat interaction | A message produces a bot reply |
+| Logout | Session state is cleared |
 
-Verifies UI and API infrastructure:
+## Phase 1: Platform Loading
 
-```rust
-verify_platform_loading(&ctx).await?
-```
+Open the desktop route (`/` or `/drive`), not a suite HTML fragment; individual app pages are HTMX partials that need the shell (root `AGENTS.md`, Suite Apps).
 
-Checks:
-- Health endpoint responds with 2xx status
-- API endpoints are accessible
-- Database migrations completed
-- Services are initialized
+## Phase 2: botserver Initialization
 
-### Phase 2: botserver Initialization
+Wait for health on the development port 8080. The desktop sidecar waits for `/api/product` before showing its window.
 
-Verifies the backend service is operational:
+## Phase 3: User Authentication
 
-```rust
-verify_botserver_running(&ctx).await?
-```
+The chat socket opens only after `/api/auth` answers; an earlier socket carries empty identity fields (root `AGENTS.md`, gbgov Edition).
 
-Checks:
-- Process is alive and responding
-- Configuration properly loaded
-- Dependencies connected (DB, cache, storage)
-- Health checks pass
+## Phase 4: Chat Interaction
 
-### Phase 3: User Authentication
+Send one message at a time, read the reply, then decide the next message. Never batch several fields into one script.
 
-Tests the login workflow:
+## Phase 5: Logout & Session Management
 
-```rust
-test_user_login(browser, &ctx).await?
-```
-
-Tests:
-- Navigate to login page
-- Form elements present and functional
-- Accept valid test credentials (test@example.com / TestPassword123!)
-- Create session and authentication token
-- Redirect to dashboard/chat interface
-
-### Phase 4: Chat Interaction
-
-Tests messaging functionality:
-
-```rust
-test_chat_interaction(browser, &ctx).await?
-```
-
-Tests:
-- Chat interface loads correctly
-- User can type and send messages
-- Bot responds with valid output
-- Message history persists
-- Multiple exchanges work correctly
-
-### Phase 5: Logout & Session Management
-
-Tests secure session handling:
-
-```rust
-test_user_logout(browser, &ctx).await?
-```
-
-Tests:
-- Logout button/action works
-- Session is invalidated
-- User redirected to login page
-- Protected routes block unauthenticated access
-- Cannot access chat after logout
+Verify that session state is gone and that a fresh session starts with `start.bas` only once.
 
 ## Running E2E Tests
 
-### HTTP-Only Tests (No Browser Required)
+1. Start the stack and wait for health.
+2. Run the selected suite with `cargo test -p bottest --features e2e`.
+3. Read the evidence written by the harness.
+4. Stop the stack.
 
-These tests verify API and infrastructure without browser automation:
+## HTTP-Only Tests (No Browser Required)
 
-```bash
-cd gb/bottest
+Health and route contract checks can run without Chrome; they do not prove the UI works.
 
-# Platform loading verification
-cargo test --test e2e test_platform_loading_http_only -- --nocapture
+## Platform loading verification
 
-# botserver startup verification
-cargo test --test e2e test_botserver_startup -- --nocapture
-```
+A status code alone is not UI evidence; the shell must render.
 
-Execution time: ~2-5 seconds
+## botserver startup verification
 
-### Complete Flow Tests (Requires WebDriver)
+`curl -s http://localhost:8080/health` is the readiness gate.
 
-Full browser-based tests with user interactions:
+## Complete Flow Tests (Requires WebDriver)
 
-```bash
-# Start WebDriver first
-chromedriver --port=4444 &
-
-# Run complete platform flow
-cargo test --test e2e test_complete_platform_flow_login_chat_logout -- --nocapture
-
-# Run simplified flow
-cargo test --test e2e test_login_and_chat_flow -- --nocapture
-```
-
-Execution time: ~30-60 seconds
+The repository uses Chrome DevTools Protocol directly; a WebDriver server is not part of the documented flow.
 
 ## WebDriver Setup
 
-### Option 1: Local Installation
+Use an existing Chrome with remote debugging on port 9222 and connect through CDP. One tab per active issue; recycle finished tabs and never close the browser.
 
-```bash
-# Download chromedriver from https://chromedriver.chromium.org/
-# Place in PATH, then start:
-chromedriver --port=4444
-```
+## Option 1: Local Installation
 
-### Option 2: Docker
+Start Chrome with `--remote-debugging-port=9222` and a profile under `/tmp`.
 
-```bash
-docker run -d -p 4444:4444 selenium/standalone-chrome
-```
+## Option 2: Docker
 
-### Option 3: Docker Compose
+No Docker-based WebDriver is documented here; the harness speaks CDP.
 
-```bash
-docker-compose up -d webdriver
-```
+## Option 3: Docker Compose
+
+No Compose-based WebDriver is documented here.
 
 ## Environment Variables
 
-Control test behavior:
+Runtime configuration comes from the repository `.env` and the harness; only `VAULT_*` variables belong in `.env`.
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `HEADED` | unset | Show browser window instead of headless |
-| `WEBDRIVER_URL` | `http://localhost:4444` | WebDriver server endpoint |
-| `SKIP_E2E_TESTS` | unset | Skip E2E tests if set |
-| `RUST_LOG` | info | Logging level: debug, info, warn, error |
-| `KEEP_TEMP_STACK_ON_ERROR` | unset | Preserve temp directory on failure |
+## Examples
 
-### Examples
+Use the suite flags in `bottest/src/cli/args.rs`; do not invent an environment variable.
 
-```bash
-# Show browser UI for debugging
-HEADED=1 cargo test --test e2e -- --nocapture
+## Show browser UI for debugging
 
-# Use custom WebDriver
-WEBDRIVER_URL=http://localhost:4445 cargo test --test e2e -- --nocapture
+Connect to the running Chrome instance rather than launching a second browser.
 
-# Verbose logging
-RUST_LOG=debug cargo test --test e2e -- --nocapture
+## Use custom WebDriver
 
-# Run single-threaded with output
-cargo test --test e2e -- --nocapture --test-threads=1
-```
+Not applicable: CDP is the transport.
+
+## Verbose logging
+
+`RUST_LOG=info` is the normal level; trace is for a single reproduction.
+
+## Run single-threaded with output
+
+Run a single named test when diagnosing a flaky case.
 
 ## Test Helpers
 
-Reusable helper functions for custom tests:
-
-```rust
-// Verify platform is operational
-verify_platform_loading(&ctx) -> Result<()>
-
-// Verify botserver is running
-verify_botserver_running(&ctx) -> Result<()>
-
-// Perform login with credentials
-test_user_login(browser, &ctx) -> Result<()>
-
-// Send message and wait for response
-test_chat_interaction(browser, &ctx) -> Result<()>
-
-// Logout and verify session invalidation
-test_user_logout(browser, &ctx) -> Result<()>
-```
+The harness exposes a bot runner, conversation helper, fixtures and evidence writer; service modules start PostgreSQL, Valkey, OtterIO and the browser service.
 
 ## Test Context
 
-Setup a test context for E2E testing:
-
-```rust
-use bottest::prelude::*;
-use bottest::web::{Browser, BrowserConfig};
-
-// HTTP-only context
-let ctx = E2ETestContext::setup().await?;
-
-// With browser automation
-let ctx = E2ETestContext::setup_with_browser().await?;
-let browser = ctx.browser.as_ref().unwrap();
-
-// Access base URL
-let url = ctx.base_url();
-
-// Access running server
-let is_running = ctx.server.is_running();
-
-// Cleanup
-ctx.close().await;
-```
+Each case runs against an isolated stack with its own ports and data.
 
 ## Common Issues
 
-### WebDriver Not Available
+| Symptom | Check |
+|---|---|
+| Browser not reachable | Chrome CDP listener and tab reuse |
+| Port already in use | The harness port allocator and stale processes |
+| Health never ready | Bootstrap and Vault seal state |
+| No bot reply | Prompt files and tool registration |
 
-**Problem**: Test fails with "WebDriver not available"
+## WebDriver Not Available
 
-**Solution**:
-```bash
-# Start WebDriver
-chromedriver --port=4444
-# or
-docker run -d -p 4444:4444 selenium/standalone-chrome
-```
+Start Chrome with remote debugging; the harness does not install a driver for you.
 
-### Port Already in Use
+## Port Already in Use
 
-**Problem**: Services fail to start due to port conflicts
+Stop stale processes; do not kill a build that another agent is running.
 
-**Solution**:
-```bash
-# Kill existing services
-pkill -f chromedriver
-pkill -f botserver
-pkill -f postgres
-pkill -f redis-server
-```
+## Test Hangs or Timeout
 
-### Test Hangs or Timeout
+Split the case into one-shot steps and read state between them; do not put polling loops in a browser script.
 
-**Problem**: Test appears to hang or timeout
+## Browser Connection Issues
 
-**Solution**:
-```bash
-# Run with timeout and verbose output
-timeout 120s RUST_LOG=debug cargo test --test e2e test_name -- --nocapture --test-threads=1
-```
-
-### Browser Connection Issues
-
-**Problem**: Browser fails to connect to WebDriver
-
-**Solution**:
-```bash
-# Use different WebDriver port
-WEBDRIVER_URL=http://localhost:4445 cargo test --test e2e -- --nocapture
-```
+Re-locate the page at the start of each step; a previous step may have closed the tab.
 
 ## Debugging
 
-### View Test Output
-```bash
-# Show all output
-cargo test --test e2e test_name -- --nocapture
+Take screenshots under `/tmp`, one action per script, and print the observed state after each step.
 
-# With timestamps
-RUST_LOG=debug cargo test --test e2e test_name -- --nocapture
+## View Test Output
 
-# Save to file
-cargo test --test e2e test_name -- --nocapture 2>&1 | tee test.log
-```
+Read the harness report and the server log together.
 
-### Watch Browser in Action
-```bash
-# Run with visible browser
-HEADED=1 cargo test --test e2e test_name -- --nocapture --test-threads=1
-```
+## Watch Browser in Action
 
-### Check Server Logs
-```bash
-# Monitor logs while tests run
-tail -f /tmp/bottest-*/botserver.log
+Keep one tab per active issue visible in the shared Chrome instance.
 
-# In another terminal:
-cargo test --test e2e test_name -- --nocapture
-```
+## Check Server Logs
+
+Client errors are logged with a `CLIENT:` prefix; drive sync with `[drive_monitor]`.
 
 ## Performance
 
-Typical execution times:
-
-| Test | Time | Resources |
-|------|------|-----------|
-| Platform loading (HTTP-only) | ~2s | Minimal |
-| botserver startup (HTTP-only) | ~5s | Minimal |
-| Login and chat flow | ~20s | Browser + Memory |
-| Complete flow with all phases | ~45s | Browser + Memory |
-| Full E2E test suite | ~2-3 min | High |
-
-Use release mode for faster execution:
-```bash
-cargo test --test e2e --release -- --nocapture
-```
+One build at a time, `jobs = 3` from `.cargo/config.toml`. Do not block on a build; work on other files while it runs.
 
 ## CI/CD Integration
 
-### GitHub Actions Example
+CI runs the guards and suites; boteval runs on CI only and is never invoked locally.
 
-```yaml
-name: E2E Tests
-on: [push, pull_request]
+## GitHub Actions Example
 
-jobs:
-  e2e:
-    runs-on: ubuntu-latest
-    services:
-      chromedriver:
-        image: selenium/standalone-chrome
-        options: --shm-size=2gb
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-      - run: cd gb/bottest && cargo test --test e2e -- --nocapture
-```
+Use the job shapes in `.github/workflows/ci.yml` rather than a copied snippet.
 
 ## Temporary Stack Architecture (Future)
 
-When botserver implements `--temp-stack`, E2E tests will run in isolated environments:
-
-```bash
-botserver --temp-stack
-# Creates: /tmp/botserver-test-{timestamp}-{random}/
-# With isolated: PostgreSQL, Redis, OtterIO, Mock LLM
-# Auto-cleanup after test completion
-```
-
-Benefits:
-- ✓ Isolation - Each test in separate environment
-- ✓ Reproducibility - Consistent setup every time
-- ✓ Automation - No manual configuration
-- ✓ Safety - Won't interfere with development
-- ✓ Cleanup - Automatic resource management
-- ✓ Parallel - Multiple tests simultaneously
-- ✓ CI/CD Ready - Perfect for automated pipelines
+Plans live in issues; this page documents the harness that exists in `bottest/src/`.
 
 ## Writing Custom E2E Tests
 
-Create new test files in `gb/bottest/tests/e2e/`:
-
-```rust
-#[tokio::test]
-async fn test_my_feature() {
-    // Setup context
-    let ctx = E2ETestContext::setup_with_browser().await?;
-    let browser = ctx.browser.as_ref().unwrap();
-
-    // Navigate to feature
-    browser.navigate(&format!("{}/my-feature", ctx.base_url())).await?;
-
-    // Interact with UI
-    browser.click("button.action").await?;
-    browser.wait_for_element(".result", Duration::from_secs(10)).await?;
-
-    // Verify results
-    let text = browser.get_text(".result").await?;
-    assert_eq!(text, "Expected result");
-
-    // Cleanup
-    ctx.close().await;
-}
-```
-
-Register in `tests/e2e/mod.rs`:
-
-```rust
-mod my_feature;
-```
+Add a test under `bottest/tests/e2e/`, use the harness fixtures, and keep browser interaction in one-step scripts.
 
 ## Best Practices
 
-1. **Keep tests focused** - Test one user workflow per test
-2. **Use meaningful names** - `test_complete_platform_flow` not `test_1`
-3. **Explicit waits** - Use `wait_for_element` instead of `sleep`
-4. **Test realistic flows** - Use actual test credentials
-5. **Verify results explicitly** - Check status codes, UI elements, and state
-6. **Clean up properly** - Always call `ctx.close().await`
-7. **Handle errors gracefully** - Use `?` operator for error propagation
-8. **Make tests independent** - Don't rely on test execution order
+- One action per browser script; print state and stop.
+- No long polling loops, no sleeps longer than a few seconds.
+- Never run a paid model locally; use the LLM mock.
+- Keep screenshots out of the repository.
 
 ## Test Success Criteria
 
-✓ Platform fully loads without errors
-✓ botserver starts and becomes ready
-✓ User can login with credentials
-✓ Chat messages are sent and responses received
-✓ User can logout and session is invalidated
-✓ Protected routes block unauthenticated access
-✓ Tests run consistently multiple times
-✓ Tests complete within acceptable time (~60 seconds)
+A case passes only when its assertions and its evidence both show the expected behaviour.
 
 ## See Also
 
-- [Testing Overview](./README.md) - Testing strategy and structure
-- [Testing](./testing.md) - test suites and how to run them
-- [Test Architecture](./architecture.md) - Design patterns and best practices
+Authority: `bottest/tests/e2e/`, `bottest/src/web/`, root `AGENTS.md` (Mandatory Browser Testing, Fragmented CDP Control).
+
+## Limits
+
+- `bottest` uses `chromiumoxide` / CDP, not WebDriver or WebSocket scripts.
+- Boteval is CI-only; no local command spends model calls.
+- Individual suite HTML files are fragments and must be opened through the desktop shell.
+- Only the driver restarts botserver after a build.
+
+## Related
+
+- [Testing Architecture](./architecture.md)
+- [Testing](./testing.md)
+- [CI/CD Integration](./ci-cd.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

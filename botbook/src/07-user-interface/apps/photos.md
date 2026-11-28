@@ -1,35 +1,39 @@
 # Photos 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/photos-screen.svg" alt="Photos screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Photos appears in the General Bots desktop">
 
-<img src="../../assets/suite/photos-screen.svg" alt="Photos Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Photos is a gallery over the images already in your [Drive](./drive.md), with a lightbox for viewing and a simple editor for small corrections.
+Photos is a photo gallery from Drive with lightbox viewing (registry description for `photos`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `photos` as always visible. Click **Start**, type **Photos** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Gallery** | Thumbnails of the images in your Drive, with a lightbox for full-size viewing |
-| **Open from Drive** | Works on images that live in Drive paths you already have |
-| **Edit** | A lightweight editor for crops and adjustments |
-| **Save** | Save changes in place, or **save a copy** to a Drive path you choose |
-| **Revert** | Discard edits and return to the stored image |
+| Load the gallery | **Photos**, **Refresh** |
+| Rotate an image | **⟳ Rotate** (Rotate 90°) |
+| Flip an image | **⇋ Flip H**, **⇅ Flip V** |
+| Undo edits | **↺ Reset** (Revert all edits) |
+| Keep the edit | **Save** (Save to Drive, same file) |
+| Keep a copy | **Save As…** (Save as a copy in Drive) |
 
-Photos is deliberately not a file manager — it reads the Drive rather than replacing it. Anything structural (moving, sharing, deleting files) belongs in [Explorer](./drive.md).
-
-## Opening it
-
-Photos is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Photos** from the app menu.
+1. Open **Photos** and wait for the images from Drive to load.
+2. Pick an image, then rotate or flip it with **⟳ Rotate**, **⇋ Flip H** or **⇅ Flip V**.
+3. Choose **Save** to write back to the same Drive file, or **Save As…** for a copy.
 
 ## Limits
 
-- Formats are limited to what the browser can decode; unsupported images report a decode error rather than being converted.
-- The editor is for quick corrections, not composite work. For layered editing, use [Canvas](./canvas.md).
+- Images are read from Drive; the editor's own save targets are **Save** (same file) and **Save As…** (copy).
+- The empty/loading state reads **Loading your images from Drive…**.
 
-## See Also
+## Related
 
-- [Explorer](./drive.md) - Where the files live
-- [Canvas](./canvas.md) - Creative surface
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Drive](./drive.md) — the file source for the gallery
+- [Canvas](./canvas.md) — creative canvas
+- [Suite apps](./README.md)

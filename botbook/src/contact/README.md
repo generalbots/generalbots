@@ -1,37 +1,41 @@
 # Contact 🟡 BETA
 
+This page lists the channels for security reports, community questions and legal documents in the Desktop guide.
+
+![The four BotBook guides: Lite, Desktop, Admin and Dev; this page belongs to Desktop.](../assets/guides/guide-map.svg)
+
 ## Get in Touch
 
-- 🌐 **Website**: [generalbots.org](https://generalbots.org)
-- 📧 **Email**: support@generalbots.org
-- 📞 **WhatsApp (Eric, Itália)**: +39 345 142 9009
+| Purpose | Channel |
+|---|---|
+| Security report | `security@generalbots.org` (the address published in the security pages) |
+| Bug report or feature request | The issue tracker of the `generalbots/generalbots` repository |
+| Product site | [generalbots.org](https://generalbots.org) |
+
+1. Choose the channel from the table.
+2. For a security report, use the email address. Do not open a public issue for a confidential report.
+3. For a bug or a request, open an issue with the steps that reproduce it.
 
 ## Data Protection
 
-Questions about data protection can be sent to the Data Protection Officer (DPO)
-at security@generalbots.org.
+Send data protection questions to `security@generalbots.org`. The address is published in the security pages of the repository. Read the [Privacy Policy](/privacy) before you send personal data.
 
 ## Open Source Community
 
-General Bots is open source and we welcome contributions:
-
-- Report issues on GitHub
-- Submit pull requests
-- Join discussions
-- Share your use cases
+1. Find the repository from the product site.
+2. Read an existing issue before you open a new one.
+3. Open an issue with the observed behaviour, the expected behaviour and the version you used.
+4. Submit a pull request with the change and the evidence that verifies it.
 
 ## Legal
 
 - [Terms of Service](/terms)
 - [Privacy Policy](/privacy)
 
----
+## Related
 
-*General Bots® — Enterprise conversational AI platform*  
-*Copyright © General Bots*
+- [Help — Desktop guide](../desktop/08-help.md)
+- [Desktop guide](../desktop/index.md)
+- [Introduction](../introduction.md)
 
----
-
-<div align="center">
-  <img src="../assets/gb-logo.svg" alt="General Bots" width="120">
-</div>
+<img src="../assets/gb-logo.svg" alt="General Bots" width="120">

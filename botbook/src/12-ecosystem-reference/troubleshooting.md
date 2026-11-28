@@ -1,602 +1,146 @@
 # Troubleshooting 🟡 BETA
 
-This guide covers common issues you may encounter with botserver and their solutions.
+Troubleshooting starts with one health check and one log read, then fixes the root cause rather than restarting services.
 
----
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Quick Diagnostics
 
-### Check Overall Status
+1. `curl -s http://localhost:8080/health` — botserver readiness.
+2. `ps aux | grep -E "(botserver|botui)" | grep -v grep` — process state.
+3. `tail -f botserver.log botui.log` — application logs.
+4. Check the container runtime for service state; do not expose internal addresses.
 
-```bash
-# View all service status
-./botserver status
+## Check Overall Status
 
-# Check specific service
-./botserver status llm
-./botserver status tables
-./botserver status vault
-```
+The quick health check is on port 8080; the desktop sidecar polls `/api/product` before showing its window (root `AGENTS.md`, Sidecar Lifecycle). A hidden window is usually an API-poll failure, not a UI fault.
 
-### View Logs
+## View Logs
 
-```bash
-# All logs
-tail -f botserver-stack/logs/*.log
+botserver logs carry `CLIENT:` prefixes for browser errors and `[drive_monitor]` for file sync. Read the whole error line before acting on it.
 
-# Specific service
-tail -100 botserver-stack/logs/llm.log
-tail -100 botserver-stack/logs/postgres.log
-tail -100 botserver-stack/logs/vault.log
+## System Resources
 
-# With filtering
-grep -i error botserver-stack/logs/*.log
-grep -i "failed\|error\|panic" botserver-stack/logs/*.log
-```
-
-### System Resources
-
-```bash
-# Memory usage
-free -h
-
-# Disk space
-df -h botserver-stack/
-
-# Process list
-ps aux | grep -E "llama|postgres|otterio|vault|valkey"
-
-# Open ports
-ss -tlnp | grep LISTEN
-```
-
----
+Check memory and disk with ordinary host tools. A full disk is a known cause of Vibe VM exhaustion; reuse an existing project instead of creating another (root `AGENTS.md`, Vibe Testing).
 
 ## Startup Issues
 
-### Bootstrap Fails
+Bootstrap takes several minutes on a clean reset. Watch for "Bootstrap process completed!" in `botserver.log`; a Zitadel delay can defer admin creation.
 
-**Symptom:** `./botserver` fails during initial setup
+## Bootstrap Fails
 
-**Common Causes & Solutions:**
+A sealed Vault makes database pool creation fail in a loop. Unseal with three shares in one session; the old in-memory credentials keep the previous process alive until restart.
 
-1. **Port already in use**
-   ```bash
-   # Find what's using the port
-   lsof -i :9000
-   lsof -i :5432
-   
-   # Kill conflicting process
-   kill -9 <PID>
-   
-   # Or change port in config
-   ```
+## Vault Won't Start
 
-2. **Insufficient disk space**
-   ```bash
-   # Check available space
-   df -h
-   
-   # Clean up old installers
-   rm -rf botserver-installers/*.old
-   
-   # Clean logs
-   rm -f botserver-stack/logs/*.log.old
-   ```
+Check certificate verification errors (`x509`) and the unseal progress. The token lives at `/tmp/vault-token-gb`; never commit it.
 
-3. **Download failure**
-   ```bash
-   # Clear cache and retry
-   rm -rf botserver-installers/component-name*
-   ./botserver bootstrap
-   
-   # Manual download
-   curl -L -o botserver-installers/file.zip "URL"
-   ```
+## Database Won't Start
 
-4. **Permission denied**
-   ```bash
-   # Fix permissions
-   chmod +x botserver
-   chmod -R u+rwX botserver-stack/
-   ```
-
-### Vault Won't Start
-
-**Symptom:** Vault fails to initialize or unseal
-
-**Solutions:**
-
-1. **First-time setup failed**
-   ```bash
-   # Reset Vault completely
-   rm -rf botserver-stack/data/vault/*
-   rm -f botserver-stack/conf/vault/init.json
-   ./botserver bootstrap
-   ```
-
-2. **Vault is sealed**
-   ```bash
-   # Check seal status
-   curl http://localhost:8200/v1/sys/seal-status
-   
-   # Unseal manually
-   ./botserver unseal
-   ```
-
-3. **Lost unseal keys**
-
-   On Windows, `init.json` is sealed with DPAPI for the Windows user who runs
-   the stack, so `cat` shows unreadable bytes. Check only that it exists there.
-   ```bash
-   # Check init.json exists
-   cat botserver-stack/conf/vault/init.json
-   
-   # If lost, must reset Vault (DATA LOSS)
-   ./botserver reset vault
-   ```
-
-### Database Won't Start
-
-**Symptom:** PostgreSQL fails to start
-
-**Solutions:**
-
-1. **Corrupted data directory**
-   ```bash
-   # Check PostgreSQL logs
-   tail -50 botserver-stack/logs/postgres.log
-   
-   # Try recovery
-   ./botserver-stack/bin/tables/bin/pg_resetwal -f botserver-stack/data/tables/
-   ```
-
-2. **Port conflict**
-   ```bash
-   # Check if another PostgreSQL is running
-   lsof -i :5432
-   
-   # Stop system PostgreSQL
-   sudo systemctl stop postgresql
-   ```
-
-3. **Incorrect permissions**
-   ```bash
-   chmod 700 botserver-stack/data/tables/
-   ```
-
----
+Verify the container is running and the pinned PostgreSQL build from `botserver/3rdparty.toml` is present. Do not hardcode an address.
 
 ## Service Issues
 
-### LLM Server Not Responding
+Every service has a canonical port in root `AGENTS.md`: botserver 8080, suite 3000, cloud 4000, login 5000. A service on a different port is a local override, not documented behavior.
 
-**Symptom:** Requests to port 8081/8082 fail
+## LLM Server Not Responding
 
-**Solutions:**
+In the desktop edition the local engine is started inside the turn when it is down; check the stage lines (`turn stage: …`) and the free-model fallback path before changing configuration.
 
-1. **Check if running**
-   ```bash
-   pgrep llama-server
-   curl -k https://localhost:8081/health
-   ```
+## Drive (OtterIO) Issues
 
-2. **Model not found**
-   ```bash
-   # Verify model exists
-   ls -la botserver-stack/data/llm/
-   
-   # Re-download model
-   ./botserver update llm
-   ```
+Fetch credentials from `secret/gbo/drive`, configure `oc` in `/tmp`, and inspect buckets with `oc ls`. Git-owned `.gbdialog` and `.gbot` files are materialized copies of the bot repository; fix them there, not in Drive.
 
-3. **Out of memory**
-   ```bash
-   # Check memory usage
-   free -h
-   
-   # Use smaller model or reduce context
-   # Edit config.csv:
-   # llm-server-ctx-size,2048
-   ```
+## Cache (Valkey) Issues
 
-4. **GPU issues**
-   ```bash
-   # Check CUDA
-   nvidia-smi
-   
-   # Fall back to CPU
-   # Edit config.csv:
-   # llm-server-gpu-layers,0
-   ```
+Check the process and its port. Suggestions are stored under `suggestions:{bot}:{session}`; an empty list usually means `ADD_SUGGESTION` never ran, not a cache outage.
 
-5. **Restart LLM server**
-   ```bash
-   pkill llama-server
-   ./botserver start llm
-   ```
+## Directory (Zitadel) Issues
 
-### Drive (OtterIO) Issues
-
-**Symptom:** File uploads/downloads fail
-
-**Solutions:**
-
-1. **Check OtterIO status**
-   ```bash
-   curl http://localhost:9000/otterio/health/live
-   ```
-
-2. **Credential issues**
-   ```bash
-   # Verify credentials from Vault
-   ./botserver show-secret drive
-   
-   # Test with oc client
-   oc alias set local http://localhost:9000 ACCESS_KEY SECRET_KEY
-   oc ls local/
-   ```
-
-3. **Disk full**
-   ```bash
-   df -h botserver-stack/data/drive/
-   
-   # Clean old versions
-   oc rm --recursive --force local/bucket/.otterio.sys/
-   ```
-
-### Cache (Valkey) Issues
-
-**Symptom:** Session errors, slow responses
-
-**Solutions:**
-
-1. **Check Valkey status**
-   ```bash
-   ./botserver-stack/bin/cache/valkey-cli ping
-   # Expected: PONG
-   ```
-
-2. **Memory issues**
-   ```bash
-   ./botserver-stack/bin/cache/valkey-cli info memory
-   
-   # Flush cache if needed
-   ./botserver-stack/bin/cache/valkey-cli FLUSHALL
-   ```
-
-3. **Connection refused**
-   ```bash
-   # Check if running
-   pgrep valkey-server
-   
-   # Restart
-   ./botserver restart cache
-   ```
-
-### Directory (Zitadel) Issues
-
-**Symptom:** Login fails, authentication errors
-
-**Solutions:**
-
-1. **Check Zitadel logs**
-   ```bash
-   tail -100 botserver-stack/logs/zitadel.log
-   ```
-
-2. **Database connection**
-   ```bash
-   # Zitadel uses PostgreSQL
-   psql $DATABASE_URL -c "SELECT 1;"
-   ```
-
-3. **Certificate issues**
-   ```bash
-   # Regenerate certificates
-   ./botserver regenerate-certs
-   ```
-
----
+Directory readiness affects admin creation during bootstrap. A deferred admin is created on a later boot when the directory responds.
 
 ## Connection Issues
 
-### Cannot Connect to Database
+Use hostnames, never internal IPs. A status 200 from the docs host can be the 404 fallback; compare page titles or checksums (botbook `AGENTS.md`, Publishing).
 
-**Error:** `connection refused` or `authentication failed`
+## Cannot Connect to Database
 
-**Solutions:**
+Verify the container, the pinned component version and the credential in Vault. Restarting botserver does not fix a wrong password.
 
-1. **Verify DATABASE_URL**
-   ```bash
-   echo $DATABASE_URL
-   # Should be: postgres://user:pass@localhost:5432/dbname
-   ```
+## SSL/TLS Certificate Errors
 
-2. **Check PostgreSQL is running**
-   ```bash
-   pgrep postgres
-   ./botserver status tables
-   ```
+A `x509` verification failure points at the CA certificate path. The Vault CA is shipped with the stack; do not disable verification.
 
-3. **Test connection**
-   ```bash
-   psql $DATABASE_URL -c "SELECT 1;"
-   ```
+## Network Timeouts
 
-4. **Check pg_hba.conf**
-   ```bash
-   cat botserver-stack/conf/tables/pg_hba.conf
-   # Ensure local connections are allowed
-   ```
-
-### SSL/TLS Certificate Errors
-
-**Error:** `certificate verify failed` or `SSL handshake failed`
-
-**Solutions:**
-
-1. **Regenerate certificates**
-   ```bash
-   ./botserver regenerate-certs
-   ```
-
-2. **Check certificate validity**
-   ```bash
-   openssl x509 -in botserver-stack/conf/system/certificates/api/server.crt -noout -dates
-   ```
-
-3. **Skip verification (development only)**
-   ```bash
-   curl -k https://localhost:8081/health
-   ```
-
-### Network Timeouts
-
-**Error:** Requests timeout after waiting
-
-**Solutions:**
-
-1. **Check DNS resolution**
-   ```bash
-   nslookup api.botserver.local
-   ```
-
-2. **Verify firewall rules**
-   ```bash
-   sudo ufw status
-   sudo iptables -L
-   ```
-
-3. **Check service is listening**
-   ```bash
-   ss -tlnp | grep 8080
-   ```
-
----
+Check the proxy container and container DNS. Do not change iptables rules without explicit confirmation (root `AGENTS.md`, Production Operations).
 
 ## Performance Issues
 
-### Slow Response Times
+Measure before changing configuration. Local builds use the debug profile; release builds are for the desktop packaging pipeline only.
 
-**Solutions:**
+## Slow Response Times
 
-1. **Check system resources**
-   ```bash
-   top -b -n 1 | head -20
-   iostat -x 1 3
-   ```
+Check whether a turn is waiting on a subscription agent, a VM container or an external provider; stalled turns log `turn stalled before the model call: stage=…`.
 
-2. **Database performance**
-   ```bash
-   psql $DATABASE_URL -c "SELECT * FROM pg_stat_activity;"
-   
-   # Vacuum database
-   psql $DATABASE_URL -c "VACUUM ANALYZE;"
-   ```
+## High Memory Usage
 
-3. **LLM performance**
-   ```bash
-   # Reduce context size
-   # config.csv: llm-server-ctx-size,2048
-   
-   # Use GPU layers
-   # config.csv: llm-server-gpu-layers,35
-   ```
+One build at a time; `jobs = 3` in `.cargo/config.toml`. Do not override it unless the host cannot fit it.
 
-4. **Enable caching**
-   ```bash
-   # Verify cache is working
-   ./botserver-stack/bin/cache/valkey-cli info stats
-   ```
+## High Disk Usage
 
-### High Memory Usage
-
-**Solutions:**
-
-1. **Identify memory hogs**
-   ```bash
-   ps aux --sort=-%mem | head -10
-   ```
-
-2. **Reduce LLM memory**
-   ```bash
-   # Use quantized model (Q3_K_M instead of F16)
-   # Reduce context: llm-server-ctx-size,1024
-   # Reduce batch: llm-server-batch-size,256
-   ```
-
-3. **Limit PostgreSQL memory**
-   ```bash
-   # Edit postgresql.conf
-   shared_buffers = 256MB
-   work_mem = 64MB
-   ```
-
-### High Disk Usage
-
-**Solutions:**
-
-1. **Find large files**
-   ```bash
-   du -sh botserver-stack/*
-   du -sh botserver-stack/data/*
-   ```
-
-2. **Clean logs**
-   ```bash
-   truncate -s 0 botserver-stack/logs/*.log
-   ```
-
-3. **Clean old installers**
-   ```bash
-   # Keep only latest versions
-   ls -la botserver-installers/
-   rm botserver-installers/old-*
-   ```
-
-4. **Prune drive storage**
-   ```bash
-   oc rm --recursive --older-than 30d local/bucket/
-   ```
-
----
+Clean old logs and stale Vibe VMs. Snapshots and archives belong under `/tmp`, not in the repository.
 
 ## Update Issues
 
-### Component Update Failed
+Always back up before a component swap. Validate Caddy configuration before reload and assert the deployed checksum after a docs publish.
 
-**Symptom:** Update command fails or service won't start after update
+## Component Update Failed
 
-**Solutions:**
+Compare the downloaded checksum with `botserver/3rdparty.toml`; a mismatch aborts the install.
 
-1. **Clear cache and retry**
-   ```bash
-   rm botserver-installers/component-name*
-   ./botserver update component-name
-   ```
+## Database Migration Failed
 
-2. **Checksum mismatch**
-   ```bash
-   # Verify checksum
-   sha256sum botserver-installers/file.zip
-   
-   # Compare with 3rdparty.toml
-   grep sha256 3rdparty.toml | grep component
-   
-   # Update checksum if release changed
-   ```
-
-3. **Rollback to previous version**
-   ```bash
-   # If old version cached
-   ls botserver-installers/
-   
-   # Restore old binary
-   cp botserver-installers/old-version.zip /tmp/
-   unzip /tmp/old-version.zip -d botserver-stack/bin/component/
-   ```
-
-### Database Migration Failed
-
-**Solutions:**
-
-1. **Check migration status**
-   ```bash
-   ./botserver migrate --status
-   ```
-
-2. **Run migrations manually**
-   ```bash
-   ./botserver migrate
-   ```
-
-3. **Rollback migration**
-   ```bash
-   ./botserver migrate --rollback
-   ```
-
-4. **Reset from backup**
-   ```bash
-   pg_restore -c -d $DATABASE_URL backup.dump
-   ```
-
----
+Migrations are ordered by dash-stripped directory name. A date-prefixed name can run too early; use the dotted `6.x` form and never edit an applied migration.
 
 ## Common Error Messages
 
-| Error | Cause | Solution |
-|-------|-------|----------|
-| `connection refused` | Service not running | Start the service |
-| `permission denied` | File permissions | `chmod +x` on binary |
-| `address already in use` | Port conflict | Kill conflicting process |
-| `out of memory` | Insufficient RAM | Reduce model/context size |
-| `no such file or directory` | Missing binary/config | Re-run bootstrap |
-| `certificate verify failed` | SSL issues | Regenerate certificates |
-| `authentication failed` | Wrong credentials | Check Vault secrets |
-| `disk quota exceeded` | Disk full | Clean logs/old files |
-| `too many open files` | ulimit too low | `ulimit -n 65536` |
-| `connection timed out` | Network/firewall | Check firewall rules |
+Errors are surfaced through the sanitizer; raw provider strings are not returned to clients. Read the server-side log for the full context.
 
-### E-BAS (BASIC Compiler) Error Codes
+## E-BAS (BASIC Compiler) Error Codes
 
-Erros do compilador BASIC são prefixados com `E-BAS-` e ocorrem durante a compilação de scripts `.bas` pelo DriveMonitor.
-
-| Código | Descrição | Causa | Solução |
-|--------|-----------|-------|---------|
-| `E-BAS-0001` | Diretivas mutuamente exclusivas | Dois modos de gatilho conflitantes no mesmo script (ex: `SET SCHEDULE` + `ON UPDATE OF`) | Use apenas UMA diretiva de modo por arquivo `.bas`. Separe em arquivos distintos. |
-| `E-BAS-0002` | — reservado | — | — |
-| `E-BAS-0003` | — reservado | — | — |
-| `E-BAS-0004` | — reservado | — | — |
-| `E-BAS-0005` | — reservado | — | — |
-
-**Modos de gatilho mutuamente exclusivos:**
-
-| Directiva | Modo | Conflita com |
-|-----------|------|-------------|
-| `SET SCHEDULE` | Agendado (cron) | `ON UPDATE OF`, `WEBHOOK`, `ON EMAIL`, `ON CHANGE` |
-| `ON UPDATE OF` | Gatilho de tabela (DB) | `SET SCHEDULE`, `WEBHOOK`, `ON EMAIL`, `ON CHANGE` |
-| `WEBHOOK` | Webhook HTTP | `SET SCHEDULE`, `ON UPDATE OF`, `ON EMAIL`, `ON CHANGE` |
-| `ON EMAIL FROM` | Gatilho de email | `SET SCHEDULE`, `ON UPDATE OF`, `WEBHOOK`, `ON CHANGE` |
-| `ON CHANGE` | Gatilho de mudança | `SET SCHEDULE`, `ON UPDATE OF`, `WEBHOOK`, `ON EMAIL` |
-| `USE WEBSITE` | Scraping | Nenhum (coexiste com todos) |
-
----
+Compiler errors are reported by `botbasic_compiler` keywords. No local error-code table is maintained here; read the generator output in the BASIC reference.
 
 ## Getting Help
 
-### Collect Diagnostics
+Open an issue with the measured evidence: command output, file:line and reproduction steps. Search for duplicates first (see [Instructions for Logging Issues](./contributing-guidelines.md)).
 
-```bash
-# Generate diagnostic report
-./botserver diagnose > diagnostics-$(date +%Y%m%d).txt
+## Collect Diagnostics
 
-# Include in bug reports:
-# - botserver version
-# - OS and architecture
-# - Error messages
-# - Relevant logs
-```
+Include the product version from the root `Cargo.toml`, the OS and architecture, the exact error text and the relevant log lines. Never include tokens, passwords or internal addresses.
 
-### Debug Logging
+## Debug Logging
 
-```bash
-# Enable verbose logging
-RUST_LOG=debug ./botserver
+`RUST_LOG=info` is the normal verbose level; trace level is very noisy and should be used for a single reproduction only.
 
-# Trace level (very verbose)
-RUST_LOG=trace ./botserver
-```
+## Community Support
 
-### Community Support
-
-- GitHub Issues: [github.com/generalbots/generalbots/issues](https://github.com/generalbots/generalbots/issues)
-- Documentation: [docs.generalbots.org](https://docs.generalbots.org)
-
----
+Issues are the tracking mechanism; plans and status tables live there, not in this book.
 
 ## See Also
 
-- [Updating Components](./updating-components.md) - Safe update procedures
-- [Backup and Recovery](./backup-recovery.md) - Data protection
-- [Security Auditing](./security-auditing.md) - Security checks
+Authority: root `AGENTS.md` (Debugging Rules, Ports, Production Operations) and `botserver/3rdparty.toml` (component pins).
+
+## Limits
+
+- Never restart a service to hide an error: fix the root cause first.
+- No secret, token or internal address may be pasted into an issue or this page.
+- Do not change branches or iptables rules without explicit approval.
+- Docs pages returning 200 can still be the fallback; compare titles or checksums.
+
+## Related
+
+- [Backup and Recovery](./backup-recovery.md)
+- [Security Auditing](./security-auditing.md)
+- [Updating Components](./updating-components.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

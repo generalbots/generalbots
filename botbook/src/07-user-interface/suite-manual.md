@@ -1,974 +1,409 @@
 # General Bots Suite - User Manual 🟡 BETA
 
-> **The Complete Productivity Workspace**
-> 
-> *AI-native productivity suite for modern teams*
+**What it is.** A task map for the apps in the suite shell. Each app opens as a window inside the shell; the launcher lists the apps registered for the current product.
 
----
+**Open it.** Start the suite service and open the shell. Choose **All Apps** in the launcher to list the registered apps.
+
+**Do this.** Pick an app, work in its window, and use **Chat** when you want the assistant to act on the same information.
+
+**Limits.** App availability is decided by the registry and product configuration. A page describing an app does not mean that app is enabled in your edition.
+
+![Desktop app map: Chat, Office, Tasks, Meet, Work apps, Settings and Help](../assets/guides/desktop-map.svg)
 
 ## Welcome to General Bots Suite
 
-General Bots Suite is your all-in-one workspace that combines communication, productivity, and AI assistance. All your productivity tools in one place - simple and powerful.
-
-**What makes it special:**
-- Everything works together seamlessly
-- AI helps you with every task
-- No complex setup required
-- Works in your browser
-
----
+The suite is a shell plus app windows. The shell draws the title bar, sidebar, taskbar and launcher; apps supply their own content windows. Theme, language and window state belong to the shell.
 
 ## Part I: Getting Started
 
 ### Opening the Suite
 
-1. **Open your web browser** (Chrome, Firefox, Safari, or Edge)
-2. **Go to your General Bots address** (example: `http://your-company.bot:9000`)
-3. **The Suite loads automatically** - you'll see the workspace in seconds
+1. Open a browser on a machine that can reach the suite service.
+2. Use the address of your own deployment.
+3. Sign in when the product requires it; the login service is the only domain that serves sign-in.
 
 ### Your First Look
 
-When the Suite opens, you see:
-
-<img src="../assets/suite/suite-layout.svg" alt="Suite desktop layout" style="max-width: 100%; height: auto;">
+The shell shows a title bar, a sidebar for conversations and quick files, a taskbar, and a content area where the default app opens. The catalog names the taskbar controls **Start**, **Search...**, **Notifications** and **Lock screen**.
 
 ### The Apps Menu
 
-Click the **nine-dot grid** (⋮⋮⋮) in the top right to see all applications:
+**All Apps** lists the registered apps. The registry gives each one an id, title, category, status and owner; the locale catalog supplies the navigation labels such as **Chat**, **Drive**, **Tasks**, **Mail**, **Calendar**, **Meet**, **Settings** and **Admin**.
 
-| Icon | App | What It Does |
-|------|-----|--------------|
-| 💬 | **Chat** | Talk with your AI assistant |
-| 📁 | **Drive** | Store and manage your files |
-| ⚡ | **Tasks** | LLM-powered intelligent task execution |
-| ✉ | **Mail** | Send and receive emails |
-| 📅 | **Calendar** | Schedule meetings and events |
-| 🎥 | **Meet** | Video calls and meetings |
-| 📝 | **Paper** | Write documents with AI help |
-| 🔍 | **Research** | AI-powered knowledge-base search with real RAG answers |
-| 📊 | **Analytics** | View reports and statistics |
-| 🎫 | **Tickets** | Support cases, SLA, plus CMDB & KB articles (ITSM) |
-| 💰 | **Billing** | Invoices, payments, quotes + Inventory, GL and Procurement (ERP) |
-| 👥 | **People** | Contact and CRM records |
-
-> **Note:** The former **ITSM** app is folded into **Tickets** (CMDB, knowledge base,
-> Problems/Changes as record types). The former **ERP** app is folded into **Billing**
-> (Inventory, GL and Procurement tabs).
-
----
+| Category | Apps named in the registry |
+|---|---|
+| AI | Chat, Research, Automations, Memory, Video AI |
+| Office | Mail, Calendar, Meet, Docs, Sheets, Slides, Paper, Tasks |
+| Business | CRM, People, Campaigns, Lists, Billing, Products, Tickets |
 
 ## Part II: Chat - Your AI Assistant
 
 ### What Chat Does
 
-Chat is your personal AI assistant. Ask questions, get help with tasks, or have a conversation - just like talking to a helpful colleague.
+Chat streams answers as they are written, accepts attachments and shows suggestions for the next turn. Tool activity appears as blocks in the answer.
 
 ### How to Use Chat
 
-**Sending a Message:**
-1. Click in the message box at the bottom
-2. Type your question or request
-3. Press **Enter** or click the **↑** button
-
-**Example Conversations:**
-
-```
-You: What meetings do I have today?
-Bot: You have 2 meetings scheduled:
-     • 10:00 AM - Team Standup
-     • 2:00 PM - Project Review
-
-You: Remind me to call John tomorrow at 3pm
-Bot: Done! I've created a reminder for tomorrow at 3:00 PM 
-     to call John.
-
-You: Write a professional email to decline a meeting
-Bot: Here's a draft:
-
-     Subject: Unable to Attend Meeting
-     
-     Dear [Name],
-     
-     Thank you for the invitation. Unfortunately, I have 
-     a scheduling conflict and won't be able to attend.
-     
-     Would it be possible to reschedule or receive a 
-     summary of the discussion?
-     
-     Best regards
-```
+1. Open **Chat** from the launcher.
+2. Type in the composer (`Type your message...`).
+3. Choose **Send** and read the reply before sending anything else.
 
 ### Voice Input
 
-1. Click the **🎤 microphone** button
-2. Speak your message
-3. Click again to stop
-4. Your words appear as text automatically
+The catalog defines a voice-conversation mode with listening, thinking and speaking states. Use the composer's voice control where the product exposes it.
 
 ### Quick Suggestions
 
-Below the message box, you'll see **suggestion chips** - common actions you can click:
-
-```
-[📊 Show my tasks] [📧 Check email] [📅 Today's schedule] [❓ Help]
-```
+Suggestion buttons come from the session's suggestion set. Choosing one sends that text as the next user message.
 
 ### Keyboard Shortcuts for Chat
 
-| Shortcut | Action |
-|----------|--------|
-| `Enter` | Send message |
-| `Shift+Enter` | New line (without sending) |
-| `↑` Arrow | Edit last message |
-| `/` | Show command menu |
-
----
+Use the shell shortcuts listed in Part XV. Chat does not define a separate private shortcut table in this repository.
 
 ## Part III: Drive - File Management
 
 ### What Drive Does
 
-Drive is your file storage - like Google Drive or OneDrive. Store documents, images, spreadsheets, and any file you need.
+Drive stores files in the bot's Drive packages. It is the surface for uploads, folders, search and attaching a file to a conversation.
 
 ### The Drive Interface
 
-<img src="../assets/suite/drive-screen.svg" alt="Drive Interface Screen" style="max-width: 100%; height: auto;">
+The catalog names **My Drive**, **Shared with me**, **Recent**, **Starred** and **Trash** as Drive views. The file list can be sorted by **Name**, **Date**, **Size** and **Type**.
 
 ### Creating and Uploading
 
-**Upload Files:**
-1. Click **+ New** button
-2. Select **Upload Files**
-3. Choose files from your computer
-4. *Or:* Drag files directly into Drive
-
-**Create New Folder:**
-1. Click **+ New**
-2. Select **New Folder**
-3. Type the folder name
-4. Press Enter
+Use **Upload** to add files and **New Folder** to group them. The drop target is labelled `Drop files here to upload`.
 
 ### Working with Files
 
-**Open a file:** Double-click it
-
-**Select files:** Click the checkbox beside the file name
-
-**Multiple selection:** Hold `Ctrl` (or `Cmd` on Mac) and click files
-
-**Right-click menu options:**
-- 📂 Open
-- ⬇️ Download
-- 💬 Use in chat — attach the file to the conversation, which opens Chat if it is closed
-- ✏️ Rename
-- 📋 Copy
-- 📁 Move to...
-- ⭐ Add to Starred
-- 🔗 Share
-- 🗑 Delete
+Select a file to see its actions. **Use in chat** attaches it to the current conversation.
 
 ### View Options
 
-| Button | View | Best For |
-|--------|------|----------|
-| ⊞ | Grid view | Images and visual files |
-| ≡ | List view | Documents and details |
+Switch between **Grid View** and **List View**; search with **Search files...**.
 
 ### Keyboard Shortcuts for Drive
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+U` | Upload files |
-| `Ctrl+N` | New folder |
-| `Delete` | Move to trash |
-| `Ctrl+C` | Copy |
-| `Ctrl+V` | Paste |
-| `Enter` | Open selected |
-
----
+No Drive-only shortcut set is published here; use the shell shortcuts in Part XV.
 
 ## Part IV: Tasks - LLM-Powered Execution
 
 ### What Tasks Does
 
-Tasks revolutionizes how you work. Instead of manually tracking to-do items, you describe what you want to accomplish in natural language, and the LLM compiles your intent into an executable plan with automatic step-by-step execution.
+Tasks turns a goal into a plan of steps, runs those steps and reports the outcome. It is registered in the office category.
 
 ### The Tasks Interface
 
-<img src="../assets/suite/tasks-screen.svg" alt="Tasks Interface Screen" style="max-width: 100%; height: auto;">
+Open **Tasks** from **All Apps**. The window shows the task list and the plan for the selected task.
 
 ### Creating an Task
 
-1. **Describe your intent** in the text area (e.g., "Build a CRM for Deloitte with client management")
-2. **Choose execution mode:**
-   - **Semi-Automatic** (recommended) - Runs automatically, pauses for high-risk steps
-   - **Supervised** - Pauses before each step for your approval
-   - **Fully Automatic** - Runs everything without stopping
-   - **Dry Run** - Simulates execution without making changes
-3. **Set priority:** Critical, High, Medium, Low, or Background
-4. Click **🚀 Compile & Plan**
-
-**Pro tip:** Be specific about outcomes! Instead of "make something", write "Create a sales dashboard with revenue charts by region and export to PDF"
+1. Open **Tasks**.
+2. Describe the goal in plain language.
+3. Review the plan before running it.
 
 ### Understanding the Plan
 
-After compilation, you'll see:
-
-| Element | What It Shows |
-|---------|---------------|
-| **Confidence** | How confident the LLM is (aim for 80%+) |
-| **Risk Level** | None / Low / Medium / High / Critical |
-| **Duration** | Estimated execution time |
-| **Cost** | API and compute costs |
-| **Steps** | Ordered execution plan with keywords |
+A plan is a sequence of steps with a status. The activity vocabulary uses `started`, `completed`, `failed` and `needs_input`.
 
 ### Execution Modes
 
-| Mode | Best For |
-|------|----------|
-| **Semi-Automatic** | Most tasks - automatic with safety pauses |
-| **Supervised** | Learning or sensitive operations |
-| **Fully Automatic** | Trusted, tested workflows |
-| **Dry Run** | Testing before real execution |
+A task runs immediately or on a schedule; scheduled jobs live under the bot's `.gbdialog/schedulers/` folder.
 
 ### Monitoring Tasks
 
-- **Running** - Currently executing (shows progress bar)
-- **Pending Approval** - Waiting for you to approve a high-risk step
-- **Waiting Decision** - Needs your input to continue
-- **Completed** - Successfully finished
+Read the status of each step and the final outcome. Use the monitoring app for service health if a task stalls.
 
 ### Approvals & Decisions
 
-High-impact actions pause for your approval:
-- Sending mass emails
-- Modifying databases
-- Deploying to production
-- Actions exceeding cost thresholds
-
-Click **✅ Review & Approve** to see details and continue.
+A step needing a decision reports `needs_input`. Resolve the decision before starting another run.
 
 ### Creating Tasks from Chat
 
-In Chat, just say:
-```
-You: I need to build a customer portal for Acme Corp
-Bot: I'll create an Task for that. Here's the plan:
-     - 5 steps, estimated 3 hours
-     - Risk: Low
-     Should I execute this plan?
-You: Yes, go ahead
-Bot: 🚀 Task started!
-```
-
----
+Ask the assistant in Chat to create the task. The chat surface uses the action model described in [App Action Model](./app-action-model.md).
 
 ## Part V: Mail - Email Management
 
 ### What Mail Does
 
-Mail connects to your email accounts so you can read, write, and organize emails without leaving the Suite.
+Mail is the registered office app for email. Availability depends on the build features compiled into botserver.
 
 ### The Mail Interface
 
-<img src="../assets/suite/mail-screen.svg" alt="Mail Interface Screen" style="max-width: 100%; height: auto;">
+Open **Mail** from **All Apps**. The window lists messages and a reading pane.
 
 ### Reading Email
 
-1. Click on **Mail** in the Apps menu
-2. Click any email in the list to read it
-3. The full email appears on the right
+Select a message in the list to read it in the pane. Use the list filters to narrow the view.
 
 ### Composing Email
 
-1. Click **✏ Compose**
-2. Fill in the fields:
-   - **To:** recipient's email
-   - **Subject:** what it's about
-   - **Body:** your message
-3. Click **Send**
-
-**AI-Assisted Writing:**
-```
-You: Help me write an email to reschedule tomorrow's meeting
-Bot: Here's a draft:
-
-     To: [recipient]
-     Subject: Request to Reschedule Meeting
-     
-     Hi [Name],
-     
-     I hope this message finds you well. Would it be 
-     possible to reschedule our meeting tomorrow? 
-     I have an unexpected conflict.
-     
-     Please let me know what times work for you 
-     later this week.
-     
-     Thank you for understanding.
-```
+Start a new message, address it, write the body and send. Do not paste credentials into a message.
 
 ### Email Folders
 
-| Folder | Purpose |
-|--------|---------|
-| **Inbox** | New and unread messages |
-| **Sent** | Emails you've sent |
-| **Drafts** | Unfinished emails |
-| **Trash** | Deleted emails (emptied after 30 days) |
+Folders group messages by state or project. The exact folder set depends on the connected account.
 
 ### Email Actions
 
-| Button | Action |
-|--------|--------|
-| **Reply** | Respond to sender |
-| **Reply All** | Respond to everyone |
-| **Forward** | Send to someone else |
-| **Delete** | Move to Trash |
-| **Archive** | Remove from Inbox but keep |
-
----
+Reply, forward and archive are ordinary message actions. Confirm a recipient before sending.
 
 ## Part VI: Calendar - Scheduling
 
 ### What Calendar Does
 
-Calendar shows your schedule, meetings, and events. Plan your day, week, or month at a glance.
+Calendar is the registered office app for events and scheduling.
 
 ### The Calendar Interface
 
-<img src="../assets/suite/calendar-screen.svg" alt="Calendar Interface Screen" style="max-width: 100%; height: auto;">
+Open **Calendar** from **All Apps**. The window shows the calendar grid and the selected event's detail.
 
 ### Creating an Event
 
-**Method 1: Click and Create**
-1. Click on a day/time slot
-2. Enter event details
-3. Click Save
-
-**Method 2: Ask the AI**
-```
-You: Schedule a team meeting for next Tuesday at 2pm
-Bot: Event created:
-     📅 Team Meeting
-     🕐 Tuesday, March 19 at 2:00 PM
-     ⏱ Duration: 1 hour
-```
+1. Open **Calendar**.
+2. Choose a slot.
+3. Enter the event details and save.
 
 ### Event Details
 
-When creating an event, you can set:
-- **Title** - What the event is
-- **Date & Time** - When it happens
-- **Duration** - How long it lasts
-- **Location** - Where (room or video link)
-- **Attendees** - Who to invite
-- **Reminder** - When to notify you
-- **Repeat** - Daily, weekly, monthly
+An event carries a title, a time and participants. Keep the time zone explicit.
 
 ### Calendar Views
 
-| View | Shows | Best For |
-|------|-------|----------|
-| **Day** | Hour by hour | Detailed daily planning |
-| **Week** | 7 days | Seeing your week ahead |
-| **Month** | Full month | Long-term planning |
+Switch between the available views from the calendar toolbar. Do not quote a fixed list of view names: check the app's own markup.
 
 ### Keyboard Navigation
 
-| Key | Action |
-|-----|--------|
-| `←` `→` | Previous/Next period |
-| `T` | Jump to Today |
-| `D` | Day view |
-| `W` | Week view |
-| `M` | Month view |
-
----
+Use the shell shortcuts in Part XV; the calendar registers no separate shortcut table here.
 
 ## Part VII: Meet - Video Calls
 
 ### What Meet Does
 
-Meet lets you have video calls with one person or many. Share your screen, record meetings, and get AI transcriptions.
+Meet is the registered office app for meetings. It uses the local LiveKit client library shipped with the suite.
 
 ### Starting a Meeting
 
-**Start Instant Meeting:**
-1. Click **Meet** in Apps menu
-2. Click **Start Meeting**
-3. Share the link with others
-
-**Schedule for Later:**
-```
-You: Schedule a video call with the team for tomorrow at 10am
-Bot: Meeting scheduled:
-     🎥 Team Video Call
-     📅 Tomorrow at 10:00 AM
-     🔗 Link: meet.bot/abc-defg-hij
-     
-     Shall I send invites to the team?
-```
+Open **Meet** from the launcher and start or join a meeting from its window.
 
 ### The Meeting Interface
 
-<img src="../assets/suite/meet-screen.svg" alt="Meet Interface Screen" style="max-width: 100%; height: auto;">
+The window shows the participant area and the meeting controls.
 
 ### Meeting Controls
 
-| Button | Function |
-|--------|----------|
-| 🎤 **Mute** | Turn microphone on/off |
-| 📹 **Video** | Turn camera on/off |
-| 🖥 **Share** | Share your screen |
-| 🔴 **Record** | Record the meeting |
-| 📝 **Transcribe** | Get live captions |
-| 💬 **Chat** | Open meeting chat |
-| 👥 **Participants** | See who's in the call |
-| 📞 **End** | Leave the meeting |
+Use the on-screen controls for microphone, camera and call state. The catalog includes recording labels such as **Record Meeting** and **Recordings**.
 
 ### Screen Sharing
 
-1. Click **🖥 Share**
-2. Choose what to share:
-   - **Entire Screen** - Everything you see
-   - **Window** - One application
-   - **Tab** - One browser tab
-3. Click **Share**
-4. Click **Stop Sharing** when done
+Start sharing from the meeting controls. Stop sharing when finished; no background capture continues after the call ends.
 
 ### AI Features in Meetings
 
-**Live Transcription:**
-- Enable with the **📝 Transcribe** button
-- Words appear as people speak
-- Great for accessibility and note-taking
-
-**Meeting Summary:**
-After the meeting, ask:
-```
-You: Summarize today's project meeting
-Bot: Meeting Summary:
-     
-     Duration: 45 minutes
-     Participants: You, John, Sarah
-     
-     Key Points:
-     • Project deadline moved to April 15
-     • John will handle client communication
-     • Sarah completing design by Friday
-     
-     Action Items:
-     • [You] Review budget proposal
-     • [John] Send client update
-     • [Sarah] Share design mockups
-```
-
----
+Meeting notes and minutes belong to the related apps. Do not claim an unregistered meeting feature.
 
 ## Part VIII: Paper - AI Writing
 
 ### What Paper Does
 
-Paper is your writing space with AI assistance. Write documents, notes, reports - and let AI help you write better.
+Paper is the registered office app for AI-assisted documents.
 
 ### The Paper Interface
 
-<img src="../assets/suite/paper-screen.svg" alt="Paper Interface Screen" style="max-width: 100%; height: auto;">
+Open **Paper** from the launcher. The window shows the document and its writing controls.
 
 ### Creating a Document
 
-1. Click **+ New** in the sidebar
-2. Choose a template:
-   - **Blank** - Start fresh
-   - **Meeting Notes** - Pre-formatted for meetings
-   - **To-Do List** - Checkbox format
-   - **Research** - Sections for sources
+Create a new document in the app, then write or ask the assistant to draft.
 
 ### Formatting Toolbar
 
-| Button | Function | Shortcut |
-|--------|----------|----------|
-| **B** | Bold | `Ctrl+B` |
-| **I** | Italic | `Ctrl+I` |
-| **U** | Underline | `Ctrl+U` |
-| **H1** | Heading 1 | `Ctrl+1` |
-| **H2** | Heading 2 | `Ctrl+2` |
-| **•** | Bullet list | `Ctrl+Shift+8` |
-| **―** | Numbered list | `Ctrl+Shift+7` |
-| **🔗** | Insert link | `Ctrl+K` |
-| **📷** | Insert image | - |
+The toolbar formats the selected text. Use local controls rather than pasting remote HTML.
 
 ### AI Writing Assistant ✨
 
-Click the **AI ✨** button or type `/ai` for AI help:
-
-**Commands:**
-```
-/ai improve     → Make the text better
-/ai shorter     → Make it more concise  
-/ai longer      → Expand with more detail
-/ai formal      → Make it professional
-/ai friendly    → Make it casual
-/ai translate   → Translate to another language
-/ai summarize   → Create a summary
-```
-
-**Example:**
-```
-You wrote: "The thing we need to do is make the stuff better"
-
-/ai formal
-
-AI suggests: "Our objective is to enhance the quality of 
-             our deliverables to meet higher standards."
-```
+Ask for a draft or a rewrite in the document. Review the result before saving.
 
 ### Auto-Save
 
-Paper saves automatically as you type. Look for:
-- **"Saving..."** - Currently saving
-- **"Saved"** - All changes saved
-- **"Offline"** - Will save when connected
-
----
+The document app saves its own state. Keep important content in Drive as well.
 
 ## Part IX: Research - AI Search
 
 ### What Research Does
 
-Research is like having a research assistant. Search the web, your documents, and knowledge bases - then get AI-synthesized answers.
+Research is the registered AI app for search over knowledge sources.
 
 ### The Research Interface
 
-<img src="../assets/suite/research-screen.svg" alt="Research Interface Screen" style="max-width: 100%; height: auto;">
+Open **Research** from the launcher. The window shows the query field and the results.
 
 ### Search Modes
 
-| Mode | Icon | Searches |
-|------|------|----------|
-| **All** | 🌐 | Everything |
-| **Academic** | 📚 | Research papers, journals |
-| **Code** | 💻 | Documentation, code examples |
-| **Internal** | 🏠 | Your company's knowledge base |
+Choose the mode that matches your question. The current mode names are defined in the app's own markup; do not guess them.
 
 ### Using Research
 
-1. Type your question in the search box
-2. Select a focus mode (optional)
-3. Press Enter
-4. Read the AI-synthesized answer
-5. Click sources to see original content
+Ask a focused question, read the answer, and verify it against the source document.
 
 ### Collections
 
-Save important searches and sources:
-
-1. Click **+ New Collection**
-2. Name it (e.g., "Q1 Project Research")
-3. Add sources by clicking **Save to Collection**
-4. Access anytime from the sidebar
+Collections group sources. Put related documents together to keep answers grounded.
 
 ### Pro Tips
 
-**Be specific:**
-- ❌ "marketing"
-- ✅ "B2B SaaS marketing strategies for startups under 50 employees"
-
-**Use follow-up questions:**
-```
-Search: What is machine learning?
-Follow-up: How is it different from deep learning?
-Follow-up: What are practical business applications?
-```
-
----
+Ask one question at a time and include the document's own vocabulary in the query.
 
 ## Part X: Analytics - Reports & Insights
 
 ### What Analytics Does
 
-Analytics shows you reports about usage, conversations, and performance. Understand how the bot is being used and what's working.
+Analytics is the registered app for reports and measures. It is distinct from the Monitoring operations window.
 
 ### The Analytics Interface
 
-<img src="../assets/suite/analytics-screen.svg" alt="Analytics Interface Screen" style="max-width: 100%; height: auto;">
+Open **Analytics** from **All Apps**. The window shows the configured reports.
 
 ### Key Metrics
 
-| Metric | What It Means |
-|--------|---------------|
-| **Messages** | Total conversations |
-| **Success Rate** | % of questions answered well |
-| **Avg Response Time** | How fast the bot replies |
-| **Users** | Number of people using the bot |
-| **Popular Topics** | What people ask about most |
+Read the labels in the report itself. Do not copy sample numbers from documentation.
 
 ### Time Ranges
 
-Select different periods to analyze:
-- Last Hour
-- Last 6 Hours
-- Last 24 Hours
-- Last 7 Days
-- Last 30 Days
-- Custom Range
+Choose the range in the report controls; the range is part of the query, not a page setting.
 
 ### Exporting Data
 
-Click **Export** to download reports as:
-- **CSV** - For spreadsheets
-- **PDF** - For sharing
-- **JSON** - For developers
-
----
+Use the report's own export action. Treat exported data as sensitive.
 
 ## Part XI: Designer - Visual Dialog Builder
 
 ### What Designer Does
 
-Designer lets you create bot conversations visually. Drag and drop blocks to build dialogs without coding.
+Designer is the registered office app for building dialogs visually.
 
 ### The Designer Interface
 
-<img src="../assets/suite/designer-screen.svg" alt="Designer Interface Screen" style="max-width: 100%; height: auto;">
+Open **Designer** from the launcher. The window shows a canvas and a block palette; the app loads its canvas with JavaScript and its file operations through HTML fragments.
 
 ### Building a Dialog
 
-**Step 1: Drag Blocks**
-- Drag from Toolbox to Canvas
-- Blocks snap to grid
-
-**Step 2: Connect Blocks**
-- Drag from output port (●) to input port
-- Lines show conversation flow
-
-**Step 3: Configure Properties**
-- Click a block
-- Edit settings in Properties panel
-
-**Step 4: Export**
-- Click **Export to .bas**
-- Save your dialog file
+1. Open the canvas.
+2. Add a block.
+3. Connect it to the next step.
+4. Save the dialog.
 
 ### Block Types
 
-| Block | Icon | Purpose | Example |
-|-------|------|---------|---------|
-| **TALK** | 💬 | Bot speaks | "Welcome! How can I help?" |
-| **HEAR** | 👂 | Wait for user input | Store response in `name` |
-| **SET** | 📝 | Set a variable | `total = price * quantity` |
-| **IF** | 🔀 | Make decisions | If age > 18 then... |
-| **FOR** | 🔄 | Repeat for items | For each item in cart... |
-| **SWITCH** | 🔃 | Multiple choices | Switch on category... |
-| **CALL** | 📞 | Call another dialog | Call "checkout" |
-| **SEND MAIL** | 📧 | Send email | Send confirmation |
-| **SAVE** | 💾 | Save data | Save to database |
-| **WAIT** | ⏱ | Pause | Wait 5 seconds |
+The available blocks are defined by the app's palette. Confirm a block name in the markup before documenting it.
 
 ### Example: Simple Greeting Dialog
 
-The Designer canvas shows flow diagrams like the one in the interface above. A simple greeting dialog flows from a TALK node ("What's your name?") to a HEAR node (capturing the name as a string variable) to another TALK node ("Nice to meet you, {name}!").
-
-**Generated Code:**
-```basic
-TALK "What's your name?"
-HEAR name AS STRING
-TALK "Nice to meet you, " + name + "!"
-```
+A greeting dialog uses a `TALK` step with a welcome sentence. Keep the text in the bot's locale catalog when it is UI-visible.
 
 ### Keyboard Shortcuts in Designer
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+S` | Save |
-| `Ctrl+O` | Open file |
-| `Ctrl+Z` | Undo |
-| `Ctrl+Y` | Redo |
-| `Ctrl+C` | Copy block |
-| `Ctrl+V` | Paste block |
-| `Delete` | Delete selected |
-| `Escape` | Deselect |
-
----
+Use the shell shortcuts in Part XV. Designer does not publish a separate shortcut table here.
 
 ## Part XII: Sources - Prompts & Templates
 
 ### What Sources Does
 
-Sources is your library of prompts, templates, tools, and AI models. Find and use pre-built components to extend your bot.
+Sources is the discovery surface for repositories, apps, prompts, templates and MCP servers. Its catalog subtitle is `Repositories, Apps, Prompts, Templates & MCP Servers`.
 
 ### The Sources Interface
 
-<img src="../assets/suite/sources-screen.svg" alt="Sources Interface Screen" style="max-width: 100%; height: auto;">
+Open **Sources** from **All Apps**. The window has tabs for each source family.
 
 ### Tabs Explained
 
-| Tab | Contains | Use For |
-|-----|----------|---------|
-| **Prompts** | Pre-written AI instructions | Starting conversations |
-| **Templates** | Complete bot packages | Full solutions |
-| **MCP Servers** | External tool connections | Integrations |
-| **LLM Tools** | AI functions | Extending capabilities |
-| **Models** | AI model options | Choosing AI provider |
+| Tab | Content |
+|---|---|
+| Repositories | Connected repositories with **Connect** and **Browse** actions |
+| Apps | Installable apps with **Install** and **Open** |
+| Prompts | Reusable prompts with **Use** and **Copy** |
+| Templates | Templates with **Preview** and **Use Template** |
+| MCP Servers | Servers with **Connect** and **Configure** |
 
 ### Using a Prompt
 
-1. Browse or search prompts
-2. Click on a prompt card
-3. Click **Use** to apply it
-4. Customize if needed
+Open the Prompts tab, choose a prompt and use **Use** or **Copy**.
 
 ### Installing a Template
 
-1. Go to **Templates** tab
-2. Find a template (e.g., "CRM Contacts")
-3. Click **Install**
-4. Configure settings
-5. Template is now active
+Preview the template, then choose **Use Template**. Confirm what files it brings into the bot.
 
 ### Available Models
 
-| Model | Provider | Best For |
-|-------|----------|----------|
-| Claude Sonnet 4.5 | Anthropic | General tasks, coding |
-| Claude Opus 4.5 | Anthropic | Complex analysis |
-| Gemini Pro | Google | Long documents |
-| Llama 3.3 | Meta | Open source, privacy |
-
----
+The Models tab lists providers and context information. Model names shown there come from the running deployment, not from documentation.
 
 ## Part XIII: Tools - System Utilities
 
 ### Compliance Scanner
 
-<img src="../assets/suite/compliance-screen.svg" alt="Compliance Interface Screen" style="max-width: 100%; height: auto;">
-
-**What It Checks:**
-- Hardcoded passwords
-- Exposed API keys
-- SQL injection risks
-- Deprecated keywords
-- Security best practices
-
----
+The compliance app is registered as a business app. Run its scan from its own window and read the findings there; do not invent a scanner result.
 
 ## Part XIV: Settings
 
 ### Accessing Settings
 
-1. Click your **avatar** (top right)
-2. Select **Settings**
+Choose **Settings** from the launcher or sidebar. Personal settings are separate from the Admin Panel.
 
 ### Setting Categories
 
-**Profile:**
-- Display name
-- Avatar image
-- Email address
-- Language preference
-
-**Notifications:**
-- Email notifications
-- Desktop alerts
-- Sound preferences
-
-**Appearance:**
-- Theme (Light/Dark/Auto)
-- Accent color
-- Font size
-
-**Privacy:**
-- Data retention
-- Conversation history
-- Usage analytics
-
-**Connections:**
-- Email accounts
-- Calendar sync
-- Cloud storage
-
-**Model** (administrators):
-- Where the bot thinks — on this computer, your own OpenAI-compatible
-  endpoint, or the free hosted model
-- Endpoint URL, model name and API key, with a **Test** button before saving
-- Switching to a local model is done on the **On-device AI** page; the Model
-  page shows which local model is active
-
-The Model page is the same surface the assistant shell exposes under
-Settings → Model. It talks to `/api/llm/config`, `/api/llm/config/modes` and
-`/api/llm/config/test`; all three are administrator-gated server-side, so a
-non-administrator sees the read-only notice instead of the controls.
-
-**Custom instructions** (every user):
-- What the assistant should know about you, and how it should respond (1500
-  characters each)
-- An enable toggle — off means the assistant answers without them
-- Saved through `GET`/`PUT /api/settings/custom-instructions`, scoped to the
-  signed-in user
-
-**Keyboard shortcuts:** the reference list of the bindings the suite actually
-implements (`Ctrl+K` command palette, `Ctrl+,` privacy, `/` focus chat,
-`Shift+?` help overlay, `Esc`, Drive selection keys). Shortcuts are ignored
-while a field has focus.
-
-**Appearance → Text size:** Small / Default / Large / Extra large. The choice
-lives in `localStorage` under `gb-text-size` and is the same key the assistant
-shell uses, so it carries across both shells; `Ctrl+=`, `Ctrl+-` and `Ctrl+0`
-also work.
-
-**Two shells, one chat.** The government desktop profile
-(`botserver/.product.gblite`) selects `shell=assistant`, a chat-first page;
-other profiles use the windowed desktop shell. Both remain selectable: the
-suite Settings action sets `gb-shell-override=assistant`, while the assistant
-Settings action sets it back to `desktop` and opens
-`/suite/desktop.html?app=chat&shell=desktop&preview=all`. The `preview=all`
-parameter turns Preview mode on and bypasses that profile's `hidden_apps`
-list for the windowed session, so every app is available in its launchers.
-Chat keeps the suite window chrome; the assistant look is carried to every app
-by `css/assistant-skin.css` and to chat by `chat/chat-assistant-look.css`.
-
----
+The catalog lists **General**, **Account**, **Profile**, **Notifications**, **Privacy**, **Security**, **Language** and **Theme**, plus **Integrations** and **AI accounts**. Save with **Save Changes**.
 
 ## Part XV: Keyboard Shortcuts Reference
 
 ### Global Shortcuts
 
-| Shortcut | Action |
-|----------|--------|
-| `Alt+1` | Open Chat |
-| `Alt+2` | Open Drive |
-| `Alt+3` | Open Tasks |
-| `Alt+4` | Open Mail |
-| `Alt+5` | Open Calendar |
-| `Escape` | Close dialog/menu |
-| `/` | Focus search |
-| `Ctrl+K` | Command palette |
+The shell exposes Alt+1 for Chat in the single-page shell. No other global shortcut table is verified here.
 
 ### Common Shortcuts
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+S` | Save |
-| `Ctrl+Z` | Undo |
-| `Ctrl+Y` | Redo |
-| `Ctrl+C` | Copy |
-| `Ctrl+V` | Paste |
-| `Ctrl+A` | Select all |
-| `Ctrl+F` | Find |
-
----
+Use browser shortcuts for navigation and the shell's own controls for switching apps. Do not document an unverified chord.
 
 ## Part XVI: Tips & Best Practices
 
 ### Daily Workflow
 
-**Morning:**
-1. Open Suite
-2. Check Chat for overnight messages
-3. Review Tasks for the day
-4. Check Calendar for meetings
-
-**During Work:**
-- Use Chat for quick questions
-- Upload files to Drive
-- Update Tasks as you complete them
-- Take notes in Paper
-
-**End of Day:**
-- Mark completed tasks done
-- Archive old emails
-- Review tomorrow's calendar
+Open Chat, check the sidebar history, use Drive for files and switch apps from the launcher.
 
 ### Productivity Tips
 
-**In Chat:**
-- Be specific in your questions
-- Use follow-up questions
-- Say "summarize" for long responses
-
-**In Drive:**
-- Use folders to organize
-- Star important files
-- Use search instead of browsing
-
-**In Tasks:**
-- Break big tasks into smaller ones
-- Set realistic due dates
-- Use categories to organize
-
-**In Mail:**
-- Process emails once
-- Archive instead of delete
-- Use AI for drafting
+Attach a file with **Use in chat** instead of copying its contents into a message.
 
 ### Getting Help
 
-**Ask the Bot:**
-```
-You: How do I upload a file?
-You: What keyboard shortcuts are there?
-You: Help me with tasks
-```
-
-**Resources:**
-- This manual
-- In-app help (click ?)
-- Support team
-
----
+Check the troubleshooting appendix, then the botserver log. See also [How To... Tutorials](./how-to/README.md).
 
 ## Appendix A: Troubleshooting
 
 ### Common Issues
 
-**Suite won't load:**
-- Refresh the page (`F5` or `Ctrl+R`)
-- Clear browser cache
-- Try a different browser
-
-**Files won't upload:**
-- Check file size (max 100MB)
-- Check internet connection
-- Try a smaller file first
-
-**Bot not responding:**
-- Wait a few seconds
-- Refresh the page
-- Check internet connection
-
-**Video/audio not working:**
-- Allow camera/microphone in browser
-- Check device permissions
-- Try different browser
+| Symptom | First check |
+|---|---|
+| App missing | Registry status and product configuration |
+| Chat silent | API service and session |
+| File missing | Drive path and upload |
 
 ### Error Messages
 
-| Message | Solution |
-|---------|----------|
-| "Connection lost" | Check internet, refresh page |
-| "File too large" | Reduce file size |
-| "Permission denied" | Contact administrator |
-| "Session expired" | Log in again |
-
----
+Read the structured error text and its code. Do not guess a hidden setting from a message.
 
 ## Appendix B: Glossary
 
-| Term | Definition |
-|------|------------|
-| **Bot** | AI assistant that responds to your messages |
-| **Dialog** | A conversation flow or script |
-| **HTMX** | Technology that makes pages interactive |
-| **KB** | Knowledge Base - stored information |
-| **MCP** | Model Context Protocol - tool connections |
-| **Suite** | The complete workspace application |
-| **Template** | Pre-built bot configuration |
+| Term | Meaning |
+|---|---|
+| Shell | Window manager, sidebar and taskbar around the apps |
+| App | A registered window loaded into the shell |
+| Bot | A Drive package with config, dialogs, knowledge and files |
+| Activity block | A rendered step in an assistant answer |
+| Consent card | A pending VM permission decision |
 
----
+## Related
 
----
-
-*© General Bots - Built with ❤️ and AI*
-
-*For the latest documentation, visit the [online manual](../07-user-interface/README.md)*
+- [Chapter overview](../07-user-interface/README.md)
+- [App Action Model](./app-action-model.md)
+- [Monitoring Dashboard](./monitoring.md)
+- [How To... Tutorials](./how-to/README.md)

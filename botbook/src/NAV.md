@@ -1,22 +1,36 @@
 <!--nav-->
 
-- Guide 1 — GB Lite
-    - [GB Lite guide](./1-user-lite/README.md)
-    - 1.1 Start here
-        - [Start using GB Lite](./1-user-lite/01-start.md)
-        - [Talk to the assistant](./1-user-lite/02-assistant.md)
-        - [Use Drive](./1-user-lite/03-drive.md)
-        - [Change Settings](./1-user-lite/04-settings.md)
-    - 1.2 Getting started
+- GB Lite
+    - [GB Lite guide](./lite/index.md)
+    - [Start using GB Lite](./lite/01-start.md)
+    - [Talk to the assistant](./lite/02-assistant.md)
+    - [Use Drive](./lite/03-drive.md)
+    - [Choose where your words go](./lite/04-settings.md)
+    - [Use a Drive file in chat](./lite/05-file-to-chat.md)
+    - [If it goes wrong](./lite/06-if-it-goes-wrong.md)
+    - Start here
+        - [Start using GB Lite](./lite/01-start.md)
+        - [Talk to the assistant](./lite/02-assistant.md)
+        - [Use Drive](./lite/03-drive.md)
+        - [Change Settings](./lite/04-settings.md)
+    - Getting started
         - [Chapter 1: Getting Started](./01-getting-started/README.md)
             - [Overview](./01-getting-started/overview.md)
             - [Quick Start](./01-getting-started/quick-start.md)
             - [Installation](./01-getting-started/installation.md)
             - [First Conversation](./01-getting-started/first-conversation.md)
             - [Sessions and Channels](./01-getting-started/sessions.md)
-- Guide 2 — Standard
-    - [Standard guide](./2-user-standard/README.md)
-    - 2.1 Apps and daily work
+- Desktop
+    - [Desktop guide](./desktop/index.md)
+    - [Find an app](./desktop/01-find-an-app.md)
+    - [Chat 🟢 GA — ask and answer](./desktop/02-chat.md)
+    - [Files and office](./desktop/03-files-and-office.md)
+    - [Organize work](./desktop/04-organize-work.md)
+    - [Communicate](./desktop/05-communicate.md)
+    - [Business apps](./desktop/06-business-apps.md)
+    - [Settings and integrations](./desktop/07-settings-and-integrations.md)
+    - [Help](./desktop/08-help.md)
+    - Apps and daily work
         - [Home](./index.md)
         - [What shipped](./what-shipped.md)
         - [Verification Checklist](./VERIFICATION-CHECKLIST.md)
@@ -136,9 +150,16 @@
             - [Glossary](./glossary.md)
             - [Contact](./contact/README.md)
             - [Features](./features.md)
-- Guide 3 — Administration
-    - [Admin guide](./3-admin/README.md)
-    - 3.1 Operate the platform
+- Admin
+    - [Admin guide](./admin/index.md)
+    - [Install](./admin/01-install.md)
+    - [Configure](./admin/02-configure.md)
+    - [Channels](./admin/03-channels.md)
+    - [Security](./admin/04-security.md)
+    - [Operate](./admin/05-operate.md)
+    - [Deploy](./admin/06-deploy.md)
+    - [Scale](./admin/07-scale.md)
+    - Operate the platform
         - [Configuring .local Domains](./01-getting-started/local-domains.md)
         - [Settings - User Preferences](./07-user-interface/apps/settings.md)
         - [Integrations - Connector Platform](./07-user-interface/apps/integrations.md)
@@ -253,9 +274,18 @@
             - [Sharding Architecture](./11-hardware-scaling/sharding.md)
             - [Database Optimization](./11-hardware-scaling/database-optimization.md)
             - [Service Level Objectives (SLOs)](./11-hardware-scaling/slo.md)
-- Guide 4 — Developer
-    - [Developer guide](./4-dev/README.md)
-    - 4.1 Build and extend
+- Dev
+    - [Dev guide](./dev/index.md)
+    - [Architecture](./dev/01-architecture.md)
+    - [BASIC](./dev/02-basic.md)
+    - [API](./dev/03-api.md)
+    - [Agents](./dev/04-agents.md)
+    - [AI OS](./dev/05-ai-os.md)
+    - [Extend](./dev/06-extend.md)
+    - [Quality](./dev/07-quality.md)
+    - [Reference](./dev/08-reference.md)
+    - [Contribute](./dev/09-contribute.md)
+    - Build and extend
         - [Vibe - AI Dev Environment](./07-user-interface/apps/vibe.md)
         - [Terminal - Console](./07-user-interface/apps/terminal.md)
         - [Database - Schema Browser](./07-user-interface/apps/database.md)
@@ -809,3 +839,8 @@
             - [Unified Settings App](./13-ai-os/unified-settings.md)
             - [Peer Network (P2P), Privacy and Data Retention](./13-ai-os/peer-network.md)
             - [Laptop Appliance](./13-ai-os/appliance.md)
+    - Previous guide addresses
+        - [GB Lite (old address)](./lite/index.md)
+        - [Desktop (old address)](./desktop/index.md)
+        - [Admin (old address)](./admin/index.md)
+        - [Dev (old address)](./dev/index.md)

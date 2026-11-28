@@ -1,138 +1,169 @@
 # Google Workspace Migration Guide 🟡 BETA
 
-Migrating from Google Workspace to self-hosted infrastructure.
+This guide describes what can and cannot move from Google Workspace to a self-hosted General Bots deployment.
+
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Google Workspace (formerly G Suite) provides integrated cloud services that need to be migrated to various self-hosted alternatives.
+| Capability | What ships |
+|---|---|
+| Surfaces | Chat and Drive only in the government edition (`apps=chat,drive`) |
+| Engines | On this computer, own server or key, free model, subscription agent |
+| Data | Local engine keeps text on the machine; other engines are chosen explicitly |
+| Install | Offline installer with SHA-256 checked assets in `botserver-installers/` |
+| Version | 7.1.2 from the root `Cargo.toml` |
 
 ## Service Mapping
 
-| Google Workspace Service | Self-Hosted Alternative | Migration Tool |
-|-------------------------|------------------------|----------------|
-| Gmail | Mail server (Stalwart, etc.) | imapsync, Got Your Back |
-| Google Drive | OtterIO or Nextcloud | rclone |
-| Google Docs/Sheets/Slides | LibreOffice, OnlyOffice | Export to Office formats |
-| Google Calendar | CalDAV server | ical export/import |
-| Google Meet | Jitsi, LiveKit | No migration (ephemeral) |
-| Google Chat | General Bots | API export |
+| Google Workspace service | General Bots counterpart |
+|---|---|
+| Gmail | Stack mail server (Stalwart) in a self-hosted deployment |
+| Drive | Bot `.gbdrive/` and `.gbkb/` prefixes in OtterIO buckets |
+| Directory | Zitadel in the full product; local administrator in the desktop edition |
+| Docs / Sheets | Documents imported into Drive and used in chat |
 
 ## Migration Steps
 
-### 1. Email Migration (Gmail)
+1. Export mail, files and directory data from the source tenant.
+2. Keep the export under `/tmp` and classify each artifact.
+3. Copy documents into the bot Drive bucket with `oc`.
+4. Configure mail and identity outside the repository.
+5. Verify access and one chat answer from an imported document.
 
-Before beginning email migration, ensure IMAP is enabled in Google Admin, you have app-specific passwords or OAuth configured, and your target mail server is ready to receive data.
+## 1. Email Migration (Gmail)
 
-The migration process uses imapsync or Got Your Back (GYB) to transfer mailboxes. Migrate labels as folders since Gmail's labeling system differs from traditional folder structures. Preserve read and unread status to maintain inbox organization.
+Export through the provider tools. The stack mail server accepts the imported messages; no mailbox converter is shipped here.
 
-Consider that Gmail labels don't map perfectly to folders, which may require some reorganization. Some users may have 15 or more years of email history, making this a time-intensive process. Attachments can consume significant storage space on the target system.
+## 2. File Migration (Google Drive)
 
-### 2. File Migration (Google Drive)
+Use `oc` with credentials from `secret/gbo/drive`. Documents for answering go into `.gbkb/`; user files go into `.gbdrive/`.
 
-Prerequisites include Google Drive API access, service account or OAuth credentials, and proper storage capacity planning on your target system.
+## 3. User Migration (Google Directory)
 
-Use rclone with the Google Drive backend for the migration process. Export Google Docs to portable formats since they exist as pointers rather than actual files. Maintain the folder structure during transfer to preserve organizational context.
-
-Keep in mind that Google Docs need format conversion to work offline. Shared drives require separate handling from personal drives. Comments and suggestions on documents are typically lost in the conversion process.
-
-### 3. User Migration (Google Directory)
-
-You'll need Google Admin SDK access and your target identity provider configured before starting.
-
-Export users via the Admin SDK or GAM tool. Transform the exported data to your target format such as LDIF or JSON. Import the transformed data to your new identity management system.
-
-Note that passwords cannot be exported from Google, so all users will need to set new passwords. Two-factor authentication settings need reconfiguration on the new system. Groups and organizational units need mapping to equivalent structures.
+In the full product users live in Zitadel; the government desktop edition uses the administrator created by the first-run wizard.
 
 ## Google-Specific Challenges
 
-### Format Conversion
+| Challenge | Handling |
+|---|---|
+| Export format differs from the source app | Convert outside the repository, then verify the file opens |
+| Large attachments | Split the transfer and check each checksum |
+| Shared resources | Recreate ownership explicitly in Drive |
 
-Google's proprietary formats require conversion to standard formats. Google Docs should be converted to .docx or .odt files. Google Sheets become .xlsx or .ods files. Google Slides convert to .pptx or .odp format. Google Drawings export as .svg or .png images.
+## Format Conversion
 
-### API Quotas
+Convert to common document formats before import; no format converter is maintained in this codebase.
 
-Google enforces strict quotas on API usage. The Drive API allows 1,000 queries per 100 seconds. The Gmail API permits 250 quota units per user per second. The Admin SDK has various limits depending on which specific API you're accessing. Plan your migration to work within these constraints.
+## API Quotas
 
-### Data Takeout
+Export quotas are provider-side; the local import has no vendor API dependency.
 
-Google Takeout provides a user-initiated bulk export option that includes most Google services. However, the resulting ZIP files can be enormous, sometimes exceeding 100GB. This approach is not suitable for organization-wide migration but can help individual users verify their data transferred correctly.
+## Data Takeout
+
+Keep the takeout archive outside the repository and delete it only after verification.
 
 ## Tools and Utilities
 
-### Google Admin Tools
+Provider export tools plus `oc` for Drive. No Google-specific utility is committed here.
 
-GAM (Google Apps Manager) provides a command-line interface for managing Google Workspace. GAMADV-XTD is an enhanced version with additional capabilities. The Google Admin console offers manual export options for smaller migrations.
+## Google Admin Tools
 
-### Got Your Back (GYB)
+Use the provider console for the export; no credential is stored in this book.
 
-GYB is a Python-based Gmail backup tool that supports full mailbox export and can restore to different accounts, making it useful for migration scenarios.
+## Got Your Back (GYB)
 
-### rclone Configuration
+A third-party exporter may be used by the operator; it is not part of this repository.
 
-rclone supports team drives, handles Google Photos separately from Drive, and can preserve modification times during transfer.
+## rclone Configuration
+
+If a remote copy is used, configure it outside the repository and verify checksums after transfer.
 
 ## Common Issues
 
-### Large Attachments
+| Symptom | Check |
+|---|---|
+| Missing files | Export scope and bucket prefix |
+| Failed chat answer | Document is in `.gbdrive/` instead of `.gbkb/` |
+| Sign-in fails | Identity provider or local administrator state |
 
-Gmail allows attachments up to 25MB, but some mail servers have lower limits. You may need to store large attachments separately or adjust your target server's configuration.
+## Large Attachments
 
-### Shared Resources
+Transfer in small batches and verify each file after copy.
 
-Shared drives need owner reassignment before migration. Calendar sharing must be recreated on the new system. Document collaboration links will break and need updating.
+## Shared Resources
 
-### Google Photos
+Grant access again in the target system; permissions are not carried over by `oc`.
 
-Google Photos is not part of standard Google Drive storage and needs a separate migration approach. Consider whether you want original quality or compressed versions.
+## Google Photos
+
+Media is not part of the Chat and Drive edition; keep it in the source archive unless a separate workflow needs it.
 
 ## Migration Strategy
 
-### Phased Approach
+Move in phases: documents first, then mail, then identity. Keep a hybrid period until answers are verified.
 
-Start with a pilot group to identify issues before the broader migration. Migrate inactive users first to reduce impact if problems occur. Schedule department by department to manage support load. Keep Google active during the transition period for rollback capability.
+## Phased Approach
 
-### Hybrid Period
+Complete one category at a time and record evidence per phase in an issue.
 
-MX records can split email delivery between old and new systems during transition. Users can access both systems simultaneously. Gradual cutover reduces risk compared to a single migration event.
+## Hybrid Period
 
-### Data Validation
+Keep the source tenant readable until validation passes.
 
-After migration, compare file counts between source and destination. Verify email folders transferred correctly. Check that user access permissions work as expected.
+## Data Validation
+
+Ask questions whose answers come from imported documents and compare with the source.
 
 ## Post-Migration
 
-### User Training
+Update DNS and user instructions, then verify health and one chat turn.
 
-Document key differences for users. Explain that real-time collaboration like Google Docs may work differently. Walk through the changed UI and UX in alternative applications. Demonstrate new sharing workflows.
+## User Training
 
-### Feature Gaps
+Teach the four engines and the privacy line in Settings; see [Choose where your words go](../lite/04-settings.md).
 
-Some features may be lost in migration. Smart Compose in Gmail won't transfer to other mail clients. Google Assistant integration is Google-specific. Automatic photo organization depends on Google's ML systems. Version history in Docs may not fully transfer.
+## Feature Gaps
 
-### Maintaining Archive Access
+The desktop edition is Chat and Drive; office and collaboration apps are not part of it.
 
-For historical data access, you might keep a reduced Google license for archive purposes, export everything to static storage for reference, or convert all documents to standard formats for long-term preservation.
+## Maintaining Archive Access
+
+Keep the export and the source tenant read-only until the archive is no longer needed.
 
 ## Cost Factors
 
-### Google Workspace Pricing
+Costs are hardware plus any external engine; no vendor price is published here.
 
-Business Starter costs $6 per user per month. Business Standard costs $12 per user per month. Business Plus costs $18 per user per month. You'll need to maintain these subscriptions during the migration period.
+## Google Workspace Pricing
 
-### Data Export Costs
+Provider-side; not restated in this book.
 
-There are no direct egress fees from Google, but API quotas may extend your timeline. Consider bandwidth costs on your receiving infrastructure.
+## Data Export Costs
+
+Provider-side; keep the export local.
 
 ## Timeline Estimates
 
-Migration duration depends on several factors including number of users, data volume per user, available bandwidth, and conversion requirements.
-
-Typical timelines range from 2-3 weeks for small organizations under 50 users, 1-3 months for medium organizations between 50-500 users, and 3-6 months for large organizations with over 500 users.
+No duration is promised: it depends on data volume and verification results.
 
 ## Best Practices
 
-Inventory your existing environment first by documenting what you have before starting. Test thoroughly by piloting with your IT team before broader rollout. Communicate often to keep users informed throughout the process. Plan for rollback by having contingency plans if issues arise. Archive everything by keeping backups of original data in case you need to reference it later.
+Export first, keep secrets out of files, and verify each phase with evidence.
 
 ## Next Steps
 
-Review [Common Concepts](./common-concepts.md) for general migration principles. See [Validation](./validation.md) for testing procedures to verify your migration succeeded.
+Read [Common Migration Concepts](./common-concepts.md) and [Validation](./validation.md).
+
+## Limits
+
+- No automated Google Workspace migration tool exists in this repository.
+- No price, date or API quota is stated as a fact about General Bots.
+- The desktop edition cannot replace every Workspace service.
+
+## Related
+
+- [Common Migration Concepts](./common-concepts.md)
+- [Validation](./validation.md)
+- [Microsoft 365 Migration Guide](./microsoft-365.md)
+- [Migration Overview](./overview.md)

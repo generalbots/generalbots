@@ -1,83 +1,25 @@
 # MODEL ROUTE Keywords 🟡 BETA
 
-Route LLM requests to different models based on task type, cost, or capability requirements.
+The catalog exposes `USE MODEL` for model selection.
 
-## Keywords
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-| Keyword | Purpose |
-|---------|---------|
-| `USE MODEL` | Select a specific model for next request |
-| `SET MODEL ROUTING` | Configure routing strategy |
-| `GET CURRENT MODEL` | Get active model name |
-| `LIST MODELS` | List available models |
+## What it does
 
-## USE MODEL
+`USE MODEL` selects the model for the session; the routing helpers are not registered.
 
-```basic
-USE MODEL "fast"
-response = ASK "Quick question about the weather"
+## Unregistered forms
 
-USE MODEL "quality"
-response = ASK "Analyze this complex legal document"
-```
+`SET MODEL ROUTING`, `GET CURRENT MODEL` and `LIST MODELS` are absent from the closed catalog and must not be emitted.
 
-## SET MODEL ROUTING
+## Limits
 
-```basic
-SET MODEL ROUTING "auto"
-SET MODEL ROUTING "cost"
-SET MODEL ROUTING "manual"
-```
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `llm` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
 
-## Routing Strategies
-
-| Strategy | Description |
-|----------|-------------|
-| `manual` | Explicitly specify model per request |
-| `auto` | Auto-select based on task complexity |
-| `cost` | Prefer cheaper models when possible |
-| `quality` | Always use highest quality model |
-
-## GET CURRENT MODEL
-
-```basic
-model = GET CURRENT MODEL
-TALK "Currently using: " + model
-```
-
-## LIST MODELS
-
-```basic
-models = LIST MODELS
-FOR EACH m IN models
-    TALK m.name + " - " + m.description
-NEXT
-```
-
-## Configuration
-
-Add to `config.csv`:
-
-```csv
-llm-models,default;fast;quality;code
-model-routing-strategy,auto
-model-default,claude-sonnet-4.5
-model-fast,gemini-flash
-model-quality,claude-opus-4.5
-model-code,claude-sonnet-4.5
-```
-
-## Example: Task-Based Routing
-
-```basic
-USE MODEL "code"
-code_review = ASK "Review this function for bugs: " + code
-
-USE MODEL "fast"
-TALK "Here's what I found:"
-TALK code_review
-```
-
-## See Also
+## Related
 
 - [USE MODEL](./keyword-use-model.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

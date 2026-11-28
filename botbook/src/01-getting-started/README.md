@@ -1,133 +1,87 @@
 # Chapter 01: Run and Talk 🟡 BETA
 
-> **⚡ In a hurry?** Jump straight to [Quick Start](./quick-start.md) — you'll be chatting with your bot in 5 minutes.
+This chapter starts a local stack, opens a chat window and points each reader to the page for the next task.
 
-Get General Bots running and have your first conversation.
-
----
+![Desktop app categories: Chat, Files and Settings are the first stops after a local run.](../assets/guides/desktop-map.svg)
 
 ## What You'll Achieve
 
-By the end of this chapter, you will:
-
-- Have General Bots running on your machine
-- Understand what happens during bootstrap
-- Complete your first conversation with a bot
-- Know how sessions and channels work
-
----
+1. Run the binary and check the health endpoint.
+2. Open the suite at `http://localhost:3000`.
+3. Have a first conversation.
+4. Find the page for installation, sessions or the lite path.
 
 ## Choose Your Path
 
-| If You Want To... | Go To |
-|-------------------|-------|
-| Get running immediately | [Quick Start](./quick-start.md) |
-| Understand the architecture first | [Overview](./overview.md) |
-| See all installation options | [Installation](./installation.md) |
-| Learn about conversations | [First Conversation](./first-conversation.md) |
-| Understand session management | [Sessions and Channels](./sessions.md) |
-
----
+| Task | Page |
+|---|---|
+| Run the stack in the shortest form | [Quick Start](./quick-start.md) |
+| See how the product fits together | [Overview](./overview.md) |
+| Check dependencies and ports | [Installation](./installation.md) |
+| Understand a first thread | [First Conversation](./first-conversation.md) |
+| Follow a chat session across channels | [Sessions and Channels](./sessions.md) |
+| Use the small edition | [GB Lite guide](../lite/index.md) |
 
 ## The 30-Second Version
 
 ```bash
 ./botserver
+curl -s http://localhost:8080/health
 ```
 
-Open `http://localhost:3000`. Start chatting. That's it.
-
-Everything installs automatically on first run—PostgreSQL, storage, cache, and your first bot.
-
----
+Open `http://localhost:3000` and send a short question. Bootstrap creates `botserver-stack/` and deploys the default bot; progress is verified with the health endpoint, not by a fixed elapsed time.
 
 ## How It Works
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>How do I get started with General Bots?</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Just three steps:</p>
-      <p>1️⃣ Download <code>botserver</code></p>
-      <p>2️⃣ Run <code>./botserver</code></p>
-      <p>3️⃣ Open your browser to localhost:3000</p>
-      <p>The bootstrap process handles everything else automatically!</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>What gets installed?</p>
-      <div class="wa-time">09:01</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>PostgreSQL (database)</p>
-      <p>OtterIO (file storage)</p>
-      <p>Cache (Redis-compatible)</p>
-      <p>Default bot templates</p>
-      <p>All in <code>botserver-stack/</code> — no system-wide installation!</p>
-      <div class="wa-time">09:01</div>
-    </div>
-  </div>
-</div>
-
----
+| Stage | What to look for |
+|---|---|
+| Bootstrap | Components pinned in `botserver/3rdparty.toml` are installed |
+| Bot discovery | `drive_monitor` registers bots from Drive prefixes |
+| Turn | The prompt, history, documents and tools are assembled |
+| Reply | The answer is written in the chat window |
 
 ## Topics in This Chapter
 
 ### [Overview](./overview.md)
-What General Bots does and how it fits together.
+
+The parts of the product and the guide that covers each one.
 
 ### [Quick Start](./quick-start.md)
-The fastest path from zero to running bot.
+
+Run the stack and reach a first answer.
 
 ### [Installation](./installation.md)
-Detailed setup options including Incus containers and production deployment.
+
+Dependencies, packages, ports and verification.
 
 ### [First Conversation](./first-conversation.md)
-Understanding how the bot responds and learns.
+
+Which bot files supply the answer.
 
 ### [Sessions and Channels](./sessions.md)
-How conversations are managed across WhatsApp, Web, Telegram, and more.
 
----
+How a thread is kept and how identity is resolved.
 
 ## Coming From Executive Vision?
 
-Here is what to know before you start:
-
-1. **Everything in that feature table?** It's all included in the single `botserver` binary
-2. **No configuration needed** — Bootstrap detects your system and sets everything up
-3. **Start simple** — Run it, chat with it, then customize
-
-The philosophy is: **get running first, understand later**.
-
----
+Start with the files: `PROMPT-{CHANNEL}.md` in `.gbot/`, tools in `.gbdialog/` and documents in `.gbkb/`. The [Overview](./overview.md) maps them to the four guides; no feature claim is made here beyond what those files contain.
 
 ## Prerequisites
 
-- **Operating System**: Linux, macOS, or Windows (WSL2 recommended)
-- **Disk Space**: ~2GB for botserver-stack
-- **RAM**: 4GB minimum, 8GB recommended
-- **Ports**: 8080 (web), 5432 (database), 9000 (storage)
+1. Run `./PROD-DEPENDENCIES.sh --check` on the host.
+2. Install what the check reports with `sudo ./PROD-DEPENDENCIES.sh --install`.
+3. Confirm the API health check before you open the suite.
 
-No Docker required. No cloud accounts. No API keys to start.
-
----
+Host sizing belongs in [Hardware](../11-hardware-scaling/hardware.md), not in this chapter.
 
 ## Next Step
 
-**[Quick Start →](./quick-start.md)**
+**[Quick Start](./quick-start.md)** — run the stack, then continue in [GB Lite](../lite/index.md) for daily use.
 
----
+![General Bots mark](../assets/gb-logo.svg)
 
-<div align="center">
-  <img src="../assets/gb-logo.svg" alt="General Bots" width="120">
-</div>
+## Related
+
+- [Quick Start](./quick-start.md)
+- [GB Lite guide](../lite/index.md)
+- [Desktop guide](../desktop/index.md)

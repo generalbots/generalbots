@@ -1,166 +1,55 @@
 # Data Model 🟡 BETA
 
-Tables store your application data. When you describe what you need, the system creates table definitions automatically in `tables.bas`.
+A generated app's data model is a set of tables in the bot's database, attached to a task manifest and queried from BASIC with `TABLE` and `FIND`.
 
 ![Data Model Flow](../assets/05-multi-agent/data-model-flow.svg)
 
----
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## What Is a Table?
 
-A table organizes related data into rows and columns, similar to a spreadsheet.
-
-| id | name | phone | email |
-|----|------|-------|-------|
-| 1 | John Smith | 555-1234 | john@email.com |
-| 2 | Maria Garcia | 555-5678 | maria@email.com |
-
----
+`tables.bas` is a special script parsed at compile time; it defines tables that `sync_bot_tables()` creates or updates in the bot's database. Ordinary scripts must not `CALL` it.
 
 ## Creating Tables
 
-Describe what data you need to store.
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>I need a customers table with name, phone, and email</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>customers table created with fields:</p>
-      <p>name (STRING)</p>
-      <p>phone (STRING)</p>
-      <p>email (STRING)</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-</div>
-
----
+| Step | Mechanism |
+|---|---|
+| Declare a table | `BEGIN TABLE` … `END TABLE` in `tables.bas` |
+| Persist the definition | Compile-time table sync |
+| Attach to a task | `POST /api/autotask/tables` via `source_edit` |
 
 ## Adding Fields
 
-Add new fields to existing tables through conversation.
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Add address to customers</p>
-      <div class="wa-time">14:15</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Address field added to customers table.</p>
-      <div class="wa-time">14:15</div>
-    </div>
-  </div>
-</div>
-
----
+Fields are part of the table declaration. Changing a field means changing the declaration and letting the sync path update the database; see the [TABLE keyword](../04-basic-scripting/keyword-table.md).
 
 ## Field Types
 
-| Type | Use For | Example |
-|------|---------|---------|
-| `STRING` | Short text | Names, phones |
-| `TEXT` | Long text | Notes, descriptions |
-| `INTEGER` | Whole numbers | Age, quantity |
-| `DECIMAL` | Numbers with decimals | Price, weight |
-| `BOOLEAN` | Yes/No values | Active, completed |
-| `DATE` | Dates only | Birth date |
-| `DATETIME` | Date and time | Appointment time |
-
----
+Field types follow the declarations supported by the table parser. No extra type list is asserted here; check the compiled keyword reference before using an unfamiliar type.
 
 ## Searching Data
 
-Use natural language to find records.
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Find customers named Smith</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p><strong>Found 2 customers:</strong></p>
-      <p>John Smith - 555-1234</p>
-      <p>Jane Smith - 555-9876</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-</div>
-
----
+`FIND` queries a table from BASIC; see the [FIND keyword](../04-basic-scripting/keyword-find.md). The REST surface exposes project and app data through generated routes.
 
 ## Linking Tables
 
-Create relationships between tables.
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create orders table linked to customers</p>
-      <div class="wa-time">11:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>orders table created with:</p>
-      <p>customer_id (links to customers)</p>
-      <p>date (DATETIME)</p>
-      <p>total (DECIMAL)</p>
-      <p>status (STRING)</p>
-      <div class="wa-time">11:30</div>
-    </div>
-  </div>
-</div>
-
----
+Relationships are declared in the table definition. The app generation path uses the same tables as any other bot script; no separate generated schema exists.
 
 ## Shared Data
 
-All applications within a bot share the same tables. Change data in one app, and it updates everywhere.
+Apps in one bot share table scope. Cross-bot access uses the memory and delegation keywords described in [Multi-Agent Orchestration](../03-knowledge-ai/multi-agent-orchestration.md).
 
-| Concept | Description |
-|---------|-------------|
-| One bot = one database | All apps share tables |
-| Schema in tables.bas | Single source of truth |
-| Auto-sync | Changes deploy automatically |
+## Limits
 
----
+- `tables.bas` is parsed at compile time and is not a callable tool.
+- Schema changes go through the declaration and sync path, not through an ad-hoc endpoint.
+- Diesel `table!` macros live only in `botschema`.
 
-## TABLE Keyword
+## Related
 
-Tables are defined in `.gbdialog/tables.bas` using the TABLE keyword:
-
-| Syntax | Description |
-|--------|-------------|
-| `TABLE name` | Start table definition |
-| `field AS TYPE` | Define a field |
-| `END TABLE` | End table definition |
-
----
-
-## FIND Keyword
-
-Query data using the FIND keyword:
-
-| Syntax | Description |
-|--------|-------------|
-| `FIND * IN table` | Get all records |
-| `FIND * IN table WHERE condition` | Filter records |
-| `FIND field1, field2 IN table` | Select specific fields |
-
----
+- [Chapter overview](./README.md) - Index of this chapter.
 
 ## Next Steps
 
-- [Designer Guide](./designer.md) — Modify tables through conversation
-- [Examples](./examples.md) — Real-world data models
+- [Designer Guide](./designer.md) - Modify tables through conversation
+- [Examples](./examples.md) - Real-world data models
+- [BASIC Reference](../04-basic-scripting/README.md) - Keyword syntax

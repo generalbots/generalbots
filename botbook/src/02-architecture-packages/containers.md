@@ -1,167 +1,71 @@
 # Container Deployment (Incus) 🟡 BETA
 
-Containers are **Incus** instances. `lxc`/`lxd` are not a supported runtime for
-this project: `AGENTS.md` states Incus is the only container layer, and the
-bootstrap code calls `incus` directly
-(`botserver/crates/botcore/src/package_manager/container/bootstrap_container_inner.rs`).
+Use this runbook when you need the reference single-host stack that the installer creates as Incus instances.
 
-> ⚠️ All container commands run on the **host**, not inside a container.
+<img src="../assets/guides/admin-map.svg" alt="The Admin guide path: install, secure, configure and operate the server.">
 
-## Prerequisites
+## When to use
 
-```bash
-sudo apt install incus
-sudo incus admin init --auto
-sudo usermod -aG incus-admin "$USER"   # then log out and back in
-```
+- A production or staging stack on one Linux host where components need isolation.
+- A host where you want host-mounted data and snapshot-based recovery.
+- Do **not** use it for Kubernetes scheduling or for a Windows desktop install; see [Kubernetes Deployment](./kubernetes-deployment.md) and [Installation](../01-getting-started/installation.md).
 
-Membership of `incus-admin` is what lets a non-root user talk to the Incus
-socket; without it every `incus` command fails with a permission error.
+Incus is the only supported container layer. `lxc` and `lxd` are not substitutes; a legacy helper that shells out to them is not a supported path.
 
-## Automatic setup
+## Before you start
 
-```bash
-./botserver --container
-```
-
-`--container` selects container mode (`botserver/src/main_module/init.rs`,
-`botserver/crates/botcorepkg/src/cli.rs`). The installer then, per component:
-
-1. creates `{tenant}-{component}` as an Incus instance
-   (`botserver/crates/botcore/src/package_manager/facade/install.rs`),
-2. copies the component's binaries and configuration,
-3. adds an `eth0` NIC and the port proxy devices
-   (`bootstrap_container_inner.rs`),
-4. starts the systemd unit inside the instance.
-
-Images are tried in order: `ubuntu:24.04`, `ubuntu:22.04`, `images:debian/12`,
-`images:debian/11` — the first that launches wins.
-
-## Naming and mounts
-
-| Instance | Component |
+| Check | Requirement |
 |---|---|
-| `{tenant}-tables` | PostgreSQL |
-| `{tenant}-drive` | object storage (OtterIO) |
-| `{tenant}-cache` | Valkey |
-| `{tenant}-llm` | llama.cpp (optional) |
-| `{tenant}-email` | mail server (optional) |
+| Host OS | Ubuntu 24.04 is the reference image for spawned instances. |
+| Host tooling | `incus` installed and `sudo incus admin init --auto` completed. |
+| User | Account in `incus-admin` (log out and back in after adding). |
+| Data | Host directories under `botserver-stack/` sized for PostgreSQL, Drive and logs. |
+| Authority | Root `AGENTS.md` for ports and containers; `botserver/3rdparty.toml` for component versions. |
 
-Data lives on host mounts, so deleting an instance does not delete data:
+All commands below run on the **host**, not inside a container.
 
-```
-botserver-stack/tables/data/  → /opt/gbo/data/
-botserver-stack/tables/conf/  → /opt/gbo/conf/
-botserver-stack/tables/logs/  → /opt/gbo/logs/
-```
+## Steps
 
-## Common operations
+1. Select container mode with `./botserver --container`. The installer creates `{tenant}-{component}` instances, copies binaries and configuration, adds the `eth0` NIC and port proxy devices, then starts the systemd unit inside each instance.
+2. Confirm the instance list with `incus list`. The usual names are `{tenant}-tables` (PostgreSQL), `{tenant}-drive` (OtterIO), `{tenant}-cache` (Valkey) and, when enabled, `{tenant}-llm` and `{tenant}-email`.
+3. Keep data on the host mounts: `botserver-stack/{tables,drive,cache}/data`, `conf` and `logs` map to `/opt/gbo/data`, `/opt/gbo/conf` and `/opt/gbo/logs` inside the instance. Deleting an instance does not delete those directories.
+4. Apply resource limits and take a snapshot before a change:
+   ```bash
+   incus config set default-tables limits.cpu 2
+   incus config set default-tables limits.memory 4GiB
+   incus snapshot create default-tables pre-upgrade-$(date +%Y%m%d)
+   ```
 
-```bash
-incus list
-incus exec default-tables -- psql -U gbuser botserver
-incus exec default-tables -- journalctl -u tables
-incus stop  default-tables
-incus start default-tables
-incus delete default-tables --force     # host mounts persist
-```
+## Verify
 
-## Limits and snapshots
-
-```bash
-incus config set default-tables limits.cpu 2
-incus config set default-tables limits.memory 4GiB
-
-incus snapshot create default-tables pre-upgrade-$(date +%Y%m%d)
-incus info default-tables                       # lists snapshots
-incus copy default-tables/pre-upgrade-20260101 default-tables-restored
-```
-
-Restore in place by copying the snapshot to a new instance and swapping names;
-`incus` has no in-place `restore` for a running instance.
-
-## Troubleshooting
-
-| Symptom | Cause / fix |
+| Check | Command / expected result |
 |---|---|
-| `incus: command not found` | install Incus (above); `lxd` is not a substitute |
-| Permission denied on the socket | user is not in `incus-admin` |
-| Instance won't start | `incus info --show-log default-tables` |
-| Port already bound on the host | check the proxy devices: `incus config device list <instance>` |
-| Port reachable only from the host | NAT rules: `configure_iptables_nat.rs` writes them; DNAT must use the external interface |
+| Instance running | `incus list` shows `RUNNING` for each component. |
+| Database accepts connections | `incus exec default-tables -- psql -U gbuser botserver -c 'SELECT 1'` |
+| Service logs | `incus exec default-tables -- journalctl -u tables` shows no repeated failures. |
+| API health | `curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health` returns 200. |
+| Port binding | `incus config device list <instance>` lists the expected proxy devices. |
+| Runtime rule | `python3 scripts/check_container_runtime.py --check` passes; no `lxc`/`lxd` spawn and no raw `Command::new("incus")`. |
 
-## Runtime rules the build enforces
+If a port is reachable only from the host, inspect the NAT rules written by `configure_iptables_nat.rs`; DNAT must use the external interface.
 
-Two rules are checked mechanically (issue #2126,
-`python3 scripts/check_container_runtime.py --check`) instead of in review:
+## Roll back
 
-| Rule | What fails the build |
+1. Stop the changed instance: `incus stop default-tables`.
+2. Restore by copying the snapshot to a new instance, then swapping names: `incus copy default-tables/pre-upgrade-YYYYMMDD default-tables-restored`. Incus has no in-place restore for a running instance.
+3. Re-run the Verify table. If data must move between host and container, dump with `pg_dump` to `/tmp` and reload through `incus exec ... -- psql`; never place a backup in the repository.
+
+## Limits
+
+| Limit | Source / value |
 |---|---|
-| Incus is the only container layer | any spawn of `lxc`, `lxd` or `lxc-execute` — `SafeCommand` does not make LXC supported |
-| Incus is spawned through `SafeCommand` | `std::process::Command::new("incus")` or `tokio::process::Command::new("incus")` |
+| Container runtime | Incus only (root `AGENTS.md`). |
+| Instance names | Derived (`{tenant}-{component}`); Vibe uses `{project}-{env}[-runner]` and refuses platform names. |
+| Build-time gate | Incus spawned through `SafeCommand`; shrink-only allowlist in `scripts/container_runtime_allowlist.txt`. |
+| Placeholder images | The bootstrap tries `ubuntu:24.04`, then 22.04, then Debian 12/11; the first that launches wins. |
 
-`SafeCommand` (`botsecurity-core/src/command_guard.rs`) is what adds the binary
-allowlist, argv validation and a scrubbed environment; a raw `Command` skips all
-three. The one accepted exception is
-`portable_pty::CommandBuilder::new("incus")` in the suite terminal
-(`botserver/src/api/terminal/`), which builds an argv for the container shell
-rather than a host command.
+## Related
 
-Container names are a third rule, enforced at each call site rather than by the
-gate. A name is derived, never taken verbatim from user input:
-
-- the installer uses `{tenant}-{component}`
-  (`botcore/src/package_manager/facade/install.rs`);
-- Vibe derives `{project}-{env}[-runner]` (`production` shortened to `prod`) and
-  refuses the platform's own names (`is_protected_container_name`: `bot`,
-  `system`, `tables`, `cache`, `drive`, `vault`, `directory`, `proxy`, `dns`,
-  `email`, `webmail`, `meet`, `vectordb`, `llm`, `alm`, `alm-ci`,
-  `table-editor`, `vibe`, `vibe-runner`, `host`, `incus`);
-- the deployment gateway accepts only `[A-Za-z0-9_-]`, rejects a leading `-` and
-  an empty name before it reaches the `incus` argv
-  (`botdeployment/src/gateway_runtime.rs`).
-
-Pre-existing `lxc` call sites are recorded in
-`scripts/container_runtime_allowlist.txt`, which is shrink-only: fixing a file
-means deleting its line, and a stale line is reported as a failure.
-
-## Known gap in the installer
-
-The legacy installer helpers still shell out to `lxc` and `lxd`
-(`botserver/crates/botcore/src/package_manager/facade/safe_lxc.rs`), while the
-bootstrap path uses `incus`. On a host that only has Incus, those legacy calls
-fail and are ignored; container creation still happens through the Incus path.
-Do not read the file name as support for LXC.
-
-## Migration
-
-```bash
-# host → container
-pg_dump botserver > /tmp/backup.sql
-./botserver --container
-incus exec default-tables -- psql -U gbuser botserver < /tmp/backup.sql
-
-# container → host
-incus exec default-tables -- pg_dump -U gbuser botserver > /tmp/backup.sql
-./botserver uninstall tables
-./botserver install tables --local
-psql -U gbuser botserver < /tmp/backup.sql
-```
-
-## "Brother mode"
-
-To let `botserver` manage Incus on the host from inside a container, expose the
-host socket as a proxy device:
-
-```bash
-incus config device add default incus-sock proxy \
-  connect=unix:/var/lib/incus/unix.socket \
-  listen=unix:/tmp/incus.sock \
-  bind=container uid=0 gid=0 mode=0660
-```
-
-## See also
-
-- [Installation](../01-getting-started/installation.md)
-- [Docker Deployment](./docker-deployment.md) — experimental, no Dockerfile
-- [Infrastructure Design](./infrastructure.md)
+- [Installation](../01-getting-started/installation.md) — local setup.
+- [Docker Deployment](./docker-deployment.md) — experimental, no image is published.
+- [Infrastructure Design](./infrastructure.md) — the single-host service layout.

@@ -1,427 +1,108 @@
 # CSS Customization 🟡 BETA
 
-The **gbtheme** CSS files define the visual style of the bot UI. They are split into three layers to make them easy to extend.
+**What it is.** The stylesheet layer of the suite: identity tokens, component styles and a selectable theme. Customisation means changing token values in a local theme, not editing generated pages.
+
+**Open it.** Read `botui/ui/suite/css/identity-tokens.css` and the theme files in `botui/ui/suite/public/themes/`.
+
+**Do this.** Copy a theme, change only the accent tokens, and verify in light and dark modes.
+
+**Limits.** No inline styles, CDN links or ad-hoc colours. Neutrals, type, spacing, radii, shadows and motion are fixed by the design system.
 
 ## Files
 
-| File | Role |
-|------|------|
-| `main.css` | Core layout, typography, and global variables. |
-| `components.css` | Styles for reusable UI components (buttons, cards, modals). |
-| `responsive.css` | Media queries for mobile, tablet, and desktop breakpoints. |
+| Path | Role |
+|---|---|
+| `suite/css/identity-tokens.css` | Canonical `--id-*` tokens, light and dark |
+| `suite/identity/tokens.css` | Import shim |
+| `suite/public/themes/*.css` | Selectable themes |
+| `suite/css/app.css` and component files | Suite component styles |
+| `suite/identity/fonts.css` | Local woff2 fonts |
 
 ## CSS Variables (in `main.css`)
 
-```css
-:root {
-  --primary-color: #2563eb;
-  --secondary-color: #64748b;
-  --background-color: #ffffff;
-  --text-color: #1e293b;
-  --border-radius: 8px;
-  --spacing-unit: 8px;
-}
-```
+`main.css` is not a source file in the current tree. The equivalent variables are the `--id-*` tokens in `identity-tokens.css`; `default.css` aliases legacy suite variables (`--background`, `--primary`, `--win-*`, `--sentient-*`) onto them.
 
-Changing a variable updates the entire theme without editing individual rules.
+Use `var(--id-accent)` for the accent, `var(--id-ink)` for headings, `var(--id-text)` for body copy, `var(--id-line)` for borders and `var(--id-radius-control)` for controls.
 
 ## Extending the Theme
 
-1. **Add a new variable** – Append to `:root` and reference it in any selector.
-2. **Override a component** – Duplicate the selector in `components.css` after the original definition; the later rule wins.
-3. **Create a dark mode** – Add a `@media (prefers-color-scheme: dark)` block that redefines the variables.
-
-```css
-@media (prefers-color-scheme: dark) {
-  :root {
-    --primary-color: #3b82f6;
-    --background-color: #111827;
-    --text-color: #f9fafb;
-  }
-}
-```
+1. Add a file in `public/themes/`.
+2. Keep the legacy aliases from `default.css`.
+3. Override only `--id-accent`, `--id-accent-hover`, `--id-accent-text`, `--id-accent-soft`, `--id-accent-glow`, `--id-on-accent`.
+4. Check both light and dark values before shipping.
 
 ## Best Practices
 
-* Keep the file size small – avoid large image data URIs; store images in `assets/`.
-* Use `rem` units for font sizes; they scale with the root `font-size`.
-* Limit the depth of nesting; flat selectors improve performance.
-
-All CSS files are loaded in `index.html` in the order: `main.css`, `components.css`, `responsive.css`.
+- Name classes with the `gb-` prefix used by the suite.
+- Use tokens for every colour, radius and shadow.
+- Use `box-shadow: var(--id-focus)`, never `outline: var(--id-focus)`.
+- Keep local fonts; do not import a remote font.
 
 ## Component Styling Guide
 
 ### Message Bubbles
 
-Customize chat message appearance:
-
-```css
-/* User messages */
-.message-user {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 12px 16px;
-  border-radius: 18px 18px 4px 18px;
-  max-width: 70%;
-  margin-left: auto;
-}
-
-/* Bot messages */
-.message-bot {
-  background: #f7fafc;
-  color: #2d3748;
-  padding: 12px 16px;
-  border-radius: 18px 18px 18px 4px;
-  max-width: 70%;
-  border: 1px solid #e2e8f0;
-}
-
-/* Typing indicator */
-.typing-indicator {
-  display: inline-flex;
-  padding: 16px;
-  background: #edf2f7;
-  border-radius: 18px;
-}
-
-.typing-indicator span {
-  height: 8px;
-  width: 8px;
-  background: #718096;
-  border-radius: 50%;
-  margin: 0 2px;
-  animation: typing 1.4s infinite;
-}
-```
+Chat messages use the chat stylesheets under `suite/css/`. The user bubble uses `--id-radius-panel`; answers use the body text colour and the fixed conversation column width.
 
 ### Input Field
 
-Style the message input area:
-
-```css
-.input-container {
-  padding: 16px;
-  background: white;
-  border-top: 1px solid #e2e8f0;
-}
-
-.input-wrapper {
-  display: flex;
-  align-items: center;
-  background: #f7fafc;
-  border: 2px solid #e2e8f0;
-  border-radius: 24px;
-  padding: 8px 16px;
-  transition: all 0.2s;
-}
-
-.input-wrapper:focus-within {
-  border-color: var(--primary-color);
-  background: white;
-  box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
-}
-
-.message-input {
-  flex: 1;
-  border: none;
-  background: transparent;
-  outline: none;
-  font-size: 16px;
-}
-
-.send-button {
-  background: var(--primary-color);
-  color: white;
-  border: none;
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.2s;
-}
-
-.send-button:hover {
-  transform: scale(1.1);
-}
-
-.send-button:active {
-  transform: scale(0.95);
-}
-```
+Fields use a token background and border. On focus the border becomes the accent; textareas use `box-shadow: var(--id-focus)` rather than a ring drawn with `outline`.
 
 ### Buttons
 
-Consistent button styling:
+| Class family | Appearance |
+|---|---|
+| Small settings buttons | Bordered, surface background, hover fill |
+| Accent button | Accent background, `--id-on-accent` text |
+| Danger button | Danger text and line, danger-soft hover |
+| Icon button | Transparent, hover fill |
 
-```css
-/* Primary button */
-.btn-primary {
-  background: var(--primary-color);
-  color: white;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-primary:hover {
-  filter: brightness(110%);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-
-/* Secondary button */
-.btn-secondary {
-  background: transparent;
-  color: var(--primary-color);
-  border: 2px solid var(--primary-color);
-  padding: 8px 18px;
-  border-radius: 8px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-secondary:hover {
-  background: var(--primary-color);
-  color: white;
-}
-
-/* Icon button */
-.btn-icon {
-  background: transparent;
-  border: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-icon:hover {
-  background: rgba(0, 0, 0, 0.05);
-}
-```
+These families are defined in the assistant component stylesheets; reuse them instead of inventing a new button look.
 
 ## Animation Library
 
 ### Entrance Animations
 
-```css
-@keyframes slideInUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes scaleIn {
-  from {
-    transform: scale(0.95);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-/* Apply animations */
-.message {
-  animation: slideInUp 0.3s ease-out;
-}
-
-.modal {
-  animation: scaleIn 0.2s ease-out;
-}
-```
+Motion tokens define the easing and durations (`--id-ease`, `--id-dur-fast`, `--id-dur-normal`, `--id-dur-medium`, `--id-dur-slow`). Named animations are declared in the component stylesheets and all have a reduced-motion block.
 
 ### Loading States
 
-```css
-/* Spinner */
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid #e2e8f0;
-  border-top-color: var(--primary-color);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* Skeleton loader */
-.skeleton {
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 200% 100%;
-  animation: loading 1.5s infinite;
-}
-
-@keyframes loading {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-```
+Streaming chat uses a blinking cursor and a "thinking" pulse. Spinners and progress bars belong to the settings sheets; do not add a new spinner without a reduced-motion rule.
 
 ## Responsive Design Patterns
 
 ### Mobile-First Approach
 
-```css
-/* Base mobile styles */
-.container {
-  padding: 16px;
-  width: 100%;
-}
-
-/* Tablet and up */
-@media (min-width: 768px) {
-  .container {
-    padding: 24px;
-    max-width: 768px;
-    margin: 0 auto;
-  }
-}
-
-/* Desktop */
-@media (min-width: 1024px) {
-  .container {
-    padding: 32px;
-    max-width: 1024px;
-  }
-}
-
-/* Wide screens */
-@media (min-width: 1440px) {
-  .container {
-    max-width: 1280px;
-  }
-}
-```
+The shell uses measured viewport width, not user-agent sniffing. See [Mobile and compact form factors](./mobile.md).
 
 ### Touch-Friendly Styles
 
-```css
-/* Increase touch targets on mobile */
-@media (pointer: coarse) {
-  button, a, input, select {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  
-  .btn-primary, .btn-secondary {
-    padding: 12px 24px;
-    font-size: 16px;
-  }
-}
-
-/* Disable hover effects on touch devices */
-@media (hover: none) {
-  .btn-primary:hover {
-    filter: none;
-    box-shadow: none;
-  }
-}
-```
+Control sizes come from the spacing tokens; keep hit areas at least the size of the existing controls.
 
 ## Theme Variants
 
 ### Dark Mode
 
-```css
-@media (prefers-color-scheme: dark) {
-  :root {
-    --primary-color: #60a5fa;
-    --secondary-color: #94a3b8;
-    --background-color: #0f172a;
-    --text-color: #f1f5f9;
-    --border-color: #334155;
-  }
-  
-  .message-bot {
-    background: #1e293b;
-    color: #f1f5f9;
-    border-color: #334155;
-  }
-  
-  .input-wrapper {
-    background: #1e293b;
-    border-color: #334155;
-  }
-}
-```
+There is one dark token block: `:root[data-color-scheme="dark"]`. Do not add a second `@media` palette. Accent values are derived so accent text still meets contrast.
 
 ### High Contrast
 
-```css
-@media (prefers-contrast: high) {
-  :root {
-    --primary-color: #0066cc;
-    --text-color: #000000;
-    --background-color: #ffffff;
-  }
-  
-  * {
-    border-width: 2px !important;
-  }
-  
-  button:focus, input:focus {
-    outline: 3px solid #000000 !important;
-    outline-offset: 2px !important;
-  }
-}
-```
+A high-contrast theme exists in `public/themes/`. It still uses the token contract; it does not introduce separate component layout rules.
 
 ## Performance Tips
 
-1. **Use CSS Variables**: Change themes by updating variables, not entire stylesheets
-2. **Minimize Specificity**: Keep selectors simple for faster parsing
-3. **Avoid Deep Nesting**: Maximum 3 levels deep
-4. **Use Transform/Opacity**: For animations instead of layout properties
-5. **Lazy Load Non-Critical CSS**: Load theme variations on demand
+Keep font files local and limited to the weights used, avoid extra image requests, and put theme values in the head so there is no unstyled first frame.
 
 ## Browser Compatibility
 
-```css
-/* Provide fallbacks for older browsers */
-.gradient-bg {
-  background: #3b82f6; /* Fallback */
-  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-}
-
-/* Use @supports for progressive enhancement */
-@supports (backdrop-filter: blur(10px)) {
-  .modal-backdrop {
-    backdrop-filter: blur(10px);
-  }
-}
-```
+No separate browser matrix is published for CSS. The suite uses the local libraries shipped with it; do not add a third-party stylesheet to fill a gap.
 
 ## See Also
 
-- [Theme Structure](./structure.md) - File organization
-- [Chapter 4: User Interface](../07-user-interface/README.md) - Applying themes to templates
-- [Chapter 6: BASIC](../04-basic-scripting/README.md) - Dynamic theme switching
+- [Theme Structure](./structure.md)
+- [Chapter overview](./README.md)
+- [Chapter overview (parent)](../07-user-interface/README.md)
 
 ## Next Step
 
-Return to [Chapter 5 Overview](./README.md) or continue to [Chapter 6: BASIC Dialogs](../04-basic-scripting/README.md).
+Read [Theme Structure](./structure.md) before editing a theme. Styling does not change bot behaviour; see the [BASIC scripting chapter](../04-basic-scripting/README.md).

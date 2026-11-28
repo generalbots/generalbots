@@ -1,61 +1,31 @@
 # DELETE HTTP 🟡 BETA
 
-> **Deprecated:** The `DELETE HTTP` syntax is kept for backwards compatibility. Use the unified `DELETE` keyword instead, which auto-detects HTTP URLs.
+`DELETE HTTP` issues an HTTP DELETE request.
 
----
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-## Redirect to DELETE
-
-The `DELETE` keyword now automatically handles HTTP DELETE requests when given a URL:
+## Syntax
 
 ```basic
-' Preferred - unified DELETE
-DELETE "https://api.example.com/resource/123"
-
-' Also works (backwards compatibility)
-DELETE HTTP "https://api.example.com/resource/123"
+DELETE HTTP "url"
 ```
 
----
-
-## See Also
-
-- **[DELETE](keyword-delete.md)** — Unified delete keyword (recommended)
-
-The unified `DELETE` keyword automatically detects:
-- HTTP URLs → HTTP DELETE request
-- Table + filter → Database delete
-- File path → File delete
-
----
-
-## Quick Example
+## Example
 
 ```basic
-' Set authentication header
-SET HEADER "Authorization", "Bearer " + api_token
-
-' Delete resource via API
-DELETE "https://api.example.com/users/456"
-
-' Clear headers
-CLEAR HEADERS
-
-TALK "User deleted"
+DELETE HTTP "https://api.example.com/item/1"
 ```
 
----
+## What it does
 
-## Migration
+`DELETE HTTP` calls the given URL with the DELETE verb and returns the response.
 
-Replace this:
-```basic
-DELETE HTTP "https://api.example.com/resource/123"
-```
+## Limits
 
-With this:
-```basic
-DELETE "https://api.example.com/resource/123"
-```
+- Registered with positional arguments only — the signature shown is the exact form; named arguments are not part of the keyword.
 
-Both work, but the unified `DELETE` is cleaner and more intuitive.
+## Related
+
+- [DELETE](keyword-delete.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

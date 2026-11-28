@@ -1,55 +1,25 @@
 # ADD BOT Keywords 🟡 BETA
 
-Dynamically add bots to a session with specific triggers, tools, or schedules.
+`ADD BOT` registers another bot in the current workspace.
 
-## Keywords
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-| Keyword | Purpose |
-|---------|---------|
-| `ADD BOT ... WITH TRIGGER` | Add bot activated by keyword |
-| `ADD BOT ... WITH TOOLS` | Add bot with specific tools |
-| `ADD BOT ... WITH SCHEDULE` | Add bot on a schedule |
-| `REMOVE BOT` | Remove bot from session |
+## What it does
 
-## ADD BOT WITH TRIGGER
+`ADD BOT` adds a bot identity that the conversation can address.
 
-```basic
-ADD BOT "sales-bot" WITH TRIGGER "pricing"
-```
+## Unregistered forms
 
-When user mentions "pricing", sales-bot activates.
+`ADD BOT WITH TRIGGER`, `ADD BOT WITH TOOLS`, `ADD BOT WITH SCHEDULE` and `REMOVE BOT` are absent from the closed catalog and are not documented here.
 
-## ADD BOT WITH TOOLS
+## Limits
 
-```basic
-ADD BOT "data-bot" WITH TOOLS "database,spreadsheet,charts"
-```
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `chat` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
 
-## ADD BOT WITH SCHEDULE
+## Related
 
-```basic
-ADD BOT "report-bot" WITH SCHEDULE "0 9 * * MON"
-```
-
-Adds bot that runs every Monday at 9 AM (cron format).
-
-## REMOVE BOT
-
-```basic
-REMOVE BOT "sales-bot"
-```
-
-## Example: Multi-Bot Setup
-
-```basic
-' Set up specialized bots for different topics
-ADD BOT "orders-bot" WITH TRIGGER "order status, shipping, delivery"
-ADD BOT "support-bot" WITH TRIGGER "help, problem, issue, broken"
-ADD BOT "sales-bot" WITH TRIGGER "pricing, quote, purchase"
-
-TALK "I've set up our specialist team. Just ask about orders, support, or sales!"
-```
-
-## See Also
-
-- [DELEGATE TO BOT](./keyword-delegate-to-bot.md) - Includes A2A Protocol details
+- [DELEGATE TO BOT](./keyword-delegate-to-bot.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

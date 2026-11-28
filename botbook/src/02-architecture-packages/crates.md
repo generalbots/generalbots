@@ -1,9 +1,8 @@
 # Module Structure 🟡 BETA
 
-`botserver` is **not** a single crate. The repository is a Cargo workspace with
-**123 members**, version **7.1.2** (`[workspace.package] version` in the root
-`Cargo.toml`). Two vendored office-document crates (`3rdparty/docx-rs`,
-`3rdparty/umya-spreadsheet`) are explicitly excluded from the workspace.
+The repository is a Cargo workspace of 123 members: six application crates, 117 feature crates under `botserver/crates/` and two vendored crates excluded from the workspace.
+
+Authority: `[workspace] members` and `[workspace.package]` in the root `Cargo.toml`, plus each crate's own manifest. Two vendored office-document crates (`3rdparty/docx-rs`, `3rdparty/umya-spreadsheet`) are explicitly excluded.
 
 Everything on this page is derived from the manifests and the source tree:
 
@@ -253,3 +252,18 @@ cargo check -p <crate>                      # syntax/type gate
 
 Never claim a workspace crate is a module of the `botserver` binary: a crate is
 reached through `dep:<crate>` in a feature and mounted by a host module.
+
+## Limits
+
+| Claim | Status |
+|---|---|
+| Module responsibility | Only when the crate manifest carries a `description`; `—` means the manifest has none. |
+| Crate and member counts | Derived from the root `Cargo.toml` at review time; re-run the script above rather than trusting prose. |
+| `soon_features.rs` | Retired source: no `mod soon_features;` in the compiled module tree. |
+| Bundle names `core`, `standard`, `enterprise` | Do not exist; see the editions page instead. |
+
+## Related
+
+- [Architecture Overview](./architecture.md) — how the crates are wired at runtime.
+- [Building from Source](./building.md) — toolchain, features and commands.
+- [Dev guide](../dev/01-architecture.md) — the curated crate map.

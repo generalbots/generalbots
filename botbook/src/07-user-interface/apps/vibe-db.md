@@ -1,35 +1,37 @@
 # Vibe Database 🟡 PREVIEW
 
-> **Preview application.** Part of the [Vibe](./vibe.md) workspace, usable today, not yet part of the supported surface.
+<img src="../../assets/suite/vibe-db-screen.svg" alt="Vibe database view screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where the Vibe database view appears in the desktop">
 
-<img src="../../assets/suite/vibe-db-screen.svg" alt="Vibe-Db Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Vibe Database shows the schema of the selected project's database, so you can see the tables a project actually created rather than reading migration files.
+Vibe Database is the database-schema view inside the [Vibe](./vibe.md) workspace; it is a toolwindow, not a standalone app.
 
-## What it does
+## Open it
 
-| Capability | Detail |
+Open **Vibe** from **Start** (with **Preview mode** on) and use the **Database** view on Vibe's toolbar. There is no `vibe-db` tile in **Start**.
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Schema inspection** | Tables and their columns for the selected project |
-| **Project-scoped** | Each Vibe project has its own database; this app shows the selected one |
-| **Read-oriented** | Built for understanding the shape of the data before changing code |
+| Open the view | **Loading Database Schema…** |
+| Inspect a project | [Database](./database.md) — the standalone database explorer |
+| Follow a deployment | [Vibe Deploy](./vibe-deploy.md) |
 
-## When to open it
+1. Open [Vibe](./vibe.md) and select the **Database** tool window.
+2. Wait for **Loading Database Schema…** to clear before reading the schema.
+3. Use the standalone [Database](./database.md) app when you need the SQL console and CSV import.
 
-- Before writing a query in the project, so the column names are right
-- After applying a migration that did not behave as expected
-- When reviewing someone else's project and you need its data model quickly
+## Limits
 
-For ad-hoc queries against the platform's own database rather than a Vibe project, use the [Database](./database.md) app.
+- The registry has no `vibe-db` entry; this is one of the Vibe sub-surfaces named in `botui/ui/suite/vibe/vibe-windows.js`, so it has no launcher visibility or status of its own.
+- The shipped view's own label is the loading state **Loading Database Schema…**; no further button is declared in its markup.
 
-## Opening it
+## Related
 
-Turn on the **Preview** switch in the left sidebar, then open **Vibe Database** from the app menu. Select the project first.
-
-## See Also
-
-- [Vibe](./vibe.md) - The project workspace
-- [Database](./database.md) - SQL console for the platform database
-- [Vibe Deploy](./vibe-deploy.md) - Publishing a project
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Vibe](./vibe.md)
+- [Database](./database.md)
+- [Vibe Deploy](./vibe-deploy.md)
+- [Suite apps](./README.md)

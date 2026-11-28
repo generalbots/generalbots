@@ -1,82 +1,43 @@
 # ADD SUGGESTION / CLEAR SUGGESTIONS Keywords 🟡 BETA
 
-Display quick-reply suggestion buttons to users during conversations.
+`ADD SUGGESTION` offers a tappable reply in chat.
 
-## Keywords
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-| Keyword | Purpose |
-|---------|---------|
-| `ADD SUGGESTION` | Add a suggestion button |
-| `CLEAR SUGGESTIONS` | Remove all suggestions |
-
-## ADD SUGGESTION
+## Syntax
 
 ```basic
-ADD SUGGESTION "Yes"
-ADD SUGGESTION "No"
-ADD SUGGESTION "Maybe later"
+ADD SUGGESTION "reply the user can tap"
 ```
 
-With action data:
+## Example
 
 ```basic
-ADD SUGGESTION "View Order", "action:view_order"
-ADD SUGGESTION "Track Package", "action:track"
+ADD SUGGESTION "Check my order"
 ```
+
+## What it does
+
+`ADD SUGGESTION` publishes a reply string the user can tap instead of typing it.
 
 ## CLEAR SUGGESTIONS
 
+`CLEAR SUGGESTIONS` takes no arguments and clears the suggestions for the session.
+
 ```basic
 CLEAR SUGGESTIONS
 ```
 
-## Example: Product Selection
+## Limits
 
-```basic
-TALK "What type of product are you interested in?"
+- Registered with positional arguments only — the signature shown is the exact form; named arguments are not part of the keyword.
+- Available only when the `chat` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
+- The companion `CLEAR SUGGESTIONS` removes the current list.
 
-ADD SUGGESTION "Electronics"
-ADD SUGGESTION "Clothing"
-ADD SUGGESTION "Home & Garden"
-ADD SUGGESTION "Books"
-
-HEAR choice
-CLEAR SUGGESTIONS
-
-TALK "Great! Let me show you our " + choice + " collection."
-```
-
-## Example: Confirmation Flow
-
-```basic
-TALK "Your order total is $99.00. Would you like to proceed?"
-
-ADD SUGGESTION "Confirm Order"
-ADD SUGGESTION "Modify Cart"
-ADD SUGGESTION "Cancel"
-
-HEAR response
-CLEAR SUGGESTIONS
-```
-
-## Behavior
-
-- Suggestions appear as clickable buttons in supported channels
-- Clicking a suggestion sends its text as user input
-- Suggestions persist until cleared or new ones are added
-- Maximum suggestions varies by channel (typically 3-10)
-
-## Channel Support
-
-| Channel | Supported | Max Buttons |
-|---------|-----------|-------------|
-| WhatsApp | ✅ | 3 |
-| Telegram | ✅ | 8 |
-| Web Chat | ✅ | 10 |
-| SMS | ❌ | N/A |
-
-## See Also
+## Related
 
 - [TALK](./keyword-talk.md)
 - [HEAR](./keyword-hear.md)
 - [CARD](./keyword-card.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

@@ -1,76 +1,45 @@
 # NVIDIA GPU Module 🟡 BETA
 
-System monitoring for NVIDIA GPU utilization and performance metrics.
+The `botnvidia` crate reports NVIDIA GPU availability and utilisation by invoking `nvidia-smi` through `SafeCommand`.
 
-## Overview
+![The Admin guide path: GPU checks belong to Admin.](../assets/guides/admin-map.svg)
 
-This module provides GPU monitoring capabilities when NVIDIA hardware is available, useful for tracking resource usage during LLM inference and multimodal generation tasks.
+## When to use
 
-## Feature Flag
+- Deciding whether a local model can run on this host.
+- Reading GPU and CPU utilisation for a capacity check.
+- Explaining why a local engine reports no GPU even though a device is installed.
 
-Enabled via Cargo feature:
+## Before you start
 
-```toml
-[features]
-nvidia = []
-```
+| Check | Requirement |
+|---|---|
+| Feature | The `nvidia` Cargo feature is compiled into the server. |
+| Tooling | `nvidia-smi` available on `PATH`; the crate never calls a shell directly. |
+| Authority | `botserver/crates/botnvidia/src/lib.rs`. |
 
-## Functions
+## Steps
 
-### has_nvidia_gpu()
+1. Call `has_nvidia_gpu()`. It builds `nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits` through `SafeCommand` and returns `true` only when the command succeeds.
+2. Call `get_gpu_utilization()` for per-device `gpu` and `memory` values, parsed from the CSV output into a map. A failed command is an error, not a zero value.
+3. Call `get_system_metrics()` for a `SystemMetrics` value: global CPU usage from `sysinfo`, plus GPU usage when a GPU was detected.
+4. Use the result when selecting a local engine in the [Multimodal Module](./multimodal.md) or sending data to the [Time-Series Database Module](./timeseries.md).
 
-Check if NVIDIA GPU is available:
+## Verify
 
-```rust
-if nvidia::has_nvidia_gpu() {
-    // GPU acceleration available
-}
-```
+| Check | Expected result |
+|---|---|
+| GPU present | `has_nvidia_gpu()` is `true`. |
+| Utilisation | `get_gpu_utilization()` returns `gpu` and `memory` entries parsed from `nvidia-smi`. |
+| No GPU | `SystemMetrics::gpu_usage` is `None`; CPU usage is still reported. |
+| Command failure | An error is returned; no `unwrap`, `expect` or panic is reached. |
 
-Returns `true` if `nvidia-smi` command succeeds.
+## Roll back
 
-### get_gpu_utilization()
+1. No state is changed by these calls. Remove any scheduling or automation you added around them.
+2. If the tool was installed only for this check, remove it from `PATH` and confirm `has_nvidia_gpu()` returns `false`.
 
-Get current GPU and memory utilization:
+## Related
 
-```rust
-let util = nvidia::get_gpu_utilization()?;
-let gpu_percent = util.get("gpu");      // GPU compute utilization %
-let mem_percent = util.get("memory");   // GPU memory utilization %
-```
-
-### get_system_metrics()
-
-Get combined CPU and GPU metrics:
-
-```rust
-let metrics = nvidia::get_system_metrics()?;
-println!("CPU: {}%", metrics.cpu_usage);
-if let Some(gpu) = metrics.gpu_usage {
-    println!("GPU: {}%", gpu);
-}
-```
-
-## SystemMetrics Struct
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cpu_usage` | `f32` | CPU utilization percentage |
-| `gpu_usage` | `Option<f32>` | GPU utilization (None if no NVIDIA GPU) |
-
-## Requirements
-
-- NVIDIA GPU with driver installed
-- `nvidia-smi` command available in PATH
-
-## Use Cases
-
-- Monitor GPU during image/video generation
-- Track resource usage for LLM inference
-- Capacity planning for bot deployments
-- Performance dashboards
-
-## See Also
-
-- [Multimodal Module](./multimodal.md)
-- [Time-Series Database](./timeseries.md) - Store GPU metrics over time
+- [Multimodal Module](./multimodal.md) — capabilities that may use a GPU.
+- [Time-Series Database Module](./timeseries.md) — recording utilisation as metrics.

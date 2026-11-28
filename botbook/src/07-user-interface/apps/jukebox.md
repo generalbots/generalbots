@@ -1,41 +1,41 @@
 # JukeBox 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+## What it is
 
+JukeBox is a genre-station player with an instrumental radio and a playlist queue.
 
-<img src="../../assets/suite/jukebox-screen.svg" alt="Jukebox Interface Screen" style="max-width: 100%; height: auto;">
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-JukeBox generates music. You describe what you want — a style, a mood, an instrumental bed — and it produces audio rather than searching for existing tracks.
+<img src="../../assets/suite/jukebox-screen.svg" alt="JukeBox station screen">
 
-## What it does
+## Open it
 
-| Capability | Detail |
-|---|---|
-| **Generate songs** | Create a complete track from a description |
-| **Instrumentals** | Start and stop a continuous instrumental station, for background work |
-| **Vocal variations** | Produce variations on a generated piece rather than accepting the first result |
+| Task | Where | Label you will see |
+|---|---|---|
+| Open the app | Desktop launcher, after Preview mode is on | **JukeBox** |
+| Choose a station | Genre list | **SELECT A GENRE** |
 
-Generation uses the ACE-Step music model.
+1. Turn on **Preview mode** in the sidebar.
+2. Click **Start**, then **JukeBox**.
+3. Pick a genre and press play to start the station.
 
-## Where it fits
+## Do this
 
-| Need | Use |
-|---|---|
-| Music for a video or presentation | JukeBox, then attach the result in [Drive](./drive.md) |
-| Playing an existing audio file | [Player](./player.md) |
-| Generating video, not audio | [Video AI](./video.md) |
-
-## Opening it
-
-JukeBox is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **JukeBox** from the app menu.
+| Task | Control | Label you will see |
+|---|---|---|
+| Pick a station | Genre buttons | **Ambient**, **Lo-fi Hip Hop**, **Jazz**, **Classical**, **Electronic**, **Synthwave**, **Brazilian Bossa**, **Cinematic**, **Acoustic**, **Chill House** |
+| Switch to instrumental | Mode toggle | **INST** |
+| Read the empty queue | Playlist tape | **Queue is empty — pick a station to start** |
+| Read the station state | Status label | **CHECK**, **AMBIENT**, **GENRE STATION**, **PRESS PLAY TO START THE STATION** |
 
 ## Limits
 
-- Generation is compute-heavy; expect it to take noticeably longer than a text response.
-- Availability depends on the model backend being deployed for this installation.
+- The queue starts empty; the page documents no downloaded tracks or offline storage.
+- The genre list is the one rendered in the app; there is no free-text station field on this surface.
 
-## See Also
+## Related
 
-- [Player](./player.md) - Play the result
-- [Video AI](./video.md) - Generated video
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Drive](./drive.md)
+- [Player](./player.md)
+- [Video](./video.md)
+- [Apps overview](./README.md)

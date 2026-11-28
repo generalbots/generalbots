@@ -1,226 +1,111 @@
 # Theme Structure 🟡 BETA
 
-The **gbtheme** package is simply CSS files that style the bot's UI. Themes don't include HTML or JavaScript - they only control appearance.
+**What it is.** The layering that paints every suite surface: canonical `--id-*` tokens, a selectable theme stylesheet, and local fonts. The default theme adds no palette of its own.
 
-```
-theme-name.gbtheme/
-├── default.css            # Main theme file (required)
-├── dark.css              # Optional dark mode variant
-├── print.css             # Optional print styles
-└── assets/              # Optional theme resources
-    ├── images/
-    ├── fonts/
-    └── icons/
-```
+**Open it.** Read `botui/ui/suite/css/identity-tokens.css`, `botui/ui/suite/public/themes/default.css` and the other files in `public/themes/`.
+
+**Do this.** Pick a theme in Settings; to change it, copy a theme file into `public/themes/` and edit token values only.
+
+**Limits.** Other themes may vary only the accent colour. Neutrals, type scale, spacing, radii, shadows and motion are fixed by the design system.
 
 ### Design Principles
 
-* **CSS-only theming** – Themes are pure CSS files, no HTML or JavaScript modifications
-* **CSS Variables** – Use CSS custom properties for colors, spacing, and other values
-* **Responsive design** – Use media queries within your CSS for mobile-first layouts
-* **Asset locality** – Optional `assets/` folder for theme-specific images, fonts, and icons
+| Principle | Where it is written |
+|---|---|
+| Tokens are the single source | `suite/css/identity-tokens.css` |
+| Themes may change only the accent | `DESIGN-SYSTEM.md` |
+| No flash on first frame | Theme and text size applied in `<head>` |
+| Offline assets | Local woff2 fonts, inline icons, no CDN |
 
 ### Creating Your Theme
 
-1. Create a `.gbtheme` folder in your bot package
-2. Add a `default.css` file with your styles
-3. Override CSS variables to change colors and spacing
-4. Add optional assets like fonts or background images
-
-The system automatically picks up any theme placed under `@/templates/…` when the bot's configuration (`.gbtheme` entry in `config.csv`) points to the folder name.
+1. Copy `default.css` to a new file in `public/themes/`.
+2. Keep the legacy-variable aliases; change only `--id-accent*` values.
+3. Reload the shell and select the theme.
 
 ## Theme Loading Process
 
-1. **Discovery**: Bot looks for theme folder in `work/{bot_name}/{bot_name}.gbtheme/`
-2. **Validation**: Checks for required files (at least one CSS file)
-3. **Registration**: Theme becomes available in theme selector
-4. **Activation**: User selects theme or bot loads default
-5. **Hot Reload**: Changes apply immediately without restart
+1. `theme.js` and `textsize.js` run in the document head before paint.
+2. The selected stylesheet is applied from `public/themes/`.
+3. `accent.js` derives the accent family and writes it to the document root.
+4. Light and dark values come from the single `:root[data-color-scheme="dark"]` block in the token file.
 
 ## File Organization Best Practices
 
 ### CSS File Options
 
-You can have multiple CSS files in your theme:
-
-```
-mybot.gbtheme/
-├── default.css       # Main theme (loaded automatically)
-├── dark.css         # Dark mode variant
-├── mobile.css       # Mobile-specific overrides
-└── print.css        # Print media styles
-```
-
-Or keep everything in a single file - your choice!
+| Path | Role |
+|---|---|
+| `suite/css/identity-tokens.css` | Canonical light and dark `--id-*` values |
+| `suite/identity/tokens.css` | Three-line shim importing the canonical file |
+| `suite/public/themes/*.css` | Selectable themes |
+| `suite/css/*.css` | Component stylesheets using `var(--id-…)` |
 
 ### Asset Management
 
-```
-assets/
-├── images/
-│   ├── logo.svg      # Vector graphics preferred
-│   ├── bg.webp       # Modern formats for performance
-│   └── icons/        # Icon set
-├── fonts/
-│   └── custom.woff2  # Web fonts if needed
-└── data/
-    └── theme.json    # Theme metadata
-```
+Fonts are local woff2 files under `suite/identity/fonts/`. Icons and logos are inline. Never reference an external font, sprite or stylesheet.
 
 ## Creating a Custom Theme
 
 ### Step 1: Create Theme Folder
 
-```bash
-mkdir -p work/mybot/mybot.gbtheme
-```
+There is no theme folder to create: themes are individual files in `botui/ui/suite/public/themes/`. Add your file there.
 
 ### Step 2: Create Your CSS
 
-Create `default.css` with CSS variables:
-
-```css
-:root {
-  /* Brand Colors */
-  --brand-primary: #your-color;
-  --brand-secondary: #your-color;
-  
-  /* Semantic Colors */
-  --color-success: #10b981;
-  --color-warning: #f59e0b;
-  --color-error: #ef4444;
-  
-  /* Typography */
-  --font-family: 'Inter', system-ui, sans-serif;
-  --font-size-base: 16px;
-  --line-height: 1.5;
-  
-  /* Spacing Scale */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 2rem;
-  --space-xl: 4rem;
-}
-```
+Start from `default.css`. It aliases legacy suite variables onto the tokens rather than defining a parallel palette.
 
 ### Step 3: Style Components
 
-Add your component styles in the same file:
-
-```css
-/* Custom message bubbles */
-.message-user {
-  background: var(--brand-primary);
-  color: white;
-  border-radius: 18px 18px 4px 18px;
-}
-
-.message-bot {
-  background: #f3f4f6;
-  border: 1px solid #e5e7eb;
-  border-radius: 18px 18px 18px 4px;
-}
-```
+Use tokens such as `--id-surface-solid`, `--id-ink`, `--id-line` and `--id-radius-control`. Use `box-shadow: var(--id-focus)`; `--id-focus` is a shadow, not an outline colour.
 
 ## Using the Theme
 
-Once you've created your CSS file, the bot will automatically load it. You can switch between themes using BASIC:
-
-```basic
-' Switch to a different theme
-CHANGE THEME "dark"
-
-' Back to default
-CHANGE THEME "default"
-```
+Select it in Settings › Appearance. Theme choice is stored locally and applied before the first paint on the next load.
 
 ## Performance Optimization
 
 ### CSS Loading Strategy
 
-1. **Critical CSS**: Inline essential styles in HTML
-2. **Async Loading**: Load non-critical CSS asynchronously
-3. **Minification**: Minify CSS for production
-4. **Purging**: Remove unused CSS rules
+Load the theme in the head together with the token shim, so the first frame uses the chosen values.
 
 ### Asset Optimization
 
-- Use SVG for logos and icons
-- Implement lazy loading for images
-- Serve WebP with fallbacks
-- Enable gzip compression
+Keep only local fonts that are used, and reuse inline icons instead of new image requests.
 
 ## Theme Selection
 
-Themes are switched via BASIC commands, not JavaScript. The system handles the CSS file swapping automatically.
+Light, dark and system modes are supported. The system mode follows the OS setting live; the accent is independent of the mode.
 
 ## Accessibility Considerations
 
-- Maintain WCAG 2.1 AA contrast ratios
-- Support high contrast mode
-- Include focus indicators
-- Test with screen readers
+Accent text is derived to at least 4.5:1 contrast. Keep the existing focus ring and text-scale behaviour; do not fix sizes in pixels where the type-scale tokens exist.
 
 ## Advanced Personalization Options
 
 ### Beyond CSS Theming
 
-While themes handle visual styling, you have more options for deeper UI customization:
-
-1. **Extend default.gbui** - The UI templates in `.gbui` packages can be modified:
-   - Copy the default UI templates to your bot's `.gbui` folder
-   - Modify the HTML structure to fit your needs
-   - Add custom components and layouts
-   - The system will use your UI instead of the default
-
-2. **Create Your Own UI Type** - Build a completely custom interface:
-   - Design your own UI framework
-   - Implement custom WebSocket handlers
-   - Create unique interaction patterns
-   - Full control over the user experience
+A change to copy, workflow or behaviour is not a theme. Put it in the app's markup and JavaScript with catalogue keys, not in a stylesheet.
 
 ### Join the Community
 
-**We encourage you to contribute!** The General Bots project welcomes:
-
-- **UI Improvements** - Submit pull requests with better default UIs
-- **Theme Collections** - Share your creative themes
-- **Custom UI Types** - Develop new interaction paradigms
-- **Documentation** - Help improve these guides
+Corrections to documentation go through the repository's issue and pull-request flow; see the [contribution chapter](../12-ecosystem-reference/contributing-guidelines.md).
 
 ### Using General Bots as a Foundation
 
-General Bots is designed to be a starting point for your own projects:
-
-```
-Fork the project → Customize the UI → Build your product
-```
-
-You can:
-- Use it as a base for commercial products
-- Create industry-specific bot interfaces
-- Develop specialized UI frameworks
-- Build on top of the core engine
-
-The architecture is intentionally modular - take what you need, replace what you don't.
+Keep the design system intact when embedding: local fonts, token colours, no CDN.
 
 ### Getting Started with UI Development
 
-1. **Study the default.gbui** - Understand the current structure
-2. **Fork the repository** - Create your own version
-3. **Experiment freely** - The UI layer is independent
-4. **Share your work** - Help others learn from your innovations
-
-Remember: The UI is just HTML/CSS/JS talking to the bot via WebSocket. You have complete freedom to reimagine how users interact with your bot!
+Read [CSS Customization](./css.md) next, then the app markup under `botui/ui/suite/<app>/`.
 
 ## See Also
 
-- [CSS Customization](./css.md) - Detailed CSS guide
-- [Chapter 4: User Interface](../07-user-interface/README.md) - UI templates
-- [Chapter 6: BASIC](../04-basic-scripting/README.md) - Theme switching in dialogs
-- [GitHub Repository](https://github.com/generalbots/generalbots) - Contribute to the project
+- [Chapter overview](./README.md)
+- [Chapter overview (parent)](../07-user-interface/README.md)
+- [CSS Customization](./css.md)
+- [UI Structure](./ui-structure.md)
 
 ## Next Step
 
-Continue to [CSS Customization](./css.md) for detailed styling techniques.
+Open [CSS Customization](./css.md) for component-level examples. A BASIC change does not alter the theme; see the [BASIC scripting chapter](../04-basic-scripting/README.md).

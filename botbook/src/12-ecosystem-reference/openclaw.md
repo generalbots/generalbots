@@ -1,63 +1,55 @@
 # OpenClaw and General Bots 🟡 BETA
 
-OpenClaw is the closest thing in the market to what General Bots is trying to do for individuals: an open-source personal agent that runs on your own machine and meets you in the chat applications you already use. This page explains where the two overlap and where they genuinely differ.
+OpenClaw and General Bots Desktop both put an assistant on the user machine, with different assumptions about data and packaging.
 
-> **Verified 2026-09-13.** Sources: `openclaw.ai`, `github.com/openclaw/openclaw`, and the creator's announcement at `steipete.me/posts/2026/openclaw` (2026-02-14). Re-check before quoting pricing or version numbers.
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## What OpenClaw is
 
-| Aspect | Detail |
-|---|---|
-| What it is | An open-source personal AI assistant that runs on your own computer |
-| Reach | Meets you in WhatsApp, Telegram, Discord, iMessage, Slack, Teams and other chat apps |
-| Capability | Works with your inbox, email, calendar and local files; runs real-world tasks through skills and plugins |
-| Models | Bring your own — a provider key, a local model, or an existing chat subscription |
-| Install | `npm i -g openclaw` or the install script; desktop apps for macOS, Windows and Linux |
-| Created by | Peter Steinberger |
-| Status (2026) | OpenAI acquired the project in February 2026; the creator joined OpenAI to lead personal agents. OpenClaw is moving to a **foundation** to stay open and independent, with OpenAI sponsoring it. |
-
-OpenClaw's growth has been extraordinary — it became one of the most-starred repositories on GitHub within months of release. That momentum, and the depth of its personal-agent UX, is real and worth respecting.
+This page treats OpenClaw as an external personal-assistant project; no claim about its implementation or release history is made from a source outside this repository.
 
 ## Where they overlap
 
-- **Local-first and self-hosted.** Both run on infrastructure you control, and both keep your data on it.
-- **Bring your own model.** Neither locks you to a single LLM provider.
-- **Multi-channel.** Both treat chat applications as first-class surfaces rather than a web widget afterthought.
-- **Open source.** Both are open codebases you can modify.
+| Shared idea | General Bots Desktop |
+|---|---|
+| Assistant on the user's machine | Desktop app with a local botserver |
+| Conversation and file work | Chat and Drive in one shell |
+| Extensibility | BASIC tools and app commands in the full platform |
 
 ## Where they differ
 
-| Aspect | OpenClaw | General Bots |
-|--------|----------|--------------|
-| Primary user | An individual with their own machine | A team or organisation, on a server |
-| Multi-tenancy | Single-user focus | Organisations, branches, workspaces and per-bot scoping |
-| Productivity suite | Acts on your existing inbox, calendar and files | Ships its own mail, calendar, files, tasks, meetings and office apps |
-| Channel coverage | WhatsApp, Telegram, Discord, iMessage, Slack, Teams, SMS via provider | Web chat, WhatsApp, Teams, Slack, Telegram, SMS, email and voice |
-| Configuration model | Skills, plugins and prompts in TypeScript | BASIC scripting, plus conversational configuration |
-| Governance | Device-level; personal use | RBAC via Zitadel, audit logging, per-app permissions, admin console |
-| Desktop | Full desktop apps for macOS, Windows, Linux | Suite in the browser, plus an optional desktop wrapper |
-| Maturity | Extremely widely deployed for a personal agent | Early preview; stable surface is Chat, Explorer and Vibe |
+| Dimension | General Bots Desktop |
+|---|---|
+| Surface | Chat and Drive only in the government edition |
+| Engines | Local, own server or key, free model, subscription agent |
+| Installation | Offline installer with verified component checksums |
+| Version | 7.1.2 from the root `Cargo.toml` |
 
 ## When OpenClaw is the better fit
 
-- You want a personal assistant for **your own** devices and accounts.
-- You want to reach it from inside the messaging apps you already live in.
-- You prefer configuring behaviour by writing skills and plugins rather than a scripting language.
-- You need something running in minutes on a laptop, not a deployment for a team.
+If an organization already standardised on that project and its workflow, keep it; this book does not assert a capability advantage.
 
 ## When General Bots is the better fit
 
-- You need **many users** with different roles, permissions and isolated data.
-- You want the assistant and the productivity suite in one system, rather than an agent acting on tools hosted elsewhere.
-- You need server-side deployment with audit logs, RBAC and an admin console.
-- You want automation expressed in a language that non-developers on the team can read.
+When a private knowledge base, a local engine with an explicit privacy line, and a versioned bot repository are required.
 
 ## Summary
 
-OpenClaw and General Bots share a philosophy — own your data, choose your model, meet users where they are — but they aim at different scales. OpenClaw is an exceptional personal agent. General Bots is an organisational platform that includes an agent. Choosing between them is mostly a question of whether you are deploying for **one person** or **an organisation**.
+Both approaches put an assistant on a user machine; the distinguishing facts here are the shipped surfaces, the engine choice and the offline packaging.
 
 ## See Also
 
-- [Platform Comparison Matrix](./comparison-matrix.md) — full capability-by-capability comparison
-- [OpenAI Frontier](./openai-frontier.md) — the enterprise agent platform from the same vendor
-- [Channels](../06-channels/channels.md) — how General Bots connects to messaging platforms
+Authority: `DESIGN-SYSTEM.md` §0, `.product.gblite`, root `AGENTS.md` and `botserver/3rdparty.toml`.
+
+## Limits
+
+- No release date, version or model name for the external project is published here.
+- No feature parity is promised.
+- The desktop edition is Chat and Drive only.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [OpenAI Frontier and General Bots](./openai-frontier.md)
+- [Channels](../06-channels/channels.md)
+- [Talk to the assistant](../lite/02-assistant.md)

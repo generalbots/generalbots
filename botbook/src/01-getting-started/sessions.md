@@ -1,219 +1,145 @@
 # Sessions and Channels 🟡 BETA
 
-Every conversation has memory. Sessions are the beating heart of botserver because they remember who you are, what you have said, and where you left off. Even if you close your browser and come back tomorrow, your conversation continues right where it paused.
+This page explains where a chat thread is kept and how the channel identifies its user, so you can resume a conversation or debug one.
 
-<img src="../assets/01-getting-started/session-manager.svg" alt="Session Manager" style="max-height: 400px; width: 100%; object-fit: contain;">
-
+![The four BotBook guides: sessions and daily chat belong to GB Lite.](../assets/guides/guide-map.svg)
 
 ## What Is a Session?
 
-A session is a persistent conversation container that tracks everything about an ongoing interaction. This includes who is talking through user identity, what has been said through message history, the current state including variables and context, any active tools and knowledge bases, and the bot configuration in use. Think of it like a phone call that can pause and resume anytime without losing the thread of conversation.
-
+A session is the conversation between a user and a bot. It carries a session id, a user id, the bot, the message history and an activity timestamp in the `user_sessions` table.
 
 ## How Sessions Start
 
 ### UI Interface
 
-When a user opens `http://localhost:3000`, the browser receives a session token in the form of a UUID. This token is stored in localStorage for persistence across page loads. The session itself is created in PostgreSQL for durability and cached for fast access during active conversations.
+1. Open the suite at `http://localhost:3000`.
+2. Call `/api/auth` to obtain the page identity.
+3. Open the WebSocket only after that answer; the shell gates the socket on the auth response.
+4. On connect, `start.bas` runs once for the session and may send suggestions.
 
 ### API Access
 
-Programmatic access to sessions uses the REST API. A POST request to `/api/session` returns a session ID and secret token. Subsequent requests include the token in the Authorization header as a Bearer token to maintain the session context.
-
-```bash
-# Get new session
-curl -X POST http://localhost:8080/api/session
-# Returns: {"session_id": "uuid-here", "token": "secret-token"}
-
-# Use session
-curl -H "Authorization: Bearer secret-token" \
-     http://localhost:8080/api/chat
-```
+The REST surface includes `POST /api/chat`, `POST /api/chat/sessions/new` and `GET /api/chat/history/sessions`. Use the token returned by the auth endpoint for requests that require identity. The WebSocket path is `/ws`.
 
 ### Anonymous vs Authenticated
 
-Sessions come in two flavors depending on user identity. Anonymous sessions are auto-created with temporary identities for users who have not logged in. Authenticated sessions link to a user account and maintain permanent history that persists indefinitely.
+1. With a token, the handshake resolves the signed-in user (cookie `gb-access-token`, then `access_token` or `token`).
+2. Without a token, it uses the `user_id` query value supplied by `/api/auth`.
+3. With neither, it creates a guest identity (`guest_<id>@anonymous.local`).
 
+The handshake logs which of the three paths it used.
 
 ## Session Lifecycle
 
-<img src="../assets/01-getting-started/session-states.svg" alt="Session States" style="max-height: 300px; width: 100%; object-fit: contain;">
+![The session manager: a session groups a user, a bot and a thread.](../assets/01-getting-started/session-manager.svg)
 
-Sessions move through several states during their existence. Active sessions have no timeout while the user is actively chatting. Idle sessions timeout after 30 minutes by default, though this is configurable. Expired sessions are removed after 7 days for anonymous users, while authenticated sessions never expire automatically.
+![Session states from creation through active use to expiry.](../assets/01-getting-started/session-states.svg)
 
+`start.bas` runs once per session; an in-memory guard and the `session:{id}:initialized` flag prevent a second run. The thread stays available when you return to it. An expired identity must be signed in again.
 
 ## What Gets Stored
 
 ### PostgreSQL (Permanent Storage)
 
-The database stores the authoritative session record. The sessions table tracks the unique ID, optional user reference, which bot is being used, creation timestamp, and last activity time. The messages table stores each message with its session reference, role (user, assistant, or system), content, and timestamp. The session_state table holds variables as JSONB data and tracks the current knowledge base and tool context.
+`user_sessions` holds the id, user, bot and activity fields. Chat history is read through the `/api/chat/history/sessions` routes.
 
 ### Cache (Fast Access)
 
-The cache layer provides rapid access to active session data. Recent messages, current variables, active knowledge bases and tools, and last activity timestamps are all cached under keys prefixed with the session UUID. This caching ensures responsive conversations without constant database queries.
-
+The cache holds active session data and the suggestions sent by `ADD_SUGGESTION`. Its keys are derived from the bot and session ids.
 
 ## Session Variables
 
-Variables set in BASIC scripts persist across messages automatically. When you store a variable in one message, you can retrieve it in a later message whether that is minutes or days later.
-
-```basic
-' First message
-name = HEAR
-SET user_name = name
-
-' Later message (minutes or days later)
-GET user_name
-TALK "Welcome back, " + user_name
-```
-
-Storage happens automatically through several layers. Writes go to cache immediately for fast access. Every message triggers persistence to PostgreSQL for durability. If the cache misses, data restores automatically from the database.
-
+`SET` and `GET` operate on the current conversation. Memory with a wider scope uses `SET BOT MEMORY`, `GET BOT MEMORY` and the user-memory forms. The [generated BASIC reference](../04-basic-scripting/generated/index.md) gives the verified forms; this page states no storage quota.
 
 ## Context Management
 
-Each session maintains its own isolated context. When one session loads a knowledge base, other sessions remain unaffected. This isolation ensures users see only the information relevant to their conversation.
-
-```basic
-' Session A
-USE KB "policies"
-' Only this session sees policies
-
-' Session B (different user)
-USE KB "products"  
-' This session only sees products
-```
-
-Session contexts include active knowledge bases, loaded tools, LLM configuration overrides, and custom prompts. All of these are scoped to the individual session and do not leak between users.
-
+Each thread keeps its own history. `history-limit` controls how much of it is sent to the model; the code default is 10 turns. Documents are read for a turn from the bot's `.gbkb/` content.
 
 ## Multi-Bot Sessions
 
-Different bots create entirely separate sessions. A user visiting `/default` gets one session connected to the default bot, while visiting `/support` creates a different session for the support bot. Each bot session is completely independent with its own conversation history, knowledge bases, configuration, and no data sharing between them.
-
+A bot has its own identity and prompt. Open `/default` or another bot route in the suite; each bot's thread and configuration remain separate.
 
 ## Session Security
 
 ### Token Generation
 
-Session tokens use cryptographically secure random generation with 256-bit entropy. Tokens are encoded in URL-safe base64 format and are unique per session. This makes tokens effectively impossible to guess or predict.
+Tokens are issued by `/api/auth` and passed to the shell. This page states no entropy figure.
 
 ### Token Validation
 
-Every request undergoes validation to ensure security. The system verifies that the token exists, has not expired, matches the claimed session, and that the session is still active. Any failure in this chain rejects the request.
+The WebSocket and the routes resolve identity before a turn runs. Role resolution uses `resolve_user_role`; admin-only suggestions and tools are gated in `start.bas`.
 
 ### Security Features
 
-Multiple security measures protect sessions. Unguessable tokens prevent session hijacking. New tokens for each session prevent session fixation attacks. Automatic cleanup removes old sessions to prevent accumulation. Rate limiting per session prevents abuse.
-
+Guest sessions are isolated per user id. Do not put a token in a log, a chat message or a documentation page.
 
 ## Debugging Sessions
 
 ### View Current Session
 
-Within a BASIC script, you can access session information directly.
-
-```basic
-session_id = GET "session.id"
-TALK "Session: " + session_id
-```
+1. Read the `WS handshake: identity=...` line in the server log.
+2. Compare the user id with the `user_sessions` row and the `message_history` rows for the turn.
+3. Use the history route to read the messages for a session id.
 
 ### Database Inspection
 
-Direct database queries help debug session issues. You can find all active sessions by querying for recent activity, or view message history for a specific session ordered by timestamp.
+Query `user_sessions` by id or user to see the bot, creation time and last activity. Keep the query scoped to one session.
 
 ### Cache Inspection
 
-The cache contents can be examined using the valkey-cli tool. List all session keys or retrieve specific session data like variables or context directly from the cache.
-
+Read the active-session and suggestion keys with the cache client. This page does not publish a key format beyond the bot-and-session scope.
 
 ## Session Limits
 
-Default limits control resource usage, though all are configurable. Message history keeps the last 50 messages in context. Variable storage allows up to 1MB per session. File uploads accept up to 10MB per file. Each server handles up to 1000 concurrent sessions. Rate limiting restricts each session to 60 messages per minute.
-
+Limits depend on the enabled features and the host. Read the source for a limit before you quote it; this page states no message count, timeout or concurrency figure.
 
 ## Advanced Features
 
 ### Session Persistence
 
-Sessions persist across server restarts through the cache and database layers. When users reconnect after a restart, their session state restores automatically. This happens transparently without any action required from users or bot developers.
+History is stored through the database and cache layers. A reconnect uses the same session id when the identity resolves.
 
 ### Session Context Isolation
 
-Each session maintains its own context for knowledge base and tool usage. When you load a knowledge base or enable a tool, the change affects only the current session. Other users in other sessions remain unaffected by your context changes.
-
-```basic
-' Each session has isolated context
-USE KB "docs"
-' Only affects current session
-```
-
+A loaded knowledge base or tool affects the current session. Other users' threads are not changed by it.
 
 ## How It Works Automatically
 
-Sessions require zero configuration from bot developers. Creation happens automatically on the first request from any client. Storage to database and cache happens automatically as conversations progress. Cleanup runs automatically after sessions expire. Security through token generation happens automatically without any setup. Multi-channel support through automatic adapter selection means the same session infrastructure works across all platforms.
-
-You never need to manage sessions directly. Just use the conversation keywords like TALK, HEAR, SET, and GET. Everything else happens behind the scenes.
-
+Session creation, history storage, cleanup of expired rows and identity resolution happen in the server. A script uses `TALK`, `HEAR`, `SET` and `GET` without managing the transport.
 
 ## Common Patterns
 
 ### Welcome Back
 
-Personalize greetings by remembering when users last visited. Store the last visit timestamp and check for it on subsequent sessions to customize the welcome message.
-
-```basic
-last_visit = GET BOT MEMORY "last_visit_" + session_id
-IF last_visit THEN
-  TALK "Welcome back! Last seen: " + last_visit
-ELSE
-  TALK "Welcome! First time here?"
-END IF
-SET BOT MEMORY "last_visit_" + session_id, NOW()
-```
+Use `GET BOT MEMORY` with a key derived from the session id, then `SET BOT MEMORY` with the new timestamp. Check the generated reference for the call forms before you paste a script.
 
 ### Progressive Disclosure
 
-Reveal more features as users become more engaged by tracking message count and adjusting guidance accordingly.
-
-```basic
-msg_count = GET "session.message_count"
-IF msg_count < 3 THEN
-  TALK "I can help with basic questions"
-ELSE IF msg_count < 10 THEN
-  TALK "Try our advanced features!"
-ELSE
-  TALK "You're a power user! Check tools menu"
-END IF
-```
+Send suggestions from `start.bas` with `ADD_SUGGESTION`; clear them with `CLEAR SUGGESTIONS` when the path changes.
 
 ### Multi-User Support
 
-Each user automatically receives their own isolated session. The system handles user separation without any explicit code required. Simply write your dialog logic and trust that each user's data remains private to their session.
-
+Each resolved user id gets its own scope. A guest identity is per user, per connection path.
 
 ## Troubleshooting
 
-If sessions are not persisting, check that PostgreSQL is running and accessible. Verify that the cache server is reachable. Look for disk space issues that might prevent database writes.
-
-If sessions expire too soon, adjust the timeout setting in config.csv. Check that server clocks are synchronized. Monitor for memory pressure that might cause early cache eviction.
-
-If you cannot resume a session, the token might have become invalid through expiration or corruption. The session could have passed its expiration window. Database connection issues can also prevent session restoration.
-
+| Symptom | Check |
+|---|---|
+| A thread does not resume | Confirm the identity used in the handshake log and the session id |
+| No suggestions appear | Check `start.bas` and `ADD_SUGGESTION` in the session's tool set |
+| Missing prompt behaviour | Confirm `PROMPT-{CHANNEL}.md` exists in the bot's `.gbot/` folder |
+| Tools stop being called | Check the identity: a guest turn may run without the expected prompt |
 
 ## Write Once, Run Everywhere
 
-The same BASIC script runs across all channels including the UI interface, mobile apps, WhatsApp, Microsoft Teams, email conversations, and voice assistants. Your investment in dialog development pays off everywhere because each channel adapter handles the platform specifics while you focus on conversation logic.
-
-```basic
-' This same script works everywhere
-
-TALK "Hello! How can I help?"
-answer = HEAR
-TALK "I understand you need help with: " + answer
-```
-
+The same BASIC script runs on channels whose adapters are compiled in. The adapter translates the platform format; the prompt and tools stay with the bot.
 
 ## Summary
 
-Sessions and channels work together seamlessly in botserver. Sessions handle state management automatically across any channel, persist data reliably through cache and database layers, and scale efficiently to thousands of concurrent conversations. You focus on writing the conversation flow while the system handles memory management and multi-channel delivery transparently.
+A session ties one user, one bot and one thread together. Identity is resolved at the WebSocket handshake, history is stored through the database and cache, and the channel supplies only the transport.
+
+## Related
+
+- [First Conversation](./first-conversation.md)
+- [Talk to the assistant — GB Lite guide](../lite/02-assistant.md)
+- [Chat — Desktop guide](../desktop/02-chat.md)

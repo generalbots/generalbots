@@ -1,131 +1,35 @@
 # Universal Messaging & Multi-Channel 🟡 BETA
 
-botserver automatically handles conversations across different channels (Web, WhatsApp, Email, etc.) using the same BASIC scripts. Write once, deploy everywhere.
+Universal messaging lets one keyword address more than one channel.
 
-## How It Works
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-Your BASIC scripts don't need to know which channel they're running on. The same `TALK` and `HEAR` commands work universally:
-
-```basic
-TALK "Hello! How can I help you?"
-HEAR response
-TALK "You said: " + response
-```
-
-This script works identically whether the user is:
-- Chatting via web browser
-- Messaging on WhatsApp
-- Sending emails
-- Using Microsoft Teams
-
-## Supported Channels
-
-### Web (Default)
-The primary channel. Users access via browser at `http://localhost:3000`.
-
-### WhatsApp Business
-Requires WhatsApp Business API configuration. Messages are automatically formatted for WhatsApp's constraints.
-
-### Email
-Bots can receive and respond to emails. Each email thread becomes a conversation session.
-
-### Microsoft Teams
-Deploy bots directly to Teams channels and direct messages.
-
-## Channel Detection
-
-botserver automatically detects the channel based on the session context. No special code needed:
+## Example
 
 ```basic
-' This works on ALL channels
-TALK "Welcome to our service!"
-TALK "What's your name?"
-HEAR name
-TALK "Nice to meet you, " + name
+SEND TO "target" MESSAGE "text"
 ```
 
-## Channel-Specific Formatting
+## What it does
 
-While your code stays the same, botserver automatically handles channel-specific formatting:
+The catalog exposes `SEND TO` and `SEND SMS` as the channel-oriented messaging forms, alongside `SEND MAIL`.
 
-### Web
-- Full HTML support
-- Rich formatting
-- Images and media
-- Interactive elements
+## Forms
 
-### WhatsApp
-- Plain text with emoji
-- Media as attachments
-- Quick reply buttons
-- 1024 character limit per message
+| Keyword | Effect |
+|---|---|
+| `SEND TO` | Send a message to a named target |
+| `SEND SMS` | Send a text message to a phone number |
+| `SEND MAIL` | Send email with four positional arguments |
 
-### Email
-- HTML email format
-- Subject line handling
-- Attachments
-- Proper threading
+## Limits
 
-### Teams
-- Adaptive cards
-- @mentions
-- Channel vs DM detection
-- Teams-specific formatting
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `whatsapp, telegram or mail` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
+- Channel names are configuration, not keyword arguments; none are invented here.
 
-## Media Handling
+## Related
 
-Send files and media universally:
-
-```basic
-' Works on all channels that support files
-SEND FILE "report.pdf"
-TALK "I've sent you the report."
-```
-
-Each channel handles files appropriately:
-- Web: Download link
-- WhatsApp: Document attachment
-- Email: Email attachment
-- Teams: File card
-
-## Session Management
-
-Each channel maintains its own session handling:
-
-- **Web**: Cookie-based sessions
-- **WhatsApp**: Phone number as session ID
-- **Email**: Thread ID as session
-- **Teams**: User/channel context
-
-## Configuration
-
-Channel configuration is done in the bot's `config.csv`:
-
-```csv
-channel-web,enabled
-channel-whatsapp,enabled
-channel-email,enabled
-channel-teams,disabled
-```
-
-## Best Practices
-
-1. **Keep messages concise** - Some channels have length limits
-2. **Use simple formatting** - Not all channels support rich text
-3. **Test on target channels** - Ensure your bot works well on each
-4. **Handle media gracefully** - Not all channels support all file types
-5. **Consider response times** - Email is async, chat is real-time
-
-## Channel Limitations
-
-| Channel | Message Length | Media Support | Rich Text | Real-time |
-|---------|---------------|---------------|-----------|-----------|
-| Web | Unlimited | Full | Yes | Yes |
-| WhatsApp | 1024 chars | Images, Docs | Limited | Yes |
-| Email | Unlimited | Attachments | HTML | No |
-| Teams | 28KB | Full | Adaptive Cards | Yes |
-
-
-## Summary
-
-Universal messaging means your BASIC scripts work across all channels without modification. botserver handles the complexity of channel-specific formatting and delivery, letting you focus on the conversation logic.
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

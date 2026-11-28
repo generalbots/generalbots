@@ -1,99 +1,47 @@
 # AI Sheet Cache 🟡 BETA
 
-> **Intelligent caching for AI-powered spreadsheet formulas**
+The Sheet editor evaluates `BOT_AI_PROMPT` cells through the LLM path and stores the resulting answer in a bounded in-process cache.
 
-## Overview
-
-The AI Sheet Cache provides an asynchronous evaluation pipeline for `=BOT_AI_PROMPT()` formulas inside spreadsheets. Each formula invocation is cached using a SHA256 hash of the prompt template and referenced cell values, preventing redundant LLM API calls and reducing costs.
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Architecture
 
-```
-User edits cell with =BOT_AI_PROMPT()
-  │
-  ▼
-Formula Parser (botsheet-core)
-  │
-  ▼
-  ├── SHA256 cache key (prompt + cell values)
-  ├── Cache hit → return cached result immediately
-  └── Cache miss →
-       ├── Acquire Semaphore (max 10 concurrent)
-       ├── Call LLM API
-       ├── Store in cache
-       └── Return result
-```
+`botsheet-core` registers `BOT_AI_PROMPT` in its formula dispatcher. The handler in `botsheet/src/handlers/ai.rs` exposes `/api/sheet/ai/evaluate-prompt` and `/api/sheet/ai/batch-evaluate`, uses `call_llm`, and hashes the prompt plus worksheet context to build the cache key.
+
+| Route | Request | Response |
+|---|---|---|
+| `/api/sheet/ai/evaluate-prompt` | `prompt`, optional `sheet_id`, `cell_ref`, `worksheet_index` | `result`, `cached` |
+| `/api/sheet/ai/batch-evaluate` | `prompts`, optional `sheet_id` | `results`, `cached_count`, `fresh_count` |
 
 ## BOT_AI_PROMPT Formula
 
-```excel
-=BOT_AI_PROMPT("Analyze the tone of: ", A2)
-=BOT_AI_PROMPT("Translate to Portuguese: ", B2)
-=BOT_AI_PROMPT("Summarize in 3 bullet points: ", C2, D2)
-```
-
-The formula parser extracts all cell references as dependencies. When referenced cells change, the cached result is invalidated automatically.
+The formula is dispatched by name in `botsheet-core/src/formulas/mod.rs`. Its result is the model's answer as a cell value; a failing or unconfigured provider returns an explicit error, not a keyword-derived guess.
 
 ## Cache Layer
 
-| Property | Value |
-|----------|-------|
-| Key algorithm | SHA256 |
-| Key components | Prompt template + referenced cell values + model name |
-| Backend | Valkey (Redis-compatible) |
-| TTL | Permanent until referenced cells change |
-| Rate limiting | Tokio Semaphore (max 10 concurrent LLM calls) |
+| Constant | Value | Meaning |
+|---|---|---|
+| `MAX_BATCH_SIZE` | `100` | Upper bound for one batch request. |
+| `MAX_CONCURRENT_LLM` | `10` | Concurrent model calls in a batch. |
 
-## Batch Evaluation
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/sheet/ai/evaluate` | POST | Evaluate a single AI formula |
-| `/api/sheet/ai/batch-evaluate` | POST | Batch evaluate up to 100 formulas |
-
-**Batch request format:**
-```json
-{
-  "cells": [
-    { "prompt": "Analyze: ", "values": ["Great product!"] },
-    { "prompt": "Translate: ", "values": ["Hello world"] }
-  ]
-}
-```
-
-**Batch response:**
-```json
-{
-  "results": [
-    { "index": 0, "value": "Positive feedback", "cached": false },
-    { "index": 1, "value": "Olá mundo", "cached": true }
-  ]
-}
-```
-
-## Cost Controls
-
-- Maximum batch size: 100 formulas per request
-- Concurrent LLM requests: 10 (configurable via Semaphore)
-- Cache TTL: configurable per-bot via `config.csv`
-- Error cells render `#VALUE!` or `#TIMEOUT!` — never crash
+The cache is guarded by a mutex and semaphore; entries are keyed by a SHA-256 digest of prompt and context.
 
 ## UI Integration
 
 The Sheet app (see [Sheet - Spreadsheets](../07-user-interface/apps/sheet.md)) renders a loading state (`...`) while AI formulas are being evaluated, then swaps the cell content via HTMX when the result is ready.
 
-## Configuration
+## Limits
 
-| config.csv key | Description | Default |
-|----------------|-------------|---------|
-| `sheet-ai-enabled` | Enable AI formulas | `true` |
-| `sheet-ai-max-batch` | Max batch size | `100` |
-| `sheet-ai-concurrency` | Max concurrent LLM calls | `10` |
-| `sheet-ai-cache-ttl` | Cache TTL in seconds | `86400` |
+- An unconfigured or failing provider returns `503 ai_unavailable`; there is no offline fallback answer.
+- The cache is in-process, so it does not survive a server restart and is not shared between instances.
+- Batches are capped at 100 prompts and 10 concurrent LLM calls.
 
-## Feature Flag
+## Related
 
-Enable with `sheet` feature flag in Cargo.toml:
-```toml
-botserver = { features = ["sheet"] }
-```
+- [Chapter overview](./README.md) - Index of this chapter.
+
+## See Also
+
+- [AI and LLM](./ai-llm.md) - Provider configuration
+- [Caching](./caching.md) - The separate LLM response cache
+- [Sheet app](../07-user-interface/apps/sheet.md) - UI surface

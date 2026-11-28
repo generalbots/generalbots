@@ -1,40 +1,38 @@
 # Plan 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/plan-screen.svg" alt="Plan screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Plan appears in the General Bots desktop">
 
-<img src="../../assets/suite/plan-screen.svg" alt="Plan Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Plan is a board for tracking work in flight: what is being done, by whom, at what priority and how far along.
+Plan supports strategic planning with OKRs and roadmap boards (registry description for `plan`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `plan` as preview-only. Turn on **Preview mode**, click **Start**, type **Plan** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Planning board** | A plan containing its work items |
-| **Status** | Items move through stages — in progress, in review, completed |
-| **Priority** | Items are ranked, including an urgent level |
-| **Responsibility** | Each item has an owner |
-| **Progress** | Items carry start information and a completion percentage |
-| **Comments** | Discussion attached to the item rather than to a separate thread |
+| Save the board | **Save**, **All saved** |
+| Discuss a task | **Comments** |
+| Remove a task | **Delete task?** (confirmation) |
+| Load a plan file | **Plan imported with {count} task(s).** / **Invalid plan file.** |
 
-> **Language note.** Some of the shipped labels are in Portuguese (*Meu Plano*, *Em Andamento*, *Em Revisão*, *Concluído*, *Urgente*, *Responsável*). The app is usable without Portuguese, but the labels will look inconsistent until localisation lands.
+1. Open **Plan** and edit the tasks on the board.
+2. Choose **Save**; the status reads **All saved** when the write completed.
+3. To load a plan file, import it; the app reports **Plan imported with {count} task(s).** or **Invalid plan file.**
 
-## Choosing between the planning apps
+## Limits
 
-| App | Shape |
-|---|---|
-| **Plan** | A board of work items with status, priority and progress |
-| [Goals](./goals.md) | Objectives and key results |
-| [Project](./project.md) | Projects with phases and deliverables |
-| [Tasks](./tasks.md) | Individual tasks, including AI execution |
+- Preview-only: the registry assigns `plan` to `LauncherVisibility::Preview`, so tile is hidden until Preview mode is on.
+- Deleting a task asks for the **Delete task?** confirmation; the markup exposes no silent delete.
 
-## Opening it
+## Related
 
-Plan is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Plan** from the app menu.
-
-## See Also
-
-- [Goals](./goals.md) - OKR tracking
-- [Project](./project.md) - Phases and deliverables
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Goals](./goals.md) — objectives and key results
+- [Project](./project.md) — phases and deliverables
+- [Tasks](./tasks.md) — task execution
+- [Suite apps](./README.md)

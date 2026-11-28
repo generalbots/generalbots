@@ -1,26 +1,24 @@
 # CREATE DRAFT Keyword 🟡 BETA
 
-**Syntax**
+`CREATE DRAFT` creates an email draft.
 
-```
-CREATE DRAFT "to-address", "subject", "reply-text"
-```
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-**Parameters**
+## What it does
 
-- `"to-address"` – Email address of the recipient.
-- `"subject"` – Subject line for the draft email.
-- `"reply-text"` – Body content for the draft. If a previous email exists in the user's mailbox to the same address, its content is appended after a separator.
+`CREATE DRAFT` prepares a message without sending it.
 
-**Description**
+## Unregistered forms
 
-`CREATE DRAFT` composes an email draft and saves it to the user's mailbox. It first checks whether a prior email has been sent to the same recipient using the `GET_LATEST_SENT_TO` helper. If such an email exists, its body (converted to HTML line breaks) is appended to the new reply text, separated by `<br><hr><br>`. The combined content is then stored as a draft via the email service configured in the application (`save_email_draft`). The keyword returns a success message or an error string.
+`SEND_TEMPLATE`, `SEND_TEMPLATE_TO` and `CREATE_TEMPLATE` underscore names are not in the closed catalog; the catalogued form is `SEND TEMPLATE`.
 
-**Example**
+## Limits
 
-```basic
-CREATE DRAFT "john.doe@example.com", "Project Update", "Here is the latest status..."
-TALK "Draft created and saved."
-```
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `mail` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
 
-If an earlier email to `john.doe@example.com` exists, the draft will contain the new reply followed by the previous email content, allowing the user to continue the conversation seamlessly.
+## Related
+
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

@@ -1,30 +1,31 @@
 # FIRST Keyword 🟡 BETA
 
-**Syntax**
+`FIRST` returns the first element of a list.
 
-```
-FIRST "text"
-```
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-**Parameters**
-
-- `"text"` – A string expression from which the first word will be extracted.
-
-**Description**
-
-`FIRST` returns the first whitespace‑separated token of the provided string. If the string is empty or contains only whitespace, the result is an empty string. The keyword is useful for extracting a leading command or identifier from user input.
-
-**Example**
+## Syntax
 
 ```basic
-SET command = FIRST user_input
-TALK "You entered the command: " + command
+FIRST(list)
 ```
 
-If `user_input` is `"search books about Rust"`, `FIRST` returns `"search"`.
+## Example
 
-**Implementation Notes**
+```basic
+FIRST(items)
+```
 
-- The keyword splits the string on any whitespace (spaces, tabs, newlines) and returns the first element.
-- It does not modify the original string.
-- Case‑insensitive; the returned word preserves the original casing.
+## What it does
+
+`FIRST` is a registered engine function used as a call expression; it reads element zero of a list.
+
+## Limits
+
+- Registered with positional arguments only — the signature shown is the exact form; named arguments are not part of the keyword.
+- Registered as an engine function, not a statement (`crates/botbasic_core/src/keywords/first.rs`).
+
+## Related
+
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

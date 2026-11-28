@@ -1,80 +1,62 @@
 # config.csv Format 🟡 BETA
 
-The `config.csv` file is the heart of bot configuration in General Bots. Located in each bot's `.gbot` package, it uses a simple, human-readable format that anyone can edit.
+Edit a bot's `config.csv` in its ALM repository, let the Drive monitor reload it, and read the value back through the running bot.
 
-## Why CSV?
+*Admin guide · configuration runbook*
 
-We chose CSV because:
-- **No syntax errors** - Just name,value pairs
-- **Spreadsheet compatible** - Edit in Excel, Google Sheets, or any text editor
-- **Human readable** - No brackets, no indentation wars
-- **Git friendly** - Clean diffs, easy merges
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Changing bot behaviour, after a wrong value takes effect | Bot repo and Drive credentials | Edit in repo, push, read back | Value observed in the running bot | Revert the commit and push |
 
-## Basic Format
+## When to use
 
-```csv
-name,value
-server-port,8080
-llm-model,../../../../data/llm/model.gguf
+Use this runbook when a bot must read a different configuration value. Do not use it for secrets: those belong in Vault.
+
+## Before you start
+
+- `config.csv` lives in the bot's `.gbot/` tree. For git-owned bots that tree is materialised from the ALM repository; a direct edit in Drive is archived on the next sync.
+- The Drive monitor reloads on ETag change in about 10 seconds. A botserver restart is not the remedy for a config change.
+- Only write keys the code reads. `llm-url`, `llm-model` and `llm-key` are read by the LLM path; a key that has no consumer is not a setting.
+- Read the current key set from [configuration management](./context-config.md) and the [parameter reference](./parameters.md).
+
+## Steps
+
+```bash
+# 1. Inspect the committed file in the bot's ALM repository.
+git -C <bot-repo> show HEAD:.gbot/config.csv
+
+# 2. Edit it there: two columns, name,value. Keep sensitive values out.
+#    llm-url,<provider-chat-completions-url>
+#    llm-model,<model-id>
+#    Keep empty rows and comments for readability; the parser reads rows only.
+
+# 3. Commit and push. The monitor materialises the change within about 15 s.
+git -C <bot-repo> add .gbot/config.csv
+git -C <bot-repo> commit -m "config: update bot settings"
+git -C <bot-repo> push origin main
+
+# 4. Watch the reload and read the value back in a test turn.
+grep -E "drive_monitor|config.csv|ERROR" botserver.log | tail -30
 ```
 
-That's it. No quotes, no special characters, just names and values.
+## Verify
 
-## Visual Organization
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Source of truth | `git show HEAD:.gbot/config.csv` | value committed in the ALM repo |
+| Reload | `botserver.log` | Drive monitor observed the change |
+| No restart | process start time | botserver was not restarted |
+| Read-back | test turn | bot uses the new value |
+| LLM keys | [LLM configuration overview](./context-config.md#llm-configuration-overview) | keys match the documented consumers |
+| Secrets | file contents | no token, password or key value |
 
-Use empty rows to group related settings:
+## Roll back
 
-```csv
-name,value
+🔴 Revert `config.csv` in the bot's ALM repository and push; the monitor materialises the previous version. Do not restore by writing into Drive, and do not restart botserver for a config-only change.
 
-# Server settings
-server-host,0.0.0.0
-server-port,8080
+## Related
 
-# LLM settings (see Configuration Management for details)
-llm-url,http://localhost:8081
-llm-model,model.gguf
-
-# Email settings
-email-from,bot@example.com
-email-server,smtp.example.com
-```
-
-## Key Points
-
-- **Case matters**: `server-port` not `Server-Port`
-- **No spaces**: Around commas or in names
-- **Paths**: Can be relative or absolute
-- **Booleans**: Use `true` or `false`
-- **Numbers**: Just write them directly
-
-## Quick Example
-
-A complete working configuration:
-
-```csv
-name,value
-server-port,8080
-llm-url,http://localhost:8081
-llm-model,../../../../data/llm/DeepSeek-R3-Distill-Qwen-1.5B-Q3_K_M.gguf
-episodic-memory-threshold,4
-```
-
-Four lines. Bot configured. That's the General Bots way.
-
-## LLM Configuration
-
-Basic LLM settings in config.csv:
-- `llm-url` - Where your LLM server is (local or cloud)
-- `llm-model` - Which model to use
-- `llm-key` - API key if using cloud services like Groq
-
-For detailed LLM configuration including GPU settings, cache, performance tuning, and hardware-specific recommendations, see [Configuration Management](./context-config.md#llm-configuration-overview).
-
-## Where to Find Settings
-
-For the complete list of available settings and detailed explanations, see [Configuration Management](./context-config.md).
-
-## Philosophy
-
-Configuration should be boring. You should spend time on your bot's personality and capabilities, not fighting with config files. CSV keeps it simple so you can focus on what matters.
+- [Configuration management](./context-config.md)
+- [LLM configuration](./llm-config.md)
+- [Parameters](./parameters.md)
+- [Sources sync strategy](./sources-sync-strategy.md)

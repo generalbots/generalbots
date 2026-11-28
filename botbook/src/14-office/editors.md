@@ -1,92 +1,102 @@
 # Working in the editors
 
-This page covers the parts of the office editors you use after a file exists — whether it was created in chat, opened from Drive or started from the app menu. The full capability lists for each app are in the app chapters linked at the end.
+This page shows how to open an office file, edit it and export it after the record already exists.
+
+![Desktop categories: Files and Editors sit beside Chat and the business apps.](../assets/guides/desktop-map.svg)
 
 ## Opening a generated file
 
-All three editors are Suite apps that run inside the desktop shell. Open them from the app menu (Preview mode must be on), click the open button in a chat reply, or open a file from Drive. They all accept the same deep-link mechanism, so the chat and Drive routes converge on the same editor.
+The editors are Suite apps inside the desktop shell. Use one of these routes:
+
+1. Open the app from the launcher.
+2. Click the **open** button in a chat reply.
+3. Open a file from Drive.
+
+All three routes use the same deep-link mechanism, so the chat and Drive paths reach the same editor.
 
 ### Docs
 
-A Docs window reads its target from the URL, from `window.__gbAppParams__` or from a `gb:deep-link` event sent by the shell. The useful parameters are:
-
-- `file` — the document id or Drive object key.
-- `bucket` — the Drive bucket that contains the file. Supply it together with `file` when opening a Drive object.
-- `vmConvId` and `vmPath` — an agent-workspace file. In this mode the server converts the file to a preview, the editor sanitizes the HTML before displaying it and uses the file name as the document title.
-
-When none of these are present, Docs opens a blank document.
+1. Open Docs and check the target in the URL, `window.__gbAppParams__`, or the `gb:deep-link` event from the shell.
+2. Use `file` for a document id or a Drive object key. Add `bucket` when the target is a Drive object.
+3. For an agent-workspace file, supply `vmConvId` and `vmPath`. The server makes a preview and the editor sanitizes the HTML.
+4. If no target is present, Docs opens a blank document.
 
 ### Sheet
 
-A Sheet window accepts:
-
-- `file_id` (or `id`) — loads that workbook; an optional `cell` jumps straight to an A1 cell. This is the form used by chat deep links.
-- `bucket` **and** `file` — asks `/api/sheet/load-from-drive` to load the Drive object, then opens the returned workbook.
-
-If a deep link names no workbook, or the Drive load fails, the editor reports the problem instead of silently leaving an unrelated workbook on screen.
+1. Use `file_id` (or `id`) to load a workbook; add `cell` to jump to an A1 cell.
+2. Use `bucket` and `file` to load a Drive object through `/api/sheet/load-from-drive`.
+3. If the link names no workbook or the load fails, the editor reports the problem instead of showing an unrelated workbook.
 
 ### Slides
 
-A Slides deep link opens the deck in the editor. The **Present** control starts the full-screen presentation; the presenter notes, timer and audience panels are part of the deck workflow.
+1. Open the deck from the deep link.
+2. Use **Present** for the full-screen view. Presenter notes, timer and audience panels belong to the deck workflow.
 
 ## Editing cells
 
-In Sheet, select a cell and double-click it, press `F2`, or just start typing to replace the selection. The cell enters edit mode with its caret at the end; if the cell holds a formula, the formula text is shown for editing rather than the computed value. `Enter` commits and moves down, `Tab` commits and moves right, and `Esc` abandons the edit. Arrow keys move the selection, `Ctrl+C`/`Ctrl+V`/`Ctrl+X` copy, paste and cut, `Ctrl+Z`/`Ctrl+Y` undo and redo, and `Ctrl+D`/`Ctrl+R` fill down or right. Formatting applies to the whole selected range.
+1. Select a cell and double-click it, press `F2`, or start typing to replace it.
+2. Edit the value; a formula shows its formula text.
+3. Press `Enter` to commit and move down, `Tab` to move right, or `Esc` to abandon the edit.
+4. Use arrow keys to move, `Ctrl+C`/`Ctrl+V`/`Ctrl+X` to copy, paste and cut, `Ctrl+Z`/`Ctrl+Y` to undo and redo, and `Ctrl+D`/`Ctrl+R` to fill down or right.
 
-The same write paths are available from chat for automation: `sheet.cell.set`, `sheet.range.set` and `sheet.formula.set` write values and formulas, while `sheet.format.apply`, `sheet.merge` / `sheet.unmerge` and `sheet.conditional_format.apply` change presentation. Values and styling sent together through `sheet.create` or `sheet.cells.set` are applied in one operation, which is the reliable way to produce a formatted table from a conversation.
-
-XLSX files keep their original package on save-back: only edited cells are rewritten, so features the workbook model cannot represent are not destroyed by an edit round-trip.
+For automation, the same writes are available through the catalog: `sheet.cell.set`, `sheet.range.set` and `sheet.formula.set` write values or formulas; `sheet.format.apply`, `sheet.merge`/`sheet.unmerge` and `sheet.conditional_format.apply` change presentation. Values and styling sent together with `sheet.create` or `sheet.cells.set` are applied in one call. An XLSX file keeps its original package on save-back; only edited cells are rewritten.
 
 ## Data validation
 
-Sheet ships a data-validation rule manager, reachable from the **Data Validation** toolbar button and from the **Validations** panel in the sidebar.
+1. Open **Data Validation** on the toolbar or **Validations** in the sidebar.
+2. Enter an A1 range such as `A1:C10`.
+3. Choose **whole number**, **decimal**, **list** or **date**, then an operator.
+4. Supply the value and, for *between*, the second bound; for a list, type values separated by commas.
+5. Add an error message if needed.
+6. Use **Add** to keep the rule, **Apply** to re-evaluate, **Clear** to remove highlighting and **Remove** to delete the rule.
 
-To add a rule, enter an A1 range (for example `A1:C10`), choose a type — **whole number**, **decimal**, **list** or **date** — and an operator: any value, between, greater/less than (with or without equality), equal or not equal. Supply the value and, for *between*, the second bound; for a list, type the allowed values separated by commas; and optionally enter an error message. Use **Add** to keep the rule, **Apply** to re-evaluate the sheet, **Clear** to remove the highlighting and **Remove** to delete a rule from the list.
+Invalid cells are marked on the grid and keep their marker as the grid re-renders. `sheet.data_validation.set` defines the same kind of rule from chat.
 
-Rules are listed with their id, range and type. Cells that violate a rule are marked on the grid, and a marker stays with the cell as the grid scrolls and re-renders. The chat verb `sheet.data_validation.set` defines the same kind of rule on a range when you ask for it in a conversation.
-
-> **Current limitation:** validation in the browser is a local aid. It highlights values and carries an error message, but it is not a server-enforced write restriction.
+**Limit:** validation highlights values in the browser. It is not a server-enforced write restriction.
 
 ## Outlines and sorting
 
 ### Document outline
 
-Docs has a navigation pane with the document's heading tree, plus bookmarks and drag-to-reorder. The `docs.outline` verb returns the headings, and `docs.toc.generate` builds a table of contents from them. The editor's Document structure workspace also handles automatic numbering, captions and cross-reference fields.
+Docs shows the heading tree in a navigation pane, with bookmarks and drag-to-reorder. The `docs.outline` command returns the headings and `docs.toc.generate` builds a table of contents from them.
 
 ### Slide sorter
 
-Slides has a slide sorter panel. It lists the deck's slides with stable ids and titles, and reorders them by pointer drag or with the **↑** and **↓** buttons on each row — the buttons are the reliable fallback when dragging is awkward. Rows renumber after a move, the thumbnail rail is updated to match the panel order, and the currently selected slide stays selected. The panel follows the Slides window when the desktop re-targets it.
+1. Open the sorter panel in Slides.
+2. Drag a row, or use the **↑** and **↓** buttons on the row.
+3. Check the renumbered rows and the updated thumbnail rail.
 
-The sorter is a view-level tool: reordering slides here changes the editor's slide order and thumbnails, not a server-side document. The structural outline, sections, find/replace and speaker notes live in the Slides app itself.
+The sorter changes the editor's order and thumbnails, not a server-side document.
 
 ### Sorting a range
 
-In Sheet, the column-header sort menu sorts ascending (A→Z) or descending (Z→A) over the selection or the populated region. The `sheet.sort` verb does the same by range, column and direction. **Current limitation:** formulas that reference cells moved by a sort are not rewritten.
+The column-header menu sorts ascending (A→Z) or descending (Z→A) over the selection or the populated region. `sheet.sort` does the same by range, column and direction. **Limit:** formulas that reference moved cells are not rewritten.
 
 ## Exporting from the toolbar
 
 ### Docs
 
-The **Export** menu downloads the active document as DOCX, ODT, PDF, HTML, Markdown or plain text. If the document has no stored copy yet, the editor content is exported instead.
+Use **Export** to download the active document as DOCX, ODT, PDF, HTML, Markdown or plain text. When no stored copy exists, the editor content is exported.
 
 ### Sheet
 
-The **Export** menu offers CSV, XLSX, Markdown, ODS, PDF, HTML and JSON. CSV output contains unformatted values. PDF export produces a page set per worksheet with a repeated header row.
+Use **Export** for CSV, XLSX, Markdown, ODS, PDF, HTML or JSON. CSV holds unformatted values. PDF output produces a page set per worksheet with a repeated header row.
 
 ### Slides
 
-Presentation export is available through the Slides API and the catalog's `slides.export` verb. The editor's present/print workflow stays inside the deck rather than producing another office format.
+Presentation export is available through the Slides API and the `slides.export` command. The present and print workflow stays in the deck.
 
 ## Appearance and performance instrumentation
 
-Sheet's toolbar and its first row follow the office skin tokens scoped to the app (`--surface`, `--surface-raised`), the same treatment Docs uses, instead of the light product theme's near-white surface.
-
-The editors emit browser performance marks named `gb.office.<app>.<stage>` for `open`, `first-content`, `save`, `export.<format>`, `slide` and `recalc`. `window.GBOfficePerf.report()` exposes the durations between them. Marks carry only a normalized app label and, for exports, a format label — never document content, file names, user ids or tenant ids. They are first-party instrumentation in the browser; the server-side metric families, including `office_recalc_duration_ms`, are exposed at `GET /metrics`.
+Sheet and Docs scope their toolbar skin to app-level tokens. The editors emit browser marks named `gb.office.<app>.<stage>` for open, first content, save, export, slide and recalc; `window.GBOfficePerf.report()` exposes the durations. Marks carry an app label and an export format, never document content, file names or user ids. The server-side metric family `office_recalc_duration_ms` is exposed at `GET /metrics`.
 
 ## See Also
 
 - [Creating office files from chat](./from-chat.md)
 - [Current limitations](./current-limitations.md)
-- [Docs - AI Writing](./../07-user-interface/apps/docs.md)
-- [Sheet - Spreadsheets](./../07-user-interface/apps/sheet.md)
-- [Slides - Presentations](./../07-user-interface/apps/slides.md)
+- [Docs](../07-user-interface/apps/docs.md) · [Sheet](../07-user-interface/apps/sheet.md) · [Slides](../07-user-interface/apps/slides.md)
+
+## Related
+
+- [Office in the Suite](./README.md)
+- [Files and office — Desktop guide](../desktop/03-files-and-office.md)

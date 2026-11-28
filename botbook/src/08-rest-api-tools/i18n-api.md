@@ -1,200 +1,62 @@
 # Internationalization API 🟡 BETA
 
-> **Retrieve available locales and translated strings for the BotServer UI.**
+These routes are mounted outside a single named family and are listed in the grouped generated table.
 
----
-
-## Base URL
-
-```
-/api/i18n
-```
-
-## Authentication
-
-This API does not require authentication. Endpoints are public.
-
----
-
-## Overview
-
-The Internationalization (i18n) API provides access to translated UI strings. BotServer supports multiple locales and automatically negotiates the best match based on the `Accept-Language` header. This API exposes the underlying locale data for client-side use.
-
----
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Endpoints
 
-### Get Available Locales
+Exact lines from the [Generated api-misc-2 reference](./generated/api-misc-2.md); the generated page is the full table.
 
-**`GET /api/i18n/locales`**
+| Method | Path |
+|---|---|
+| POST | `/api/governance/sessions/kill` |
+| GET | `/api/i18n/:param` |
+| GET | `/api/i18n/locales` |
+| GET | `/api/integrations/connectors` |
+| POST | `/api/integrations/connectors/:param/connect` |
+| POST | `/api/integrations/connectors/:param/disconnect` |
+| GET | `/api/integrations/etl` |
+| GET | `/api/manifest` |
 
-List all available locales supported by the system.
+## Example
 
-**Response:**
-```json
-{
-  "locales": ["en", "pt-BR", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN"],
-  "default": "en"
-}
+Minimal HTTP exchange for the first verified route (schemas are not modeled in the generated reference).
+
+```http
+POST /api/governance/sessions/kill HTTP/1.1
+Host: localhost:8080
+Authorization: Bearer <token>
 ```
 
-The list comes from the loaded catalogue (`botlib/locales/<code>/`), so it grows
-by adding a locale directory — there is no second list to maintain. See
-[Localization (i18n)](../07-user-interface/i18n/README.md).
-
----
-
-### Get Translations for Locale
-
-**`GET /api/i18n/:locale`**
-
-Retrieve all translated strings for a specific locale. If the requested locale is not found, falls back to the default locale (`en`).
-
-**Path Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| locale | string | Yes | Locale identifier (e.g., `en`, `pt-BR`, `es`) |
-
-**Response:**
-```json
-{
-  "locale": "pt-BR",
-  "translations": {
-    "app.title": "BotServer",
-    "login.button": "Entrar",
-    "login.username": "Usuário",
-    "login.password": "Senha",
-    "chat.placeholder": "Digite sua mensagem...",
-    "chat.send": "Enviar",
-    "settings.title": "Configurações",
-    "users.title": "Usuários",
-    "bots.title": "Bots"
-  }
-}
+```http
+HTTP/1.1 200 OK
 ```
 
-**Fallback Response (unknown locale):**
-```json
-{
-  "locale": "en",
-  "translations": {
-    "app.title": "BotServer",
-    "login.button": "Login",
-    "login.username": "Username",
-    "login.password": "Password",
-    "chat.placeholder": "Type your message...",
-    "chat.send": "Send",
-    "settings.title": "Settings",
-    "users.title": "Users",
-    "bots.title": "Bots"
-  }
-}
-```
+## What it does
 
----
+| Capability | Verified endpoint | Registered in |
+|---|---|---|
+| Sessions kill | `POST /api/governance/sessions/kill` | `botserver/crates/botmonitoring/src/governance.rs` |
+| I18n | `GET /api/i18n/:param` | `botserver/crates/botcore/src/i18n/routes.rs` |
+| I18n locales | `GET /api/i18n/locales` | `botserver/crates/botcore/src/i18n/routes.rs` |
+| Integrations connectors | `GET /api/integrations/connectors` | `botserver/src/apps/integration_catalog/tests.rs` |
+| Connectors connect | `POST /api/integrations/connectors/:param/connect` | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| Connectors disconnect | `POST /api/integrations/connectors/:param/disconnect` | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| Integrations etl | `GET /api/integrations/etl` | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| Manifest | `GET /api/manifest` | `botserver/src/main_module/routes/api_setup.rs` |
 
-## Locale Negotiation
+## Limits
 
-BotServer resolves the response language with one helper (`botcore::i18n::locale_from_headers`), in this order:
+- The [Generated api-misc-2 reference](./generated/api-misc-2.md) is authoritative: no endpoint outside its table is inferred here.
+- Routes require an authenticated session unless listed in the anonymous allowlist in `botsecurity-auth/src/auth_api/public_routes.rs`.
+- The generated table does not model request or response fields; consult the mounted handler for them.
 
-1. **Explicit** — `X-Locale: pt-BR` header (public/unauthenticated contexts). An unsupported value is ignored, not rejected.
-2. **User preference** — the locale stored in `user_preferences` (key `locale`) for authenticated requests, and for background work (emails, notifications, digests) the recipient's preference — never the process locale.
-3. **`Accept-Language`** — exact match, then language match, then fallback. Entries with `q=0` are treated as "not acceptable" and skipped.
-4. **Default** — `en`.
+## Related
 
-**Example `Accept-Language` header:**
-```
-Accept-Language: pt-BR,pt;q=0.9,en;q=0.8
-```
-
-This requests Brazilian Portuguese first, then any Portuguese variant, then English.
-
----
-
-## Locale Preference
-
-### Get Preference
-
-**`GET /api/i18n/preference`** — returns the locale this user picked (`{"locale": "pt-BR"}`), so another device or a server-rendered email can reuse it.
-
-### Set Preference
-
-**`POST /api/i18n/preference`** with `{"locale": "pt-BR"}`. Only a locale the catalogue ships is accepted; an unsupported value returns `400` with the `available` list.
-
----
-
-## Localized Error Contract
-
-User-facing API errors carry a stable, machine-readable `code`, a localized
-`message`, and the legacy `error` string (same text) so existing clients keep
-working:
-
-```json
-{
-  "code": "error-bot-not-found",
-  "message": "Bot não encontrado.",
-  "error": "Bot não encontrado."
-}
-```
-
-`details` (optional) carries structured context. Machine-readable payloads —
-OpenAI-compatible `{"error": {"message": ...}}` envelopes, provider codes, JSON
-keys — keep their shape; only the human-readable text is localized.
-
----
-
-## Examples
-
-### Get All Available Locales
-
-```bash
-curl -X GET http://localhost:8080/api/i18n/locales
-```
-
-### Get Portuguese Translations
-
-```bash
-curl -X GET http://localhost:8080/api/i18n/pt-BR
-```
-
-### Get English Translations
-
-```bash
-curl -X GET http://localhost:8080/api/i18n/en
-```
-
-### Use in Frontend
-
-```javascript
-// Fetch translations for the user's locale
-const response = await fetch('/api/i18n/pt-BR');
-const { locale, translations } = await response.json();
-
-// Apply translations to the UI
-document.querySelectorAll('[data-i18n]').forEach(el => {
-  const key = el.getAttribute('data-i18n');
-  if (translations[key]) {
-    el.textContent = translations[key];
-  }
-});
-```
-
----
-
-## Response Codes
-
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 404 | Not Found (if i18n is not initialized) |
-
----
-
-## See Also
-
-- [Localization (i18n)](../07-user-interface/i18n/README.md) — catalogue, Fluent subset, tooling
-- [i18n Server Surface](../07-user-interface/i18n/server.md) — resolver and error contract
-- [i18n Client Runtime](../07-user-interface/i18n/client.md) — `window.i18n` and attributes
-- [Admin API](./admin-api.md) — System configuration
-- [Organizations API](./organizations-api.md) — Organization settings
+- [Generated api-misc-2 reference](./generated/api-misc-2.md) - Full verified route table.
+- [Localization (i18n)](../07-user-interface/i18n/README.md)
+- [i18n Server Surface](../07-user-interface/i18n/server.md)
+- [i18n Client Runtime](../07-user-interface/i18n/client.md)
+- [Admin API](./admin-api.md)
+- [Organizations API](./organizations-api.md)

@@ -1,289 +1,239 @@
 # Documentation 🟡 BETA
 
-Good documentation is essential for maintaining and growing botserver. This guide covers documentation standards and practices for contributors.
+Documentation is traceable to code: a claim that cannot be verified against the repository is deleted.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Overview
 
-botserver documentation includes code documentation through inline comments and doc comments, API documentation, user guides, the BASIC language reference, architecture documentation, and README files throughout the repository.
+BotBook is a MkDocs site built from `botbook/src/SUMMARY.md`; a page absent from that navigation is never rendered, so link checks must be made against the published set (botbook `AGENTS.md`).
 
 ## Documentation Structure
 
-### Repository Documentation
+| Area | Authority |
+|---|---|
+| App titles and categories | `botserver/src/apps/registry/` |
+| Dependency versions | `botserver/3rdparty.toml` |
+| Product version | root `Cargo.toml` |
+| BASIC keywords | `botserver/crates/botbasic_*/src/keywords/` |
+| Crate layout | `botserver/crates/*/` |
+| Generated reference | `gen_*.py` scripts; never edited by hand |
 
-The repository follows a structured documentation layout. The root contains `README.md` for the project overview and `CHANGELOG.md` for version history. The `docs/` directory contains mdBook documentation with source files in `docs/src/`. Each template directory also includes its own README file explaining that specific template.
+## Repository Documentation
 
-### mdBook Documentation
+Root `AGENTS.md` is the operating standard; `DESIGN-SYSTEM.md` is the mandatory UI standard. BotBook documents what the product does today.
 
-The main documentation lives in `docs/src/` and covers user guides, developer guides, API references, architecture documentation, and the BASIC language reference.
+## mdBook Documentation
+
+`mkdocs.yml` uses MkDocs Material with `use_directory_urls: false`; the theme mirrors the `--id-*` tokens and uses local fonts and SVGs only.
 
 ## Code Documentation
 
-### Rust Doc Comments
+Rust doc comments explain public APIs; inline comments explain a non-obvious mechanism. A comment that restates the code is deleted.
 
-Use triple slashes for public items to generate documentation that integrates with Rust's documentation system:
+## Rust Doc Comments
 
-```rust
-/// Creates a new user session for the specified bot.
-///
-/// # Arguments
-/// * `user_id` - The unique identifier of the user
-/// * `bot_id` - The bot instance to connect to
-///
-/// # Returns
-/// * `Result<Session>` - The created session or an error
-///
-/// # Example
-/// ```
-/// let session = create_session(user_id, bot_id)?;
-/// println!("Session created: {}", session.id);
-/// ```
-pub fn create_session(user_id: Uuid, bot_id: Uuid) -> Result<Session> {
-    // Implementation
-}
-```
+Document the contract, not the implementation detail that may drift.
 
-### Module Documentation
+## Module Documentation
 
-Document modules with `//!` at the top of the file to provide context for the entire module:
+A module README describes responsibility and boundaries; module-level docs should point to the authority for any versioned claim.
 
-```rust
-//! # Session Management Module
-//! 
-//! This module handles user sessions and bot interactions.
-//! 
-//! ## Features
-//! - Session creation and validation
-//! - Token management
-//! - Session persistence
-//! 
-//! ## Usage
-//! ```
-//! use crate::session::{Session, create_session};
-//! ```
+## Inline Comments
 
-// Module code follows
-```
-
-### Inline Comments
-
-Use inline comments for complex logic where the code's purpose isn't immediately obvious:
-
-```rust
-// Calculate the exponential backoff delay
-// Using the formula: delay = base * 2^attempt
-let delay = Duration::from_millis(100 * 2_u64.pow(attempt));
-
-// Check if we've exceeded max retries
-// This prevents infinite loops in case of permanent failures
-if attempt > MAX_RETRIES {
-    return Err("Max retries exceeded");
-}
-```
+Comments are used sparingly and must not encode a version, port or date that the code does not expose.
 
 ## API Documentation
 
-### Endpoint Documentation
+The REST and WebSocket reference is generated from route sources; write prose that points at it, not a second copy of the schema.
 
-Document REST endpoints clearly with the HTTP method, path, purpose, request format, response format, and possible error codes:
+## Endpoint Documentation
 
-```markdown
+A route is documented only if it is registered in a router in source (botbook `AGENTS.md`, Fabricated keywords and endpoints).
+
 ## Create User
 
-**POST** `/api/users`
+Example payloads belong in the generated reference. Prose must not invent a request field.
 
-Creates a new user account.
+## Request
 
-### Request
-```json
-{
-  "username": "john_doe",
-  "email": "john@example.com"
-}
-```
+Request fields come from the handler type in source.
 
-### Response
-```json
-{
-  "user_id": "user-123",
-  "created_at": "2024-01-20T10:00:00Z"
-}
-```
+## Response
 
-### Errors
-- `400` - Invalid input data
-- `409` - Username already exists
-```
+Response shapes come from the handler and its serializers.
 
-### WebSocket Documentation
+## Errors
 
-Document WebSocket protocols with connection details, message formats for both directions, and any special handling requirements:
+Error responses are sanitised; raw provider strings are not returned to clients.
 
-```markdown
+## WebSocket Documentation
+
+WebSocket behaviour is documented from the handler in `botserver/src/core/bot/ws/`; message types are defined there.
+
 ## WebSocket Protocol
 
-### Connection
-```
-ws://localhost:8080/ws
-```
+A connection creates a user session and resolves identity; type 6 is TOOL_EXEC and bypasses the LLM (root `AGENTS.md`, Chat Flow).
 
-### Message Format
-Client → Server:
-```json
-{
-  "type": "message",
-  "content": "Hello",
-  "session_id": "session-123"
-}
-```
+## Connection
 
-Server → Client:
-```json
-{
-  "type": "response",
-  "content": "Bot response",
-  "is_complete": true
-}
-```
-```
+Identity is resolved from a token, a user id or a new guest, in that order (root `AGENTS.md`, gbgov Edition).
+
+## Message Format
+
+Message types and their meanings are listed in root `AGENTS.md`; do not invent a new type.
 
 ## BASIC Script Documentation
 
-### Keyword Documentation
+The generated BASIC reference is authoritative for keyword syntax. Local keyword pages explain one registered keyword at a time.
 
-Document BASIC keywords with syntax, parameters, and working examples:
+## Keyword Documentation
 
-```markdown
+1. Confirm the keyword is registered in `botserver/crates/botbasic_*/src/keywords/` or local keywords.
+2. Write from the signature in source.
+3. State the limits explicitly.
+4. Add a Related section.
+
 ## TALK Keyword
 
-Sends a message to the user.
+`TALK` sends text to the conversation; its exact registered form belongs to the generated reference.
 
-### Syntax
-```basic
-TALK message
-```
+## Syntax
 
-### Parameters
-- `message` - The text to send to the user
+Use the syntax printed by the generator, not an inferred variant.
 
-### Examples
-```basic
-TALK "Hello, how can I help?"
+## Parameters
 
-let greeting = "Welcome!"
-TALK greeting
-```
-```
+Parameters are positional unless the registration says otherwise.
 
-### Script Examples
+## Examples
 
-Provide complete working examples that demonstrate real-world usage patterns:
+Examples use only registered keywords and real file layouts.
 
-```basic
-# greeting.bas
-# A simple greeting bot that personalizes messages
+## Script Examples
 
-# Get user's name
-TALK "What's your name?"
-let name = HEAR
-
-# Create personalized greeting
-let greeting = "Hello, " + name + "!"
-TALK greeting
-
-# Store for future use
-SET_BOT_MEMORY "user_name", name
-```
+A `.bas` example lives in the bot repository `.gbdialog/`; the work-dir copy is materialized.
 
 ## Markdown Best Practices
 
-### Structure
+| Practice | Rule |
+|---|---|
+| Lead | One sentence after the H1 |
+| Sections | Short, with a table or step list |
+| Limits | State what is not implemented |
+| Links | Relative, to a published page and real anchor |
+| Images | Local SVG, alt text on its own line |
 
-Use clear hierarchy with headings that progress logically from broad concepts to specific details. Start with a main title using a single hash, then use second-level headings for major sections, third-level for subsections, and so on.
+## Structure
 
-### Code Blocks
+Keep H1 and existing headings so published anchors keep working. Add a `## Related` section at the end of every page.
 
-Always specify the language for syntax highlighting in code blocks. Use `rust` for Rust code, `bash` for shell commands, `basic` for BASIC scripts, `json` for JSON data, and `toml` for configuration files.
+## Code Blocks
 
-### Tables
+Use a language tag; do not paste unverified commands or endpoints into a code block.
 
-Use tables for structured data where comparison or quick reference is useful, such as parameter lists, feature comparisons, or API endpoints.
+## Tables
 
-### Links
+Prefer a table over a list of claims; name the source of each version or limit.
 
-Use relative links for internal documentation to ensure links work regardless of where the documentation is hosted. For example, link to authentication documentation as `../chapter-11/README.md` rather than using absolute URLs.
+## Links
+
+Never link directly at `README.md` as the book cover; link to the chapter overview instead.
 
 ## Writing Style
 
-### Be Clear and Concise
+Formal language. Name the mechanism and the trade-off; delete what cannot be traced.
 
-Write directly and avoid unnecessary words. Instead of "The system employs a sophisticated relational database management system, specifically PostgreSQL, for the purpose of persisting structured information," simply write "botserver uses PostgreSQL for structured data storage."
+## Be Clear and Concise
 
-### Use Active Voice
+One claim per sentence, one section per topic.
 
-Prefer active voice over passive voice for clarity. Write "The function returns an error if validation fails" rather than "An error is returned by the function if validation is failed."
+## Use Active Voice
 
-### Provide Context
+Write "the crate registers" rather than "it is registered" where the actor is known.
 
-Explain not just what something does, but why it matters. Instead of only stating "Sessions expire after 24 hours," add the reasoning: "Sessions expire after 24 hours to balance security with user convenience."
+## Provide Context
+
+State which source file a fact comes from before relying on it.
 
 ## Documentation Process
 
-### When to Document
+1. Open a tracking issue with scope and measured numbers.
+2. Locate the authority and read the file.
+3. Write from the source, not from the existing page.
+4. Run `python3 scripts/botbook_guards.py --check`.
+5. Build and read the rendered page.
 
-Document before coding to clarify design and API structure. Add inline comments while coding to explain complex logic. After coding, update documentation with any learnings and add examples. During code review, ensure documentation is complete and accurate.
+## When to Document
 
-### Documentation Checklist
+When user-facing behaviour changes, or when a claim in the book no longer matches the code.
 
-Before submitting a pull request, verify that all public functions have doc comments, complex logic has inline comments explaining the reasoning, README files are updated if the PR affects them, examples are provided for new features, API documentation reflects any changes, breaking changes are noted prominently, and the CHANGELOG is updated.
+## Documentation Checklist
+
+- One-sentence lead
+- Short sections with a table or flow
+- Verified limits
+- `## Related` section
+- No inline style, CDN or ad-hoc colour
+- Guards clean for edited paths
 
 ## Tools
 
-### Documentation Generation
+`botbook_guards.py --check` validates links, anchors, versions and ports. `gen_*.py --check` validates generated pages. `build_botbook_docs.sh` regenerates, verifies and builds.
 
-Generate Rust documentation with `cargo doc --open`, which builds and opens the documentation in your browser.
+## Documentation Generation
 
-### Documentation Serving
+Generated pages are owned by scripts and must not be edited by hand.
 
-Serve the MkDocs documentation locally during development:
+## Documentation Serving
 
-```bash
-cd botbook
-mkdocs serve
-```
+The site is static, served by Caddy in the `proxy` container; a status 200 can be the fallback page.
 
-### Spell Checking
+## Spell Checking
 
-Install and use cargo-spellcheck to catch spelling errors:
-
-```bash
-cargo install cargo-spellcheck
-cargo spellcheck check
-```
+No spell-check script is documented here; review the rendered page instead.
 
 ## Common Mistakes
 
-### Missing Context
+Fabricated keywords, stale versions, dead code described as a feature and links checked against the filesystem instead of `SUMMARY.md` (botbook `AGENTS.md`, Failure modes).
 
-Avoid comments that merely restate the code. Instead of commenting "Increment counter" above `counter += 1`, explain why: "Increment retry counter to track failed attempts. This is used for exponential backoff calculation."
+## Missing Context
 
-### Outdated Documentation
+A claim without a source is removed, not softened.
 
-Always update documentation when code changes. This includes parameter changes, behavior modifications, new error conditions, and deprecated features. Outdated documentation is often worse than no documentation.
+## Outdated Documentation
 
-### Unclear Examples
+Check versioned claims against the manifest whenever a component changes.
 
-Examples should be complete and demonstrate realistic usage. Instead of terse, unclear examples with generic variable names, provide full examples with meaningful names, comments explaining each step, and realistic use cases.
+## Unclear Examples
+
+An example that uses an unregistered keyword is wrong; search for it first.
 
 ## Contributing Documentation
 
-### Where to Contribute
+Edit only the files you own in a parallel batch; leave generated pages and the navigation to their owners.
 
-Documentation contributions are welcome in many forms. Fix typos and errors anywhere you find them. Add examples to existing documentation. Clarify unclear sections. Document undocumented features. Translate documentation to other languages.
+## Where to Contribute
 
-### Documentation PRs
+User-facing behaviour goes into BotBook; developer-facing detail goes into module READMEs and inline comments.
 
-Documentation-only pull requests are welcome and valuable. They can be merged quickly, don't require extensive testing, help new users get started, and improve overall project quality.
+## Documentation PRs
+
+Commit per issue with the measured numbers in the message; the driver pushes and CI publishes.
 
 ## Summary
 
-Good documentation makes botserver accessible to users and maintainable for developers. Always consider documentation as part of the development process, not an afterthought. Clear, accurate, and up-to-date documentation is as valuable as the code itself.
+Documentation is a traceability exercise: every sentence must be reproducible from a repository file.
+
+## Limits
+
+- No guard listed as missing from #2082 may be cited as available.
+- Generated pages and `SUMMARY.md` are not hand-edited in this batch.
+- No component version, port or model name is invented for an example.
+- The book cover `README.md` is not a link target; use the chapter overview.
+
+## Related
+
+- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Pull Requests](./pull-requests.md)
+- [Testing](./testing.md)

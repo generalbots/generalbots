@@ -1,107 +1,93 @@
 # Console Mode 🟡 BETA
 
-The botserver console mode provides a text-based interface for monitoring your bot's operation directly in the terminal.
+**What it is.** An older name for a terminal UI on botserver. The current tree has no console UI module: no console crate, no `gb-console` script and no `--console` flag in the suite. botserver is started as a service and observed through logs and the monitoring app.
+
+**Open it.** Open a terminal on the host that runs botserver. There is no console-mode screen to open in the suite.
+
+**Do this.** Start botserver non-interactively, read its log for errors, then use the monitoring app for live sessions and health.
 
 ## Starting Console Mode
 
+Start the server process; there is no separate console launcher.
+
 ```bash
 # Start botserver with console UI
-./botserver --console
+# No console UI flag exists; run the server as a service and read its log.
+./target/debug/botserver --noconsole
 ```
 
 ## Console Interface
 
-The console displays real-time information about your running botserver instance:
-
-```
-╔════════════════════════════════════════════════════════════╗
-║                    botserver Console                       ║
-╠════════════════════════════════════════════════════════════╣
-║ Status: Running                                            ║
-║ Uptime: 2h 34m 12s                                         ║
-║ Port: 8080                                                 ║
-║                                                            ║
-║ Components:                                                ║
-║   PostgreSQL: ✓ Connected                                  ║
-║   Cache:      ✓ Connected                                  ║
-║   Storage:    ✓ Connected                                  ║
-║   Vectors:    ✓ Connected                                  ║
-║                                                            ║
-║ Active Sessions: 12                                        ║
-║ Messages Today: 1,234                                      ║
-║                                                            ║
-║ Press 'q' to quit, 'r' to refresh                          ║
-╚════════════════════════════════════════════════════════════╝
-```
+The interface is the terminal log, not a full-screen widget. Look for `ERROR`, `WARN` and `[drive_monitor]` lines.
 
 ## Console Features
 
 ### Status Overview
 
-The status overview displays the server's current state including whether it is running or stopped, an uptime counter showing how long the server has been active, the port the server is listening on, and health checks for all connected components.
+Health is available through the API and the monitoring app, not through a terminal panel.
 
 ### Session Information
 
-Session information provides visibility into current activity with a count of active sessions, the total number of messages processed today, and recent activity indicators that show when the last interactions occurred.
+User sessions are recorded by botserver and surfaced in the monitoring app. The terminal log shows handshake identity lines.
 
 ### Component Status
 
-Real-time status monitoring covers all infrastructure components including database connectivity to PostgreSQL, cache service status, storage availability for file operations, and vector database connection status for semantic search functionality.
+Service state comes from the process manager and the health endpoint; the log records bootstrap failures.
 
 ## Keyboard Controls
 
-| Key | Action |
-|-----|--------|
-| `q` | Quit console mode |
-| `r` | Force refresh display |
-| `c` | Clear console |
-| `h` | Show help |
+There are no console-specific key bindings. Use your terminal's own scrolling and search.
 
 ## Console Output
 
-The console provides basic logging output showing timestamped events as they occur:
-
-```
-[2024-01-15 10:23:45] Server started on port 8080
-[2024-01-15 10:23:46] Database connected
-[2024-01-15 10:23:47] Cache initialized
-[2024-01-15 10:23:48] Storage mounted
-[2024-01-15 10:24:01] New session: abc123
-[2024-01-15 10:24:15] Message processed
-```
+| Log source | What it carries |
+|---|---|
+| `botserver.log` | API requests, errors, script execution, client navigation |
+| `botui.log` | UI rendering and WebSocket connections |
+| drive monitor lines | File sync and compilation |
 
 ## Using Console Mode
 
 ### Development
 
-Console mode is particularly useful during development for monitoring component initialization, tracking connection status, observing error messages as they occur, and watching session activity in real time.
+Run the binary from the repository root and keep the log in `/tmp/`. Use the browser for any UI check.
 
 ### Production
 
-In production environments, console mode helps with quick status checks when you need immediate visibility, basic monitoring of system health, and troubleshooting connection issues without accessing the web interface.
+Run botserver under the service manager. Never replace a running binary in place; stop the service first.
 
 ## Limitations
 
-Console mode provides basic monitoring only and is not intended for detailed analytics. For comprehensive data analysis, query PostgreSQL directly for session data. System logs contain detailed error information for debugging. The cache service provides its own statistics interface. Application logs offer the most complete picture for troubleshooting complex issues.
+- No full-screen terminal UI is implemented.
+- No keyboard-driven session inspector is implemented.
+- No console-only command set exists; use the API and BASIC keywords.
 
 ## Terminal Requirements
 
-Console mode supports any terminal with basic text output capabilities. UTF-8 support is recommended to properly render box drawing characters. A minimum width of 80 columns is recommended for optimal display. The console works over SSH connections, making it suitable for remote server monitoring.
+A normal shell with access to the log files is sufficient. No special terminal capability is required.
 
 ## Tips
 
-Console mode operates in read-only fashion and does not accept bot commands. For interactive bot testing, use the web interface available at http://localhost:3000. The display refreshes automatically every few seconds to show current status. Output is buffered for performance to avoid slowing down the server during high activity periods.
+1. Keep one terminal tailed on the log while testing.
+2. Diagnose from the first error, not from a restart.
+3. Confirm health with the API before opening the suite.
 
 ## Troubleshooting
 
 ### Console Not Updating
 
-If the console stops updating, check terminal compatibility with your emulator, ensure the process has proper permissions to write to the terminal, and verify that all components are running and responsive.
+Expected: there is no live console panel. Tail the log file or open the monitoring app.
 
 ### Display Issues
 
-Display problems can often be resolved by trying a different terminal emulator. Check that your terminal encoding is set to UTF-8 for proper character rendering. If text appears cut off, resize the terminal window to provide adequate width for the display.
+The log is plain text. A terminal that cannot render it is a local terminal problem, not a product setting.
 
 ## Summary
 
-Console mode provides a simple, lightweight way to monitor botserver status without needing a web browser. It's ideal for quick checks and basic monitoring, but for full functionality including interactive bot testing and detailed analytics, use the web interface.
+Use logs for process diagnostics and the monitoring app for live state. The word "console mode" in older documentation does not name a shipped UI.
+
+## Related
+
+- [Monitoring Dashboard](./monitoring.md)
+- [Suite User Manual](./suite-manual.md)
+- [Chapter overview](./README.md)

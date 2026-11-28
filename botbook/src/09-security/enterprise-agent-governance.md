@@ -1,99 +1,61 @@
 # Enterprise Agent Governance 🟡 BETA
 
-> **Centralized monitoring, token auditing, and safety guards for AI agents**
+Verify the gates that decide when an agent may act in its VM, and that a refusal is recorded rather than silently bypassed.
 
-## Overview
+*Admin guide · agent governance runbook*
 
-Enterprise Agent Governance provides administrators with a centralized control room to observe, audit, and secure all AI agents operating across the workspace. It combines real-time telemetry, dynamic security guards, script execution isolation, and a live dashboard with kill-switch capabilities.
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Enabling subscription agents, reviewing consent | Agent container ready, account linked | Inspect the consent gate and VM ticket, run one action | Only ticketed exec succeeds | Revoke the grant and disable the agent |
 
-## Architecture
+## When to use
 
-```
-┌─────────────────────────────────────────────────┐
-│              Governance Dashboard (HTMX)         │
-│  ┌──────────┐ ┌──────────┐ ┌──────────────────┐ │
-│  │ Live     │ │ Token    │ │ Kill Switches    │ │
-│  │ Metrics  │ │ Auditing │ │ (bot-level)      │ │
-│  └──────────┘ └──────────┘ └──────────────────┘ │
-└──────────────────────┬──────────────────────────┘
-                       │ SSE / WebSocket
-┌──────────────────────▼──────────────────────────┐
-│              Metrics Ingestion Pipeline          │
-│  ┌──────────┐ ┌──────────┐ ┌──────────────────┐ │
-│  │ LLM Call │ │ Tool     │ │ Script           │ │
-│  │ Intercept│ │ Execution│ │ Guard            │ │
-│  └──────────┘ └──────────┘ └──────────────────┘ │
-└──────────────────────────────────────────────────┘
-```
+Use this runbook before allowing an agent to run commands on a user's behalf, and whenever an action appears to have run without an explicit decision.
 
-## Telemetry Ingestion
+## Before you start
 
-A middleware intercepts all LLM calls and tool executions across the system, ingesting:
+- One gate owns VM decisions: `pipeline/vm_consent` exposes `ask(identity, VmAction) -> VmDecision`. VM exec functions require the ticket that gate issues (`agent_vm_hook/ticketed.rs`).
+- Grants are stored as `app_permissions` entries of the form `vm:<agent>:<thread>` with a conversation scope. A blanket allowance is VM-only and never covers protected paths such as agent credentials.
+- Accounts live in `user_llm_accounts`; a subscription turn rechecks the linked VM before refusing (`relink_from_vm`). Incus calls have deadlines and a stuck call is killed with its process tree (`botagent/src/vm/incus_run.rs`).
+- Agent credentials live inside the user's container. Other containers belong to other people: never exec into them.
 
-| Metric | Description |
-|--------|-------------|
-| Timestamp | Event time |
-| Bot ID | Which bot triggered the event |
-| Session ID | User session context |
-| Model | LLM model used |
-| Prompt tokens | Input token count |
-| Completion tokens | Output token count |
-| Tool name | Executed tool/script |
-| Latency | Execution duration |
+## Steps
 
-Metrics are persisted to the database and pushed to Valkey for live dashboard rendering via SSE.
+```bash
+# 1. Confirm the gate and the ticket checker exist and are consumed.
+grep -RIn "pipeline/vm_consent\|ticketed" botserver/src botserver/crates --include='*.rs' | head -20
 
-## Dynamic Security Guards
+# 2. Confirm the linked account belongs to the acting user.
+psql -h localhost -U postgres -d botserver -c \
+  "SELECT user_id, provider, status FROM user_llm_accounts WHERE status = 'linked';"
 
-The script guard (`script_guard.rs`) inspects Rhai BASIC scripts before execution, detecting 17+ dangerous patterns:
+# 3. Inspect the Incus container used by this agent only.
+sudo incus list --format csv | grep -i agent
+sudo incus exec <agent-container> -- pgrep -a <agent-cli>
 
-| Pattern | Detection |
-|---------|-----------|
-| Secret key leakage | Reads from `/tmp/vault-token-gb`, env vars |
-| Shell injection | `Command::new()`, shell execution |
-| File system escape | Writes outside `.gbdrive/` |
-| Network probing | Internal IP/port scanning |
-| Resource exhaustion | Infinite loops, excessive allocations |
-
-Blocked events are logged to an immutable `security_audit_logs` table.
-
-## Administrator Console
-
-### Dashboard
-
-The governance dashboard at `/suite/governance` provides:
-
-- **Live Metrics**: Real-time WebSocket throughput and token consumption costs grouped by bot and department
-- **Kill Switches**: Immediately disable specific bots or revoke external tool access
-- **Security Incidents**: Real-time alarms via Server-Sent Events (SSE)
-- **Audit Log**: Searchable history of all security events
-
-### Kill Switch
-
-When a bot is disabled via the kill switch:
-
-1. WebSocket connections for that bot are rejected
-2. Pending tool executions are cancelled
-3. An incident is logged to the audit table
-4. Administrators are notified via the dashboard
-
-## Configuration
-
-| config.csv key | Description | Default |
-|----------------|-------------|---------|
-| `governance-enabled` | Enable governance features | `true` |
-| `governance-audit-log` | Enable immutable audit log | `true` |
-| `governance-alert-email` | Email for critical alerts | (none) |
-
-## Feature Flag
-
-Enable with `monitoring` feature flag:
-```toml
-botserver = { features = ["monitoring"] }
+# 4. Trigger one action in the assistant and read the consent card before
+#    anything executes. Refuse a card you did not expect.
 ```
 
-## Security
+## Verify
 
-- Metric ingestion failures never block bot conversation paths — background threads with bounded channels
-- User message content is redacted from monitoring console logs unless detailed auditing is explicitly enabled
-- Kill switch fail-safe: DB pool overflow falls back to local file logging
+| Check | Surface | Pass condition |
+|---|---|---|
+| Gate | `pipeline/vm_consent` source | every VM action asks for a decision |
+| Ticket | `agent_vm_hook/ticketed.rs` | unticketed exec is impossible |
+| Scope | `app_permissions` row | grant names one agent and one thread |
+| Protected paths | refusal test | credential path is never granted |
+| Identity | `user_llm_accounts` | linked account matches the acting user |
+| Deadline | `incus_run.rs` | a stuck call is terminated |
+
+## Roll back
+
+🔴 Revoke the `vm:<agent>:<thread>` grant and disable the agent switch, then re-run the table. A turn that ran without consent is an incident: follow [incident response](./incident-response.md) with the handshake evidence from the server log.
+
+## Related
+
+- [User authentication](./user-auth.md)
+- [Role-based tool access](./role-based-tools.md)
+- [Multi-tenant isolation](./multi-tenant-isolation.md)
+- [Input guardrails](./input-guardrails.md)
+- [Security policy](./security-policy.md)

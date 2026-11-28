@@ -1,89 +1,83 @@
 # Creating office files from chat
 
-The assistant in Chat (and on the other chat channels) can create office files by calling verbs from the command catalog. A verb is a named action with named parameters; the server maps it to a registered API route, performs the action and returns a result that includes a deep link to the relevant app. You do not need to know the verb names to use them — describe what you want in ordinary language. The names below are useful when reading the assistant's reply or when troubleshooting why a file did not open.
+This page shows how to ask the assistant for a spreadsheet, document or presentation and how to open or export the result.
+
+![Desktop categories: Chat sits beside Files and Office.](../assets/guides/desktop-map.svg)
 
 ## A spreadsheet from a request
 
-A request such as "create a spreadsheet with monthly revenue and a total row" is served by the sheet verbs. The most common ones are:
+1. Open **Chat** in the desktop shell.
+2. Ask for the file, for example *create a spreadsheet with monthly revenue and a total row*.
+3. Read the call in the reply to see which command was used.
+4. Click **Open Sheet** to load the new workbook.
 
-| Verb | What it does | Parameters you will see in the call |
+| Command | What it does | Parameters you will see |
 |---|---|---|
-| `sheet.create` | Creates a new spreadsheet from rows and opens it in Sheet | `title`, `rows` (a JSON array of rows; values or `=formulas`), optional `styles`, `formats`, `conditional`, `chart` |
-| `sheet.cells.set` | Writes values or formulas into a range of an existing spreadsheet | `file_id`, `range`, `values`, plus the same optional styling parameters |
-| `sheet.cell.set` / `sheet.range.set` / `sheet.formula.set` | Write one value, a block of values or a formula into a cell | `file_id`, `cell` or `range`, `value` / `values` / `formula` |
-| `sheet.chart.create` | Adds a bar, line or pie chart from a range | `file_id`, `range`, `type` |
-| `sheet.import` | Turns a CSV/XLSX/ODS file from Drive (for example an attached `inbox/data.csv`) into an openable spreadsheet | `path` |
+| `sheet.create` | Creates a workbook from rows and opens it in Sheet | `title`, `rows` (values or `=formulas`), optional `styles`, `formats`, `conditional`, `chart` |
+| `sheet.cells.set` | Writes values or formulas to a range in an existing workbook | `file_id`, `range`, `values`, plus the same styling parameters |
+| `sheet.cell.set` / `sheet.range.set` / `sheet.formula.set` | Write one value, a block or a formula | `file_id`, `cell` or `range`, `value` / `values` / `formula` |
+| `sheet.chart.create` | Adds a bar, line or pie chart | `file_id`, `range`, `type` |
+| `sheet.import` | Turns a CSV/XLSX/ODS file from Drive into a workbook | `path` |
 
-Formatting is applied in the **same call** as the values: `styles` maps an A1 reference to attributes such as font weight, colour and alignment; `formats` maps a reference to a number-format code; `conditional` carries rules such as "negative values in red". A balance row should be written as a formula so later edits recalculate. When a chart is requested, the chart description is passed with the values rather than inserted separately.
-
-For an existing workbook, the assistant can also sort a range (`sheet.sort`), apply a filter (`sheet.filter.apply`), set data-validation rules (`sheet.data_validation.set`), apply conditional formatting (`sheet.conditional_format.apply`) and build a pivot table from a source range that includes the header row (`sheet.pivot.create`).
+Formats and styles are sent in the same call as the values. Write a total row as a formula so later edits recalculate. For an existing workbook the assistant can also use `sheet.sort`, `sheet.filter.apply`, `sheet.data_validation.set`, `sheet.conditional_format.apply` and `sheet.pivot.create`.
 
 ## A letter or other document
 
-Two verbs cover documents:
+1. Ask for a document with the content in the request; `docs.create` uses a title and a markdown body.
+2. For a starter, ask for `docs.new`. The template names are `blank`, `letter`, `meeting` and `report`.
+3. Open the document in Docs and fill the placeholders.
 
-- `docs.create` creates a document from a title and a markdown body — useful when the content of the letter or report is already known.
-- `docs.new` starts from a template. The template names are `blank`, `letter`, `meeting` and `report`. The **letter** starter contains the usual placeholders — your name and address, date, recipient name and address, salutation, opening/body/closing paragraphs and signature — ready to fill in the editor.
-
-The document verbs also include `docs.get` / `docs.save` / `docs.update` to read and write content, `docs.toc.generate` and `docs.outline` for structure, `docs.comment.add` for anchored comments, `docs.ai` for an AI edit, and `docs.export` for a downloadable file.
-
-`docs.open_from_drive` takes a Drive object key **and** its `bucket`; the Docs loader needs both. A path on its own is not enough.
+Other document commands are `docs.get` / `docs.save` / `docs.update`, `docs.toc.generate`, `docs.outline`, `docs.comment.add`, `docs.ai` and `docs.export`. `docs.open_from_drive` needs a Drive object key **and** its `bucket`.
 
 ## A presentation
 
-`slides.create` takes a deck title and an optional JSON array of slides with `title` and `body`. `slides.slide.add` inserts a slide at a position with a `title`, `content` or `blank` layout. Media and theme changes have their own verbs, and the Present action starts the deck full screen in the Slides editor.
+`slides.create` takes a deck title and an optional array of slides with `title` and `body`. `slides.slide.add` inserts a slide at a position with a `title`, `content` or `blank` layout. Media and theme changes have their own commands; **Present** starts the deck full screen in Slides.
 
 ## The "open" buttons in the reply
 
-Every office verb declares a deep link:
+1. Check that the command returned a real record id.
+2. Look for the button under the reply. The renderer converts only links to apps in the published catalog and only when a declared record key is present.
+3. Click it. An id is needed only for a specific file; a bare `app://docs` or `app://sheet` opens the app.
+4. If the app is already open, the shell sends the request to that window.
 
-- `docs.create` → `app://docs`
-- `docs.new` → `app://docs`
-- `sheet.create` → `app://sheet`
-- `sheet.cells.set` → `app://sheet?file_id=…`
-- `slides.create` → `app://slides`
-- `slides.slide.add` → `app://slides?file=…`
+| Command | Deep link |
+|---|---|
+| `docs.create` / `docs.new` | `app://docs` |
+| `sheet.create` | `app://sheet` |
+| `sheet.cells.set` | `app://sheet?file_id=…` |
+| `slides.create` | `app://slides` |
+| `slides.slide.add` | `app://slides?file=…` |
 
-When a command runs, the server fills in the placeholders from the real result (for example, the new spreadsheet id) and attaches the link to the response. The chat renderer turns that link into a button that opens the app window in the desktop shell with that record loaded. A few safeguards apply:
-
-- Only apps present in the published app catalog, with at least one of their declared record keys, become buttons. An invented link in a reply stays plain text.
-- Links inside code blocks are not converted, so examples in a code block remain readable.
-- A bare `app://docs` or `app://sheet` is enough to open the app; an id is only required to open a specific file.
-- Deep links also work when the target app is already open: the shell dispatches the request to the existing window and the app loads the new file there.
-
-If a button is missing, the most likely cause is that the command did not return a real id, or that the link used a key the app does not declare.
+Links inside code blocks stay text. If a button is missing, the likely cause is a missing id or a key the app does not declare.
 
 ## Exporting from the conversation
 
-Export verbs return a file rather than opening an editor:
-
-| Verb | Formats | Notes |
+| Command | Formats | Notes |
 |---|---|---|
-| `docs.export` | PDF, DOCX, ODT, Markdown (md), HTML, text (txt) | Docs has a separate route per format; an unsupported format is rejected with the list of valid ones |
-| `sheet.export` | XLSX, CSV, PDF | The chat verb uses the spreadsheet's id and the requested format |
-| `slides.export` | Presentation export through the Slides API | Available as a catalog verb on the Slides app |
+| `docs.export` | PDF, DOCX, ODT, Markdown (md), HTML, text (txt) | One route per format; an unsupported format is rejected with the valid list |
+| `sheet.export` | XLSX, CSV, PDF | Uses the workbook id and the requested format |
+| `slides.export` | Presentation export through the Slides API | Published as a catalog command |
 
-The export menus in Docs and Sheet do the same job for a file you already have open; see [Working in the editors](./editors.md). Exported XLSX and DOCX files are subject to the fidelity limits described in [Office Fidelity Contract](./../07-user-interface/apps/office-fidelity.md).
+The toolbar export menus do the same job for a file already open; see [Working in the editors](./editors.md). Exported files are subject to the [Office Fidelity Contract](../07-user-interface/apps/office-fidelity.md).
 
 ## A typical exchange
 
-> **You:** Create a cash-flow spreadsheet with January, February and March, a total row and a bar chart.
->
-> **Assistant:** creates the workbook with the three months as columns, a total row written as `=SUM(...)`, a bold header, a number format on the value cells, a red fill on negative values and a chart from the data range. The reply includes an **Open Sheet** button.
->
-> **You:** Add April and update the chart.
->
-> **Assistant:** calls `sheet.cells.set` on the existing file id (or a range write), then regenerates the chart, and the reply points back to the same workbook.
->
-> **You:** Export it as PDF.
->
-> **Assistant:** calls `sheet.export` with the file id and `pdf`.
+1. **You:** *Create a cash-flow spreadsheet with January, February and March, a total row and a bar chart.*
+2. **Assistant:** creates the workbook with the months as columns, a `=SUM(...)` total row, a bold header, number formats, a red fill on negative values and a chart. The reply carries an **Open Sheet** button.
+3. **You:** *Add April and update the chart.*
+4. **Assistant:** writes to the existing file id, regenerates the chart and points back to the same workbook.
+5. **You:** *Export it as PDF.*
+6. **Assistant:** calls `sheet.export` with the file id and `pdf`.
 
-The assistant may ask for clarification before creating the file if the data or the title is ambiguous. Chat-created files are not magic documents: they are ordinary Docs, Sheet and Slides records and can be edited in the app afterwards.
+The assistant may ask for clarification when the data or title is ambiguous. A chat-created file is an ordinary Docs, Sheet or Slides record and can be edited later; the `BOT_AI_PROMPT` cell function is described in [AI Sheet Cache](../03-knowledge-ai/ai-sheet-cache.md).
 
 ## See Also
 
 - [Working in the editors](./editors.md)
 - [Current limitations](./current-limitations.md)
-- [AI Sheet Cache](./../03-knowledge-ai/ai-sheet-cache.md) — the `BOT_AI_PROMPT` cell function
-- [Sheet - Spreadsheets](./../07-user-interface/apps/sheet.md)
+- [Sheet](../07-user-interface/apps/sheet.md)
+
+## Related
+
+- [Office in the Suite](./README.md)
+- [Files and office — Desktop guide](../desktop/03-files-and-office.md)

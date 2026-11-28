@@ -1,92 +1,57 @@
 # Sources Sync Strategy 🟡 BETA
 
-Connect external data sources (Gmail, Outlook, Google Drive, OneDrive) to General Bots for LLM search and file operations.
+Connect an account as a source, use `account://` paths for its files, and verify the account is scoped to the right user.
 
-## Overview
+*Admin guide · sources runbook*
 
-Configure accounts in **Suite → Sources → Accounts**. Once connected:
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Adding an email or file source, after an account error | Account credentials in Vault | Register account, test path, run one operation | Path resolves, no credential in logs | Remove the account source |
 
-1. **LLM Search** - Emails, calendar, files indexed and searchable via RAG
-2. **File Operations** - Access files using `account://` path notation
-3. **Email Sending** - Send through connected accounts with `SEND MAIL ... USING`
+## When to use
 
-## Supported Sources
+Use this runbook when a bot must read a user's mail or files through a connected account rather than through bot-owned storage.
 
-| Source | LLM Search | File Operations | Email Send |
-|--------|------------|-----------------|------------|
-| Gmail | Emails, Calendar | Google Drive | Yes |
-| Outlook | Emails, Calendar | OneDrive | Yes |
-| Google Workspace | Full | Google Drive | Yes |
-| Microsoft 365 | Full | OneDrive, SharePoint | Yes |
-| Custom IMAP | Emails | No | Yes |
+## Before you start
 
-## Configuration
+- `USE ACCOUNT` is registered in `botbasic_data/src/keywords/use_account.rs`; `account://<email>/<path>` is parsed there and in the file-operations code.
+- An account source is tied to a user identity. A session must not be able to address another user's account by changing the email in a path.
+- Account credentials belong in Vault-backed configuration; the [system limits](./system-limits.md) page points to the enforced resource limits.
+- Mail sending uses the documented [SEND MAIL](../04-basic-scripting/keyword-send-mail.md) keyword; the account path is a file-addressing mechanism, not a credential store.
 
-All account setup is done through Suite → Sources → Accounts tab:
+## Steps
 
-1. Click **Add Account**
-2. Select provider (Google, Microsoft, IMAP)
-3. Complete OAuth authentication
-4. Configure sync settings
+```bash
+# 1. Confirm the path parser and its consumers in source.
+grep -RIn 'account://\|USE ACCOUNT' botserver/src botserver/crates \
+  --include='*.rs' | head -30
 
-## USE ACCOUNT Keyword
+# 2. Register or update the account source through the documented surface,
+#    keeping its credential in Vault.
 
-Enables an account for LLM search and file operations:
+# 3. Run one read through an account path in a test session.
+#    Example path shape: account://<email>/Documents/file.pdf
 
-```basic
-USE ACCOUNT "support@company.com"
+# 4. Attempt to read another user's account path; it must be refused.
 ```
 
-| Capability | Description |
-|------------|-------------|
-| LLM Search | Account content included in RAG queries |
-| File Access | `account://` paths work for COPY, MOVE, etc. |
+## Verify
 
-## File Operations with account:// Paths
+| Check | Surface | Pass condition |
+|---|---|---|
+| Keyword | generated BASIC reference | `USE ACCOUNT` registered |
+| Path | parser source | `account://` shape accepted |
+| Scope | cross-user path attempt | refused |
+| Mail | `SEND MAIL` test | sent from the intended account |
+| Secrets | logs and repository | no credential printed or committed |
 
-```basic
-USE ACCOUNT "user@gmail.com"
+## Roll back
 
-COPY "account://user@gmail.com/Documents/report.pdf" TO "local/report.pdf"
-COPY "data.xlsx" TO "account://user@gmail.com/Shared/data.xlsx"
-```
-
-| Keyword | Works with account:// |
-|---------|----------------------|
-| COPY | Yes |
-| MOVE | Yes |
-| DELETE | Yes |
-| DIR | Yes |
-| EXISTS | Yes |
-| LOAD | Yes |
-| SAVE | Yes |
-
-## Sending Email Through Accounts
-
-```basic
-SEND MAIL "customer@example.com", "Subject", body USING "support@company.com"
-```
-
-## Default Accounts
-
-In `config.csv`:
-
-```csv
-name,value
-default-accounts,support@company.com;sales@company.com
-```
-
-Bot starts with these accounts enabled.
-
-## Security
-
-- OAuth tokens stored in Vault
-- File permissions respected
-- All access logged for audit
-- Tokens auto-refresh
+🔴 Remove the account source through the documented surface and revoke its credential at the provider, then re-run the table. An unexpected cross-user read is an incident under [incident response](../09-security/incident-response.md).
 
 ## Related
 
-- [USE ACCOUNT Keyword](../04-basic-scripting/keyword-use-account.md)
-- [SEND MAIL Keyword](../04-basic-scripting/keyword-send-mail.md)
-- [System Limits](system-limits.md)
+- [USE ACCOUNT keyword](../04-basic-scripting/keyword-use-account.md)
+- [SEND MAIL keyword](../04-basic-scripting/keyword-send-mail.md)
+- [System limits](./system-limits.md)
+- [Secrets management](./secrets-management.md)

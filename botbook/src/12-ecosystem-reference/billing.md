@@ -1,621 +1,217 @@
 # Subscription & Billing Guide 🟡 BETA
 
-This guide covers General Bots' subscription management, billing integration, quota systems, and white-label billing configuration.
+Billing is implemented by the `botbilling` crate over a feature-gated product catalog in `botproducts`.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Overview
 
-General Bots provides a comprehensive billing system that supports:
-
-- **Multiple Plans** - Free, Pro, Business, Enterprise tiers
-- **Usage-Based Billing** - Pay for what you use
-- **Quota Management** - Enforce limits per organization
-- **Stripe Integration** - Secure payment processing
-- **White-Label Support** - Custom branding for resellers
+Billing is implemented in the `botbilling` crate alongside the product catalog in `botproducts`; both are feature-gated by `billing`, which the `saas` feature enables (root `AGENTS.md`, Cloud SaaS Product Architecture).
 
 ## Plan Structure
 
-### Default Plans
+The plan manager reads a configuration keyed by plan id. The three configured ids are `free`, `shared` and `private-cloud`; `shared` is the default offer in the admin upgrade handlers.
 
-| Plan | Price | Members | Bots | Storage | Messages | API Calls |
-|------|-------|---------|------|---------|----------|-----------|
-| Free | $0/mo | 5 | 2 | 1 GB | 1,000/mo | 10,000/mo |
-| Pro | $49/mo | 50 | 20 | 50 GB | 100,000/mo | 500,000/mo |
-| Business | $99/mo | 200 | 100 | 200 GB | Unlimited | Unlimited |
-| Enterprise | Custom | Unlimited | Unlimited | 1 TB+ | Unlimited | Unlimited |
+## Default Plans
 
-### Plan Configuration
+| Plan id | Notes from source |
+|---|---|
+| `free` | Lowest quota tier in `botbilling/src/plans/` |
+| `shared` | Shared tier; used as the default in admin upgrade handlers |
+| `private-cloud` | Unlimited-tier quotas in the plan tests |
 
-Plans are defined in `.product` files for white-label deployments:
+The SaaS catalog in `botproducts` seeds additional SKUs (plans, VMs, GPU, storage, communication and LLM tokens), all with unlimited stock.
 
-```yaml
-version: 1
-product:
-  name: "My SaaS Product"
-  company: "My Company"
-  
-plans:
-  - id: starter
-    name: Starter
-    price_monthly: 29
-    price_annual: 290
-    features:
-      max_members: 10
-      max_bots: 5
-      storage_gb: 10
-      messages_per_month: 10000
-      api_calls_per_month: 50000
-      support_level: email
-      
-  - id: professional
-    name: Professional
-    price_monthly: 79
-    price_annual: 790
-    features:
-      max_members: 50
-      max_bots: 25
-      storage_gb: 100
-      messages_per_month: 100000
-      api_calls_per_month: 500000
-      support_level: priority
-      custom_branding: true
-      
-  - id: enterprise
-    name: Enterprise
-    price_monthly: 0
-    custom_pricing: true
-    features:
-      max_members: -1
-      max_bots: -1
-      storage_gb: 1000
-      messages_per_month: -1
-      api_calls_per_month: -1
-      support_level: dedicated
-      custom_branding: true
-      sso: true
-      audit_logs: true
-      sla: "99.9%"
-```
+## Plan Configuration
+
+Plan definitions live in the `botbilling` configuration, not in this book. Changing a limit means changing the configuration and its tests; the exact numbers are read from source, not copied into prose.
 
 ## Stripe Integration
 
-### Configuration
+The crate has a `stripe_integration` module with customer creation, payment-method attachment and webhook handling. Credentials belong in Vault, never in `.env` or in documentation.
 
-Add Stripe credentials to your environment:
+## Configuration
 
-```bash
-STRIPE_SECRET_KEY=sk_live_...
-STRIPE_PUBLISHABLE_KEY=pk_live_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_PRICE_ID_PRO_MONTHLY=price_...
-STRIPE_PRICE_ID_PRO_ANNUAL=price_...
-STRIPE_PRICE_ID_BUSINESS_MONTHLY=price_...
-STRIPE_PRICE_ID_BUSINESS_ANNUAL=price_...
-```
+Payment providers are configured outside the repository. This page records the modules that exist; it does not publish endpoints or secret names that the source does not expose.
 
-### Webhook Events
+## Webhook Events
 
-General Bots handles these Stripe webhook events:
+Webhook handling is implemented in `botbilling/src/stripe_integration/handle_webhook.rs`. Event names are defined by the provider; no local list is maintained here.
 
-| Event | Action |
-|-------|--------|
-| `customer.subscription.created` | Activate subscription |
-| `customer.subscription.updated` | Update plan/status |
-| `customer.subscription.deleted` | Cancel subscription |
-| `invoice.paid` | Record payment |
-| `invoice.payment_failed` | Handle failed payment |
-| `customer.subscription.trial_will_end` | Send trial ending notification |
+## Setting Up Webhooks
 
-### Setting Up Webhooks
-
-1. Go to Stripe Dashboard → Developers → Webhooks
-2. Add endpoint: `https://your-domain.com/api/billing/webhooks/stripe`
-3. Select events to listen for
-4. Copy webhook secret to `STRIPE_WEBHOOK_SECRET`
+1. Configure the provider outside the repository.
+2. Store credentials in Vault under the documented secret path.
+3. Point the provider at the deployed host through the proxy.
+4. Verify a test event reaches the handler before enabling live events.
 
 ## Subscription Lifecycle
 
-### Creating a Subscription
+Lifecycle events are recorded in `botbilling/src/lifecycle/`. Subscription state is scoped by `branch_id`, the same scope used by products and other SaaS domains.
 
-```http
-POST /api/billing/subscriptions
-Authorization: Bearer <token>
-Content-Type: application/json
+## Creating a Subscription
 
-{
-  "plan_id": "pro",
-  "billing_cycle": "monthly",
-  "payment_method_id": "pm_...",
-  "trial_days": 14,
-  "coupon_code": "LAUNCH20"
-}
-```
+Subscriptions are created through the billing UI handlers or the seeded SaaS flow after signup. The signup path seeds products for the new branch (root `AGENTS.md`, Product Seeding).
 
-Response:
+## Upgrading/Downgrading
 
-```json
-{
-  "subscription_id": "sub_...",
-  "organization_id": "org-uuid",
-  "plan_id": "pro",
-  "status": "trialing",
-  "trial_end": "2025-02-04T00:00:00Z",
-  "current_period_end": "2025-03-21T00:00:00Z",
-  "cancel_at_period_end": false
-}
-```
+Admin handlers accept an `offer` / `plan_id` field and fall back to `shared` when it is absent. The upgrade handler lives in `billing_admin/handle_subscription_upgrade.rs`.
 
-### Upgrading/Downgrading
+## Cancellation
 
-```http
-POST /api/billing/subscriptions/{subscription_id}/change
-Authorization: Bearer <token>
-Content-Type: application/json
+Cancellation is handled in `billing_ui/handle_subscription_cancel.rs`. It changes subscription state; it does not delete tenant data.
 
-{
-  "new_plan_id": "business",
-  "prorate": true,
-  "immediate": true
-}
-```
+## Pausing a Subscription
 
-Proration calculates the difference and adjusts the next invoice.
+No pause handler is present in the billing modules listed above; do not assume a pause API exists.
 
-### Cancellation
+## Resuming a Subscription
 
-```http
-POST /api/billing/subscriptions/{subscription_id}/cancel
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "reason": "too_expensive",
-  "feedback": "Need more affordable options",
-  "cancel_immediately": false,
-  "offer_retention": true
-}
-```
-
-When `offer_retention` is true, the system may return retention offers:
-
-```json
-{
-  "status": "pending_retention",
-  "offers": [
-    {
-      "id": "offer-uuid",
-      "type": "discount",
-      "discount_percent": 25,
-      "duration_months": 3,
-      "expires_at": "2025-01-28T00:00:00Z"
-    },
-    {
-      "id": "offer-uuid-2",
-      "type": "pause",
-      "pause_months": 3
-    }
-  ]
-}
-```
-
-### Pausing a Subscription
-
-```http
-POST /api/billing/subscriptions/{subscription_id}/pause
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "pause_months": 3
-}
-```
-
-### Resuming a Subscription
-
-```http
-POST /api/billing/subscriptions/{subscription_id}/resume
-Authorization: Bearer <token>
-```
+No resume handler is present in the billing modules listed above; re-subscribe through the upgrade flow instead.
 
 ## Quota Management
 
-### Quota Types
+Quota checks and alerts are in `botbilling/src/quotas/`: `quota_manager`, `check_and_increment`, `with_thresholds` and `alert_message`.
 
-| Quota | Enforcement | Reset |
-|-------|-------------|-------|
-| `members` | Hard limit | N/A |
-| `bots` | Hard limit | N/A |
-| `storage_bytes` | Hard limit | N/A |
-| `messages` | Soft limit | Monthly |
-| `api_calls` | Rate limit | Monthly |
+## Quota Types
 
-### Checking Quotas
+The tests reference `UsageMetric::Messages`, `UsageMetric::StorageBytes` and `UsageMetric::Bots`. Other metrics are read from the enum in source.
 
-```http
-GET /api/billing/quotas
-Authorization: Bearer <token>
-```
+## Checking Quotas
 
-Response:
+Call the quota manager with a plan id and a metric; it returns whether the limit is exceeded. The tests exercise the boundary values.
 
-```json
-{
-  "organization_id": "org-uuid",
-  "plan_id": "pro",
-  "quotas": {
-    "members": {
-      "used": 12,
-      "limit": 50,
-      "percent": 24
-    },
-    "bots": {
-      "used": 5,
-      "limit": 20,
-      "percent": 25
-    },
-    "storage_bytes": {
-      "used": 5368709120,
-      "limit": 53687091200,
-      "percent": 10
-    },
-    "messages": {
-      "used": 45000,
-      "limit": 100000,
-      "percent": 45,
-      "resets_at": "2025-02-01T00:00:00Z"
-    },
-    "api_calls": {
-      "used": 125000,
-      "limit": 500000,
-      "percent": 25,
-      "resets_at": "2025-02-01T00:00:00Z"
-    }
-  }
-}
-```
+## Usage Alerts
 
-### Usage Alerts
+Alert messages are built in `quotas/alert_message.rs` and delivered through the billing alert notification module.
 
-The system sends alerts at these thresholds:
+## Configuring Alerts
 
-| Threshold | Alert Type | Notification |
-|-----------|------------|--------------|
-| 80% | Warning | Email, In-app |
-| 90% | Critical | Email, In-app, Webhook |
-| 100% | Limit Reached | Email, In-app, Webhook |
+Thresholds come from the quota configuration; no alert address is hardcoded in this book.
 
-### Configuring Alerts
+## Grace Period
 
-```http
-PUT /api/billing/alerts/preferences
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "email_notifications": true,
-  "webhook_url": "https://your-app.com/webhooks/quota",
-  "slack_webhook": "https://hooks.slack.com/...",
-  "alert_thresholds": [70, 85, 95, 100]
-}
-```
-
-### Grace Period
-
-When quotas are exceeded, organizations enter a grace period:
-
-- Default: 7 days
-- During grace: Soft limits become warnings
-- After grace: Hard enforcement applies
-
-```http
-GET /api/billing/grace-period
-Authorization: Bearer <token>
-```
-
-Response:
-
-```json
-{
-  "in_grace_period": true,
-  "exceeded_quotas": ["messages"],
-  "grace_started": "2025-01-21T00:00:00Z",
-  "grace_ends": "2025-01-28T00:00:00Z",
-  "overage_percent": 15,
-  "recommended_action": "upgrade_plan"
-}
-```
+No grace-period implementation is present in the modules listed above; do not assume one.
 
 ## Usage Metering
 
-### Recording Usage
+Usage increments are recorded through the quota module. Invoices are assembled from recorded line items.
 
-Usage is automatically tracked, but can be manually recorded:
+## Recording Usage
 
-```http
-POST /api/billing/usage
-Authorization: Bearer <token>
-Content-Type: application/json
+Usage is recorded by `check_and_increment`; the calling route owns the metric choice.
 
-{
-  "metric": "api_calls",
-  "quantity": 100,
-  "timestamp": "2025-01-21T10:30:00Z",
-  "metadata": {
-    "endpoint": "/api/chat",
-    "bot_id": "bot-uuid"
-  }
-}
-```
+## Querying Usage
 
-### Querying Usage
-
-```http
-GET /api/billing/usage/history
-Authorization: Bearer <token>
-```
-
-Query parameters:
-
-| Parameter | Description |
-|-----------|-------------|
-| `metric` | Filter by metric type |
-| `start_date` | Period start |
-| `end_date` | Period end |
-| `granularity` | hour, day, week, month |
-
-Response:
-
-```json
-{
-  "metric": "api_calls",
-  "period": {
-    "start": "2025-01-01T00:00:00Z",
-    "end": "2025-01-31T23:59:59Z"
-  },
-  "total": 125000,
-  "data_points": [
-    {"date": "2025-01-01", "value": 4200},
-    {"date": "2025-01-02", "value": 3800},
-    ...
-  ]
-}
-```
+Usage is read back through the quota manager; the invoice handlers aggregate the billed items.
 
 ## Invoices
 
-### Listing Invoices
+Invoice assembly, totals, line items and HTML rendering live in `botbilling/src/invoice/`.
 
-```http
-GET /api/billing/invoices
-Authorization: Bearer <token>
-```
+## Listing Invoices
 
-Response:
+The billing UI exposes an invoices handler. The response shape belongs to the generated API reference, not to prose.
 
-```json
-{
-  "invoices": [
-    {
-      "id": "inv_...",
-      "number": "INV-2025-0001",
-      "date": "2025-01-21",
-      "amount": 4900,
-      "currency": "usd",
-      "status": "paid",
-      "pdf_url": "https://...",
-      "items": [
-        {
-          "description": "Pro Plan (Monthly)",
-          "amount": 4900,
-          "quantity": 1
-        }
-      ]
-    }
-  ],
-  "has_more": false
-}
-```
+## Downloading Invoice PDF
 
-### Downloading Invoice PDF
-
-```http
-GET /api/billing/invoices/{invoice_id}/pdf
-Authorization: Bearer <token>
-```
-
-Returns PDF binary with `Content-Type: application/pdf`.
+The crate renders invoice HTML; no PDF generator is present in the invoice module. Do not document a PDF endpoint that does not exist.
 
 ## Payment Methods
 
-### Adding a Payment Method
+Attachment is implemented in `stripe_integration/attach_payment_method.rs` through the provider SDK.
 
-```http
-POST /api/billing/payment-methods
-Authorization: Bearer <token>
-Content-Type: application/json
+## Adding a Payment Method
 
-{
-  "payment_method_id": "pm_...",
-  "set_as_default": true
-}
-```
+Use the provider-backed attach flow; the method is stored by the provider, not by this crate.
 
-### Listing Payment Methods
+## Listing Payment Methods
 
-```http
-GET /api/billing/payment-methods
-Authorization: Bearer <token>
-```
+Listing is provider-side; this crate does not own a local payment-method table.
 
-### Removing a Payment Method
+## Removing a Payment Method
 
-```http
-DELETE /api/billing/payment-methods/{payment_method_id}
-Authorization: Bearer <token>
-```
+Removal is provider-side; no detach handler is present in the listed modules.
 
 ## White-Label Billing
 
-### Custom Branding
+Product branding is read from the root `Cargo.toml` version and the product configuration file; the chapter overview covers the configuration keys.
 
-Configure billing UI branding in your `.product` file:
+## Custom Branding
 
-```yaml
-branding:
-  billing:
-    company_name: "Your Company"
-    support_email: "billing@yourcompany.com"
-    invoice_logo: "/assets/logo.png"
-    invoice_footer: "Thank you for your business!"
-    currency: "usd"
-    tax_id_label: "VAT Number"
-```
+Branding keys are documented in the chapter overview, not in billing prose.
 
-### Reseller Mode
+## Reseller Mode
 
-Enable reseller billing to manage customer subscriptions:
+No reseller-only billing flow is present in the billing modules listed above.
 
-```yaml
-reseller:
-  enabled: true
-  commission_percent: 20
-  min_markup_percent: 0
-  allow_custom_pricing: true
-  billing_relationship: "reseller"  # or "direct"
-```
+## Custom Plan Pricing
 
-### Custom Plan Pricing
-
-Resellers can set custom pricing:
-
-```http
-POST /api/billing/reseller/plans/{plan_id}/pricing
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "customer_id": "customer-uuid",
-  "custom_price_monthly": 7900,
-  "custom_price_annual": 79000
-}
-```
+Plan prices are read from configuration; do not copy prices into this page.
 
 ## Self-Hosted Mode
 
-For self-hosted installations without SaaS billing:
-
-```bash
-SAAS_MODE=false
-LOCAL_QUOTA_MODE=true
-```
-
-In local quota mode:
-- No payment processing
-- Quotas enforced locally
-- No subscription management
-- Resource limits based on configuration
-
-Configure local quotas:
-
-```yaml
-local_quotas:
-  max_members: 100
-  max_bots: 50
-  max_storage_gb: 500
-  max_messages_per_month: 1000000
-```
+A self-hosted deployment runs without the SaaS feature chain, so product seeding and cloud subscription routes are not active (root `AGENTS.md`, Feature Gates & Dependency Chain).
 
 ## Events and Webhooks
 
-### Subscription Events
+Billing events are recorded locally; provider webhooks are handled by the Stripe integration module.
 
-```json
-{
-  "event": "subscription.created",
-  "timestamp": "2025-01-21T10:00:00Z",
-  "data": {
-    "subscription_id": "sub_...",
-    "organization_id": "org-uuid",
-    "plan_id": "pro",
-    "status": "active"
-  }
-}
-```
+## Subscription Events
 
-Event types:
+Events are written by `lifecycle/record_event.rs`.
 
-| Event | Description |
-|-------|-------------|
-| `subscription.created` | New subscription started |
-| `subscription.updated` | Plan or status changed |
-| `subscription.cancelled` | Subscription cancelled |
-| `subscription.renewed` | Subscription renewed |
-| `payment.succeeded` | Payment processed |
-| `payment.failed` | Payment failed |
-| `quota.warning` | Quota threshold reached |
-| `quota.exceeded` | Quota limit exceeded |
+## Configuring Webhooks
 
-### Configuring Webhooks
-
-```http
-POST /api/billing/webhooks
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "url": "https://your-app.com/webhooks/billing",
-  "events": ["subscription.*", "payment.*", "quota.*"],
-  "secret": "your-webhook-secret"
-}
-```
+Provider webhooks are configured outside the repository; only the handler is in source.
 
 ## Best Practices
 
-### For SaaS Operators
+- Keep plan ids stable; they are keys in configuration and in tests.
+- Store provider credentials in Vault and rotate them with the CLI.
+- Scope every billing query by `branch_id`; tenant isolation is enforced by tests.
+- Do not restate prices or quotas in documentation — read them from source.
 
-1. **Start with a free tier** - Lower barrier to entry
-2. **Offer annual discounts** - 15-20% savings encourages commitment
-3. **Set clear usage limits** - Avoid surprise bills
-4. **Provide grace periods** - Don't cut off access immediately
-5. **Retention offers work** - Discounts reduce churn
+## For SaaS Operators
 
-### For Enterprise Deployments
+Use the global catalog seeded with `Uuid::nil()` before signup; a new branch gets its own seeded scope.
 
-1. **Custom contracts** - Negotiate terms for large deals
-2. **Usage commitments** - Discounts for guaranteed usage
-3. **Multi-year deals** - Better pricing for longer terms
-4. **Success management** - Dedicated support reduces churn
+## For Enterprise Deployments
 
-### For Self-Hosted
+Enable `billing` without `saas` when only the billing modules are needed; the feature chain is `saas` → `billing` → `botproducts`.
 
-1. **Resource planning** - Set realistic quotas
-2. **Monitor usage** - Track before limits are hit
-3. **Scale proactively** - Add capacity before needed
+## For Self-Hosted
+
+Do not expect cloud subscription routes in a build without the SaaS features.
 
 ## Troubleshooting
 
-### Payment Failed
+An empty product grid in SaaS mode is a known failure mode when `get_default_bot` is `None`; the correct closure is `Some(|_c| (nil, "default"))` (root `AGENTS.md`, `get_default_bot` Resolver).
 
-1. Check payment method is valid
-2. Verify billing address
-3. Contact card issuer if declined
-4. Add backup payment method
+## Payment Failed
 
-### Quota Exceeded
+Provider-side failures surface through the webhook handler; inspect provider logs before changing local state.
 
-1. Review usage in dashboard
-2. Identify heavy consumers
-3. Upgrade plan or reduce usage
-4. Request temporary increase (enterprise)
+## Quota Exceeded
 
-### Invoice Issues
+Check the metric and plan id passed to `check_and_increment`; the boundary is defined by plan configuration.
 
-1. Check billing email settings
-2. Verify invoice delivery
-3. Download from dashboard
-4. Contact support for corrections
+## Invoice Issues
+
+Verify line items and totals in the invoice module and the stored billing events.
 
 ## Related Topics
 
-- [Organization Management](../09-security/organizations.md)
-- [RBAC Configuration](../09-security/rbac-configuration.md)
-- [White-Label Setup](./setup.md)
+Authority: `botserver/crates/botbilling/src/`, `botserver/crates/botproducts/` and root `AGENTS.md` (Cloud SaaS Product Architecture).
+
+## Limits
+
+- No price, quota value or provider endpoint is published here; all are configuration or provider-owned.
+- `pause`, `resume`, PDF download and detach flows are not present in the modules cited above.
+- Billing scope follows `branch_id`; cross-tenant queries are a regression, not a feature.
+- Documentation never contains credentials — Vault is the single source of truth.
+
+## Related
+
+- [Instructions for Logging Issues](./contributing-guidelines.md) — how to report a billing defect.
+- [Chapter 12: Ecosystem & Reference](./README.md)

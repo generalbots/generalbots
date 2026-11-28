@@ -1,175 +1,72 @@
 # Platform Capabilities 🟡 BETA
 
-General Bots provides a unique combination of capabilities that differentiate it from other AI platforms. This document outlines what makes General Bots suitable for organizations seeking customizable, self-hosted AI automation.
+This page describes what the shipped platform does, so comparisons start from verified mechanisms rather than marketing labels.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Core Differentiators
 
 ### Self-Hosted & Open Source
 
-General Bots runs entirely on your infrastructure. Your data never leaves your servers, and you have full access to the source code under MIT licensing.
-
-| Capability | General Bots |
-|------------|-------------|
-| Self-hosted deployment | ✅ Full control |
-| Open source | ✅ MIT licensed |
-| Data sovereignty | ✅ Your infrastructure |
-| Custom modifications | ✅ Full source access |
-| Per-user licensing | ✅ None required |
+The server is `botserver` in Rust, built with Axum and Diesel. Deployment uses Incus containers; the component versions live in `botserver/3rdparty.toml`.
 
 ### Customization & Extensibility
 
-Build exactly what you need with BASIC scripting and instant API creation:
-
-```basic
-' Create a custom API endpoint
-WEBHOOK "customer-lookup"
-
-customer_id = params.id
-USE KB "customer-data"
-
-response = LLM "Get information about customer " + customer_id
-
-WITH result = NEW OBJECT
-    .customer_id = customer_id
-    .data = response
-    .generated_at = NOW()
-END WITH
-```
-
-This creates a working API endpoint in seconds without separate deployment or infrastructure configuration.
-
-You can build custom webhooks and APIs, automated workflows with BASIC scripts, integrations with any external system, multi-channel chatbots, document processing pipelines, and scheduled automation tasks.
+`botbasic_*` crates implement the BASIC dialect, and `botintegrations` registers provider adapters. Only actions with a registered adapter can execute.
 
 ### Knowledge Base & RAG
 
-Full control over your knowledge base with built-in retrieval-augmented generation:
-
-```basic
-' Load multiple knowledge sources
-USE KB "company-policies"
-USE KB "product-catalog"
-USE KB "customer-faq"
-
-SET CONTEXT "You are a helpful customer service agent."
-
-answer = LLM user_question
-
-' Save for training and analysis
-INSERT "conversations", #{
-    question: user_question,
-    answer: answer,
-    timestamp: NOW()
-}
-```
-
-The knowledge base system supports multiple vector collections, custom embedding models, semantic search, context compaction, semantic caching, and full document indexing.
+Documents are indexed as whole-file records into tenant-scoped Qdrant collections. Six `rag-mode` strategies are implemented; see [Retrieval and RAG](./hybrid-search.md).
 
 ### Multi-Channel Deployment
 
-Deploy once, reach users everywhere:
-
-```basic
-' Same code works across all channels
-TALK "How can I help you today?"
-HEAR question
-response = LLM question
-TALK response
-```
-
-Supported channels include web chat, WhatsApp Business, Teams, Slack, Telegram, SMS, email, and voice through LiveKit.
+Channel crates normalise web, WhatsApp, Telegram, Instagram and Teams traffic into one session pipeline. See [Multi-Channel Support](./channels.md).
 
 ### Database & Integration
 
-Direct database access and unlimited API integrations:
-
-```basic
-' Direct SQL access
-customers = FIND "customers", "region = 'EMEA'"
-
-' REST APIs
-data = GET "https://api.example.com/data"
-POST "https://api.crm.com/leads", lead_data
-
-' GraphQL
-result = GRAPHQL "https://api.github.com/graphql", query, vars
-```
-
-There is no connector marketplace and no per-integration fees. You can connect to anything with HTTP.
+`botschema` owns the Diesel schema; migrations are the only way to change it. Integrations store credentials in Vault and redact outcomes.
 
 ### AI Capabilities
 
-Native AI integration without additional licensing:
-
-| Feature | Implementation |
-|---------|---------------|
-| Chat assistance | `LLM` keyword |
-| Document Q&A | `USE KB` + RAG |
-| Image generation | `IMAGE` keyword |
-| Video generation | `VIDEO` keyword |
-| Speech-to-text | `HEAR AS AUDIO` |
-| Text-to-speech | `AUDIO` keyword |
-| Vision/OCR | `SEE` keyword |
-
-Use any LLM provider including OpenAI, Anthropic, or local models. You can run entirely offline with local inference.
+`botllm` builds a provider from bot configuration; retrieval context is injected into the system message before the model call.
 
 ## Automation Power
 
-BASIC scripting provides full programming capabilities:
-
-```basic
-SET SCHEDULE "every day at 9am"
-
-' Daily report automation
-sales = AGGREGATE "orders", "SUM", "total", "date = TODAY()"
-count = AGGREGATE "orders", "COUNT", "id", "date = TODAY()"
-
-SET CONTEXT "You are a business analyst."
-summary = LLM "Sales: $" + sales + ", Orders: " + count
-
-SEND MAIL TO "team@company.com" SUBJECT "Daily Report" BODY summary
-```
-
-Automation features include scheduled tasks using cron syntax, event-driven webhooks, database triggers, conditional logic, loops and iterations, error handling, and multi-step workflows.
+Scheduled jobs (`SET SCHEDULE`), event handlers (`ON` keywords) and AI-generated tasks (`botautotask`) share the same executed-script model.
 
 ## When General Bots Excels
 
-General Bots is the right choice when you need custom chatbots for customer service, internal support, or specialized domains where you control the knowledge base and conversation flow.
-
-Workflow automation that goes beyond simple triggers benefits from the full programming logic with database access, API calls, and AI integration that General Bots provides.
-
-Multi-channel deployment where the same bot serves users on web, mobile messaging, and enterprise platforms is straightforward with General Bots.
-
-Data sovereignty requirements are met through self-hosted deployment that keeps all data on your infrastructure.
-
-Cost control is achieved without per-user licensing that scales with your organization.
-
-Integration flexibility allows connecting to any system without marketplace limitations.
+| Need | Mechanism |
+|---|---|
+| Data stays in the organisation | Self-hosted services and Vault credentials |
+| Scriptable behaviour | BASIC keywords and tool scripts |
+| Grounded answers | Tenant-scoped retrieval with payload and ACL checks |
+| Multiple chat transports | Channel adapters over one session model |
 
 ## Deployment Options
 
-### Self-Hosted
-
-Run General Bots on your own infrastructure with single binary deployment, container support through Incus and Docker, horizontal scaling, and full observability.
-
-### Quick Start
-
-```bash
-./botserver
-```
-
-Access at `http://localhost:8080` and start building.
+| Option | Reference |
+|---|---|
+| Local development build | [Building from Source](../02-architecture-packages/building.md) |
+| Container deployment | [Configuration](../10-configuration-deployment/README.md) |
 
 ## Summary
 
-General Bots combines self-hosting for complete data control, BASIC scripting for powerful automation, multi-channel support for broad reach, native AI without extra licensing, open source for transparency and customization, and no per-user fees for predictable costs.
+The platform is a self-hosted bot server with a scriptable runtime, scoped retrieval and pluggable channel/integration adapters. Claims outside those mechanisms should be checked against the source.
 
-For organizations that need more than a simple chatbot—those requiring custom integrations, complex workflows, and full control over their AI deployment—General Bots provides the foundation to build exactly what you need.
+## Limits
+
+- No performance multiplier, price comparison or model benchmark is asserted here.
+- App availability depends on compiled features and the product profile.
+- Roadmap items remain in issues; see [What shipped](../what-shipped.md).
+
+## Related
+
+- [Chapter overview](./README.md) - Index of this chapter.
 
 ## See Also
 
-- [Quick Start](../01-getting-started/quick-start.md) - Get running in minutes
-- [Keywords Reference](../04-basic-scripting/keywords.md) - Full BASIC reference
+- [Getting started](../01-getting-started/README.md) - First steps
+- [BASIC Reference](../04-basic-scripting/README.md) - Scripting
 - [REST API](../08-rest-api-tools/README.md) - API documentation
 - [Projects](./projects.md) - Team collaboration features

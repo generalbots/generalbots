@@ -1,74 +1,43 @@
 # .gbkb Knowledge Base 🟡 BETA
 
-The `.gbkb` package contains your bot's domain knowledge - documents that the AI uses to answer questions accurately about your specific organization, products, or services.
+The `.gbkb` prefix holds the documents that a bot retrieves as grounding context during a conversation.
 
-## What It Does
-
-When you place documents in a `.gbkb` folder, the system automatically:
-
-1. **Extracts text** from your files (PDF, DOCX, XLSX, PPTX, EPUB, TXT, MD, HTML, CSV, JSON, YAML, TOML, and more)
-2. **Creates searchable indexes** using vector embeddings
-3. **Enables semantic search** so users can ask questions naturally
-
-This means your bot answers based on YOUR documents, not just general AI knowledge.
-
-## Folder Structure
+## Layout
 
 ```
-mybot.gbai/
-└── mybot.gbkb/
-    ├── policies/           ← Collection: "policies"
-    │   ├── vacation.pdf
-    │   └── handbook.docx
-    ├── products/           ← Collection: "products"
-    │   ├── catalog.pdf
-    │   └── specs.xlsx
-    └── support/            ← Collection: "support"
-        └── faq.md
+{bot}.gbai/{bot}.gbkb/
+├── policies/      one collection
+├── products/      another collection
+└── support/
 ```
 
-Each subfolder becomes a **collection** you can activate independently.
+Each subfolder is addressed as a collection from BASIC. The runtime in `botserver/src/core/bot/kb_context/` decides how context is assembled; the keyword implementation lives in the `botbasic_data` crate.
 
-## Using in BASIC Scripts
+## BASIC surface
 
 ```basic
-' Activate collections for this conversation
 USE KB "policies"
-USE KB "products"
-
-' Now the AI automatically searches these when answering
 TALK "How can I help you today?"
-
-' Later, clear when done
 CLEAR KB "policies"
 ```
 
-## Supported File Types
+`USE KB` activates a collection for the conversation and `CLEAR KB` removes it. Both keywords are registered in source; search the `botbasic_data` keyword directory before documenting another KB keyword.
 
-| Category | Formats | Extensions |
-|----------|---------|------------|
-| **Documents** | PDF, Word | `.pdf`, `.docx`, `.doc` |
-| **Spreadsheets** | Excel, OpenDocument | `.xlsx`, `.xls`, `.ods` |
-| **Presentations** | PowerPoint, OpenDocument | `.pptx`, `.ppt`, `.odp` |
-| **E-books** | EPUB, OpenDocument Text | `.epub`, `.odt` |
-| **Text** | Plain, Markdown, reStructuredText, AsciiDoc | `.txt`, `.md`, `.rst`, `.adoc` |
-| **Web** | HTML | `.html` |
-| **Data** | CSV, JSON, JSONL, TSV | `.csv`, `.json`, `.jsonl`, `.tsv` |
-| **Config** | YAML, TOML, INI, Properties | `.yaml`, `.yml`, `.toml`, `.ini`, `.conf`, `.cfg`, `.env`, `.properties` |
-| **Code** | Python, Rust, JS/TS, Shell, SQL, GraphQL, Proto | `.py`, `.rs`, `.js`, `.ts`, `.sh`, `.sql`, `.graphql`, `.proto` |
-| **Style** | CSS, SVG | `.css`, `.svg` |
-| **Calendar** | iCalendar, vCard, Email | `.ics`, `.vcf`, `.eml` |
-| **Logs** | Log files | `.log` |
+## Content ownership
 
-## Key Points
+`.gbkb` is Drive-owned: edit documents in `/tmp` and upload them with `oc`. The drive monitor reloads the bucket on change. For git-owned bots only `.gbdialog` and `.gbot` come from the ALM repository.
 
-- **Automatic indexing** - Just drop files in folders
-- **Semantic search** - Users don't need exact keywords
-- **Multiple collections** - Organize by topic, activate as needed
-- **No code required** - The AI handles search automatically
+## Limits
 
-## Learn More
+| Claim | Status |
+|---|---|
+| Format list, chunk size, top-k and thresholds | Not asserted; none is stable enough to quote from this page. |
+| Embedding model names | Not asserted; the configured provider is read from Vault at runtime. |
+| Indexing timing | Read the retrieval authority before claiming a duration. |
+| Vector store | Qdrant is the configured store; see `botserver/3rdparty.toml` for the version. |
 
-- [Chapter 03: Knowledge Base System](../03-knowledge-ai/README.md) - Technical deep-dive on indexing, vectors, and search
-- [USE KB Keyword](../04-basic-scripting/keyword-use-kb.md) - Complete keyword reference
-- [CLEAR KB Keyword](../04-basic-scripting/keyword-clear-kb.md) - Managing active collections
+## Related
+
+- [Chapter 03: Knowledge Base](../03-knowledge-ai/README.md) — retrieval behaviour.
+- [USE KB](../04-basic-scripting/keyword-use-kb.md) — keyword reference.
+- [CLEAR KB](../04-basic-scripting/keyword-clear-kb.md) — keyword reference.

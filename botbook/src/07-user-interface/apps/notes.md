@@ -1,35 +1,36 @@
 # Sticky Notes 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/notes-screen.svg" alt="Sticky Notes screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Sticky Notes appears in the General Bots desktop">
 
-<img src="../../assets/suite/notes-screen.svg" alt="Notes Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Sticky Notes puts short notes on your desktop where you will actually see them, instead of inside a document you have to remember to open.
+Sticky Notes keeps colorful notes that persist on the desktop (registry description for `notes`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `notes` as always visible. Click **Start**, type **Sticky Notes** and select its tile. [Find an app](../../desktop/01-find-an-app.md) covers the general case.
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Quick capture** | Write a note and it stays on the desktop |
-| **Colour coding** | Notes are visually distinct, so categories can be told apart at a glance |
-| **Delete** | Remove a note when it is done |
-| **Persistence** | Notes survive reloads; they are stored, not held in the page |
+| Open the board | **Notes board** |
+| Add a note | **+ New Note** |
+| Remove a note | **Delete this note?** (confirmation) |
 
-## When to use it
+1. Open the **Notes board**.
+2. Choose **+ New Note** and write the note.
+3. To remove a note, answer the **Delete this note?** confirmation.
 
-- Reminders during a session — a phone number, an account reference, a follow-up
-- Anything short enough that opening [Paper](./paper.md) would be friction
-- Temporary scratch context while working in another app
+## Limits
 
-For anything you will need next week, use a real document: sticky notes are a working surface, not an archive.
+- The empty state reads **No notes yet**.
+- The shipped `botui/ui/suite/notes/` markup offers only the board, the add action and the delete confirmation; no other action is present.
 
-## Opening it
+## Related
 
-Sticky Notes is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Sticky Notes** from the app menu.
-
-## See Also
-
-- [Paper](./paper.md) - Documents and richer notes
-- [Workspace](./workspace.md) - Collaborative pages
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Paper](./paper.md) — rich notes and documents with AI writing assistance
+- [Workspace](./workspace.md) — collaborative pages and search
+- [Suite apps](./README.md)

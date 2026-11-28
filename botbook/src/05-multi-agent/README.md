@@ -1,200 +1,72 @@
 # Chapter 5: Multi-Agent Orchestration 🟡 BETA
 
-Build complete applications through natural conversation. Describe what you want, and the system creates it automatically.
-
-The AutoTask system uses an LLM-powered intent classifier to understand your request and route it to the appropriate handler. Whether you need a full web application, a simple reminder, or automated monitoring, you describe it in plain language.
+This chapter documents the task and app-generation path: an intent is classified and compiled into a plan, executed through `botautotask`, and edited through `botdesigner`.
 
 ![AutoTask Architecture](../assets/05-multi-agent/autotask-architecture.svg)
 
----
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Intent Types
 
-| Type | Example | What Gets Created |
-|------|---------|-------------------|
-| `APP_CREATE` | "create app for clinic" | HTMX pages, tools, schedulers |
-| `TODO` | "call John tomorrow" | Task saved to tasks table |
-| `MONITOR` | "alert when IBM changes" | ON CHANGE event handler |
-| `ACTION` | "email all customers" | Executes immediately |
-| `SCHEDULE` | "daily 9am summary" | SET SCHEDULE automation |
-| `GOAL` | "increase sales 20%" | Autonomous LLM loop with metrics |
-| `TOOL` | "when I say X, do Y" | Voice/chat command |
+Intent classification and compilation are handlers in `botautotask`, exposed at `/api/autotask/classify` and `/api/autotask/compile`. The plan that results is executed by the same crate.
 
----
+| Stage | Route |
+|---|---|
+| Classify | `POST /api/autotask/classify` |
+| Compile | `POST /api/autotask/compile` |
+| Execute | `POST /api/autotask/execute` |
+| Create and execute | `POST /api/autotask/create-and-execute` |
 
 ## Quick Start
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create an app for my clinic</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p><strong>Done:</strong></p>
-      <p>patients table created</p>
-      <p>appointments table created</p>
-      <p>App available at /apps/clinic</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-</div>
-
----
+1. Describe the desired app or task in the Designer or Automations surface.
+2. The intent is classified and compiled into a plan.
+3. Execution creates tables and sources as configured by the plan.
+4. Approvals and decisions are handled through the task routes.
 
 ## Architecture Overview
 
 ![Bot Database Architecture](../assets/05-multi-agent/bot-database-architecture.svg)
 
-One bot equals one database. All applications within a bot share the same data tables, tools, and schedulers.
-
----
+`botautotask` owns task types, manifests, execution, safety layer, sources and app logs. `botdesigner` owns file, dialog and canvas APIs. `botagent` owns per-user Incus workspaces and sandboxed execution.
 
 ## File Structure
 
-| Path | Description |
-|------|-------------|
-| `.gbdrive/apps/{name}/` | Generated web application |
-| `.gbdrive/apps/{name}/index.html` | Main HTMX page |
-| `.gbdrive/apps/{name}/assets/` | CSS, images |
-| `.gbdialog/tables.bas` | Database schema definitions |
-| `.gbdialog/tools/` | Voice and chat commands |
-| `.gbdialog/schedulers/` | Timed automations |
-| `.gbdialog/events/` | Event triggers (ON CHANGE, ON EMAIL) |
-
----
+Generated app sources live in the bot's Drive tree under `.gbdrive/apps/{appname}/`; compiled `.ast` caches are artifacts. See [App Generation](./app-generation.md) and [Data Model](./data-model.md).
 
 ## Creating an Application
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>I need an app to track customers and orders</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p><strong>Done:</strong></p>
-      <p>customers table created</p>
-      <p>orders table created</p>
-      <p>App available at /apps/store</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-</div>
-
----
+Use the Designer flow or the task API; both converge on the same persisted manifest and sources.
 
 ## Modifying Your Application
 
-Use Designer to change anything about your app through conversation.
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Add a phone field to customers</p>
-      <div class="wa-time">14:20</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Phone field added to customers table.</p>
-      <div class="wa-time">14:20</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Change the submit button to blue</p>
-      <div class="wa-time">14:21</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Button color updated to blue.</p>
-      <div class="wa-time">14:21</div>
-    </div>
-  </div>
-</div>
-
----
+The Designer routes (`/api/designer/*`) load, save, validate, export and modify files, and the canvas routes add or update elements. See [Designer](./designer.md).
 
 ## Adding Automation
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Every day at 9am, send me new orders by email</p>
-      <div class="wa-time">09:15</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Scheduler created: daily-orders-summary.bas</p>
-      <p>Schedule: Every day at 9:00 AM</p>
-      <div class="wa-time">09:15</div>
-    </div>
-  </div>
-</div>
-
----
+Schedules and event handlers are BASIC work; `botautotask` plans are a separate, AI-generated path. See [Task Workflow](./workflow.md).
 
 ## Keywords Reference
 
-| Keyword | Purpose |
-|---------|---------|
-| `TABLE` | Define data structure |
-| `FIND` | Search records |
-| `SAVE` | Create record |
-| `UPDATE` | Modify record |
-| `DELETE` | Remove record |
-| `TALK` | Send message |
-| `HEAR` | Wait for input |
-| `SET SCHEDULE` | Create automation |
-| `ON CHANGE` | Monitor for changes |
-| `ON EMAIL` | Trigger on email received |
-
----
+BASIC remains the execution substrate: `SET SCHEDULE`, `TABLE`, `FIND`, `USE TOOL` and the memory keywords are registered in the BASIC crates. See the [BASIC Reference](../04-basic-scripting/README.md).
 
 ## LLM / Chat Exposure (end-to-end reachability)
 
-AutoTask is reachable from every channel (web, WhatsApp, Telegram) through the
-unified `__api_call__` surface — the API command catalog. The LLM discovers the
-endpoints with `api.find` and executes them with `api.exec`; no BASIC keyword or
-per-bot prompt change is required.
+Chat reaches this surface through registered BASIC keywords, tool scripts and app commands, not through raw REST calls. The generated REST reference documents the HTTP surface for clients.
 
-Registered surface:
+## Limits
 
-| Endpoint | Purpose |
-|----------|---------|
-| `POST /api/autotask/classify` | Classify a plain-language intent into an automation plan |
-| `POST /api/autotask/compile` | Compile an automation plan into a BASIC script |
-| `POST /api/autotask/decide` | Decide immediate vs scheduled execution mode |
-| `POST /api/autotask/execute` | Execute a compiled automation plan |
-| `POST /api/autotask/create-and-execute` | One-call automation: classify, plan, generate, execute |
-| `GET /api/autotask/tasks` | List AutoTask runs and their status |
-| `GET /api/autotask/stats` | Runs, success rate, pending approvals |
-| `POST /api/autotask/tasks/:task_id/approve` | Approve a pending task |
-| `POST /api/autotask/tasks/:task_id/cancel` | Cancel a queued or running task |
+- A catalog entry without an adapter cannot execute; a plan without a compiled source cannot be saved.
+- App sources in Drive are generated artifacts; the bot's repository is the source for git-owned scripts.
+- No endpoint outside the registered route list is documented here.
 
-Curated chat commands (visible through `apps.find`/`api.find`):
+## Related
 
-- `tasks.autotask.create` — turn plain language into a running automation (admin)
-- `tasks.autotask.list` — list runs and status
-- `tasks.autotask.approve` / `tasks.autotask.cancel` (admin)
-- `tasks.autotask.stats`
-
-Security: mutating AutoTask endpoints are admin-only via the
-`rbac_api_permissions` matrix (`/api/autotask%` for POST/PUT/DELETE). The
-discovery filter (`api.find`) and the executor (`api.exec`) both enforce it, so
-regular users can list tasks but cannot generate or execute automation scripts.
-Read-only `GET` endpoints remain open.
+- [Introduction](../introduction.md) - Start of the book.
 
 ## Next Steps
 
-- [Designer Guide](./designer.md) — Edit apps through conversation
-- [Data Model](./data-model.md) — Understanding tables
-- [Task Workflow](./workflow.md) — How tasks execute
-- [Examples](./examples.md) — Real-world applications
+- [Designer Guide](./designer.md) - Edit apps through conversation
+- [Data Model](./data-model.md) - Understanding tables
+- [Task Workflow](./workflow.md) - How tasks execute
+- [Examples](./examples.md) - Real-world applications

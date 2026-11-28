@@ -1,91 +1,33 @@
 # PARAM Declaration 🟡 BETA
 
-The `PARAM` keyword defines input parameters for tools, enabling type checking, validation, and documentation.
+PARAM is a BASIC declaration and exposes no route of its own.
 
-## Syntax
-```
-PARAM parameter_name AS type LIKE "example" DESCRIPTION "description text"
-```
+![Developer guide map](../assets/guides/dev-map.svg)
 
-## Components
+## Endpoints
 
-- `parameter_name`: The name used to reference the parameter in the script
-- `AS type`: The data type (string, integer, number, boolean, date, etc.)
-- `LIKE "example"`: An example value showing expected format
-- `DESCRIPTION "text"`: Explanation of what the parameter represents
+No endpoint is listed: no matching mounted route appears in the generated reference.
 
-## Supported Types
+| Method | Path |
+|---|---|
+| — | — |
 
-- **string**: Text values (default if no type specified)
-- **integer**: Whole numbers
-- **number**: Decimal numbers  
-- **boolean**: True/false values
-- **date**: Date values
-- **datetime**: Date and time values
-- **array**: Lists of values
-- **object**: Structured data
+## Example
 
-## Examples
+No request/response example applies because no route is verified for this page.
 
-### Basic Parameter
-```basic
-PARAM username AS string LIKE "john_doe" DESCRIPTION "User's unique identifier"
-```
+## What it does
 
-### Multiple Parameters
-```basic
-PARAM first_name AS string LIKE "John" DESCRIPTION "User's first name"
-PARAM last_name AS string LIKE "Doe" DESCRIPTION "User's last name" 
-PARAM age AS integer LIKE "25" DESCRIPTION "User's age in years"
-PARAM email AS string LIKE "john@example.com" DESCRIPTION "User's email address"
-```
+| Topic | Verified endpoint | Source |
+|---|---|---|
+| This topic | none mounted | `botserver/src/main_module/routes/api_setup.rs` |
 
-### Complex Types
-```basic
-PARAM preferences AS object LIKE "{"theme": "dark", "notifications": true}" DESCRIPTION "User preference settings"
-PARAM tags AS array LIKE "["urgent", "follow-up"]" DESCRIPTION "Item categorization tags"
-```
+## Limits
 
-## Type Validation
+- Consult the generated reference for the routes that are actually mounted.
+- No route, parameter or threshold is asserted here that is absent from the code.
 
-Parameters are validated when tools are called:
-- **string**: Any text value accepted
-- **integer**: Must be a whole number
-- **number**: Must be a valid number
-- **boolean**: Converted from "true"/"false" or 1/0
-- **date**: Parsed according to locale format
+## Related
 
-## Usage in Tools
-
-Parameters become available as variables in the tool script:
-
-```basic
-PARAM product_id AS integer LIKE "12345" DESCRIPTION "Product identifier"
-
-REM product_id variable is now available
-TALK "Fetching details for product " + product_id
-```
-
-## Documentation Generation
-
-Parameter declarations are used to automatically generate:
-- Tool documentation
-- API schemas (OpenAI tools format)
-- MCP (Model Context Protocol) definitions
-- User interface forms
-
-## Required vs Optional
-
-All parameters are required by default. For optional parameters, check for empty values:
-
-```basic
-PARAM phone AS string LIKE "+1-555-0123" DESCRIPTION "Optional phone number"
-
-IF phone != "" THEN
-    TALK "We'll contact you at " + phone
-ELSE
-    TALK "No phone number provided"
-END IF
-```
-
-Parameter declarations make tools self-documenting and enable rich integration with AI systems that can understand and use the defined interfaces.
+- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Chapter overview](./README.md)

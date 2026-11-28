@@ -1,171 +1,101 @@
 # single.gbui - Simplified Chat Interface 🟡 BETA
 
-The `single.gbui` template provides a streamlined, single-page chat interface focused on conversation without distractions.
+**What it is.** A single-file HTML shell at `botui/ui/suite/default.gbui`. It contains its own header, apps dropdown, user avatar and main content area, and switches between sections including Chat, Drive, Tasks and Mail. It is not a separate chat product and not the default desktop shell.
+
+**Open it.** Serve `botui/ui/` and open `/suite/default.gbui`. For normal use open the suite shell and choose **Chat**.
+
+**Do this.** Use the apps dropdown to switch section; Alt+1 opens Chat. Keep the file as a reference for a minimal, self-contained shell.
 
 ## Overview
 
-Location: `botui/ui/suite/single.gbui`
-
-This minimalist chat interface delivers a clean, focused chat experience with WebSocket real-time messaging and dark mode support. Mobile behaviour is not claimed here: every form-factor claim must be backed by the browser matrix in [Mobile and Compact Form Factors](./mobile.md).
+| Artefact | What the source shows |
+|---|---|
+| `botui/ui/suite/default.gbui` | One HTML file, 410 lines, local scripts only |
+| Header | Logo, reload control, apps button, user avatar |
+| Sections | `chat`, `drive`, `tasks`, `mail` |
+| Scripts | `js/vendor/livekit-client.umd.min.js`, `js/vendor/marked.min.js`, `js/theme-manager.js`, `js/layout.js` |
 
 ## Features
 
 ### Core Components
 
-The interface consists of four main components. The header displays the bot name, status, and connection indicator with minimal branding. The messages area provides an auto-scrolling message list with clear user and bot message distinction, timestamps, and smooth animations. The input area offers a single-line text input with a send button, Enter key support, and auto-focus on load. The typing indicator shows a three-dot animation when the bot is processing a response.
+- Loading overlay shown until the shell initialises.
+- Apps dropdown populated from the section list.
+- Main content area that swaps on section selection.
+- Theme manager from the shared suite JavaScript.
 
 ## Design Philosophy
 
-The single.gbui template embraces minimalism by eliminating unnecessary UI elements. Speed is prioritized so the interface loads instantly and works on slow connections. Accessibility features include keyboard navigation and screen reader support. Visual clarity comes from a clear hierarchy that guides users naturally through the conversation.
+One file, local assets only, no external stylesheet or CDN. The shell keeps the same identity tokens as the rest of the suite.
 
 ## Responsive Behavior
 
 ### Desktop
 
-On desktop displays, the interface uses a centered container with 800px maximum width for comfortable reading, ample whitespace, and optimal line lengths for extended conversations.
+Header and content area are laid out by `js/layout.js`.
 
 ### Mobile
 
-No verified mobile behaviour is documented for this template. The template directory `botui/ui/suite/single.gbui` is not present in the tree, so there is no UI surface to measure against. Form-factor claims for the shipped suite are recorded in [Mobile and Compact Form Factors](./mobile.md), backed by the five-viewport browser matrix.
+The [pane contract](./mobile.md) is the supported compact form-factor implementation. `default.gbui` does not add its own mobile rules.
 
 ## Styling
 
-The interface uses minimal inline CSS for maximum performance:
-
-```css
-/* Core styles only */
-body {
-  font-family: system-ui, -apple-system, sans-serif;
-  margin: 0;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.chat-container {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  max-width: 800px;
-  margin: 0 auto;
-  width: 100%;
-}
-```
+Use `css/app.css`, `css/config-colors.css` and `css/markdown-message.css` as the file does. Put overrides in a local theme, not in inline `style` attributes.
 
 ## Dark Mode
 
-Automatic dark mode activates based on system preference:
-
-```css
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #111827;
-    --text: #f9fafb;
-    --message-bot: #374151;
-  }
-}
-```
+`js/theme-manager.js` supplies theme handling; the token layer defines light and dark values. See [Theme Structure](./structure.md).
 
 ## WebSocket Integration
 
-Connection handling is simplified for reliability:
-
-```javascript
-const ws = new WebSocket('ws://localhost:8080/ws');
-
-ws.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  addMessage(data.content, 'bot');
-};
-
-function sendMessage() {
-  const message = input.value.trim();
-  if (message) {
-    ws.send(JSON.stringify({
-      type: 'message',
-      content: message
-    }));
-    addMessage(message, 'user');
-    input.value = '';
-  }
-}
-```
+The file monitors connection status for a WebSocket but does not define a separate protocol. Use the transport in [WebSocket Protocol](./ws-protocol.md).
 
 ## Use Cases
 
 ### Embedded Widget
 
-The single.gbui template is perfect for embedding in existing websites:
-
-```html
-<iframe src="http://localhost:3000/suite/single.gbui" 
-        width="400" 
-        height="600">
-</iframe>
-```
+A copy of this file can be served as a minimal shell. It is not a supported drop-in widget API.
 
 ### Kiosk Mode
 
-The interface works well for public terminals with no navigation elements, focus on conversation, and easy reset between users.
+No kiosk flag is defined in the source. Do not claim one.
 
 ### Mobile-First
 
-Optimization for mobile devices includes fast loading, minimal data usage, and touch-friendly controls.
+The file is not mobile-first. Use the pane contract for compact windows.
 
 ## Customization
 
 ### Change Colors
 
-Edit the CSS variables to match your brand:
-
-```css
-:root {
-  --primary: #3b82f6;     /* Your brand color */
-  --background: #ffffff;   /* Background */
-  --text: #1f2937;        /* Text color */
-}
-```
+Change the accent through the theme settings, which writes the `--id-accent-*` tokens. Do not hardcode a new palette.
 
 ### Modify Welcome Message
 
-Update the initial bot message in the HTML:
-
-```html
-<div class="message bot">
-  <div class="message-content">
-    Your custom welcome message here
-  </div>
-</div>
-```
+Welcome text belongs to the bot's prompt and dialog files, not to this shell; see the [BASIC scripting chapter](../04-basic-scripting/README.md).
 
 ### Add Logo
 
-Insert a logo in the header:
-
-```html
-<header class="header">
-  <img src="logo.png" alt="Logo" height="32">
-  <span>Bot Name</span>
-</header>
-```
+The header logo is local markup in the file. Reuse the shared identity asset rather than an external URL.
 
 ## Performance
 
-The single.gbui template achieves first paint in under 100ms and becomes interactive within 200ms. Total size stays under 50KB with no external dependencies since everything is inline.
+The file loads four local scripts and three local stylesheets. It adds no remote font or sprite request.
 
 ## Accessibility
 
-The template uses semantic HTML structure throughout, ARIA labels on interactive elements, full keyboard navigation support, proper focus management, and high contrast mode support for users who need it.
+The header controls carry `aria-label` attributes in the source. Keep that pattern when editing the file.
 
 ## Browser Support
 
-The interface works on all modern browsers including Chrome 90+, Firefox 88+, Safari 14+, Edge 90+, and their mobile counterparts. It degrades gracefully on older browsers, maintaining core functionality.
+No separate browser matrix is defined for this file; it uses the same local libraries as the suite.
 
 ## See Also
 
-- [Console Mode](./console-mode.md) - Terminal interface
-- [Chapter 6: BASIC](../04-basic-scripting/README.md) - Dialog scripting
+- [UI Structure](./ui-structure.md)
+- [Console Mode](./console-mode.md)
+- [Mobile and compact form factors](./mobile.md)
 
 ## Next Step
 
-For terminal users, see [Console Mode](./console-mode.md).
+Read [Theme Structure](./structure.md) before changing the appearance of any shell.

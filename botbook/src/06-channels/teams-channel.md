@@ -1,107 +1,65 @@
 # Teams Channel 🟡 BETA
 
-Microsoft Teams delivers messages as Bot Framework activities: the platform
-posts each activity to `/api/msteams/messages`, the bot resolves the
-conversation, routes it through the normal pipeline and answers with an
-activity posted back to the service URL.
+The Microsoft Teams channel is the `botmsteams` crate: it authenticates inbound Bot Framework activities or outgoing webhooks, then reaches Teams through the Bot Framework client credentials flow.
 
-## Configuration
+![The Admin guide path: Teams registration belongs to Admin.](../assets/guides/admin-map.svg)
 
-Store the credentials in the bot's `config.csv` (`.gbot` folder):
+## When to use
 
-| Key | Required | Purpose |
-|-----|----------|---------|
-| `teams-app-id` | yes | Azure Bot registration (Microsoft App ID); also the `aud` every inbound Bot Framework token must carry |
-| `teams-app-password` | yes | Client secret for that registration |
-| `teams-tenant-id` | no | Single-tenant registrations; empty for multi-tenant |
-| `teams-bot-id` | no | Bot identity as Teams sees it; defaults to `teams-app-id` |
-| `teams-service-url` | no | Bot Framework endpoint; defaults to `https://smba.trafficmanager.net/teams` |
-| `teams-security-token` | no | Base64 security token of an **outgoing webhook**; only needed for that integration |
+- Registering a bot in the Microsoft Bot Framework and wiring it to a Teams app.
+- Deciding which inbound authentication scheme to configure.
+- Diagnosing a delivery that is refused with `401`.
 
-```csv
-key,value
-teams-app-id,00000000-0000-0000-0000-000000000000
-teams-app-password,<client-secret>
-teams-tenant-id,<tenant-guid>
-```
+## Before you start
 
-When `teams-app-id` or `teams-app-password` is absent the adapter refuses to
-send (`Teams adapter not configured`) and reports it in the log rather than
-posting an unauthenticated call.
+| Check | Requirement |
+|---|---|
+| Build | The `msteams` feature is compiled into the server. |
+| Credentials | Stored in the per-bot Vault path; bot config values are fallbacks where the adapter reads them. |
+| Inbound gate | At least one of `teams-app-id` or `teams-security-token` must be set, or every POST is refused. |
+| Authority | `botserver/crates/botmsteams/src/adapter.rs`, `auth/mod.rs` and `webhook.rs`. |
 
-## Inbound authentication
+Keys read by the adapter:
 
-`POST /api/msteams/messages` is anonymous (Teams posts from its own
-infrastructure), so the handler proves the caller before it parses the body
-(`botmsteams/src/auth/`):
+| Key | Use |
+|---|---|
+| `teams-app-id` | Microsoft App ID; also the JWT `aud` and the OAuth client id |
+| `teams-app-password` | Client secret for the Bot Framework token request |
+| `teams-tenant-id` | Tenant for the token endpoint; `botframework.com` is used when empty |
+| `teams-service-url` | Outbound service URL; defaults to `https://smba.trafficmanager.net` |
+| `teams-bot-id` | Bot id; falls back to the app id |
+| `teams-security-token` | Base64 token for outgoing-webhook `HMAC` signatures |
 
-| Header | Used by | Check |
-|---|---|---|
-| `Authorization: Bearer <jwt>` | Bot Framework channel | RS256 signature against the Bot Framework OpenID key set, `iss` = `https://api.botframework.com`, `aud` = `teams-app-id`, `exp`/`nbf` with 300 s skew |
-| `Authorization: HMAC <sig>` | outgoing webhook | `base64(HMAC-SHA256(base64decode(teams-security-token), raw_body))` |
+## Steps
 
-Anything else — no header, another scheme, a token for a different app id or
-issuer, an expired token, a signature that does not cover the body — answers
-`401` and never reaches a session. With neither `teams-app-id` nor
-`teams-security-token` configured the route refuses every POST: it fails closed
-rather than trusting the network path (#2113).
+1. Register the bot with the Bot Framework and note the app id and password.
+2. Store those values under the bot's Vault path using the exact key names above.
+3. Choose the inbound scheme: Bot Framework channel traffic presents `Authorization: Bearer <jwt>` and is checked against the app id; an outgoing webhook presents `Authorization: HMAC <sig>` built from the security token.
+4. Point the Teams registration at the inbound route described in the [signature matrix](./signature-matrix.md).
+5. Send one test activity and confirm a bot reply appears in the conversation.
 
-The signing keys are cached for 24 h and refreshed once when an unknown `kid`
-arrives, which is how a Microsoft key rollover is absorbed without a restart.
+## Verify
 
-## Endpoints
+| Check | Expected result |
+|---|---|
+| Token request | `client_credentials` against `login.microsoftonline.com` returns an access token. |
+| Inbound JWT | RS256 only; `aud` equals `teams-app-id`; a key rollover triggers one refresh. |
+| Inbound HMAC | Constant-time verify over the raw body; a mismatch answers `401`. |
+| Unconfigured | Neither credential set → every POST refused. |
+| Attachments | Inbound attachments are normalised by the crate's attachment types. |
+| Health | `curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health` → `200`. |
 
-| Method | Path | Auth | Purpose |
-|--------|------|------|---------|
-| `POST` | `/api/msteams/messages` | Bot Framework JWT or outgoing-webhook HMAC | Inbound Bot Framework activities |
-| `POST` | `/api/msteams/send` | authenticated (`/api/msteams/**` permission) | Send an activity from a script or integration |
+## Roll back
 
-The inbound route is anonymous at the RBAC layer because Teams posts without a
-user session; it is exempt from CSRF and registered as an anonymous RBAC route
-for the same reason. Without those three registrations the activity never
-reaches the handler — the same defect that made the Telegram channel
-unreachable (#1327, #1330). The credential check happens inside the handler, not
-in the RBAC layer.
+1. Remove the Teams app registration or disable its endpoint at the provider.
+2. Remove or rotate the credentials you added. The route must keep refusing unauthenticated deliveries.
+3. Re-run the Verify table. Do not leave a second authentication scheme enabled "temporarily" — an unconfigured gate must fail closed.
 
-## How the credentials are resolved
+See the [channel overview](./channels.md), the [Telegram Channel](./telegram-channel.md) for a second transport, and [Permissions Reference](../09-security/permissions-reference.md) for the server-side authorisation model.
 
-All three channel adapters (Telegram, Teams, Instagram) read their credentials
-through one shared reader, `channel_support::make_channel_config_reader`, which
-goes through `ConfigManager::get_config`:
+## Related
 
-1. the bot's own scope (per-bot Vault path),
-2. the workspace scope,
-3. the global fallback (`secret/gbo/llm` and friends).
-
-A value that is genuinely absent resolves to *empty*, and the adapter reports
-the missing key by name (for example
-`Telegram adapter not configured. Please write telegram-bot-token to the
-bot's Vault path`). The reader never substitutes a placeholder — a
-placeholder token would reach the provider and come back as an opaque
-`Unauthorized`, which is exactly the failure mode of the former stub reader.
-Instagram addresses the bot by string handle, so it uses
-`make_channel_config_reader_by_handle`, which resolves a UUID directly and any
-other handle by bot name.
-
-## Attachments
-
-Inbound activities carrying attachments are described to the bot; text
-activities route as normal messages. Conversation state is keyed by the Teams
-conversation id, mirroring the Telegram `chat_id` behaviour, and messages for a
-session with an attendant assigned go to the attendant queue.
-
-## Troubleshooting
-
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| `Teams adapter not configured` | `teams-app-id` / `teams-app-password` missing for that bot | Add both to the bot's `config.csv` |
-| Activities never arrive | the inbound route is not reachable (registration missing after an upgrade) | `curl -i -X POST https://<host>/api/msteams/messages -H 'Content-Type: application/json' -d '{}'` must answer `422` (body validation) — `401` means the credential check ran and rejected the request, so check `teams-app-id` / `teams-security-token` and the sender |
-| `401` on every activity | no credential configured, or the token `aud`/`iss` does not match | Set `teams-app-id` (Bot Framework) or `teams-security-token` (outgoing webhook); the log names the rejection reason |
-| `401 Unauthorized` from the Bot Framework | wrong/rotated client secret, or a single-tenant registration without `teams-tenant-id` | Reissue the secret, set the tenant id |
-| Bot answers nothing in Teams | outbound call rejected (service URL or app id mismatch) | Check `teams-bot-id` / `teams-service-url` and the Bot Framework channel registration |
-
-## See Also
-
-- [Channels](./channels.md) — messaging platform setup
-- [Telegram Channel](./telegram-channel.md) — the other BETA chat channel, with the same inbound-webhook requirements
-- [Permissions Reference](../09-security/permissions-reference.md) — RBAC route permissions
+- [Channel Integrations](./channels.md) — transports and credentials.
+- [Telegram Channel](./telegram-channel.md) — another inbound transport.
+- [Inbound Webhook Signature Matrix](./signature-matrix.md) — header and failure status.
+- [Permissions Reference](../09-security/permissions-reference.md) — authorisation model.

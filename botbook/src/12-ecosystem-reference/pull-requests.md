@@ -1,141 +1,156 @@
 # Pull Requests 🟡 BETA
 
-This guide covers the pull request process for contributing to botserver, from creation to merge. Understanding this process helps ensure your contributions are reviewed efficiently and merged successfully.
+A pull request is a reviewable unit of work with small commits, a measured description and green checks.
 
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Overview
 
-Pull requests are the primary method for contributing code to botserver. They provide a structured way to propose changes, enabling code review, discussion, and automated testing before changes are merged into the main codebase. Every contribution, whether a bug fix, new feature, or documentation update, follows this process.
-
+A pull request is the reviewable unit of work: small, described with measured evidence and backed by green checks.
 
 ## Before Creating a PR
 
-### Check Existing Work
+1. Search for an existing issue and read its comments.
+2. Claim a disjoint set of owned files.
+3. Reproduce the problem with a debug build or a browser check.
 
-Before starting work on a contribution, search existing pull requests to avoid duplicating effort. Check the issue tracker for related discussions that might affect your approach. For major changes, open an issue first to discuss the design with maintainers and get feedback before investing significant time in implementation.
+## Check Existing Work
 
-### Prepare Your Branch
+Search issues first; a long review is tracked by one issue with scope and numbers.
 
-Create a feature branch from the main branch for your work. Keep your branch updated by regularly fetching from origin and rebasing on the latest main. This practice reduces merge conflicts and ensures your changes work with the most recent codebase.
+## Prepare Your Branch
 
-```bash
-git checkout -b feature/your-feature
-git fetch origin
-git rebase origin/main
-```
+Never change branches without explicit approval. Work in the working tree; the driver commits.
 
-### Make Your Changes
+## Make Your Changes
 
-Follow the established code standards documented in the standards guide. Write tests for any new functionality you add. Update documentation to reflect your changes. Keep commits atomic and logical, with each commit representing a single coherent change.
-
+Fix the root cause in the owned files only. No `#[allow]`, no panics, no CDN links, no new files at the repository root.
 
 ## Creating a Pull Request
 
-### PR Title
+Describe the change, the evidence and the files touched. Keep the title English and descriptive.
 
-Use clear, descriptive titles that follow the conventional commit format. Good titles include prefixes like "feat:" for new features, "fix:" for bug fixes, "docs:" for documentation updates, and "refactor:" for code restructuring. Examples of good titles include "feat: Add email notification support" and "fix: Resolve session timeout issue". Avoid vague titles like "Fix bug" or "Update code" that do not convey what the PR actually does.
+## PR Title
 
-### PR Description
+State the area and the effect, not a issue number alone.
 
-The description should explain what the PR does and why. Start with a brief description of the change. Indicate the type of change whether it is a bug fix, new feature, breaking change, documentation update, performance improvement, or refactoring. List specific changes made with technical details and any side effects. Document testing performed including unit tests, integration tests, and manual testing. Note any documentation updates made. Link related issues using keywords like "Fixes #123" to automatically close issues when the PR merges. Include screenshots for UI changes.
+## PR Description
 
+Include the reproduction, the measured numbers, the commands run and the screenshots or file:line evidence.
 
 ## PR Best Practices
 
-### Keep It Small
+| Practice | Rule |
+|---|---|
+| Keep it small | One area per commit |
+| Commits | Split by area; the driver commits, agents do not |
+| Self-review | Read the diff before requesting review |
 
-Focus each PR on one feature or fix rather than bundling multiple changes together. Aim for fewer than 500 lines changed when possible. Split large changes into multiple smaller PRs that can be reviewed independently. Smaller PRs are easier and faster to review, leading to quicker merge times and higher quality feedback.
+## Keep It Small
 
-### Commit Organization
+Split a large change by area; two agents never own the same crate or UI app.
 
-Organize commits logically with each commit representing a complete, working change. Good commit organization might include separate commits for adding a feature, adding tests for that feature, and updating documentation. Avoid mixing unrelated changes in a single commit. Well-organized commits make it easier to understand the progression of changes and to bisect issues if problems arise later.
+## Commit Organization
 
-### Self-Review First
+Commit per issue with the measured numbers in the message, using exact `git add -- <paths>`.
 
-Before requesting review from others, review your own changes thoroughly. Check for any debug code or temporary changes that should not be committed. Verify there are no accidental changes to unrelated files. Ensure formatting is consistent with the codebase style. Test edge cases that the CI might not catch. This self-review catches obvious issues before they consume reviewer time.
+## Self-Review First
 
+Check that no generated page, navigation file or stylesheet was touched by accident.
 
 ## Code Review Process
 
-### Requesting Review
+Reviewers check traceability: does every claim map to a file, and is the fix minimal?
 
-When your PR is ready for review, mark it as ready if it was previously a draft. Request specific reviewers if you know who has relevant expertise. Add appropriate labels to categorize the PR. Link related issues in the description. Add comments on particularly complex areas of code to help reviewers understand your approach.
+## Requesting Review
 
-### Responding to Feedback
+Request review only after guards and the targeted tests pass locally.
 
-Engage constructively with review feedback. Acknowledge feedback and note when you have addressed it with a commit reference. Explain your decisions when you chose a particular approach for good reasons. Ask for clarification when feedback is unclear. If you disagree with feedback, express your perspective respectfully and be open to discussion.
+## Responding to Feedback
 
-### Making Changes
+Answer with evidence. A requested change is made in the owned files and re-verified.
 
-Address review comments promptly to keep the review process moving. Commit changes that address feedback with clear commit messages. You can amend commits if the changes are small corrections. Use force push with lease to update your PR branch safely while preserving the force push safety check.
+## Making Changes
 
+Push follow-up commits to the same branch; do not rewrite history without agreement.
 
 ## Review Guidelines
 
-### For Reviewers
+- No unverifiable claim in documentation.
+- No new lint exception.
+- No dead code kept for compatibility.
+- BotBook updated when user-facing behaviour changes.
 
-When reviewing PRs, examine code correctness to ensure the implementation is sound. Check test coverage to verify new code is properly tested. Verify documentation is updated to reflect changes. Consider performance implications of the changes. Evaluate security considerations especially for code handling user input or authentication. Ensure code style consistency with the rest of the codebase.
+## For Reviewers
 
-Provide constructive feedback with specific suggestions. Include code examples when they would clarify your point. Recognize good work when you see it. Remember that the goal is to improve the code while supporting the contributor.
+Read the authority file named in the change before accepting a claim.
 
-### Review Comments
+## Review Comments
 
-Good review feedback is specific and actionable. Instead of saying "This is wrong," explain what the issue is and suggest a solution. For example, you might suggest using a more idiomatic Rust pattern and show what the improved code would look like. This approach helps contributors learn and makes it clear how to address the feedback.
-
+Comment on the specific line and state the expected source.
 
 ## CI/CD Checks
 
-### Required Checks
+The gate is `ci.yml` on GitHub and the mirrored Forgejo runner. `cargo test -p botserver --bin botserver` is the correct binary-crate command.
 
-All PRs must pass the automated CI checks before merging. These include cargo build for compilation verification, cargo test for unit tests, cargo fmt check for code formatting, cargo clippy for linting, and documentation builds. The CI runs automatically when you push changes to your PR branch.
+## Required Checks
 
-### Fixing Failed Checks
+Guards, i18n catalogue, clippy baseline, error ratchet, design system and the touched crate tests.
 
-When CI checks fail, fix the issues locally before pushing updates. Run cargo fmt to fix formatting issues. Run cargo clippy with the fix flag to automatically fix many linting issues. Run cargo test locally to debug test failures with the nocapture flag to see output. Fix all issues and push updates to trigger a new CI run.
+## Fixing Failed Checks
 
+Read the failing job name, fix the cause and re-run. Never add an allowlist row to silence a guard.
 
 ## Merge Process
 
-### Merge Requirements
+The driver merges after evidence is attached and checks are green.
 
-Before a PR can be merged, all CI checks must pass, at least one maintainer must approve the changes, all review conversations must be resolved, the branch must be up-to-date with main, and there must be no merge conflicts.
+## Merge Requirements
 
-### Merge Methods
+Green CI, no unresolved review thread and a commit message describing the change.
 
-Squash and merge is the preferred method for most PRs. This combines all commits into a single commit on main, keeping the history clean and making it easy to revert changes if needed. Rebase and merge preserves the individual commit history and is appropriate for PRs with well-organized, meaningful commits. Merge commits are rarely used and reserved for special circumstances.
+## Merge Methods
 
+Use the repository merge policy; do not force-push over reviewed history.
 
 ## After Merge
 
-### Clean Up
+Push to both `alm` and `origin`; CI builds and deploys.
 
-After your PR is merged, delete your local feature branch. GitHub automatically deletes the remote branch if configured to do so. Update your local main branch by checking out main and pulling the latest changes. This keeps your local repository clean and up-to-date.
+## Clean Up
 
-### Follow Up
+Recycle browser tabs belonging to finished issues; keep the active batch tabs.
 
-Monitor the codebase after your changes merge to catch any issues that emerge. Respond to questions from other contributors about your changes. Update related documentation if you discover gaps. Close any related issues that were not automatically closed by the PR.
+## Follow Up
 
+Close the issue with per-criterion evidence; reopen if the deployed behaviour differs.
 
 ## Common Issues
 
-### Merge Conflicts
-
-When merge conflicts occur, update your branch with the latest main by fetching and rebasing. Git will pause at each conflict, allowing you to resolve it. Edit the conflicted files to resolve the conflicts, add the resolved files, and continue the rebase. If the conflicts become too complex, you can abort the rebase and try a different approach.
-
-### Large PR
-
-If a PR becomes too large during development, consider closing it and splitting the work into smaller PRs. Create a tracking issue to coordinate the smaller PRs. Link all related PRs together so reviewers understand the bigger picture. Smaller, focused PRs are more likely to receive thorough review and merge quickly.
-
-### Stale PR
-
-If a PR goes without activity for an extended period, ping the reviewers with a comment. Rebase on the latest main to ensure the changes still apply cleanly. Add a comment explaining the current status. If the PR is no longer relevant, close it with an explanation so others know not to wait for it.
-
+| Issue | Resolution |
+|---|---|
+| Merge conflict | Rebase onto the current branch with approval |
+| Large PR | Split by area |
+| Stale PR | Re-run the targeted check and refresh evidence |
 
 ## Tips for Success
 
-Communicate early about what you plan to implement to avoid wasted effort and get valuable design feedback. Test thoroughly rather than relying solely on CI since you understand your changes better than automated tests can. Be patient because reviewers have limited time and thorough review takes effort. Be responsive to feedback to keep the review process moving efficiently. Learn from reviews by treating feedback as an opportunity to improve your skills. Help others by reviewing other PRs when you have time, which builds goodwill and helps you learn the codebase.
-
+Keep work disjoint, report paths and diffs, and never idle while a build runs.
 
 ## Summary
 
-Successful pull requests are well-prepared with a clear purpose, properly documented and tested, responsive to feedback, and focused on a single change. Following these guidelines helps maintain code quality and makes the review process smooth for everyone involved. The time invested in creating a good PR pays off in faster reviews, fewer revision cycles, and a better end result.
+A pull request closes an issue only when the evidence shows the behaviour, not when the diff looks plausible.
+
+## Limits
+
+- Agents do not commit or push; the driver does.
+- Only the driver closes issues, with per-criterion evidence.
+- No branch change without explicit user approval.
+- Documentation plans belong in issues, never in a Markdown file.
+
+## Related
+
+- [Instructions for Logging Issues](./contributing-guidelines.md)
+- [Development Setup](./setup.md)
+- [CI/CD Integration](./ci-cd.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

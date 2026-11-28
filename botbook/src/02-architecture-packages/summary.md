@@ -1,22 +1,36 @@
 # Chapter 02 – Package Documentation Overview 🟡 BETA
 
-This chapter provides a concise overview of the GeneralBots package types introduced in Chapter 02. Each package type is documented in its own markdown file. Below is a quick reference with brief descriptions and links to the full documentation.
+A General Bots application is a `.gbai` directory whose sibling prefixes hold configuration, dialog scripts, knowledge and files.
 
-| Package | File | Description |
-|---------|------|-------------|
-| **.gbai** | [gbai.md](gbai.md) | Defines the overall application architecture, metadata, and package hierarchy. |
-| **.gbdialog** | [gbdialog.md](gbdialog.md) | Contains BASIC‑style dialog scripts that drive conversation flow and tool integration. |
-| **.gbdrive** | [gbdrive.md](gbdrive.md) | Manages file storage and retrieval via object storage (S3‑compatible drive). |
-| **.gbkb** | [gbkb.md](gbkb.md) | Handles knowledge‑base collections, vector embeddings, and semantic search. |
-| **.gbot** | [gbot.md](gbot.md) | Stores bot configuration (CSV) for identity, LLM settings, and runtime parameters. |
-| **.gbtheme** | [gbtheme.md](gbtheme.md) | Simple CSS theming - just place CSS files like default.css for custom styling. |
+## Package map
 
-## How to Use This Overview
+| Prefix | Holds | Page |
+|---|---|---|
+| `.gbai` | The application root and its sibling package directories | [gbai.md](gbai.md) |
+| `.gbdialog` | BASIC `.bas` scripts, including `start.bas` and `tables.bas` | [gbdialog.md](gbdialog.md) |
+| `.gbdrive` | User files and media | [gbdrive.md](gbdrive.md) |
+| `.gbkb` | Knowledge-base documents | [gbkb.md](gbkb.md) |
+| `.gbot` | Channel prompts and bot configuration | [gbot.md](gbot.md) |
+| `.gbtheme` | UI theming assets | [gbtheme.md](gbtheme.md) |
 
-- **Navigate**: Click the file links above to read the detailed documentation for each package.
-- **Reference**: Use this table as a quick lookup when developing or extending a GeneralBots application.
-- **Extend**: When adding new package types, update this table and create a corresponding markdown file.
+## Runtime source
 
----
+The runtime materializes these prefixes through Drive (OtterIO buckets). For git-owned bots the `.gbdialog/` scripts and `.gbot/` prompts come from the bot's ALM repository — the repository is the source of truth, and the Drive copy is a materialized artifact. `.gbkb/` and `.gbdrive/` remain Drive-owned. This split is specified in the root `AGENTS.md`.
 
-*This summary was added to fill the missing documentation for Chapter 02.*
+| Prefix | Source of truth |
+|---|---|
+| `.gbdialog`, `.gbot` | Bot ALM repository (git-owned bots) |
+| `.gbkb`, `.gbdrive` | Drive (OtterIO) |
+| `.gbtheme` | Repository assets |
+
+## Limits
+
+| Claim | Status |
+|---|---|
+| A per-bot `.gbai` bucket | Not the layout described in the root `AGENTS.md`; an org workspace can hold several bots under one `.gbai` prefix. |
+| Exact file counts or quotas per prefix | Not asserted here; read the runtime authority before quoting a number. |
+
+## Related
+
+- [Architecture Overview](./architecture.md) — where the packages sit in the runtime.
+- [Bot Templates](./templates.md) — shipped `.gbai` starting points.

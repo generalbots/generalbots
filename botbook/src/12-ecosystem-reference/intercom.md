@@ -1,427 +1,168 @@
 # Intercom Migration Guide 🟡 BETA
 
-Migrating customer messaging and support from Intercom to General Bots.
+This guide maps Intercom messaging and support workflows to the Chat and Drive surfaces of General Bots Desktop.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Intercom is a customer messaging platform with live chat, chatbots, and help desk features. General Bots provides equivalent capabilities with self-hosting, no per-seat pricing, and native AI integration.
+| Capability | What ships |
+|---|---|
+| Surfaces | Chat and Drive only in the government edition (`apps=chat,drive`) |
+| Engines | On this computer, own server or key, free model, subscription agent |
+| Data | Local engine keeps text on the machine; other engines are chosen explicitly |
+| Install | Offline installer with SHA-256 checked assets in `botserver-installers/` |
+| Version | 7.1.2 from the root `Cargo.toml` |
 
 ## Why Migrate
 
-| Aspect | Intercom | General Bots |
-|--------|----------|--------------|
-| Pricing | $39-139/seat/month | No per-seat fees |
-| Hosting | Cloud only | Self-hosted |
-| AI Features | Fin AI ($0.99/resolution) | Native LLM (any provider) |
-| Channels | Web, email, mobile | Web, WhatsApp, Teams, Slack, SMS, more |
-| Automation | Limited workflows | Full BASIC scripting |
-| Knowledge Base | Included | Built-in RAG |
-| Data Ownership | Their servers | Your infrastructure |
-| Customization | Limited | Full source access |
+The motive is data control and versioned conversation logic; the trade-off is that the desktop edition has only Chat and Drive, not a hosted messenger.
 
 ## Cost Comparison
 
-### Intercom Pricing (per seat/month)
+No price table is published. Any external engine is paid directly by the user; the community code is MIT.
 
-| Plan | Cost | Features |
-|------|------|----------|
-| Essential | $39 | Basic chat, inbox |
-| Advanced | $99 | Automation, reporting |
-| Expert | $139 | Full platform |
-| Fin AI | $0.99/resolution | AI answers |
+## Intercom Pricing (per seat/month)
 
-For a team of 10 support agents, Intercom costs between $990-1,390 per month plus AI costs.
+Provider-side; this page does not restate it.
 
-### General Bots
+## General Bots
 
-| Component | Cost |
-|-----------|------|
-| Software | $0 |
-| Infrastructure | $50-200/month |
-| LLM API (optional) | Usage-based |
-
-The same 10-agent team would spend approximately $100-300 per month total with General Bots.
+No per-seat price is defined in the repository. Component pins are in `botserver/3rdparty.toml`.
 
 ## Feature Mapping
 
-### Core Features
+| Intercom feature | General Bots Desktop |
+|---|---|
+| Messenger | Chat in the desktop shell |
+| Resolution bot | Prompt plus knowledge base |
+| Custom bot | BASIC script in the bot repository |
+| Help center | Documents in `.gbkb/` |
+| Inbox | Not part of the desktop edition |
 
-| Intercom Feature | General Bots Equivalent |
-|------------------|------------------------|
-| Messenger | Web chat widget |
-| Inbox | Conversation management |
-| Help Center | Knowledge base (.gbkb) |
-| Bots | BASIC dialog scripts |
-| Product Tours | Guided conversations |
-| Outbound Messages | Automated messaging |
+## Core Features
 
-### Bot Capabilities
+Chat, Drive and the four engines are the shipped surfaces. There is no shared team inbox in `apps=chat,drive`.
 
-| Intercom Bots | General Bots Equivalent |
-|---------------|------------------------|
-| Custom Bots | BASIC scripts |
-| Resolution Bot | LLM + USE KB |
-| Task Bots | Automated workflows |
-| Qualification Bots | HEAR AS + lead scoring |
-| Article Suggestions | RAG responses |
+## Bot Capabilities
+
+Answers come from the configured engine and the bot knowledge base; tools run as registered scripts.
 
 ## Migration Process
 
-### Step 1: Export Intercom Data
+1. Export conversations, help articles and qualifying rules.
+2. Write the bot prompt and one script per workflow.
+3. Copy help articles into `.gbkb/`.
+4. Verify with a fixed question set.
+5. Deploy the desktop installer.
 
-Begin by exporting your data from Intercom. Navigate to Settings, then Data Management, and export conversations, contacts, and articles. Download your Help Center articles separately and export any custom attributes and tags you've configured.
+## Step 1: Export Intercom Data
 
-### Step 2: Migrate Knowledge Base
+Keep the export in `/tmp` and classify each artifact as script, document or setting.
 
-Convert your Help Center articles to a General Bots knowledge base structure:
+## Step 2: Migrate Knowledge Base
 
-```
-my-bot.gbkb/
-├── getting-started/
-│   ├── quick-start.md
-│   └── setup-guide.md
-├── features/
-│   ├── feature-overview.md
-│   └── tutorials.md
-├── troubleshooting/
-│   ├── common-issues.md
-│   └── faq.md
-└── billing/
-    ├── plans.md
-    └── payments.md
-```
+Copy articles into `.gbkb/` and verify retrieval from a fresh session.
 
-### Step 3: Create Support Bot
+## Step 3: Create Support Bot
 
-```basic
-' support-bot.bas
-' Main customer support entry point
+Commit `PROMPT.md` in the bot repository; without it the chat uses a generic fallback prompt.
 
-USE KB "getting-started"
-USE KB "features"
-USE KB "troubleshooting"
-USE KB "billing"
+## Step 4: Implement Human Handoff
 
-SET CONTEXT "You are a friendly customer support assistant.
-- Be helpful and concise
-- If you cannot answer, offer to connect with a human
-- Always maintain a professional, positive tone"
-
-TALK "Hi! I'm here to help. What can I assist you with today?"
-
-LOOP
-    HEAR question
-    
-    ' Check for handoff request
-    IF CONTAINS(LOWER(question), "human") OR CONTAINS(LOWER(question), "agent") OR CONTAINS(LOWER(question), "person") THEN
-        CALL REQUEST_HUMAN_HANDOFF()
-        EXIT LOOP
-    END IF
-    
-    answer = LLM question
-    TALK answer
-    
-    TALK "Is there anything else I can help you with?"
-LOOP
-```
-
-### Step 4: Implement Human Handoff
-
-```basic
-SUB REQUEST_HUMAN_HANDOFF()
-    TALK "I'll connect you with a support agent. Let me gather some information first."
-    
-    TALK "What's your email address?"
-    HEAR email AS EMAIL
-    
-    TALK "Please briefly describe your issue:"
-    HEAR issue_summary
-    
-    ' Create support ticket
-    ticket_id = INSERT "support_tickets", #{
-        customer_email: email,
-        summary: issue_summary,
-        conversation_id: session.id,
-        status: "pending",
-        created_at: NOW()
-    }
-    
-    ' Notify support team
-    SEND MAIL TO "support@company.com" SUBJECT "New Support Request #" + ticket_id BODY "Customer: " + email + "\n\nIssue: " + issue_summary
-    
-    POST GET CONFIG "slack-support", #{
-        text: "New support request from " + email + ": " + issue_summary
-    }
-    
-    TALK "Thanks! A support agent will reach out to you at " + email + " shortly. Your ticket number is #" + ticket_id
-END SUB
-```
+Handoff is a tool or app command in the full platform; no dedicated handoff UI is part of the desktop edition.
 
 ## Recreating Intercom Features
 
-### Messenger Widget
+| Feature | Handling |
+|---|---|
+| Messenger widget | Desktop Chat window |
+| Qualification bot | Script with one `HEAR` field at a time |
+| Proactive messages | Suggestions added by `start.bas` |
+| AI answers | Prompt plus `.gbkb/` documents |
+| Segments / campaigns | Not shipped in the desktop edition |
 
-General Bots provides embeddable chat widgets that you can add to your website:
+## Messenger Widget
 
-```html
-<!-- Embed in your website -->
-<script src="https://your-bot-server/widget.js"></script>
-<script>
-  GeneralBots.init({
-    botId: 'your-bot-id',
-    position: 'bottom-right',
-    greeting: 'Hi! How can we help?'
-  });
-</script>
-```
+The assistant shell shows the window only after the local service answers (root `AGENTS.md`, Sidecar Lifecycle).
 
-### Qualification Bot
+## Qualification Bot
 
-Where Intercom uses a qualification workflow, General Bots achieves the same result through BASIC scripts:
+Use `HEAR` for one field at a time and store the value with a registered memory or table keyword.
 
-```basic
-' lead-qualification.bas
-PARAM source AS string
+## Proactive Messages
 
-DESCRIPTION "Qualify incoming leads"
+`ADD_SUGGESTION` in `start.bas` seeds suggestion buttons for the session.
 
-TALK "Welcome! I'd love to learn more about you."
+## Resolution Bot (AI Answers)
 
-TALK "What's your name?"
-HEAR name AS NAME
+Answers come from the selected engine and the knowledge base; no confidence threshold is published here.
 
-TALK "And your work email?"
-HEAR email AS EMAIL
+## Customer Segments
 
-TALK "What company are you with?"
-HEAR company
+Segments from the source system must be recreated as bot data; there is no import tool.
 
-TALK "What's your role?"
-HEAR role AS "Executive", "Manager", "Individual Contributor", "Student", "Other"
+## Targeted Campaigns
 
-TALK "What brings you here today?"
-HEAR interest AS "Product Demo", "Pricing", "Support", "Partnership", "Just Exploring"
-
-' Score the lead
-WITH lead_data
-    .name = name
-    .email = email
-    .company = company
-    .role = role
-    .interest = interest
-    .source = source
-END WITH
-
-score = SCORE LEAD lead_data
-
-' Route based on qualification
-IF score.status = "hot" OR interest = "Product Demo" THEN
-    TALK "Great! Let me schedule a demo for you."
-    TALK "When works best?"
-    HEAR preferred_time
-    
-    SEND MAIL TO "sales@company.com" SUBJECT "Hot Lead - Demo Request" BODY lead_data
-    CREATE TASK "Demo call with " + name DUE DATEADD(NOW(), 1, "day")
-    
-    TALK "Our team will reach out within 24 hours to confirm your demo!"
-    
-ELSEIF interest = "Pricing" THEN
-    USE KB "pricing"
-    pricing_info = LLM "Provide a brief pricing overview"
-    TALK pricing_info
-    TALK "Would you like to speak with someone about your specific needs?"
-    
-ELSE
-    USE KB "getting-started"
-    TALK "Here's what you can do to get started..."
-    answer = LLM "Give a brief getting started guide"
-    TALK answer
-END IF
-
-INSERT "leads", lead_data
-```
-
-### Proactive Messages
-
-Intercom's outbound messages translate to scheduled BASIC scripts in General Bots:
-
-```basic
-' proactive-engagement.bas
-SET SCHEDULE "every hour"
-
-' Find users who might need help
-inactive_sessions = FIND "sessions", "last_activity < DATEADD(NOW(), -5, 'minute') AND page_views > 3 AND not contacted"
-
-FOR EACH session IN inactive_sessions
-    ' Send proactive message
-    SEND TO session.id MESSAGE "Need any help? I'm here if you have questions!"
-    UPDATE "sessions", "id = '" + session.id + "'", #{contacted: true}
-NEXT session
-```
-
-### Resolution Bot (AI Answers)
-
-While Intercom's Fin charges $0.99 per resolution, General Bots provides the same capability at no additional cost:
-
-```basic
-' ai-resolution.bas
-USE KB "help-center"
-USE KB "product-docs"
-USE KB "faq"
-
-SET CONTEXT "You are a helpful support assistant. Answer questions accurately based on the knowledge base. If you're not confident in the answer, say so and offer to connect with a human."
-
-TALK "How can I help you today?"
-HEAR question
-
-answer = LLM question
-
-' Check confidence (you can implement confidence scoring)
-IF CONTAINS(answer, "I'm not sure") OR CONTAINS(answer, "I don't have") THEN
-    TALK answer
-    TALK "Would you like me to connect you with a support agent?"
-    HEAR wants_human AS BOOLEAN
-    IF wants_human THEN
-        CALL REQUEST_HUMAN_HANDOFF()
-    END IF
-ELSE
-    TALK answer
-    
-    ' Track resolution
-    INSERT "resolutions", #{
-        question: question,
-        answer: answer,
-        resolved: true,
-        timestamp: NOW()
-    }
-END IF
-```
-
-### Customer Segments
-
-Intercom's user segments become database queries and scheduled scripts in General Bots:
-
-```basic
-' segment-customers.bas
-SET SCHEDULE "every day at 6am"
-
-customers = FIND "customers", "1=1"
-
-FOR EACH customer IN customers
-    segment = "standard"
-    
-    IF customer.total_spent > 10000 THEN
-        segment = "enterprise"
-    ELSEIF customer.total_spent > 1000 THEN
-        segment = "premium"
-    ELSEIF customer.signup_date > DATEADD(NOW(), -30, "day") THEN
-        segment = "new"
-    ELSEIF customer.last_activity < DATEADD(NOW(), -90, "day") THEN
-        segment = "at-risk"
-    END IF
-    
-    UPDATE "customers", "id = '" + customer.id + "'", #{segment: segment}
-NEXT customer
-```
-
-### Targeted Campaigns
-
-```basic
-' win-back-campaign.bas
-SET SCHEDULE "every monday at 10am"
-
-' Find at-risk customers
-at_risk = FIND "customers", "segment = 'at-risk' AND not win_back_sent"
-
-FOR EACH customer IN at_risk
-    USE KB "product-updates"
-    personalized_message = LLM "Write a brief, friendly win-back message for " + customer.name + " who hasn't used our product in 3 months. Mention recent improvements."
-    
-    SEND MAIL TO customer.email SUBJECT "We miss you, " + customer.name + "!" BODY personalized_message
-    
-    UPDATE "customers", "id = '" + customer.id + "'", #{win_back_sent: true, win_back_date: NOW()}
-NEXT customer
-```
+Not part of the desktop edition; do not document a campaign keyword without checking the BASIC reference.
 
 ## Multi-Channel Support
 
-### Intercom Channels
+The full platform has channel crates; the government edition is Chat and Drive only.
 
-Intercom supports Web Messenger, Mobile SDK, Email, and SMS as an add-on.
+## Intercom Channels
 
-### General Bots Channels
+List which channels the old bot served and decide whether the full platform is needed.
 
-All channels use the same BASIC scripts, making development and maintenance simpler:
+## General Bots Channels
 
-```basic
-' Same bot works everywhere
-USE KB "support"
-
-TALK "How can I help?"
-HEAR question
-answer = LLM question
-TALK answer
-
-' Channel-specific handling if needed
-IF channel = "whatsapp" THEN
-    ' WhatsApp-specific features
-ELSEIF channel = "email" THEN
-    ' Email formatting
-END IF
-```
-
-General Bots supports web chat, WhatsApp Business, Teams, Slack, Telegram, SMS, Email, and voice through LiveKit.
+No channel integration is configured from this page.
 
 ## Reporting and Analytics
 
-### Conversation Metrics
+The full platform has an analytics crate; the desktop edition does not publish a reporting dashboard.
 
-```basic
-' daily-metrics.bas
-SET SCHEDULE "every day at 11pm"
+## Conversation Metrics
 
-today = FORMAT(NOW(), "yyyy-MM-dd")
-
-conversations = AGGREGATE "conversations", "COUNT", "id", "DATE(created_at) = '" + today + "'"
-resolutions = AGGREGATE "resolutions", "COUNT", "id", "DATE(timestamp) = '" + today + "' AND resolved = true"
-avg_response_time = AGGREGATE "conversations", "AVG", "first_response_seconds", "DATE(created_at) = '" + today + "'"
-
-WITH daily_report
-    .date = today
-    .total_conversations = conversations
-    .ai_resolutions = resolutions
-    .resolution_rate = ROUND(resolutions / conversations * 100, 1)
-    .avg_response_time = ROUND(avg_response_time / 60, 1)
-END WITH
-
-INSERT "daily_metrics", daily_report
-
-SEND MAIL TO "support-lead@company.com" SUBJECT "Daily Support Metrics - " + today BODY daily_report
-```
+Ask in an issue before assuming a metric is available in the reduced edition.
 
 ## Migration Checklist
 
-### Pre-Migration
+1. Export articles and rules.
+2. Write prompt and scripts in the bot repo.
+3. Import documents into `.gbkb/`.
+4. Verify answers in a fresh session.
+5. Retire Intercom only after verification.
 
-Before beginning the migration, export all Intercom data including conversations, contacts, and articles. Document your custom bot workflows so you can recreate them in BASIC. List all integrations that connect to Intercom. Note any custom attributes and tags you use. Set up your General Bots environment with the necessary infrastructure.
+## Pre-Migration
 
-### Migration
+Record the product version 7.1.2 from the root `Cargo.toml`.
 
-During the migration phase, convert your Help Center content to the .gbkb structure. Create support bot scripts that replicate your Intercom workflows. Implement the human handoff flow for seamless escalation. Set up notification channels for your support team. Configure the chat widget for your website. Import customer data from your Intercom export.
+## Migration
 
-### Post-Migration
+Edit the bot repository, not the materialized work-dir copy.
 
-After migration, test all conversation flows to ensure they work correctly. Verify knowledge base accuracy by asking common questions. Train your support team on the new interface. Run parallel support briefly by keeping both systems active. Once validated, redirect the widget embed code to General Bots and cancel your Intercom subscription.
+## Post-Migration
+
+Compare a fixed set of questions before switching users over.
 
 ## What You Gain
 
-Migrating to General Bots provides several significant advantages. There is no per-seat pricing, so you can add unlimited agents without increasing costs. Native AI comes without per-resolution fees since you can use any LLM provider. Full customization is possible because you have complete source access to modify any aspect of the system. Data ownership means all conversations stay on your infrastructure. Automation power lets you go beyond simple workflows with full BASIC scripting. Multi-channel support is native, meaning the same bot works across all channels without add-ons.
+Local data control, versioned scripts and a private knowledge base.
 
 ## See Also
 
-- [Projects](../03-knowledge-ai/projects.md) - Organizing support queues
-- [HEAR Validation](../04-basic-scripting/keyword-hear.md) - Input validation
-- [Lead Scoring](../04-basic-scripting/keywords-lead-scoring.md) - Qualification
-- [Platform Comparison](./comparison-matrix.md) - Full feature comparison
+Authority: root `AGENTS.md`, `DESIGN-SYSTEM.md` §0, `.product.gblite` and the BASIC reference.
+
+## Limits
+
+- No Intercom importer, shared inbox or campaign module exists in the desktop edition.
+- No competitor price, date or version is published here.
+- No confidence score or threshold is documented.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [Projects](../03-knowledge-ai/projects.md)
+- [HEAR Keyword](../04-basic-scripting/keyword-hear.md)
+- [Knowledge Base](../03-knowledge-ai/README.md)

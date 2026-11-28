@@ -1,114 +1,54 @@
 # Console Module (XtreeUI) 🟡 BETA
 
-Terminal-based admin interface for managing General Bots instances.
+The console is an optional terminal UI in `botserver/src/console/`: an `XtreeUI` shell with file tree, editor, status, log and chat panels.
 
-## Overview
+![The Admin guide path: running the console belongs to Admin.](../assets/guides/admin-map.svg)
 
-XtreeUI is a TUI (Terminal User Interface) for administering bots directly from the command line. It provides file browsing, log viewing, chat testing, and status monitoring in a single terminal window.
+## When to use
 
-## Feature Flag
+- Operating a local server from a terminal instead of the suite web UI.
+- Watching bootstrap progress and log output while diagnosing startup.
+- Editing a bot file in place during a development session.
 
-Enabled via Cargo feature:
+The console is a Cargo feature, not a web page. It needs a terminal with crossterm/ratatui support and is not a remote administration surface.
 
-```toml
-[features]
-console = []
-```
+## Before you start
 
-## Panels
+| Check | Requirement |
+|---|---|
+| Feature | `console = ["automation", "drive", "cache", "dep:crossterm", "dep:ratatui"]` in `botserver/Cargo.toml`. |
+| Terminal | An interactive terminal; the UI owns the screen while it runs. |
+| Build | Build from source as described in [Building from Source](../02-architecture-packages/building.md). |
+| Ports | API `8080`, suite `3000`, cloud `4000`, login `5000` (root `AGENTS.md`). |
 
-| Panel | Key | Description |
-|-------|-----|-------------|
-| File Tree | `1` | Browse bot files and packages |
-| Editor | `2` | View/edit configuration files |
-| Status | `3` | System status and metrics |
-| Logs | `4` | Real-time log viewer |
-| Chat | `5` | Test bot conversations |
+## Steps
 
-## Keyboard Navigation
+1. Build `botserver` with the `console` feature enabled.
+2. Start the console and wait for the state channel to deliver the application state.
+3. Select a panel: `FileTree`, `Editor`, `Status`, `Logs` or `Chat`. The active panel is tracked in `XtreeUI`.
+4. Use the file tree to reach bot files, the log panel to follow server output, and the chat panel to talk to a bot locally.
+5. Exit the UI cleanly so the terminal is restored.
 
-| Key | Action |
-|-----|--------|
-| `1-5` | Switch between panels |
-| `Tab` | Cycle panels |
-| `↑/↓` | Navigate within panel |
-| `Enter` | Select/open item |
-| `q` | Quit console |
-| `?` | Show help |
+## Verify
 
-## Components
+| Check | Expected result |
+|---|---|
+| Panels | Each of the five panels opens and renders without an error. |
+| Bootstrap | Progress messages arrive through the progress channel and the status line updates. |
+| File tree | Bot files are listed from the configured Drive scope. |
+| Logs | Recent log lines are visible; no credential value is displayed. |
+| API health | `curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health` → `200`. |
 
-### File Tree
+## Roll back
 
-Browse `.gbai` folder structure:
-- View packages (.gbkb, .gbdialog, .gbtheme)
-- Open config.csv for editing
-- Navigate bot resources
+1. Exit the console and return to the normal server process.
+2. Rebuild without the `console` feature if the terminal UI is not wanted in the deployment.
+3. Re-run the Verify table. No repository file is changed by simply running the console.
 
-### Status Panel
+Deployment settings are in [Configuration](../10-configuration-deployment/README.md).
 
-Real-time system metrics:
-- CPU/memory usage
-- Active connections
-- Bot status
-- Database connectivity
-
-### Log Panel
-
-Live log streaming with filtering:
-- Error highlighting
-- Log level filtering
-- Search functionality
-
-### Chat Panel
-
-Interactive bot testing:
-- Send messages to bot
-- View responses
-- Debug conversation flow
-
-### Editor
-
-Basic file editing:
-- Syntax highlighting
-- Save/reload files
-- Config validation
-
-## Starting the Console
-
-```bash
-./botserver --console
-```
-
-Or programmatically:
-
-```rust
-let mut ui = XtreeUI::new();
-ui.set_app_state(app_state);
-ui.start_ui()?;
-```
-
-## Progress Channel
-
-Monitor background tasks:
-
-```rust
-let (tx, rx) = tokio::sync::mpsc::channel(100);
-ui.set_progress_channel(rx);
-
-// Send progress updates
-tx.send(ProgressUpdate::new("Loading KB...", 50)).await;
-```
-
-## Use Cases
-
-- Server administration without web UI
-- SSH-based remote management
-- Development and debugging
-- Headless server deployments
-- Quick configuration changes
-
-## See Also
+## Related
 
 - [Building from Source](../02-architecture-packages/building.md)
-- [Bot Configuration](../10-configuration-deployment/README.md)
+- [Configuration](../10-configuration-deployment/README.md)
+- [Chapter overview](./README.md)

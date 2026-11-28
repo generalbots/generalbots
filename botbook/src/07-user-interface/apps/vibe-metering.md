@@ -1,33 +1,39 @@
 # Compute Metering (Vibe) 🟡 PREVIEW
 
-> **Preview application.** Administrative surface for the [Vibe](./vibe.md) workspace. Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/vibe-metering-screen.svg" alt="Vibe compute metering screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where the compute metering view appears in the desktop">
 
-<img src="../../assets/suite/vibe-metering-screen.svg" alt="Vibe-Metering Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Compute Metering answers the operational question behind agentic development: how much machine time is each project consuming, and what is it allowed to consume?
+Compute Metering is the Vibe toolwindow for the operational question of how much machine time a project consumes and what it is allowed to consume.
 
-## What it does
+## Open it
 
-| Capability | Detail |
+Open **Vibe** from **Start** (with **Preview mode** on) and use the **Metering** view on Vibe's toolbar. There is no `vibe-metering` tile in **Start**.
+
+## Do this
+
+| Task | Where to look |
 |---|---|
-| **VM-hour usage** | Compute consumed per Vibe project |
-| **Limits** | The allowance set for a project, next to what it has used |
-| **Per-project view** | Metering is attributed to projects, not to the installation as a whole |
+| Open the Vibe workspace | [Vibe](./vibe.md) |
+| Read run and model telemetry | [Vibe Metrics](./vibe-metrics.md) — **Refresh** |
+| Check the deployment footprint | [Vibe Deploy](./vibe-deploy.md) |
+| Plan capacity | [Hardware and Scaling](../../11-hardware-scaling/README.md) |
+| Suite overview | [Suite apps](./README.md) |
 
-## Why it exists
+1. Open [Vibe](./vibe.md) and select the **Metering** tool window.
+2. Use [Vibe Metrics](./vibe-metrics.md) for the telemetry view and [Vibe Deploy](./vibe-deploy.md) for the deployment footprint.
+3. Use [Hardware and Scaling](../../11-hardware-scaling/README.md) for capacity planning.
 
-Each Vibe project runs in its own machine. Without limits, a project that is not actively used still holds resources — and, in practice, projects accumulate. Metering is how you find the ones that should be stopped or deleted.
+## Limits
 
-Operationally, keep an eye on two numbers: the **limits** actually configured per project, and total disk on the host. Repeated project creation is the usual cause of a host filling up.
+- The registry has no `vibe-metering` entry; this is one of the Vibe sub-surfaces named in `botui/ui/suite/vibe/vibe-windows.js`, so it has no launcher visibility or status of its own.
+- No labelled control for this view appears in `botui/ui/suite/vibe/`, so no button is attributed to it here.
 
-## Opening it
+## Related
 
-Turn on the **Preview** switch in the left sidebar, then open **Compute Metering** from the app menu. It is an administrative view, so it is subject to role checks like the rest of the admin surfaces.
-
-## See Also
-
-- [Vibe](./vibe.md) - The project workspace
-- [Vibe Metrics](./vibe-metrics.md) - Model cost and tool-call telemetry
-- [Hardware and Scaling](../../11-hardware-scaling/README.md) - Capacity planning
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Vibe](./vibe.md)
+- [Vibe Metrics](./vibe-metrics.md)
+- [Hardware and Scaling](../../11-hardware-scaling/README.md)
+- [Suite apps](./README.md)

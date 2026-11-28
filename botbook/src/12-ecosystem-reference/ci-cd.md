@@ -1,240 +1,172 @@
 # CI/CD Integration 🟡 BETA
 
-General Bots uses Forgejo (ALM) as Git server with Forgejo Runner for CI/CD. The runner lives in a separate container (alm-ci) and builds are triggered by pushing to the ALM repository.
+CI runs on GitHub Actions and on a self-hosted Forgejo runner; the deployed binary comes from the pipeline, never from a local copy.
 
----
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Architecture
 
-| Component | Container | Port | Purpose |
-|-----------|-----------|------|---------|
-| Forgejo (ALM) | alm | 4747 | Git server, workflow definitions |
-| Forgejo Runner | alm-ci | - | CI/CD executor |
-| PostgreSQL | tables | 5432 | CI run database (PROD-ALM) |
-| BotServer (deploy target) | system | 8080 | Receives built binary |
+`.github/workflows/ci.yml` runs on pushes, pull requests and a schedule. A second CI runs on the self-hosted Forgejo (ALM) instance; the runner lives in container `alm-ci` and builds at `/opt/gbo/data/botserver/target/debug/botserver` (root `AGENTS.md`, Deploy in Prod Workflow).
 
-**Deploy flow:** Push to ALM → Runner picks up job → cargo build → tar+gzip binary → SSH to system container → extract to /opt/gbo/bin/botserver → restart via systemctl
+## CI job map
 
----
+| Job in `ci.yml` | What it checks |
+|---|---|
+| `security` | Security gates called by the workflow |
+| `changes` | Detects migrations and BotBook changes |
+| `i18n` | Locale catalogue gate |
+| `windows` | Windows agent adapters |
+| `guard` | Structural adequacy, unit-policy, security-header and design-system gates |
+| `docs-publish` | Builds and publishes BotBook on a push to `main` |
+
+The workflow also includes mobile feature-guard and compile-check jobs that are non-blocking in Phase A.
 
 ## Status Codes
 
-| Code | Status |
-|------|--------|
-| 0 | pending |
-| 1 | success |
-| 2 | failure |
-| 3 | cancelled |
-| 6 | running |
-
----
+Forgejo runner status is read from the ALM API or the runner log. A stuck run on status 6 is reset through the ALM UI or API; the runner token is stored in the `action_runner_token` table of the `PROD-ALM` database.
 
 ## Database Queries
 
-All queries run against the `PROD-ALM` database:
+The ALM database is the source of run, job and step state. Query it read-only from the ALM container; do not paste Tokens or internal addresses into an issue.
 
-```bash
-sudo incus exec tables -- psql -h localhost -U postgres -d PROD-ALM
-```
+## List Recent Runs
 
-### List Recent Runs
+Read the most recent runs from the Forgejo API at the ALM port (4747), not from port 3000.
 
-```sql
-SELECT id, title, workflow_id, status,
-       to_timestamp(created) AS created_at
-FROM action_run
-ORDER BY id DESC LIMIT 10;
-```
+## Get Jobs for a Run
 
-### Get Jobs for a Run
+Jobs belong to a run id. A missing job usually means the runner rejected the labels, not that the workflow is wrong.
 
-```sql
-SELECT id, name, status, task_id
-FROM action_run_job
-WHERE run_id = <RUN_ID>;
-```
+## Get Step-Level Status
 
-### Get Step-Level Status
+Step status is per job. Use it to identify which guard or build step failed before changing code.
 
-```sql
-SELECT name, status, log_index, log_length
-FROM action_task_step
-WHERE task_id = <TASK_ID>
-ORDER BY index;
-```
+## Check Runner Token
 
-### Check Runner Token
+Inspect the runner registration on the ALM host. A `registration file not found` error means `.runner` is missing or malformed.
 
-```sql
-SELECT * FROM action_runner_token;
-```
+## List Registered Runners
 
-### List Registered Runners
+List runners from the ALM API and confirm labels match the `runs-on` field in the workflow.
 
-```sql
-SELECT * FROM action_runner;
-```
+## Reset a Stuck Run (status 6)
 
-### Reset a Stuck Run (status 6)
-
-```sql
-UPDATE action_task SET status = 0 WHERE id = <ID>;
-UPDATE action_run_job SET status = 0 WHERE run_id = <RUN_ID>;
-UPDATE action_run SET status = 0 WHERE id = <RUN_ID>;
-```
-
----
+1. Identify the run id from the ALM API.
+2. Confirm the runner is connected and its labels match.
+3. Re-register the runner if `.runner` is invalid.
+4. Re-run the job once the runner is healthy.
 
 ## Reading Build Logs
 
-Build logs are stored as zstd-compressed files in the alm container. The database tracks the filename.
+Logs are stored compressed in the ALM container. Fetch one step at a time, decompress, and read the failing guard name before editing anything.
 
-### Step-by-Step
+## Step-by-Step
 
-```bash
-# 1. Get log filename from database
-sudo incus exec tables -- psql -h localhost -U postgres -d PROD-ALM \
-  -c "SELECT log_filename FROM action_task WHERE id = <TASK_ID>;"
+1. Get the log filename from the jobs table.
+2. Pull the compressed log from the `alm` container.
+3. Decompress into `/tmp/` and read the failing step.
 
-# 2. Pull compressed log from alm container
-sudo incus file pull alm/opt/gbo/data/data/actions_log/<LOG_FILENAME> /tmp/ci-log.log.zst
+## One-Liner: Read Latest Failed Run
 
-# 3. Decompress and read
-zstd -d /tmp/ci-log.log.zst -o /tmp/ci-log.log
-cat /tmp/ci-log.log
-```
-
-### One-Liner: Read Latest Failed Run
-
-```bash
-TASK_ID=$(sudo incus exec tables -- psql -h localhost -U postgres -d PROD-ALM -t -c \
-  "SELECT at.id FROM action_task at JOIN action_run_job arj ON at.job_id = arj.id \
-   JOIN action_run ar ON arj.run_id = ar.id \
-   WHERE ar.status = 2 ORDER BY at.id DESC LIMIT 1;" | tr -d ' ')
-LOG_FILE=$(sudo incus exec tables -- psql -h localhost -U postgres -d PROD-ALM -t -c \
-  "SELECT log_filename FROM action_task WHERE id = $TASK_ID;" | tr -d ' ')
-sudo incus file pull "alm/opt/gbo/data/data/actions_log/$LOG_FILE" /tmp/ci-log.log.zst
-zstd -d /tmp/ci-log.log.zst -o /tmp/ci-log.log 2>/dev/null && cat /tmp/ci-log.log
-```
-
----
+Prefer the documented API query to an ad-hoc shell pipeline; the API gives the run id and status without touching the database.
 
 ## Real-Time Monitoring
 
-```bash
-# Tail runner logs (live but ephemeral)
-sudo incus exec alm-ci -- tail -f /opt/gbo/logs/forgejo-runner.log
+The Forgejo runner writes to `/opt/gbo/logs/out.log` and `err.log` inside container `alm-ci`. Watch those files for build activity; do not tail a second build while one is running.
 
-# Watch for new runs
-sudo incus exec tables -- psql -h localhost -U postgres -d PROD-ALM \
-  -c "SELECT id, title, workflow_id, status FROM action_run ORDER BY id DESC LIMIT 5;"
+## Tail runner logs (live but ephemeral)
 
-# Check runner logs for build activity
-sudo incus exec alm-ci -- tail -f /opt/gbo/logs/forgejo-runner.log | grep -E "Clone|Build|Deploy|Success|Failure"
-```
+`journalctl -u alm-ci-runner.service` on the ALM host shows live runner output.
 
----
+## Watch for new runs
+
+Poll the ALM API for the newest run id; do not hold a long-running script open.
+
+## Check runner logs for build activity
+
+A runner that never picks up jobs has a label mismatch or an invalid registration.
 
 ## Build Timing
 
-| Phase | Duration |
-|-------|----------|
-| Rust compilation (cold) | 2-5 minutes |
-| Rust compilation (incremental) | 30-60 seconds |
-| First build (dependencies) | Downloads ~200 crates |
-| Deploy step | ~5 seconds |
-| Total CI time | 2-4 minutes (incremental with mold) |
-
----
+CI is authoritative for type checking. Local builds are debug builds only; the release profile is reserved for the desktop packaging workflow.
 
 ## Verify Deployment
 
-```bash
-# Check binary timestamp
-sudo incus exec system -- stat -c '%y' /opt/gbo/bin/botserver
+1. Check the installed binary timestamp on the bot container.
+2. Check the running process with `systemctl` inside the container.
+3. Call `/health` there.
+4. Compare the deployed checksum with the built artifact.
 
-# Check running version
-sudo incus exec system -- /opt/gbo/bin/botserver --version
+## Check binary timestamp
 
-# Check systemd status
-sudo incus exec system -- systemctl status botserver --no-pager
+The CI deploy path is `/opt/gbo/bin/botserver` on the bot container.
 
-# Health endpoint
-curl -sf https://<system-domain>/api/health && echo "OK" || echo "FAILED"
-```
+## Check running version
 
----
+Read the version from the root `Cargo.toml` (7.1.2); do not infer it from a filename.
+
+## Check systemd status
+
+Always run botserver through `systemctl` inside the container; a manual process is not a supported deployment.
+
+## Health endpoint
+
+The container-local health check is on port 5858 in production and port 8080 in development.
 
 ## Runner Configuration
 
-- **Binary:** /opt/gbo/bin/forgejo-runner
-- **Config:** /opt/gbo/bin/config.yaml
-- **Systemd:** /etc/systemd/system/alm-ci-runner.service
-- **User:** gbuser (uid 1000)
-- **Workspace:** /opt/gbo/data/
-- **SSH deploy key:** /home/gbuser/.ssh/id_ed25519
-- **Cache:** Native Cargo incremental (target/ persistence)
-- **Cargo cache:** /home/gbuser/.cargo/
-- **Rustup:** /home/gbuser/.rustup/
+The runner user is `gbuser` (uid 1000); `/opt/gbo/` is owned by that user. sccache is the `RUSTC_WRAPPER` in the workflow.
 
-### Register New Runner
+## Register New Runner
 
-```bash
-forgejo-runner register \
-  --instance http://<alm-ip>:4747 \
-  --token <TOKEN> \
-  --name gbo \
-  --labels ubuntu-latest:docker://node:20-bookworm \
-  --no-interactive
-```
+Register against ALM on port 4747 with a token and labels matching the workflow `runs-on` field; use `--no-interactive` for automation.
 
-> Token from action_runner_token table in PROD-ALM database.
+## Restart Runner
 
-### Restart Runner
-
-```bash
-sudo incus exec alm-ci -- pkill -9 forgejo
-sleep 2
-sudo incus exec alm-ci -- bash -c 'cd /opt/gbo/bin && nohup ./forgejo-runner daemon --config config.yaml >> /opt/gbo/logs/forgejo-runner.log 2>&1 &'
-```
-
----
+Restart `alm-ci-runner.service` after a registration change; confirm it reconnects before closing the issue.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
-|---------|-------|-----|
-| Runner not connecting | Wrong ALM port (3000 vs 4747) | Use port 4747 in runner registration |
-| `registration file not found` | Missing/wrong .runner file | Delete .runner and re-register |
-| `unsupported protocol scheme` | Wrong .runner JSON format | Delete .runner and re-register |
-| `connection refused` to ALM | iptables or ALM down | Check `ss -tlnp \| grep 4747` |
-| CI not picking up jobs | Runner not registered or labels mismatch | Check runner labels match workflow runs-on |
-| `/tmp permission denied` | Wrong permissions on alm-ci | `chmod 1777 /tmp` on alm-ci |
-| Build stuck at status 6 | DB race condition | Reset status in action_task/action_run tables |
-| GLIBC mismatch | Built in wrong environment | Rebuild inside system container (Debian 12, glibc 2.36) |
-| Binary not updating | CI did not rebuild | Push trivial change to force rebuild |
-| Migrations not running | Binary not updated | Check stat timestamp, push code change |
-
----
+|---|---|---|
+| Runner not connecting | Wrong ALM port | Use 4747, not 3000 |
+| `registration file not found` | Missing `.runner` | Re-register |
+| `unsupported protocol scheme` | Wrong JSON format | Delete and re-register |
+| Connection refused | ALM down or blocked | Check the ALM listener |
 
 ## Deploy Workflow
 
-```bash
-# 1. Push submodules first
-cd botserver && git push alm main && git push origin main
-cd ../botui && git push alm main && git push origin main
-cd ../botlib && git push alm main && git push origin main
+1. Push submodules first (`botserver`, then the root pointer commit).
+2. Push to `main` on both remotes.
+3. Wait for CI to complete.
+4. Verify the deployed binary and health endpoint.
 
-# 2. Push main repo
-cd .. && git add botserver botui botlib
-git commit -m "Update submodules: <description>"
-git push alm main && git push origin main
+## 1. Push submodules first
 
-# 3. Wait for CI (~2-6 min)
-# Monitor via runner logs or database queries
+The root repository records the submodule commit; push the change inside `botserver/` before the root commit.
 
-# 4. Verify deployment
-sudo incus exec system -- stat -c '%y' /opt/gbo/bin/botserver
-sudo incus exec system -- systemctl status botserver --no-pager
-curl -sf https://<system-domain>/api/health
-```
+## 2. Push main repo
+
+Push to both `alm` and `origin`; ALM triggers CI/CD.
+
+## 3. Wait for CI (~2-6 min)
+
+Poll the ALM API instead of blocking the session.
+
+## 4. Verify deployment
+
+Restart botserver with `systemctl` after the binary swap, then check health and one chat turn.
+
+## Limits
+
+- ALM listens on port 4747; port 3000 is the suite.
+- Agents never commit, push, restart or deploy; the driver owns those steps.
+- No local binary is copied to production — CI builds and transfers it.
+- Pull requests and the mirrored Forgejo CI never publish BotBook.
+
+## Related
+
+- [GitHub Actions Workflows](./github-actions.md)
+- [End-to-End Testing](./e2e-testing.md)
+- [Testing](./testing.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

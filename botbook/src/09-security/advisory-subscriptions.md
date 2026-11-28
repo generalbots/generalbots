@@ -1,52 +1,54 @@
 # Advisory subscriptions
 
-General Bots publishes security advisories through pull feeds, an opt-in email
-digest and signed webhooks. All three are generated from the **canonical
-advisory bundle** — the same records served by `GET /api/advisories` and used
-by `gb audit`, CSAF and OSV. There is no separate list to keep in sync.
+Consume the signed advisory feeds by reader, email digest or signed webhook, and verify the signature before any downstream system acts on an alert.
 
-## Follow advisories with a feed reader
+*Admin guide · advisory subscription runbook*
 
-The bulletin page links every generated feed in its `<head>`, so a reader can
-discover them automatically. Two feeds cover all advisories:
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Wiring CMDB, ticketing or email to advisories | Feed URLs and the signing public key known | Generate feeds, subscribe, replay a signed event | Self-test clean, replay rejected when tampered | Remove the subscriber or webhook, keep the feed |
 
-- `advisories.atom` — Atom 1.0
-- `advisories.rss` — RSS 2.0
+## When to use
 
-Per-product feeds are also available as `product-<slug>.atom` and
-`product-<slug>.rss` (for example `product-botserver.atom` and
-`product-botui.rss`). The generated fragment
-`security/feeds/head-links.html` holds the exact tags the bulletin site
-includes; `python3 scripts/security/gen_feeds.py --check-head <page>` fails if
-a published page is missing any of them.
+Use this runbook when a team needs advisory notifications without browsing the bulletin, or when a CMDB must open a ticket from a signed advisory event.
 
-## Email digest
+## Before you start
 
-The digest is opt-in with **double confirmation**: subscribing creates a
-pending request, and the address is added only after the subscriber follows
-the signed confirmation link. Messages are plain text with no tracking pixels,
-no remote images and no click or open measurement. Every message includes a
-signed **one-click unsubscribe** link and standard `List-Unsubscribe-Post`
-headers; unsubscribing erases the subscriber's record immediately.
+- `scripts/security/gen_feeds.py` renders the canonical feeds; `scripts/security/subscriptions_selftest.py` exercises signing, replay protection, subscriber privacy and webhook delivery in one local pass.
+- Signing and replay checks live in `scripts/security/sub_crypto.py`; delivery and digests in `scripts/security/sub_webhook.py` and `scripts/security/sub_digest.py`.
+- A webhook consumer must verify the signature and reject a replayed event; an unsigned event is not an advisory.
 
-Only the address, locale, consent status and consent timestamp are stored — no
-name, IP address, device or behavioural data. This is the minimum needed to
-deliver the digest and to honour LGPD access and erasure requests.
+## Steps
 
-## Signed webhooks for CMDB and ticketing
+```bash
+# 1. Generate the canonical feeds.
+python3 scripts/security/gen_feeds.py --out /tmp/security-feeds
 
-Downstream systems can ingest new advisories automatically. Each delivery is
-an HTTPS `POST` with a JSON body containing the advisory records plus a
-timestamp and a random nonce. An HMAC-SHA256 signature in the
-`X-GB-Signature` header covers the exact body, timestamp and nonce. Receivers
-must reject requests with an old timestamp, a bad signature or a nonce that
-has already been used — a captured delivery cannot be replayed. The signing
-key is distributed out of band through the deployment secret store and is
-never included in the request.
+# 2. Confirm the site page still points at those feeds.
+python3 scripts/security/gen_feeds.py --check-head website/security/index.html
 
-## Operational reference
+# 3. Run every subscription self-test (signing, replay, privacy, digest, webhook).
+python3 scripts/security/subscriptions_selftest.py
+```
 
-The byte-level channel contract, signature formula, header names and
-verification commands are documented in
-`security/policy/SUBSCRIPTIONS.md`. All of the offline checks run with
-`python3 scripts/security/subscriptions_selftest.py`.
+Configure a feed reader against the generated Atom/CSAF output, add a digest recipient for teams that prefer email, and register a webhook only with a consumer that checks the signature. Keep the subscriber list out of the advisory record; privacy of subscribers is part of the self-test.
+
+## Verify
+
+| Check | Command | Pass condition |
+|---|---|---|
+| Feeds generated | `python3 scripts/security/gen_feeds.py --out /tmp/security-feeds` | exit `0` |
+| Site head | `python3 scripts/security/gen_feeds.py --check-head website/security/index.html` | exit `0` |
+| Signing and replay | `python3 scripts/security/subscriptions_selftest.py` | all labelled checks pass |
+| Webhook | signed replay of one event | duplicate rejected |
+
+## Roll back
+
+🔴 Remove the subscriber or webhook registration and keep the feed in place; feeds are derived from the source and can be regenerated at any time. An alert already delivered is corrected through [incident response](./incident-response.md), not by editing the feed.
+
+## Related
+
+- [OSV, VEX and NVD advisory sync](./advisory-feeds-osv-nvd.md)
+- [Immutable bulletin mirrors](./immutable-bulletin-mirrors.md)
+- [Signed offline advisory bundle](./offline-advisory-bundle.md)
+- [Forum vs. authoritative advisory channel](./forum-advisory-boundary.md)

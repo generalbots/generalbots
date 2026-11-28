@@ -1,40 +1,41 @@
 # Vibe Deploy 🟡 PREVIEW
 
-> **Preview application.** Part of the [Vibe](./vibe.md) workspace, usable today, not yet part of the supported surface.
+<img src="../../assets/suite/vibe-deploy-screen.svg" alt="Vibe deploy view screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where the Vibe deploy view appears in the desktop">
 
-<img src="../../assets/suite/vibe-deploy-screen.svg" alt="Vibe-Deploy Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Vibe Deploy publishes the selected project to its target environment.
+Vibe Deploy is the deployment view inside the [Vibe](./vibe.md) workspace; it is a toolwindow, not a standalone app.
 
-## What it does
+## Open it
 
-| Capability | Detail |
+Open **Vibe** from **Start** (with **Preview mode** on) and use the **Deploy** view on Vibe's toolbar. There is no `vibe-deploy` tile in **Start**.
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Deploy the project** | Take the current project state and publish it to its target |
-| **Environment awareness** | The action applies to the project's configured target rather than an arbitrary host |
-| **Project-scoped** | Operates on the project you have selected, not on the whole workspace |
+| Open the view | **Loading Deploy…** |
+| Check project data | [Vibe Database](./vibe-db.md) — **Loading Database Schema…** |
+| Check access | [Vibe Members](./vibe-members.md) — **Project Members** |
+| Check capacity | [Compute Metering](./vibe-metering.md) |
+| Understand CI | [CI/CD](../../12-ecosystem-reference/ci-cd.md) |
 
-## Before deploying
+1. Open [Vibe](./vibe.md) and select the **Deploy** tool window.
+2. Wait for **Loading Deploy…** to clear.
+3. Use [Vibe Members](./vibe-members.md) and [Compute Metering](./vibe-metering.md) to check access and capacity for the project.
 
-| Check | Why |
-|---|---|
-| **Database** | Review the schema in [Vibe Database](./vibe-db.md) so the target can accept what the project expects |
-| **Members** | Deploying publishes to a shared environment; confirm the project has an owner in [Project Members](./vibe-members.md) |
-| **Cost** | A deploy can start or resize compute — check [Compute Metering](./vibe-metering.md) |
-| **Secrets** | Credentials belong in Vault, not in project files |
+## Limits
 
-## Opening it
+- The registry has no `vibe-deploy` entry; this is one of the Vibe sub-surfaces named in `botui/ui/suite/vibe/vibe-windows.js`, so it has no launcher visibility or status of its own.
+- Publication/rollback behavior belongs to the [CI/CD](../../12-ecosystem-reference/ci-cd.md) reference, not to this view.
 
-Turn on the **Preview** switch in the left sidebar, then open **Vibe Deploy** from the app menu. Select the project first.
+## Related
 
-## A note on production
-
-Deploying from here publishes real software. If your organisation requires a review gate, do the review before opening this app rather than relying on the target being safe by default.
-
-## See Also
-
-- [Vibe](./vibe.md) - The project workspace
-- [Vibe Database](./vibe-db.md) - Schema of the selected project
-- [CI/CD Integration](../../12-ecosystem-reference/ci-cd.md) - Automated delivery for the platform itself
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Vibe](./vibe.md)
+- [Vibe Database](./vibe-db.md)
+- [Vibe Members](./vibe-members.md)
+- [Compute Metering](./vibe-metering.md)
+- [CI/CD](../../12-ecosystem-reference/ci-cd.md)
+- [Suite apps](./README.md)

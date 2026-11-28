@@ -1,73 +1,43 @@
 # Mobile and compact form factors
 
-General Bots is a desktop-first suite, but every app is expected to stay usable
-when the window shrinks. A mobile claim is not an opinion: it is a browser
-result recorded against the five viewports in the matrix below (#2421).
+**What it is.** A shared list-and-detail pane contract for apps shown in a narrow window. It is a CSS-and-script layer in `botui/ui/suite/css/gb-panes.css`, not a separate mobile app.
+
+**Open it.** Open any app that opts into the contract in a browser window narrower than 1024px. The shell itself needs no mobile route.
+
+**Do this.** Select a row in the primary pane to push the detail pane; use **Back** to return to the list with its scroll offset, filter and selection intact. At medium widths, drag the labelled resize handle to divide the space.
 
 ## The pane contract
 
-At desktop widths the shell shows the launcher, a pane for the active app and
-its secondary panels. As the viewport narrows the shell collapses in one
-direction only:
+| Measured width | Behaviour | Contract rules |
+|---|---|---|
+| ≥ 1025px | App keeps its own layout | No rule from `gb-panes.css` applies |
+| 768–1024px | Two panes, labelled resize handle | Primary size defaults to 42% |
+| < 768px | One pane at a time | Row selection pushes detail; Back restores list state |
 
-| Width | Panes | Navigation |
-|-------|-------|------------|
-| 390 × 844 (`phone`) | one | drawer + back button |
-| 320 × 568 (`phone-small`) | one | drawer + back button, no horizontal scroll |
-| 768 × 1024 (`tablet-p`) | two | no drag needed to reach the second pane |
-| 1024 × 768 (`tablet-l`) | two | window chrome stays reachable |
-| 1440 × 900 (`desktop`) | full | unchanged from `main` |
+Form factor is decided by measured viewport width only — no user-agent or device sniffing. An app opts in with `.gb-panes` on the group root and `.gb-pane.gb-pane-primary` / `.gb-pane.gb-pane-detail` on the two surfaces. `01_contract.js` reads the `data-gb-panes-*` attributes, injects the Back and resize controls, and wires state restore. A detail surface that is a drawer or modal declares `data-gb-panes-detail-mode="overlay"`.
 
-Touch targets should be at least 44 CSS pixels. Primary actions are reachable
-without hover; anything exposed only through `mouseenter`/`mouseover` is debt.
-The composer and a Sheet cell must both open the on-screen keyboard on a coarse
-pointer.
+Load `gb-panes.css` after the app's own stylesheet so the contract wins ties. Wide layout is deliberately untouched.
 
 ## Verification matrix
 
-`scripts/check_viewports.py` is the repeatable gate. It connects to a running
-Chrome CDP endpoint (default `http://127.0.0.1:9223`), opens one new tab per
-viewport and prints one compact JSON line per row: `inner_width`,
-`inner_height`, `scroll_width`, `horizontal_overflow`, `pointer` and a
-screenshot path under `/tmp/opencode/`. It never navigates or closes a tab it
-does not own.
-
-```bash
-python3 scripts/check_viewports.py --cdp http://127.0.0.1:9223 \
-  --url http://localhost:3000/default --out-dir /tmp/opencode
-```
-
-Each mobile claim must attach a `criterion | observed | PASS/FAIL` table with
-the screenshot paths to the relevant issue before it is closed. The full
-flow-level matrix (login, Drive round trip, app switching, rotation, keyboard,
-deep links) lives in `UAT.md`.
+| Case | Action | Expected result |
+|---|---|---|
+| Wide | Open app at ≥ 1025px | App's own layout, no pane chrome |
+| Medium | Open app at 768–1024px | Two panes with a resize handle |
+| Compact | Select a row below 768px | Detail pane replaces the list |
+| Compact | Press Back | List returns with scroll, filter and selection restored |
+| Overlay | Open a detail declared as overlay | It appears as a drawer or modal |
 
 ## Ratchet
 
-`scripts/check_mobile_budget.py --check` counts four structural signals —
-`100vh`, hover-only handlers, sub-44px interactive targets and malformed
-breakpoint spellings — and fails when any of them rises above the checked-in
-baseline in `scripts/mobile_budget_baseline.json`. The baseline only ever goes
-down. `--self-test` demonstrates that a raised count exits non-zero without
-requiring a browser.
+The contract is additive: new apps must opt in rather than inheriting it. Changes to pane behaviour are checked against the matrix above at all three widths before they land.
 
 ## Native thin clients (in development, #2584)
 
-The `botapp` `mobile` / `thin-client` Cargo features build a WebView-only client:
-it renders the existing suite from a remote botserver and does not start the
-desktop sidecar, setup wizard, tray or host-filesystem commands. Both Android
-and iPhone builds are being added; compiled artifacts are not yet published in
-a release.
+A native thin client is not part of the shipped surface. The contract above is the only compact-form-factor implementation in the tree today; do not document a native mobile client as available.
 
-The origin is the only server the client may contact. It is resolved from the
-`GB_MOBILE_SERVER_URL` build-time value first, then the same runtime environment
-variable. A missing or invalid value is a hard start error — there is no public
-default. The value must be an HTTPS origin with a non-empty host and no user
-information or fragment; the loopback `http://127.0.0.1:8080` is accepted only
-in debug builds. An optional runtime `GB_MOBILE_SESSION_TOKEN` is appended to
-the suite URL as `?token=`; no token is embedded in the binary.
+## Related
 
-Artifacts are produced on demand by the manual `mobile-artifacts` workflow, not
-by the release publish gate. Android yields a `.apk` and a `.aab`; iOS yields an
-ad-hoc-signed `.ipa`. Binary-inspection and device/browser evidence for each
-platform are tracked in the child issues before the client is considered ready.
+- [Chapter overview](./README.md)
+- [UI Structure](./ui-structure.md)
+- [single.gbui - Simple Chat](./single-gbui.md)

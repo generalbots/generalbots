@@ -1,66 +1,51 @@
 # Dynamic Plugin Manifest Engine 🟡 BETA
 
-> **Runtime-discoverable integration plugins**
+The designer crate loads signed plugin manifests from Drive and exposes their functions to BASIC through `PLUGIN_CALL` and `PLUGIN_LIST`.
 
-## Overview
+## Source map
 
-The Dynamic Plugin Manifest Engine enables bots to dynamically load and execute manifests of native, custom, and partner integration plugins. Plugins are defined as JSON/YAML manifest files stored in OtterIO Drive buckets (`{bot}.gbai/{bot}.gbplugins/`) and are hot-reloaded by DriveMonitor on change.
+| Concern | File |
+|---|---|
+| Manifest schema | `botserver/crates/botdesigner/src/plugin_manifest/mod.rs` |
+| HTTP fragments | `botserver/crates/botdesigner/src/plugin_manifest/handlers.rs` |
+| BASIC keywords | `botserver/crates/botbasic_system/src/keywords/plugin_call.rs` |
+| Global registry | `botserver/crates/botcorepkg/src/plugin.rs` |
 
-## Architecture
+## Manifest fields
+
+`PluginManifest` carries `id` (UUID), `name`, `version`, `description`, `base_url`, `permissions`, `auth_type`, `auth_vault_path`, `functions`, `enabled` and `signature`. `AuthType` is one of `none`, `api_key`, `bearer` or `basic`. Each `ExposedFunction` declares a name, description, parameters and a return type.
+
+## Call flow
 
 ```
-OtterIO Drive
-  └── {bot}.gbai/
-      └── {bot}.gbplugins/
-          └── plugin-name/
-              ├── manifest.json    # PluginManifest definition
-              ├── functions/       # Exposed functions (Rhai scripts)
-              └── assets/          # Static assets
+manifest in Drive → signature + host + bot-scope + work-dir + permission gates → Vault credential → HTTPS call → BASIC value
 ```
 
-## Plugin Manifest Schema
+The registry starts empty at boot. An installed manifest must have a valid HMAC-SHA256 signature over its canonical JSON; an `enabled` change without re-signing cannot activate a plugin. The request timeout is 15 seconds and failures return `PluginError` text rather than panicking.
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | UUID | Unique identifier |
-| `name` | String | Display name |
-| `version` | String | SemVer version |
-| `base_url` | String | Base URL for API calls |
-| `permissions` | Vec\<String\> | Required permission scopes |
-| `authentication` | AuthType | API key, OAuth2, or none |
-| `functions` | Vec\<ExposedFunction\> | Callable BASIC functions |
+## Routes
 
-## CRUD REST API
+Registered in `configure_plugin_routes()`:
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/plugins` | Create plugin manifest |
-| GET | `/api/plugins` | List all plugins |
-| GET | `/api/plugins/{id}` | Get plugin details |
-| PUT | `/api/plugins/{id}` | Update plugin manifest |
-| DELETE | `/api/plugins/{id}` | Delete plugin |
-| PATCH | `/api/plugins/{id}/permissions` | Grant/revoke permissions |
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/ui/plugins` | Plugin list fragment. |
+| POST | `/api/ui/plugins/upload` | Upload a manifest. |
+| POST | `/api/ui/plugins/:id/toggle` | Toggle `enabled`. |
+| DELETE | `/api/ui/plugins/:id` | Remove a plugin. |
+| GET | `/suite/plugins` | Designer page. |
 
-## Rhai BASIC Integration
+## Limits
 
-Once a signed plugin manifest is registered, its functions become callable from BASIC scripts. The runtime:
+| Claim | Status |
+|---|---|
+| `/api/plugins` CRUD | Not registered; the routes above are the ones in code. |
+| Secrets in a manifest | Never; credentials are resolved from Vault at call time. |
+| Redirects | The keyword delegates strict URL validation before calling; do not claim HTTP redirect behaviour from prose. |
+| Availability | Requires the `designer` feature; do not document it as always on. |
 
-1. Resolves the function name against the installed plugin registry
-2. Resolves auth fields from Vault at `auth_vault_path` via `botcoresecrets`
-3. Injects authorization headers
-4. Executes the HTTPS request via `reqwest` with redirects disabled
-5. Returns the response to the BASIC script
+## Related
 
-## Security
-
-The registry is initialized empty at boot. A manifest must pass every gate before `PLUGIN_CALL` can reach it.
-
-- Manifests require an HMAC-SHA256 signature over their canonical JSON. The key is a server-side secret configured through `GB_PLUGIN_SIGNING_KEY`; an unset key rejects every manifest.
-- `base_url` must use HTTPS and its host must appear in `GB_PLUGIN_ALLOWED_HOSTS`.
-- Credentials are resolved at call time from Vault at `auth_vault_path` (fields `key`, `token`, `username`, `password`); no manifest field holds a secret value.
-- `PLUGIN_CALL` additionally requires the `plugin:call` permission, a `bot_id` matching the calling session, and a manifest path contained in the work directory (`GB_WORK_PATH` / `WORK_PATH`).
-- Network errors return `PluginError`, never panic.
-
-## Configuration
-
-Enabled automatically when the `designer` feature flag is active. No additional configuration required.
+- [Module Structure](./crates.md) — where `botdesigner` and `botcorepkg` sit.
+- [Creating Custom Keywords](./custom-keywords.md) — how `PLUGIN_CALL` is registered.
+- [Service Layer](./services.md) — how a feature crate is mounted.

@@ -1,34 +1,43 @@
 # Editor 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+## What it is
 
+Editor is the suite's code workspace: a file tree and a source editor with an AI improvements panel.
 
-<img src="../../assets/suite/editor-screen.svg" alt="Editor Interface Screen" style="max-width: 100%; height: auto;">
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-Editor is the suite's text and code editor. It opens files from your Drive, edits them with syntax-aware tooling, and can apply AI improvements to what you have selected.
+<img src="../../assets/suite/editor-screen.svg" alt="Editor code workspace screen">
 
-## What it does
+## Open it
 
-| Capability | Detail |
-|---|---|
-| **Open and edit files** | Load a file, edit it, save it back |
-| **Monospace editing** | Configurable code fonts, including JetBrains Mono, Fira Code, Cascadia Code and DejaVu Sans Mono |
-| **Column support** | Column editing for repetitive changes |
-| **AI improvements** | Ask for a change in words; the assistant rewrites the selected region rather than pasting a suggestion you have to apply by hand |
+| Task | Where | Label you will see |
+|---|---|---|
+| Open the app | Desktop launcher, after Preview mode is on | **Editor** |
+| Pick a project | Workspace header | **No project selected.** |
 
-## An accuracy note
+1. Turn on **Preview mode** in the sidebar.
+2. Click **Start**, then **Editor**.
+3. Select a project before editing a file.
 
-The app catalog in `botserver/src/apps/registry.rs` describes Editor as a *"Code and file editor with git integration"*. **Git integration is not implemented** — there is no git reference anywhere in the editor's front-end code. Use your own git client, or the [Terminal](./terminal.md), until that changes.
+## Do this
 
-If you are editing bot scripts, the `.gbdialog` files are the ones that matter, and they are version-controlled in Drive like any other file.
+| Task | Control | Label you will see |
+|---|---|---|
+| Refresh the file tree | Tree header action | **↻** |
+| Read file types | Editor tab | **📄 Plain Text** |
+| Read the cursor position | Status bar | **Ln 1, Col 1** |
+| Ask for AI changes | Panel | **✨ AI Improvements**, **Analyzing code...** |
+| Read an untitled buffer | Document title | **Untitled** |
 
-## Opening it
+## Limits
 
-Editor is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Editor** from the app menu.
+- With no project selected the workspace shows **No project selected.** — there is no file to open.
+- The loading and unavailable states read **Loading editor…** / **Editor unavailable**; they are not editing features.
+- The editor does not declare a language-model choice on this surface.
 
-## See Also
+## Related
 
-- [Designer](./designer.md) - Low-code app and page building
-- [Terminal](./terminal.md) - Command line for tasks the editor does not cover
-- [Vibe](./vibe.md) - Coding inside a managed project
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Terminal](./terminal.md)
+- [Designer](./designer.md)
+- [Vibe](./vibe.md)
+- [Apps overview](./README.md)

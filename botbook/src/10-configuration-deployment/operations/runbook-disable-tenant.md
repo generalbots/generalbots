@@ -1,106 +1,62 @@
 # Runbook: drain or disable one tenant, bot, app or channel
 
-Alert: `ws_handshake` burn or a single tenant misbehaving. Panel:
-**Analytics → Operations → Traffic** (sessions per window) and **Requests by
-endpoint class**.
+Isolate one workload without disturbing the rest of the fleet, then prove it is gone from the active set.
 
-## Trigger
+*Admin guide · isolation runbook*
 
-- One tenant or bot is abusing the platform (runaway loops, quota burn).
-- A channel is broken and must stop accepting messages.
-- An app must be switched off without taking the whole product down.
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| One bot burns budget, a tenant must be contained, a channel is compromised | Snapshot, owner approval | Deactivate, drain, kill channel | Bot absent from active fleet, sessions closed | Re-activate through the documented surface |
 
-## Impact
+## When to use
 
-Draining stops new work for the target only; the rest of the platform keeps
-serving. Disabling a bot hides it from its channels. Neither operation deletes
-data — both are reversible.
+Use this runbook when a single bot, tenant, app or channel must stop serving while the rest of the deployment continues.
 
-## Diagnosis
+## Before you start
 
-```bash
-# 1. Which bot is burning? Sort by LLM calls in the window.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT b.name, COUNT(*) AS calls, SUM(m.estimated_cost) AS cost
-     FROM llm_metrics m JOIN bots b ON b.id = m.bot_id
-    WHERE m.timestamp > NOW() - INTERVAL '1 hour'
-    GROUP BY b.name ORDER BY cost DESC LIMIT 10;"
+- Warn the tenant before closing open sessions: a forced disconnect is visible to users.
+- Deactivating a bot stops the drive monitors from materialising new work and stops channels routing to it.
+- A channel kill switch operates on a single binding; read the numeric channel type from the row before writing.
+- Take a snapshot first so the exact prior state can be restored.
 
-# 2. Which sessions are still open for that bot?
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT COUNT(*) FROM user_sessions
-    WHERE bot_id = (SELECT id FROM bots WHERE name = '<bot>')
-      AND updated_at > NOW() - INTERVAL '30 minutes';"
-
-# 3. Which channels are bound to it?
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT channel_type, is_active FROM bot_channels
-    WHERE bot_id = (SELECT id FROM bots WHERE name = '<bot>');"
-```
-
-## Mitigation — disable a bot
+## Steps
 
 ```bash
-# Deactivate the bot: drive monitors stop materializing new work for it and the
-# channels stop routing to it.
+# 1. Find the bot and the sessions still open for it.
 psql -h localhost -U postgres -d botserver -c \
-  "UPDATE bots SET is_active = false WHERE name = '<bot>';"
+  "SELECT id, name, org_id, branch_id, active FROM bots WHERE name = '<bot>';"
+
+# 2. Deactivate the bot through the documented management surface, not by
+#    editing a row by hand in production.
+
+# 3. Drain: let open sessions finish, or close them explicitly after warning
+#    the tenant. Confirm no new sessions are admitted for that bot.
+
+# 4. Kill switch for one channel binding: read channel_type from the row
+#    first, then disable only that binding.
 ```
 
-## Mitigation — kill switch for one channel
+## Verify
 
-```bash
-# Turn off a single channel binding (channel_type is the numeric id stored on
-# the row; read it from the query above before writing).
-psql -h localhost -U postgres -d botserver -c \
-  "UPDATE bot_channels SET is_active = false
-    WHERE bot_id = (SELECT id FROM bots WHERE name = '<bot>')
-      AND channel_type = <channel_type>;"
-```
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Fleet | query on `bots` | bot absent from the active set |
+| Sessions | session query | no new sessions for the bot |
+| Channels | binding rows | only the intended binding disabled |
+| Others | health and a turn on another bot | unaffected |
+| Logs | `botserver.log` | no new work for the disabled bot |
 
-## Mitigation — drain a tenant
+## Roll back
 
-```bash
-# 1. Stop new sessions for the tenant by deactivating its bots.
-psql -h localhost -U postgres -d botserver -c \
-  "UPDATE bots SET is_active = false
-    WHERE org_id = (SELECT org_id FROM organizations WHERE slug = '<tenant>');"
-
-# 2. Let the open sessions finish (or close them explicitly, which the user
-#    sees as a disconnect — warn the tenant first).
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT COUNT(*) FROM user_sessions us JOIN bots b ON b.id = us.bot_id
-    WHERE b.org_id = (SELECT org_id FROM organizations WHERE slug = '<tenant>')
-      AND us.updated_at > NOW() - INTERVAL '30 minutes';"
-```
-
-## Verification
-
-```bash
-# The bot must disappear from the active fleet.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT name, is_active FROM bots WHERE name = '<bot>';"
-```
-
-Then confirm in the dashboard: **Requests by endpoint class** shows the
-tenant's traffic share falling to zero in the next window, and the tenant is
-absent from **Cost per tenant**.
-
-Expected: `is_active = false`, the tenant is absent from the cost panel's
-tenant table, and the SLO panel stops burning on the tenant's traffic.
-
-## Rollback
-
-```bash
-psql -h localhost -U postgres -d botserver -c \
-  "UPDATE bots SET is_active = true WHERE name = '<bot>';"
-```
-
-Re-enabling a channel is the same update with `is_active = true`. A disabled
-bot is re-materialized by the drive monitor on its next pass.
+🔴 Re-activate through the same documented surface and re-run the table. A tenant that was contained because of an exposure is not re-enabled until [incident response](../../09-security/incident-response.md) closes the finding.
 
 ## Escalation
 
-Owner: `channels-oncall` for channel kill switches, `platform-oncall` for
-tenant drains. Escalate to the incident commander when a tenant must be
-disabled for a data-protection reason.
+Owner: platform on-call for service isolation, security on-call for an exposure.
+
+## Related
+
+- [Operations overview](./README.md)
+- [LLM outage runbook](./runbook-llm-outage.md)
+- [Multi-tenant isolation](../../09-security/multi-tenant-isolation.md)
+- [Organizations](../../09-security/organizations.md)

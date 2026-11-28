@@ -1,109 +1,59 @@
 # Admin API 🟡 BETA
 
-The Admin API provides endpoints for system administration, user management, and configuration management.
+The admin family holds the routes mounted under the admin API prefix and registered in source.
 
-## Status: Roadmap
-
-This API is on the development roadmap. The endpoints documented below represent the planned interface design.
-
-## Base URL
-
-```
-http://localhost:8080/api/admin
-```
-
-## Authentication
-
-Uses the standard botserver authentication mechanism with administrator-level permissions required.
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Endpoints
 
-### System Configuration
+Exact lines from the [Generated api-admin reference](./generated/api-admin.md); the generated page is the full table.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/admin/config` | Retrieve system configuration |
-| PUT | `/api/admin/config` | Update system configuration |
+| Method | Path |
+|---|---|
+| GET | `/api/admin/activity/recent` |
+| GET | `/api/admin/audit` |
+| PUT | `/api/admin/billing/alerts` |
+| PUT | `/api/admin/billing/quotas` |
+| GET | `/api/admin/bots` |
+| GET | `/api/admin/config` |
+| POST | `/api/admin/config` |
+| GET | `/api/admin/dashboard/activity` |
 
-### User Management
+## Example
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/admin/users` | List all users |
-| POST | `/api/admin/users` | Create a new user |
-| GET | `/api/admin/users/{user_id}` | Get user details |
-| PUT | `/api/admin/users/{user_id}` | Update user |
-| DELETE | `/api/admin/users/{user_id}` | Delete user |
+Minimal HTTP exchange for the first verified route (schemas are not modeled in the generated reference).
 
-### Bot Management
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/admin/bots` | List all bots |
-| GET | `/api/admin/bots/{bot_id}` | Get bot details |
-| POST | `/api/admin/bots/{bot_id}/restart` | Restart a bot |
-| DELETE | `/api/admin/bots/{bot_id}` | Delete a bot |
-
-### System Health
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/admin/health` | System health check |
-| GET | `/api/admin/metrics` | System metrics |
-
-### Audit Logs
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/admin/audit` | Retrieve audit logs |
-| GET | `/api/admin/audit/{event_id}` | Get specific audit event |
-
-## Request Examples
-
-### Get System Configuration
-
-```bas
-config = GET "/api/admin/config"
-TALK "Server port: " + config.server_port
+```http
+GET /api/admin/activity/recent HTTP/1.1
+Host: localhost:8080
+Authorization: Bearer <token>
 ```
 
-### Create User
-
-```bas
-user_data = NEW OBJECT
-user_data.email = "admin@example.com"
-user_data.role = "administrator"
-
-result = POST "/api/admin/users", user_data
-TALK "Created user: " + result.id
+```http
+HTTP/1.1 200 OK
 ```
 
-### Restart Bot
+## What it does
 
-```bas
-POST "/api/admin/bots/my-bot/restart", {}
-TALK "Bot restart initiated"
-```
+| Capability | Verified endpoint | Registered in |
+|---|---|---|
+| Recent activity | `GET /api/admin/activity/recent` | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
+| Admin audit | `GET /api/admin/audit` | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
+| Billing alerts | `PUT /api/admin/billing/alerts` | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
+| Billing quotas | `PUT /api/admin/billing/quotas` | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
+| Admin bots | `GET /api/admin/bots` | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
+| Admin config | `GET /api/admin/config` | `botserver/crates/botcore/src/shared/admin.rs` |
+| Admin config | `POST /api/admin/config` | `botserver/crates/botcore/src/shared/admin.rs` |
+| Dashboard activity | `GET /api/admin/dashboard/activity` | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 
-## Response Codes
+## Limits
 
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 201 | Created |
-| 204 | No Content (successful deletion) |
-| 400 | Bad Request |
-| 401 | Unauthorized |
-| 403 | Forbidden (insufficient permissions) |
-| 404 | Not Found |
-| 500 | Internal Server Error |
+- The [Generated api-admin reference](./generated/api-admin.md) is authoritative: no endpoint outside its table is inferred here.
+- Routes require an authenticated session unless listed in the anonymous allowlist in `botsecurity-auth/src/auth_api/public_routes.rs`.
+- `/api/admin/**` is admin-only under the RBAC route permissions in `botsecurity-auth/src/rbac_middleware/routes_admin.rs`.
+- The generated table does not model request or response fields; consult the mounted handler for them.
 
-## Required Permissions
+## Related
 
-| Endpoint Category | Required Role |
-|-------------------|---------------|
-| System Configuration | `admin` |
-| User Management | `admin` |
-| Bot Management | `admin` or `bot_manager` |
-| System Health | `admin` or `monitor` |
-| Audit Logs | `admin` or `auditor` |
+- [Generated api-admin reference](./generated/api-admin.md) - Full verified route table.
+- [Chapter overview](./README.md)

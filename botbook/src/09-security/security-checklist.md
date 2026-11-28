@@ -1,238 +1,85 @@
 # Security Review Checklist for SaaS Deployment 🟡 BETA
 
-This checklist covers critical security considerations before deploying General Bots as a multi-tenant SaaS platform.
+Run the pre-deployment security checks against the source and the running service, and record a result for every row.
+
+*Admin guide · deployment security runbook*
+
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Before a release takes traffic, during a review | Source checkout, test deployment | Grep the contracts, probe the service | Every row has evidence | Restore prior config or redeploy |
+
+## When to use
+
+Use this runbook to close a release gate. An unchecked row is not a pass; it is an open item in the review.
+
+## Before you start
+
+- The repository `AGENTS.md` is the authority for the contracts below: no panics in production, `SafeCommand`, `log_and_sanitize`, `sql_guard`, CSRF on state-changing endpoints except Bearer-token APIs, and six response headers on every response.
+- Rate limits default to 100 req/s general, 10 req/s auth and 50 req/s API per token; WebSocket messages are limited too.
+- The correct HSTS value is `max-age=63072000; includeSubDomains; preload`. A shorter value in an older page is wrong.
+- Keep evidence under `/tmp`; never write a credential or internal address into the repository.
+
+## Steps
+
+```bash
+# 1. Authentication and authorisation: resolve from the directory, not a client field.
+grep -RIn "resolve_user_role\|log_and_sanitize\|sql_guard\|SafeCommand" \
+  botserver/src botserver/crates --include='*.rs' | head -40
+
+# 2. Rate limiting and resource protection.
+grep -RIn "governor" botserver/src botserver/crates --include='*.rs' | head -20
+
+# 3. TLS and security headers at the deployed host.
+curl -sI https://docs.generalbots.org/ | grep -iE 'strict-transport|content-security|x-frame|x-content|referrer|permissions-policy'
+
+# 4. Dependency audit and supply-chain gates.
+cargo audit
+python3 scripts/check_supply_chain_gates.py
+
+# 5. Confirm a snapshot exists before any hardening change.
+sudo incus snapshot list tables
+```
 
 ## Pre-Deployment Security Audit
 
-### 1. Authentication & Authorization
+| Area | Check | Evidence |
+|---|---|---|
+| Authentication & authorization | admin from directory, least privilege | RBAC query and sign-in probe |
+| Rate limiting | 100 / 10 / 50 defaults | `governor` consumers and a `429` probe |
+| Input validation | `sql_guard`, upload validator | source plus upload probe |
+| Data protection | Vault paths, scoped keys | Vault read and bucket prefix |
+| API security | CSRF, default deny | method probe and generated routes |
+| Infrastructure | snapshots, Caddy validation | `incus snapshot list`, `caddy validate` |
+| LLM & AI | prompt isolation, tool association | tool probe in a standard session |
+| Compliance | [requirements](./compliance-requirements.md) | dated evidence table |
 
-- [ ] **Password Security**
-  - [ ] Argon2id hashing with secure parameters
-  - [ ] Minimum password length enforced (12+ characters)
-  - [ ] Password complexity requirements enabled
-  - [ ] Breached password checking enabled
+## Verify
 
-- [ ] **Session Management**
-  - [ ] Cryptographically secure session tokens (256-bit)
-  - [ ] Session timeout configured (default: 1 hour idle)
-  - [ ] Session revocation on password change
-  - [ ] Concurrent session limits per user
-
-- [ ] **Multi-Factor Authentication**
-  - [ ] TOTP support enabled for admin accounts
-  - [ ] MFA enforcement for privileged operations
-  - [ ] Recovery codes securely generated and stored
-
-- [ ] **OAuth2/OIDC**
-  - [ ] State parameter validation
-  - [ ] PKCE enforcement for public clients
-  - [ ] Token rotation enabled
-  - [ ] Redirect URI validation (exact match)
-
-### 2. Rate Limiting & Resource Protection
-
-- [ ] **API Rate Limits** (from `botlib::limits`)
-  - [ ] Per-user limits: 1,000 requests/minute
-  - [ ] Per-user limits: 10,000 requests/hour
-  - [ ] Global limits prevent platform exhaustion
-  - [ ] HTTP 429 responses with `Retry-After` header
-
-- [ ] **Script Execution Limits**
-  - [ ] Loop iteration limit: 100,000
-  - [ ] Script timeout: 300 seconds
-  - [ ] Recursion depth limit: 100
-  - [ ] String length limit: 10 MB
-
-- [ ] **File & Upload Limits**
-  - [ ] Max file size: 100 MB
-  - [ ] Max upload size: 50 MB
-  - [ ] Max request body: 10 MB
-  - [ ] File type validation enabled
-
-- [ ] **Connection Limits**
-  - [ ] Max concurrent requests per user: 100
-  - [ ] Max WebSocket connections per user: 10
-  - [ ] Database connection pooling configured
-
-### 3. Input Validation & Injection Prevention
-
-- [ ] **SQL Injection**
-  - [ ] All queries use parameterized statements (Diesel ORM)
-  - [ ] Dynamic table names sanitized via `sanitize_identifier()`
-  - [ ] No raw SQL string concatenation
-
-- [ ] **Cross-Site Scripting (XSS)**
-  - [ ] HTML output properly escaped
-  - [ ] Content-Security-Policy headers configured
-  - [ ] X-Content-Type-Options: nosniff
-
-- [ ] **Path Traversal**
-  - [ ] File paths sanitized (no `..` allowed)
-  - [ ] Operations restricted to tenant's `.gbdrive` scope
-  - [ ] Symbolic links not followed
-
-- [ ] **Command Injection**
-  - [ ] No shell command execution from user input
-  - [ ] BASIC scripts sandboxed in Rhai runtime
-
-### 4. Data Protection
-
-- [ ] **Encryption at Rest**
-  - [ ] Database encryption enabled
-  - [ ] Object storage (OtterIO) encryption enabled
-  - [ ] Secrets encrypted with AES-GCM
-
-- [ ] **Encryption in Transit**
-  - [ ] TLS 1.2+ required for all connections
-  - [ ] HTTPS enforced (no HTTP fallback)
-  - [ ] Internal service communication encrypted
-
-- [ ] **Secrets Management**
-  - [ ] API keys stored in environment variables
-  - [ ] No hardcoded credentials in code
-  - [ ] Secrets rotated regularly
-  - [ ] `.env` files excluded from version control
-
-- [ ] **Data Isolation**
-  - [ ] Multi-tenant data separation verified
-  - [ ] User cannot access other tenants' data
-  - [ ] Bot-level isolation enforced
-
-### 5. API Security
-
-- [ ] **URL Constants** (from `ApiUrls`)
-  - [ ] All routes use constants from `core/urls.rs`
-  - [ ] No hardcoded `/api/...` strings in route definitions
-  - [ ] URL parameters properly validated
-
-- [ ] **Request Validation**
-  - [ ] Content-Type validation
-  - [ ] Request size limits enforced
-  - [ ] Malformed JSON rejected
-
-- [ ] **Response Security**
-  - [ ] No sensitive data in error messages
-  - [ ] Stack traces disabled in production
-  - [ ] Consistent error response format
-
-### 6. Infrastructure Security
-
-- [ ] **Network Security**
-  - [ ] Firewall rules configured
-  - [ ] Internal services not exposed
-  - [ ] Database not publicly accessible
-
-- [ ] **Container Security**
-  - [ ] Non-root container users
-  - [ ] Read-only filesystem where possible
-  - [ ] Resource limits (CPU, memory) configured
-
-- [ ] **Logging & Monitoring**
-  - [ ] Authentication events logged
-  - [ ] Rate limit violations logged
-  - [ ] Error rates monitored
-  - [ ] Logs do not contain sensitive data (passwords, tokens)
-
-### 7. LLM & AI Security
-
-- [ ] **Prompt Injection Prevention**
-  - [ ] System prompts protected
-  - [ ] User input properly delimited
-  - [ ] Output validation enabled
-
-- [ ] **Token Limits**
-  - [ ] Max tokens per request: 128,000
-  - [ ] LLM requests rate limited: 60/minute
-  - [ ] Cost monitoring enabled
-
-- [ ] **Data Privacy**
-  - [ ] No PII sent to external LLM APIs (if applicable)
-  - [ ] Conversation data retention policy defined
-  - [ ] User consent obtained
-
-### 8. Compliance
-
-- [ ] **GDPR** (EU)
-  - [ ] Data processing agreements in place
-  - [ ] Right to deletion implemented
-  - [ ] Data export capability available
-  - [ ] Privacy policy published
-
-- [ ] **LGPD** (Brazil)
-  - [ ] Legal basis for processing documented
-  - [ ] Data protection officer designated
-  - [ ] Breach notification process defined
-
-- [ ] **SOC 2** (Enterprise)
-  - [ ] Access controls documented
-  - [ ] Change management process
-  - [ ] Incident response plan
-
-## Deployment Verification
-
-### Pre-Production Testing
-
-```bash
-# Run security-focused tests
-cargo test --all
-
-# Check for memory issues
-RUSTFLAGS="-Z sanitizer=address" cargo +nightly test
-
-# Verify rate limiting
-curl -X POST http://localhost:8080/api/test \
-  -H "Content-Type: application/json" \
-  --data '{}' \
-  --parallel --parallel-max 1000
-
-# Expected: HTTP 429 after limit exceeded
-```
-
-### Production Hardening
-
-```bash
-# Verify TLS configuration
-openssl s_client -connect your-domain.com:443 -tls1_2
-
-# Check security headers
-curl -I https://your-domain.com
-
-# Expected headers:
-# Strict-Transport-Security: max-age=31536000
-# X-Content-Type-Options: nosniff
-# X-Frame-Options: DENY
-# Content-Security-Policy: default-src 'self'
-```
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Headers | `curl -sI` | all six IMP-09 headers with documented values |
+| Auth | login on the login surface | directory-backed admin, no anonymous admin |
+| Limits | repeated requests | `429` at the documented rate |
+| Audit | `cargo audit` | no unpatched critical advisory |
+| Proxy | `caddy validate` | exit `0` |
+| Snapshot | `incus snapshot list` | pre-change snapshot exists |
 
 ## Incident Response
 
-### In Case of Security Incident
-
-1. **Contain**: Disable affected accounts/services
-2. **Investigate**: Review logs, identify scope
-3. **Notify**: Inform affected users within 72 hours (GDPR)
-4. **Remediate**: Fix vulnerability, rotate credentials
-5. **Document**: Create incident report
-
-### Emergency Contacts
-
-- Security Team: security@your-domain.com
-- Infrastructure: ops@your-domain.com
-- Legal/Compliance: legal@your-domain.com
+A failed gate stops the release. Record the failure and the evidence under `/tmp`, then follow [incident response](./incident-response.md) if exposure is possible. Do not re-run the probe until a different result is expected.
 
 ## Regular Security Tasks
 
-| Frequency | Task |
-|-----------|------|
-| Daily | Review authentication failure logs |
-| Weekly | Check rate limit violations |
-| Monthly | Rotate API keys and secrets |
-| Quarterly | Dependency vulnerability scan |
-| Annually | Full security audit |
+Repeat this checklist after every release that touches routes, auth or configuration, and run `cargo audit` weekly as required by IMP-10.
 
-## See Also
+## Roll back
 
-- [System Limits](./system-limits.md) - Resource constraints
-- [Security Features](./security-features.md) - Implementation details
-- [Compliance Requirements](./compliance-requirements.md) - Regulatory requirements
-- [Security Policy](./security-policy.md) - Organizational policies
+🔴 Restore the prior configuration from Vault or snapshot and redeploy with the [deploy runbook](../10-configuration-deployment/operations/runbook-deploy-rollback.md), then re-run the table.
+
+## Related
+
+- [Compliance requirements](./compliance-requirements.md)
+- [Security features](./security-features.md)
+- [Security policy](./security-policy.md)
+- [System limits](./system-limits.md)
+- [Security matrix](./security-matrix.md)

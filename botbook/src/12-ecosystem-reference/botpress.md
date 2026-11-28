@@ -1,461 +1,194 @@
 # Botpress Migration Guide 🟡 BETA
 
-Migrating chatbots from Botpress to General Bots.
+This guide maps Botpress concepts to the Chat and Drive surfaces shipped in General Bots Desktop.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Botpress is an open-source chatbot platform with visual flow builder and NLU. General Bots provides a simpler approach using LLM-based understanding and BASIC scripting, with integrated productivity features and native multi-channel support.
+| Capability | What ships |
+|---|---|
+| Surfaces | Chat and Drive only in the government edition (`apps=chat,drive`) |
+| Engines | On this computer, own server or key, free model, subscription agent |
+| Data | Local engine keeps text on the machine; other engines are chosen explicitly |
+| Install | Offline installer with SHA-256 checked assets in `botserver-installers/` |
+| Version | 7.1.2 from the root `Cargo.toml` |
 
 ## Why Migrate
 
-| Aspect | Botpress | General Bots |
-|--------|----------|--------------|
-| NLU Approach | Intent training required | LLM-based (no training) |
-| Flow Building | Visual + code | BASIC scripts |
-| Self-hosting | Available | Available |
-| AI Integration | Via hooks | Native LLM keywords |
-| Knowledge Base | Limited | Full RAG system |
-| Productivity Suite | Not included | Email, calendar, files, tasks |
-| Multi-channel | Via connectors | Native support |
-| Learning Curve | Moderate | Simple BASIC |
+The reason to move is data control: the local engine keeps text on the machine, and the installer is offline with verified assets. The trade-off is that the desktop edition offers Chat and Drive, not a visual flow builder.
 
 ## Concept Mapping
 
-| Botpress Concept | General Bots Equivalent |
-|------------------|------------------------|
-| Flows | BASIC scripts |
-| Nodes | BASIC statements |
-| Intents | LLM understanding |
-| Entities | `HEAR AS <type>` |
-| Slots | Variables |
-| Actions | BASIC keywords |
-| Hooks | `ON` triggers |
-| Content Types | TALK variations |
-| Knowledge Base | `.gbkb` folders |
-| Channels | Native multi-channel |
+| Botpress concept | General Bots Desktop equivalent |
+|---|---|
+| Flow | A `.bas` script in the bot repository |
+| Node | A BASIC statement |
+| Slot | A variable and `HEAR` input |
+| Content card | A chat message produced by `TALK` |
+| Knowledge base | Documents under the bot `.gbkb` prefix |
+| Channel connector | Not shipped in the desktop edition; the full platform has separate channels |
 
 ## Flow Migration
 
-### Botpress Flow Structure
+Rewrite each flow as a short script: ask with `TALK`, collect with `HEAR`, then answer from documents or a configured engine. Keep the script in `.gbdialog/` in the bot repository.
 
-```yaml
-# Botpress flow (simplified)
-nodes:
-  - id: entry
-    type: standard
-    next: ask_name
-  - id: ask_name
-    type: say_something
-    content: "What's your name?"
-    next: capture_name
-  - id: capture_name
-    type: listen
-    slot: name
-    next: greet
-  - id: greet
-    type: say_something
-    content: "Hello {{name}}!"
-```
+## Botpress Flow Structure
 
-### General Bots Equivalent
+A visual flow is a directed graph of nodes with slots. That graph is not imported; list its nodes and their order before writing the script.
 
-```basic
-' Simple and readable
-TALK "What's your name?"
-HEAR name AS NAME
-TALK "Hello " + name + "!"
-```
+## General Bots Equivalent
+
+A script is linear BASIC with registered keywords. Only keywords present in the BASIC reference are valid.
 
 ## Migration Examples
 
-### Simple Welcome Flow
+Start with the smallest flow that can be verified end to end: one question, one document answer, one follow-up.
 
-**Botpress:**
-- Entry node → Say "Welcome" → Listen for intent → Route to sub-flow
+## Simple Welcome Flow
 
-**General Bots:**
+A welcome flow is a `start.bas` script that greets the user and adds suggestions; it runs once per session (root `AGENTS.md`, `start.bas`).
 
-```basic
-USE KB "help-docs"
+## Lead Capture Flow
 
-SET CONTEXT "You are a friendly assistant for Acme Corp."
+Collect fields one at a time with `HEAR` and store them through a registered data keyword; do not assume a scoring keyword exists.
 
-TALK "Welcome! How can I help you today?"
-HEAR question
-answer = LLM question
-TALK answer
-```
+## FAQ Bot with Fallback
 
-### Lead Capture Flow
+Put the FAQ documents in `.gbkb`, ask one question at a time, and route a handoff only through a tool that is actually registered for the bot.
 
-**Botpress:**
-```
-Entry → Ask Name → Capture Slot → Ask Email → Capture Slot → 
-Ask Company → Capture Slot → Save to CRM → Thank You
-```
+## Multi-Step Booking Flow
 
-**General Bots:**
-
-```basic
-' lead-capture.bas
-TALK "I'd love to learn more about you!"
-
-TALK "What's your name?"
-HEAR name AS NAME
-
-TALK "And your work email?"
-HEAR email AS EMAIL
-
-TALK "What company are you with?"
-HEAR company
-
-' Save directly - no external action needed
-INSERT "leads", #{
-    name: name,
-    email: email,
-    company: company,
-    source: "chatbot",
-    created_at: NOW()
-}
-
-' Score the lead
-score = SCORE LEAD #{name: name, email: email, company: company}
-
-IF score.status = "hot" THEN
-    SEND MAIL TO "sales@company.com" SUBJECT "Hot Lead" BODY "New lead: " + name + " from " + company
-END IF
-
-TALK "Thanks, " + name + "! Someone from our team will be in touch soon."
-```
-
-### FAQ Bot with Fallback
-
-**Botpress:**
-- NLU intent matching
-- Knowledge base query
-- Fallback to human
-
-**General Bots:**
-
-```basic
-USE KB "faq"
-USE KB "product-docs"
-
-SET CONTEXT "Answer customer questions helpfully. If you cannot answer confidently, offer to connect with a human."
-
-TALK "What can I help you with?"
-HEAR question
-
-answer = LLM question
-
-' Check if confident answer
-IF CONTAINS(LOWER(answer), "i don't") OR CONTAINS(LOWER(answer), "not sure") THEN
-    TALK "I'm not certain about that. Would you like to speak with someone?"
-    HEAR wants_human AS BOOLEAN
-    IF wants_human THEN
-        CREATE TASK "Customer inquiry: " + question
-        SEND MAIL TO "support@company.com" SUBJECT "Chat Handoff" BODY question
-        TALK "I've notified our team. Someone will reach out shortly."
-    END IF
-ELSE
-    TALK answer
-END IF
-```
-
-### Multi-Step Booking Flow
-
-**Botpress:**
-```
-Select Service → Choose Date → Choose Time → Confirm → Book
-(Multiple nodes with slot filling)
-```
-
-**General Bots:**
-
-```basic
-TALK "Let's book your appointment."
-
-TALK "What service do you need?"
-HEAR service AS "Consultation", "Checkup", "Follow-up", "Emergency"
-
-TALK "What date works for you?"
-HEAR appt_date AS DATE
-
-TALK "What time?"
-HEAR appt_time AS HOUR
-
-' Check availability
-available = GET "https://calendar.api/available?date=" + appt_date + "&time=" + appt_time
-
-IF available THEN
-    BOOK service AT appt_date + " " + appt_time
-    TALK "Your " + service + " is confirmed for " + FORMAT(appt_date, "MMMM d") + " at " + appt_time
-ELSE
-    TALK "That slot isn't available. Would " + available.next + " work instead?"
-END IF
-```
+Booking needs a registered scheduling keyword and a tool backed by the bot data. If neither is present, keep the flow as a documented question rather than an automated booking.
 
 ## NLU Migration
 
-### Botpress Intents
+The desktop edition has no intent-training screen. Conversation behaviour comes from the bot prompt and the configured engine.
 
-```yaml
-# Botpress intent definition
-intents:
-  - name: order_status
-    utterances:
-      - where is my order
-      - track my order
-      - order status
-      - what happened to my order
-```
+## Botpress Intents
 
-### General Bots Approach
+Export the intent names and example utterances as a checklist; they describe behaviour to verify, not configuration to import.
 
-No intent definition needed. The LLM understands naturally:
+## General Bots Approach
 
-```basic
-USE KB "order-help"
-SET CONTEXT "Help customers with their orders."
+Write the expected behaviour in `PROMPT.md` / `PROMPT-{CHANNEL}.md` in the bot `.gbot/` folder; without that file the bot silently uses the generic fallback prompt (root `AGENTS.md`, Bot Source Rules).
 
-TALK "How can I help with your order?"
-HEAR question
+## Entity Extraction
 
-' LLM understands "where is my order", "track order", etc.
-' without explicit training
-answer = LLM question
-```
-
-### Entity Extraction
-
-**Botpress:**
-```yaml
-entities:
-  - name: order_number
-    type: pattern
-    pattern: "ORD-[0-9]{6}"
-```
-
-**General Bots:**
-
-```basic
-TALK "What's your order number?"
-HEAR order_number
-
-' Or with validation pattern
-IF NOT MATCH(order_number, "ORD-[0-9]{6}") THEN
-    TALK "Please enter a valid order number (e.g., ORD-123456)"
-    HEAR order_number
-END IF
-```
+Use `HEAR AS <type>` only for a type that exists in the keyword registry; otherwise collect the value as plain text and validate it in the script.
 
 ## Actions Migration
 
-### Botpress Custom Actions
+Replace a custom action with a tool `.bas` script executed by `CALL` or a tool execution message; no separate JavaScript action file is imported.
 
-```javascript
-// Botpress action
-const checkOrderStatus = async (orderId) => {
-  const response = await axios.get(`/api/orders/${orderId}`);
-  return response.data.status;
-};
-```
+## Botpress Custom Actions
 
-### General Bots
+List the external calls an action made and check whether a registered BASIC keyword, an app command or a tool exists for each one.
 
-```basic
-' Direct API call - no separate action file
-order = GET "https://api.company.com/orders/" + order_id
-TALK "Your order status is: " + order.status
-```
+## General Bots
+
+Chat cannot call raw REST directly; it uses keywords, tools and app commands (root `AGENTS.md`, Expose the feature to the LLM).
 
 ## Hooks Migration
 
-### Botpress Hooks
+Event-driven behaviour is written as `ON` handlers or in the bot prompt, using only registered triggers.
 
-```javascript
-// before_incoming_middleware hook
-bp.events.on('before_incoming_middleware', async (event) => {
-  // Custom logic
-});
-```
+## Botpress Hooks
 
-### General Bots Triggers
+Map each hook to the event that starts it. An unregistered event name is not a trigger.
 
-```basic
-' Event-driven triggers
-ON "message:received"
-    ' Log all messages
-    INSERT "message_log", #{
-        content: params.content,
-        user: params.user_id,
-        timestamp: NOW()
-    }
-END ON
+## General Bots Triggers
 
-ON "session:started"
-    ' Track new sessions
-    INSERT "sessions", #{
-        id: params.session_id,
-        started: NOW()
-    }
-END ON
-```
+Use the local keyword registry as the authority for trigger syntax; do not invent an event string.
 
 ## Content Types
 
-### Botpress Content
+The chat surface renders text and the UI cards that the shell supports; rich content types from another vendor are not imported.
 
-```javascript
-// Botpress content types
-{
-  type: 'builtin_card',
-  title: 'Product',
-  image: 'product.jpg',
-  actions: [{ title: 'Buy', action: 'buy' }]
-}
-```
+## Botpress Content
 
-### General Bots
+Export card text as plain text and keep any media in Drive.
 
-```basic
-' Text
-TALK "Hello!"
+## General Bots
 
-' Image
-TALK IMAGE "/products/featured.jpg"
-
-' File
-TALK FILE "/docs/brochure.pdf"
-
-' Suggestions
-ADD SUGGESTION "View Products"
-ADD SUGGESTION "Contact Sales"
-ADD SUGGESTION "Get Help"
-TALK "What would you like to do?"
-```
+Use `TALK` for text and Drive attachments for files; the assistant shell renders markdown in replies.
 
 ## Knowledge Base Migration
 
-### Botpress Q&A
+Copy the exported Q&A and documents into the bot `.gbkb/` prefix and verify retrieval with a few known questions.
 
-Limited to question-answer pairs.
+## Botpress Q&A
 
-### General Bots RAG
+A Q&A pair becomes a document or a short answer file; there is no intent-to-answer mapping to import.
 
-Full document support:
+## General Bots RAG
 
-```
-my-bot.gbkb/
-├── products/
-│   ├── catalog.pdf
-│   ├── specs.xlsx
-│   └── pricing.md
-├── support/
-│   ├── faq.md
-│   └── troubleshooting.md
-└── company/
-    ├── about.md
-    └── policies.pdf
-```
-
-```basic
-USE KB "products"
-USE KB "support"
-USE KB "company"
-
-answer = LLM customer_question
-```
+Retrieval behaviour and configuration keys live under `botserver/src/core/bot/kb_context/`; no chunk size or top-k value is documented here.
 
 ## Channel Migration
 
-### Botpress Channels
+The government desktop edition ships Chat and Drive only. The full platform supports other channels separately (root `AGENTS.md`, Ports & Services).
 
-Requires separate connector configuration for each channel.
+## Botpress Channels
 
-### General Bots
+List the channels the old bot served and decide which need the full platform rather than the desktop edition.
 
-Native multi-channel with same code:
+## General Bots
 
-```basic
-' Works everywhere: Web, WhatsApp, Teams, Slack, Telegram, SMS
-TALK "How can I help?"
-HEAR question
-answer = LLM question
-TALK answer
-```
+Chat and Drive run inside one desktop shell; no channel connector is configured from this page.
 
 ## Database and State
 
-### Botpress State
+Bot memory is stored by the runtime; persistent rows belong in the application database through registered data keywords.
 
-```javascript
-// Botpress user state
-event.state.user.name = 'John';
-event.state.session.orderId = '12345';
-```
+## Botpress State
 
-### General Bots
+Export any state values that must survive a conversation; they are not imported automatically.
 
-```basic
-' Session/conversation memory
-SET BOT MEMORY "customer_name", name
-SET BOT MEMORY "current_order", order_id
+## General Bots
 
-' Retrieve
-name = GET BOT MEMORY "customer_name"
-
-' Persistent storage
-INSERT "customers", #{name: name, email: email}
-customer = FIND "customers", "email = '" + email + "'"
-```
+Use `SET BOT MEMORY` / `GET BOT MEMORY` when those keywords are registered for the bot, otherwise keep state in a bot table.
 
 ## What You Gain
 
-**Simpler Development:** BASIC scripts are more readable than visual flows with scattered code.
-
-**No NLU Training:** LLM understands variations without explicit intent training.
-
-**Native AI:** Full LLM integration without plugins.
-
-**Productivity Suite:** Built-in email, calendar, files, and tasks.
-
-**Unified Platform:** Chat, automation, and productivity in one system.
-
-**True Multi-Channel:** Same code works everywhere without channel-specific configuration.
+- Text can stay on the machine when the local engine is selected.
+- Scripts and prompts live in the bot repository and are versioned.
+- The installer is offline and verifies each component checksum.
 
 ## Migration Checklist
 
-### Pre-Migration
+1. Export flows, Q&A and channel settings from Botpress.
+2. Write one `.bas` script per flow using registered keywords.
+3. Copy documents into `.gbkb/` and commit prompts in `.gbot/`.
+4. Verify answers with a small question set.
+5. Deploy the desktop installer to the user machine.
 
-- [ ] Export Botpress flows and content
-- [ ] Document intents and entities
-- [ ] List custom actions
-- [ ] Export Q&A/knowledge base
-- [ ] Note channel configurations
+## Pre-Migration
 
-### Migration
+Keep the export in `/tmp` and record the product version 7.1.2 from the root `Cargo.toml` in the migration notes.
 
-- [ ] Set up General Bots environment
-- [ ] Create BASIC scripts for main flows
-- [ ] Build knowledge base structure
-- [ ] Implement entity validation
-- [ ] Configure channels
-- [ ] Test all flows
+## Migration
 
-### Post-Migration
+Write scripts, documents and prompts; do not edit the materialized work-dir copy of a git-owned bot.
 
-- [ ] Compare conversation quality
-- [ ] Verify integrations
-- [ ] Train team
-- [ ] Redirect channel endpoints
-- [ ] Decommission Botpress
+## Post-Migration
+
+Compare a fixed set of conversations before decommissioning Botpress.
 
 ## See Also
 
-- [Dialog Basics](../04-basic-scripting/basics.md) - Script fundamentals
-- [HEAR Keyword](../04-basic-scripting/keyword-hear.md) - Input validation
-- [Knowledge Base](../03-knowledge-ai/README.md) - RAG configuration
-- [Platform Comparison](./comparison-matrix.md) - Full comparison
+Authority: `botserver/.product.gblite`, root `AGENTS.md`, `DESIGN-SYSTEM.md` §0 and the BASIC reference.
+
+## Limits
+
+- No Botpress import tool, connector or flow converter exists in this repository.
+- No intent training UI ships in the desktop edition.
+- No model name, chunk size or top-k value is claimed here.
+- Competitor features are described only as migration inputs, not as General Bots features.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [Dialog Basics](../04-basic-scripting/basics.md)
+- [HEAR Keyword](../04-basic-scripting/keyword-hear.md)
+- [Knowledge Base](../03-knowledge-ai/README.md)

@@ -1,35 +1,38 @@
 # Project Members (Vibe) 🟡 PREVIEW
 
-> **Preview application.** Part of the [Vibe](./vibe.md) workspace, usable today, not yet part of the supported surface.
+<img src="../../assets/suite/vibe-members-screen.svg" alt="Vibe project members screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where the project members view appears in the desktop">
 
-<img src="../../assets/suite/vibe-members-screen.svg" alt="Vibe-Members Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Project Members controls who can work on a Vibe project and who owns it.
+Project Members is a toolwindow inside [Vibe](./vibe.md) for the users and groups attached to a project.
 
-## What it does
+## Open it
 
-| Capability | Detail |
+Open **Vibe** from **Start** (with **Preview mode** on) and choose **Project Members** on Vibe's toolbar. There is no `vibe-members` tile in **Start**.
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Members** | The people attached to the selected project |
-| **Roles** | What each member is allowed to do |
-| **Adding members** | Search for a person by name or email and add them |
-| **Ownership transfer** | Hand the project to another owner, chosen by searching for the new owner's name or email |
+| Open the list | **Project Members**, **Project members list**, **Loading members…** |
+| Find a person or group | **Search user by name or email…** |
+| Add someone | **Add**, **user**, **group** |
+| Assign a role | **viewer**, **developer**, **admin** |
+| Change ownership | **Transfer Ownership**, **Search new owner by name or email…** |
 
-## Why ownership transfer is separate
+1. Open [Vibe](./vibe.md) and choose **Project Members**.
+2. Use **Search user by name or email…**, then **Add** and set a role of **viewer**, **developer** or **admin**.
+3. Use **Transfer Ownership** when a different owner is required.
 
-Deleting the owner of a project would orphan it — its runs, deploys and database would have no accountable owner. Transferring ownership first is the safe sequence, which is why it is a first-class action rather than a side effect of removing a member.
+## Limits
 
-## Opening it
+- The registry has no `vibe-members` entry; this is a Vibe toolwindow (`vibeMembersModal`) with no launcher visibility or status of its own.
+- Member changes are subject to the same role rules as the other administrative surfaces; see [RBAC overview](../../09-security/rbac-overview.md).
 
-Turn on the **Preview** switch in the left sidebar, then open **Project Members** from the app menu. Membership is per project, so select the project first.
+## Related
 
-## Security note
-
-Adding a member grants access to that project's code, environment and data. Check the role you are assigning rather than defaulting to the most permissive one.
-
-## See Also
-
-- [Vibe](./vibe.md) - The project workspace
-- [Roles and permissions](../../09-security/rbac-overview.md) - How roles are evaluated
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Vibe](./vibe.md)
+- [RBAC overview](../../09-security/rbac-overview.md)
+- [Suite apps](./README.md)

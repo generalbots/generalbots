@@ -1,67 +1,25 @@
 # ADD MEMBER Keywords 🟡 BETA
 
-Manage team and group membership within bots.
+`ADD MEMBER` adds a person to the conversation.
 
-## Keywords
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-| Keyword | Purpose |
-|---------|---------|
-| `ADD_MEMBER` | Add user to a group with role |
-| `REMOVE_MEMBER` | Remove user from group |
-| `CREATE_TEAM` | Create a new team |
-| `LIST_MEMBERS` | List group members |
+## What it does
 
-## ADD_MEMBER
+`ADD MEMBER` registers a participant so they can be addressed in the session.
 
-```basic
-result = ADD_MEMBER group_id, user_email, role
-```
+## Unregistered forms
 
-### Parameters
+`REMOVE_MEMBER`, `CREATE_TEAM`, `LIST_MEMBERS` and the underscore spellings are not in the closed catalog.
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `group_id` | String | Team or group identifier |
-| `user_email` | String | Email of user to add |
-| `role` | String | Role: "admin", "member", "viewer" |
+## Limits
 
-### Example
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `chat` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
 
-```basic
-result = ADD_MEMBER "team-sales", "john@company.com", "member"
-TALK "Added user: " + result
-```
-
-## REMOVE_MEMBER
-
-```basic
-result = REMOVE_MEMBER "team-sales", "john@company.com"
-```
-
-## CREATE_TEAM
-
-```basic
-members = ["alice@company.com", "bob@company.com"]
-result = CREATE_TEAM "Project Alpha", "Development team", members
-```
-
-## LIST_MEMBERS
-
-```basic
-members = LIST_MEMBERS "team-sales"
-FOR EACH member IN members
-    TALK member.email + " - " + member.role
-NEXT
-```
-
-## Roles
-
-| Role | Permissions |
-|------|-------------|
-| `admin` | Full control, manage members |
-| `member` | Standard access |
-| `viewer` | Read-only access |
-
-## See Also
+## Related
 
 - [ADD BOT](./keyword-add-bot.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

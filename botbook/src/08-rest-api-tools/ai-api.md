@@ -1,120 +1,58 @@
 # AI API 🟡 BETA
 
-The AI API provides endpoints for managing AI models, inference, training, and advanced AI operations.
+The LLM family holds the routes mounted for chat, models and model accounts.
 
-## Status: Roadmap
-
-This API is on the development roadmap. The endpoints documented below represent the planned interface design.
-
-## Base URL
-
-```
-http://localhost:8080/api/ai
-```
-
-## Authentication
-
-Uses the standard botserver authentication mechanism with appropriate role-based permissions.
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Endpoints
 
-### Model Management
+Exact lines from the [Generated api-llm reference](./generated/api-llm.md); the generated page is the full table.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/ai/models` | List available models |
-| GET | `/api/ai/models/{model_id}` | Get model details |
-| POST | `/api/ai/models/deploy` | Deploy a new model |
-| DELETE | `/api/ai/models/{model_id}` | Remove a model |
+| Method | Path |
+|---|---|
+| DELETE | `/api/llm/accounts` |
+| GET | `/api/llm/accounts` |
+| POST | `/api/llm/accounts` |
+| PUT | `/api/llm/accounts` |
+| DELETE | `/api/llm/accounts/:param` |
+| DELETE | `/api/llm/accounts/models` |
+| POST | `/api/llm/accounts/models` |
+| GET | `/api/llm/config` |
 
-### Inference
+## Example
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/ai/inference` | Run inference on input data |
-| POST | `/api/ai/chat/completions` | Chat completion endpoint |
-| POST | `/api/ai/embeddings` | Generate embeddings |
+Minimal HTTP exchange for the first verified route (schemas are not modeled in the generated reference).
 
-### Training
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/ai/training/start` | Start a training job |
-| GET | `/api/ai/training/{job_id}/status` | Get training job status |
-| POST | `/api/ai/training/{job_id}/cancel` | Cancel training job |
-
-### Model Configuration
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/ai/models/{model_id}/config` | Get model configuration |
-| PUT | `/api/ai/models/{model_id}/config` | Update model configuration |
-
-## Request Examples
-
-### List Available Models
-
-```bas
-models = GET "/api/ai/models"
-FOR EACH model IN models
-    TALK model.name + " - " + model.status
-NEXT
+```http
+DELETE /api/llm/accounts HTTP/1.1
+Host: localhost:8080
+Authorization: Bearer <token>
 ```
 
-### Chat Completion
-
-```bas
-request = NEW OBJECT
-request.model = "gpt-4"
-request.messages = NEW ARRAY
-request.messages.ADD({"role": "user", "content": "Hello, how are you?"})
-
-response = POST "/api/ai/chat/completions", request
-TALK response.choices[0].message.content
+```http
+HTTP/1.1 200 OK
 ```
 
-### Generate Embeddings
+## What it does
 
-```bas
-request = NEW OBJECT
-request.input = "Convert this text to embeddings"
-request.model = "text-embedding-3-small"
+| Capability | Verified endpoint | Registered in |
+|---|---|---|
+| Llm accounts | `DELETE /api/llm/accounts` | `botserver/crates/botsettings/src/model_config/accounts.rs` |
+| Llm accounts | `GET /api/llm/accounts` | `botserver/crates/botsettings/src/model_config/accounts.rs` |
+| Llm accounts | `POST /api/llm/accounts` | `botserver/crates/botsettings/src/model_config/accounts.rs` |
+| Llm accounts | `PUT /api/llm/accounts` | `botserver/crates/botsettings/src/model_config/accounts.rs` |
+| Llm accounts | `DELETE /api/llm/accounts/:param` | `botserver/crates/botsettings/src/model_config/accounts.rs` |
+| Accounts models | `DELETE /api/llm/accounts/models` | `botserver/crates/botsettings/src/model_config/accounts.rs` |
+| Accounts models | `POST /api/llm/accounts/models` | `botserver/crates/botsettings/src/model_config/accounts.rs` |
+| Llm config | `GET /api/llm/config` | `botserver/crates/botsettings/src/model_config/mod.rs` |
 
-result = POST "/api/ai/embeddings", request
-embedding = result.data[0].embedding
-```
+## Limits
 
-### Start Training Job
+- The [Generated api-llm reference](./generated/api-llm.md) is authoritative: no endpoint outside its table is inferred here.
+- Routes require an authenticated session unless listed in the anonymous allowlist in `botsecurity-auth/src/auth_api/public_routes.rs`.
+- The generated table does not model request or response fields; consult the mounted handler for them.
 
-```bas
-training_config = NEW OBJECT
-training_config.base_model = "llama-2-7b"
-training_config.dataset = "my-training-data"
-training_config.epochs = 3
+## Related
 
-job = POST "/api/ai/training/start", training_config
-TALK "Training job started: " + job.id
-```
-
-## Response Codes
-
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 201 | Created |
-| 202 | Accepted (for async operations) |
-| 400 | Bad Request |
-| 401 | Unauthorized |
-| 403 | Forbidden |
-| 404 | Model or resource not found |
-| 429 | Rate limit exceeded |
-| 500 | Internal Server Error |
-
-## Required Permissions
-
-| Endpoint Category | Required Role |
-|-------------------|---------------|
-| Model Management | `admin` or `model_manager` |
-| Inference | `user` or higher |
-| Training | `admin` or `trainer` |
-| Model Configuration | `admin` |
+- [Generated api-llm reference](./generated/api-llm.md) - Full verified route table.
+- [Chapter overview](./README.md)

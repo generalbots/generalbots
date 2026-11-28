@@ -1,33 +1,24 @@
 # WEATHER / FORECAST Keywords 🟡 BETA
 
-Get weather information for any location using OpenWeatherMap API.
+`WEATHER` retrieves current conditions for a place.
 
-## WEATHER
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-```basic
-result = WEATHER "London"
-TALK result
-```
+## What it does
 
-Returns current conditions: temperature, humidity, wind, visibility.
+`WEATHER` and `FORECAST` are registered in `crates/botbasic_comms/src/keywords/weather.rs`.
 
 ## FORECAST
 
-```basic
-result = FORECAST "Paris", 5
-TALK result
-```
+`FORECAST` is the registered companion for multi-day data.
 
-Returns multi-day forecast with high/low temps and rain chance.
+## Limits
 
-## Configuration
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `video` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
 
-Add to `config.csv`:
+## Related
 
-```csv
-weather-api-key,your-openweathermap-api-key
-```
-
-Get a free API key at [openweathermap.org](https://openweathermap.org/api).
-
-## See Also
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

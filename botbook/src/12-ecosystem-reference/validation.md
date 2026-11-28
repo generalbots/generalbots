@@ -1,61 +1,101 @@
 # Validation 🟡 BETA
 
-Post-migration testing and verification procedures.
+Post-migration validation is a fixed set of checks that proves the new bot answers from the data you moved.
+
+![The desktop guide map](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Validation ensures that migrated systems and data are functioning correctly in the new self-hosted environment. A thorough validation process catches issues early and builds confidence in the new platform before full cutover.
+| Check | What it proves |
+|---|---|
+| User access | Sign-in works and the right engine is selected |
+| Data integrity | Imported files are present and readable |
+| Email functionality | Mail configuration is reachable where the full platform is used |
+| Document search | Questions are answered from the imported knowledge base |
 
 ## Key Areas to Validate
 
+Validate one area at a time and keep the evidence with the tracking issue. A change is not accepted on the strength of the diff alone.
+
 ### User Access
 
-The first priority is confirming that users can authenticate successfully. Verify that login works with the correct credentials and that permissions are properly assigned based on user roles. If single sign-on was configured, test the SSO flow to ensure tokens are being issued and validated correctly.
+In the government desktop edition the administrator is created by the first-run wizard and signs in through `/api/auth/login`. The window stays hidden until the local service answers (root `AGENTS.md`, Sidecar Lifecycle).
 
 ### Data Integrity
 
-Data integrity validation confirms that all files transferred completely and accurately. Compare file counts between source and destination systems, verify that file sizes match the originals, and check that timestamps were preserved during migration. Spot-check important documents by opening them to confirm content integrity.
+List the bot buckets with `oc` and confirm the `.gbkb/` and `.gbdrive/` prefixes contain the exported files. Check a checksum for each transferred batch.
 
 ### Email Functionality
 
-Email validation requires testing both sending and receiving capabilities. Confirm that folder structures and existing messages transferred intact. Verify that email aliases and distribution lists function as expected, and test that mail routing delivers messages to the correct destinations.
+Mail is a full-platform capability; the desktop product is Chat and Drive. Test through the stack mail service only where it is deployed.
 
 ### Document Search
 
-Search functionality depends on proper indexing of migrated content. Verify that searches return expected results for known documents. Confirm that all documents are accessible through search results, and check that indexing has completed for the full document corpus.
+Ask questions whose answers are written in the imported documents. If the answer is wrong, fix the source document or the bot prompt, not a guessed retrieval parameter.
 
 ## Testing Approach
 
+1. Smoke test: start the app, sign in, ask one question.
+2. User acceptance test: run the fixed question set a user would ask.
+3. Load test: repeat on the target machine with realistic document volume.
+4. Record each result in the issue.
+
 ### Smoke Testing
 
-Smoke testing provides quick verification of basic functionality before deeper testing begins. Run a login test to confirm authentication works, send a test email to verify mail flow, search for a known document to test the search index, and access several key files to confirm storage connectivity.
+Open the desktop route, wait for the chat window, and ask one question that exists in the knowledge base.
 
 ### User Acceptance Testing
 
-User acceptance testing has actual users verify the system meets their needs. Users should confirm their data is present and accessible, verify that their daily workflows still function correctly, and assess whether performance is acceptable for their tasks.
+Use the questions collected from the source system; do not invent a friendlier set.
 
 ### Load Testing
 
-Load testing validates system behavior under realistic usage conditions. Test concurrent user access to identify bottlenecks, transfer large files to verify storage performance, and run search queries under load to ensure the search infrastructure scales appropriately.
+Measure on the target hardware. No document count or response-time target is published here.
 
 ## Common Issues
 
+| Symptom | Check |
+|---|---|
+| Sign-in fails | Administrator state and `/api/auth` |
+| Missing answer | Document is in `.gbdrive/` instead of `.gbkb/` |
+| Slow answers | Engine choice and local machine capacity |
+| Wrong answer | Source document content or bot prompt |
+
 ### Authentication Problems
 
-Authentication failures typically stem from incorrect credentials, certificate validation issues, or domain configuration problems. Check that usernames and passwords were migrated correctly, verify SSL certificates are valid and trusted, and confirm DNS records point to the correct servers.
+A chat socket opened before `/api/auth` answers carries empty identity fields; open the socket only after auth completes (root `AGENTS.md`, gbgov Edition).
 
 ### Missing Data
 
-Missing data usually results from incomplete transfers, permission errors during migration, or format incompatibilities between systems. Re-run transfer jobs for missing items, check source system permissions, and verify file format support in the destination system.
+Re-copy the affected batch with `oc` and confirm the bucket prefix. Keep the export until the file is verified.
 
 ### Performance Issues
 
-Performance problems often manifest as slow searches, network bottlenecks, or resource constraints. Review search index configuration, check network bandwidth between components, and monitor CPU, memory, and disk usage to identify resource limitations.
+Measure one engine at a time. The free engine has lower usage limits and sends text outside the machine.
 
 ## Validation Checklist
 
-Before declaring migration complete, confirm that all users can authenticate successfully, email send and receive functionality works correctly, files are accessible with proper permissions, search returns accurate results, backup jobs are running successfully, and monitoring systems are actively tracking the new environment.
+- [ ] Sign-in works and the chosen engine is shown in Settings.
+- [ ] Every exported batch has a matching bucket entry.
+- [ ] A fixed question set is answered from the imported documents.
+- [ ] No secret, token or internal address appears in an artifact.
+- [ ] Results are attached to the tracking issue with evidence.
 
 ## Next Steps
 
-Once validation completes successfully, proceed to user communication and training. Review the migration overview for next steps, and consult the common concepts guide for ongoing maintenance procedures.
+Keep the source export until validation passes, then close the issue with per-criterion evidence.
+
+## Limits
+
+- No timeline, price or model name is promised for validation.
+- No chunk size, top-k value or confidence threshold is documented here.
+- The desktop edition validates Chat and Drive; other apps belong to the full platform.
+- A passing smoke test alone is not acceptance evidence.
+
+## Related
+
+- [Migration Overview](./overview.md)
+- [Common Migration Concepts](./common-concepts.md)
+- [Knowledge Base Migration](./kb-migration.md)
+- [Automation Scripts](./automation.md)
+- [Start using GB Lite](../lite/01-start.md)

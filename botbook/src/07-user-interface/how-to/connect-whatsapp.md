@@ -1,700 +1,189 @@
 # How To: Connect WhatsApp 🟡 BETA
 
-> **Tutorial 5 of the Channels Series**
->
-> *Connect your bot to WhatsApp in 20 minutes*
+**What it is.** WhatsApp is a messaging channel: inbound messages reach the bot and bot answers are delivered back through the provider adapter. The adapter and its auth fields live in the integration catalog and provider crate, not in a page.
 
----
+**Open it.** Open **Settings › Integrations** in the suite, or read the channel setup reference for the server-side fields.
 
-<img src="../../assets/07-user-interface/step-flow-4-steps.svg" alt="Connect WhatsApp - 4 Step Process" style="max-width: 100%; height: auto;">
+**Do this.** Supply the provider credentials from Vault, register the webhook with the provider, then send a test message and check it in the bot's Chat history.
 
----
+**Limits.** No Meta Business step-by-step is in this repository, so none is reproduced here. Do not quote message windows, quality ratings or token lifetimes from this page.
 
 ## Objective
 
-By the end of this tutorial, you will have:
-- Created a Meta Business account
-- Set up a WhatsApp Business App
-- Connected WhatsApp to your General Bots instance
-- Tested the connection with a real message
-
----
+Have one WhatsApp number deliver messages to a bot and receive its answers.
 
 ## Time Required
 
-⏱️ **20 minutes**
-
----
+No estimate is published in the source. Provider review time is outside this repository.
 
 ## Prerequisites
 
-Before you begin, make sure you have:
-
-- [ ] A working bot (see [Create Your First Bot](./create-first-bot.md))
-- [ ] A phone number for WhatsApp Business (cannot be used with regular WhatsApp)
-- [ ] A Facebook account
-- [ ] Administrator access to General Bots
-
----
+- A bot that already answers in Chat.
+- WhatsApp Business credentials in Vault, not in a file.
+- A publicly reachable webhook URL from your proxy configuration.
 
 ## Understanding WhatsApp Integration
 
-<img src="../../assets/07-user-interface/whatsapp-integration-flow.svg" alt="WhatsApp Integration Flow" style="max-width: 100%; height: auto;">
-
----
+| Layer | Authority |
+|---|---|
+| Provider, auth and actions | `botserver/src/apps/integration_catalog/` and `botserver/crates/botintegrations/src/providers/` |
+| Channel setup | [WhatsApp Quick Start](../../06-channels/whatsapp-quick-start.md) |
+| Bot identity on the channel | `PROMPT-WHATSAPP.md` in the bot's `.gbot/` |
 
 ## Step 1: Set Up Meta Business Account
 
 ### 1.1 Go to Meta for Developers
 
-Open your browser and navigate to:
-
-**https://developers.facebook.com**
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  🌐 Browser                                                     [─][□][×]│
-├─────────────────────────────────────────────────────────────────────────┤
-│  ← → ↻  │ https://developers.facebook.com                        │ ☆ │  │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│                     Meta for Developers                                 │
-│                                                                         │
-│                   ┌─────────────────────┐                               │
-│                   │      Log In         │                               │
-│                   └─────────────────────┘                               │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+External provider consoles are not part of this repository. Obtain the account and app from your organisation's provider administrator.
 
 ### 1.2 Log In with Facebook
 
-1. Click **Log In**
-2. Enter your Facebook credentials
-3. Click **Log In**
+Provider sign-in is handled by the provider, not by General Bots. Never store a provider session token in the repository.
 
 ### 1.3 Create a Meta Business Account (If Needed)
 
-If you don't have a business account:
-
-1. Go to **https://business.facebook.com**
-2. Click **Create Account**
-3. Enter your business name
-4. Enter your name and business email
-5. Click **Submit**
-
-💡 **Note**: You can use your personal Facebook account, but a business account is recommended for production use.
-
-✅ **Checkpoint**: You should now be logged into Meta for Developers.
-
----
+Account creation is a provider-side step. Record the resulting identifiers in Vault.
 
 ## Step 2: Create a WhatsApp App
 
 ### 2.1 Go to My Apps
 
-Click **My Apps** in the top navigation.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Meta for Developers                           [My Apps ▼] [👤 Account] │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│                              My Apps                                    │
-│                              ───────                                    │
-│                                                                         │
-│                   ┌─────────────────────────┐                           │
-│                   │     + Create App        │ ◄── Click here            │
-│                   └─────────────────────────┘                           │
-│                                                                         │
-│                   You don't have any apps yet.                          │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Provider console navigation is not documented here.
 
 ### 2.2 Create a New App
 
-1. Click **Create App**
-2. Select **Business** as the app type
-3. Click **Next**
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Create an App                                                    [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Select an app type:                                                    │
-│                                                                         │
-│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐         │
-│  │    Consumer     │  │   ● Business    │  │     Gaming      │         │
-│  │                 │  │   ◄── Select    │  │                 │         │
-│  │  For consumer   │  │                 │  │  For game       │         │
-│  │  apps           │  │  For business   │  │  integrations   │         │
-│  │                 │  │  integrations   │  │                 │         │
-│  └─────────────────┘  └─────────────────┘  └─────────────────┘         │
-│                                                                         │
-│                                                        [Next]           │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Create the app in the provider console and keep its identifier with the other channel credentials.
 
 ### 2.3 Fill In App Details
 
-| Field | What to Enter | Example |
-|-------|---------------|---------|
-| **App Name** | Your bot's name | My Company Bot |
-| **App Contact Email** | Your email | admin@company.com |
-| **Business Account** | Select or create | My Company |
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Add App Details                                                  [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  App Name:                                                              │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ My Company Bot                                                  │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  App Contact Email:                                                     │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ admin@company.com                                               │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Business Account:                                                      │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ My Company                                              [▼]     │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│                                                    [Create App]         │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-4. Click **Create App**
-5. Complete the security check if prompted
+Use your organisation's real details. Do not copy example values from documentation into production.
 
 ### 2.4 Add WhatsApp to Your App
 
-1. In the app dashboard, scroll to **Add Products**
-2. Find **WhatsApp** and click **Set Up**
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Add Products to Your App                                               │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐         │
-│  │   Messenger     │  │   📱 WhatsApp   │  │   Instagram     │         │
-│  │                 │  │                 │  │                 │         │
-│  │   [Set Up]      │  │   [Set Up] ◄──  │  │   [Set Up]      │         │
-│  │                 │  │   Click here    │  │                 │         │
-│  └─────────────────┘  └─────────────────┘  └─────────────────┘         │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-✅ **Checkpoint**: WhatsApp should now appear in your app's left sidebar.
-
----
+Enable the WhatsApp product on the provider side; the General Bots side only consumes the credentials and webhook.
 
 ## Step 3: Configure WhatsApp Settings
 
 ### 3.1 Get Your API Credentials
 
-In the left sidebar, click **WhatsApp** → **API Setup**.
-
-You'll see:
-- **Phone number ID** - Identifies your WhatsApp number
-- **WhatsApp Business Account ID** - Your business account
-- **Temporary access token** - For testing (expires in 24 hours)
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  WhatsApp > API Setup                                                   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  STEP 1: Select Phone Numbers                                           │
-│  ────────────────────────────                                           │
-│                                                                         │
-│  From: [Test Number - 15550001234         ▼]                           │
-│                                                                         │
-│  To: (Add a recipient phone number for testing)                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ +1 555 123 4567                                                 │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ─────────────────────────────────────────────────────────────────────  │
-│                                                                         │
-│  STEP 2: Send Messages with the API                                     │
-│  ──────────────────────────────────                                     │
-│                                                                         │
-│  Temporary Access Token:                                                │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ EAAGm0PX4ZCp...                                        [Copy]   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│  ⚠️ This token expires in 24 hours. Use System User for production.     │
-│                                                                         │
-│  Phone Number ID: 123456789012345                          [Copy]       │
-│  WhatsApp Business Account ID: 987654321098765             [Copy]       │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-📝 **Write down these values** - You'll need them in the next step:
-- Phone Number ID: `_______________`
-- Access Token: `_______________`
+Read the phone number id, business account id and access token from Vault. The adapter expects them as configuration, never as literals in source.
 
 ### 3.2 Create a Permanent Access Token
 
-For production, you need a permanent token:
-
-1. Go to **Business Settings** → **System Users**
-2. Click **Add** to create a system user
-3. Name it (e.g., "WhatsApp Bot")
-4. Set role to **Admin**
-5. Click **Generate Token**
-6. Select your app and the `whatsapp_business_messaging` permission
-7. Click **Generate Token**
-
-💡 **Important**: Save this token securely! You won't be able to see it again.
+Token creation is a provider operation whose exact steps live outside this repository. Store the result in Vault.
 
 ### 3.3 Configure the Webhook
 
-The webhook tells Meta where to send incoming messages.
-
-1. In the left sidebar, click **WhatsApp** → **Configuration**
-2. Under **Webhook**, click **Edit**
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Webhook Configuration                                            [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Callback URL:                                                          │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ https://your-bot-server.com/webhook/whatsapp                    │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Verify Token:                                                          │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ your-custom-verify-token-here                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ⚠️ Your server must respond to Meta's verification request             │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                    Verify and Save                              │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-**Enter these values:**
-
-| Field | Value |
-|-------|-------|
-| Callback URL | `https://your-server.com/webhook/whatsapp` |
-| Verify Token | A secret string you create (e.g., `my_bot_verify_123`) |
-
-3. Click **Verify and Save**
+Point the provider webhook at the botserver webhook route published by your proxy. Confirm the route with the endpoint catalog rather than guessing a path.
 
 ### 3.4 Subscribe to Webhook Events
 
-After verifying, select which events to receive:
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Webhook Fields                                                         │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ☑ messages              ◄── Required! Receive incoming messages       │
-│  ☐ message_template_status_update                                       │
-│  ☐ phone_number_name_update                                             │
-│  ☐ phone_number_quality_update                                          │
-│  ☑ account_review_update                                                │
-│  ☐ account_update                                                       │
-│  ☐ business_capability_update                                           │
-│  ☐ flows                                                                │
-│  ☑ security                                                             │
-│  ☑ message_echoes                                                       │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-At minimum, select:
-- **messages** (required - to receive user messages)
-
-✅ **Checkpoint**: Webhook should show as "Active" with a green indicator.
-
----
+Subscribe only to the message events the adapter consumes. Verify the subscription in the provider console.
 
 ## Step 4: Configure General Bots
 
 ### 4.1 Open Bot Settings
 
-1. In General Bots, go to **Sources**
-2. Click **⚙️** on your bot
-3. Go to the **Channels** tab
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Bot Settings: support                                            [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ┌──────────┬──────────┬──────────┬──────────┬──────────┐              │
-│  │ General  │    AI    │*Channels*│ Security │ Advanced │              │
-│  └──────────┴──────────┴──────────┴──────────┴──────────┘              │
-│                                                                         │
-│  CONNECTED CHANNELS                                                     │
-│  ──────────────────                                                     │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ 🌐 Web Chat                                      Status: ● On   │   │
-│  │    Embedded widget on your website                              │   │
-│  │    [Configure]                                                  │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ 📱 WhatsApp                                      Status: ○ Off  │   │
-│  │    Not configured                                               │   │
-│  │    [Configure] ◄── Click here                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Open **Settings** in the shell and find the integrations section. Channel-level fields are server configuration.
 
 ### 4.2 Enter WhatsApp Credentials
 
-Click **Configure** for WhatsApp and enter your credentials:
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  WhatsApp Configuration                                           [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  META API CREDENTIALS                                                   │
-│  ────────────────────                                                   │
-│                                                                         │
-│  Phone Number ID:                                                       │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ 123456789012345                                                 │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Access Token:                                                          │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ ••••••••••••••••••••••••••••••••••••••                          │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Verify Token:                                                          │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ my_bot_verify_123                                               │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│  ⚠️ Must match the token you set in Meta Developer Portal               │
-│                                                                         │
-│  ─────────────────────────────────────────────────────────────────────  │
-│                                                                         │
-│  WEBHOOK URL (provide this to Meta)                                     │
-│  ──────────────────────────────────                                     │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ https://your-server.com/webhook/whatsapp                [Copy]  │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────┐  ┌─────────────────┐                              │
-│  │  Test Connection │  │      Save       │                              │
-│  └─────────────────┘  └─────────────────┘                              │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Supply the values from Vault. Credentials belong in Vault; `config.csv` holds non-secret bot settings.
 
 ### 4.3 Test the Connection
 
-1. Click **Test Connection**
-2. You should see "Connection successful!"
-
-If the test fails, check:
-- Token is correct and not expired
-- Phone Number ID is correct
-- Your server is accessible from the internet
+Send a message from the number and confirm the bot answers. Check the channel adapter log if it does not.
 
 ### 4.4 Save and Enable
 
-1. Click **Save**
-2. Toggle WhatsApp to **On**
-
-✅ **Checkpoint**: WhatsApp should now show Status: ● On
-
----
+Persist the channel configuration and enable it. A saved but disabled channel does not deliver messages.
 
 ## Step 5: Test Your WhatsApp Bot
 
 ### 5.1 Add Test Phone Number
 
-In Meta Developer Portal:
-
-1. Go to **WhatsApp** → **API Setup**
-2. Under "To", add your phone number
-3. Click **Send** to receive a test message
+Register a test recipient with the provider. Keep test numbers out of production lists.
 
 ### 5.2 Send a Test Message
 
-1. Open WhatsApp on your phone
-2. Message the bot's number (the test number from Meta)
-3. Send: "Hello"
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│                    WhatsApp                                             │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                                                                 │   │
-│  │  My Company Bot                                                 │   │
-│  │  +1 555 000 1234                                               │   │
-│  │                                                                 │   │
-│  │  ─────────────────────────────────────────────────────────────  │   │
-│  │                                                                 │   │
-│  │                                              ┌───────────────┐  │   │
-│  │                                              │    Hello      │  │   │
-│  │                                              │         10:30 │  │   │
-│  │                                              └───────────────┘  │   │
-│  │                                                                 │   │
-│  │  ┌─────────────────────────────────────────┐                    │   │
-│  │  │ Hello! How can I help you today?        │                    │   │
-│  │  │ 10:30                                   │                    │   │
-│  │  └─────────────────────────────────────────┘                    │   │
-│  │                                                                 │   │
-│  │                                              ┌───────────────┐  │   │
-│  │                                              │ I need help   │  │   │
-│  │                                              │ with my order │  │   │
-│  │                                              │         10:31 │  │   │
-│  │                                              └───────────────┘  │   │
-│  │                                                                 │   │
-│  │  ┌─────────────────────────────────────────┐                    │   │
-│  │  │ I'd be happy to help with your order!   │                    │   │
-│  │  │ What's your order number?               │                    │   │
-│  │  │ 10:31                                   │                    │   │
-│  │  └─────────────────────────────────────────┘                    │   │
-│  │                                                                 │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ Type a message...                                          📎   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Send one short message, read the answer, then decide the next message. Do not batch several messages into one test.
 
 ### 5.3 Verify in General Bots
 
-Check that the conversation appears in Analytics:
-
-1. Go to **Analytics** → **Sessions**
-2. You should see a new session with channel "WhatsApp"
-
----
+Check the bot's message history and the monitoring app for the session. See [Monitor Your Bot](./monitor-sessions.md).
 
 ## 🎉 Congratulations!
 
-Your bot is now connected to WhatsApp! Users can message your WhatsApp Business number and receive responses from your bot.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│                         ✓ SUCCESS!                                      │
-│                                                                         │
-│                    Your WhatsApp bot is live!                           │
-│                                                                         │
-│     ┌───────────┐              ┌───────────┐              ┌──────────┐ │
-│     │           │              │           │              │          │ │
-│     │    📱     │  ────────▶   │    🤖     │  ────────▶   │    💬    │ │
-│     │  WhatsApp │              │  General  │              │   Bot    │ │
-│     │   User    │  ◀────────   │   Bots    │  ◀────────   │ Response │ │
-│     │           │              │           │              │          │ │
-│     └───────────┘              └───────────┘              └──────────┘ │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
----
+The channel is connected. Continue with a dialog or knowledge documents.
 
 ## Going to Production
 
 ### Add a Real Phone Number
 
-The test number has limitations. For production:
-
-1. Go to **WhatsApp** → **Phone Numbers** in Meta Developer Portal
-2. Click **Add Phone Number**
-3. Enter your business phone number
-4. Verify via SMS or voice call
-5. Update the Phone Number ID in General Bots settings
+Register the production number with the provider and update the Vault entry. Keep the test number for regression checks.
 
 ### Submit for App Review
 
-Before going live with real customers:
-
-1. Go to **App Review** in Meta Developer Portal
-2. Request `whatsapp_business_messaging` permission
-3. Complete the review process (takes 2-5 business days)
+App review is a provider process. Nothing in this repository can shorten or replace it.
 
 ### Set Up Message Templates
 
-For proactive messages (not replies), you need approved templates:
-
-1. Go to **WhatsApp** → **Message Templates**
-2. Create templates for notifications, alerts, etc.
-3. Wait for Meta approval (usually 24 hours)
-
----
+Templates are defined with the provider. The bot sends answers through the adapter; it does not author templates itself.
 
 ## Troubleshooting
 
 ### Problem: "Webhook verification failed"
 
-**Possible causes:**
-1. Verify token doesn't match
-2. Server not responding
-3. HTTPS not configured
-
-**Solution:**
-1. Check the verify token matches exactly in both places
-2. Verify your server is accessible: `curl https://your-server.com/webhook/whatsapp`
-3. Ensure you have a valid SSL certificate
-
----
+Confirm the configured URL and verification token match what the provider sends.
 
 ### Problem: Messages not arriving
 
-**Possible causes:**
-1. Webhook not subscribed to "messages"
-2. App in development mode with unlisted numbers
-3. Access token expired
-
-**Solution:**
-1. Check webhook subscriptions include "messages"
-2. Add test phone numbers in API Setup
-3. Generate a new access token
-
----
+Check the webhook subscription, the channel enable flag and the provider's own delivery log.
 
 ### Problem: Bot responds slowly
 
-**Possible causes:**
-1. Network latency
-2. Bot processing time
-3. Meta rate limits
-
-**Solution:**
-1. Ensure server is geographically close to users
-2. Optimize bot dialog processing
-3. Check rate limit status in Meta dashboard
-
----
+Check the bot's model call and the monitoring app before changing channel settings.
 
 ### Problem: "Error 190: Invalid OAuth access token"
 
-**Possible causes:**
-1. Token expired (temporary tokens last 24 hours)
-2. Token was revoked
-3. Wrong token used
-
-**Solution:**
-1. Generate a new System User token (permanent)
-2. Update the token in General Bots settings
-3. Verify you're using the WhatsApp access token, not a Facebook token
-
----
+Refresh the token with the provider and update the Vault entry. Do not paste the new token into a page.
 
 ### Problem: Phone number shows as unverified
 
-**Possible causes:**
-1. Verification not completed
-2. Two-factor authentication issue
-3. Number already in use
-
-**Solution:**
-1. Re-request verification code
-2. Check business verification status
-3. Contact Meta support if number was previously registered
-
----
+Verification is provider-side. Confirm the number in the provider console.
 
 ## What You Learned
 
-In this tutorial, you:
-
-- ✅ Created a Meta Developer account and app
-- ✅ Configured WhatsApp Cloud API
-- ✅ Set up webhook for incoming messages
-- ✅ Connected WhatsApp to General Bots
-- ✅ Tested the integration with real messages
-
----
+- Which source defines the WhatsApp adapter and its auth fields.
+- Why credentials stay in Vault.
+- How to confirm delivery in the bot's own history.
 
 ## Next Steps
 
-Now that WhatsApp is connected, try these:
-
-| Next Tutorial | What You'll Learn |
-|---------------|-------------------|
-| [Write Your First Dialog](./write-first-dialog.md) | Create custom conversation flows |
-| [Add KB Documents](./add-kb-documents.md) | Make your bot smarter |
-| [Monitor Sessions](./monitor-sessions.md) | Track WhatsApp conversations |
-
----
+- [Write Your First Dialog](./write-first-dialog.md)
+- [Add Documents to Knowledge Base](./add-kb-documents.md)
+- [Chat](../apps/chat.md)
 
 ## Quick Reference
 
 ### WhatsApp Message Limits
 
-| Tier | Messages/Day | How to Qualify |
-|------|--------------|----------------|
-| Unverified | 250 | New accounts |
-| Verified | 1,000 | Complete business verification |
-| Tier 1 | 10,000 | Good quality rating |
-| Tier 2 | 100,000 | Maintain quality |
-| Tier 3 | Unlimited | High volume, good quality |
+Limits are set by the provider and change independently of this repository. Read the provider's current policy.
 
 ### Quality Rating
 
-Meta monitors your WhatsApp quality based on:
-- User blocks and reports
-- Message template quality
-- Response time
-
-Keep quality high by:
-- Responding to all messages
-- Not spamming users
-- Using approved templates for outbound messages
+Quality rating is a provider concept, not a General Bots setting.
 
 ### Key URLs
 
-| Resource | URL |
-|----------|-----|
-| Meta for Developers | https://developers.facebook.com |
-| Meta Business Suite | https://business.facebook.com |
-| WhatsApp Cloud API Docs | https://developers.facebook.com/docs/whatsapp |
-| API Status | https://metastatus.com |
+Use the provider console URLs issued to your organisation. Do not hardcode third-party addresses in documentation.
 
 ### Configuration via config.csv
 
-Configure WhatsApp in your bot's `config.csv`:
-
-```csv
-name,value
-whatsapp-phone-number-id,123456789012345
-whatsapp-access-token,EAAGm0PX4ZCp...
-whatsapp-verify-token,my_bot_verify_123
-whatsapp-business-account-id,987654321098765
-```
-
-**Note**: Do not use environment variables for WhatsApp configuration. All settings belong in `config.csv`.
-
----
+`config.csv` carries non-secret bot parameters. Provider credentials belong in Vault; a secret in `config.csv` is a configuration error.
 
 ## See Also
 
-- [Chat App](../apps/chat.md) - Web chat interface
-- [Sources App](../apps/sources.md) - Bot configuration
-- [Compliance App](../apps/compliance.md) - Data privacy for WhatsApp
+- [Compliance](../apps/compliance.md)
+- [Sources](../apps/sources.md)
+- [Create Your First Bot](./create-first-bot.md)

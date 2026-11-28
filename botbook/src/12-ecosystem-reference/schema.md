@@ -1,129 +1,141 @@
 # Database Schema Overview 🟡 BETA
 
-General Bots uses PostgreSQL as its primary database with Diesel ORM for type-safe database operations. The schema is designed to support multi-tenant bot hosting with comprehensive session management, user authentication, and content storage.
+The database schema is declared once in `botschema` and published through generated reference pages.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Core Architecture
 
-The database schema follows several key design principles. All tables use UUID primary keys for globally unique identifiers that work across distributed systems. Created and updated timestamps provide audit trails for tracking data changes. Foreign key relationships maintain referential integrity between related entities. JSON fields offer flexible storage for dynamic configuration and metadata that doesn't fit rigid schema definitions.
+PostgreSQL is the primary database and Diesel is the ORM. `botschema` is the only crate allowed to declare Diesel `table!`, `joinable!` and `allow_tables_to_appear_in_same_query!` macros (root `AGENTS.md`, Diesel Schema Ownership #1497).
 
-## Database Schema Diagram
+## Architecture Diagram
+
+| Layer | Source of truth |
+|---|---|
+| Table macros | `botschema/src/` grouped by domain and gated by Cargo features |
+| Migrations | `botserver/migrations/<version>-<name>/{up.sql,down.sql}` |
+| Consumers | `use botschema::<table>;` or `pub use botschema::<table>;` |
+| Generated reference | [Schema reference](./schema/index.md) and [tables](./tables.md) |
 
 ## Entity Relationship Overview
 
-<img src="../assets/schema-overview.svg" alt="Database Schema Overview" style="max-height: 400px; width: 100%; object-fit: contain;">
+Tables are grouped by domain: core, drive, desktop, database manager and email integration are always on; other domains are behind matching features. The generated pages are authoritative for columns.
 
-### Core Tables Structure
+## Core Tables Structure
+
+The core module holds tenants, organizations, branches, bots, users and sessions. SaaS domains scope their rows by `branch_id` (root `AGENTS.md`, Cloud SaaS Product Architecture).
+
 ## Detailed Schema
 
-<img src="../assets/schema-detailed.svg" alt="Database Entity Details" style="max-height: 400px; width: 100%; object-fit: contain;">
+Read the generated [table reference](./tables.md) for the current column list of any domain. Do not copy column names from prose into queries.
 
 ## Schema Reference Is Generated
 
-Every table is documented in the [generated schema reference](./schema/index.md),
-built from `botschema/src/**` (`table!`, `joinable!`) and
-`botserver/migrations/*/up.sql`. Do not add table lists to this page: a
-hand-written list drifts from the code, the generator cannot.
-
-| Need | Page |
-|---|---|
-| All tables, grouped by domain, with columns/types/nullability/defaults/PK/FK and migration tag | [Generated schema reference](./schema/index.md) |
-| Flat list of all tables | [Tables](./tables.md) |
-| Every `joinable!` and SQL `REFERENCES` edge | [Relationships](./relationships.md) |
-| Mermaid graph per domain | [Relationship pages](./relationships.md) |
-
-Regenerate after any schema change:
-
-```bash
-python3 scripts/gen_schema_reference.py          # rewrite the pages
-python3 scripts/gen_schema_reference.py --check  # fail when committed pages are stale
-python3 scripts/gen_schema_reference.py --report # inventory, drift and per-domain counts
-```
-
-The generator reports drift but never fixes it: a table present in a migration
-and absent from `botschema` (or the reverse) is a code issue, because
-`botschema` is the single owner of every `table!` (see
-`botschema/index.md`).
+`gen_schema_reference.py --check` verifies that the generated pages match `botschema` and the migrations. Generated pages are never edited by hand (botbook `AGENTS.md`, Guards).
 
 ## Table Relationships
 
-### Session Flow
+Declared relationships are indexed in [Schema Relationships](./relationships.md). A table with no declared relationship remains standalone.
 
-<img src="../assets/session-flow.svg" alt="Session Flow Diagram" style="max-height: 400px; width: 100%; object-fit: contain;">
+## Session Flow
 
-### Knowledge Base Access
+A chat session resolves a bot through `bots`, a user through `users` and a session through `user_sessions`; identity resolution is described in root `AGENTS.md` (gbgov Edition).
 
-<img src="../assets/kb-access.svg" alt="Knowledge Base Access" style="max-height: 400px; width: 100%; object-fit: contain;">
+## Knowledge Base Access
 
-### Primary Relationships
+Knowledge documents live in Drive buckets (`.gbkb`), not in PostgreSQL tables; retrieval configuration is under `botserver/src/core/bot/kb_context/`.
 
-The full edge list is generated in the [relationship reference](./relationships.md).
-The shape is: organizations own branches and bots; bots own configuration,
-memory, knowledge-base collections and tools; sessions join users to bots and
-carry the conversation; knowledge-base collections contain documents; tool
-associations link bots and sessions to the tools they may run.
+## Primary Relationships
+
+Core → branch → bot is the common scope chain; domain tables add their own foreign keys in `botschema`.
 
 ## Data Types
 
-The schema uses several PostgreSQL data types throughout. UUID fields serve as primary keys and foreign key references for globally unique identification. Text fields store variable-length string data without length constraints. Varchar fields hold fixed-length strings for codes and identifiers. Timestamptz fields store timestamps with timezone information for accurate time tracking across regions. Jsonb fields provide JSON storage with indexing capabilities for flexible schemas. Boolean fields represent binary flags and settings. Integer fields store counters and numeric values.
+Column types are defined once in `botschema` and must agree with every `Queryable` / `Insertable` struct. A disagreement is a build-time or review error.
 
 ## Indexing Strategy
 
-Primary indexes exist on all id fields serving as primary keys. Foreign key relationships receive indexes for efficient joins. Timestamp fields are indexed to support time-based queries. Session tokens have indexes for fast authentication lookups.
-
-Composite indexes optimize common query patterns. The combination of bot_id and user_id enables efficient session lookup. Collection_id with document_id accelerates knowledge retrieval. User_id paired with created_at supports history queries ordered by time.
+Indexes are created by migrations. A unique index on `branch_id` is added by migration 6.5.31 for cloud workspaces (root `AGENTS.md`, Deploy in Prod Gotchas).
 
 ## Migration Management
 
-Database migrations are managed through Diesel's migration system. Migrations reside in the `migrations/` directory with each migration containing both up.sql and down.sql files for applying and reverting changes. Version tracking occurs in the `__diesel_schema_migrations` table. The bootstrap process automatically applies pending migrations on startup.
+1. Write `botserver/migrations/<version>-<name>/up.sql` and `down.sql`.
+2. Run `cd botserver && diesel migration run`.
+3. Run `diesel print-schema` and update the matching `botschema` module.
+4. Commit the migration and the schema change together.
 
 ## Performance Considerations
 
-### Connection Pooling
+Use per-bot pools where the product requires isolation (Vibe projects), and never let a feature crate redefine a table with a different type.
 
-The default connection pool maintains 10 connections to balance resource usage with concurrency. Pool size is configurable via environment variables for different deployment scales. Automatic connection recycling prevents stale connections from causing issues.
+## Connection Pooling
 
-### Query Optimization
+Pool configuration is runtime-owned; schema pages do not publish pool sizes.
 
-Prepared statements cache query plans for repeated queries, improving performance. Batch operations handle bulk inserts efficiently rather than individual row insertions. Lazy loading defers loading of related entities until needed. Pagination limits result sets to manageable sizes for large tables.
+## Query Optimization
 
-### Data Retention
+Query with `botschema` DSL types rather than raw SQL strings; use `sanitize_identifier` when an identifier must be dynamic (root `AGENTS.md`, SQL guard).
 
-Message history retention is configurable to balance storage costs with historical needs. Automatic cleanup removes expired sessions to free resources. An archival strategy moves old conversations to cold storage while maintaining accessibility.
+## Data Retention
+
+Retention is an operator decision; no retention value is hardcoded in the schema.
 
 ## Security Features
 
-### Data Protection
+Encryption, RBAC and row scoping are enforced in the owning crates, not by the schema macros.
 
-Password hashing uses the Argon2 algorithm for strong protection against brute-force attacks. AES-GCM encryption protects sensitive fields at rest. Secure random token generation creates unpredictable session identifiers. Diesel's parameterized queries prevent SQL injection attacks.
+## Data Protection
 
-### Access Control
+Message text is encrypted at rest in the desktop edition (`content_encrypted`); schema pages do not store plaintext.
 
-Row-level security is implemented through application logic that filters queries by user context. User isolation ensures sessions only access their own data. Bot isolation separates data by organization to prevent cross-tenant access. Audit logging records sensitive operations for compliance and security review.
+## Access Control
+
+Authorization is resolved in `botsecurity` / RBAC code and scoped by `branch_id` for SaaS domains.
 
 ## Backup Strategy
 
-### Backup Types
+Take a custom-format `pg_dump` before a migration; restore into a throwaway stack first (see [Backup and Recovery](./backup-recovery.md)).
 
-Full database dumps capture complete point-in-time snapshots. Incremental WAL archiving provides continuous backup with minimal storage overhead. Point-in-time recovery support enables restoration to any moment within the retention window. Cross-region replication offers disaster recovery capabilities for critical deployments.
+## Backup Types
 
-### Restore Procedures
+A full dump and a schema-only dump are both produced by `pg_dump` options; the archive format is the restore input.
 
-Automated restore testing validates backup integrity on a regular schedule. Version compatibility checks ensure backups restore correctly to the current schema. Data integrity validation confirms restored data matches expected checksums. Zero-downtime migration support enables schema changes without service interruption.
+## Restore Procedures
+
+`pg_restore -U postgres -d <dbname> <file>` restores a custom-format archive after the target database is recreated.
 
 ## Monitoring
 
-### Key Metrics
+Schema drift is caught by `struct_contract_tests.rs` and `schema_invariants_tests.rs` in `botschema`, not by a documentation check.
 
-Connection pool usage indicates whether the pool size needs adjustment. Query execution time reveals slow queries requiring optimization. Table sizes and growth rates inform capacity planning. Index effectiveness metrics show whether indexes are being utilized. Lock contention monitoring identifies concurrency bottlenecks.
+## Key Metrics
 
-### Health Checks
+No schema-specific metric is published here; operational metrics belong to the monitoring crate.
 
-Database connectivity verification ensures the connection pool can reach PostgreSQL. Migration status checks confirm all migrations have been applied. Replication lag monitoring applies to deployments with read replicas. Storage usage tracking prevents disk space exhaustion.
+## Health Checks
+
+`/health` on botserver reports service readiness, not schema version.
 
 ## Best Practices
 
-Always use migrations for schema changes rather than manual DDL to maintain consistency across environments. Never modify production data directly through SQL clients to avoid bypassing application logic. Test migrations in development first to catch issues before they affect production. Monitor performance metrics regularly to identify degradation early. Plan capacity based on growth projections to avoid emergency scaling. Document changes in migration files with comments explaining the purpose of each change. Use transactions for data consistency when multiple tables must be updated together. Implement retry logic for transient failures like connection timeouts or deadlocks.
+- Change schema through a migration, never by editing an applied migration.
+- Keep `Queryable` structs and their `table!` types in agreement.
+- Re-export from `botschema`; never copy a `table!` block into a feature crate.
+- Regenerate the reference instead of editing generated pages.
 
 ## Future Considerations
 
-Partitioning for large tables like message_history would improve query performance and enable efficient data archival. Read replicas could scale read-heavy workloads across multiple database instances. Time-series optimization for metrics data would support analytics features. Full-text search indexes would enable natural language queries against stored content. Graph relationships could support advanced queries for interconnected data like conversation flows.
+Roadmap items live as GitHub issues. This page records the mechanism in the tree today.
+
+## Limits
+
+- No automated guard enforces schema ownership; it is enforced in review (root `AGENTS.md`).
+- Migration directory names are compared as dash-stripped strings; date-prefixed names sort before `6.x` migrations.
+- Generated reference files under `generated/` and `schema/` are not edited by hand.
+
+## Related
+
+- [Schema Relationships](./relationships.md)
+- [Database Tables](./tables.md)
+- [Generated Database Reference](./schema/index.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

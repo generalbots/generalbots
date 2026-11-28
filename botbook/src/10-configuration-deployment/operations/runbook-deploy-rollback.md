@@ -1,99 +1,69 @@
 # Runbook: deploy and rollback
 
-Alert: `error_rate` burn (see [operations README](./README.md)) or a release
-that must ship. Panel: **Analytics → Operations → Requests by endpoint class**.
+Ship a release through CI, or restore the previous known-good binary when the running version fails.
 
-## Trigger
+*Admin guide · deploy runbook*
 
-- A new version must reach production (binary, UI assets or desktop payload).
-- Or the running version is failing and must be reverted.
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| A release must ship or be reverted | Pre-change snapshot, CI access | Push, watch CI, confirm marker | Health `200`, new deploy marker | Stop service, push prior binary, restart |
 
-## Impact
+## When to use
 
-Deploys interrupt the process that restarts; in-flight WebSocket sessions
-reconnect. Rollbacks restore the previous binary but never touch the database,
-so a migration that already ran stays applied — check the migration section
-before rolling back a release that included one.
+Use this runbook for a planned release or when an error-rate burn needs an immediate revert. Never copy a locally built binary into production: CI builds and deploys it.
 
-## Diagnosis
+## Before you start
+
+- Take a snapshot, and record the current version from `/api/product` and `ops_deploy_markers`.
+- A rollback of the binary does not roll back a migration. Check whether the release included one before reverting.
+- Incus stops a process before a file push: a push over a running binary fails with `text file busy`.
+
+## Steps
 
 ```bash
-# What is running, and since when? The deploy markers are recorded at boot.
-# Analytics → Operations → Traffic lists them; the same rows are in SQL:
+# 1. Snapshot and record the current state.
+sudo incus snapshot create system pre-deploy-$(date +%Y%m%d%H%M%S)
 psql -h localhost -U postgres -d botserver -c \
   "SELECT version, commit_hash, build_date, deployed_at
      FROM ops_deploy_markers ORDER BY deployed_at DESC LIMIT 5;"
 
-# Which build is the binary?
-#   GET /api/product returns the version, commit and build date.
-
-# Are the request counters moving (i.e. is the server serving)?
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT endpoint_class, SUM(request_count) AS requests,
-          SUM(CASE WHEN status_class = '5xx' THEN request_count ELSE 0 END) AS errors
-     FROM ops_request_metrics
-    WHERE bucket > NOW() - INTERVAL '15 minutes'
-    GROUP BY endpoint_class ORDER BY requests DESC;"
-```
-
-## Mitigation — deploy
-
-```bash
-# 1. Push to the ALM remote; CI builds and deploys. Never copy binaries by hand.
+# 2. Push to the ALM remote; CI builds and deploys. ALM listens on 4747.
 git push alm main
 git push origin main
 
-# 2. Watch the run until it finishes.
-#    ALM listens on port 4747 (not 3000).
+# 3. Watch the run until it finishes.
 curl -s "http://<ALM_HOST>:4747/api/v1/repos/GeneralBots/BotServer/actions/runs?per_page=1"
 
-# 3. Confirm the new build: /api/product must report the new version, and the
-#    Traffic panel must show a new deploy marker at the deploy time.
+# 4. Rollback only when required: stop BEFORE replacing the binary.
+sudo incus exec system -- systemctl stop botserver
+sudo incus file push /opt/gbo/bin/botserver.previous system/opt/gbo/bin/botserver
+sudo incus exec system -- bash -c 'chmod +x /opt/gbo/bin/botserver && systemctl start botserver'
+
+# 5. UI-only rollback: static files are read per request, so no restart.
+sudo incus file push -r /opt/gbo/bin/ui.previous system/opt/gbo/bin/ui
 ```
 
-## Mitigation — rollback
+## Verify
 
-```bash
-# 1. Stop the service BEFORE replacing the binary ("text file busy" otherwise).
-sudo incus exec bot -- systemctl stop botserver
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Health | `sudo incus exec system -- curl -s http://localhost:5858/health` | `200` |
+| Version | `/api/product` | expected version, commit and build date |
+| Marker | query on `ops_deploy_markers` | new row at deploy time |
+| Errors | query on `ops_request_metrics` for the last 15 minutes | 5xx share inside the budget |
+| Migration | migration list | known applied state, no partial migration |
 
-# 2. Push the previous known-good binary and start it.
-sudo incus file push /opt/gbo/bin/botserver.previous bot/opt/gbo/bin/botserver
-sudo incus exec bot -- bash -c 'chmod +x /opt/gbo/bin/botserver && systemctl start botserver'
+## Roll back
 
-# 3. UI-only rollback: push the previous ui/ directory. Static files are read
-#    per request, so no restart is needed.
-sudo incus file push -r /opt/gbo/bin/ui.previous bot/opt/gbo/bin/ui
-```
-
-A migration is **not** rolled back by the binary rollback. If the release
-included a migration, follow [restore PostgreSQL/OtterIO](./runbook-restore-backup.md)
-before assuming the old binary will boot.
-
-## Verification
-
-```bash
-# Health, then the SLO panel.
-sudo incus exec bot -- curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5858/health
-
-# Error rate must fall back inside the budget within one burn window.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT SUM(request_count) AS requests,
-          SUM(CASE WHEN status_class = '5xx' THEN request_count ELSE 0 END) AS errors
-     FROM ops_request_metrics WHERE bucket > NOW() - INTERVAL '10 minutes';"
-```
-
-Expected: `/health` returns `200`; the SLO panel shows the `error_rate`
-objective back to `within budget`; a new deploy marker appears in Traffic.
-
-## Rollback of the rollback
-
-Re-deploy the version that was rolled back only after the root cause is known
-and the failing condition is fixed. Two rollbacks in a row without a diagnosis
-is an escalation trigger.
+🔴 The rollback steps above are the rollback. If a migration already ran, follow [restore PostgreSQL/OtterIO](./runbook-restore-backup.md) before assuming the old binary will boot. Two rollbacks without a diagnosis trigger escalation to the incident commander.
 
 ## Escalation
 
-Owner: `platform-oncall` (see `ops/slo.yaml`). Escalate to the incident
-commander if the service does not answer `/health` within 15 minutes of the
-rollback, or if the rollback requires restoring data.
+Owner: platform on-call. Escalate if health does not return within 15 minutes of the rollback or if data must be restored.
+
+## Related
+
+- [Operations overview](./README.md)
+- [Restore backup runbook](./runbook-restore-backup.md)
+- [Production readiness](../production-readiness.md)
+- [Admin deploy guide](../../admin/06-deploy.md)

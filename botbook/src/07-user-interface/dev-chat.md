@@ -1,242 +1,105 @@
 # Dev Chat Widget 🟡 BETA
 
-> **Test Your App Without Leaving the Page**
+**What it is.** An older name for a chat widget embedded in a developer's own app. No such widget ships in the current tree: search of `botui/ui/suite/` finds no dev-chat module, no `DEV_MODE` flag and no separate widget bundle. The supported chat surface is the Chat app inside the suite shell.
 
----
+**Open it.** Open the shell and choose **Chat** from **All Apps**. There is no developer-widget route to open.
+
+**Do this.** Use the Chat app for the same task, and the browser's own developer tools for page and network inspection.
 
 ## Overview
 
-The Dev Chat Widget is a floating chat interface that lets you interact with your bot while developing. Talk to modify files, query data, or test features - all without leaving your app.
-
----
+| Claim in older revisions | Current source |
+|---|---|
+| A floating developer chat widget | No widget module in `botui/ui/suite/` |
+| A `DEV_MODE` switch | No such flag in suite JavaScript |
+| A separate widget WebSocket | Chat uses the same `/ws` transport as the shell |
 
 ## Activating Dev Mode
 
-The widget appears automatically when:
-
-- URL contains `?dev=1`
-- Cookie `dev_mode=1` is set
-- Running on `localhost` or `127.0.0.1`
-
----
+There is no activation flag to set. Browser developer tools are provided by the browser, not by General Bots.
 
 ## Usage
 
 ### Opening the Chat
 
-- **Click** the floating purple button (bottom-right)
-- **Keyboard:** `Ctrl+Shift+D`
+Open the suite shell, choose **All Apps**, then **Chat**. The composer accepts text; **Send** posts the message.
 
 ### Closing
 
-- Click the X button
-- Press `Escape`
-- Click the floating button again
-
----
+Close the Chat window in the shell's window manager. The conversation history stays in the sidebar.
 
 ## Quick Actions
 
-| Button | Command | What It Does |
-|--------|---------|--------------|
-| 📋 Tables | `show tables` | List all tables in your app |
-| 📁 Files | `list files` | Show app files |
-| 🔄 Reload | `reload app` | Refresh the page |
-| ⚠️ Errors | `show errors` | Display any errors |
-| 🗑️ Clear | - | Clear chat history |
-
----
+The real quick actions are the Chat composer controls: **Attach file**, the web-search toggle and the model picker. No developer-only action list is defined.
 
 ## Example Commands
 
 ### Query Data
 
-```
-Show all customers
-```
-
-```
-Find sales from last week
-```
-
-```
-Count products with stock < 10
-```
+Ask the bot in Chat. Data queries run as tools or BASIC keywords, not as a separate developer command channel.
 
 ### Modify App
 
-```
-Add a notes field to the customer form
-```
-
-```
-Change the status options to: new, in-progress, done
-```
-
-```
-Make the table sortable by date
-```
+App changes are source changes in `botui/ui/suite/<app>/` and the matching registry entry. Refresh the suite; no widget-side edit path exists.
 
 ### File Operations
 
-```
-Show me index.html
-```
-
-```
-Add a search box to the header
-```
-
-```
-Update the page title to "My CRM"
-```
-
----
+Use **Drive** to upload a file and **Use in chat** to attach it to a conversation.
 
 ## Adding to Your App
 
 ### Automatic (Dev Mode)
 
-Apps generated with autonomous tasks include the dev chat automatically in dev mode.
+Not available: there is no automatic widget injection in the suite shell.
 
 ### Manual
 
-Add the script to any page:
-
-```html
-<script src="/_assets/dev-chat.js"></script>
-```
-
----
+To embed chat in your own page, use the bot's normal chat route in an iframe or link to the shell. No supported dev-widget script tag exists.
 
 ## Data Storage
 
-Chat history is stored in the `user_data` virtual table:
-
-```
-Namespace: dev_chat
-Key: {app_name}_history
-```
-
-This means:
-- History persists across sessions
-- Each app has separate history
-- No additional tables needed
-
----
+Conversation state belongs to the session on botserver. The browser keeps only shell state such as the selected theme and language.
 
 ## WebSocket Connection
 
-The widget connects via WebSocket for real-time updates:
-
-```
-ws://localhost:8080/ws/dev
-```
-
-When connected:
-- Instant responses
-- File change notifications
-- Auto-reload on updates
-
-Fallback to HTTP if WebSocket unavailable.
-
----
+The Chat app uses the same `/ws` transport described in [WebSocket Protocol](./ws-protocol.md). No widget-specific connection exists.
 
 ## File Change Indicators
 
-When botserver modifies files, you'll see:
-
-| Icon | Type | Meaning |
-|------|------|---------|
-| ➕ | created | New file added |
-| ✏️ | modified | File updated |
-| ➖ | deleted | File removed |
-
-After file changes, the app auto-reloads.
-
----
+The shell has no file-watch indicator. Watch the repository with your own tooling when editing source.
 
 ## JavaScript API
 
-Access the widget programmatically:
-
-```javascript
-// Open the chat
-gbDevChat.open();
-
-// Close the chat
-gbDevChat.close();
-
-// Send a message
-gbDevChat.send("show tables");
-
-// Add a custom message
-gbDevChat.addMessage("Custom notification", "system");
-
-// Show a file change
-gbDevChat.showFileChange("index.html", "modified");
-```
-
----
+Only the shell's own window-manager and window APIs are public to apps. There is no documented dev-widget JavaScript API.
 
 ## Keyboard Shortcuts
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+Shift+D` | Toggle chat |
-| `Escape` | Close chat |
-| `Enter` | Send message |
-| `Shift+Enter` | New line in message |
-
----
+Use the shell shortcuts listed in the [Suite User Manual](./suite-manual.md). No widget-specific shortcuts are defined.
 
 ## Styling
 
-The widget uses CSS custom properties you can override:
-
-```css
-#gb-dev-chat-btn {
-    --dev-primary: #667eea;
-    --dev-secondary: #764ba2;
-}
-```
-
----
+The Chat app uses the `--id-*` tokens. Do not add inline styles or external stylesheets to a custom page.
 
 ## Security
 
-The dev chat widget:
-
-- Only loads in dev mode (localhost or explicit flag)
-- Requires same authentication as your app
-- All operations go through botserver's permission system
-- Never exposed in production builds
-
----
+Authentication and role checks apply to Chat like any other app. Do not document a developer bypass: none exists in the source.
 
 ## Troubleshooting
 
 ### Widget Not Appearing
 
-1. Check you're in dev mode (`?dev=1` or localhost)
-2. Verify the script is loaded
-3. Check browser console for errors
+Expected: there is no widget. Open Chat from the launcher instead.
 
 ### Connection Failed
 
-1. Ensure botserver is running
-2. Check WebSocket endpoint is accessible
-3. Falls back to HTTP automatically
+Check the API service and the `/ws` route, then reload the shell. See [WebSocket Protocol](./ws-protocol.md).
 
 ### Commands Not Working
 
-1. Check you have permissions
-2. Verify the app context is correct
-3. Try more specific commands
-
----
+Check that the tool or BASIC keyword exists in source before documenting it as available.
 
 ## See Also
 
-- [HTMX Architecture](./htmx-architecture.md) - Frontend patterns
-- [REST API](../08-rest-api-tools/README.md) - API reference
+- [REST API tools](../08-rest-api-tools/README.md)
+- [HTMX Architecture](./htmx-architecture.md)
+- [Suite User Manual](./suite-manual.md)

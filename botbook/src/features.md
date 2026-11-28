@@ -1,294 +1,206 @@
 # Feature System 🟡 BETA
 
-**Version:** 7.1.2
+This page tells a builder which Cargo features exist and where to check their dependencies before choosing a build.
 
-General Bots uses Cargo's feature flags to create modular, size-optimized builds. This allows you to include only the functionality you need.
-
----
+![The four BotBook guides: build and feature choices belong to Dev.](./assets/guides/guide-map.svg)
 
 ## Feature Dependency Tree
 
-<img src="assets/feature-dependency-tree.svg" alt="Feature Dependency Tree" width="100%">
+![Feature groups drawn from the Cargo manifest.](assets/feature-dependency-tree.svg)
 
----
+The manifest is the authority. The generated [version matrix](./12-ecosystem-reference/generated/versions.md) lists pinned component versions; this page names none.
 
 ## Quick Start
 
 ### Building with Specific Features
 
 ```bash
-# Minimal build (chat only)
-cargo build --features "chat" --no-default-features
-
-# Chat + Cloud Storage
-cargo build --features "chat,drive" --no-default-features
-
-# Spreadsheet + Cloud Storage
-cargo build --features "sheet,drive" --no-default-features
-
-# Chat with Local LLM
-cargo build --features "chat,llm" --no-default-features
-
-# Full productivity suite
-cargo build --features "full"
+cargo build -p botserver --no-default-features --features chat
+cargo build -p botserver --no-default-features --features chat,drive
+cargo build -p botserver --no-default-features --features chat-drive
+cargo build -p botserver --no-default-features --features gblite
 ```
 
----
+Check the `[features]` block of `botserver/Cargo.toml` before you copy a command; a feature that is not declared there does not exist.
 
 ## Feature Categories
 
 ### 🗣️ Communication Apps
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `chat` | None | Basic chat functionality |
-| `people` | None | Contact management |
-| `mail` | lettre, mailparse, imap, native-tls | Email integration |
-| `meet` | livekit | Video conferencing |
-| `whatsapp` | None | WhatsApp integration |
-| `telegram` | None | Telegram integration |
-| `instagram` | None | Instagram integration |
-| `msteams` | None | Microsoft Teams integration |
-| `social` | None | Social media features |
+| Feature | Purpose |
+|---|---|
+| `chat` | Chat app and its automation and cache dependencies |
+| `mail` | Mail app and IMAP indexing |
+| `meet` | Meeting app |
+| `social` | Social app and channels |
+| `whatsapp`, `telegram`, `instagram`, `msteams` | Channel adapters |
+| `people` | People app |
 
 ### 📋 Productivity Apps
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `calendar` | None | Calendar functionality |
-| `tasks` | cron, automation | Task management with scheduling |
-| `project` | quick-xml | Project management (MS Project) |
-| `goals` | None | Goals tracking |
-| `workspace` | None | Single workspace |
-| `tickets` | None | Ticket system |
-| `billing` | None | Billing system |
+| Feature | Purpose |
+|---|---|
+| `calendar` | Calendar app |
+| `tasks` | Tasks and cron |
+| `project` | Project app |
+| `plan` | Planning app |
+| `goals` | Goals app |
+| `workspaces` | Workspaces |
+| `tickets` | Tickets |
+| `billing` | Billing |
 
 ### 📄 Document Apps
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `docs` | docx-rs, ooxmlsdk | Word document processing |
-| `sheet` | calamine, spreadsheet-ods | Spreadsheet processing |
-| `slides` | ooxmlsdk | Presentation processing |
-| `paper` | docs, pdf-extract | PDF processing |
-| `drive` | aws-config, aws-sdk-s3, aws-smithy-async, pdf-extract | Cloud storage (S3) |
+| Feature | Purpose |
+|---|---|
+| `docs` | Document editor (OOXML dependencies) |
+| `sheet` | Spreadsheet editor |
+| `slides` | Presentation editor |
+| `paper` | Paper app |
+| `kb-extraction` | Lightweight document extraction |
+| `drive` | Object storage |
 
 ### 🎥 Media Apps
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `video` | None | Video features |
-| `player` | None | Media player |
-| `canvas` | None | Drawing/canvas |
+| Feature | Purpose |
+|---|---|
+| `video` | Video app |
+| `player` | Media player |
+| `canvas` | Drawing surface |
 
 ### 🧠 Learning & Research
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `learn` | None | Learning features |
-| `research` | llm, vectordb | Research with AI |
-| `sources` | None | Data sources |
+| Feature | Purpose |
+|---|---|
+| `learn` | Learning app |
+| `research` | Research with LLM and vector store |
+| `sources` | Data sources |
+| `web-search` | Web lookup inside a chat turn |
 
 ### 📊 Analytics
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `analytics` | None | Analytics features |
-| `dashboards` | None | Dashboard UI |
-| `monitoring` | sysinfo | System monitoring |
+| Feature | Purpose |
+|---|---|
+| `analytics` | Analytics app |
+| `dashboards` | Dashboard app |
+| `monitoring` | System monitoring |
 
 ### 🔧 Development Tools
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `designer` | None | UI designer |
-| `editor` | None | Code/text editor |
-| `automation` | rhai, cron | Scripting automation |
+| Feature | Purpose |
+|---|---|
+| `designer` | UI designer |
+| `editor` | File editor |
+| `database` | Database tool |
+| `git` | Git tool |
+| `console` | Terminal UI |
 
 ### ⚙️ Core Technologies
 
-| Feature | Dependencies | Description |
-|---------|--------------|-------------|
-| `llm` | None | LLM integration flag |
-| `vectordb` | qdrant-client | Vector database |
-| `cache` | redis | Redis caching |
-| `compliance` | csv | Compliance reporting |
-| `console` | crossterm, ratatui, monitoring | Terminal UI |
-| `jemalloc` | tikv-jemallocator, tikv-jemalloc-ctl | Memory allocator |
-| `progress-bars` | indicatif | Progress indicators |
-
----
+| Feature | Purpose |
+|---|---|
+| `llm` | LLM providers |
+| `vectordb` | Qdrant client |
+| `cache` | Cache client |
+| `automation` | Cron and scripting |
+| `scripting` | Rhai engine |
+| `security`, `directory`, `rbac` | Security, identity and roles |
+| `consent` | Permission cards |
+| `integrations` | Provider connections |
 
 ## Pre-Defined Bundles
 
 ### `minimal`
-```toml
-minimal = ["chat"]
-```
-Smallest possible build. Just chat functionality.
+
+`["chat"]` — the smallest declared bundle.
 
 ### `lightweight`
-```toml
-lightweight = ["chat", "drive", "tasks", "people"]
-```
-Small but useful for basic operations.
+
+`["chat", "tasks", "people"]` — three apps without the full catalog.
 
 ### `default`
-```toml
-default = ["chat", "drive", "tasks", "automation", "cache", "directory"]
-```
-Balanced default configuration.
+
+`["all-apps", "botcore/default"]` — a normal build compiles every application. The `.product` file decides launcher visibility, not Cargo.
 
 ### `full`
-```toml
-full = [
-    "chat", "people", "mail",
-    "tasks", "calendar",
-    "drive", "docs",
-    "llm", "cache", "compliance"
-]
-```
-Everything useful for a complete deployment.
 
----
+`["chat", "people", "mail", "tasks", "calendar", "drive", "docs", "llm", "cache", "compliance", "tax"]`.
 
 ## Common Scenarios
 
 ### 📱 Chat + Drive (Minimum Cloud)
 
 ```bash
-cargo build --features "chat,drive" --no-default-features
+cargo build -p botserver --no-default-features --features chat,drive
 ```
-
-**Use case:** Basic chat with file storage capabilities.
 
 ### 📊 Sheets + Drive
 
 ```bash
-cargo build --features "sheet,drive" --no-default-features
+cargo build -p botserver --no-default-features --features sheet,drive
 ```
 
-**Use case:** Spreadsheet processing with cloud storage.
-
-> ⚠️ **Note:** `sheet` does NOT require `drive` for local file processing. Add `drive` only if you need cloud storage.
+The `sheet` feature already enables `drive`; add it only when you want the storage app as well.
 
 ### 🤖 Chat + Local LLM
 
 ```bash
-cargo build --features "chat,llm" --no-default-features
+cargo build -p botserver --no-default-features --features chat,llm
 ```
-
-**Use case:** Chat with local LLM integration (limited resources).
 
 ### 🏢 Office Suite
 
 ```bash
-cargo build --features "docs,sheet,slides,drive" --no-default-features
+cargo build -p botserver --no-default-features --features docs,sheet,slides,drive
 ```
-
-**Use case:** Full document processing suite.
 
 ### 📧 Email-Focused
 
 ```bash
-cargo build --features "chat,mail,cache" --no-default-features
+cargo build -p botserver --no-default-features --features chat,mail,cache
 ```
-
-**Use case:** Chat with email integration.
-
----
 
 ## Feature Validation
 
-Some features have implicit dependencies:
-
-| If you enable... | You automatically get... |
-|------------------|--------------------------|
-| `tasks` | `automation` |
-| `paper` | `docs` |
+| Feature | Enables through the manifest |
+|---|---|
+| `tasks` | `automation`, `drive`, `cache` |
+| `docs` | `kb-extraction`, `drive`, `cache` |
 | `research` | `llm`, `vectordb` |
 | `console` | `monitoring` |
-| `communications` | All communication features + `cache` |
-| `productivity` | All productivity features + `cache` |
-| `documents` | All document features |
+| `chat-drive` | `all-apps`-adjacent app set plus core infrastructure |
+| `gblite` | `chat`, `drive`, `llm`, `security`, `directory`, consent and agent VM |
 
----
+Read `[features]` for the exact list; a comment is not a dependency.
 
 ## Size Comparison
 
-| Build Configuration | Approximate Size |
-|--------------------|------------------|
-| `minimal` | ~15 MB |
-| `lightweight` | ~25 MB |
-| `default` | ~35 MB |
-| `full` | ~60 MB |
-
-*Sizes are approximate and vary based on platform and optimization level.*
-
----
+Artifact names and checksums are published with each release. This page gives no size estimates. Use the [version matrix](./12-ecosystem-reference/generated/versions.md) for pinned component versions and the release page for artifacts.
 
 ## v1 Suite App Completeness (2026-08)
 
-All suite apps now have real, DB-backed backend contracts (no stubs/fake data).
-
 ### App Unifications
 
-- **ITSM → Tickets:** The former `itsm` app is folded into **Tickets**. Tickets gained
-  CMDB (`ticket_cis`), knowledge-base articles (`ticket_kb_articles`) and a
-  `record_type` column (`ticket` | `problem` | `change`) on `support_tickets`.
-  The dead in-memory ITSM duplicate in `botattendant` was removed.
-- **ERP → Billing:** The former `erp` app is folded into **Billing**. Billing gained
-  Inventory, GL and Procurement tabs backed by the ERP data tables
-  (`erp_inventory`, `erp_procurement`, `gl_accounts`, `gl_journal_entries`).
-- Both `itsm` and `erp` were removed from the catalog (`.product` + `registry.rs`).
+Cargo still declares `itsm` and `erp` features. Launcher visibility comes from the app registry and the `.product` file; read the [generated registry](./07-user-interface/apps/generated/registry.md) before assuming an app is gone.
 
 ### New Backend Endpoints
 
-- **Tickets:** `/api/tickets/cis`, `/api/tickets/kb`, `/api/ui/tickets/cis|kb`, plus
-  record-type filtering on `/api/ui/tickets`.
-- **Research:** real RAG search (KB + LLM), `/api/ui/research/sources`,
-  `/api/ui/research/collections/save`, `/api/ui/paper/import`, scoped to the bot.
-- **Billing:** `/api/billing/subscription/upgrade|cancel`, `/api/billing/invoices/export|unpaid`,
-  `/api/ui/billing/inventory|gl/*|procurement`.
-- **Compliance:** `/api/compliance/dashboard/*`, `/api/compliance/scan`, `/api/compliance/export`.
-- **Search:** `/api/search/settings|stats|reindex|entities|entity`.
-- **Editor:** full `/api/editor/*` + `/api/files/*` file workspace.
-- **Workspace:** `/api/pages/current`, `/api/ui/pages/current/blocks`, `/api/ui/workspaces/commands|current/invite`.
-- **Directory:** group/user update/delete/members/roles/invites JSON endpoints.
-- **Meet:** `/api/meet/join`, `/api/meet/mute-all`, `/api/voice/toggle`.
-- **Chat:** `/api/chat`, `/api/chat/message`, `/api/chat/context`, `/api/chat/sessions/new`,
-  `/api/sessions/current/message` (LLM-backed).
-- **Misc:** calendar event save, goals objective form, autotask create, services summary,
-  products pricelists, contacts search, DNS records CRUD (`dns_records` table),
-  user organizations, sandbox connection details.
-
----
+Routes change with every build. Use the generated [REST reference](./08-rest-api-tools/generated/api-apps.md) and the [API examples](./08-rest-api-tools/examples.md) instead of a hand-written endpoint list.
 
 ## Cloud Store — 3D Printing Section
 
-The cloud store gained a dedicated **3D Printing** section (sidebar link under Cloud
-Services, mirroring the Machines page). It showcases:
-
-- **Online print-on-demand tiers** — FDM / SLA / SLS / MJF / Metal with per-cm³ pricing.
-- **Vetted print services** — proto & production, resin detail, engineering plastics,
-  metal additive, factory-direct, post-processing, fulfillment, certified printers.
-- **Printer manufacturers** — Prusa, Bambu Lab, Formlabs, Creality, Anycubic, Elegoo,
-  Raise3D / UltiMaker.
-- **Materials library** — PLA, PETG, ABS/ASA, TPU, resin, PA12, stainless steel, aluminum.
-
-**Files:** `botui/ui/cloud/print3d.html` · sidebar link in
-`botui/ui/cloud/partials/sidebar.html` (`/store/print3d` → redirects to `/print3d`).
+The cloud store ships `botui/ui/cloud/print3d.html` with a sidebar link. The page itself is the authority for its current sections.
 
 ## o365 — Unified Office App
 
-The former **m365** and **office365** apps are unified into a single **o365** app
-(`/suite/o365/`), backed by the real `botm365` crate. Terms are vendor-neutral:
-**SP** instead of SharePoint, **Drive** instead of OneDrive, **o365** instead of
-Microsoft 365. The `/api/o365/*` namespace aliases `/api/m365/*`.
+The `botm365` crate backs the o365 app; the `/api/o365/*` namespace aliases `/api/m365/*`. See the generated app pages for its launcher state.
 
 ## Sample Data
 
-`sample.sql` at the repo root populates every major app with realistic demo data
-scoped to the default branch + a dedicated sample user — CRM, People, Tickets,
-Billing (invoices/quotes/payments/subscriptions), Products, Tasks, Calendar,
-Research, Compliance, OKRs, Workspace, Social, Drive. Fully idempotent (safe to re-run).
+The `sampledata` feature enables `botsampledata`. It is opt-in: add it to a build only when you want demo records.
+
+## Related
+
+- [Architecture — Dev guide](./dev/01-architecture.md)
+- [Extend — Dev guide](./dev/06-extend.md)
+- [Version matrix](./12-ecosystem-reference/generated/versions.md)

@@ -1,291 +1,104 @@
 # UI Structure 🟡 BETA
 
-<img src="../../assets/suite/suite-layout.svg" alt="Suite desktop layout" style="max-width: 100%; height: auto;">
+**What it is.** The layout of `botui/ui/`: the suite shell and its app fragments, the minimal single-file shell, the identity token layer and the local vendor scripts.
 
-The botserver UI system provides two interface implementations designed for different deployment scenarios. Choose the right interface based on your use case and performance requirements.
+**Open it.** Read `botui/ui/suite/desktop.html` for the shell and `botui/ui/suite/default.gbui` for the minimal shell.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+**Do this.** Add a new app under `botui/ui/suite/<app>/`, register it in the server registry, and reference resources with absolute `/suite/…` paths.
+
+**Limits.** botserver serves only fragments and API responses. A complete HTML page is served by botui.
 
 ## Directory Layout
 
-```
-ui/
-├── suite/       # Full-featured interface
-│   ├── index.html
-│   ├── base.html
-│   ├── home.html
-│   ├── default.gbui
-│   ├── single.gbui
-│   ├── designer.html
-│   ├── editor.html
-│   ├── settings.html
-│   ├── js/
-│   │   ├── htmx-app.js
-│   │   ├── theme-manager.js
-│   │   └── vendor/
-│   ├── css/
-│   │   ├── app.css
-│   │   ├── apps-extended.css
-│   │   ├── components.css
-│   │   └── global.css
-│   ├── public/
-│   ├── partials/
-│   ├── auth/
-│   ├── attendant/
-│   ├── chat/
-│   │   ├── chat.html
-│   │   ├── chat.css
-│   │   └── projector.html
-│   ├── drive/
-│   ├── mail/
-│   ├── tasks/
-│   ├── calendar/
-│   ├── meet/
-│   ├── paper/
-│   ├── research/
-│   ├── analytics/
-│   ├── sources/
-│   ├── tools/
-│   └── monitoring/
-│
-└── minimal/     # Lightweight interface
-    ├── index.html
-    └── js/
-```
+| Path | Role |
+|---|---|
+| `botui/ui/suite/desktop.html` | Full shell: title bar, sidebar, taskbar, launcher |
+| `botui/ui/suite/<app>/` | App fragments, styles and numbered JS modules |
+| `botui/ui/suite/identity/` | Theme, fonts and token shim |
+| `botui/ui/suite/css/` | Component stylesheets and canonical tokens |
+| `botui/ui/suite/public/themes/` | Selectable themes |
+| `botui/ui/suite/js/vendor/` | Local third-party libraries |
+| `botui/ui/suite/default.gbui` | Single-file minimal shell |
 
 ## Suite Interface
 
-The Suite interface (`botui/ui/suite/`) delivers a comprehensive, desktop-class experience with multi-application integration. It includes Chat, Drive, Tasks, and Mail modules in a unified workspace.
-
-The Suite interface provides multi-application integration with seamless navigation between modules, rich interactions for complex workflows, and responsive design that adapts across desktop, tablet, and mobile form factors. Customizable GBUI templates allow you to choose between `default.gbui` for the full layout or `single.gbui` for a chat-focused experience. Tauri integration enables native desktop packaging for distribution outside the browser.
-
-The Suite interface is best suited for enterprise deployments requiring full functionality, power users working with multiple services simultaneously, desktop application distribution via Tauri builds, and multi-service integrations where context switching between modules matters.
-
-You can access the Suite interface via web at `http://localhost:3000/suite` or as a native desktop application using the `botui` Tauri app (see BotUI Desktop).
+The shell loads an app fragment into its content area. Subdirectory apps must use absolute resource paths: relative paths resolve against `desktop.html` and return 404 when injected.
 
 ### Stacking order
 
-The Suite has one stacking scale, declared once in
-`botui/ui/suite/css/base/01_root.css` and mirrored in `css/app/01_root.css`:
-
-| Token | Value | Layer |
-|-------|-------|-------|
-| `--z-below` / `--z-base` | -1 / 0 | behind content, page background |
-| `--z-raised` / `--z-content` | 10 / 20 | cards, in-flow decoration |
-| `--z-sticky` / `--z-header` / `--z-fixed` | 100 / 200 / 300 | sticky bars, headers, fixed chrome |
-| `--z-window` | 400 | floating window base (the window manager raises the focused window with an inline value above it) |
-| `--z-dropdown` / `--z-popover` / `--z-context-menu` | 1000 / 1100 | menus, selects, popovers |
-| `--z-modal-backdrop` / `--z-modal` | 1200 / 1300 | dialogs |
-| `--z-toast` / `--z-tooltip` | 1400 / 1500 | notifications, tooltips |
-| `--z-overlay` | 1600 | app-owned overlay panels (artifact viewer, sandbox panel, chart editor) |
-| `--z-system` | 2000 | shell chrome: start menu, command palette, power menu |
-| `--z-blocker` | 3000 | full-screen blockers: boot splash, screensaver, tour backdrop, fullscreen window |
-| `--z-top` | 4000 | the rare surface that must beat a blocker (tour step) |
-
-Rules for app authors:
-
-- Name a token for every value at 100 or above. `z-index: 9999` to "win" is
-gone — the scale already has a tier for it.
-- Integers 1-99 stay legal; they order siblings inside one component's own
-  stacking context (a card above its own shadow) and nothing else.
-- `scripts/check_z_index_scale.py` fails CI on a literal value at 100 or above,
-  or any negative value, anywhere under `botui/ui/suite`.
+Layers are fixed in the stylesheet: background pattern, content, action bar, sidebar, menus, overlays, title bar and dialogs. Do not introduce a new layer without a token or a documented z-index in the design system.
 
 ### Type scale
 
-Suite text uses one rem-based scale, declared in
-`botui/ui/suite/css/base/01_root.css` (mirrored in `css/app/01_root.css`), so
-browser zoom and OS text scaling enlarge every surface together:
-
-| Token | Reference size | Typical use |
-|-------|----------------|-------------|
-| `--text-2xs` | 12 px | readability floor — badges, chips, captions |
-| `--text-xs` | 13 px | table headers, compact labels |
-| `--text-sm` | 14 px | body and default UI text |
-| `--text-md` | 16 px | emphasised body |
-| `--text-lg` / `--text-xl` | 18 / 20 px | section and panel titles |
-| `--text-2xl` / `--text-3xl` | 24 / 32 px | page titles, hero numbers |
-| `--text-4xl` … `--text-6xl` | 40 / 48 / 72 px | empty-state art, clocks, weather |
-
-App authors use `font-size: var(--text-sm)` and never a raw px size.
-`scripts/check_type_scale.py` fails CI on raw px font sizes, on sizes below
-the 12 px floor, and on `rem`/`em` fallbacks that resolve below it. A dense
-grid may set `data-density="compact"` on its own root; only then do the two
-smallest steps drop to 11/12 px, and only inside that subtree.
+Base sizes come from the `--id-text-*` tokens, written in rem and rewritten in px before first paint according to the chosen text size. Do not fix body text in pixels.
 
 ## Minimal Interface
 
-The Minimal interface (`botui/ui/minimal/`) prioritizes speed and simplicity. It loads fast, uses minimal resources, and focuses on essential chat interactions.
-
-This lightweight interface provides core chat and basic interactions only, fast loading with minimal dependencies, and low resource usage suitable for constrained environments. The design supports easy embedding into existing applications and takes a mobile-first approach to responsive layout.
-
-The Minimal interface excels for mobile web access, embedded chatbots in external websites, low-bandwidth environments, quick access terminals and kiosks, and scenarios where simplicity matters more than features.
-
-Access the Minimal interface at the root URL `http://localhost:3000` where it is served by default, explicitly at `http://localhost:3000/minimal`, or embedded via iframe or WebView in your own applications.
+`default.gbui` is one HTML file with a header, apps dropdown, avatar and content area. It switches among `chat`, `drive`, `tasks` and `mail` sections and loads four local scripts. It is a reference shell, not a second product.
 
 ## Configuration
 
 ### Server Configuration
 
-UI paths are configured in several locations throughout the codebase.
-
-The main server configuration in `src/main.rs` sets the static path:
-
-```rust
-let static_path = std::path::Path::new("./ui/suite");
-```
-
-The UI server module at `src/core/ui_server/mod.rs` defines its own path:
-
-```rust
-let static_path = PathBuf::from("./ui/suite");
-```
-
-For Tauri desktop builds, `tauri.conf.json` specifies the frontend distribution:
-
-```json
-{
-  "build": {
-    "frontendDist": "./ui/suite"
-  }
-}
-```
+The registry in `botserver/src/apps/registry/` defines the app list; product configuration decides launcher visibility. A hidden app is still compiled but not advertised.
 
 ### Asset Serving Strategy
 
-BotUI supports two methods for serving static assets:
-
-1.  **FileSystem (Default)**: Reads files from `./ui/` directory at runtime. Best for development as changes are reflected immediately.
-2.  **Embedded (`embed-ui`)**: Compiles all assets into the binary using `rust-embed`. Best for CI/CD and single-file distribution.
-
-To enable embedded assets:
-
-```bash
-cargo build -p botui --features embed-ui
-```
-
-The CI pipeline automatically enables this feature, producing a standalone `botui` binary that requires no external `ui/` folder.
+botui serves complete pages and static assets. botserver serves HTML fragments and API responses; it never returns a complete HTMX page.
 
 ### Routing
 
-Both interfaces can be served simultaneously with different routes:
-
-```rust
-Router::new()
-    .route("/", get(serve_minimal))
-    .route("/minimal", get(serve_minimal))
-    .route("/suite", get(serve_suite))
-```
-
-The minimal interface serves at root by default, providing faster loading for most users who need quick chat interactions.
+Named routes such as `/chat`, `/drive` and `/tasks` are resolved by the shell, which then loads the matching fragment. A direct URL to a fragment HTML file skips bootstrapping.
 
 ## API Compliance
 
-The Minimal UI implements full compliance with the Bot Core API. Both interfaces support the same backend endpoints, ensuring consistent functionality regardless of which interface you choose.
-
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/ws` | WebSocket | Real-time messaging |
-| `/api/auth` | GET | Authentication |
-| `/api/sessions` | GET/POST | Session management |
-| `/api/sessions/current/message` | POST | Send message (current session) |
-| `/api/sessions/current/history` | GET | Message history (current session) |
-| `/api/sessions/:id` | GET | Session details |
-| `/api/sessions/:id/history` | GET | Message history by ID |
-| `/api/sessions/:id/start` | POST | Start session |
-| `/api/sessions/:id/end` | POST | End session |
-| `/api/voice/start` | POST | Voice input start |
-| `/api/voice/stop` | POST | Voice input stop |
-| `/api/voice/status` | GET | Voice status |
-
-> **Note:** The frontend uses `/api/sessions/current/*` endpoints which resolve to the active session automatically.
-
-Both interfaces use the same WebSocket message types for communication. TEXT (1) handles regular text messages, VOICE (2) handles voice messages, CONTINUE (3) continues interrupted responses, CONTEXT (4) manages context changes, and SYSTEM (5) delivers system messages.
+Every UI request targets a registered endpoint. Before documenting an endpoint, confirm it in the generated API reference or the endpoint catalog.
 
 ## Performance Characteristics
 
 ### Suite Interface
 
-| Metric | Typical Value |
-|--------|---------------|
-| Initial load | ~500KB |
-| Time to interactive | ~1.5s |
-| Memory usage | ~80MB |
-| Best for | Full productivity |
+Fragments keep the response small; local libraries avoid network fetches. The app's numbered modules load in order from lowest number to `99_init.js`.
 
 ### Minimal Interface
 
-| Metric | Typical Value |
-|--------|---------------|
-| Initial load | ~50KB |
-| Time to interactive | ~200ms |
-| Memory usage | ~20MB |
-| Best for | Quick interactions |
+`default.gbui` loads four local scripts and three stylesheets, with no remote font or sprite request.
 
 ## Browser Support
 
-Both interfaces support modern browsers with full functionality:
-
-| Browser | Minimum Version | WebSocket | Voice |
-|---------|----------------|-----------|-------|
-| Chrome | 90+ | ✅ | ✅ |
-| Firefox | 88+ | ✅ | ✅ |
-| Safari | 14+ | ✅ | ✅ |
-| Edge | 90+ | ✅ | ✅ |
-| Mobile Chrome | 90+ | ✅ | ✅ |
-| Mobile Safari | 14+ | ✅ | ✅ |
+No separate matrix is published. The suite relies on the vendored libraries and local fonts shipped with it.
 
 ## Switching Interfaces
 
-Users can switch between interfaces by navigating to the appropriate URL. For programmatic switching, update the `ui_server/mod.rs` to change the default:
-
-```rust
-// Serve minimal at root (default)
-match fs::read_to_string("botui/ui/minimal/index.html")
-
-// Or serve suite at root
-match fs::read_to_string("botui/ui/suite/index.html")
-```
+Use the product's shell setting to choose between the suite shell and the assistant shell. Changing shells is not a theme change.
 
 ## Troubleshooting
 
-If you encounter 404 errors, clear your browser cache, rebuild the project with `cargo clean && cargo build`, and verify the files exist in the `botui/ui/suite/` or `botui/ui/minimal/` directories.
-
-For Tauri build failures, check that `tauri.conf.json` has the correct `frontendDist` path and ensure `botui/ui/suite/index.html` exists.
-
-When static files aren't loading, verify the `ServeDir` configuration in the router and check that subdirectories (js, css, public) exist with their expected contents.
-
-Debug commands can help diagnose issues:
-
 ```bash
 # Verify UI structure
-ls -la botui/ui/suite/
-ls -la botui/ui/minimal/
-
 # Test interfaces
-curl http://localhost:3000/
-curl http://localhost:3000/suite/
-
 # Check static file serving
-curl http://localhost:3000/js/htmx-app.js
 ```
+
+Check that the shell is loaded, that the app id is registered, and that resource paths begin with `/suite/`. A 200 from a fallback page is not proof that the right page loaded; compare the title.
 
 ## Customization
 
 ### GBUI Templates
 
-The Suite interface uses GBUI templates for layout customization. The `default.gbui` template provides the full multi-app layout with sidebar navigation, while `single.gbui` offers a streamlined chat-focused view. Edit these files to customize the interface structure without modifying core code.
+A `.gbui` file is a single-page shell. Copy the shipped one as a starting point and keep its local assets.
 
 ### CSS Theming
 
-Both interfaces support CSS customization through their respective stylesheets. The Suite interface provides more extensive theming options through CSS custom properties, allowing you to adjust colors, spacing, and typography to match your brand.
+Change token values in a local theme; see [Theme Structure](./structure.md) and [CSS Customization](./css.md).
 
 ## Future Enhancements
 
-Planned improvements include dynamic UI selection based on device capabilities to automatically serve the most appropriate interface, progressive enhancement from minimal to suite as users need additional features, service worker implementation for offline support, and WebAssembly components for high-performance features that require client-side computation.
+Planned changes belong in issues, not in this page. Only shipped structure is described here.
 
 ## See Also
 
-- [single.gbui Reference](./single-gbui.md) - Simple chat template
-- [Console Mode](./console-mode.md) - Terminal interface
-- [Monitoring Dashboard](./monitoring.md) - System observability
+- [Chapter overview](./README.md)
+- [Console Mode](./console-mode.md)
+- [Monitoring Dashboard](./monitoring.md)
+- [single.gbui - Simple Chat](./single-gbui.md)

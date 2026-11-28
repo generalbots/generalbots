@@ -1,406 +1,149 @@
 # Perplexity Migration Guide 🟡 BETA
 
-Migrating from Perplexity to General Bots for AI-powered search and knowledge retrieval.
+This guide maps Perplexity-style search over documents to a private knowledge base with citations from source files.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Perplexity is an AI-powered search assistant that answers questions with web citations. General Bots provides equivalent and expanded capabilities through its knowledge base, RAG system, and LLM integration—with the advantage of using your own documents, self-hosting, and full customization.
+This guide maps search-and-answer workflows to a private knowledge base in General Bots Desktop.
 
 ## Why Migrate
 
-| Aspect | Perplexity | General Bots |
-|--------|------------|--------------|
-| Hosting | Cloud only | Self-hosted |
-| Pricing | $20/month Pro | No subscription |
-| Knowledge Source | Web search | Your documents + optional web |
-| Customization | None | Full BASIC scripting |
-| Data Privacy | Queries logged | Complete privacy |
-| API Access | Limited | Full REST API |
-| Multi-channel | Web only | Web, WhatsApp, Teams, etc. |
-| Automation | None | Full workflow automation |
-| Integration | None | Any system via API |
+The reason is where documents and text live: the local engine keeps both on the machine, and the knowledge base is made of files in the bot repository.
 
 ## Feature Comparison
 
-### Search and Q&A
+| Area | General Bots Desktop |
+|---|---|
+| Search and Q&A | Questions answered from `.gbkb/` documents |
+| Sources | The imported files themselves |
+| Web search | Optional in the full product; not a default of the desktop edition |
+| Deep research | No dedicated workflow is documented here |
 
-| Perplexity Feature | General Bots Equivalent |
-|--------------------|------------------------|
-| Web search | `USE WEBSITE` + `LLM` |
-| Document Q&A (Pro) | `USE KB` + `LLM` |
-| Citation generation | RAG with sources |
-| Focus modes | `SET CONTEXT` |
-| Collections (Pro) | Multiple `.gbkb` folders |
-| File upload | Knowledge base indexing |
+## Search and Q&A
 
-### What Perplexity Does
+Ask a question in Chat and check the answer against the imported document; retrieval behaviour is configured under `botserver/src/core/bot/kb_context/`.
 
-1. Searches the web for relevant information
-2. Synthesizes answers from multiple sources
-3. Provides citations and links
-4. Allows follow-up questions
+## What Perplexity Does
 
-### What General Bots Does
+The source service is a hosted answer engine; this page does not restate its features or pricing.
 
-1. Searches your private knowledge base
-2. Optionally fetches web content
-3. Synthesizes answers with full context
-4. Provides source references
-5. Allows conversation and follow-ups
-6. Automates actions based on answers
-7. Deploys to any channel
+## What General Bots Does
+
+It answers from the documents you provide, using the engine selected in Settings.
 
 ## Migration Approach
 
-### Step 1: Build Your Knowledge Base
+1. Export the documents that should be searchable.
+2. Place them under `.gbkb/` in the bot bucket.
+3. Ask a fixed question set and compare with the source.
+4. Keep the local engine when no text may leave the machine.
 
-Instead of relying on web search, create a curated knowledge base:
+## Step 1: Build Your Knowledge Base
 
-```
-my-bot.gbkb/
-├── company/
-│   ├── policies.pdf
-│   ├── procedures.md
-│   └── org-chart.pdf
-├── products/
-│   ├── catalog.pdf
-│   ├── specifications.xlsx
-│   └── pricing.csv
-├── support/
-│   ├── faq.md
-│   ├── troubleshooting.md
-│   └── known-issues.md
-└── industry/
-    ├── regulations.pdf
-    └── best-practices.md
-```
+Use `oc` with Vault credentials to copy documents into `{bot}.gbai/{bot}.gbkb/docs/`.
 
-### Step 2: Configure RAG
+## Step 2: Configure RAG
 
-Enable retrieval-augmented generation:
+Retrieval keys live under `botserver/src/core/bot/kb_context/`; no chunk size or top-k value is published here.
 
-```basic
-' Load knowledge collections
-USE KB "company"
-USE KB "products"
-USE KB "support"
+## Step 3: Add Web Search (Optional)
 
-' Set assistant behavior
-SET CONTEXT "You are a knowledgeable assistant. Answer questions based on the provided documents. Always cite your sources."
-
-' Handle questions
-TALK "What would you like to know?"
-HEAR question
-answer = LLM question
-TALK answer
-```
-
-### Step 3: Add Web Search (Optional)
-
-For real-time information, add website sources:
-
-```basic
-USE KB "internal-docs"
-USE WEBSITE "https://docs.example.com"
-USE WEBSITE "https://industry-news.com"
-
-answer = LLM "What are the latest updates on " + topic
-```
+Web search is a setting in the full product and appears only when the product offers it; it is off by default in the reduced edition.
 
 ## Recreating Perplexity Features
 
-### Focus Modes
+| Feature | Handling |
+|---|---|
+| Focus modes | Separate knowledge bases per topic |
+| Collections | Topic folders in `.gbkb/` |
+| Pro search | No dedicated deep-research workflow documented |
+| Citations | Name the source document in the answer when the prompt asks for it |
 
-**Perplexity Focus: Academic**
+## Focus Modes
 
-```basic
-SET CONTEXT "You are an academic research assistant. Provide scholarly, well-cited responses based on peer-reviewed sources and academic literature. Be precise and thorough."
+Create one bot or one knowledge-base topic per focus area.
 
-USE KB "research-papers"
-USE KB "academic-journals"
+## Collections
 
-answer = LLM question
-```
+Use topic folders rather than a special collection object.
 
-**Perplexity Focus: Writing**
+## Pro Search (Deep Research)
 
-```basic
-SET CONTEXT "You are a professional writing assistant. Help with content creation, editing, and improving text. Focus on clarity, style, and engagement."
+No deep-research keyword or workflow is documented in this repository.
 
-answer = LLM "Help me write: " + topic
-```
+## Citation and Sources
 
-**Perplexity Focus: Code**
-
-```basic
-SET CONTEXT "You are an expert programmer. Provide accurate, well-documented code examples. Explain your reasoning and suggest best practices."
-
-USE KB "code-documentation"
-USE KB "api-references"
-
-answer = LLM question
-```
-
-### Collections
-
-**Perplexity Collections** organize related searches.
-
-**General Bots equivalent:**
-
-```basic
-' Create specialized search contexts
-WEBHOOK "search-products"
-    USE KB "products"
-    SET CONTEXT "You are a product specialist."
-    answer = LLM body.query
-END WEBHOOK
-
-WEBHOOK "search-support"
-    USE KB "support"
-    SET CONTEXT "You are a support technician."
-    answer = LLM body.query
-END WEBHOOK
-
-WEBHOOK "search-legal"
-    USE KB "legal"
-    SET CONTEXT "You are a legal advisor. Always include disclaimers."
-    answer = LLM body.query
-END WEBHOOK
-```
-
-### Pro Search (Deep Research)
-
-**Perplexity Pro Search** performs multi-step research.
-
-**General Bots equivalent:**
-
-```basic
-' Deep research workflow
-PARAM topic AS string
-
-DESCRIPTION "Perform comprehensive research on a topic"
-
-SET CONTEXT "You are a research analyst. Conduct thorough analysis with multiple perspectives."
-
-USE KB "all-documents"
-
-' Step 1: Initial analysis
-initial = LLM "Provide an overview of: " + topic
-
-' Step 2: Deep dive
-details = LLM "Now provide detailed analysis with specific examples for: " + topic
-
-' Step 3: Alternative perspectives
-alternatives = LLM "What are alternative viewpoints or counterarguments regarding: " + topic
-
-' Step 4: Synthesis
-WITH research_prompt
-    .instruction = "Synthesize a comprehensive report"
-    .overview = initial
-    .details = details
-    .alternatives = alternatives
-END WITH
-
-final_report = LLM "Create a comprehensive report combining: " + research_prompt
-
-TALK final_report
-```
-
-### Citation and Sources
-
-**Perplexity** shows numbered citations with links.
-
-**General Bots** provides source references through RAG:
-
-```basic
-USE KB "documents"
-
-SET CONTEXT "When answering, always cite which document your information comes from. Format citations as [Source: document name]."
-
-answer = LLM question
-TALK answer
-```
+Ask the bot to name the source file; the documents remain the authority.
 
 ## What You Gain
 
-### Private Knowledge Base
+- A private document store on the user machine
+- An explicit privacy line for each engine
+- Scripts and prompts versioned in git
 
-Your proprietary documents stay private:
+## Private Knowledge Base
 
-```basic
-USE KB "confidential-data"
-USE KB "internal-reports"
+Documents live in the bot Drive prefix and are not sent anywhere while the local engine is selected.
 
-' All queries against your own data
-' Nothing sent to external search engines
-answer = LLM sensitive_question
-```
+## Custom AI Behavior
 
-### Custom AI Behavior
+Write the expected behaviour in `PROMPT.md` in the bot repository.
 
-Fine-tune responses for your specific needs:
+## Multi-Channel Deployment
 
-```basic
-SET CONTEXT "You are the customer service assistant for Acme Corp.
-- Always be friendly and professional
-- If you don't know something, offer to connect with a human
-- Never discuss competitor products
-- Emphasize our satisfaction guarantee"
+Chat and Drive in the desktop edition; other channels in the full platform.
 
-answer = LLM customer_question
-```
+## Automation Beyond Q&A
 
-### Multi-Channel Deployment
+Tools and BASIC scripts where the full platform is deployed.
 
-Access your AI assistant anywhere:
+## API for Integration
 
-```basic
-' Same knowledge base, any channel
-' Web chat, WhatsApp, Teams, Slack, SMS, Email
-
-TALK "How can I help you?"
-HEAR question
-USE KB "company-knowledge"
-answer = LLM question
-TALK answer
-```
-
-### Automation Beyond Q&A
-
-Take action based on queries:
-
-```basic
-USE KB "products"
-
-TALK "What are you looking for?"
-HEAR query
-
-answer = LLM query
-
-' If user wants to order, take action
-IF CONTAINS(LOWER(query), "order") OR CONTAINS(LOWER(query), "buy") THEN
-    TALK "Would you like me to start an order?"
-    HEAR confirm AS BOOLEAN
-    IF confirm THEN
-        CREATE TASK "Follow up on order inquiry" DUE DATEADD(NOW(), 1, "day")
-        SEND MAIL TO "sales@company.com" SUBJECT "Order Inquiry" BODY "Customer asked: " + query
-    END IF
-END IF
-
-TALK answer
-```
-
-### API for Integration
-
-Create search APIs for your applications:
-
-```basic
-WEBHOOK "search"
-
-USE KB params.collection
-SET CONTEXT params.context
-
-answer = LLM params.query
-
-WITH response
-    .answer = answer
-    .query = params.query
-    .timestamp = NOW()
-END WITH
-```
-
-Call from any application:
-
-```
-POST /api/search
-{
-  "collection": "products",
-  "context": "You are a product expert",
-  "query": "What's the best option for enterprise?"
-}
-```
+Chat uses keywords, tools and app commands, not raw REST.
 
 ## Migration Checklist
 
-### Pre-Migration
+1. Export the source documents.
+2. Copy them into `.gbkb/` and verify a fixed question set.
+3. Select the engine and read the privacy line.
+4. Commit the bot prompt.
+5. Deploy and verify in a fresh session.
 
-- [ ] Identify information sources you frequently search
-- [ ] Gather documents to build knowledge base
-- [ ] Determine required focus modes/contexts
-- [ ] Plan deployment channels
-- [ ] Set up General Bots environment
+## Pre-Migration
 
-### Migration
+Record the product version 7.1.2 from the root `Cargo.toml`.
 
-- [ ] Organize documents into .gbkb collections
-- [ ] Create context configurations
-- [ ] Build specialized search endpoints
-- [ ] Test with common queries
-- [ ] Configure multi-channel access
+## Migration
 
-### Post-Migration
+Keep scripts and prompts in the bot repository; do not edit the materialized work-dir copy.
 
-- [ ] Compare answer quality
-- [ ] Train team on new interface
-- [ ] Monitor and refine contexts
-- [ ] Add automation workflows
-- [ ] Expand knowledge base as needed
+## Post-Migration
+
+Compare answers with the source before switching users.
 
 ## Example: Complete Search Assistant
 
-```basic
-' search-assistant.bas
-' A Perplexity-like search experience with General Bots
-
-' Load knowledge bases
-USE KB "company-docs"
-USE KB "product-info"
-USE KB "industry-knowledge"
-
-' Configure AI behavior
-SET CONTEXT "You are an intelligent search assistant. 
-Provide accurate, well-sourced answers. 
-When citing information, mention the source document.
-If you're uncertain, acknowledge the limitations.
-Be concise but comprehensive."
-
-' Main conversation loop
-TALK "Hello! I can search our knowledge base and help answer your questions. What would you like to know?"
-
-LOOP
-    HEAR query
-    
-    IF LOWER(query) = "exit" OR LOWER(query) = "quit" THEN
-        TALK "Goodbye!"
-        EXIT LOOP
-    END IF
-    
-    ' Generate response with sources
-    answer = LLM query
-    TALK answer
-    
-    ' Offer follow-up
-    TALK "Would you like to know more about any aspect of this?"
-LOOP
-```
+A search assistant is a bot with topic documents in `.gbkb/`, a prompt that names sources, and the local engine selected for private data.
 
 ## Best Practices
 
-**Curate your knowledge base.** Quality documents produce better answers than random web search.
-
-**Use specific contexts.** Tailor the AI's behavior for different use cases rather than using generic settings.
-
-**Iterate on prompts.** Refine your `SET CONTEXT` instructions based on the quality of responses.
-
-**Combine sources strategically.** Mix internal documents with curated external sources for comprehensive coverage.
-
-**Add automation.** Go beyond Q&A—let your assistant take actions, create tasks, and integrate with workflows.
+Use authoritative source documents, avoid stale files, and verify answers in a fresh session.
 
 ## See Also
 
-- [Knowledge Base](../03-knowledge-ai/README.md) - Building effective KBs
-- [USE KB](../04-basic-scripting/keyword-use-kb.md) - Knowledge base keyword
-- [SET CONTEXT](../04-basic-scripting/keyword-set-context.md) - AI configuration
-- [Platform Comparison](./comparison-matrix.md) - Full feature comparison
+Authority: `DESIGN-SYSTEM.md` §0, `lite/04-settings.md`, root `AGENTS.md` and `botserver/src/core/bot/kb_context/`.
+
+## Limits
+
+- No web-search default, deep-research workflow, chunk size or embedding name is documented here.
+- No competitor price or date is published.
+- The local engine is required when document text must not leave the machine.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [SET_CONTEXT Keyword](../04-basic-scripting/keyword-set-context.md)
+- [USE KB Keyword](../04-basic-scripting/keyword-use-kb.md)
+- [Knowledge Base](../03-knowledge-ai/README.md)

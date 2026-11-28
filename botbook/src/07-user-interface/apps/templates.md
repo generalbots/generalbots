@@ -1,152 +1,41 @@
 # Message Templates 🟡 PREVIEW - Content
 
-> **Reusable content templates**
+<img src="../../assets/suite/templates-screen.svg" alt="Message Templates screen">
 
-<img src="../../assets/suite/templates-screen.svg" alt="Templates Interface Screen" style="max-width: 100%; height: auto;">
+<img src="../../assets/guides/desktop-map.svg" alt="Where Message Templates appears in the General Bots desktop">
 
----
+## What it is
 
-## Overview
+Message Templates is the channel message template catalog for email, WhatsApp, social, bot and notifications (registry description for `templates`).
 
-Templates is a content management system within General Bots Suite that enables creation and management of reusable message templates for email, WhatsApp, social media, and bot responses. Templates streamline communication workflows by providing consistent, branded content across all channels.
+## Open it
 
----
+The registry lists `templates` as preview-only, under the title **Message Templates**. Turn on **Preview mode**, click **Start**, type **Message Templates** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
 
-## Features
+## Do this
 
-### Templates
+| Task | Label you will see |
+|---|---|
+| Browse templates | **Message Templates**, **Search templates...** |
+| Create one | **Create Template**, **Template Name**, **Channel** |
+| Write the body | **Write your message here. Use {{contact.name}}, {{company}}, etc.** |
+| Add AI help | **AI Prompt (optional)** |
+| Check placeholders | **Available Variables** |
+| Inspect the result | **Preview**, **Template Preview** |
 
-| Action | Description |
-|--------|-------------|
-| **Create** | Build new templates from scratch or presets |
-| **Edit** | Modify existing template content |
-| **Clone** | Duplicate templates for variations |
-| **Delete** | Remove unused templates |
-| **Organize** | Categorize by type or purpose |
+1. Open **Message Templates** and use **Search templates...** to find one.
+2. Choose **Create Template** and fill **Template Name**, **Channel** and the message body.
+3. Optionally add an **AI Prompt (optional)**, then check **Available Variables** and **Preview**.
 
-### Types
+## Limits
 
-| Type | Description |
-|------|-------------|
-| **Email** | HTML email templates with responsive design |
-| **WhatsApp** | WhatsApp Business API compliant templates |
-| **Social** | Social media post templates |
-| **Bot** | Bot conversation response templates |
-| **SMS** | Short message service templates |
+- Preview-only: the registry assigns `templates` to `LauncherVisibility::Preview`.
+- The launcher entry is `templates` (channel messages). The shipped bot starter templates are a different catalog, documented in [Bot Templates](./templates-app.md).
+- **Service unavailable** is the app's own message when the backing service cannot be reached.
 
-### Variables
+## Related
 
-| Feature | Description |
-|---------|-------------|
-| **Dynamic Fields** | Insert placeholder variables |
-| **Conditionals** | Show/hide content based on conditions |
-| **Loops** | Iterate over collections |
-| **Default Values** | Fallback when variable is missing |
-| **Validation** | Check variable syntax before sending |
-
-### Import/Export
-
-| Action | Description |
-|--------|-------------|
-| **Import JSON** | Load templates from JSON files |
-| **Export JSON** | Save templates as JSON |
-| **Import CSV** | Bulk create from spreadsheet |
-| **Export CSV** | Export for spreadsheet editing |
-| **API Sync** | Sync with external systems |
-
-### Preview
-
-| Feature | Description |
-|---------|-------------|
-| **Live Preview** | See rendered template in real-time |
-| **Mobile Preview** | View on mobile device dimensions |
-| **Send Test** | Send test to email/phone |
-| **Version History** | View previous template versions |
-| **Compare** | Diff between template versions |
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `G` then `T` | Go to Templates |
-| `N` | Create new template |
-| `E` | Edit selected template |
-| `D` | Duplicate template |
-| `/` | Focus search |
-| `Ctrl+S` | Save template |
-| `Ctrl+P` | Preview template |
-| `Esc` | Close preview |
-
----
-
-## Templates via Chat
-
-### Creating a Template
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create an email template</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📧 New Email Template</p>
-      <p>✅ Template created</p>
-      <p>📝 Name: Untitled Template</p>
-      <p>📌 Type: Email</p>
-      <p>🔧 Edit to add content and variables</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-</div>
-
-### Viewing Templates
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Show my templates</p>
-      <div class="wa-time">11:05</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📋 Your Templates (8 total):</p>
-      <p>📧 Welcome Email - Last used 2 days ago</p>
-      <p>📱 WhatsApp Promo - Last used 1 week ago</p>
-      <p>💬 Support Response - Last used today</p>
-      <p>📱 Order Confirmation - Last used 3 days ago</p>
-      <p>... and 4 more</p>
-      <div class="wa-time">11:05</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Reference
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/templates` | GET | List all templates |
-| `/api/templates` | POST | Create new template |
-| `/api/templates/:id` | GET | Get template by ID |
-| `/api/templates/:id` | PUT | Update template |
-| `/api/templates/:id` | DELETE | Delete template |
-| `/api/templates/:id/clone` | POST | Clone template |
-| `/api/templates/:id/preview` | POST | Render template preview |
-| `/api/templates/import` | POST | Import templates |
-| `/api/templates/export` | GET | Export all templates |
-
----
-
-## Related Pages
-
-- [Mail](mail.md) — Email sending and management
-- [Campaigns](campaigns.md) — Marketing campaign execution
-- [CRM](crm.md) — Customer relationship management
-- [Tasks](tasks.md) — Content creation workflows
+- [Mail](./mail.md)
+- [Campaigns](./campaigns.md)
+- [CRM](./crm.md)
+- [Tasks](./tasks.md)

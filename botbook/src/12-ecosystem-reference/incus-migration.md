@@ -1,143 +1,80 @@
 # Migrating BotServer to Incus Instances 🟡 BETA
 
-How to attach a freshly installed botserver to a stack whose services already
-run as **Incus** instances. Incus is the only supported container runtime here;
-`lxc`/`lxd` are not.
+This procedure attaches a fresh botserver to a stack whose services already run in Incus containers.
 
-![Incus migration flow](../assets/incus-migration-flow.svg)
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## ⚠️ Vault data loss is permanent
 
-Before touching anything:
-
-1. Back up `botserver-stack/conf/vault/init.json` to storage outside the host.
-2. Save the unseal keys (they are printed once, at `vault operator init`).
-3. Take a raft snapshot:
-
-```bash
-export VAULT_ADDR=https://localhost:8200
-export VAULT_SKIP_VERIFY=true
-vault operator raft snapshot save /tmp/vault-snapshot.snap
-```
-
-If `init.json` and the unseal keys are lost, every secret is unrecoverable and
-the stack must be re-initialised from scratch.
+A fresh Vault started beside an existing stack has an empty secret store; do not replace a live secret store with a new one. Keep a snapshot before any change and never commit an unseal key.
 
 ## Prerequisites
 
-```bash
-sudo apt install incus
-sudo usermod -aG incus-admin "$USER"    # log out and back in
-incus list
-```
+An Incus host, a running set of service containers, the pinned component versions in `botserver/3rdparty.toml`, and the unseal key at `/tmp/vault-unseal-key-gb`. Everything runs on Incus; `lxc` and `lxd` are not supported layers.
 
-Check the services the migration will attach to:
+## Migration flow
 
-```bash
-curl -k https://localhost:8200/v1/sys/health   # Vault
-pg_isready -h localhost -p 5432                # PostgreSQL
-curl http://localhost:9000/otterio/health/live   # Drive (OtterIO)
-redis-cli -h localhost -p 6379 ping            # Valkey
-```
+![The Incus migration flow](../assets/incus-migration-flow.svg)
+
+1. Verify the existing instances.
+2. Install only Vault in container mode if the secret store must be recreated.
+3. Verify the environment file and the connection.
+4. Start botserver and verify every service.
 
 ## Step 1: verify the instances
 
-```bash
-incus list
-incus info vault
-incus info postgres
-incus info otterio
-incus info redis
-incus info zitadel
-```
-
-Instance names follow `{tenant}-{component}` (see
-[Container Deployment](../02-architecture-packages/containers.md)); adjust the
-names above to yours.
+List the containers and confirm which services are already running. Do not start a second copy of a service that the stack owns.
 
 ## Step 2: install only Vault, in container mode
 
-Installing a single component generates the `.env` file and the connection
-material without recreating the other instances:
-
-```bash
-cd /path/to/botserver
-./botserver bootstrap --container vault
-```
-
-This downloads the Vault binary, generates TLS certificates, writes the Vault
-configuration, initialises Vault and writes `.env`.
+Use `botserver install vault --container --tenant <name>` when a new secret store is genuinely required. An existing store is restored from its snapshot instead.
 
 ## Step 3: verify `.env`
 
-```bash
-cat .env
-# VAULT_ADDR=https://localhost:8200
-# VAULT_TOKEN=<root_token>
-# VAULT_CACERT=./botserver-stack/conf/system/certificates/ca/ca.crt
-# VAULT_CACHE_TTL=300
-```
-
-Only `VAULT_*` variables belong in `.env`; every other credential is read from
-Vault at boot.
+Only `VAULT_*` variables belong in `.env`. Every other credential comes from Vault through `ConfigManager`.
 
 ## Step 4: verify the Vault connection
 
-```bash
-./botserver status vault
-
-export VAULT_ADDR=https://localhost:8200
-export VAULT_TOKEN=$(grep VAULT_TOKEN .env | cut -d= -f2)
-export VAULT_CACERT=./botserver-stack/conf/system/certificates/ca/ca.crt
-vault status
-```
+Use `botserver vault health` and unseal with three shares in one session. A sealed store blocks bootstrap forever.
 
 ## Step 5: start botserver
 
-```bash
-./botserver start --container
-```
-
-It reads `.env`, connects to Vault, resolves the remaining credentials from
-Vault and attaches to the running instances.
+Start the debug binary from `botserver/` and watch `botserver.log` for "Bootstrap process completed!".
 
 ## Step 6: verify every service
 
-```bash
-./botserver status
-./botserver status vault
-./botserver status tables
-./botserver status drive
-./botserver status cache
-./botserver status directory
-```
+1. `curl -s http://localhost:8080/health`.
+2. Check the container runtime for each service.
+3. Confirm one chat turn in the browser.
+4. Confirm Drive buckets are visible with `oc`.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| Vault unreachable | `incus info vault`, `incus exec vault -- tail -100 /var/log/vault.log`, then `curl -k https://localhost:8200/v1/sys/health` |
-| `.env` not generated | `tail -100 botserver-stack/logs/vault.log`; remove `botserver-stack/conf/vault/init.json` and re-run `./botserver bootstrap --container vault` |
-| Secrets not found | `vault status` (must be unsealed), `vault kv list gbo/`; restore with `vault operator raft snapshot restore /tmp/vault-snapshot.snap` |
-| Instance unreachable | `incus network list`, `incus network show <network>`, `incus exec vault -- ping <host>` |
-| Vault sealed after reboot | unseal with the keys from step 0; bootstrap retries forever until Vault answers |
-
-Instance addresses:
-
-```bash
-incus list --format json | jq -r '.[] | "\(.name): \(.state.network.eth0.addresses[0].address)"'
-```
+| Bootstrap loops | Vault seal state |
+| x509 error | CA certificate path |
+| No buckets | Drive credentials and bucket name |
+| Window hidden | `/api/product` readiness |
 
 ## Best practices
 
-1. Back up Vault and PostgreSQL before migrating
-   (`vault operator raft snapshot save`, `pg_dump`).
-2. Record the instance names, network and port proxies.
-3. Rehearse on a non-production host first.
-4. Watch `botserver-stack/logs/botserver.log` and `…/vault.log` during the move.
+Take a snapshot before the change, use hostnames instead of addresses, and keep tokens and keys under `/tmp`. Production changes require explicit approval.
 
 ## See also
 
-- [Container Deployment (Incus)](../02-architecture-packages/containers.md)
+Authority: root `AGENTS.md` (Containers, Vault credential retrieval, Deploy in Prod Gotchas) and `botserver/3rdparty.toml`.
+
+## Limits
+
+- A new Vault is empty; data cannot be recovered from it without a snapshot.
+- No internal address or token appears in this page.
+- No service is restarted by an agent; the driver owns restarts after a build.
+- A status 200 is not proof of a healthy deployment; check the page title or checksum.
+
+## Related
+
 - [Installation](../01-getting-started/installation.md)
+- [Container Deployment](../02-architecture-packages/containers.md)
 - [Infrastructure Design](../02-architecture-packages/infrastructure.md)
+- [Backup and Recovery](./backup-recovery.md)

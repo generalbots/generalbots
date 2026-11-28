@@ -1,960 +1,235 @@
 # CLI Reference 🟡 BETA
 
-botserver provides a command-line interface for managing components, secrets, and services.
+This page lists the botserver and advisory commands that exist in source, with their exact flags.
 
-> ⚠️ **IMPORTANT**: All container create commands (`botserver install ... --container`) must be run from the **host system**, not from inside a container. The botserver binary manages Incus containers from the host level.
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## General Usage
 
-```bash
-botserver <command> [options]
-```
+The botserver command dispatcher accepts one command per invocation. Its implementation is `botserver/crates/botcorepkg/src/cli.rs`; a second dispatcher in `botcore/src/package_manager/cli/cli_run.rs` adds the advisory commands.
 
 ## Commands Overview
 
-| Command | Description |
-|---------|-------------|
-| `install` | Install a component |
-| `remove` | Remove a component |
-| `list` | List all available components |
-| `status` | Check component status |
-| `start` | Start all installed components |
-| `stop` | Stop all components |
-| `restart` | Restart all components |
-| `vault` | Manage secrets in the secrets server (OpenBao) |
-| `rotate-secret` | Rotate credentials for a component |
-| `rotate-secrets` | Rotate ALL credentials |
-| `version` | Show version information |
+| Command | Effect |
+|---|---|
+| `start` | Start every installed component |
+| `stop` | Stop components through their termination command |
+| `restart` | Stop, wait two seconds, then start installed components |
+| `install <component>` | Install a component; `protection` is handled separately |
+| `remove <component>` | Remove a component |
+| `list` | Print available components with installed status |
+| `status <component>` | Report whether one component is installed |
+| `setup-env [vault-container]` | Generate `.env` from a Vault container |
+| `version [--all]` | Print the product version and, with `--all`, components |
+| `rotate-secret <component>` | Rotate one secret |
+| `rotate-secrets --all` | Rotate every secret |
+| `vault <subcommand>` | Vault operations (see below) |
+| `--version` / `-v`, `--help` / `-h` | Version and usage output |
+| `audit` | Advisory check (`gb audit <product> <version>`) |
 
 ## Global Options
 
-| Option | Description |
-|--------|-------------|
-| `--container` | Use Incus container mode instead of local installation |
-| `--tenant <name>` | Specify tenant name (default: "default") |
-| `--help`, `-h` | Show help information |
-| `--version`, `-v` | Show version |
-
----
+| Option | Applies to | Meaning |
+|---|---|---|
+| `--container` | install, remove, start, restart, status | Use container mode |
+| `--container-only` | install | Create the container without completing installation |
+| `--tenant <name>` | install, remove, start, restart, status, list | Select a tenant container name |
+| `--all` | version, rotate-secrets | All components / full rotation |
 
 ## Component Management
 
-### Install a Component
+Component names come from `get_all_components()` in the package manager. The manifest of downloadable components and checksums is `botserver/3rdparty.toml`; `botcorepkg` owns installation, listing and removal.
 
-```bash
-botserver install <component> [--container] [--tenant <name>]
-```
+## Install a Component
 
-> ⚠️ **Run from host**: Container install commands must be executed on the host machine, not inside any container.
+1. Run `botserver install <component>`.
+2. Add `--container` for an Incus container, or `--container-only` to stop after creating it.
+3. Verify with `botserver status <component>`.
 
-**Examples:**
+## Remove a Component
 
-```bash
-# Install vault locally
-botserver install vault
+`botserver remove <component>` accepts the same mode and tenant options as install and reports success explicitly.
 
-# Install vault in an Incus container with tenant name (run on HOST)
-botserver install vault --container --tenant pragmatismo
+## List Components
 
-# Install vector database (run on HOST)
-botserver install vector_db --container --tenant pragmatismo
-```
+`botserver list` prints each component with `* installed` or ` available`.
 
-**Example: Create Vault and VectorDB containers**
+## Check Status
 
-This example shows how to create both Vault (secrets management) and VectorDB (Qdrant for embeddings) containers from scratch:
-
-```bash
-# Run these commands on the HOST system, not inside a container
-
-# Step 1: Install Vault container
-botserver install vault --container --tenant mycompany
-
-# Step 2: Install VectorDB (Qdrant) container
-botserver install vector_db --container --tenant mycompany
-
-# Step 3: Verify containers are running
-incus list | grep mycompany
-
-# Expected output:
-# | mycompany-vault     | RUNNING | 10.x.x.x (eth0) | ... |
-# | mycompany-vectordb  | RUNNING | 10.x.x.x (eth0) | ... |
-
-# Step 4: Get container IPs for configuration
-incus list mycompany-vault -c n4 --format csv
-incus list mycompany-vectordb -c n4 --format csv
-
-# Step 5: Test Vault health
-curl http://<vault-ip>:8200/v1/sys/health
-
-# Step 6: Test VectorDB health
-curl http://<vectordb-ip>:6333/health
-```
-
-**Available Components:**
-
-| Component | Description |
-|-----------|-------------|
-| `vault` | OpenBao - Secrets management (Vault API) |
-| `tables` | PostgreSQL - Primary database |
-| `cache` | Valkey - Redis-compatible cache |
-| `drive` | OtterIO - S3-compatible object storage |
-| `llm` | llama.cpp - Local LLM server |
-| `email` | Stalwart - Mail server |
-| `proxy` | Caddy - HTTPS reverse proxy |
-| `dns` | CoreDNS - DNS server |
-| `directory` | Zitadel - Identity management |
-| `alm` | Forgejo - Git repository |
-| `alm_ci` | Forgejo Runner - CI/CD |
-| `meeting` | LiveKit - Video conferencing |
-| `vector_db` | Qdrant - Vector database |
-| `timeseries_db` | InfluxDB - Time series database |
-| `observability` | Vector - Log aggregation |
-
-### Remove a Component
-
-```bash
-botserver remove <component> [--container] [--tenant <name>]
-```
-
-### List Components
-
-```bash
-botserver list [--container] [--tenant <name>]
-```
-
-Shows all available components and their installation status.
-
-### Check Status
-
-```bash
-botserver status <component> [--container] [--tenant <name>]
-```
-
----
+`botserver status <component> [--container] [--tenant <name>]` reports a single component; `status protection` prints the protection verification instead.
 
 ## Service Control
 
-### Start Services
+`start`, `stop` and `restart` operate on installed components. The desktop sidecar manages the botserver process itself (`botapp/src/desktop/sidecar.rs`), not through these commands.
 
-```bash
-botserver start [--container] [--tenant <name>]
-```
+## Start Services
 
-Starts all installed components.
+`botserver start` starts each installed component and prints success or failure per component.
 
-### Stop Services
+## Stop Services
 
-```bash
-botserver stop
-```
+`botserver stop` terminates components using their configured termination command.
 
-Stops all running components.
+## Restart Services
 
-### Restart Services
-
-```bash
-botserver restart [--container] [--tenant <name>]
-```
-
----
+`botserver restart` stops components, sleeps two seconds, then starts the installed ones.
 
 ## Vault Commands
 
-The `vault` subcommand manages secrets stored in the secrets server. The
-bundled server is OpenBao (`bin/vault/bao`); the subcommand keeps the name `vault`.
+| Subcommand | Form |
+|---|---|
+| `migrate` | `vault migrate [env-file]`; defaults to `.env` |
+| `put` | `vault put <path> [key=value ...]`; interactive when no pairs are given |
+| `get` | `vault get <path> [key]` |
+| `list` | `vault list` |
+| `health` | `vault health` |
 
-### Prerequisites
+## Prerequisites
 
-> ⚠️ **SECURITY WARNING**: Never expose `VAULT_TOKEN` in shell history or scripts.
-> Use a secrets file with restricted permissions (600) or environment injection.
+Vault must be reachable and unsealed. Credentials come from `/tmp/vault-token-gb` or the environment; secrets are never written into the repository.
 
-Vault commands require these environment variables:
+## Migrate Secrets from .env
 
-```bash
-# Secure method: use a file with restricted permissions
-echo "VAULT_TOKEN=<your-vault-token>" > ~/.vault-token
-chmod 600 ~/.vault-token
-source ~/.vault-token
+`vault migrate <file>` reads a dotenv file and stores its values at the documented secret path. After migration, keep only `VAULT_*` variables in `.env` (root `AGENTS.md`, Secrets).
 
-export VAULT_ADDR=http://<vault-ip>:8200
-```
+## Store Secrets
 
-### Migrate Secrets from .env
+Use `vault put <path> key=value`, preferably through a shell history-safe invocation. Paths are listed in the Secret Paths Reference below.
 
-Migrates secrets from an existing `.env` file to Vault.
+## Retrieve Secrets
 
-```bash
-botserver vault migrate [env_file]
-```
+`vault get <path> [key]` masks values for a whole-path read and prints a single key when one is named. Drive credentials are read from `secret/gbo/drive`.
 
-**Arguments:**
+## List Secret Paths
 
-| Argument | Description | Default |
-|----------|-------------|---------|
-| `env_file` | Path to .env file | `.env` |
+`vault list` prints the configured paths. The canonical paths are `secret/gbo/drive`, `tables`, `cache`, `directory`, `llm`, `email`, `encryption` and the per-bot LLM path.
 
-**Example:**
+## Health Check
 
-```bash
-# Migrate from default .env
-botserver vault migrate
-
-# Migrate from specific file
-botserver vault migrate /opt/gbo/bin/system/.env
-```
-
-**Migrated Secret Paths:**
-
-| .env Variables | Vault Path |
-|----------------|------------|
-| `TABLES_*` | `gbo/tables` |
-| `CUSTOM_*` | `gbo/custom` |
-| `DRIVE_*` | `gbo/drive` |
-| `EMAIL_*` | `gbo/email` |
-| `STRIPE_*` | `gbo/stripe` |
-| `AI_*`, `LLM_*` | `gbo/llm` |
-
-After migration, your `.env` file only needs:
-
-```env
-RUST_LOG=info
-VAULT_ADDR=http://<vault-ip>:8200
-VAULT_TOKEN=<vault-token>
-SERVER_HOST=0.0.0.0
-SERVER_PORT=5858
-```
-
-### Store Secrets
-
-Store key-value pairs at a Vault path.
-
-```bash
-botserver vault put <path> <key=value> [key=value...]
-```
-
-**Examples:**
-
-```bash
-# Store database credentials
-botserver vault put gbo/tables host=localhost port=5432 username=postgres password=secret
-
-# Store email configuration
-botserver vault put gbo/email server=mail.example.com user=admin password=secret
-
-# Store API keys
-botserver vault put gbo/llm api_key=sk-xxx endpoint=https://api.openai.com
-```
-
-### Retrieve Secrets
-
-Get secrets from a Vault path.
-
-```bash
-botserver vault get <path> [key]
-```
-
-**Examples:**
-
-```bash
-# Get all secrets at a path (values are masked)
-botserver vault get gbo/tables
-
-# Get a specific key value
-botserver vault get gbo/tables password
-
-# Get drive credentials
-botserver vault get gbo/drive
-```
-
-**Output:**
-
-```
-Secrets at gbo/tables:
-  host=localhost
-  port=5432
-  database=botserver
-  username=gbuser
-  password=67a6...
-```
-
-> **Note:** Sensitive values (password, secret, key, token) are automatically masked in output.
-
-### List Secret Paths
-
-Shows all configured secret paths.
-
-```bash
-botserver vault list
-```
-
-**Output:**
-
-```
-Configured secret paths:
-  gbo/tables           - Database credentials
-  gbo/drive            - S3/OtterIO credentials
-  gbo/cache            - Redis credentials
-  gbo/email            - SMTP credentials
-  gbo/directory        - Zitadel credentials
-  gbo/llm              - AI API keys
-  gbo/encryption       - Encryption keys
-  gbo/meet             - LiveKit credentials
-  gbo/alm              - Forgejo credentials
-  gbo/vectordb         - Qdrant credentials
-  gbo/observability    - InfluxDB credentials
-  gbo/stripe           - Payment credentials
-  gbo/custom           - Custom database
-```
-
-### Health Check
-
-Check Vault connection status.
-
-```bash
-botserver vault health
-```
-
-**Output (success):**
-
-```
-* Vault is healthy
-  Address: https://vault.internal:8200
-```
-
-**Output (failure):**
-
-```
-x Vault not configured
-  Set VAULT_ADDR and VAULT_TOKEN environment variables
-```
-
----
+`vault health` reports seal status and reachability. A sealed Vault blocks bootstrap until it is unsealed.
 
 ## Version Information
 
-Show botserver version and component status.
-
-```bash
-botserver version [--all]
-```
-
-**Options:**
-
-| Option | Description |
-|--------|-------------|
-| `--all` | Show detailed info: build, components, Vault status |
-
-**Examples:**
-
-```bash
-# Simple version
-botserver version
-# Output: botserver 7.1.2
-
-# Detailed version with all components
-botserver version --all
-```
-
-**Output with --all:**
-
-```
-botserver 7.1.2
-
-Build Information:
-  rustc: rustc 1.83.0 (90b35a623 2024-11-26)
-  target: x86_64
-  os: linux
-
-Installed Components:
-  * vault (installed)
-  * tables (installed)
-  * cache (installed)
-
-Available Components: 15
-
-Secrets:
-  Vault: connected
-```
-
----
+`botserver version` prints the workspace version from the root `Cargo.toml`: 7.1.2. `version --all` adds the pinned component versions from `botserver/3rdparty.toml`.
 
 ## Secret Rotation
 
-Rotate credentials for security compliance and breach response.
+`rotate-secret <component>` accepts `tables`, `drive`, `cache`, `email`, `directory`, `encryption` and `jwt`. `rotate-secrets --all` rotates every secret and is guarded by an explicit `--all` flag.
 
-> 🔒 **SECURITY**: Regular credential rotation is a security best practice.
-> Recommended rotation schedule:
-> - **Production**: Every 90 days
-> - **After employee departure**: Immediately
-> - **After security incident**: Immediately
+## Rotate Single Component
 
-### Rotate Single Component
+1. Run `botserver rotate-secret <component>`.
+2. Apply the new credential to the component that owns it.
+3. Restart the affected process only after all dependent services are updated.
 
-```bash
-botserver rotate-secret <component>
-```
+## Rotate All Secrets
 
-**Available Components:**
+`rotate-secrets --all` prints a warning and must be used with care. Record the old values in `/tmp` before rotating so a failed update can be reversed.
 
-| Component | What Gets Rotated |
-|-----------|-------------------|
-| `tables` | PostgreSQL password |
-| `drive` | OtterIO access key and secret |
-| `cache` | Valkey/Redis password |
-| `email` | SMTP password |
-| `directory` | Zitadel client secret |
-| `encryption` | Master encryption key (⚠️ dangerous) |
-| `jwt` | JWT signing secret (⚠️ invalidates refresh tokens) |
+## Post-Rotation Checklist
 
-**Examples:**
-
-```bash
-# Rotate database password
-botserver rotate-secret tables
-
-# Output:
-# ⚠️  WARNING: You must update PostgreSQL with the new password!
-#
-# Run this SQL command:
-#   ALTER USER postgres WITH PASSWORD 'NewP@ssw0rd...';
-#
-# Old password: 67a6...
-# New password: Xk9m...
-# Save to Vault? [y/N]: y
-# ✓ Credentials saved to Vault
-
-# Rotate S3/OtterIO credentials
-botserver rotate-secret drive
-
-# Rotate Redis password
-botserver rotate-secret cache
-```
-
-> ⚠️ **WARNING**: After rotating, you MUST manually update the service with the new credentials before restarting botserver.
-
-### Rotate All Secrets
-
-Rotate all credentials at once. Use for security incidents or compliance requirements.
-
-```bash
-botserver rotate-secrets --all
-```
-
-**Output:**
-
-```
-🔐 ROTATING ALL SECRETS
-========================
-
-⚠️  CRITICAL WARNING!
-This will generate new credentials for ALL components.
-You MUST update each service manually after rotation.
-
-Type 'ROTATE ALL' to continue: ROTATE ALL
-
-Generating new credentials...
-
-✓ tables: ALTER USER postgres WITH PASSWORD 'Xk9mP@ss...';
-✓ drive: oc admin user add myotterio AKIAEXAMPLE... secretkey...
-✓ cache: redis-cli CONFIG SET requirepass 'NewRedisP@ss...'
-✓ email: new password = SmtpP@ss...
-✓ directory: new client_secret = ZitadelSecret...
-
-========================
-✓ All secrets rotated and saved to Vault
-
-⚠️  IMPORTANT: Run the commands above to update each service!
-⚠️  Then restart botserver: botserver restart
-```
-
-### Post-Rotation Checklist
-
-After rotating secrets, follow this checklist:
-
-```bash
-# 1. Update PostgreSQL
-incus exec pragmatismo-tables -- psql -U postgres -c "ALTER USER postgres WITH PASSWORD 'new-password';"
-
-# 2. Update OtterIO (create new user, migrate data, delete old)
-incus exec pragmatismo-drive -- oc admin user add local newkey newsecret
-incus exec pragmatismo-drive -- oc admin policy attach local readwrite --user newkey
-
-# 3. Update Valkey/Redis
-incus exec pragmatismo-cache -- redis-cli CONFIG SET requirepass 'new-password'
-incus exec pragmatismo-cache -- redis-cli CONFIG REWRITE
-
-# 4. Update Zitadel (via admin console)
-# Navigate to: Settings > OAuth > Applications > Update Secret
-
-# 5. Restart botserver
-botserver restart
-
-# 6. Verify all services
-botserver version --all
-```
-
-> 🔒 **ENCRYPTION KEY WARNING**: Rotating the encryption key (`botserver rotate-secret encryption`) will make ALL existing encrypted data unreadable. Only do this if you have re-encryption procedures in place.
-
----
+1. Update PostgreSQL if the database password changed.
+2. Update OtterIO credentials by creating a new user and migrating data.
+3. Update Valkey if the cache password changed.
+4. Update the directory application secret through its admin console.
+5. Restart botserver and verify `/health`.
 
 ## Security Considerations
 
-### Current Limitations
+Rotation changes the secret store; it does not update every consumer. The operator owns the follow-up steps.
 
-⚠️ **Manual Service Updates Required**
-After rotating credentials, you MUST manually update each service:
+## Current Limitations
 
-- **Database (tables):** Run the provided SQL command to update PostgreSQL user password
-- **Drive (OtterIO):** Run the provided `oc admin` commands to update S3 credentials
-- **Cache (Redis):** Run the provided `redis-cli` command to update password
-- **Directory (Zitadel):** Update client secret via admin console
+- The CLI does not reconfigure dependent services automatically.
+- A rotated JWT secret invalidates existing tokens until the new secret is loaded.
+- Rotation output is sensitive: keep it out of logs and issues.
 
-⚠️ **Service Restart Required**
-After rotating **JWT secret**, you MUST restart botserver:
-```bash
-botserver restart
-```
+## Available Components for Rotation
 
-All users will need to re-login (refresh tokens invalidated). Access tokens (15-minute expiry) will expire naturally.
+`tables`, `drive`, `cache`, `email`, `directory`, `encryption`, `jwt` — exactly the list printed by `rotate-secret` without arguments.
 
-⚠️ **No Automatic Rollback**
-If verification fails, you must manually restore from backups:
-```bash
-# Database: Re-run SQL with old password
-# JWT: Restore .env.backup.<timestamp>
-# Other: Use backup values shown in rotation output
-```
+## Best Practices
 
-### Available Components for Rotation
+Keep tokens in `/tmp/vault-token-gb`, use short-lived tokens in production, and enable Vault audit logging. Never commit a `.env` file.
 
-| Component | Credential Type | Manual Update Required | Service Restart |
-|-----------|----------------|------------------------|-----------------|
-| `tables` | PostgreSQL password | ✅ Run SQL command | ❌ No |
-| `drive` | OtterIO S3 credentials | ✅ Run oc commands | ❌ No |
-| `cache` | Redis/Valkey password | ✅ Run redis-cli | ❌ No |
-| `email` | SMTP password | ✅ Update mail server | ❌ No |
-| `directory` | Zitadel client secret | ✅ Update via console | ❌ No |
-| `encryption` | Master encryption key | ⚠️ Re-encrypt all data | ❌ No |
-| `jwt` | JWT signing secret | ❌ No | ✅ **Yes** |
+## Verification
 
-### Best Practices
-
-1. **Test in staging first** - Never rotate in production without testing
-2. **Schedule during low traffic** - Rotate JWT outside peak hours
-3. **Have rollback plan ready** - Save backup paths shown during rotation
-4. **Monitor logs** - Check for authentication failures after rotation:
-   ```bash
-   tail -f /var/log/botserver/app.log | grep -i "authentication\\|jwt\\|token"
-   ```
-5. **Rotate regularly** - Every 90 days for production, per security compliance
-6. **After JWT rotation** - Verify all services are healthy before declaring success
-
-### Verification
-
-The `rotate-secret` command includes automatic verification where possible:
-
-- **Database:** Tests PostgreSQL connection with new credentials
-- **JWT:** Checks health endpoint (requires service to be running)
-- **Other:** Displays manual verification instructions
-
-If verification fails:
-1. Check the error message for specific failure details
-2. Restore from backup if needed
-3. Re-run rotation after fixing the issue
-
----
+After any rotation, check `/health`, one authenticated request and one chat turn before closing the change.
 
 ## Complete Setup Example
 
-Here's a complete workflow to set up Vault and migrate secrets.
-
-> ⚠️ **Run all commands on the HOST system**, not inside any container.
-
-```bash
-# 1. Install Vault in a container (run on HOST)
-botserver install vault --container --tenant pragmatismo
-
-# 2. Install Vector DB for embeddings (run on HOST)
-botserver install vector_db --container --tenant pragmatismo
-
-# 3. Get Vault container IP
-incus list pragmatismo-vault
-
-# 4. Set environment variables
-export VAULT_ADDR=http://<vault-ip>:8200
-export VAULT_TOKEN=<root-token-from-init>
-
-# 5. Migrate existing secrets
-botserver vault migrate /opt/gbo/bin/system/.env
-
-# 6. Verify migration
-botserver vault health
-botserver vault get gbo/tables
-botserver vault get gbo/drive
-botserver vault get gbo/email
-
-# 7. Update .env to use Vault only (SECURE METHOD)
-cat > /opt/gbo/bin/system/.env << EOF
-RUST_LOG=info
-VAULT_ADDR=http://<vault-ip>:8200
-SERVER_HOST=0.0.0.0
-SERVER_PORT=5858
-EOF
-
-# Store token separately with restricted permissions
-echo "VAULT_TOKEN=<root-token>" > /opt/gbo/secrets/vault-token
-chmod 600 /opt/gbo/secrets/vault-token
-chown root:root /opt/gbo/secrets/vault-token
-
-# 8. Restart botserver
-botserver restart
-```
-
----
+1. Install Vault in container mode with `--tenant`.
+2. Install the vector database component in container mode.
+3. Read the container addresses from the container runtime, not from a hardcoded value.
+4. Export only `VAULT_*` variables into the shell.
+5. Run `vault migrate .env` and verify with `vault health`.
+6. Start botserver and check `/health`.
 
 ## Secret Paths Reference
 
-### gbo/tables
-
-Database connection credentials.
-
-| Key | Description |
-|-----|-------------|
-| `host` | Database server hostname |
-| `port` | Database port |
-| `database` | Database name |
-| `username` | Database user |
-| `password` | Database password |
-
-### gbo/drive
-
-S3/OtterIO storage credentials.
-
-| Key | Description |
-|-----|-------------|
-| `server` | Storage server hostname |
-| `port` | Storage port |
-| `use_ssl` | Enable SSL (`true`/`false`) |
-| `accesskey` | Access key ID |
-| `secret` | Secret access key |
-| `org_prefix` | Organization prefix for buckets |
-
-### gbo/email
-
-SMTP email configuration.
-
-| Key | Description |
-|-----|-------------|
-| `from` | Sender email address |
-| `server` | SMTP server hostname |
-| `port` | SMTP port |
-| `username` | SMTP username |
-| `password` | SMTP password |
-| `reject_unauthorized` | Reject invalid certs |
-
-### gbo/llm
-
-AI/LLM configuration.
-
-| Key | Description |
-|-----|-------------|
-| `api_key` | API key for cloud LLM |
-| `model` | Model identifier |
-| `endpoint` | API endpoint URL |
-| `local` | Use local LLM (`true`/`false`) |
-| `url` | Local LLM server URL |
-| `model_path` | Path to local model file |
-| `embedding_model_path` | Path to embedding model |
-| `embedding_url` | Embedding server URL |
-
-### gbo/stripe
-
-Payment processing credentials.
-
-| Key | Description |
-|-----|-------------|
-| `secret_key` | Stripe secret key |
-| `professional_plan_price_id` | Professional plan price ID |
-| `personal_plan_price_id` | Personal plan price ID |
-
-### gbo/cache
-
-Redis/Valkey credentials.
-
-| Key | Description |
-|-----|-------------|
-| `password` | Cache password |
-
-### gbo/directory
-
-Zitadel identity provider.
-
-| Key | Description |
-|-----|-------------|
-| `url` | Zitadel server URL |
-| `project_id` | Project ID |
-| `client_id` | OAuth client ID |
-| `client_secret` | OAuth client secret |
-| `masterkey` | Master encryption key |
-
-### gbo/encryption
-
-Encryption keys.
-
-| Key | Description |
-|-----|-------------|
-| `master_key` | Master encryption key |
-
----
+Paths are relative to `secret/gbo/`: `tables`, `drive`, `email`, `llm`, `stripe`, `cache`, `directory`, `encryption`, plus per-bot paths. All credentials are read at runtime through `ConfigManager`.
 
 ## Troubleshooting
 
-### Vault Connection Issues
-
-```bash
-# Check if Vault is running
-incus exec pragmatismo-vault -- systemctl status vault
-
-# Check Vault seal status
-incus exec pragmatismo-vault -- vault status
-
-# Unseal Vault if sealed
-incus exec pragmatismo-vault -- vault operator unseal <unseal-key>
-```
-
-### Component Installation Fails
-
-```bash
-# Check logs
-tail -f botserver-stack/logs/<component>.log
-
-# Verify container exists
-incus list | grep <tenant>-<component>
-
-# Check container logs
-incus exec <tenant>-<component> -- journalctl -xe
-```
-
-### Missing Dependencies
-
-If you see errors like `error while loading shared libraries: libpq.so.5`, install the runtime dependencies:
-
-```bash
-# Debian/Ubuntu (libssl3t64 on Debian 13/Ubuntu 24.04+, libssl3 on 22.04)
-sudo apt-get install -y libpq5 libssl3t64 \
-    libzstd1 liblz4-1 libxml2 libgssapi-krb5-2 libsystemd0 zlib1g \
-    ca-certificates curl wget
-
-# Fedora/RHEL
-sudo dnf install -y libpq openssl-libs \
-    libzstd lz4-libs libxml2 krb5-libs systemd-libs zlib \
-    ca-certificates curl wget
-```
-
-The desktop shell additionally needs `libwebkit2gtk-4.1-0` (Debian/Ubuntu) or
-`webkit2gtk4.1` (Fedora/RHEL). Incus is not required — the code sandbox runs
-in-process by default.
-
-For development/building from source:
-
-```bash
-# Install development dependencies
-sudo apt-get install -y libpq-dev libssl-dev
-```
-
----
+An unknown command prints usage. A failed installation is diagnosed from component logs and the container runtime; a sealed Vault is diagnosed with `vault health`.
 
 ## Security Best Practices
 
-> 🛡️ **SECURITY HARDENING GUIDE**
+Do not pass secrets as command-line arguments in shared shells; interactive `vault put` avoids history. Prefer a restricted-permission token file under `/tmp`.
 
-> 🔒 **SECURITY NOTES**
+## Token Management
 
-### Token Management
+Prefix a sensitive shell command with a space where history control supports it, and store the token file with owner-only permissions.
 
-- **NEVER** commit tokens or secrets to version control
-- **NEVER** pass tokens as command-line arguments (visible in `ps`)
-- **NEVER** store tokens in shell history (use `HISTCONTROL=ignorespace`)
-- **ALWAYS** use environment variables or secure files with `chmod 600`
-- **ROTATE** Vault tokens regularly (recommended: every 30 days)
-- **ROTATE** service credentials regularly (recommended: every 90 days)
+## File Permissions
 
-```bash
-# Prevent command from being saved in history (note the leading space)
- export VAULT_TOKEN=s.xxxx
-```
+Secret files belong under `/tmp/` with `0600` permissions; the repository contains no secret file.
 
-### File Permissions
+## Vault Hardening
 
-```bash
-# Secure your secrets directory
-chmod 700 /opt/gbo/secrets
-chmod 600 /opt/gbo/secrets/*
-chown -R root:root /opt/gbo/secrets
-```
+Enable audit logging and short-lived tokens in production; set token TTL in Vault policies.
 
-### Vault Hardening
+## Network Security
 
-```bash
-# Enable audit logging
-botserver vault put gbo/audit enabled=true
+Restrict which container can reach the secret store at the container network layer; do not publish an internal address in documentation.
 
-# Use short-lived tokens in production
-# Configure token TTL in Vault policies
-```
+## Credential Rotation Schedule
 
-### Network Security
+Rotate on a fixed schedule and immediately after any suspected exposure. Every rotation needs a verification pass.
 
-- Run Vault behind a firewall
-- Use TLS for Vault connections in production
-- Restrict Vault access to specific container IPs
+## Incident Response
 
-```bash
-# Example: Only allow botserver container to reach Vault
-iptables -A INPUT -p tcp --dport 8200 -s <trusted-host-ip> -j ACCEPT
-iptables -A INPUT -p tcp --dport 8200 -j DROP
-```
-
-### Credential Rotation Schedule
-
-| Component | Rotation Frequency | Command |
-|-----------|-------------------|---------|
-| Vault Token | 30 days | Vault UI or API |
-| Database | 90 days | `botserver rotate-secret tables` |
-| S3/OtterIO | 90 days | `botserver rotate-secret drive` |
-| Redis | 90 days | `botserver rotate-secret cache` |
-| Email | 90 days | `botserver rotate-secret email` |
-| All at once | After incident | `botserver rotate-secrets --all` |
-
-### Incident Response
-
-If you suspect a credential breach:
-
-```bash
-# 1. Immediately rotate ALL secrets
-botserver rotate-secrets --all
-
-# 2. Update all services with new credentials (see output)
-
-# 3. Restart all services
-botserver restart
-
-# 4. Check for unauthorized access in logs
-grep -r "authentication failed" /opt/gbo/logs/
-
-# 5. Review Vault audit logs
-vault audit list
-```
-
----
+1. Rotate all secrets.
+2. Update every consumer with the new values.
+3. Restart affected services.
+4. Review logs and the Vault audit log.
+5. Record the outcome in an issue, without pasting credentials.
 
 ## Advisory API and `gb audit` 🟢 STABLE (#2723)
 
-Operators can answer "is **my** installation affected?" without reading prose.
-The advisory API is public, read-only, rate limited and cached. It returns the
-same canonical advisory records that feed the CSAF and OSV documents — there is
-no second source of truth. No query parameter, IP or caller header is written
-to the API logs, and the standard IMP-09 security headers are applied to every
-response by the server's outermost layer.
+The advisory feed is served by `botserver/src/main_module/routes/advisories.rs` at `GET /api/advisories` and `GET /api/advisories/:id`. The `gb audit` command in `botcorepkg/src/cli_audit.rs` accepts a product and version, with `--api`, `--offline`, `--json` and `--lang en|pt-BR` options.
 
-### HTTP API (English)
+## HTTP API (English)
 
-```bash
-# All advisories
-curl -s http://localhost:8080/api/advisories
+The list route accepts filters for product, component, severity and publication date; the detail route returns one bulletin.
 
-# Filter by product, component, severity and publication date
-curl -s 'http://localhost:8080/api/advisories?product=botserver&component=botui&severity=high&from=2026-01-01'
+## Configuration
 
-# Which advisories affect BotServer 2.3.0?
-curl -s 'http://localhost:8080/api/advisories?product=botserver&version=2.3.0'
+The audit command reads the configured advisory API or a signed offline bundle. Sources are the security scripts and workflows under `scripts/security/` and `.github/workflows/`.
 
-# One bulletin
-curl -s http://localhost:8080/api/advisories/GBSA-2026-0001
-```
+## Source of truth
 
-Filters: `product`, `component`, `version`, `severity` (`critical`, `high`,
-`medium`, `low`, `info`), `from` and `to` (`YYYY-MM-DD`). `version` means "only
-advisories that affect this version". The list response is
-`{"schema":..., "count":..., "advisories":[...]}`.
+Command forms come from `botcorepkg/src/cli.rs`, `botcorepkg/src/cli_audit.rs` and `botcore/src/package_manager/cli/cli_run.rs`. Product version comes from the root `Cargo.toml`; component pins come from `botserver/3rdparty.toml`.
 
-### API de avisos (português)
+## Limits
 
-```bash
-# Todos os avisos
-curl -s http://localhost:8080/api/advisories
+- Only the subcommands implemented in `cli.rs`, `cli_run.rs` and `cli_audit.rs` are documented; no flag is inferred.
+- `audit` is a separate dispatcher (`gb`), not a `botserver` subcommand.
+- Rotation never reconfigures consumers automatically.
+- Component versions and checksums are read from `botserver/3rdparty.toml`; this page does not restate them.
 
-# Quais avisos afetam o BotServer 2.3.0?
-curl -s 'http://localhost:8080/api/advisories?product=botserver&version=2.3.0'
+## Related
 
-# Um boletim específico
-curl -s http://localhost:8080/api/advisories/GBSA-2026-0001
-```
-
-Filtros: `product`, `component`, `version`, `severity`, `from` e `to`.
-`version` retorna apenas os avisos que afetam aquela versão. A resposta não
-contém dados pessoais.
-
-### CLI (English)
-
-`gb` is the documented name of the botserver CLI. `audit` works online or from
-a local bundle (air-gapped estates).
-
-```bash
-# Online check against the configured API
-gb audit botserver 2.3.0
-
-# Machine-readable output
-gb audit botserver 2.3.0 --json
-
-# Offline check using the signed bundle copied from #2720
-gb audit botserver 2.3.0 --offline /mnt/advisories/advisories.json
-
-# Point at another mirror
-gb audit botserver 2.3.0 --api https://advisories.example.org/api/advisories
-```
-
-Exit codes: **0** = not affected, **1** = affected (advisory IDs and the
-recommended upgrade are printed), **2** = usage error. Example script:
-
-```bash
-#!/bin/sh
-gb audit botserver 2.3.0 --json > /tmp/gb-audit.json || {
-  echo "FAILED: this version is affected"; exit 1;
-}
-echo "OK: no advisory affects this version"
-```
-
-### CLI (português)
-
-```bash
-# Verificação online
-gb audit botserver 2.3.0
-
-# Verificação offline com o pacote assinado
-gb audit botserver 2.3.0 --offline /mnt/avisos/advisories.json
-
-# Saída legível por máquina
-gb audit botserver 2.3.0 --json --lang pt-BR
-```
-
-Códigos de saída: **0** = não afetado, **1** = afetado, **2** = erro de uso.
-
-### Configuration
-
-| Variable | Purpose |
-|----------|---------|
-| `GB_ADVISORY_API` | Base URL used by `gb audit` (default `http://localhost:8080/api/advisories`) |
-| `GB_ADVISORY_BUNDLE` | Path to a mirrored canonical bundle used by the API instead of the compiled-in sample |
-| `LANG` | `pt-BR` selects Portuguese CLI output; any other value uses English |
-
-### Source of truth
-
-The authored advisories live as Markdown with YAML front matter under
-`security/advisories/` (see `TEMPLATE.md` and `CHECKLIST.md`). The publication
-pipeline renders them once into the canonical bundle consumed here and into the
-CSAF/OSV feed documents — the API and `gb audit` never re-author advisory data.
-The compiled-in bundle contains only clearly marked example records so a fresh
-installation can validate the schema end to end. In production, point
-`GB_ADVISORY_BUNDLE` at the current rendered, signed bundle from issue #2720.
+- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Updating Components](./updating-components.md) — pins and checksums
+- [Component Reference](./component-reference.md) — what each component does

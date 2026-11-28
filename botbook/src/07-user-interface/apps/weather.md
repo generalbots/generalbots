@@ -1,48 +1,38 @@
 # Weather 🟢 GA
 
-> **Enabled by the default product profile.** Add `weather` to the `apps=` line of a custom `.product` file to keep it, or remove it to hide the app.
+<img src="../../assets/suite/weather-screen.svg" alt="Weather screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Weather appears in the General Bots desktop">
 
-<img src="../../assets/suite/weather-screen.svg" alt="Weather Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Weather shows current conditions for a city you search for, or for your own location.
+Weather shows current conditions and a forecast for any city (registry description for `weather`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `weather` as always visible and `AppStatus::Supported`. Click **Start**, type **Weather** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Search by city** | Type a city name to see its conditions |
-| **Current conditions** | Temperature and conditions for the selected place |
-| **My location** | Use the browser's location instead of typing a city |
+| Find a city | **Search city… (e.g. São Paulo)**, **Search** |
+| Empty state | **Search for a city to see current conditions.** |
+| Read the observation time | **As of** |
+| Retry a failed lookup | **Retry** |
 
-## Why it is in a business suite
-
-Weather is context, not decoration. Schedule changes, site visits, travel and delivery planning all depend on it, and having it inside the same desktop as the calendar and the tasks avoids switching to another device for a one-line answer.
-
-An assistant can also answer weather questions directly in [Chat](./chat.md) without opening this app.
-
-## Opening it
-
-Open **Weather** from the app menu or the Start menu. The app is part of the
-default product profile (`apps=…,weather`); removing it from `.product` hides
-the launcher tile and also removes it from the assistant's UI-plan catalog.
-
-## Data path
-
-The app calls `GET /api/weather?city=…` (or `?lat=…&lon=…`) on the botserver.
-The server geocodes the city and fetches the seven-day forecast from
-Open-Meteo, returning the payload to the browser. Proxying keeps the app
-working on dual-stack networks where the browser picks an unreachable IPv6
-geocoding host, and avoids any CORS dependency in the UI. If the proxy is
-unavailable, the app falls back to calling Open-Meteo directly.
+1. Open **Weather** and type a city in **Search city… (e.g. São Paulo)**.
+2. Choose **Search** and read the conditions, with the observation time after **As of**.
+3. If the lookup fails, choose **Retry**.
 
 ## Limits
 
-- "My location" depends on the browser granting location permission.
-- Conditions come from an external provider, so it requires outbound network access from the server.
+- **Weather is offline and no saved data exists.** is the app's own offline empty state; there is nothing to display in that case.
+- The shipped widget offers a city search and a retry; no other control is declared in `botui/ui/suite/weather/`.
 
-## See Also
+## Related
 
-- [Channels](../../06-channels/channels.md) - Asking the bot for an answer instead
-- [Calendar](./calendar.md) - Planning around the forecast
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Chat](./chat.md)
+- [Channels](../../06-channels/channels.md)
+- [Calendar](./calendar.md)
+- [Suite apps](./README.md)

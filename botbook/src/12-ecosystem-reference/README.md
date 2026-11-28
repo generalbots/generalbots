@@ -1,420 +1,181 @@
 # Chapter 12: Ecosystem & Reference 🟡 BETA
 
-General Bots supports full white-label customization, allowing you to rebrand the entire platform.
+This chapter indexes the platform comparisons and migration guides, the CLI and component references, and the generated database and version material.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Overview
 
-White-labeling allows you to:
-
-- Replace "General Bots" branding with your own product name
-- Enable/disable specific apps in the suite
-- Set a default theme for all users
-- Customize logos, colors, and other visual elements
-- Control which APIs are available based on enabled apps
+| Area | Pages in this chapter |
+|---|---|
+| Comparison and migration | [Overview](./overview.md), [Comparison matrix](./comparison-matrix.md), platform guides |
+| Reference | [CLI](./cli-reference.md), [Components](./component-reference.md), [generated versions](./generated/versions.md) |
+| Data | [Schema](./schema.md), [tables](./tables.md), [relationships](./relationships.md) |
+| Contribute | [Setup](./setup.md), [pull requests](./pull-requests.md), [community](./community.md) |
 
 ## Configuration File
 
-The white-label settings are defined in the `.product` file located in the root of the botserver directory.
+Product branding and the visible app list are read from a product file before the UI renders. The source of truth is `botserver/crates/botcore/src/product/load.rs` and the shipped `.product*` files.
 
-### File Location
+## File Location
 
-```
-botserver/
-├── .product          # White-label configuration
-├── src/
-├── Cargo.toml
-└── ...
-```
+| File | Loaded when |
+|---|---|
+| `botserver/.product` | Default product |
+| `botserver/.product.desktop-local` | `--features desktop-local` |
+| `botserver/.product.gblite` | `--features gblite` (government edition) |
+| `botserver/.product.matrix` | Matrix-specific build |
 
-### Configuration Format
+## Configuration Format
 
-The `.product` file uses a simple `key=value` format:
-
-```ini
-# Product Configuration File
-# Lines starting with # are comments
-
-# Product name (replaces "General Bots" throughout the application)
-name=My Custom Platform
-
-# Active apps (comma-separated list)
-apps=chat,drive,tasks,calendar
-
-# Default theme
-theme=sentient
-
-# Optional customizations
-logo=/static/my-logo.svg
-favicon=/static/favicon.ico
-primary_color=#3b82f6
-support_email=support@mycompany.com
-docs_url=https://docs.mycompany.com
-copyright=© {year} {name}. All rights reserved.
-```
-
-## Configuration Options
+The file is a flat `key=value` text file. Lines beginning with `#` are comments. The loader accepts empty values and trims whitespace around keys.
 
 ### name
 
-**Type:** String  
-**Default:** `General Bots`
-
-The product name that replaces "General Bots" throughout the application, including:
-
-- Page titles
-- Welcome messages
-- Footer text
-- Email templates
-- API responses
-
-```ini
-name=Acme Bot Platform
-```
+The product name shown in the shell. The government edition sets `name=General Bots`.
 
 ### apps
 
-**Type:** Comma-separated list  
-**Default:** All apps enabled
-
-Specifies which apps are visible in the suite without turning Preview mode on. Since 7.0 (#2097) the split is declared in the app registry (`launcher_visibility` in `botserver/src/apps/registry/`), and `apps=` mirrors it; the shipped configuration lists (Sheets is preview-only since
-7.0, Browser is always visible):
-
-```ini
-apps=chat,drive,browser,clock-widget,jukebox,player,calculator,notes,photos,timer,weather,integrations
-```
-
-Applications not listed here are not removed — the registry marks them preview-only. To promote an app out of Preview mode, mark it `always_visible` in the registry and add its id to `apps`; the `product_apps_line_matches_the_registry_flag` guard test fails if the two disagree.
-
-**Example — promoting the advanced apps:**
-
-```ini
-apps=chat,drive,browser,clock-widget,jukebox,player,calculator,notes,photos,timer,weather,integrations,mail,calendar
-```
+Comma-separated list of always-visible app ids. `.product.gblite` sets `apps=chat,drive`; `.product.desktop-local` lists the broader desktop set.
 
 ### preview_apps
 
-**Type:** Comma-separated list  
-**Default:** Empty
-
-Applications that are installed and fully usable, but withheld from the launcher and the sidebar until the user turns on the **Preview** switch in the left sidebar (#1348). This list documents the 7.0 split: every registry app that is not in `apps=` is preview-only even when it is missing here, and `hidden_apps` wins over both lists.
-
-```ini
-preview_apps=analytics,attendant,automations,banking,billing,browser,calendar,
-             campaigns,canvas,compliance,concierge,crm,designer,docs,fraud,goals,
-             handoff,hr,kyc,learn,lists,mail,meet,memory,minutes,monitoring,o365,
-             paper,people,plan,plugins,pos,products,project,recycle,retail,slides,
-             social,store,tasks,tax,templates,tickets,timeclock,vibe,video,vision,
-             workspace
-```
-
-Rules that matter when editing these lists:
-
-- **Never list the same id in both lists.** A preview app must be absent from `apps`; that absence is what keeps it out of the launcher.
-- **Ids must exist.** They are matched against the catalog in `botserver/src/apps/registry/` and the feature map in `botserver/src/apps/mod.rs::is_app_compiled`. An id in neither place is ignored by the launcher.
-- **Core surfaces stay visible.** `settings`, `auth` and `admin` are always enabled regardless of these lists.
-- **Preview controls visibility, not installation.** Preview apps keep working; only their launcher entry is withheld.
+Apps revealed only while Preview mode is on. The government edition sets an empty list; the desktop-local file lists the preview tier. This key is read by `ProductConfig::is_preview_app` in `botcore/src/product/load.rs`.
 
 ### Stability classification
 
-As of **September 2026**:
+| Tier | Source |
+|---|---|
+| Always visible | `apps=` in the product file |
+| Preview only | `preview_apps=` |
+| Hidden / refused | `hidden_apps=` |
 
-| Stability | Apps | Notes |
-|---|---|---|
-| **Stable** | `chat`, `drive`, `vibe` | Supported surface |
-| **Preview — advanced** | `mail`, `sheet` | Functional; expected to reach stable next |
-| **Preview — in test** | `docs`, `slides` | Under active test; capability may change |
-| **Preview** | every other app in the catalog | Usable, not yet supported |
+The launcher split is registered in `botserver/src/apps/registry/` (`launcher_visibility`); the product lists mirror it.
 
 ### theme
 
-**Type:** String  
-**Default:** `sentient`
-
-Sets the default theme for new users and the login page.
-
-**Available themes:**
-
-| Theme | Description |
-|-------|-------------|
-| `sentient` | Default neon green theme |
-| `dark` | Dark mode with blue accents |
-| `light` | Light mode with blue accents |
-| `blue` | Blue theme |
-| `purple` | Purple theme |
-| `green` | Green theme |
-| `orange` | Orange theme |
-| `cyberpunk` | Cyberpunk aesthetic |
-| `retrowave` | 80s retrowave style |
-| `vapordream` | Vaporwave aesthetic |
-| `y2kglow` | Y2K neon style |
-| `arcadeflash` | Arcade game style |
-| `discofever` | Disco theme |
-| `grungeera` | 90s grunge style |
-| `jazzage` | Jazz age gold |
-| `mellowgold` | Mellow gold tones |
-| `midcenturymod` | Mid-century modern |
-| `polaroidmemories` | Vintage polaroid |
-| `saturdaycartoons` | Cartoon style |
-| `seasidepostcard` | Beach/ocean theme |
-| `typewriter` | Typewriter/monospace |
-| `3dbevel` | 3D beveled style |
-| `xeroxui` | Classic Xerox UI |
-| `xtreegold` | XTree Gold DOS style |
-
-```ini
-theme=dark
-```
+Default visual theme. The shipped product files use `theme=sentient`. Visual tokens come from `DESIGN-SYSTEM.md`, and themes may change only the accent.
 
 ### logo
 
-**Type:** URL/Path (optional)  
-**Default:** General Bots logo
-
-URL or path to your custom logo. Supports SVG, PNG, or other image formats.
-
-```ini
-logo=/static/branding/my-logo.svg
-logo=https://cdn.mycompany.com/logo.png
-```
+Optional logo override. The published docs header uses the canonical `logo.svg` copied to `src/assets/gb-logo.svg`.
 
 ### favicon
 
-**Type:** URL/Path (optional)  
-**Default:** General Bots favicon
-
-URL or path to your custom favicon.
-
-```ini
-favicon=/static/branding/favicon.ico
-```
+Optional favicon field in `ProductConfig`; no external asset is fetched at runtime.
 
 ### primary_color
 
-**Type:** Hex color code (optional)  
-**Default:** Theme-dependent
-
-Override the primary accent color across the UI.
-
-```ini
-primary_color=#3b82f6
-primary_color=#e11d48
-```
+Optional colour field in `ProductConfig`. UI colour must still come from the `--id-*` accent tokens; no ad-hoc colour is introduced.
 
 ### support_email
 
-**Type:** Email address (optional)  
-**Default:** None
-
-Support email displayed in help sections and error messages.
-
-```ini
-support_email=support@mycompany.com
-```
+Optional support address in `ProductConfig`. No address is published in this chapter.
 
 ### docs_url
 
-**Type:** URL (optional)  
-**Default:** `https://docs.generalbots.org`
-
-URL to your documentation site.
-
-```ini
-docs_url=https://docs.mycompany.com
-```
+Optional documentation URL in `ProductConfig`. The published site is served by Caddy in the `proxy` container.
 
 ### copyright
 
-**Type:** String (optional)  
-**Default:** `© {year} {name}. All rights reserved.`
-
-Copyright text for the footer. Supports placeholders:
-
-- `{year}` - Current year
-- `{name}` - Product name
-
-```ini
-copyright=© {year} {name} - A product of My Company Inc.
-```
+Optional copyright text; the loader substitutes the year. The project is MIT and the copyright holder is General Bots.
 
 ## API Integration
 
-### Product Configuration Endpoint
+The product configuration is exposed to the shell through the `/api/product` endpoint implemented in `botcore` / `botserver`; the desktop sidecar polls it before showing the window.
 
-The current product configuration is available via API:
+## Product Configuration Endpoint
 
-```
-GET /api/product
-```
+`GET /api/product` returns the product fields the shell needs, including the app list, `no_security` and `suite_default_app` (root `AGENTS.md`, Sidecar Lifecycle).
 
-**Response:**
+## App-Gated APIs
 
-```json
-{
-  "name": "My Custom Platform",
-  "apps": ["chat", "drive", "tasks", "calendar"],
-  "theme": "dark",
-  "logo": "/static/my-logo.svg",
-  "favicon": null,
-  "primary_color": "#3b82f6",
-  "docs_url": "https://docs.mycompany.com",
-  "copyright": "© 2025 My Custom Platform. All rights reserved."
-}
-```
-
-### App-Gated APIs
-
-When an app is disabled in the `.product` file, its corresponding APIs return `403 Forbidden`:
-
-```json
-{
-  "error": "app_disabled",
-  "message": "The 'calendar' app is not enabled for this installation"
-}
-```
+The suite shell refuses an app listed in `hidden_apps`. An app not in the registry cannot be made visible by a product file.
 
 ## UI Integration
 
-### JavaScript Access
+The shell reads the product response before it renders the launcher and decides whether to skip the auth gate.
 
-The product configuration is available in the frontend:
+## JavaScript Access
 
-```javascript
-// Fetch product config
-const response = await fetch('/api/product');
-const product = await response.json();
+The suite reads product fields from `/api/product`; no secret is sent to the browser.
 
-console.log(product.name);  // "My Custom Platform"
-console.log(product.apps);  // ["chat", "drive", "tasks"]
-```
+## Conditional App Rendering
 
-### Conditional App Rendering
-
-The navigation menu automatically hides disabled apps. If you need to check manually:
-
-```javascript
-function isAppEnabled(appName) {
-  return window.productConfig?.apps?.includes(appName) ?? false;
-}
-
-if (isAppEnabled('calendar')) {
-  // Show calendar features
-}
-```
+The launcher renders the intersection of registered apps and the product lists. Research stays hidden in the government edition.
 
 ## Examples
 
-### Example 1: Simple Chat Bot
+| Product file | Visible apps | Security |
+|---|---|---|
+| `.product.gblite` | chat, drive | `no_security=false` |
+| `.product.desktop-local` | broader desktop set | `no_security=false` |
 
-A minimal setup for a chat-only bot:
+## Example 1: Simple Chat Bot
 
-```ini
-name=Support Bot
-apps=chat
-theme=dark
-support_email=help@example.com
-```
+Set `apps=chat` and leave the other apps hidden in a dedicated product file.
 
-### Example 2: Internal Tools Platform
+## Example 2: Internal Tools Platform
 
-An internal company platform with productivity tools:
+Use the desktop-local list, which includes task, calendar and mail apps, and enable the launcher.
 
-```ini
-name=Acme Internal Tools
-apps=chat,drive,tasks,docs,calendar,meet
-theme=light
-logo=/static/acme-logo.svg
-primary_color=#1e40af
-docs_url=https://wiki.acme.internal
-copyright=© {year} Acme Corporation - Internal Use Only
-```
+## Example 3: Customer Service Platform
 
-### Example 3: Customer Service Platform
+Use the full platform channel support; the government edition is Chat and Drive only.
 
-A customer service focused deployment:
+## Example 4: Full Suite
 
-```ini
-name=ServiceDesk Pro
-apps=chat,tasks,analytics,admin,monitoring
-theme=blue
-support_email=admin@servicedesk.com
-docs_url=https://help.servicedesk.com
-```
-
-### Example 4: Full Suite
-
-Enable all features (default behavior):
-
-```ini
-name=Enterprise Suite
-apps=chat,mail,calendar,drive,tasks,docs,paper,sheet,slides,meet,research,sources,analytics,admin,monitoring,settings
-theme=sentient
-```
+The desktop-local file mirrors the registry launcher tiers, including `preview_apps` and `hidden_apps`.
 
 ## Reloading Configuration
 
-The product configuration is loaded at server startup. To apply changes:
-
-1. Edit the `.product` file
-2. Restart the server
-
-```bash
-# Restart the server to apply changes
-systemctl restart botserver
-# or
-docker-compose restart botserver
-```
+The product file is read at server start. A change requires a restart of botserver; Drive `config.csv` changes do not (DriveMonitor reloads them on ETag change).
 
 ## Environment Variable Override
 
-You can override the `.product` file location using an environment variable:
-
-```bash
-export PRODUCT_CONFIG_PATH=/etc/myapp/.product
-```
+Deployment paths can be overridden with environment variables such as `BOTSERVER_STACK_PATH` and `BOTSERVER_INSTALLERS_PATH`. Only `VAULT_*` variables belong in `.env`.
 
 ## Best Practices
 
-1. **Version Control**: Include the `.product` file in your deployment configuration (but not in the main repo if it contains sensitive branding)
-
-2. **Minimal Apps**: Only enable the apps your users need to reduce complexity and improve performance
-
-3. **Consistent Branding**: Ensure your logo, colors, and theme work well together
-
-4. **Documentation**: Update your `docs_url` to point to customized documentation for your users
-
-5. **Testing**: Test the UI with your specific app combination to ensure navigation works correctly
+- Keep the product file in the repository; do not hand-edit a deployed copy.
+- Mirror registry tiers instead of inventing app ids.
+- Never put a credential in a product file.
+- Verify `/api/product` after a restart.
 
 ## Troubleshooting
 
+| Symptom | Check |
+|---|---|
+| Apps not hiding | Registry `launcher_visibility` and `hidden_apps` |
+| API returns 403 | Session and auth gate state |
+| Branding not updating | Server was not restarted after the file change |
+
 ### Apps Not Hiding
 
-If disabled apps still appear:
-
-1. Clear browser cache
-2. Verify the `.product` file syntax
-3. Check server logs for configuration errors
-4. Restart the server
+An app in `preview_apps` appears only in Preview mode; `hidden_apps` wins over both lists.
 
 ### API Returns 403
 
-If APIs return "app_disabled" errors:
-
-1. Check the `apps` list in `.product`
-2. Ensure the app name is spelled correctly (lowercase)
-3. Restart the server after changes
+Check the session and `no_security` field; the government edition requires sign-in.
 
 ### Branding Not Updating
 
-If the product name doesn't change:
-
-1. Hard refresh the browser (Ctrl+Shift+R)
-2. Clear application cache
-3. Verify the `name` field in `.product`
-4. Check for syntax errors (missing `=` sign)
+Restart botserver after editing the product file and compare the `/api/product` response.
 
 ## Related Documentation
 
-- [Theme Customization](../07-user-interface/README.md) - Detailed theme configuration
-- [UI Components](../07-user-interface/README.md) - UI customization options
-- [Configuration](../10-configuration-deployment/README.md) - General server configuration
-- [Authentication](../09-security/README.md) - Auth customization for white-label
+Authority: `botserver/crates/botcore/src/product/load.rs`, the shipped `.product*` files, root `AGENTS.md` and `DESIGN-SYSTEM.md`.
+
+## Limits
+
+- Only fields parsed in `botcore/src/product/load.rs` are accepted; an unknown key is ignored.
+- No colour, font or shadow outside the `--id-*` tokens is introduced by a product file.
+- A 200 from the docs host can be the fallback page; compare titles or checksums.
+- Generated pages and the navigation file are not edited by hand.
+
+## Related
+
+- [User Interface](../07-user-interface/README.md)
+- [Security](../09-security/README.md)
+- [Configuration and Deployment](../10-configuration-deployment/README.md)
+- [Chapter 12: CLI Reference](./cli-reference.md)

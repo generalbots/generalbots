@@ -1,31 +1,36 @@
 # Recycle Bin 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/recycle-screen.svg" alt="Recycle Bin screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Recycle Bin appears in the General Bots desktop">
 
-<img src="../../assets/suite/recycle-screen.svg" alt="Recycle Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Recycle Bin holds deleted files so a mistake can be undone. Deleting in [Explorer](./drive.md) moves items here rather than destroying them.
+Recycle Bin restores or permanently deletes trashed files from Drive (registry description for `recycle`).
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `recycle` as preview-only. Turn on **Preview mode**, click **Start**, type **Recycle Bin** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **List deleted items** | Everything removed from Drive, in one place |
-| **Restore** | Put a file back where it came from |
-| **Permanent delete** | Destroy a single item |
-| **Empty the bin** | Permanently remove everything, with a confirmation step |
+| Refresh the list | **↻ Refresh** |
+| Empty the bin | **🗑 Empty Trash** |
+| Check status | **Loading...** |
 
-## Before you empty it
+1. Open **Recycle Bin** and wait for the trashed files to load.
+2. Use **↻ Refresh** to re-read the list.
+3. Use **🗑 Empty Trash** only when every file in the bin can be removed.
 
-Emptying is **irreversible** and is not covered by the restore path — once the bin is emptied, recovery depends on your own backups. Confirm that backups are running before using it in production, and prefer restoring an individual file over emptying the whole bin.
+## Limits
 
-## Opening it
+- Preview-only: the registry assigns `recycle` to `LauncherVisibility::Preview`.
+- The two actions present in the shipped UI are **↻ Refresh** and **🗑 Empty Trash**; restore is described by the registry, not by a labelled button in the markup.
 
-Recycle Bin is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Recycle Bin** from the app menu.
+## Related
 
-## See Also
-
-- [Explorer](./drive.md) - Where files are deleted from
-- [Backup and Recovery](../../12-ecosystem-reference/backup-recovery.md) - What protects you past this point
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Drive](./drive.md) — where files are trashed and restored
+- [Backup and recovery](../../12-ecosystem-reference/backup-recovery.md)
+- [Suite apps](./README.md)

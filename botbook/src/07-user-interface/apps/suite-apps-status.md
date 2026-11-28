@@ -1,25 +1,40 @@
 # Suite Apps Status 🟡 BETA
 
-The catalog and its counts are generated from `all_apps()`; do not maintain an
-inventory by hand. Use the [generated app registry](./generated/registry.md) for
-ids, titles, owners and visibility, and the [generated app cards](./generated/cards.md)
-for the per-app summary.
+<img src="../../assets/guides/desktop-map.svg" alt="Where the desktop app catalog is shown">
+
+> **Not a launcher app.** This is a status reference, not a suite surface.
+
+<!-- botbook:not-an-app reason="generated status reference, not a suite app" -->
+
+## What it is
+
+Suite Apps Status records the counts derived from the app registry and points at the generated inventories instead of keeping a hand-written list.
+
+## Open it
+
+This is a documentation page. Open the [generated app registry](./generated/registry.md) for ids, titles, owners and visibility, or the [generated app cards](./generated/cards.md) for per-app summaries.
+
+## Do this
 
 | Fact derived from source | Value |
 |---|---|
-| Registry ids | **72** (36 in `entries.rs` + 36 in `entries_extra.rs`) |
-| `AppStatus` | Supported **26** · Preview **44** · Hidden **1** (`research`) · Deprecated **1** (`clock`) |
-| Launcher visibility | Always **25** · Preview **47** |
-| Apps with a guide | **65** |
-| Apps with a screen SVG | **65** |
+| Registry ids (`entries.rs` + `entries_extra.rs`) | **72** |
+| `AppStatus::Supported` / `Preview` / `Hidden` / `Deprecated` | **26 / 44 / 1 / 1** |
+| Hidden / deprecated ids | `research` / `clock` |
+| `LauncherVisibility::Always` / `Preview` | **25 / 47** |
 
-Non-catalog surfaces documented elsewhere — the six `vibe-*` toolwindows, plus
-`admin`, `biometry`, `sales` and `vdi` — are shell views or sub-pages, not
-registry apps. They are excluded from these counts.
+1. Check an id, owner and visibility in the [generated app registry](./generated/registry.md).
+2. Check the support contract in the [Supported Matrix](../app-support-matrix.md).
+3. Use the [generated app cards](./generated/cards.md) for the short per-app summary.
 
-## Maturity markers
+## Limits
 
-The badges on app pages are editorial maturity labels; `AppStatus` is the
-support contract. An app is GA only when it has an owner, docs, i18n keys,
-contract tests, a feature in every supported build and an on-call path. See the
-[Supported Matrix](../app-support-matrix.md).
+- The maturity badge on an app page is an editorial label; `AppStatus` is the support contract. An app is GA only when it has an owner, docs, i18n keys, contract tests, a feature in every supported build and an on-call path.
+- Non-catalog surfaces (`vibe-*` toolwindows, `admin`, `biometry`, `sales`, `vdi`) are shell views, not registry entries, so they are excluded from these counts.
+- The counts above are read from `botserver/src/apps/registry/`; do not maintain an inventory by hand.
+
+## Related
+
+- [Generated registry](./generated/registry.md)
+- [Generated cards](./generated/cards.md)
+- [Supported Matrix](../app-support-matrix.md)

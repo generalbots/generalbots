@@ -1,128 +1,61 @@
 # Chapter 6: Channels & Connectivity 🟡 BETA
 
-This chapter catalogs all external services that General Bots integrates with.
+This chapter is the operator's index for transports, external service credentials and inbound webhook verification in the server as it ships today.
 
-## Overview
+![The Admin guide path: install, secure, configure and operate the server.](../assets/guides/admin-map.svg)
 
-General Bots connects to external services for extended functionality. All service credentials should be stored in `config.csv` within the bot's `.gbot` folder - never hardcoded in scripts.
+## When to use
 
-Infrastructure services (database, storage, cache) are automatically managed by the Directory service (Zitadel).
+- A bot must receive messages from a channel other than the suite web chat.
+- An external service must be selected from the integration catalog and its adapter checked before it is advertised.
+- An inbound webhook route must be exposed safely, with its authenticity gate configured.
 
-## Service Categories
+Use the generated [connector catalog](./connectors/index.md) for provider names, auth fields and action keys; never work from a remembered list.
 
-| Category | Services | Configuration Location |
-|----------|----------|----------------------|
-| LLM Providers | OpenAI, Groq, Anthropic, Azure OpenAI | `config.csv` |
-| Weather | OpenWeatherMap | `config.csv` |
-| Messaging Channels | WhatsApp, Teams, Instagram, Telegram | `config.csv` |
-| Storage | S3-Compatible (OtterIO, etc.) | Vault (automatic) |
-| Directory | Zitadel | `VAULT_*` environment variables |
-| Email | Stalwart / IMAP/SMTP | Vault (automatic) |
-| Calendar | CalDAV servers | `config.csv` |
-| Database | PostgreSQL | Vault (automatic) |
-| Cache | Redis-compatible | Vault (automatic) |
+## Before you start
 
-## Quick Reference
+| Check | Requirement |
+|---|---|
+| Ports | API `8080`, suite `3000`, cloud `4000`, login `5000` (root `AGENTS.md`). |
+| Credentials | Secrets in Vault; a bot config value is a fallback, never the primary store. |
+| Feature gates | A channel is available only when its Cargo feature is compiled in. |
+| Authority | Channel crates in `botserver/crates/bot*`, the integration catalog seeds and the adapter registry. |
 
-### BASIC Keywords That Call External Services
+## Steps
 
-| Keyword | Service | Config Key |
-|---------|---------|-----------|
-| `LLM` | LLM Provider | `llm-provider`, `llm-key` |
-| `WEATHER` | OpenWeatherMap | `weather-api-key` |
-| `SEND MAIL` | SMTP Server | Managed by Directory service |
-| `SEND WHATSAPP` | WhatsApp Business API | `whatsapp-api-key`, `whatsapp-phone-number-id` |
-| `SEND TEAMS` | Microsoft Teams | `teams-app-id`, `teams-app-password` |
-| `SEND INSTAGRAM` | Instagram Graph API | `instagram-access-token`, `instagram-page-id` |
-| `GET` (with http/https URL) | Any HTTP endpoint | N/A |
-| `IMAGE` | BotModels (local) | `botmodels-enabled`, `botmodels-url` |
-| `VIDEO` | BotModels (local) | `botmodels-enabled`, `botmodels-url` |
-| `AUDIO` | BotModels (local) | `botmodels-enabled`, `botmodels-url` |
-| `SEE` | BotModels (local) | `botmodels-enabled`, `botmodels-url` |
-| `FIND` | Qdrant (local) | Internal service |
-| `USE WEBSITE` | Web crawling | N/A |
+1. Identify the transport in [Channel Integrations](./channels.md) and confirm its crate and feature are present in the build.
+2. Select a service from the [Service Catalog](./catalog.md); for Integrations-app providers read the generated connector catalog and confirm the action is implemented by an adapter.
+3. Store credentials in the per-bot Vault path for the channel that needs them. Do not place a token in a script, a log or a documentation page.
+4. Register the inbound route with the provider, using the exact verification secret the handler expects (see [Inbound Webhook Signature Matrix](./signature-matrix.md)).
+5. For human handoff, review [Attendance Queue](./attendance-queue.md); for storage-backed files review [Storage Services](./storage.md).
 
-## Service Configuration Template
+## Verify
 
-Add these to your `config.csv`:
+| Check | Command / expected result |
+|---|---|
+| API health | `curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health` → `200`. |
+| Channel route | The delivery reaches the handler and a bot reply is produced in the conversation. |
+| Webhook gate | A delivery with a missing or wrong signature is refused; see the per-channel table in the signature matrix. |
+| Catalog badge | Status is derived from the adapter registry, not declared in the seed. |
 
-```csv
-key,value
-llm-provider,openai
-llm-api-key,YOUR_API_KEY
-llm-model,claude-sonnet-4.5
-weather-api-key,YOUR_OPENWEATHERMAP_KEY
-whatsapp-api-key,YOUR_WHATSAPP_KEY
-whatsapp-phone-number-id,YOUR_PHONE_ID
-whatsapp-verify-token,YOUR_WEBHOOK_VERIFY_TOKEN
-teams-app-id,YOUR_TEAMS_APP_ID
-teams-app-password,YOUR_TEAMS_PASSWORD
-instagram-access-token,YOUR_INSTAGRAM_TOKEN
-instagram-page-id,YOUR_PAGE_ID
-botmodels-enabled,true
-botmodels-url,http://localhost:5000
+## Roll back
 
-# Human Handoff / CRM Features
-crm-enabled,true
-attendant-llm-tips,true
-attendant-polish-message,true
-attendant-smart-replies,true
-attendant-auto-summary,true
-attendant-sentiment-analysis,true
-```
-
-## Auto-Managed Services
-
-The following services are automatically configured by the Directory service (Zitadel):
-
-| Service | What's Managed |
-|---------|----------------|
-| PostgreSQL | Connection credentials, database creation |
-| S3-Compatible Storage | Access keys, bucket policies |
-| Cache | Connection credentials |
-| Stalwart Email | User accounts, SMTP/IMAP access |
-
-You do **not** need to configure these services manually. The Directory service handles credential provisioning and rotation.
+1. Remove the provider registration or webhook subscription created in the Steps.
+2. Clear the credential you added from the Vault path, or rotate it if it was shared.
+3. Re-run the Verify table; a channel whose gate is unconfigured must refuse deliveries, not accept them.
 
 ## Security Notes
 
-1. **Never hardcode credentials** - Always use `config.csv` or `GET BOT MEMORY`
-2. **Rotate keys regularly** - Update `config.csv` and restart the bot
-3. **Use least privilege** - Only grant permissions needed by the bot
-4. **Audit access** - Monitor external API usage through logs
-5. **Infrastructure credentials** - Managed automatically by Directory service
+Inbound channel routes are public by design — a provider posts without a user session — so the authenticity check is the only gate. Every hardened route fails closed: an unconfigured secret refuses the delivery. Compare secrets in constant time, verify the digest over the **raw** body, and never log credential material. See the [signature matrix](./signature-matrix.md) for the exact header and failure status of each route.
 
-## Inbound Channel Webhooks
+## Related
 
-Chat platforms deliver messages by posting to the bot server from their own
-infrastructure, with no token of ours to present. Three registrations are
-required for every such route, and missing any one of them makes the channel
-silently unreachable:
-
-1. an **anonymous auth path** (the middleware otherwise answers `401`),
-2. a **CSRF exemption** (external POSTs cannot carry a CSRF token),
-3. an **anonymous RBAC route permission** (an unmatched `/api/...` path is
-   denied outright).
-
-The routes, their handlers and the documented credential resolution are:
-
-| Channel | Inbound route | Handler auth |
-|---------|---------------|--------------|
-| Telegram | `POST /webhook/telegram` | optional `telegram-webhook-secret` (`X-Telegram-Bot-Api-Secret-Token`) |
-| Teams | `POST /api/msteams/messages` | Bot Framework JWT (`Authorization: Bearer`) or outgoing-webhook `HMAC` |
-| Instagram | `GET/POST /api/instagram/webhook` | verification token (`hub.verify_token`) + payload signature |
-| WhatsApp | `GET/POST /webhook/whatsapp` | Meta verify token (`hub.verify_token`) on GET, `X-Hub-Signature-256` on POST |
-
-Channels addressed directly (outside `/api`) also need a proxy route in the UI
-server, which is what `/webhook/*path` provides.
-
-## See Also
-
-- [Telegram Channel](./telegram-channel.md) - Setup, media ingestion, troubleshooting
-- [Teams Channel](./teams-channel.md) - Teams app credentials and activities
-- [Service Catalog](./catalog.md) - Detailed service documentation
-- [LLM Providers](./llm-providers.md) - AI model configuration
-- [Weather API](./weather.md) - Weather service setup
-- [Channel Integrations](./channels.md) - Messaging platform setup
-- [Storage Services](./storage.md) - S3-compatible storage
-- [Directory Services](./directory.md) - User authentication
+- [Service Catalog](./catalog.md) — external services and their credentials.
+- [Channel Integrations](./channels.md) — transports and per-channel setup.
+- [Inbound Webhook Signature Matrix](./signature-matrix.md) — authenticity gates.
+- [Directory Services](./directory.md) — identity provider.
+- [LLM Providers](./llm-providers.md) — model provider selection.
+- [Storage Services](./storage.md) — object storage backends.
+- [Teams Channel](./teams-channel.md) — Bot Framework registration.
+- [Telegram Channel](./telegram-channel.md) — Bot API registration.
+- [Weather API Integration](./weather.md) — a BASIC keyword with an external service.

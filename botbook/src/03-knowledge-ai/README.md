@@ -1,26 +1,22 @@
 # Chapter 3: Knowledge & AI 🟡 BETA
 
-Quick reference for all General Bots knowledge and AI capabilities.
+This chapter collects the pages that describe retrieval, memory, automation and the BASIC surfaces that drive them.
+
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Feature Categories
 
-| Category | Key Features |
-|----------|--------------|
-| **Core** | Chat, dialogs, sessions, automation |
-| **AI/LLM** | Model integration, knowledge base, context |
-| **Channels** | Web, WhatsApp, Teams, Email, SMS |
-| **Productivity** | Calendar, tasks, drive, mail, meet |
-| **Data** | CRUD, aggregations, file operations |
-| **HTTP** | REST, GraphQL, SOAP, webhooks |
+| Area | Pages |
+|---|---|
+| Retrieval | Knowledge Base, Retrieval and RAG, Vector Collections, Document Indexing |
+| Memory | Episodic Memory, Memory Management, Conversation Management |
+| LLM | AI and LLM, AI Sheet Cache, Caching |
+| Automation | Automation, Email Integration, Transfer to Human, Drive Monitor |
+| Multi-agent | Multi-Agent Orchestration and the Chapter 5 guide |
 
 ## Editions
 
-| Edition | Use Case |
-|---------|----------|
-| Minimal | Embedded, IoT |
-| Core | General business |
-| Standard | Professional teams |
-| Enterprise | Large organizations |
+Feature availability is decided by the Cargo features of `botserver` and by the product profile, not by this chapter. See [Feature Editions](./editions.md) and [Cargo Feature Map](./feature-map.md).
 
 ## Chapter Contents
 
@@ -36,6 +32,15 @@ Quick reference for all General Bots knowledge and AI capabilities.
 - [Retrieval and RAG](./hybrid-search.md) - The six retrieval modes and how they work
 - [Memory Management](./memory-management.md) - Context handling
 - [Multi-Agent](./multi-agent-orchestration.md) - Agent coordination
+
+## Limits
+
+- The chapter describes shipped mechanisms; proposed designs live in GitHub issues, not in this book.
+- Configuration keys quoted here are read from code; settings with no reader are not documented.
+
+## Related
+
+- [Introduction](../introduction.md) - Start of the book.
 
 ## See Also
 

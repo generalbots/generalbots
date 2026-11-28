@@ -1,395 +1,177 @@
 # Development Setup 🟡 BETA
 
-This guide covers setting up a development environment for contributing to General Bots.
+A development setup is a debug build, a local stack started by `reset.sh`, and health checks on the canonical ports.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Prerequisites
 
-### Required Software
+A Linux host with Incus, Rust from the workspace toolchain, local fonts and binaries from the repository, and the pinned components in `botserver/3rdparty.toml`.
 
-- **Rust**: 1.70 or later
-  ```bash
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-  ```
+## Required Software
 
-- **PostgreSQL**: Installed automatically during bootstrap
+| Requirement | Source |
+|---|---|
+| Rust toolchain | Workspace `Cargo.toml` |
+| Incus | Root `AGENTS.md` (Containers) |
+| PostgreSQL client libraries | Pinned in `botserver/3rdparty.toml` |
+| Chrome with CDP port 9222 | Root `AGENTS.md` (Mandatory Browser Testing) |
 
-- **Git**: For version control
-  ```bash
-  git --version  # Should be 2.0 or later
-  ```
+## Optional Components
 
-### Optional Components
-
-- **Drive**: For S3-compatible storage (auto-installed by bootstrap)
-- **Cache (Valkey)**: For caching (auto-installed by bootstrap)
-- **Incus**: For containerized development
+Qdrant, InfluxDB, LiveKit and Stalwart are pinned but not needed for every workflow; the gblite desktop product turns cache, vector database and directory services off.
 
 ## Getting Started
 
-### 1. Clone the Repository
+1. Clone the repository.
+2. Create `.env` with only `VAULT_*` variables.
+3. Run `./reset.sh` and wait for bootstrap.
+4. Check `/health` on port 8080.
+5. Open the desktop route in the browser.
 
-```bash
-git clone https://github.com/generalbots/generalbots.git
-cd botserver
-```
+## 1. Clone the Repository
 
-### 2. Environment Setup
+Do not change branches without explicit approval.
 
-The `.env` file is created automatically during bootstrap with secure random credentials. No manual configuration needed.
+## 2. Environment Setup
 
-```bash
-# Bootstrap creates everything automatically
-./botserver
-DRIVE_SECRET=otterio-admin
-SERVER_HOST=127.0.0.1
-SERVER_PORT=8080
-```
+Secrets come from Vault; the token is read from `/tmp/vault-token-gb` or the environment. No secret file belongs in the repository.
 
-### 3. Install Rust Dependencies
+## 3. Install Rust Dependencies
 
-```bash
-cargo fetch
-```
+Build with the debug profile; release builds are reserved for the desktop packaging pipeline.
 
-### 4. Run Bootstrap
+## 4. Run Bootstrap
 
-The bootstrap process installs and configures all required services:
-
-```bash
-cargo run
-```
-
-On first run, bootstrap will:
-- Install PostgreSQL (if needed)
-- Install drive (S3-compatible storage)
-- Install cache (Valkey)
-- Create database schema
-- Upload bot templates
-- Generate secure credentials
+Bootstrap takes several minutes. Watch `botserver.log` for "Bootstrap process completed!"; a delayed directory can defer admin creation.
 
 ## Development Workflow
 
-### Building the Project
+| Task | Command form |
+|---|---|
+| Build | `cargo build` in the background |
+| Unit test | `cargo test -p <crate> --lib` |
+| Binary test | `cargo test -p botserver --bin botserver` |
+| Integration | `cargo test -p bottest --features integration` |
+| Format | `cargo fmt` |
 
-```bash
-# Debug build (faster compilation)
-cargo build
+## Building the Project
 
-# Release build (optimized)
-cargo build --release
-```
+Start builds in the background with output under `/tmp`; never run a second cargo build while one is running.
 
-### Running Tests
+## Running Tests
 
-```bash
-# Run all tests
-cargo test
+Run one crate at a time; the workspace graph does not fit the 4.5 GiB development container.
 
-# Run specific test
-cargo test test_name
+## Code Formatting
 
-# Run with output
-cargo test -- --nocapture
-```
+`cargo fmt --check` is the non-mutating form.
 
-### Code Formatting
+## Linting
 
-```bash
-# Format all code
-cargo fmt
-
-# Check formatting without changes
-cargo fmt -- --check
-```
-
-### Linting
-
-```bash
-# Run clippy for lint checks
-cargo clippy -- -D warnings
-```
+Clippy must pass with zero warnings; fix the code instead of adding `#[allow]`.
 
 ## Project Structure
 
-```
-botserver/
-├── src/
-│   ├── main.rs              # Application entry point
-│   ├── lib.rs               # Library root
-│   ├── api_router.rs        # API routes
-│   ├── core/                # Core functionality
-│   │   ├── bootstrap/       # System initialization
-│   │   ├── bot/            # Bot management
-│   │   ├── config/         # Configuration
-│   │   ├── session/        # Session management
-│   │   └── shared/         # Shared utilities
-│   ├── basic/              # BASIC interpreter
-│   │   ├── compiler/       # Script compilation
-│   │   └── keywords/       # Keyword implementations
-│   ├── drive/              # Storage integration
-│   └── llm/                # LLM providers
-├── templates/              # Bot templates
-├── migrations/             # Database migrations
-├── web/                    # Web interface
-└── Cargo.toml             # Dependencies
-```
+Crates live under `botserver/crates/`, the server under `botserver/src/`, the UI under `botui/ui/`, the schema under `botschema/` and tests under `bottest/`.
 
 ## Database Setup
 
-### Manual Database Creation
+Migrations live in `botserver/migrations/` and the single schema source in `botschema`.
 
-If bootstrap doesn't create the database:
+## Manual Database Creation
 
-```bash
-# Connect to PostgreSQL
-psql -U postgres
+Only needed when bootstrapping without the stack; credentials come from Vault.
 
-# Create user and database
-CREATE USER gbuser WITH PASSWORD 'SecurePassword123!';
-CREATE DATABASE generalbots OWNER gbuser;
-\q
-```
+## Running Migrations
 
-### Running Migrations
-
-Migrations run automatically, but can be run manually:
-
-```bash
-# Install diesel CLI
-cargo install diesel_cli --no-default-features --features postgres
-
-# Run migrations
-diesel migration run
-```
+`cd botserver && diesel migration run`, then `diesel print-schema` and update `botschema` before committing.
 
 ## Common Development Tasks
 
-### Adding a New Keyword
+- New keyword: register in a `botbasic_*` crate or local keywords.
+- New endpoint: add the route and register it; the generated reference is authoritative.
+- Schema change: migration → `botschema` → commit both.
 
-1. Create new file in `src/basic/keywords/`
-2. Implement the keyword function
-3. Register in `src/basic/keywords/mod.rs`
-4. Add tests
+## Adding a New Keyword
 
-### Adding an API Endpoint
+Search for the keyword first; an unregistered keyword is not a feature.
 
-1. Define handler in appropriate module
-2. Add route in `src/api_router.rs`
-3. Update OpenAPI documentation
-4. Write integration tests
+## Adding an API Endpoint
 
-### Modifying Database Schema
+Register the route, add it to the command catalog when chat must reach it, and update the generated reference.
 
-1. Create migration:
-   ```bash
-   diesel migration generate migration_name
-   ```
-2. Edit `up.sql` and `down.sql`
-3. Run migration:
-   ```bash
-   diesel migration run
-   ```
-4. Update models in `src/core/shared/models.rs`
+## Modifying Database Schema
+
+Never copy a `table!` into a feature crate; re-export from `botschema`.
 
 ## Remote Development Setup
 
-### SSH Configuration for Stable Connections
-
-When developing on remote Linux servers, configure SSH for stable monitoring connections:
-
-Edit `~/.ssh/config`:
-
-```
-Host *
-    ServerAliveInterval 60
-    ServerAliveCountMax 5
-```
-
-This configuration:
-- **ServerAliveInterval 60**: Sends keepalive packets every 60 seconds
-- **ServerAliveCountMax 5**: Allows up to 5 missed keepalives before disconnecting
-- Prevents SSH timeouts during long compilations or debugging sessions
-- Maintains stable connections for monitoring logs and services
-
-### Remote Monitoring Tips
-
-```bash
-# Monitor botserver logs in real-time
-ssh user@server 'tail -f botserver.log'
-
-# Watch compilation progress
-ssh user@server 'cd /path/to/botserver && cargo build --release'
-
-# Keep terminal session alive
-ssh user@server 'tmux new -s botserver'
-```
+Keep a stable shell, run long tasks in the background, and read logs with short commands.
 
 ## Debugging
 
-### Debug Mode
+Read `botserver.log` and `botui.log`; stop and fix root causes instead of restarting to hide an error.
 
-Run with verbose output to troubleshoot issues:
+## Debug Mode
 
-```bash
-RUST_LOG=trace cargo run
-```
+Use the debug binary from `botserver/`; a production swap is CI-only.
 
-Check logs in the console output for debugging information.
+## Using VS Code
 
-### Using VS Code
-
-`.vscode/launch.json`:
-```json
-{
-  "version": "0.2.0",
-  "configurations": [
-    {
-      "type": "lldb",
-      "request": "launch",
-      "name": "Debug botserver",
-      "cargo": {
-        "args": ["build"],
-        "filter": {
-          "name": "botserver",
-          "kind": "bin"
-        }
-      },
-      "args": [],
-      "cwd": "${workspaceFolder}"
-    }
-  ]
-}
-```
+An external editor may open files, but suite HTML fragments still need the desktop shell.
 
 ## Performance Profiling
 
-### Using Flamegraph
-
-```bash
-# Install flamegraph
-cargo install flamegraph
-
-# Profile the application
-cargo flamegraph --bin botserver
-```
-
-### Memory Profiling
-
-```bash
-# Install valgrind (Linux)
-sudo apt-get install valgrind
-
-# Run with memory profiling
-valgrind --tool=memcheck cargo run
-```
+Measure a single crate; do not profile a full workspace build in the dev container.
 
 ## Testing with Different Features
 
-### Feature Flags
+Features are declared in the root and crate manifests; enable only what the workflow needs.
 
-```bash
-# Build with specific features
-cargo build --features "llm,drive"
+## Feature Flags
 
-# Build without default features
-cargo build --no-default-features
-
-# Test with all features
-cargo test --all-features
-```
+| Feature | Effect |
+|---|---|
+| `saas` | Seeding, cloud API, subscriptions (includes `billing`) |
+| `billing` | Product CRUD routes |
+| `people` | CRM |
+| `desktop-local` | Desktop bundle feature set |
 
 ## Troubleshooting
 
-### Common Issues
+Use `/health` and the canonical port table; see [Troubleshooting](./troubleshooting.md).
 
-1. **Database Connection Failed**
-   - Check PostgreSQL is running
-   - Verify DATABASE_URL is correct
-   - Check user permissions
+## Common Issues
 
-2. **Drive Connection Failed**
-   - Ensure drive is running on port 9000
-   - Check DRIVE_ACCESSKEY and DRIVE_SECRET
-
-3. **Port Already in Use**
-   - Change SERVER_PORT in .env
-   - Kill existing process: `lsof -i :9000`
-
-4. **Compilation Errors**
-   - Update Rust: `rustup update`
-   - Clean build: `cargo clean`
-   - Check dependencies: `cargo tree`
+A sealed Vault blocks bootstrap; a full disk blocks Vibe VMs; a directly opened suite HTML file is a broken fragment.
 
 ## Incus Development
 
-### Using Incus Containers
-
-```bash
-# Create development containers
-incus launch images:alpine/3.18 botserver-dev-db
-incus launch images:alpine/3.18 botserver-dev-drive
-incus launch images:alpine/3.18 botserver-dev-cache
-
-# Configure PostgreSQL container
-incus start botserver-dev-db
-incus exec botserver-dev-db -- sh -c "
-  apk add postgresql14 postgresql14-client
-  rc-service postgresql setup
-  rc-service postgresql start
-  psql -U postgres -c \"CREATE USER gbuser WITH PASSWORD 'password';\"
-  psql -U postgres -c \"CREATE DATABASE botserver OWNER gbuser;\"
-"
-
-# Configure OtterIO (Drive) container
-incus start botserver-dev-drive
-incus exec botserver-dev-drive -- sh -c "
-  wget https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-linux-amd64 -O otterio
-  chmod +x otterio
-  OTTERIO_ROOT_USER=driveadmin OTTERIO_ROOT_PASSWORD=driveadmin ./otterio server /data --console-address ':9001' &
-"
-
-# Configure Redis (Cache) container
-incus start botserver-dev-cache
-incus exec botserver-dev-cache -- sh -c "
-  apk add redis
-  rc-service redis start
-"
-
-# Get container IPs
-DB_IP=$(incus list botserver-dev-db -c 4 --format csv | cut -d' ' -f1)
-DRIVE_IP=$(incus list botserver-dev-drive -c 4 --format csv | cut -d' ' -f1)
-CACHE_IP=$(incus list botserver-dev-cache -c 4 --format csv | cut -d' ' -f1)
-
-echo "Database: $DB_IP:5432"
-echo "Drive: $DRIVE_IP:9000"
-echo "Cache: $CACHE_IP:6379"
-```
-
-Start all services:
-```bash
-incus start botserver-dev-db
-incus start botserver-dev-drive
-incus start botserver-dev-cache
-```
+Everything runs in Incus containers; never document `lxc` or `lxd` as the container layer.
 
 ## Contributing Guidelines
 
-See [Contributing Guidelines](./contributing-guidelines.md) for:
-- Code style requirements
-- Commit message format
-- Pull request process
-- Code review expectations
+Open an issue with scope and measured numbers; agents edit disjoint files and leave changes in the working tree.
 
 ## Getting Help
 
-- Check existing issues on GitHub
-- Join the community discussions
-- Review the documentation
-- Ask questions in pull requests
+Search issues first, then open one with reproduction steps and evidence.
 
 ## Next Steps
 
-- Read the Architecture Overview
-- Explore the [BASIC Language Reference](../07-user-interface/README.md)
-- Review [Code Standards](./standards.md)
-- Start with a [good first issue](https://github.com/generalbots/generalbots/labels/good%20first%20issue)
+Read the [Code Standards](./standards.md) and [Pull Requests](./pull-requests.md) pages before the first change.
+
+## Limits
+
+- Never build in release mode locally; only the desktop packaging pipeline does.
+- Never run boteval locally; CI owns paid model calls.
+- No secret file or backup belongs in the repository — use `/tmp`.
+- One build at a time, `jobs = 3` from `.cargo/config.toml`.
+
+## Related
+
+- [Instructions for Logging Issues](./contributing-guidelines.md)
+- [Code Standards](./standards.md)
+- [Pull Requests](./pull-requests.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

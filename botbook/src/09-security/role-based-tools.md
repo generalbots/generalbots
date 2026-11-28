@@ -1,79 +1,55 @@
 # Role-Based Tool Access 🟡 BETA
 
-The BASIC runtime exposes a `role` variable so bot scripts can restrict features and tools to administrators. The bot itself can remain public (anonymous users may chat and use public tools), while management/administrative tools require an admin role.
+Gate tool execution on the resolved `role` scope variable and prove that a non-admin session cannot run an admin tool.
 
-## Runtime `role` Variable
+*Admin guide · tool gating runbook*
 
-Every BASIC script (including `start.bas`) has access to `role`, which resolves to:
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Adding an admin-only tool, after a role change | Bot repo with `.gbdialog` and `.gbot` access | Edit `start.bas`, sync, test two roles | Admin tool refused for non-admin | Restore the previous script in the ALM repo |
 
-| Value | Condition |
-|-------|-----------|
-| `"admin"` | The session user belongs to an RBAC group whose name contains `admin` (e.g. group `admin`, `administrators`) |
-| `"user"` | Otherwise (anonymous visitors, regular users) |
+## When to use
 
-The role is resolved from `rbac_user_groups` joined to `rbac_groups` using the session's `user_id`.
+Use this runbook when a tool must be visible only to administrators, or when a tool appears for a user who should not have it.
 
-### Web
+## Before you start
 
-When the visitor is logged in, the suite session token (`gb-access-token`) is resolved to the real user and their role. Anonymous visitors get `role = "user"`.
+- The `role` scope variable comes from `resolve_user_role`. It is available to BASIC scripts on web and WhatsApp channels.
+- Gate in `start.bas` with `IF role = "admin" THEN … USE TOOL … / ADD SUGGESTION … END IF`. The declaration gate is declarative and does not hardcode a role list inside the tool itself.
+- Tool execution only runs tools associated with the session. A hidden suggestion is not the enforcement; the execution check is.
+- For git-owned bots, edit `.gbdialog/start.bas` in the bot's ALM repository; the drive monitor materialises it within about 15 seconds. Never fix a script by writing straight into Drive.
 
-### WhatsApp
+## Steps
 
-WhatsApp derives a deterministic `user_id` per phone number (`UUIDv5(NAMESPACE_DNS, "wa:{phone}")`). To grant admin to a WhatsApp number, add that deterministic UUID to the `admin` group:
+```bash
+# 1. Inspect the committed entry point in the bot's ALM repository.
+git -C <bot-repo> show HEAD:.gbdialog/start.bas
 
-```sql
--- Compute the user_id for a phone number (e.g. 5521972102162):
--- SELECT gen_random_uuid() FROM ... (or use a UUID v5 generator)
+# 2. Add or correct the role guard, then commit and push in that repository.
+#    Example condition (BASIC): IF role = "admin" THEN ... END IF
 
-INSERT INTO rbac_groups (id, name, display_name, description, is_active)
-VALUES (gen_random_uuid(), 'admin', 'Administrators', 'Bot administration group', true);
-
-INSERT INTO rbac_user_groups (id, user_id, group_id, added_at)
-VALUES (gen_random_uuid(), '<uuid_v5_of_wa_phone>', '<admin_group_id>', NOW());
+# 3. Confirm the drive monitor materialised the change.
+grep -E "drive_monitor|Compiled|Registered tool" botserver.log | tail -30
 ```
 
-## Gating Tools by Role
+## Verify
 
-### In `start.bas` (recommended)
+| Check | Surface | Pass condition |
+|---|---|---|
+| Source of truth | bot ALM repository | guard is committed there, not only in Drive |
+| Web role | admin session | admin tool offered and executes |
+| Non-admin role | standard session | admin tool absent and refused |
+| WhatsApp role | channel session | same result as web |
+| Execution gate | tool call attempt | unassociated tool never runs |
+| Sync | `botserver.log` | new script compiled |
 
-Only associate and expose admin tools to administrators:
+## Roll back
 
-```basic
-IF role = "admin" THEN
-    USE TOOL "chart-batizados"
-    USE TOOL "chart-mode"
-    USE TOOL "pendencias"
-    USE TOOL "revisar-pendencias"
-END IF
-
-IF role = "admin" THEN
-    ADD SUGGESTION TOOL "chart-batizados" as "Grafico Batizados"
-    ADD SUGGESTION TEXT "O que tenho pendente para aprovar" as "Revisar Pendencias"
-END IF
-```
-
-This hides private suggestions from non-admins and prevents the tools from being associated with non-admin sessions.
-
-### Execution Gate (declarative, no hardcoding)
-
-The execution gate is **fully declarative** — there is no `admin_only` flag, no name-based convention, and no hardcoded list in the server. The server only executes a tool when the bot script associated it with the current session via `USE TOOL`:
-
-- `USE TOOL` writes the tool into `session_tool_associations` (see `botbasic_ai/src/keywords/use_tool.rs`)
-- Before executing any tool, both `run_llm_tool_call` and `run_tool_exec` (TOOL_EXEC / message_type 6) verify `is_tool_associated_with_session()` — if the script never associated the tool with that session, the call is skipped and logged
-- Because the script only runs `USE TOOL` inside `IF role = "admin"`, non-admin sessions never get the association, so the tool is neither offered to the LLM nor executable
-
-This means the bot script (`.bas`) is the single source of truth for tool authorization — no server-side configuration required.
-
-## Behavior Summary
-
-| Scenario | Role | Admin tools associated? | Private suggestions visible? | Admin tool execution |
-|----------|------|-------------------------|------------------------------|----------------------|
-| Anonymous web visitor | `user` | No | No | Skipped (not associated) |
-| Logged-in non-admin | `user` | No | No | Skipped (not associated) |
-| Admin (web login or WhatsApp admin number) | `admin` | Yes | Yes | Allowed |
+🔴 Revert `start.bas` in the bot's ALM repository and push; the drive monitor will materialise the previous version. Do not restore by editing Drive. Record an unintended grant through [incident response](./incident-response.md).
 
 ## Related
 
-- [USE TOOL](../04-basic-scripting/keyword-use-tool.md)
-- [RBAC Overview](./rbac-overview.md)
-- [RBAC Configuration](./rbac-configuration.md)
+- [USE TOOL keyword](../04-basic-scripting/keyword-use-tool.md)
+- [RBAC configuration](./rbac-configuration.md)
+- [RBAC overview](./rbac-overview.md)
+- [Permissions matrix](./permissions-matrix.md)

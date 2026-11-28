@@ -1,32 +1,38 @@
 # Vibe Metrics 🟡 PREVIEW
 
-> **Preview application.** Part of the [Vibe](./vibe.md) workspace, usable today, not yet part of the supported surface.
+<img src="../../assets/suite/vibe-metrics-screen.svg" alt="Vibe metrics screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where the metrics view appears in the desktop">
 
-<img src="../../assets/suite/vibe-metrics-screen.svg" alt="Vibe-Metrics Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-Vibe Metrics is the telemetry view of a project: what a run cost, how much budget is left, how many tool calls were made and how active the session was.
+Vibe Metrics is a toolwindow inside [Vibe](./vibe.md) for the workspace's telemetry.
 
-## What it does
+## Open it
 
-| Capability | Detail |
+Open **Vibe** from **Start** (with **Preview mode** on) and choose **Metrics** on Vibe's toolbar. There is no `vibe-metrics` tile in **Start**.
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Cost** | Spend attributed to runs in the selected project |
-| **Budget** | Budget remaining, so a project does not quietly exhaust its allowance |
-| **Tool calls** | How often tools are invoked — useful for spotting a loop or a runaway agent |
-| **Session activity** | How much work is happening, over time |
+| Open the view | **📊 VIBE METRICS**, **Loading metrics…** |
+| Refresh the data | **Refresh** |
+| Read the graph | [Knowledge Graph](./vibe-graph.md) — **KNOWLEDGE GRAPH** |
+| Check capacity | [Compute Metering](./vibe-metering.md) |
 
-## Why it matters
+1. Open [Vibe](./vibe.md) and choose the **Metrics** tool window.
+2. Wait for **Loading metrics…** to clear, then choose **Refresh** for newer data.
+3. Use [Knowledge Graph](./vibe-graph.md) to see where a metric came from.
 
-Agentic workloads are unbounded by nature: a loop that looks harmless in code can call a model hundreds of times. Watching cost and tool-call volume is the difference between a project that scales and one that surprises you with a bill. Pair this with [Compute Metering](./vibe-metering.md), which covers VM hours rather than model calls.
+## Limits
 
-## Opening it
+- The registry has no `vibe-metrics` entry; this is a Vibe toolwindow (`vibeMetricsPanel`) with no launcher visibility or status of its own.
+- The shipped view declares **Refresh** and the loading state; no other button is present in its markup.
 
-Turn on the **Preview** switch in the left sidebar, then open **Vibe Metrics** from the app menu. Metrics are scoped to the selected project.
+## Related
 
-## See Also
-
-- [Vibe](./vibe.md) - The project workspace
-- [Compute Metering](./vibe-metering.md) - VM-hour usage and limits
-- [Knowledge Graph](./vibe-graph.md) - What the runs actually did
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Vibe](./vibe.md)
+- [Compute Metering](./vibe-metering.md)
+- [Knowledge Graph](./vibe-graph.md)
+- [Suite apps](./README.md)

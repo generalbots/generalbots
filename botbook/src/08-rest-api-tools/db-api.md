@@ -1,222 +1,59 @@
 # Database API 🟡 BETA
 
-> **Generic CRUD API for direct database table operations**
+The database family holds the routes mounted for table and record operations.
 
----
-
-## Base URL
-
-```
-/api/db
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## Endpoints
 
-### List / Create Records
+Exact lines from the [Generated api-database reference](./generated/api-database.md); the generated page is the full table.
 
-**`GET /api/db/:table`**
+| Method | Path |
+|---|---|
+| POST | `/api/database/query` |
+| GET | `/api/database/schema` |
+| POST | `/api/database/table` |
+| DELETE | `/api/database/table/:param` |
+| PUT | `/api/database/table/:param` |
+| POST | `/api/database/table/:param/column` |
+| GET | `/api/database/table/:param/data` |
+| GET | `/api/database/table/:param/export` |
 
-Retrieves all records from the specified table.
+## Example
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | Yes | Table name (path param) |
-| `limit` | integer | No | Max records to return (default: 100) |
-| `offset` | integer | No | Pagination offset (default: 0) |
-| `order_by` | string | No | Column to sort by |
-| `order_dir` | string | No | Sort direction: `asc` or `desc` |
+Minimal HTTP exchange for the first verified route (schemas are not modeled in the generated reference).
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": [
-    { "id": "a1b2c3", "name": "Example", "created_at": "2026-01-15T10:30:00Z" }
-  ],
-  "count": 1
-}
+```http
+POST /api/database/query HTTP/1.1
+Host: localhost:8080
+Authorization: Bearer <token>
 ```
 
----
-
-**`POST /api/db/:table`**
-
-Inserts a new record into the specified table.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | Yes | Table name (path param) |
-| `*` | any | Yes | JSON body with column-value pairs |
-
-**Request Body:**
-```json
-{
-  "name": "New Record",
-  "value": 42
-}
+```http
+HTTP/1.1 200 OK
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "d4e5f6",
-    "name": "New Record",
-    "value": 42,
-    "created_at": "2026-01-15T10:30:00Z"
-  }
-}
-```
+## What it does
 
----
+| Capability | Verified endpoint | Registered in |
+|---|---|---|
+| Database query | `POST /api/database/query` | `botserver/crates/botdatabase/src/routes.rs` |
+| Database schema | `GET /api/database/schema` | `botserver/crates/botdatabase/src/routes.rs` |
+| Database table | `POST /api/database/table` | `botserver/crates/botdatabase/src/routes.rs` |
+| Database table | `DELETE /api/database/table/:param` | `botserver/crates/botdatabase/src/routes.rs` |
+| Database table | `PUT /api/database/table/:param` | `botserver/crates/botdatabase/src/routes.rs` |
+| Table column | `POST /api/database/table/:param/column` | `botserver/crates/botdatabase/src/routes.rs` |
+| Table data | `GET /api/database/table/:param/data` | `botserver/crates/botdatabase/src/routes.rs` |
+| Export table | `GET /api/database/table/:param/export` | `botserver/crates/botdatabase/src/routes.rs` |
 
-### Get / Update / Delete Single Record
+## Limits
 
-**`GET /api/db/:table/:id`**
+- The [Generated api-database reference](./generated/api-database.md) is authoritative: no endpoint outside its table is inferred here.
+- Routes require an authenticated session unless listed in the anonymous allowlist in `botsecurity-auth/src/auth_api/public_routes.rs`.
+- The generated table does not model request or response fields; consult the mounted handler for them.
 
-Retrieves a single record by its primary key.
+## Related
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | Yes | Table name (path param) |
-| `id` | string | Yes | Record ID (path param) |
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "a1b2c3",
-    "name": "Example",
-    "value": 100,
-    "created_at": "2026-01-15T10:30:00Z"
-  }
-}
-```
-
----
-
-**`PUT /api/db/:table/:id`**
-
-Updates an existing record by its primary key.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | Yes | Table name (path param) |
-| `id` | string | Yes | Record ID (path param) |
-| `*` | any | Yes | JSON body with column-value pairs to update |
-
-**Request Body:**
-```json
-{
-  "name": "Updated Record",
-  "value": 99
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "a1b2c3",
-    "name": "Updated Record",
-    "value": 99,
-    "updated_at": "2026-01-15T11:00:00Z"
-  }
-}
-```
-
----
-
-**`DELETE /api/db/:table/:id`**
-
-Deletes a record by its primary key.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | Yes | Table name (path param) |
-| `id` | string | Yes | Record ID (path param) |
-
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Record deleted"
-}
-```
-
----
-
-### Record Count
-
-**`GET /api/db/:table/count`**
-
-Returns the total number of records in the specified table.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | Yes | Table name (path param) |
-
-**Response:**
-```json
-{
-  "success": true,
-  "count": 142
-}
-```
-
----
-
-### Search Records
-
-**`POST /api/db/:table/search`**
-
-Searches records using filtering criteria.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | Yes | Table name (path param) |
-| `filters` | object | No | Key-value pairs for equality filters |
-| `like` | object | No | Key-value pairs for LIKE (partial match) filters |
-| `limit` | integer | No | Max results (default: 100) |
-| `offset` | integer | No | Pagination offset |
-
-**Request Body:**
-```json
-{
-  "filters": {
-    "status": "active"
-  },
-  "like": {
-    "name": "john"
-  },
-  "limit": 10,
-  "offset": 0
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": [
-    { "id": "a1b2c3", "name": "John Smith", "status": "active" }
-  ],
-  "count": 1
-}
-```
-
----
-
-## See Also
-
-- [Database Admin API](database-admin-api.md) — Advanced schema and query operations
-- [Reports API](reports-api.md) — Generate reports from database data
+- [Generated api-database reference](./generated/api-database.md) - Full verified route table.
+- [Database Admin API](database-admin-api.md)
+- [Reports API](reports-api.md)

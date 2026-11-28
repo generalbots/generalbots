@@ -1,124 +1,52 @@
 # Task Workflow 🟡 BETA
 
-From request to working application, the task workflow handles every step automatically.
+A task in `botautotask` moves through classification, compilation, execution and approval using a fixed set of registered routes.
 
 ![Task Workflow](../assets/05-multi-agent/task-workflow.svg)
 
----
+![Developer guide map](../assets/guides/dev-map.svg)
 
 ## The Three Steps
 
-| Step | What Happens |
-|------|--------------|
-| 1. **Describe** | You tell the bot what you want in plain language |
-| 2. **Plan** | System analyzes and creates an execution plan |
-| 3. **Execute** | Steps run automatically, app is delivered |
+| Step | Route | Owner |
+|---|---|---|
+| Classify intent | `POST /api/autotask/classify` | `intent_classifier` |
+| Compile plan | `POST /api/autotask/compile` | `intent_compiler` |
+| Execute plan | `POST /api/autotask/execute` | `execution` |
 
----
+`POST /api/autotask/create-and-execute` combines compilation and execution in one call.
 
 ## Example Workflow
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create a CRM for my store with customers, products, and sales</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p><strong>Planning:</strong></p>
-      <p>Step 1: Create database tables</p>
-      <p>Step 2: Generate customer management UI</p>
-      <p>Step 3: Generate product inventory UI</p>
-      <p>Step 4: Generate sales tracking UI</p>
-      <p>Step 5: Create voice commands</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p><strong>Done:</strong></p>
-      <p>customers table created</p>
-      <p>products table created</p>
-      <p>sales table created</p>
-      <p>App available at /apps/crm</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-</div>
-
----
+1. Submit an intent to the classify route.
+2. Compile the selected intent into a task manifest.
+3. Execute the plan; sources and tables are persisted by the task handlers.
+4. Track runs with `GET /api/autotask/tasks` and `GET /api/autotask/stats`.
 
 ## Error Handling
 
-When something goes wrong, the system asks what to do.
-
-<div class="wa-chat">
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p><strong>Error:</strong> Could not create chart component</p>
-      <p>Options: Retry, Skip, Cancel</p>
-      <div class="wa-time">10:32</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Skip</p>
-      <div class="wa-time">10:32</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Skipped chart component. Continuing with remaining steps.</p>
-      <div class="wa-time">10:32</div>
-    </div>
-  </div>
-</div>
-
----
+Task output is written to app logs through `/api/app-logs*`; the client log route accepts browser-side records. Failed execution is visible in task state, not in a separate undocumented store.
 
 ## Approval Requests
 
-Some actions require confirmation before executing.
-
-<div class="wa-chat">
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p><strong>Approval required:</strong></p>
-      <p>This action will send 50 emails to customers.</p>
-      <p>Confirm?</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Yes</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>50 emails sent successfully.</p>
-      <div class="wa-time">11:01</div>
-    </div>
-  </div>
-</div>
-
----
+Decisions and approvals are submitted through `POST /api/autotask/decide` and `POST /api/autotask/tasks/:task_id/approve`; a task can be cancelled with `POST /api/autotask/tasks/:task_id/cancel`.
 
 ## Actions Requiring Approval
 
-| Action | Reason |
-|--------|--------|
-| Bulk email sends | Prevents accidental spam |
-| Data deletion | Prevents data loss |
-| External API calls | Cost and security |
-| Schema changes | Database integrity |
+An action is approval-gated when the safety layer marks it as such. The approval is a task-state transition, not a prompt-only instruction.
 
----
+## Limits
+
+- Only the routes registered in `botautotask/src/api.rs` are available.
+- A task cannot execute an action with no compiled source or tool.
+- Consent and approval are separate mechanisms; one does not imply the other.
+
+## Related
+
+- [Chapter overview](./README.md) - Index of this chapter.
 
 ## Next Steps
 
-- [Designer Guide](./designer.md) — Edit apps through conversation
-- [Examples](./examples.md) — Real-world applications
+- [Designer Guide](./designer.md) - Edit apps through conversation
+- [Examples](./examples.md) - Real-world applications
+- [API Reference](./api-reference.md) - Route list

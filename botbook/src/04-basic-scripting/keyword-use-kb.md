@@ -1,143 +1,34 @@
 # USE KB 🟡 BETA
 
-Activate a knowledge base collection for semantic search.
+`USE KB` selects a knowledge base for the current session.
+
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
 ## Syntax
 
 ```basic
-USE KB "collection_name"
-USE KB collection_variable
+USE KB "knowledge_base"
 ```
 
-## Parameters
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `collection_name` | String | Name of folder inside `.gbkb/` |
-
-## Description
-
-Loads a knowledge base collection, enabling automatic semantic search for that content. Once active, the LLM searches this collection when answering questions - no explicit search code needed.
-
-## Examples
-
-### Basic Usage
+## Example
 
 ```basic
-USE KB "policies"
-' Bot now answers questions using policy documents
+USE KB "product_manual"
 ```
 
-### Multiple Collections
+## What it does
 
-```basic
-USE KB "products"
-USE KB "pricing"
-USE KB "support"
-' All three collections searchable
-```
+`USE KB` attaches the named knowledge base to the session so retrieval uses it.
 
-### Conditional Loading
+## Limits
 
-```basic
-dept = GET user_department
-IF dept = "HR" THEN
-  USE KB "hr_policies"
-ELSE IF dept = "IT" THEN
-  USE KB "it_docs"
-END IF
-```
+- Registered with positional arguments only — the signature shown is the exact form; named arguments are not part of the keyword.
+- The companion `CLEAR KB` detaches it.
 
-### Dynamic Collection
+## Related
 
-```basic
-topic = HEAR "What topic?"
-USE KB topic
-```
-
-## How It Works
-
-1. User asks question
-2. System searches active collections
-3. Top matching chunks added to LLM context
-4. LLM generates informed response
-
-## Collection Structure
-
-```
-bot.gbkb/
-├── policies/      → USE KB "policies"
-├── products/      → USE KB "products"
-└── support/       → USE KB "support"
-```
-
-## Supported File Types
-
-| Category | Formats | Extensions |
-|----------|---------|------------|
-| Documents | PDF, Word | `.pdf`, `.docx`, `.doc` |
-| Spreadsheets | Excel, OpenDocument | `.xlsx`, `.xls`, `.ods` |
-| Presentations | PowerPoint, OpenDocument | `.pptx`, `.ppt`, `.odp` |
-| E-books | EPUB, OpenDocument Text | `.epub`, `.odt` |
-| Text | Plain, Markdown, reStructuredText, AsciiDoc | `.txt`, `.md`, `.rst`, `.adoc` |
-| Web | HTML | `.html` |
-| Data | CSV, JSON, JSONL, TSV | `.csv`, `.json`, `.jsonl`, `.tsv` |
-| Config | YAML, TOML, INI, Properties | `.yaml`, `.yml`, `.toml`, `.ini`, `.conf`, `.cfg`, `.env`, `.properties` |
-| Code | Python, Rust, JS/TS, Shell, SQL, GraphQL, Proto | `.py`, `.rs`, `.js`, `.ts`, `.sh`, `.sql`, `.graphql`, `.proto` |
-| Style | CSS, SVG | `.css`, `.svg` |
-| Calendar | iCalendar, vCard, Email | `.ics`, `.vcf`, `.eml` |
-| Logs | Log files | `.log` |
-
-## Performance
-
-- Each collection uses ~50MB RAM when active
-- First search: 100-200ms
-- Subsequent: 20-50ms (cached)
-
-**Tip:** Load only what's needed, clear when done.
-
-## Common Patterns
-
-### Role-Based
-
-```basic
-SWITCH GET user_role
-  CASE "manager"
-    USE KB "management"
-  CASE "developer"
-    USE KB "documentation"
-  CASE "customer"
-    USE KB "products"
-END SWITCH
-```
-
-### With Context
-
-```basic
-USE KB "technical_docs"
-SET CONTEXT "You are a technical expert" AS prompt
-```
-
-### With Website
-
-```basic
-USE WEBSITE "https://docs.example.com"
-USE KB "documentation"
-' Fresh web content now searchable
-```
-
-## Error Handling
-
-```basic
-TRY
-  USE KB user_requested_kb
-CATCH
-  TALK "That knowledge base doesn't exist"
-END TRY
-```
-
-## See Also
-
-- [CLEAR KB](./keyword-clear-kb.md) - Deactivate collections
-- [Knowledge Base System](../03-knowledge-ai/README.md) - Technical details
-- [Retrieval and RAG](../03-knowledge-ai/hybrid-search.md) - How retrieval works
+- [CLEAR KB](./keyword-clear-kb.md)
+- [Knowledge Base System](../03-knowledge-ai/README.md)
+- [Retrieval and RAG](../03-knowledge-ai/hybrid-search.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

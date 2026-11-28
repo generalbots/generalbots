@@ -1,96 +1,59 @@
 # Chapter 4: BASIC Scripting 🟡 BETA
 
-## Why BASIC?
+Chapter 4 covers the BASIC language used to write General Bots tools.
 
-In 1964, John Kemeny and Thomas Kurtz created BASIC with a revolutionary idea: programming should be for everyone. Today, General Bots brings this philosophy to the AI era.
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-**With BASIC + LLM, you write:**
-
-```basic
-TALK "What's your name?"
-HEAR name
-poem = LLM "Create a heartfelt poem for " + name
-TALK poem
-```
-
-**Not 50 lines of boilerplate.**
-
-## The Core Keywords
-
-Just SEVEN main keywords power everything:
-
-| Keyword | Purpose | Example |
-|---------|---------|---------|
-| **TALK** | Output | `TALK "Hello!"` |
-| **HEAR** | Input | `HEAR name AS NAME` |
-| **USE KB** | Knowledge | `USE KB "docs"` |
-| **USE TOOL** | Functions | `USE TOOL "weather"` |
-| **GET** | Data | `GET "api/users"` |
-| **IF/THEN** | Logic | `IF age >= 18 THEN ...` |
-| **FOR/NEXT** | Loops | `FOR i = 1 TO 10 ...` |
-
-## Your First Tool
-
-In the LLM world, you write tools that AI can use:
+## Example
 
 ```basic
-' enrollment.bas - An LLM-callable tool
-PARAM name AS STRING LIKE "John Smith" DESCRIPTION "Full name"
-PARAM email AS STRING LIKE "john@example.com" DESCRIPTION "Email"
-PARAM course AS STRING LIKE "Introduction to AI" DESCRIPTION "Course"
-
-DESCRIPTION "Enrolls a student in a course"
-
-SAVE "enrollments.csv", name, email, course, NOW()
-TALK "Enrolled " + name + " in " + course
+TALK "Hello from a tool"
 ```
 
-The LLM handles the conversation. You define the action.
+## What it does
 
-## Everyone Can Program
+BASIC is the scripting language a bot runs for a tool or an event. This chapter points to the verified keyword reference, the execution modes and the template examples.
 
-**You don't need:**
-- A computer science degree
-- Years of experience
-- Understanding of algorithms
+## In this chapter
 
-**You just need:**
-- An idea
-- 10 minutes to learn BASIC
-- Creativity
+| Topic | Page |
+|---|---|
+| Dialog basics | [BASIC Basics](./basics.md) |
+| Execution modes | [Execution Modes](./execution-modes.md) |
+| Keyword catalog | [Keyword Reference](./keywords.md) |
+| Exact signatures | [Generated BASIC Reference](./generated/index.md) |
+| Templates | [Template Examples](./templates.md) |
 
-## Getting Started
+## Limits
 
-| Time | Goal |
-|------|------|
-| Minute 1 | `TALK "Hello, world!"` |
-| Minute 5 | Add HEAR and LLM |
-| Day 1 | Production-ready bot |
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- A keyword is available only when it appears in the closed catalog or a keyword registration site.
+- Generated reference pages under `generated/` are produced from source and are not edited by hand.
 
-## Documentation Guide
+## Related
 
-| Document | Purpose |
-|----------|---------|
-| [Basics](./basics.md) | Core LLM-first concepts |
-| [Keywords Reference](./keywords.md) | Complete keyword list |
-| [Templates](./templates.md) | Real-world examples |
-| [Universal Messaging](./universal-messaging.md) | Multi-channel support |
-
-### Keyword Categories
-
-- **Core:** [TALK](./keyword-talk.md), [HEAR](./keyword-hear.md)
-- **Context:** [SET CONTEXT](./keyword-set-context.md), [USE KB](./keyword-use-kb.md)
-- **Memory:** [GET/SET BOT MEMORY](./keyword-get-bot-memory.md), [GET/SET USER MEMORY](./keyword-get-user-memory.md)
-- **Data:** [GET](./keyword-get.md), [SAVE](./keyword-save.md), [FIND](./keyword-find.md)
-- **HTTP:** [POST](./keyword-post.md), [PUT](./keyword-put.md), [DELETE](./keyword-delete-http.md)
-- **Files:** [READ](./keyword-read.md), [WRITE](./keyword-write.md), [UPLOAD](./keyword-upload.md)
-
-## The Philosophy
-
-BASIC in General Bots isn't about controlling conversation flow - it's about providing tools and context that LLMs use intelligently.
-
-**Write simple tools. Let AI handle the complexity.**
-
----
-
-*"The beauty of BASIC lies not in what it can do, but in who it enables to do it."*
+- [BASIC Basics](./basics.md)
+- [Execution Modes](./execution-modes.md)
+- [Keyword Reference](./keywords.md)
+- [Generated BASIC Reference](./generated/index.md)
+- [Template Examples](./templates.md)
+- [Basics](./basics.md)
+- [Keywords Reference](./keywords.md)
+- [Templates](./templates.md)
+- [Universal Messaging](./universal-messaging.md)
+- [TALK](./keyword-talk.md)
+- [HEAR](./keyword-hear.md)
+- [SET CONTEXT](./keyword-set-context.md)
+- [USE KB](./keyword-use-kb.md)
+- [GET/SET BOT MEMORY](./keyword-get-bot-memory.md)
+- [GET/SET USER MEMORY](./keyword-get-user-memory.md)
+- [GET](./keyword-get.md)
+- [SAVE](./keyword-save.md)
+- [FIND](./keyword-find.md)
+- [POST](./keyword-post.md)
+- [PUT](./keyword-put.md)
+- [DELETE](./keyword-delete-http.md)
+- [READ](./keyword-read.md)
+- [WRITE](./keyword-write.md)
+- [UPLOAD](./keyword-upload.md)
+- [Chapter 4: BASIC Scripting](./README.md)

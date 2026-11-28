@@ -1,143 +1,43 @@
 # Media & Messaging Keywords 🟡 BETA
 
-Keywords for displaying media content and sending messages across various channels.
+Media keywords describe or transcribe uploaded files.
 
-## Overview
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-These keywords handle media playback, QR code generation, and messaging operations that extend beyond the basic TALK/HEAR conversation flow.
-
-## Keywords in This Section
-
-| Keyword | Description |
-|---------|-------------|
-| [PLAY](./keyword-play.md) | Display videos, images, documents, and presentations |
-| [QR CODE](./keyword-qrcode.md) | Generate QR code images from data |
-| [SEND SMS](./keyword-sms.md) | Send SMS text messages |
-
-## Quick Reference
-
-### Media Display
+## Example
 
 ```basic
-' Play video with controls
-PLAY "training.mp4" WITH OPTIONS "controls"
-
-' Display image fullscreen
-PLAY "banner.png" WITH OPTIONS "fullscreen"
-
-' Show PDF document
-PLAY "contract.pdf"
-
-' Display PowerPoint presentation
-PLAY "slides.pptx"
+text = DESCRIBE IMAGE "inbox/photo.jpg"
 ```
 
-### QR Code Generation
+## What it does
 
-```basic
-' Generate basic QR code
-qr_path = QR CODE "https://example.com"
-SEND FILE qr_path
+The catalog registers `DESCRIBE IMAGE`, `DESCRIBE VIDEO` and `SPEECH TO TEXT`, together with `QR CODE`.
 
-' Generate with custom size
-qr_path = QR CODE "payment-data", 512
+## Keyword → effect
 
-' WiFi QR code
-wifi_data = "WIFI:T:WPA;S:MyNetwork;P:password123;;"
-qr_path = QR CODE wifi_data
-```
+| Keyword | Effect |
+|---|---|
+| `DESCRIBE IMAGE` | Text description of an image |
+| `DESCRIBE VIDEO` | Text description of a video |
+| `SPEECH TO TEXT` | Transcription of audio |
+| `QR CODE` | Generate a QR image |
 
-### SMS Messaging
+## Limits
 
-```basic
-' Send basic SMS
-SEND SMS "+1234567890", "Hello from General Bots!"
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Listed in the closed keyword catalog in `botserver/src/basic/keywords/mod.rs`; the runtime reference publishes no exact signature for it, so this page does not invent one.
+- Available only when the `llm` Cargo feature is enabled (`botserver/src/basic/keywords/mod.rs`).
+- `CLASSIFY` is deliberately absent from the catalog; only the published forms are available.
 
-' Send with specific provider
-SEND SMS phone, message, "twilio"
+## Related
 
-' Two-factor authentication
-otp = RANDOM(100000, 999999)
-SEND SMS user.phone, "Your code: " + otp
-```
-
-## Channel Behavior
-
-These keywords adapt their behavior based on the active channel:
-
-| Keyword | Web | WhatsApp | Teams | SMS |
-|---------|-----|----------|-------|-----|
-| PLAY | Modal player | Send as media | Adaptive card | N/A |
-| QR CODE | Display inline | Send as image | Embed in card | N/A |
-| SEND SMS | N/A | N/A | N/A | Direct send |
-
-## Configuration
-
-### SMS Providers
-
-Configure in `config.csv`:
-
-```csv
-sms-provider,twilio
-twilio-account-sid,YOUR_SID
-twilio-auth-token,YOUR_TOKEN
-twilio-phone-number,+15551234567
-```
-
-### Supported Providers
-
-- **Twilio** - Global coverage, reliable
-- **AWS SNS** - AWS integration, cost-effective
-- **Vonage** - Good international rates
-- **MessageBird** - European coverage
-
-## Common Patterns
-
-### Interactive Media Training
-
-```basic
-TALK "Welcome to the training module!"
-PLAY "intro-video.mp4" WITH OPTIONS "controls"
-
-HEAR ready AS TEXT "Type 'next' when ready:"
-PLAY "chapter-1.pptx"
-
-HEAR quiz AS TEXT "What did you learn?"
-' Process quiz response
-```
-
-### QR Code Payment Flow
-
-```basic
-HEAR amount AS NUMBER "Enter payment amount:"
-
-payment_data = GENERATE_PAYMENT_CODE(amount)
-qr_path = QR CODE payment_data, 400
-
-TALK "Scan to pay $" + amount + ":"
-SEND FILE qr_path
-```
-
-### SMS Verification
-
-```basic
-otp = RANDOM(100000, 999999)
-REMEMBER "otp_" + user.id, otp, "5 minutes"
-
-SEND SMS user.phone, "Your code: " + otp
-
-HEAR code AS TEXT "Enter verification code:"
-
-IF code = RECALL("otp_" + user.id) THEN
-    TALK "✅ Verified!"
-ELSE
-    TALK "❌ Invalid code"
-END IF
-```
-
-## See Also
-
-- [Universal Messaging](./universal-messaging.md) - Multi-channel messaging
-- [SEND MAIL](./keyword-send-mail.md) - Email messaging
-- [TALK](./keyword-talk.md) - Basic text output
-- [File Operations](./keywords-file.md) - File handling
+- [PLAY](./keyword-play.md)
+- [QR CODE](./keyword-qrcode.md)
+- [SEND SMS](./keyword-sms.md)
+- [Universal Messaging](./universal-messaging.md)
+- [SEND MAIL](./keyword-send-mail.md)
+- [TALK](./keyword-talk.md)
+- [File Operations](./keywords-file.md)
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

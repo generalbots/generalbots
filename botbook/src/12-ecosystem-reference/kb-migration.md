@@ -1,55 +1,88 @@
 # Knowledge Base Migration 🟡 BETA
 
-Converting documents from cloud storage to General Bots knowledge bases.
+Knowledge migration means copying exported documents into a Drive knowledge base and verifying the answers they produce.
+
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Knowledge base migration involves moving documents from various sources into `.gbkb` packages where they become searchable through General Bots.
+Knowledge migration copies exported documents into a bot `.gbkb/` bucket and verifies that answers come from those files.
 
 ## Source Systems
 
-Common document sources include SharePoint document libraries, Google Drive folders, OneDrive and Dropbox storage, Confluence spaces, and traditional file servers.
+| Source | Export method |
+|---|---|
+| Cloud document store | Provider export into `/tmp` |
+| Local files | Copy from the user's own machine |
+| Another bot | `oc` copy between buckets |
+| Web pages | Save as local documents before import |
 
 ## Document Types
 
-General Bots supports a variety of document formats for knowledge base ingestion. These include PDF files, Office documents such as Word, Excel, and PowerPoint, plain text files, Markdown files, and HTML pages.
+PDF, Word and plain text are read by the assistant; the desktop edition also reads text from images with local OCR on Windows (DESIGN-SYSTEM.md §0). Photos above 25 MB are reduced before they reach a vision-capable engine.
 
 ## Migration Process
 
-### 1. Export
+1. Export the originals into `/tmp`.
+2. Organise them by topic under a `.gbkb/` prefix.
+3. Copy with `oc` using Vault credentials.
+4. Ask a fixed question set and compare the answer with the source.
+5. Keep the export until verification passes.
 
-Begin by downloading documents from the source system. Preserve the folder structure to maintain organizational context, and retain metadata where possible for future reference.
+## 1. Export
 
-### 2. Organize
+Keep the original files and record where each came from; do not edit the export in place.
 
-Group related documents into logical collections. Create meaningful organizational structures and remove any duplicate documents that would clutter the knowledge base.
+## 2. Organize
 
-### 3. Import
+Group documents by topic; retrieval keys and configuration live under `botserver/src/core/bot/kb_context/`.
 
-Place the organized documents in `.gbkb` folders within your bot package. General Bots indexes these documents automatically, making them searchable for RAG-powered responses.
+## 3. Import
+
+Use `oc cp` into `{bot}.gbai/{bot}.gbkb/docs/`; the drive monitor reloads the bucket.
 
 ## Considerations
 
-### Volume
+| Consideration | Handling |
+|---|---|
+| Volume | Copy in batches and verify each batch |
+| Quality | Remove stale or contradictory documents |
+| Structure | Use topic folders, not filename conventions alone |
 
-Large document sets require additional time to index. Consider staging the migration in batches rather than importing everything at once. Monitor disk space throughout the process to ensure adequate storage remains available.
+## Volume
 
-### Quality
+No maximum document count is published here; measure on the target machine.
 
-Before migration, clean up outdated content that no longer reflects current information. Remove duplicate documents to avoid confusing the AI with conflicting information. Fix any broken or corrupted files that would fail during indexing.
+## Quality
 
-### Structure
+A wrong answer is usually a wrong source document; fix the source, not the prompt.
 
-Maintain logical organization within your knowledge base. Use meaningful folder names that describe the content within. Group documents by topic or department to improve retrieval accuracy.
+## Structure
+
+Organise by topic so that a reviewer can find the source of an answer.
 
 ## Format Conversion
 
-Some formats require conversion before import. Web pages should be converted to PDF or Markdown for reliable indexing. Database content should be exported to CSV format. Proprietary formats from specialized applications need conversion to standard formats that the indexing system can process.
+Convert to a readable format outside the repository; no converter is shipped with the product.
 
 ## Testing
 
-After migration, verify the knowledge base functions correctly. Test that search works across the imported documents. Check that users can access all migrated content. Run sample queries to ensure the AI provides accurate responses based on the imported knowledge.
+Ask questions whose answers exist verbatim in the imported documents, in a fresh session, before accepting the migration.
 
 ## Next Steps
 
-Review the [Overview](./overview.md) for general migration concepts. See [Validation](./validation.md) for detailed testing procedures to verify your migration succeeded.
+Read [Validation](./validation.md) and [Common Migration Concepts](./common-concepts.md).
+
+## Limits
+
+- No chunk size, embedding model name, top-k or threshold is documented here.
+- No automated converter from another vendor's knowledge base exists.
+- Drive content is manipulated with `oc`, never by writing into a local filesystem path.
+- The local engine is required when no document text may leave the machine.
+
+## Related
+
+- [Migration Overview](./overview.md)
+- [Validation](./validation.md)
+- [Knowledge Base](../03-knowledge-ai/README.md)
+- [Use a Drive file in chat](../lite/05-file-to-chat.md)

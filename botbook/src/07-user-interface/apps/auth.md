@@ -1,117 +1,45 @@
 # Auth 🟡 PREVIEW - Login
 
-> **Secure authentication**
-
-> **Not a launcher app.** login and authentication surface, served by the login UI on port 5000. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./README.md) classification.
+> **Authentication surface.** Served by the login UI on port 5000, not by an app window in the suite.
 <!-- botbook:not-an-app reason="login and authentication surface, served by the login UI on port 5000" -->
 
-<img src="../../assets/suite/auth-screen.svg" alt="Auth Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
----
+Auth is the sign-in and account surface: it verifies credentials and issues the session the rest of the suite uses.
 
-## Overview
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-Auth provides secure authentication for General Bots Suite. Manage user login, registration, password recovery, and account bootstrap. Auth supports multiple authentication methods including email/password, SSO, and multi-factor authentication.
+<img src="../../assets/suite/auth-screen.svg" alt="Sign-in screen">
 
----
+## Open it
 
-## Features
+| Task | Where | Label you will see |
+|---|---|---|
+| Sign in | Login UI | **Sign In**, **Email**, **Password** |
+| Start a new account | Login UI | **Create a free account** |
+| Leave the session | Account menu | **Log Out** |
 
-### Login
+1. Open the login UI on port 5000.
+2. Enter **Email** and **Password**, then choose **Sign In**.
 
-| Method | Description |
-|--------|-------------|
-| **Email/Password** | Standard credential authentication |
-| **SSO** | Single Sign-On via SAML/OAuth |
-| **MFA** | Multi-factor authentication |
-| **Remember Me** | Persistent session option |
-| **Social Login** | Google, Microsoft, GitHub |
+## Do this
 
-### Register
+| Task | Control | Label you will see |
+|---|---|---|
+| Stay signed in | Form toggle | **Remember me** |
+| Recover access | Form link | **Forgot password?** |
+| Read a failed attempt | Error region | **Invalid email or password**, **Too many failed attempts. Please try again later.** |
+| Read a session expiry | Error region | **Your session has expired. Please sign in again.** |
 
-| Field | Description |
-|-------|-------------|
-| **Email** | User email address |
-| **Password** | Secure password requirements |
-| **Name** | Full name |
-| **Organization** | Optional org invitation |
-| **Terms** | Accept terms of service |
+## Limits
 
-### Forgot Password
+- Login and signup are served only by the login UI; the cloud UI does not serve them.
+- The error lines above are the ones shipped in the locale catalogue; no other recovery mechanism is documented here.
 
-| Step | Description |
-|------|-------------|
-| **Enter Email** | Provide registered email |
-| **Receive Link** | Get password reset email |
-| **Click Link** | Follow secure reset link |
-| **New Password** | Set new password |
-| **Confirm** | Verify and save |
+## Related
 
-### Reset Password
-
-| Field | Description |
-|-------|-------------|
-| **Current Password** | Verify current password |
-| **New Password** | Enter new password |
-| **Confirm Password** | Re-enter for verification |
-| **Strength Indicator** | Password strength feedback |
-
-### Bootstrap
-
-| Feature | Description |
-|---------|-------------|
-| **Initial Setup** | First-time system configuration |
-| **Admin User** | Create initial admin account |
-| **Organization** | Set up organization details |
-| **License** | Enter license key |
-| **Configuration** | Basic system settings |
-
----
-
-## Bootstrap via Chat
-
-### Initial Setup
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>System bootstrap</p>
-      <div class="wa-time">08:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>🔧 System Bootstrap</p>
-      <p>📋 Initial setup required</p>
-      <p>👤 Create admin user</p>
-      <p>🏢 Configure organization</p>
-      <p>📝 Enter license key</p>
-      <p>⚙️ Set basic preferences</p>
-      <div class="wa-time">08:00</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Reference
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/auth/login` | POST | User login |
-| `/api/auth/logout` | POST | User logout |
-| `/api/auth/register` | POST | Create account |
-| `/api/auth/forgot-password` | POST | Request password reset |
-| `/api/auth/reset-password` | POST | Reset password |
-| `/api/auth/refresh` | POST | Refresh access token |
-| `/api/auth/verify` | GET | Verify authentication |
-| `/api/auth/bootstrap` | POST | Initial system setup |
-
----
-
-## Related Pages
-
-- [Admin](admin.md) — User administration
-- [RBAC Overview](../../09-security/rbac-overview.md) — Role-based access control
-- [Permissions Matrix](../../09-security/permissions-matrix.md) — Detailed permissions
-- [Suite](suite.md) — Suite navigation
+- [Suite apps](./README.md)
+- [Admin](admin.md)
+- [RBAC overview](../../09-security/rbac-overview.md)
+- [Permissions matrix](../../09-security/permissions-matrix.md)
+- [Suite](suite.md)

@@ -1,209 +1,44 @@
 # Integrations 🟡 PREVIEW - Connector Platform
 
-> **Connect external services**
+## What it is
 
-<img src="../../assets/suite/integrations-screen.svg" alt="Integrations Interface Screen" style="max-width: 100%; height: auto;">
+Integrations is the connector workspace: browse the connection catalog, inspect connected services, schedule actions and review inbound sources.
 
----
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-## Overview
+<img src="../../assets/suite/integrations-screen.svg" alt="Integrations connection catalog screen">
 
-Integrations is the connector platform of General Bots Suite. Browse available connectors, manage active integrations, create ETL jobs, and monitor data synchronization across all your connected services.
+## Open it
 
----
+| Task | Where | Label you will see |
+|---|---|---|
+| Open the app | Desktop launcher | **Integrations** |
+| Switch areas | Tab strip | **Explore**, **Connected**, **Automations**, **Data Sources**, **Catalog source** |
+| Search the catalog | Search box | **Search providers and actions** |
 
-## Features
+1. Click **Start**, then **Integrations**.
+2. Choose an area from the tab strip.
 
-### Available Connectors
+## Do this
 
-Browse and activate connectors for external services:
+| Task | Control | Label you will see |
+|---|---|---|
+| Find a provider | Catalog | **Connection catalog**, **Loading catalog**, **Availability**, **All**, **Must**, **Available** |
+| Change the layout | View toggle | **Cards**, **List** |
+| Inspect a connection | Connected tab | **Connected services**, **Refresh connected**, **Search connected services**, **Status**, **Name**, **Last tested** |
+| Schedule an action | Automations tab | **Scheduled execution**, **New automation**, **Provider \***, **Action \***, **Schedule \***, **Create automation** |
+| Pick a cadence | Schedule field | **Every 5 minutes**, **Every 15 minutes**, **Hourly**, **Daily**, **Weekly** |
+| Pass parameters | Parameters field | **Parameters (JSON object)** |
+| Review inbound data | Data Sources tab | **Inbound ingestion**, **Refresh sources** |
+| Read provenance | Catalog source tab | **Catalog provenance**, **Where providers come from**, **Refresh source**, **Provider detail**, **Integration details** |
 
-- **Catalog** — Browse all available connectors by category
-- **Search** — Find connectors by name or service type
-- **Details** — View connector documentation and requirements
-- **Activate** — Enable a connector with your credentials
+## Limits
 
-**Connector Categories:**
+- The cadence choices are the five shown; there is no free-form cron field on this surface.
+- A provider card is a catalog entry; the page does not promise that every action is enabled in a given deployment.
 
-| Category | Examples |
-|----------|----------|
-| **CRM** | Salesforce, HubSpot, Dynamics 365 |
-| **Communication** | Slack, Microsoft Teams, Twilio |
-| **Email** | Gmail, Outlook, SendGrid |
-| **Storage** | Google Drive, Dropbox, OneDrive, OtterIO |
-| **Finance** | Stripe, PayPal, QuickBooks |
-| **Marketing** | Mailchimp, Sendinblue, ActiveCampaign |
-| **Databases** | PostgreSQL, MySQL, MongoDB |
-| **Social** | Instagram, Facebook, Twitter |
+## Related
 
-Every catalog entry ships a vendor help link ("Open official documentation")
-and a numbered credential setup guide that walks through where to create the
-key or OAuth app, which scope to grant, where to paste it, and when to rotate
-it. Providers that issue credentials also show a direct "Open credential page"
-button that opens the exact vendor screen where the token, key or OAuth app is
-created. The guide is read-only: secrets are submitted through the connect form
-and stored in the vault, never shown back in the detail panel.
-
-### Connect with OAuth
-
-A packaged desktop ships a **managed public client** for Google and Microsoft,
-so **Authorize Gmail/Drive/Outlook** works on a fresh install with no cloud
-project of your own. The client is a public identifier, not a secret; the flow
-uses PKCE and the exchanged token stays in the vault.
-
-- **Desktop / loopback.** The sidecar listens on `127.0.0.1`, so the redirect
-  URI is `http://127.0.0.1:<port>/api/integrations/oauth/<provider>/callback`
-  — the plain-http loopback form providers accept for installed apps.
-- **Self-hosted.** Register one app at the provider console, paste its client
-  id under *App configuration* (no client secret is required with PKCE), and
-  every user in that installation connects with their own account.
-- **Precedence.** A client stored in the vault always wins over the managed
-  one, so an operator can replace the shipped app without a rebuild.
-
-### Connected Services
-
-Manage your active integrations:
-
-- **Status** — Online, Offline, Error
-- **Configuration** — Update credentials and settings
-- **Disable** — Temporarily disable without deleting
-- **Remove** — Disconnect and remove integration
-
-### ETL Jobs
-
-Create and schedule data transformation jobs:
-
-- **Extract** — Pull data from source systems
-- **Transform** — Apply mapping, filtering, and aggregation rules
-- **Load** — Push transformed data to destination systems
-- **Schedule** — Run jobs on a cron schedule or trigger
-
-**ETL Job Statuses:**
-
-| Status | Description |
-|--------|-------------|
-| **Draft** | Job configured but not scheduled |
-| **Scheduled** | Waiting for next run time |
-| **Running** | Currently executing |
-| **Completed** | Finished successfully |
-| **Failed** | Encountered an error |
-| **Paused** | Temporarily suspended |
-
-### Sync Monitoring
-
-Track data synchronization status:
-
-- **Sync Status** — Last sync result and duration
-- **Sync History** — Log of all past sync operations
-- **Conflict Resolution** — Handle data conflicts during sync
-- **Error Log** — View and retry failed sync operations
-
-### Data Sources
-
-The **Data Sources** tab folds the former standalone Sources page into the
-Integrations app, so outbound actions and inbound ingestion share one home.
-It surfaces the same live `botsources` backend — no new endpoints:
-
-| Section | Contents | Served by |
-|---------|----------|-----------|
-| **MCP Servers** | Registered Model Context Protocol servers, tool counts, enable/disable | `GET /api/sources/mcp`, `POST /api/sources/mcp/:name/enable\|disable` |
-| **Repositories** | Git repositories available as task context | `GET /api/ui/sources/repositories` |
-| **Models** | Language models and the active configuration | `GET /api/ui/sources/models` |
-| **Accounts** | IMAP accounts connected as LLM context sources | `GET /api/ui/sources/accounts` |
-| **API Keys** | BYOK keys for LLM providers | `GET /api/ui/sources/api-keys` |
-
-The `/sources` URL resolves to the Integrations app (desktop alias), and the
-legacy standalone `botui/ui/suite/sources/` page has been removed — this tab
-is its replacement.
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `N` | New ETL job |
-| `R` | Refresh sync status |
-| `E` | Edit selected integration |
-| `Escape` | Close modal |
-| `/` | Focus search |
-| `Ctrl+J` | Run selected ETL job |
-
----
-
-## Integrations via Chat
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Show available integrations</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Available connectors in the catalog:</p>
-      <p>| Connector | Category | Status |</p>
-      <p>| Salesforce | CRM | Available |</p>
-      <p>| Slack | Communication | Connected |</p>
-      <p>| Gmail | Email | Connected |</p>
-      <p>| Stripe | Finance | Available |</p>
-      <p>| PostgreSQL | Database | Connected |</p>
-      <p>Showing 5 of 42 connectors. Would you like to filter by category?</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create an ETL job</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Let's create an ETL job. What would you like to do?</p>
-      <p>1. <strong>Extract</strong> — Pull data from a source</p>
-      <p>2. <strong>Transform</strong> — Apply rules to existing data</p>
-      <p>3. <strong>Load</strong> — Push data to a destination</p>
-      <p>4. <strong>Full Pipeline</strong> — Extract, transform, and load</p>
-      <p>Which option do you prefer?</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Reference
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/integrations/connectors` | GET | List available connectors |
-| `/api/integrations/connectors/:id` | GET | Get connector details |
-| `/api/integrations/connected` | GET | List active integrations |
-| `/api/integrations/connected` | POST | Activate a new integration |
-| `/api/integrations/connected/:id` | PUT | Update integration configuration |
-| `/api/integrations/connected/:id` | DELETE | Remove integration |
-| `/api/integrations/connected/:id/toggle` | POST | Enable or disable integration |
-| `/api/integrations/etl` | GET | List ETL jobs |
-| `/api/integrations/etl` | POST | Create ETL job |
-| `/api/integrations/etl/:id` | GET | Get ETL job details |
-| `/api/integrations/etl/:id` | PUT | Update ETL job |
-| `/api/integrations/etl/:id/run` | POST | Trigger ETL job immediately |
-| `/api/integrations/etl/:id/pause` | POST | Pause ETL job |
-| `/api/integrations/etl/:id/history` | GET | Get ETL job run history |
-| `/api/integrations/sync/status` | GET | Get sync status for all integrations |
-| `/api/integrations/sync/history` | GET | Get sync operation history |
-| `/api/integrations/sync/retry` | POST | Retry a failed sync operation |
-
----
-
-## Related Pages
-
-- [Database](./database.md) — Direct database connections
-- [Analytics](./analytics.md) — Visualize data from integrations
-- [Admin](./admin.md) — Integration permissions and administration
-
-> The standalone Sources app page was merged into this app's **Data Sources**
-> tab. MCP server configuration (`mcp.csv`), @mention behavior and BYOK keys
-> work exactly as described there — see the MCP section below.
+- [Database](./database.md)
+- [Analytics](./analytics.md)
+- [Admin](./admin.md)

@@ -1,43 +1,42 @@
 # Biometry 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+## What it is
 
+Biometry is a preview view over KYC identity checks, liveness sessions, signatures and certificates.
 
-<img src="../../assets/suite/biometry-screen.svg" alt="Biometry Interface Screen" style="max-width: 100%; height: auto;">
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-Biometry collects identity verification into one console: document checks, liveness, signatures and the certificates that depend on them.
+<img src="../../assets/suite/biometry-screen.svg" alt="Biometry and digital identity screen">
 
-## What it does
+## Open it
 
-| Tab | Purpose |
-|---|---|
-| **KYC** | Identity verification records and their state |
-| **Liveness** | Active liveness sessions — proving a live person is present, not a photograph |
-| **Signatures** | Documents awaiting signature, with a signature pad for capturing one |
-| **Certificates** | Certificates issued from verified identities |
-| **Audit** | The trail of what was checked, when |
+| Task | Where | Label you will see |
+|---|---|---|
+| Open the app | Desktop launcher, after Preview mode is on | **Biometry** |
+| Switch areas | Tab strip | **KYC**, **Liveness**, **Signatures**, **Certificates**, **Audit Log** |
 
-## How it relates to the rest of the suite
+1. Turn on **Preview mode** in the sidebar.
+2. Click **Start**, then **Biometry**.
 
-| App | Concern |
-|---|---|
-| **Biometry** | Who the person is, and evidence of it |
-| [KYC](./kyc.md) | The verification workflow itself |
-| [Compliance](./compliance.md) | Controls, evidence and audit |
-| [Signatures](./kyc.md) | Document signing |
+## Do this
 
-## Opening it
-
-Biometry is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Biometry** from the app menu.
+| Task | Control | Label you will see |
+|---|---|---|
+| Read pending identity checks | KYC area | **Pending KYC**, **Verified**, **Liveness Checks** |
+| Run a liveness check | Liveness area | **Start Session**, **Capture Frame**, **End**, **Active Liveness Session** |
+| Sign a document | Signatures area | **Signature Pad**, **Clear**, **Submit Signature** |
+| Read the trail | Audit Log | **Timestamp**, **User**, **Action**, **Result** |
+| Refresh a list | Header action | **Refresh** |
 
 ## Limits
 
-- Liveness and document checks require the corresponding backend services to be configured; the tabs report what is available rather than hiding unavailable ones.
-- Biometric data is sensitive. Treat the audit trail as a regulated record and check your retention obligations before enabling it.
+- This is a preview surface: it reads and records through the same endpoints as [KYC](./kyc.md); it does not define a separate identity provider.
+- An idle liveness area reads **Idle** / **No sessions**; there is no captured session until **Start Session** is used.
+- The page does not grant or revoke KYC approvals; it presents the records and the signature pad.
 
-## See Also
+## Related
 
-- [KYC](./kyc.md) - Know-your-customer workflows
-- [Anti-Fraud](./fraud.md) - Detection and governance
-- [Compliance](./compliance.md) - Controls and evidence
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [KYC](./kyc.md)
+- [Compliance](./compliance.md)
+- [Anti-Fraud](./fraud.md)
+- [Apps overview](./README.md)

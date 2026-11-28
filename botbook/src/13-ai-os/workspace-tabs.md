@@ -1,14 +1,25 @@
 # Workspace Tabs
 
-With tabs enabled the chat surface gains a browser-style strip: conversations,
-history items and apps live in renamable, persistent tabs.
+With tabs enabled, the chat surface gains a browser-style strip in which conversations, history items and apps live in renamable, persistent tabs.
 
-- Open history in a new tab from the sidebar context menu.
-- Each tab owns its own `session_id`; WebSocket frames are multiplexed with a
-  `tabId` field and unread badges update per tab.
-- State persists locally (`gb.tabs.v1`) and server-side via
-  `GET|PUT /api/user/workspace/tabs`.
+![The developer build path](../assets/guides/dev-map.svg)
 
-Tabs stay off by default: activating the picker, opening history into a tab,
-or `?tabs=1` enables the shell. With a single default tab the payloads are
-byte-identical to the classic interface.
+| Step | Behaviour |
+|---|---|
+| Open | A sidebar context menu opens a history item in a new tab |
+| Own | Each tab owns its own `session_id` |
+| Route | WebSocket frames are multiplexed with a `tabId` field; unread badges update per tab |
+| Persist | Local store `gb.tabs.v1` is mirrored server-side through `GET\|PUT /api/user/workspace/tabs` |
+
+## Limits
+
+| Setting | Behaviour |
+|---|---|
+| Default | Tabs stay off |
+| Enable | The tab picker, opening history into a tab, or `?tabs=1` activates the shell |
+| Classic path | With a single default tab the payloads are byte-identical to the classic interface |
+
+## Related
+
+- [Agent Mode & Snapshots](./agent-mode.md) — the workspace a tab can own.
+- [Unified Settings](./unified-settings.md) — the shell that hosts the tab strip.

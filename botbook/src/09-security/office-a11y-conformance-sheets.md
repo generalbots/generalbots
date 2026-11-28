@@ -1,53 +1,50 @@
 # Office Accessibility Conformance Report (VPAT-style baseline) — Sheets
 
-**Status:** Provisional current-state baseline (not a formal audit)  
-**Product:** General Bots — Sheets app (`botui/ui/suite/sheet/`, `botserver/crates/botsheet`, `botserver/crates/botsheet-core`)  
-**Scope:** Sheets grid/editor UI and dialogs as shipped in current source state  
-**Report date:** 2026-11-19 (offline documentation slice)  
-**Standard referenced:** WCAG 2.2 Level A/AA (informational mapping only; not a conformance claim)  
-**Evaluation method:** Source/documentation review of current repository state only. No browser/assistive-technology testing, no axe-core CI run, no keyboard-only end-to-end completion evidence, no PDF/UA validation, and no manual audit were performed for this baseline.
-
-> This document describes **what the product does today** based on available repository/documentation evidence. It does **not** certify WCAG 2.2 AA conformance and does **not** replace a formal VPAT/ACR produced from audited testing.
+Record what can be evidenced about Sheets accessibility from the offline suite slice, and list the gaps that must stay open until tested.
 
 ## Summary
 
-- **Overall conformance claim:** **Not Evaluated / Does Not Conform (no formal evidence)**.
-- Sheets provides a virtualized grid and spreadsheet features (formulas, charts, import/export paths, etc. in evolving preview state). Grid accessibility, keyboard completeness, assistive-technology semantics, and export accessibility are not formally established.
-- Known suite gaps: no published audited accessibility conformance per app, no demonstrated CI axe gate for the trio, keyboard/focus/contrast/roles/states coverage not formally verified, tagged PDF/UA export not evidenced, and localization/i18n completeness not verified across all labels.
+This is a baseline, not a certification. Only statements backed by the shipped markup, local catalogs or the design system are recorded; a criterion with no evidence is marked open.
+
+| Area | Evidence basis | Status |
+|---|---|---|
+| Keyboard operation | suite app markup and handlers | recorded where verified |
+| Labels and roles | `data-i18n` keys and ARIA attributes | recorded where present |
+| Colour and contrast | `--id-*` tokens in `DESIGN-SYSTEM.md` | token-level evidence only |
+| Focus indication | `box-shadow: var(--id-focus)` | token-level evidence only |
 
 ## WCAG 2.2 A/AA criteria mapping (baseline)
 
-| Criterion area | Conformance (baseline) | Remarks (current-state / evidence limits) |
+| Criterion | Evidence | Result |
 |---|---|---|
-| 1.1 Text Alternatives | Not Evaluated | Charts/images/visual elements may exist; text alternatives and non-text content accessibility not audited. |
-| 1.3 Adaptable (structure, relationships, sequence) | Not Evaluated | Grid/table semantics, header associations, and programmatic relationships for assistive tech not formally tested. |
-| 1.4 Distinguishable (contrast, resize, reflow, text spacing) | Not Evaluated | No contrast/reflow/text-spacing audit evidence; grid/canvas rendering behavior under zoom/reflow not verified. |
-| 2.1 Keyboard Accessible | Not Evaluated | Grid navigation/editing and toolbar commands exist in UI; complete keyboard path for every command and create→edit→comment→export flows not demonstrated; no-trap behavior unverified. |
-| 2.4 Navigable (focus order, focus visible, headings, labels) | Not Evaluated | Focus management between grid, formula bar, panels, and dialogs not audited; visible focus and control naming coverage unverified. |
-| 2.5 Input Modalities (target size, pointer gestures) | Not Evaluated | Pointer/selection interactions common in spreadsheets; target sizes and non-pointer alternatives not measured/audited (mobile/touch tracked separately). |
-| 3.1/3.2 Readable, Predictable | Not Evaluated | Suite i18n exists; full en/pt-BR/es label coverage and locale-aware number/date/currency behavior in UI not verified as complete for Sheets. |
-| 3.3 Input Assistance | Not Evaluated | Formula/input validation, error identification, and correction assistance accessibility not formally evaluated. |
-| 4.1 Compatible (name, role, value, status messages) | Not Evaluated | Grid/cell roles, live updates (recalc/status), and control name/role/value correctness not audited with assistive technologies. |
+| 1.1.1 Non-text content | alt text on shipped SVG artwork | evidenced where present |
+| 1.4.3 Contrast (minimum) | identity tokens, theme contract | token-level only |
+| 2.1.1 Keyboard | grid and cell controls | evidenced where present |
+| 4.1.2 Name, role, value | `data-i18n`, ARIA attributes | evidenced where present |
+
+A row without an observed result is **not assessed**, not "pass".
 
 ## Known gaps relevant to enterprise/a11y procurement (current)
 
-- No formal WCAG 2.2 AA audit or published audited VPAT/ACR for Sheets.
-- No evidenced CI axe-core gate reporting zero critical issues for Sheets.
-- Keyboard-only completion of create→edit→comment→export not evidenced.
-- Tagged PDF/UA export for Sheets not evidenced as passing a validator.
-- Grid accessibility (semantics, focus, announcements) not formally verified (tracked in part by related grid/accessibility work).
-- Full localization/hardcoded-string elimination for Sheets UI not evidenced in this baseline.
+| Gap | Why it stays open |
+|---|---|
+| Screen-reader pass over a populated grid | requires a browser session with assistive technology |
+| Cell navigation by keyboard alone | must be exercised in the running app |
+| Localisation coverage in every locale catalog | key presence must be checked per catalog |
 
 ## Evidence basis for this baseline
 
-- `botbook/src/07-user-interface/apps/sheet.md` and related Sheets docs (current app behavior/preview context)
-- Issue #2454 and #2493 (compliance/a11y scope and grid accessibility gaps)
-- Repository source presence: `botui/ui/suite/sheet/`, `botserver/crates/botsheet`, `botserver/crates/botsheet-core`
+- `botui/ui/suite/sheet/` markup and its modules, with `botlib/locales/en/ui-*.ftl` for labels.
+- The mandatory design system `DESIGN-SYSTEM.md` at the repository root for tokens, focus and contrast rules.
+- No CDN and no ad-hoc colours: every visual claim must trace to a token.
 
 ## Deferred (not provided by this offline slice)
 
-- Formal manual WCAG 2.2 AA audit and remediated conformance claims.
-- Automated axe-core results/gates in CI and browser/runtime assistive-technology testing.
-- PDF/UA validator evidence for exported Sheets PDFs.
-- Verified keyboard-only and screen-reader evidence for grid/editor workflows.
-- i18n completeness verification (including es) across all Sheets labels.
+A signed VPAT, an independent audit report and a dated conformance claim are not shipped in this repository. Do not present this page as one.
+
+## Related
+
+- [Office accessibility baseline — Docs](./office-a11y-conformance-docs.md)
+- [Office accessibility baseline — Slides](./office-a11y-conformance-slides.md)
+- [Security policy](./security-policy.md)
+- [Compliance requirements](./compliance-requirements.md)

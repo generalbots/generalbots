@@ -1,77 +1,44 @@
 # About 🟡 PREVIEW - General Bots
 
-> **Product information**
-
-> **Not a launcher app.** product information page — About is not a launcher app. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./README.md) classification.
+> **Product information.** About reports the installed build; it does not change configuration.
 <!-- botbook:not-an-app reason="product information page — About is not a launcher app" -->
 
-<img src="../../assets/suite/about-screen.svg" alt="About Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
----
+About shows the installed product's version, compiled features, system information and licence directory.
 
-## Overview
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-The About page provides comprehensive product information for General Bots Suite. View version details, enabled features, system configuration, and copyright information. This page serves as the central reference for platform identification and support.
+<img src="../../assets/suite/about-screen.svg" alt="About product information screen">
 
----
+## Open it
 
-## Features
+| Task | Where | Label you will see |
+|---|---|---|
+| Open the page | Desktop launcher, after Preview mode is on | **About** |
+| Read the build | Top of the page | **Version**, **Platform** |
+| Open the licence directory | Resources | **Third-party licenses** |
 
-### Version Information
+1. Turn on **Preview mode** in the sidebar if the tile is hidden.
+2. Click **Start**, then **About**.
 
-| Field | Description |
-|-------|-------------|
-| **Platform Version** | Current General Bots Suite version |
-| **Build Number** | Compilation identifier |
-| **Release Date** | When this version was released |
-| **Release Channel** | Stable, Beta, or Nightly |
-| **Last Updated** | When the system was last updated |
+## Do this
 
-### Enabled Features
+| Task | Control | Label you will see |
+|---|---|---|
+| Read the architecture summary | Feature cards | **Architecture**, **Multi-Agent AI**, **Modular Design**, **Enterprise Security** |
+| See what this build contains | Feature Matrix | **Compiled Features**, **Enabled Apps**, **Not Compiled / Disabled**, **Feature Dependency Tree** |
+| Inspect the host | System Information | **Platform**, **Database**, **Cache**, **Vector DB** |
+| Open the licence directory | Resources | **Third-party licenses**, **Notice**, **Component record** |
 
-| Feature | Status |
-|---------|--------|
-| **Bot Engine** | Core bot runtime |
-| **LLM Integration** | AI language model support |
-| **Knowledge Base** | Document processing and retrieval |
-| **Video Monitoring** | AI camera surveillance |
-| **Email Service** | SMTP/IMAP email handling |
-| **WhatsApp** | WhatsApp Business API |
-| **Video Conferencing** | LiveKit integration |
-| **Object Storage** | OtterIO file storage |
-| **Vector Database** | Qdrant embeddings |
+## Limits
 
-### System Details
+- The page reports the installed build; it does not install or enable anything.
+- Licence and notice text is read from the installed directory. The page does not author it.
 
-| Component | Information |
-|-----------|-------------|
-| **Operating System** | Server environment details |
-| **Database** | PostgreSQL version and status |
-| **Cache** | Valkey/Redis version and status |
-| **Storage** | OtterIO bucket configuration |
-| **Runtime** | Rust version and build info |
+## Related
 
-### Third-party licenses
-
-The **Third-party licenses** control opens a panel with the installed license
-directory, the NOTICE text and a component record. `?tab=licenses` opens it
-directly. The build-time license check is in
-`scripts/check_third_party_licenses.py`.
-
-### Copyright
-
-| Field | Description |
-|-------|-------------|
-| **Copyright** | © 2024 General Bots |
-| **License** | Open source / Commercial |
-| **Website** | General Bots official site |
-| **Documentation** | Technical documentation |
-| **Support** | Contact information |
-
----
-
-## Related Pages
-
-- [Suite](suite.md) — Suite overview and navigation
-- [Admin](admin.md) — System administration
-- [Compliance](compliance.md) — Compliance information
+- [Suite apps](./README.md)
+- [Suite](suite.md)
+- [Admin](admin.md)
+- [Compliance](compliance.md)

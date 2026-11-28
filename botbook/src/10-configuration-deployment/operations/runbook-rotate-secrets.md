@@ -1,93 +1,68 @@
 # Runbook: rotate Vault secrets and provider tokens
 
-Alert: a credential leaked, a provider token expired, or the rotation window
-arrived. Panel: **Analytics → Operations → LLM cost & tokens** (failed calls)
-and **Requests by endpoint class** (auth 5xx).
+Write the new value to Vault first, restart the process that cached it, then revoke the old credential at the provider.
 
-## Trigger
+*Admin guide · secret rotation runbook*
 
-- A secret was committed, logged or shared outside Vault.
-- An LLM provider, mail provider or channel token expired.
-- Scheduled rotation (90 days for provider keys, 180 days for internal
-  service credentials).
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| A key expires or leaks, scheduled rotation | Vault write access, provider admin | Write Vault, restart, revoke old | Health, real completion, drive listing | Put the prior value back and restart |
 
-## Impact
+## When to use
 
-Rotating a secret that the running process already cached has no visible
-effect until the next restart or reconnect. Rotating a secret that is read per
-request (Drive, LLM, mail) breaks the product the moment the old value is
-revoked. Always update Vault first, then restart, then revoke.
+Use this runbook when a service credential must change or when a token may have leaked.
 
-## Diagnosis
+## Before you start
+
+- Only `VAULT_*` variables belong in `.env`; token and unseal key files live in `/tmp`. Never write a new secret into a file in the repository.
+- Service secrets live at `secret/gbo/drive`, `secret/gbo/tables`, `secret/gbo/cache`, `secret/gbo/directory`, `secret/gbo/llm`, `secret/gbo/vectordb`, `secret/gbo/alm`, `secret/gbo/email`, `secret/gbo/meet` and `secret/gbo/encryption`.
+- Per-bot overrides live under `secret/gbo/<org_id>/<branch_id>/<bot_id>`; resolve the ids with SQL, never from memory.
+- The LLM provider is built at boot, so a Vault-only change stays invisible until the caching process restarts.
+
+## Steps
 
 ```bash
-# 1. Which secrets exist for this deployment?
-vault kv list secret/gbo
-vault kv get secret/gbo/llm
-vault kv get secret/gbo/drive
+# 1. Inventory which secrets exist for this deployment.
+source <(grep -E '^VAULT_' "${WORKSPACE}/.env")
+export VAULT_ADDR="$VAULT_ADDR"
+export VAULT_CACERT="${WORKSPACE}/botserver-stack/conf/system/certificates/ca/ca.crt"
+export VAULT_TOKEN=$(cat /tmp/vault-token-gb 2>/dev/null || echo "$VAULT_TOKEN")
+VAULT_BIN="${WORKSPACE}/botserver-stack/bin/vault/vault"
+VAULT_BIN kv list secret/gbo/
 
-# 2. Is the running process failing to reach a dependency?
-sudo incus exec bot -- tail -200 /opt/gbo/logs/stdout.log | grep -iE "401|403|unauthorized|expired"
-
-# 3. Which provider is failing? The cost panel splits failures by call, and
-#    llm_metrics carries the error text.
+# 2. Resolve per-bot ids from the database before writing an override.
 psql -h localhost -U postgres -d botserver -c \
-  "SELECT model, COUNT(*) AS failures, MAX(error) AS last_error
-     FROM llm_metrics
-    WHERE NOT success AND timestamp > NOW() - INTERVAL '1 hour'
-    GROUP BY model ORDER BY failures DESC;"
+  "SELECT id, name, org_id, branch_id FROM bots WHERE name = '<bot>';"
+
+# 3. Write the NEW value to Vault FIRST. Never print it.
+#    VAULT_BIN kv put secret/gbo/drive accesskey=<new> secret=<new>
+
+# 4. Restart the process that cached the secret.
+sudo incus exec <container> -- systemctl restart botserver
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/health
+
+# 5. Only after step 4 succeeds, revoke the old credential at the provider.
 ```
 
-## Mitigation
+## Verify
 
-```bash
-# 1. Write the new value to Vault FIRST (never to a file in the repository).
-vault kv put secret/gbo/llm url=<chat-completions-url> model=<model> openai_key=<new-key>
+| Check | Command / surface | Pass condition |
+|---|---|---|
+| Vault | `vault kv get` | new value stored, nothing in the repo |
+| Health | `/health` | `200` |
+| Completion | one chat turn | succeeds with the new key |
+| Drive | one `oc ls` | new key works |
+| Failures | `llm_metrics` failure count | stops growing |
+| Logs | `botserver.log` | no secret value printed |
 
-# 2. Per-bot overrides live under secret/gbo/<org_id>/<branch_id>/<bot_id>.
-#    Resolve the ids from the database, never from memory.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT id, org_id, branch_id, name FROM bots WHERE name = '<bot>';"
+## Roll back
 
-# 3. Restart the process that cached the secret. The LLM provider is built at
-#    boot, so a Vault-only change is invisible until the restart.
-sudo incus exec bot -- systemctl restart botserver
+🔴 Put the prior Vault value back and restart the caching process again. Revoke a newly issued credential only after the old one is confirmed working. A leaked token is reported through [incident response](../../09-security/incident-response.md).
 
-# 4. Revoke the old credential at the provider only after step 3 succeeded.
-```
+## Related
 
-## Verification
-
-```bash
-# Health first, then a real completion.
-sudo incus exec bot -- curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5858/health
-
-# Failed calls must stop growing.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT COUNT(*) FROM llm_metrics
-    WHERE NOT success AND timestamp > NOW() - INTERVAL '10 minutes';"
-
-# Drive: one listing proves the new key works.
-sudo incus exec bot -- mc ls local/
-```
-
-Expected: `/health` returns `200`, no new failed LLM calls, and the cost panel
-shows calls succeeding again. The SLO panel's `first_token_p95` returns inside
-budget within one burn window.
-
-## Rollback
-
-Vault keeps versioned secrets: read the previous version instead of inventing a
-value.
-
-```bash
-vault kv get -version=<previous> secret/gbo/llm
-vault kv put secret/gbo/llm url=<old-url> model=<old-model> openai_key=<old-key>
-sudo incus exec bot -- systemctl restart botserver
-```
-
-## Escalation
-
-Owner: `platform-oncall`. Escalate to the incident commander when a leaked
-credential grants access to tenant data: that is SEV1 and requires the tenant
-notification process, not just a rotation.
+- [Secrets management](../secrets-management.md)
+- [Environment variables](../environment-variables.md)
+- [LLM configuration](../llm-config.md)
+- [Drive integration](../drive.md)
+- [Admin operate guide](../../admin/05-operate.md)

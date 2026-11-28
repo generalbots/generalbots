@@ -1,221 +1,74 @@
 # Docker Deployment 🟡 BETA
 
-> **Note**: Docker support is currently **experimental**, and the repository
-> publishes no container image and contains no `Dockerfile`. The manifests on
-> this page are a starting sketch: you must build and host your own image, then
-> replace `your-registry/botserver:latest` accordingly. Production deployments
-> use the installer and Incus containers instead — see
-> [Container Deployment (Incus)](./containers.md).
+Docker is an experimental option in this repository: no image is published and no `Dockerfile` ships, so you must build and host your own image.
 
-## Deployment Options
+<img src="../assets/guides/admin-map.svg" alt="The Admin guide path: install, secure, configure and operate the server.">
 
-| Option | Description | Best For |
-|--------|-------------|----------|
-| **All-in-One** | Single container with all components | Development, testing |
-| **Microservices** | Separate containers per component | Production, scaling |
+## When to use
 
-## Option 1: All-in-One Container
+- Local experiments or a custom image pipeline that you own and maintain.
+- Do **not** use it for the reference production stack: the supported path is the installer with Incus containers ([Container Deployment](./containers.md)).
 
-### Quick Start
+## Before you start
 
-```bash
-docker run -d \
-  --name botserver \
-  -p 8000:8000 \
-  -p 9000:9000 \
-  -v botserver-data:/opt/gbo/data \
-  -e ADMIN_PASS=your-secure-password \
-  your-registry/botserver:latest
-```
+| Prerequisite | Authority |
+|---|---|
+| A botserver image you built yourself | The repository publishes none; replace `your-registry/botserver:latest` with your own tag. |
+| Component versions pinned in `botserver/3rdparty.toml` | Do not use `latest` tags for PostgreSQL, Valkey, Qdrant or OtterIO. |
+| Secrets from Vault, injected at runtime | Never write a password into a compose file or this page. |
+| Local ports | API 8080, suite 3000, cloud 4000, login 5000 (root `AGENTS.md`). |
 
-### Docker Compose
+If you need horizontal capacity after this, read [Scaling](./scaling.md) first — the product is a stateful monolith with a bootstrap sequence, not a set of independently schedulable services.
 
-```yaml
-version: '3.8'
+## Steps
 
-services:
-  botserver:
-    image: your-registry/botserver:latest
-    restart: unless-stopped
-    ports:
-      - "8000:8000"
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - botserver-data:/opt/gbo/data
-      - ./work:/opt/gbo/work
-    environment:
-      - ADMIN_PASS=${ADMIN_PASS:-changeme}
-      - DOMAIN=${DOMAIN:-localhost}
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+1. Build your image from the source; see [Building from Source](../02-architecture-packages/building.md) for the feature bundles.
+2. Write a compose file that names the image explicitly and injects secrets from the environment. Keep the data in named volumes:
+   ```yaml
+   services:
+     botserver:
+       image: your-registry/botserver:<your-tag>
+       restart: unless-stopped
+       ports:
+         - "8080:8080"
+       volumes:
+         - botserver-data:/opt/gbo/data
+       env_file:
+         - .env
+   volumes:
+     botserver-data:
+   ```
+3. Keep `.env` outside the repository and source-only credentials from Vault. The login surface is served by botui on port 5000, not by botserver.
+4. Start with `docker compose up -d` and watch `docker compose logs -f botserver`.
 
-volumes:
-  botserver-data:
-```
+## Verify
 
-**Resources:** 2 CPU cores, 4GB RAM minimum
+| Check | Expected result |
+|---|---|
+| API health | `curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health` returns 200. |
+| Process | `docker compose ps` shows the service up. |
+| Data volume | `docker compose exec botserver ls /opt/gbo/data` shows the mounted tree. |
+| Secrets | No credential appears in `docker compose config` output committed to git. |
+| Component versions | Match the pins in `botserver/3rdparty.toml`, not `latest`. |
 
-## Option 2: Microservices
+## Roll back
 
-```yaml
-version: '3.8'
+1. Stop the service with `docker compose down` (named volumes are retained).
+2. Redeploy the previous image tag you built and stored; there is no published stable tag to fall back to.
+3. Restore database and Drive data from your own backup to `/tmp` first, then into the volumes. Re-run the Verify table.
+4. For the supported deployment, migrate to the Incus path using the procedure in [Container Deployment](./containers.md).
 
-services:
-  postgres:
-    image: postgres:16-alpine
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    environment:
-      POSTGRES_USER: botserver
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: botserver
-    networks:
-      - gb-network
+## Limits
 
-  drive:
-    # Build this image from the pinned OtterIO binary in botserver/3rdparty.toml.
-    image: otterio-local
-    command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - otterio-data:/data
-    environment:
-      OTTERIO_ROOT_USER: ${DRIVE_ACCESSKEY}
-      OTTERIO_ROOT_PASSWORD: ${DRIVE_SECRET}
-    networks:
-      - gb-network
+| Claim | Status |
+|---|---|
+| Published image or `Dockerfile` | None in this repository. |
+| Port 8000 / 9000 | Not used by the product; the canonical ports are in the root `AGENTS.md`. |
+| `postgres:latest`, `qdrant:latest` | Not supported pins; use `botserver/3rdparty.toml`. |
+| Kubernetes manifests in the compose file | Not supported; see the Kubernetes runbook. |
 
-  qdrant:
-    image: qdrant/qdrant:latest
-    ports:
-      - "6333:6333"
-    volumes:
-      - qdrant-data:/qdrant/storage
-    networks:
-      - gb-network
+## Related
 
-  botserver:
-    image: your-registry/botserver:latest
-    depends_on:
-      - postgres
-      - otterio
-      - qdrant
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./work:/opt/gbo/work
-    environment:
-      DATABASE_URL: postgres://botserver:${DB_PASSWORD}@postgres:5432/botserver
-      DRIVE_URL: http://otterio:9000
-      DRIVE_ACCESSKEY: ${DRIVE_ACCESSKEY}
-      DRIVE_SECRET: ${DRIVE_SECRET}
-      QDRANT_URL: http://qdrant:6333
-      ADMIN_PASS: ${ADMIN_PASS}
-    networks:
-      - gb-network
-
-networks:
-  gb-network:
-
-volumes:
-  postgres-data:
-  otterio-data:
-  qdrant-data:
-```
-
-### Environment File (.env)
-
-```bash
-DB_PASSWORD=secure-db-password
-DRIVE_ACCESSKEY=otterio-admin
-DRIVE_SECRET=secure-otterio-secret
-ADMIN_PASS=admin-password
-DOMAIN=your-domain.com
-```
-
-## Kubernetes
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: botserver
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: botserver
-  template:
-    spec:
-      containers:
-      - name: botserver
-        image: your-registry/botserver:latest
-        ports:
-        - containerPort: 8000
-        resources:
-          requests:
-            memory: "512Mi"
-            cpu: "250m"
-          limits:
-            memory: "2Gi"
-            cpu: "1000m"
-        livenessProbe:
-          httpGet:
-            path: /health
-            port: 8000
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: botserver
-spec:
-  selector:
-    app: botserver
-  ports:
-  - port: 80
-    targetPort: 8000
-  type: LoadBalancer
-```
-
-## Health Endpoints
-
-| Service | Endpoint |
-|---------|----------|
-| botserver | `GET /health` |
-| PostgreSQL | `pg_isready` |
-| OtterIO | `GET /otterio/health/live` |
-| Qdrant | `GET /health` |
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| Container won't start | `docker logs gb-botserver` |
-| DB connection failed | `docker exec -it gb-botserver psql $DATABASE_URL -c "SELECT 1"` |
-| Memory issues | Increase limits in compose or add `deploy.resources.limits.memory` |
-
-## Migration from Non-Docker
-
-```bash
-# 1. Backup data
-pg_dump botserver > backup.sql
-oc cp --recursive /path/to/drive otterio/backup/
-
-# 2. Start Docker containers
-
-# 3. Restore
-docker exec -i gb-postgres psql -U botserver < backup.sql
-docker exec gb-otterio oc cp --recursive /backup otterio/drive/
-```
-
-## See Also
-
-- [Installation](../01-getting-started/installation.md) - Local installation
-- [Container Deployment (Incus)](./containers.md) - Linux containers
-- [Scaling](./scaling.md) - Load balancing and scaling
+- [Installation](../01-getting-started/installation.md) — local installation.
+- [Container Deployment (Incus)](./containers.md) — the supported Linux container path.
+- [Scaling](./scaling.md) — capacity planning before adding replicas.

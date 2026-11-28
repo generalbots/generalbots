@@ -1,343 +1,182 @@
 # Glossary 🟡 BETA
 
-Quick lookup for General Bots terms. If you're lost, start here.
+This page defines the terms used in the four guides and points to the generated reference when a keyword's status matters.
 
----
+![The four BotBook guides: this glossary serves all of them.](./assets/guides/guide-map.svg)
+
+1. Find the term by its initial below.
+2. For a BASIC name, open the [generated reference](./04-basic-scripting/generated/index.md) to check whether it is registered, a rewrite, a compiler directive or documented only.
+3. For an app title, open the [generated registry](./07-user-interface/apps/generated/registry.md).
 
 ## A
 
-**A2A Protocol** - Agent-to-Agent Protocol. Enables bots to communicate and delegate tasks to each other in multi-agent systems. Messages include request, response, broadcast, and delegate types.
-
-**ADD BOT** - BASIC keyword to add a bot to the current session with triggers, tools, or schedules.
-
-**Argon2** - Password hashing algorithm used for secure credential storage. Makes brute-force attacks computationally infeasible.
-
-**Auto-Bootstrap** - The automatic first-run process that installs and configures all dependencies: PostgreSQL, cache, storage, and LLM servers.
-
----
+- **ADD SUGGESTION** — rewrite that sends a suggestion button in chat. Implemented in the messaging keyword crate.
+- **ADD TOOL** — advertised name with no registration; use `USE TOOL`.
+- **Auto-bootstrap** — the first-run sequence that creates `botserver-stack/` and installs the pinned components.
 
 ## B
 
-**BASIC** - The scripting language for General Bots dialogs. Inspired by the 1964 language, simplified for conversational AI. Powers all `.bas` scripts with keywords like TALK, HEAR, and LLM.
-
-**BM25** - Best Match 25. Sparse retrieval algorithm for keyword-based search. Used in hybrid RAG alongside dense (semantic) search.
-
-**BOOK** - BASIC keyword to schedule calendar appointments.
-
-**Bot Memory** - Persistent storage scoped to a single bot, shared across all users. Access with `SET BOT MEMORY` and `GET BOT MEMORY`.
-
-**Bot Package** - A folder ending in `.gbai` containing everything to run a bot: scripts, documents, and configuration.
-
-**BotSession** - The active conversation between user and bot. Tracks state, history, and context. Persists to database, cached for speed.
-
-**Bootstrap** - Initial setup process that installs all dependencies automatically on first launch.
-
-**BROADCAST TO BOTS** - BASIC keyword to send a message to all bots in the current session.
-
----
+- **BASIC** — the script language for `.bas` files; it runs on Rhai. Verified forms are in the [generated reference](./04-basic-scripting/generated/index.md).
+- **BOOK** — a keyword form listed in the generated grammar summary.
+- **Bot Memory** — data scoped to one bot, accessed with `SET BOT MEMORY` and `GET BOT MEMORY`.
+- **Bot Package** — the set of `.gbot`, `.gbdialog`, `.gbkb` and `.gbdrive` prefixes under a workspace in Drive.
+- **Bootstrap** — first-run installation and seeding; see [Installation](./01-getting-started/installation.md).
+- **BROADCAST TO BOTS** — advertised name with no registration; the generated reference lists it as documented only.
 
 ## C
 
-**Cache** - In-memory storage component for sessions, temporary data, and semantic caching. Provides sub-millisecond access times.
-
-**Collection** - A folder of documents in `.gbkb/` that becomes searchable knowledge. Each subfolder is a separate collection.
-
-**Chunking** - The process of splitting documents into smaller pieces for embedding and retrieval. Default chunk size is optimized for context windows.
-
-**config.csv** - The configuration file for each bot. Simple key-value pairs in CSV format. Lives in the `.gbot/` folder.
-
-**Context** - Information available to the LLM during a conversation. Includes history, knowledge base results, and user-provided context via `SET CONTEXT`.
-
-**Context Compaction** - Automatic summarization of older conversation history to fit within token limits while preserving important information.
-
-**CREATE DRAFT** - BASIC keyword to compose and save an email draft to the user's mailbox.
-
-**CREATE TASK** - BASIC keyword to create a task with assignee and due date.
-
----
+- **Cache** — the Valkey component used for active session data and suggestions.
+- **Collection** — a folder under `.gbkb/` that holds documents for a bot.
+- **config.csv** — key-value configuration inside the bot's `.gbot/` folder.
+- **Context** — prompt, history and retrieved content assembled for a turn.
+- **CREATE DRAFT / CREATE TASK** — keyword forms listed in the generated grammar summary.
 
 ## D
 
-**DELEGATE TO BOT** - BASIC keyword to send a task to another bot and optionally wait for a response.
-
-**Dense Search** - Semantic search using vector embeddings. Finds content by meaning rather than exact keywords.
-
-**Dialog** - A `.bas` script defining conversation flow. Contains BASIC code with keywords like TALK and HEAR.
-
-**Drive** - Built-in S3-compatible object storage. Stores documents, templates, and uploads. Auto-installed during bootstrap.
-
----
+- **Dialog** — a `.bas` script containing BASIC statements such as `TALK` and `HEAR`.
+- **Drive** — the S3-compatible object store that holds bot files.
 
 ## E
 
-**Embedding** - Text converted to numerical vectors for similarity search. Similar meanings produce similar vectors.
-
-**Embedding Model** - Neural network that generates embeddings. Default is BGE, replaceable with any GGUF-compatible model.
-
-**Episodic Memory** - Summaries of past conversations stored for long-term context. Automatically generated when conversations end.
-
-**Event Handler** - BASIC code triggered by events. Use `ON` keyword with triggers like `"login"`, `"email"`, or cron expressions.
-
----
+- **Embedding** — text represented as a vector for similarity search.
+- **Event handler** — BASIC code attached to a trigger; use the keyword forms in the generated reference.
 
 ## F
 
-**FIND** - BASIC keyword to search database tables with filter criteria. Returns matching records.
-
-**FOR EACH** - BASIC keyword for iterating over collections and query results.
-
----
+- **FIND** — registered BASIC keyword that searches table data; see the [data family](./04-basic-scripting/generated/data.md).
 
 ## G
 
-**.gbai** - "General Bot AI" package folder. Contains the entire bot. Example: `support.gbai/` becomes the bot at `/support`.
+- **.gbai** — workspace prefix that holds one or more bots in Drive.
+- **.gbdialog** — prefix holding `start.bas` and tool scripts.
+- **.gbdrive** — prefix holding generated files and media.
+- **.gbkb** — prefix holding documents used when the bot answers.
+- **.gbot** — prefix holding `config.csv` and `PROMPT-{CHANNEL}.md`.
+- **.gbtheme** — optional UI customization prefix.
+- **GET** — HTTP keyword form; see the [http family](./04-basic-scripting/generated/http.md).
+- **GET BOT MEMORY / GET USER MEMORY** — registered read forms in the data family.
+- **GraphQL** — registered keyword form in the http family.
 
-**.gbdialog** - Subfolder containing BASIC scripts. Must include `start.bas` as the entry point. Tools go in `tools/` subdirectory.
-
-**.gbdrive** - File storage configuration subfolder. Maps to Drive buckets for document management.
-
-**.gbkb** - "Knowledge Base" subfolder. Each subdirectory becomes a searchable collection with automatic indexing.
-
-**.gbot** - Configuration subfolder containing `config.csv` with bot settings.
-
-**.gbtheme** - Optional UI customization subfolder for CSS, images, and HTML templates.
-
-**General Bots** - Open-source enterprise conversational AI platform. Combines LLMs with structured dialogs, knowledge bases, and multi-channel support.
-
-**GET** - BASIC keyword to retrieve data from APIs, files, or session variables.
-
-**GET BOT MEMORY** - BASIC keyword to retrieve persistent bot-level data.
-
-**GET USER MEMORY** - BASIC keyword to retrieve cross-session user data accessible from any bot.
-
-**GraphQL** - Query language for APIs. Supported via the `GRAPHQL` keyword for complex data retrieval.
-
----
+![The General Bots mark.](./assets/general-bots-2017.svg)
 
 ## H
 
-**HEAR** - BASIC keyword to wait for and capture user input. `name = HEAR` stores the response in a variable.
-
-**Hot Reload** - Automatic reloading of BASIC scripts when files change. No restart needed.
-
-**Hybrid Search** - RAG approach combining dense (semantic) and sparse (keyword) retrieval using Reciprocal Rank Fusion.
-
-**HTMX** - Frontend library used for dynamic UI updates without full page reloads.
-
----
+- **HEAR** — registered keyword that waits for and captures user input.
+- **HTMX** — the library used by the suite for fragment updates without full page reloads.
 
 ## I
 
-**INSERT** - BASIC keyword to add records to database tables.
-
-**Intent** - What the user wants to accomplish. Detected from natural language via LLM classification.
-
----
+- **INSERT** — registered keyword that adds table records.
+- **Intent** — the request the assistant infers from the prompt, history and available tools.
 
 ## K
 
-**Keyword** - A BASIC command like TALK, HEAR, or LLM. About 50+ available. Written in uppercase by convention.
-
-**Knowledge Base (KB)** - Documents searchable by the bot. Organized in folders under `.gbkb/`. Activate with `USE KB "foldername"`.
-
----
+- **Keyword** — a BASIC name. Status is registered, alias-of-rewrite, directive or documented-only; check the [generated reference](./04-basic-scripting/generated/index.md).
+- **Knowledge Base (KB)** — the documents under `.gbkb/` that a bot can use in an answer.
 
 ## L
 
-**LiveKit** - WebRTC platform used for video meetings in General Bots.
-
-**LLM** - Large Language Model. The AI that powers natural conversation. Supports OpenAI, Anthropic, Groq, and local models via llama.cpp.
-
-**llama.cpp** - C++ library for running LLM inference locally. Used for self-hosted model deployment.
-
-**Local-First** - Architecture principle where everything runs locally by default. No cloud dependencies required.
-
----
+- **LLM** — the language model that writes the reply; its settings live in Vault.
+- **LiveKit** — the component used by the Meet app.
+- **llama.cpp** — the local inference runtime when a local model is selected.
+- **Local-first** — the stack installs under `botserver-stack/`; bot files live in Drive.
 
 ## M
 
-**MCP** - Model Context Protocol. Standard format for defining tools that LLMs can call. Supported alongside OpenAI function format.
-
-**Memory** - Data persistence system with four scopes: User Memory (cross-bot), Bot Memory (per-bot), Session Memory (temporary), and Episodic Memory (conversation summaries).
-
-**Model Routing** - Dynamic selection of LLM models based on task requirements. Use `USE MODEL "fast"`, `"quality"`, `"code"`, or `"auto"`.
-
-**Multi-Agent** - Architecture where multiple specialized bots collaborate on complex tasks.
-
-**Multi-Channel** - Same bot works across WhatsApp, Telegram, Teams, Web, and other channels without modification.
-
----
+- **MCP** — Model Context Protocol; a bot's `.mcp.json` can declare tools for an agent turn.
+- **Memory** — separate scopes: bot, user and session. The [Memory app](./07-user-interface/apps/memory.md) page describes the user-facing surface.
+- **Model Routing** — `USE MODEL` selects a model from configuration; see the [agent family](./04-basic-scripting/generated/agent.md).
 
 ## N
 
-**No Forms** - General Bots philosophy since 2017: people should converse, not fill forms. Conversations replace traditional UI forms.
-
----
+- **No Forms** — tool inputs can be collected in a conversation. It is not a claim that every product screen has been replaced.
 
 ## O
 
-**ON** - BASIC keyword to define event handlers for triggers, schedules, or webhooks.
-
-**OIDC** - OpenID Connect. Authentication protocol handled by the Directory service (Zitadel).
-
----
+- **OIDC** — OpenID Connect, handled by the directory service.
+- **ON** — the keyword prefix for event handlers; verify the exact form in the generated reference.
 
 ## P
 
-**Package Manager** - Built-in system that installs bot packages. Drop a `.gbai` folder and it's automatically loaded.
-
-**PARAM** - Declares tool parameters. `PARAM name, email` means the tool needs these inputs. LLM collects them automatically.
-
-**PostgreSQL** - The database for General Bots. Stores users, sessions, messages, and bot configuration. Auto-installed and auto-configured.
-
-**POST** - BASIC keyword to make HTTP POST requests to external APIs.
-
-**Pragmatismo** - Brazilian software company that created and maintains General Bots.
-
----
+- **Package Manager** — the component layer that installs and reloads bot prefixes from Drive.
+- **PARAM / DESCRIPTION** — compiler directives for a tool's inputs and purpose.
+- **PostgreSQL** — the database for users, sessions, messages and structured records.
+- **POST** — registered HTTP keyword form.
 
 ## Q
 
-**Qdrant** - Vector database for semantic search at scale. Optional component for large knowledge bases.
-
----
+- **Qdrant** — the vector store used by retrieval.
 
 ## R
 
-**RAG** - Retrieval-Augmented Generation. Pattern where relevant documents are retrieved and provided to the LLM as context.
-
-**Reranking** - Re-scoring retrieved candidates with a dedicated model before they are passed to the LLM. **Not implemented** in the retrieval path: the configuration exists in an unconnected crate, and no re-ranker runs. See [Retrieval and RAG](./03-knowledge-ai/hybrid-search.md).
-
-**Rhai** - Rust scripting engine that powers the BASIC interpreter. Sandboxed and safe.
-
-**RRF** - Reciprocal Rank Fusion. Algorithm for combining rankings from multiple search methods in hybrid RAG.
-
-**RUN PYTHON / JAVASCRIPT / BASH** - BASIC keywords to execute code in sandboxed environments.
-
----
+- **RAG** — retrieval of relevant bot documents before the assistant writes an answer; configuration keys live in `botserver/src/core/bot/kb_context/`.
+- **Reranking** — re-scoring retrieved candidates. It is **not implemented** in the retrieval path; the configuration sits in an unconnected crate. See [Retrieval and RAG](./03-knowledge-ai/hybrid-search.md).
+- **Rhai** — the scripting engine behind BASIC.
 
 ## S
 
-**SAVE** - BASIC keyword to write data to CSV files or database tables.
-
-**Script** - A `.bas` file with BASIC code. `start.bas` is the entry point; other scripts are tools or utilities.
-
-**Semantic Cache** - Caching system that matches similar (not just identical) queries to reuse LLM responses.
-
-**Semantic Search** - Finding content by meaning rather than exact keywords. Powered by embeddings and vector similarity.
-
-**SEND MAIL** - BASIC keyword to send emails with optional HTML and attachments.
-
-**Session** - Active conversation state between user and bot. Expires after inactivity (default 30 minutes).
-
-**Session Memory** - Temporary storage for the current conversation. Access with `SET` and `GET`.
-
-**SET** - BASIC keyword to store values in session variables or update database records.
-
-**SET BOT MEMORY** - BASIC keyword to store persistent bot-level data.
-
-**SET CONTEXT** - BASIC keyword to add information to the LLM context. Influences all subsequent responses.
-
-**SET SCHEDULE** - BASIC keyword for cron-based task scheduling. Accepts natural language like `"every monday at 9am"`.
-
-**SET USER MEMORY** - BASIC keyword to store cross-session user data accessible from any bot.
-
-**Sparse Search** - Keyword-based search using algorithms like BM25. Excels at exact matches and rare terms.
-
-**SSE** - Server-Sent Events. Used for real-time streaming of LLM responses.
-
-**Stalwart** - Email server component providing IMAP/SMTP/JMAP support.
-
-**Suite** - The complete General Bots workspace application with Chat, Drive, Tasks, Mail, Calendar, and other apps.
-
-**SWITCH** - BASIC keyword for multi-way conditional branching.
-
----
+- **SAVE** — registered keyword that writes data to a file or table.
+- **SEND MAIL** — registered keyword in the social and messaging family.
+- **Session** — one user, one bot and one thread; see [Sessions and Channels](./01-getting-started/sessions.md).
+- **SET / SET BOT MEMORY / SET CONTEXT / SET USER MEMORY** — write forms; check each in the generated reference.
+- **SET SCHEDULE** — name listed in the generated grammar summary.
+- **Stalwart** — the mail server component.
+- **Suite** — the workspace UI that hosts Chat, Drive and the other apps.
 
 ## T
 
-**TALK** - BASIC keyword to send messages to the user. Supports text, markdown, and multimedia.
-
-**Template** - Pre-built bot configuration in the `templates/` folder. Copy and modify to create new bots.
-
-**Token** - Unit of text for LLMs. Roughly 4 characters. Context windows are measured in tokens.
-
-**Tool** - A `.bas` file the LLM can call automatically. Define with `PARAM` declarations and a `DESCRIPTION`. Place in the `tools/` folder.
-
-**TRANSFER CONVERSATION** - BASIC keyword to hand off the entire conversation to another bot.
-
----
+- **TALK** — registered keyword that writes a message to the user.
+- **Template** — a source bot under `bottemplates/` used as a starting point.
+- **Token** — a unit of text processed by a language model; context limits are measured in tokens.
+- **Tool** — a `.bas` file whose `PARAM` and `DESCRIPTION` declarations make it callable by the assistant.
+- **TRANSFER CONVERSATION** — advertised name with no registration in the generated reference.
 
 ## U
 
-**UPDATE** - BASIC keyword to modify existing database records.
-
-**USE KB** - BASIC keyword to activate a knowledge base for semantic search. `USE KB "policies"` makes the policies collection searchable.
-
-**USE MODEL** - BASIC keyword to switch LLM models. Options: `"fast"`, `"quality"`, `"code"`, or `"auto"`.
-
-**USE TOOL** - BASIC keyword to enable a tool for LLM use. The AI determines when to call it.
-
-**User Memory** - Persistent storage scoped to a user, accessible across all bots and sessions.
-
----
+- **UPDATE** — registered keyword that modifies table records.
+- **USE KB** — registered keyword that selects a knowledge collection.
+- **USE MODEL** — registered keyword that selects a model from configuration.
+- **USE TOOL** — registered keyword that makes a tool available to the assistant.
+- **User Memory** — data scoped to one user across sessions.
 
 ## V
 
-**Vault** - The secrets management service that stores credentials securely. The bundled server is OpenBao (MPL-2.0), a fork of HashiCorp Vault with the same API. The component keeps the id `vault`, and only `VAULT_*` environment variables are used.
-
-**Vector** - Mathematical representation of meaning. Similar meanings produce similar vectors.
-
-**Vector Database** - Database optimized for storing and searching embeddings. Qdrant is the default option.
-
----
+- **Vault** — the secrets service; the component id is `vault` and only `VAULT_*` variables belong in `.env`.
+- **Vector** — a numeric representation of text used for similarity search.
+- **Vector Database** — a store optimized for vectors; Qdrant is the component used here.
 
 ## W
 
-**WAIT** - BASIC keyword to pause execution for a specified duration.
-
-**WEBHOOK** - BASIC keyword to create HTTP endpoints that trigger bot actions.
-
-**WebSocket** - Real-time connection for chat. Enables instant messaging without polling. Path: `/ws`.
-
----
+- **WAIT** — keyword form in the generated grammar summary.
+- **WEBHOOK** — keyword form for an HTTP trigger; verify its registered status in the generated reference.
+- **WebSocket** — the real-time chat transport at `/ws`.
 
 ## Z
 
-**Zitadel** - Identity and access management service. Handles authentication, users, and permissions.
-
----
+- **Zitadel** — the identity service used for users and authentication.
 
 ## Package Extensions
 
 | Extension | Purpose |
-|-----------|---------|
-| `.gbai` | Complete bot package |
+|---|---|
+| `.gbai` | Workspace prefix holding one or more bots |
 | `.gbdialog` | BASIC scripts |
 | `.gbkb` | Knowledge base documents |
-| `.gbot` | Bot configuration |
+| `.gbot` | Bot configuration and channel prompts |
 | `.gbtheme` | UI customization |
-| `.gbdrive` | File storage mapping |
+| `.gbdrive` | Generated files and media |
 | `.bas` | BASIC script file |
-
----
 
 ## Common Confusions
 
-**"Do I need containers?"** - No. botserver installs everything directly or in optional Incus containers.
+1. **Do I need containers?** No for a basic stack; Incus is needed for agent VMs and terminals. See [Container Deployment](./02-architecture-packages/containers.md).
+2. **What database?** PostgreSQL, installed by the bootstrap process. Component versions come from `botserver/3rdparty.toml`.
+3. **Is BASIC really BASIC?** It is inspired by BASIC and runs on Rhai. The [generated reference](./04-basic-scripting/generated/index.md) is the authority for a keyword's status.
+4. **Can I write another language?** Scripts are BASIC; integrations also use the REST API. Generated routes are listed in the [REST reference](./08-rest-api-tools/generated/api-apps.md).
+5. **Which apps are supported?** Read the status in the [app registry](./07-user-interface/apps/generated/registry.md); a 🟡 PREVIEW marker is not a support promise.
 
-**"What database?"** - PostgreSQL, automatically installed and configured.
+## Related
 
-**"What about scaling?"** - Single server handles 1000+ concurrent users. Scale by running multiple instances.
-
-**"Is BASIC really BASIC?"** - Inspired by BASIC, not strict implementation. Simplified and focused on conversations.
-
-**"Can I use TypeScript/Python/etc?"** - BASIC handles conversation logic. Use `RUN PYTHON/JAVASCRIPT` for code execution, or integrate via REST API.
-
-**"Is it production-ready?"** - Yes. Used in production since 2016, current Rust version since 2023.
-
----
-
-<div align="center">
-  <img src="./assets/general-bots-2017.svg" alt="General Bots" width="200">
-</div>
+- [Desktop guide](./desktop/index.md)
+- [Generated BASIC reference](./04-basic-scripting/generated/index.md)
+- [Introduction](./introduction.md)

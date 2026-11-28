@@ -1,110 +1,58 @@
 # IDEs 🟡 BETA
 
-General Bots ships its own editing surfaces in the Suite, inside the desktop
-shell. There is no external editor extension, no LSP server and no debugger.
-The two surfaces below are the whole surface.
+Editing happens in the suite editor and terminal; no external IDE extension is required to contribute.
+
+<img src="../assets/guides/dev-map.svg" alt="Where this topic sits in the Developer guide">
 
 ## Editor
 
-The Editor app (`botui/ui/suite/editor.html`) is a browser editor built on
-Monaco, registered in `botserver/src/apps/registry.rs` under id `editor` with
-the description "Code and file editor with git integration."
-
-It edits files held in Drive rather than a local checkout, and it exposes the
-git operations of the `botgit` crate as REST routes:
-
-| Method | Route | Purpose |
-|--------|-------|---------|
-| GET | `/api/git/status` | Working tree status |
-| GET | `/api/git/diff/:file` | Diff for one file |
-| POST | `/api/git/commit` | Commit the staged changes |
-| POST | `/api/git/push` | Push commits |
-| POST | `/api/git/pull` | Pull remote changes |
-| GET | `/api/git/tree` | File listing with status |
-
-The tree route is the only place a file list is assembled, and it comes from
-`git ls-files` plus `git status`; it rejects `..` traversal.
+The Suite ships an editor at `botui/ui/suite/editor.html` with its JavaScript modules and partials. It is the documented surface for editing bot files inside the desktop shell.
 
 ## Terminal
 
-The Terminal app (`botui/ui/suite/terminal/terminal.html`) is a system shell in
-the browser, built on xterm.js. It is registered under id `terminal` with the
-description "System terminal in the browser."
+A terminal surface exists under `botui/ui/suite/terminal/`; Tauri permissions are declared in `botapp/permissions/default.toml` and capabilities in `botapp/capabilities/default.json`.
 
 ## External editors
 
-Any external editor works for editing BASIC scripts, because a `.bas` file is
-plain text. The repository ships no editor package, grammar or language server
-for it, so syntax highlighting and completion must be configured in the editor
-itself. The keyword reference for writing such a grammar is in
-[the BASIC chapter](../04-basic-scripting/basics.md).
+A local editor may open the same files, but the Suite shell is the supported context for HTMX apps. There is no published VS Code extension in this repository.
 
 ## Common Features Across All Editors
 
-### Snippets
+| Feature | Where it comes from |
+|---|---|
+| Syntax highlighting | Editor assets under `botui/ui/suite/editor/` |
+| Snippets | Editor modules in the Suite |
+| File associations | Suite routing and the product configuration |
+| Tauri IPC | Hand-written permissions and capabilities |
 
-All editor integrations include useful snippets to speed up development. The tool definition snippet creates parameter blocks:
+## Snippets
 
-```basic
-PARAM ${name} AS ${type} LIKE "${example}" DESCRIPTION "${description}"
-DESCRIPTION "${tool_description}"
-${body}
-```
+Snippets are defined in the editor assets; no external snippet package is documented here.
 
-The dialog flow snippet sets up conversation structures:
+## File Associations
 
-```basic
-TALK "${greeting}"
-HEAR response
-IF response = "${expected}" THEN
-    ${action}
-END IF
-```
-
-The knowledge base snippet configures KB access:
-
-```basic
-USE KB "${collection}"
-# System AI now has access to the KB
-TALK "How can I help you with ${collection}?"
-CLEAR KB
-```
-
-### File Associations
-
-| Extension | File Type | Purpose |
-|-----------|-----------|---------|
-| `.bas` | BASIC Script | Dialog logic |
-| `.gbdialog` | Dialog Package | Contains .bas files |
-| `.gbkb` | Knowledge Base | Document collections |
-| `.gbot` | Bot Config | Contains config.csv |
-| `.gbtheme` | Theme Package | CSS themes |
-| `.gbai` | Bot Package | Root container |
+The product file controls which apps are visible; the suite shell resolves an app id to its HTML surface.
 
 ## Debugging Support
 
-There is no interactive debugger. A BASIC script runs to completion inside a
-run, and the outcome is visible in the run record: the state, the tool-call
-count, the last tool name and the error text. `GET /api/vibe/run/:run_id`
-returns all of them.
-
-For a script that fails while it is being written, the durable output is the
-compile-time transform dump written next to the runtime dumps, plus the error
-position in the run record. The vocabulary of a failure is therefore the script
-line, not a stack of debugger frames.
+Use the browser console and `CLIENT:` log prefixes for UI errors; Rust changes need a debug rebuild (root `AGENTS.md`, Debugging Rules).
 
 ## Best Practices
 
-Effective IDE configuration significantly improves development productivity. Enable format on save to keep code consistently formatted across your project. Configure linting to catch errors early in the development cycle. Set up keyboard shortcuts for common tasks like deployment and script execution to speed up your workflow. Create and use snippets to reduce repetitive typing when writing common patterns. Finally, keep your extensions updated to benefit from the latest features and bug fixes.
+Keep source files under 450 lines, split modules by responsibility and run the design-system guard on any UI change.
 
 ## Troubleshooting
 
-When a file does not appear in the Editor, check that the bot's Drive bucket is
-reachable and that `git status` reports the file as tracked or untracked; the
-tree route lists untracked files as well.
+A directly opened suite HTML file is a fragment and will fail; open the desktop route so the shell can bootstrap the modules.
 
-If syntax highlighting is missing in an external editor, ensure file extensions
-are properly associated with the BASIC language mode and restart the editor
-after changing the association.
+## Limits
 
-When commands are not working, verify your server connection settings are correct, check API credentials if authentication is required, and review the editor console for error messages that might indicate the cause.
+- No IDE extension is shipped from this repository; do not document one.
+- The editor and terminal are Suite surfaces, not standalone applications.
+- BotUI static files need no recompilation; a Rust change in `botui/src/` does.
+
+## Related
+
+- [Dialog Basics](../04-basic-scripting/basics.md)
+- [Development Setup](./setup.md)
+- [Chapter 12: Ecosystem & Reference](./README.md)

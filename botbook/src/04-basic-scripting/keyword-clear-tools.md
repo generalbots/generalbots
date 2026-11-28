@@ -1,26 +1,30 @@
 # CLEAR TOOLS Keyword 🟡 BETA
 
-**Syntax**
+`CLEAR TOOLS` removes the tools currently offered to the model.
 
-```
-CLEAR TOOLS
-```
+<img src="../assets/guides/dev-map.svg" alt="Where BASIC scripting sits in the Developer guide">
 
-**Parameters**
-
-_None_ – This keyword takes no arguments.
-
-**Description**
-
-`CLEAR TOOLS` removes every tool that has been added to the current conversation session. It clears the list of active tools stored in the session‑tool association table, effectively resetting the tool environment for the dialog. After execution, no previously added tools (via `USE TOOL`) remain available.
-
-**Example**
+## Syntax
 
 ```basic
-USE TOOL "enrollment.bas"
-TALK "Enrollment tool added."
 CLEAR TOOLS
-TALK "All tools have been cleared from this conversation."
 ```
 
-After `CLEAR TOOLS` runs, the `enrollment.bas` tool is no longer accessible in the same session.
+## Example
+
+```basic
+CLEAR TOOLS
+```
+
+## What it does
+
+`CLEAR TOOLS` empties the active tool list for the session so subsequent turns do not offer them.
+
+## Limits
+
+- Takes no arguments.
+
+## Related
+
+- [Chapter 4: BASIC Scripting](./README.md)
+- [Generated BASIC Reference](./generated/index.md)

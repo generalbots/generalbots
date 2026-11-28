@@ -1,149 +1,114 @@
 # Configuring Local Development Access 🟡 BETA
 
-After bootstrap, botserver services are immediately accessible via **IP addresses** - no configuration required. For those who prefer friendly hostnames, optional DNS setup is also available.
+This page reaches a local stack by IP address or, optionally, by `botserver.local` hostnames from the Admin guide.
+
+![The four BotBook guides: local access belongs to Admin; daily chat belongs to Lite.](../assets/guides/guide-map.svg)
 
 ## Zero Configuration: IP Access (Default)
 
-The API listens on `127.0.0.1:8080` in development. Requests use a bearer token from `POST /api/auth`; the browser UIs are served separately on ports 3000 (suite), 4000 (cloud) and 5000 (login).
+The API listens on the local host and the browser UIs are served on their own ports. No hostname setup is needed for a first run.
 
 ### Service Ports
 
-| Component | Description | IP:Port |
-|-----------|-------------|---------|
-| api | Main botserver API (Bearer token) | `127.0.0.1:8080` |
-| tables | PostgreSQL database | `127.0.0.1:5432` |
-| drive | Object storage (S3-compatible) | `127.0.0.1:9000` |
-| cache | Redis cache | `127.0.0.1:6379` |
-| vectordb | Vector database | `127.0.0.1:6333` |
-| vault | Secrets management | `127.0.0.1:8200` |
-| llm | Local LLM server | `127.0.0.1:8081` |
-| embedding | Embedding server | `127.0.0.1:8082` |
-| directory | Authentication/Identity | `127.0.0.1:8085` |
-| email | Email server | `127.0.0.1:25` (SMTP) / `127.0.0.1:993` (IMAP) |
-| meet | Video conferencing | `127.0.0.1:7880` |
+| Service | Address |
+|---|---|
+| API | `127.0.0.1:8080` |
+| Suite | `http://localhost:3000` |
+| Cloud | `http://localhost:4000` |
+| Login | `http://localhost:5000` |
+| Database | `127.0.0.1:5432` |
+| Object storage | `127.0.0.1:9000` |
+| Cache | `127.0.0.1:6379` |
+| Vector store | `127.0.0.1:6333` |
+| Secrets | `127.0.0.1:8200` |
+
+Other component ports are published in `botserver/3rdparty.toml` and in `botserver list`.
 
 ### Quick Test
 
 ```bash
-# Unauthenticated health check
 curl -s http://127.0.0.1:8080/health
-
-# Authenticated API call
-curl -s http://127.0.0.1:8080/api/bots \
+curl -s http://127.0.0.1:8080/api/apps/catalog \
      -H "Authorization: Bearer <token>"
 ```
 
+Obtain the token from `/api/auth`; never write its value into a page or a log.
+
 ### Code Examples
 
+Use the same call from a client. The examples read the published app catalog, a real route in `src/apps/installs.rs`.
+
 #### Python
+
 ```python
 import requests
 
 response = requests.get(
-    "http://127.0.0.1:8080/api/bots",
+    "http://127.0.0.1:8080/api/apps/catalog",
     headers={"Authorization": f"Bearer {token}"}
 )
 print(response.json())
 ```
 
 #### Node.js
+
 ```javascript
-const response = await fetch('http://127.0.0.1:8080/api/bots', {
+const response = await fetch('http://127.0.0.1:8080/api/apps/catalog', {
   headers: { Authorization: `Bearer ${token}` }
 });
 console.log(await response.json());
 ```
 
 #### Rust
+
 ```rust
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = reqwest::Client::new();
-    let response = client
-        .get("http://127.0.0.1:8080/api/bots")
-        .bearer_auth(token)
-        .send()
-        .await?;
-    println!("{}", response.text().await?);
-    Ok(())
-}
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8080/api/apps/catalog")
+    .bearer_auth(token)
+    .send()
+    .await?;
+println!("{}", response.text().await?);
 ```
 
 ### Remote Server Access
 
-If botserver runs on a different machine (e.g., `192.168.1.100`), regenerate certificates with additional IP SANs:
+1. Give the remote host a name that clients can resolve.
+2. Use that name in the client URL instead of `127.0.0.1`.
+3. Trust the stack's CA on the client, as described below.
 
-```bash
-./botserver regenerate-certs --san-ip 192.168.1.100 --san-ip 10.0.0.50
-```
-
-Or configure before bootstrap in `botserver-stack/conf/system/ca-config.toml`:
-
-```toml
-[certificates.api]
-san_names = ["localhost", "api.botserver.local", "127.0.0.1", "192.168.1.100"]
-```
-
----
+Service certificates are issued for `<service>.botserver.local` by `botsecurity-crypto`. Do not edit a generated certificate by hand.
 
 ## Optional: Hostname Access
 
-For browser access with friendly URLs, configure your system to resolve `*.botserver.local` hostnames.
+The DNS component uses the zone `botserver.local` and writes its zone file under `botserver-stack/conf/dns/`. Use hostnames only when a browser needs them.
 
 ### Hostname Mapping
 
-| Component | Hostname |
-|-----------|----------|
-| api | `api.botserver.local` |
-| tables | `tables.botserver.local` |
-| drive | `drive.botserver.local` |
-| cache | `cache.botserver.local` |
-| vectordb | `vectordb.botserver.local` |
-| vault | `vault.botserver.local` |
-| llm | `llm.botserver.local` |
-| embedding | `embedding.botserver.local` |
-| directory | `directory.botserver.local` |
-| email | `email.botserver.local` |
-| meet | `meet.botserver.local` |
+| Service | Hostname |
+|---|---|
+| API | `api.botserver.local` |
+| Database | `tables.botserver.local` |
+| Object storage | `drive.botserver.local` |
+| Cache | `cache.botserver.local` |
+| Vector store | `vectordb.botserver.local` |
+| Secrets | `vault.botserver.local` |
+| Local model | `llm.botserver.local` |
 
 ### Option 1: Edit hosts file (Simplest)
 
 #### Windows
 
-Open Notepad **as Administrator**, edit `C:\Windows\System32\drivers\etc\hosts`:
+1. Open Notepad **as Administrator**.
+2. Open `C:\Windows\System32\drivers\etc\hosts`.
+3. Add one line per hostname, then save.
 
-```
+```text
 127.0.0.1 botserver.local
 127.0.0.1 api.botserver.local
 127.0.0.1 tables.botserver.local
 127.0.0.1 drive.botserver.local
 127.0.0.1 cache.botserver.local
-127.0.0.1 vectordb.botserver.local
-127.0.0.1 vault.botserver.local
-127.0.0.1 llm.botserver.local
-127.0.0.1 embedding.botserver.local
-127.0.0.1 directory.botserver.local
-127.0.0.1 email.botserver.local
-127.0.0.1 meet.botserver.local
-```
-
-**PowerShell one-liner (run as Administrator):**
-
-```powershell
-@"
-127.0.0.1 botserver.local
-127.0.0.1 api.botserver.local
-127.0.0.1 tables.botserver.local
-127.0.0.1 drive.botserver.local
-127.0.0.1 cache.botserver.local
-127.0.0.1 vectordb.botserver.local
-127.0.0.1 vault.botserver.local
-127.0.0.1 llm.botserver.local
-127.0.0.1 embedding.botserver.local
-127.0.0.1 directory.botserver.local
-127.0.0.1 email.botserver.local
-127.0.0.1 meet.botserver.local
-"@ | Add-Content C:\Windows\System32\drivers\etc\hosts
 ```
 
 #### Linux
@@ -155,13 +120,6 @@ sudo tee -a /etc/hosts << 'EOF'
 127.0.0.1 tables.botserver.local
 127.0.0.1 drive.botserver.local
 127.0.0.1 cache.botserver.local
-127.0.0.1 vectordb.botserver.local
-127.0.0.1 vault.botserver.local
-127.0.0.1 llm.botserver.local
-127.0.0.1 embedding.botserver.local
-127.0.0.1 directory.botserver.local
-127.0.0.1 email.botserver.local
-127.0.0.1 meet.botserver.local
 EOF
 ```
 
@@ -174,32 +132,23 @@ sudo tee -a /etc/hosts << 'EOF'
 127.0.0.1 tables.botserver.local
 127.0.0.1 drive.botserver.local
 127.0.0.1 cache.botserver.local
-127.0.0.1 vectordb.botserver.local
-127.0.0.1 vault.botserver.local
-127.0.0.1 llm.botserver.local
-127.0.0.1 embedding.botserver.local
-127.0.0.1 directory.botserver.local
-127.0.0.1 email.botserver.local
-127.0.0.1 meet.botserver.local
 EOF
-
-# Flush DNS cache
 sudo dscacheutil -flushcache
 sudo killall -HUP mDNSResponder
 ```
 
 ### Option 2: Use botserver's CoreDNS
 
-botserver runs CoreDNS on port 53. Point your system to use it as DNS server.
+The dynamic DNS service registers names under `botserver.local`. Point only that zone at the local resolver.
 
 #### Windows
 
-```powershell
-# Get active interface
-$interface = (Get-NetAdapter | Where-Object {$_.Status -eq "Up"}).Name
+1. Find the active interface.
+2. Set its DNS server to `127.0.0.1`.
 
-# Set DNS servers
-Set-DnsClientServerAddress -InterfaceAlias $interface -ServerAddresses ("127.0.0.1","8.8.8.8")
+```powershell
+$interface = (Get-NetAdapter | Where-Object {$_.Status -eq "Up"}).Name
+Set-DnsClientServerAddress -InterfaceAlias $interface -ServerAddresses ("127.0.0.1")
 ```
 
 #### Linux (systemd-resolved)
@@ -209,7 +158,6 @@ sudo mkdir -p /etc/systemd/resolved.conf.d/
 sudo tee /etc/systemd/resolved.conf.d/botserver.conf << 'EOF'
 [Resolve]
 DNS=127.0.0.1
-FallbackDNS=8.8.8.8 8.8.4.4
 Domains=~botserver.local
 EOF
 sudo systemctl restart systemd-resolved
@@ -224,13 +172,9 @@ nameserver 127.0.0.1
 EOF
 ```
 
-This routes only `*.botserver.local` queries to botserver's DNS.
-
----
-
 ## Trusting Self-Signed Certificates
 
-For browser access without warnings, trust the CA certificate:
+The CA certificate is at `botserver-stack/conf/system/certificates/ca/ca.crt`. Import it only on hosts you control.
 
 ### Windows
 
@@ -241,13 +185,8 @@ Import-Certificate -FilePath ".\botserver-stack\conf\system\certificates\ca\ca.c
 ### Linux
 
 ```bash
-# Ubuntu/Debian
 sudo cp ./botserver-stack/conf/system/certificates/ca/ca.crt /usr/local/share/ca-certificates/botserver-ca.crt
 sudo update-ca-certificates
-
-# Fedora/RHEL
-sudo cp ./botserver-stack/conf/system/certificates/ca/ca.crt /etc/pki/ca-trust/source/anchors/botserver-ca.crt
-sudo update-ca-trust
 ```
 
 ### macOS
@@ -258,55 +197,49 @@ sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keyc
 
 ### Firefox
 
-Firefox uses its own certificate store:
-1. **Settings** → **Privacy & Security** → **View Certificates**
-2. **Authorities** → **Import**
-3. Select `botserver-stack/conf/system/certificates/ca/ca.crt`
-4. Check "Trust this CA to identify websites"
-
----
+1. Open **Settings → Privacy & Security → View Certificates**.
+2. Open **Authorities** and choose **Import**.
+3. Select the CA file above and trust it for websites.
 
 ## Troubleshooting
 
 ### DNS Not Resolving
 
 ```bash
-# Check CoreDNS is running
-./botserver status dns
-
-# Test DNS directly
+botserver status dns
 dig @127.0.0.1 api.botserver.local
 ```
 
+If the zone does not answer, use the hosts file instead.
+
 ### macOS `.local` Conflicts
 
-macOS reserves `.local` for Bonjour. Use the `/etc/resolver/` method which doesn't conflict.
+macOS reserves `.local` for Bonjour. Prefer `/etc/resolver/botserver.local` over a broad DNS change.
 
 ### Reverting Changes
 
+1. Remove the lines you added to the hosts file.
+2. Remove the resolver file on macOS, or the `resolved.conf.d` file on Linux.
+3. Reset the interface DNS on Windows.
+
 ```bash
-# Remove hosts entries (Linux/macOS)
 sudo sed -i '/botserver\.local/d' /etc/hosts
-
-# Remove macOS resolver
-sudo rm /etc/resolver/botserver.local
-
-# Reset DNS (Linux)
-sudo rm /etc/systemd/resolved.conf.d/botserver.conf
-sudo systemctl restart systemd-resolved
-
-# Reset DNS (Windows)
-Set-DnsClientServerAddress -InterfaceAlias $interface -ResetServerAddresses
+sudo rm -f /etc/resolver/botserver.local
+sudo rm -f /etc/systemd/resolved.conf.d/botserver.conf
 ```
-
----
 
 ## Summary
 
-| Access Method | Configuration | Best For |
-|---------------|---------------|----------|
-| **IP Address** | None | Default - works immediately, scripts, APIs |
-| hosts file | Minimal | Browser access with friendly URLs |
-| CoreDNS | Low | Development teams, wildcard subdomains |
+| Access method | Steps | Use |
+|---|---|---|
+| IP address | None | First run, scripts and API calls |
+| Hosts file | Add the names | A browser on one machine |
+| Local resolver | Point the zone at the stack | Development teams using wildcards |
 
-**Default recommendation:** Use IP addresses for development. No configuration needed.
+Use IP access unless a task needs a hostname.
+
+## Related
+
+- [Install — Admin guide](../admin/01-install.md)
+- [Configure — Admin guide](../admin/02-configure.md)
+- [Installation](./installation.md)

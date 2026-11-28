@@ -1,157 +1,44 @@
 # Tools 🟡 PREVIEW - Security
 
-> **Security dashboard & compliance**
+<img src="../../assets/suite/tools-screen.svg" alt="Security tools screen">
 
-> **Not a launcher app.** security dashboard without a catalogue entry. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./README.md) classification.
+<img src="../../assets/guides/desktop-map.svg" alt="Where security tools fit in the General Bots desktop">
+
+> **Not a launcher app.** Tools is a security dashboard page without a catalogue entry.
+
 <!-- botbook:not-an-app reason="security dashboard without a catalogue entry" -->
 
-<img src="../../assets/suite/tools-screen.svg" alt="Tools Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
----
+Tools documents the security dashboard vocabulary; it is not a registry app and has no tile of its own.
 
-## Overview
+## Open it
 
-Tools is a comprehensive security dashboard and compliance management system within General Bots Suite. Monitor security posture, manage firewall rules, track audit logs, handle encryption keys, and maintain compliance with industry standards. Tools provides centralized security operations for the entire platform.
+There is no `tools` id in `all_apps()`, so **Start** cannot launch it. The security surfaces that do ship are [Admin](./admin.md), [Compliance](./compliance.md) and the [Compliance API](./compliance-api.md).
 
----
+## Do this
 
-## Features
+| Task | Where to go |
+|---|---|
+| Users, groups and RBAC | [Admin](./admin.md) |
+| Compliance scan and evidence | [Compliance](./compliance.md) |
+| Compliance endpoints | [Compliance API](./compliance-api.md) |
+| Role rules | [RBAC overview](../../09-security/rbac-overview.md) |
+| Suite overview | [Suite apps](./README.md) |
 
-### Security Score
+1. Open [Admin](./admin.md) for the shipped user and group controls.
+2. Open [Compliance](./compliance.md) for the shipped audit and evidence controls.
+3. Use the [Compliance API](./compliance-api.md) when calling the endpoints directly.
 
-| Metric | Description |
-|--------|-------------|
-| **Overall Score** | Security posture rating (0-100) |
-| **Risk Level** | Current risk classification |
-| **Trend** | Score changes over time |
-| **Recommendations** | Improvement suggestions |
-| **Benchmarks** | Comparison with industry standards |
+## Limits
 
-### Rules
+- No `tools` registry entry, launcher tile or `botui/ui/suite/tools/` module exists, so no button is attributed to this page.
+- The screen SVG is illustrative; controls are documented only on the apps above.
 
-| Action | Description |
-|--------|-------------|
-| **Create** | Define new security rules |
-| **Enable** | Activate/deactivate rules |
-| **Edit** | Modify rule conditions |
-| **Delete** | Remove obsolete rules |
-| **Test** | Validate rules against test data |
+## Related
 
-### Audit Log
-
-| Feature | Description |
-|---------|-------------|
-| **Search** | Full-text search across all events |
-| **Filter** | By date, user, action, or severity |
-| **Export** | Download as CSV or JSON |
-| **Retention** | Configurable log retention policies |
-| **Real-time** | Live event streaming |
-
-### Firewall
-
-| Feature | Description |
-|---------|-------------|
-| **Rules** | Create/edit firewall rules |
-| **Ports** | Manage open/closed ports |
-| **Whitelist** | Allow specific IPs |
-| **Blacklist** | Block suspicious IPs |
-| **Logging** | Track blocked connections |
-
-### Encryption
-
-| Feature | Description |
-|---------|-------------|
-| **Keys** | Generate and manage encryption keys |
-| **Certificates** | SSL/TLS certificate management |
-| **Rotation** | Automatic key rotation schedules |
-| **Audit** | Track key usage and access |
-| **Compliance** | FIPS 140-2 compliance checking |
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `G` then `S` | Go to Security Score |
-| `G` then `R` | Go to Rules |
-| `G` then `A` | Go to Audit Log |
-| `G` then `F` | Go to Firewall |
-| `G` then `E` | Go to Encryption |
-| `N` | Create new rule |
-| `/` | Focus search |
-| `Esc` | Close modal |
-
----
-
-## Tools via Chat
-
-### Checking Security Status
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Security status</p>
-      <div class="wa-time">14:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>🛡️ Security Dashboard</p>
-      <p>📊 Score: 87/100 (Good)</p>
-      <p>⚠️ 3 recommendations pending</p>
-      <p>🔒 All encryption keys active</p>
-      <p>🔥 Firewall: 12 rules active</p>
-      <p>📝 Last audit: 2 hours ago</p>
-      <div class="wa-time">14:00</div>
-    </div>
-  </div>
-</div>
-
-### Viewing Audit Log
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Show audit log</p>
-      <div class="wa-time">14:05</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📋 Recent Audit Events (10):</p>
-      <p>14:00 - User login: admin@company.com</p>
-      <p>13:45 - Rule enabled: IP Blocklist</p>
-      <p>13:30 - Key rotated: api-encryption</p>
-      <p>13:15 - Firewall rule added: 192.168.1.0/24</p>
-      <p>13:00 - User created: dev@company.com</p>
-      <div class="wa-time">14:05</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Reference
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/security/score` | GET | Get security score |
-| `/api/security/rules` | GET | List security rules |
-| `/api/security/rules` | POST | Create security rule |
-| `/api/security/rules/:id` | PUT | Update rule |
-| `/api/security/audit` | GET | Query audit log |
-| `/api/security/firewall/rules` | GET | List firewall rules |
-| `/api/security/firewall/rules` | POST | Add firewall rule |
-| `/api/security/encryption/keys` | GET | List encryption keys |
-| `/api/security/encryption/keys` | POST | Generate new key |
-| `/api/security/recommendations` | GET | Get improvement suggestions |
-
----
-
-## Related Pages
-
-- [Admin](admin.md) — System administration
-- [Compliance](compliance.md) — ISO 27001 compliance
-- [Compliance API](compliance-api.md) — Compliance REST API
-- [RBAC Overview](../../09-security/rbac-overview.md) — Role-based access control
+- [Suite apps](./README.md)
+- [Admin](./admin.md)
+- [Compliance](./compliance.md)
+- [Compliance API](./compliance-api.md)
+- [RBAC overview](../../09-security/rbac-overview.md)

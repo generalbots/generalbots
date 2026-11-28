@@ -1,33 +1,37 @@
 # Clock Widget 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+## What it is
 
+Clock Widget is a desktop widget that shows local time and date; the registry registers it as a widget, not a full app window.
 
-<img src="../../assets/suite/clock-widget-screen.svg" alt="Clock-Widget Interface Screen" style="max-width: 100%; height: auto;">
+![Desktop app categories](../../assets/guides/desktop-map.svg)
 
-The Clock is a **desktop widget**, not an application window. It sits on the desktop and shows the current local time and date, refreshing continuously.
+<img src="../../assets/suite/clock-widget-screen.svg" alt="Clock widget screen">
 
-## What it does
+## Open it
 
-| Capability | Detail |
-|---|---|
-| **Always visible** | Occupies a tile on the desktop rather than opening as a window |
-| **Live** | Refreshes every second |
-| **Small footprint** | Two grid cells wide by one tall |
+| Task | Where | Label you will see |
+|---|---|---|
+| Show the widget | Desktop widget area | **Clock Widget** |
+| Open the full clock | Desktop launcher | **Clock** |
 
-## Widgets versus apps
+1. Add **Clock Widget** to a widget surface on the desktop.
+2. Use **Clock** instead when you need the full stopwatch and timer surface.
 
-The catalog distinguishes the two, and the launcher treats them differently:
+## Do this
 
-| Kind | Behaviour |
-|---|---|
-| **App** | Opens as a window when launched |
-| **Widget** | Rendered directly on the desktop; also windowable and isolable |
+| Task | Control | Label you will see |
+|---|---|---|
+| Read the time | Widget face | Local time and date |
+| Time an interval | **Clock** → **Stopwatch** / **Timer** | **Stopwatch**, **Timer** |
 
-Widgets are excluded from the start menu, so the Clock does not appear in the apps list — it is placed on the desktop instead.
+## Limits
 
-## See Also
+- The widget refreshes every second; it is not a task scheduler.
+- `Clock` is a deprecated registry entry; `Clock Widget` is the supported one. Neither is a time-tracking record.
 
-- [Desktop](./desktop.md) - The shell widgets live on
-- [Timer](./timer.md) - Countdown timer
-- [Apps overview](./README.md) - Stability classification for the whole suite
+## Related
+
+- [Desktop](./desktop.md)
+- [Timer](./timer.md)
+- [Apps overview](./README.md)

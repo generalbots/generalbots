@@ -1,476 +1,195 @@
 # Dialogflow Migration Guide 🟡 BETA
 
-Migrating chatbots and conversational agents from Dialogflow to General Bots.
+This guide maps Dialogflow intents and fulfillment to the scripts and documents used by General Bots Desktop.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Dialogflow is Google's conversational AI platform for building chatbots with intent-based NLU. General Bots provides a simpler, more powerful approach using LLM-based understanding and BASIC scripting—without cloud lock-in or complex intent management.
+| Capability | What ships |
+|---|---|
+| Surfaces | Chat and Drive only in the government edition (`apps=chat,drive`) |
+| Engines | On this computer, own server or key, free model, subscription agent |
+| Data | Local engine keeps text on the machine; other engines are chosen explicitly |
+| Install | Offline installer with SHA-256 checked assets in `botserver-installers/` |
+| Version | 7.1.2 from the root `Cargo.toml` |
 
 ## Why Migrate
 
-| Aspect | Dialogflow | General Bots |
-|--------|------------|--------------|
-| Hosting | Google Cloud only | Self-hosted |
-| Pricing | Per-request fees | No per-request costs |
-| NLU Approach | Intent + entity training | LLM-based (zero training) |
-| Fulfillment | Cloud Functions/webhooks | Native BASIC scripts |
-| Knowledge Base | Limited connector | Full RAG system |
-| Channels | Via integrations | Native multi-channel |
-| Customization | Limited | Full source access |
-| Maintenance | Intent training required | LLM handles variations |
+The reason is control of the model and the documents: the local engine keeps text on the machine, and knowledge comes from files in the bot repository rather than a hosted connector.
 
 ## Cost Comparison
 
-### Dialogflow Pricing
+No price table is published for either product. A self-hosted deployment pays for its own hardware and for any external engine the user chooses.
 
-| Edition | Cost |
-|---------|------|
-| ES (Standard) | Free tier + $0.002/request |
-| CX | $0.007/request |
-| Mega Agent | $0.06/request |
+## Dialogflow Pricing
 
-**10,000 requests/month:** $20-600/month
+Pricing belongs to the provider; this page does not restate it.
 
-### General Bots
+## General Bots
 
-| Component | Cost |
-|-----------|------|
-| Software | $0 |
-| Infrastructure | $50-200/month |
-| LLM API | Usage-based (typically lower) |
+The community edition is MIT; component pins are in `botserver/3rdparty.toml`. No per-intent or per-message price is defined in the repository.
 
 ## Architecture Comparison
 
-### Dialogflow Architecture
+| Aspect | Dialogflow | General Bots Desktop |
+|---|---|---|
+| Conversation model | Intents and fulfillment | Prompts and BASIC scripts |
+| Knowledge | Connector to hosted documents | `.gbkb/` documents in Drive |
+| Runtime | Hosted service | Local botserver started by the desktop app |
+| Model choice | Provider-defined | Four engines chosen in Settings |
 
-```
-User → Dialogflow Agent → Intent Matching → Fulfillment Webhook → Response
-                ↓
-         Entity Extraction
-                ↓
-         Context Management
-```
+## Dialogflow Architecture
 
-### General Bots Architecture
+Export intents, entities and fulfillment code as a checklist; none of these objects is imported by a tool in this repository.
 
-```
-User → BASIC Script → LLM Processing → Response
-             ↓
-      Knowledge Base (RAG)
-             ↓
-      Direct Actions (DB, API, etc.)
-```
+## General Bots Architecture
+
+A chat turn runs through the session handler, prompt and configured engine; tools execute as `.ast` scripts without an LLM call (root `AGENTS.md`, Chat Flow).
 
 ## Concept Mapping
 
-### Intents to BASIC
+| Dialogflow | General Bots Desktop |
+|---|---|
+| Intent | Expected behaviour in the bot prompt |
+| Entity | `HEAR AS <type>` where the type is registered |
+| Fulfillment webhook | Tool `.bas` or app command |
+| Context | Bot memory / conversation state |
+| Knowledge connector | Documents under `.gbkb/` |
 
-| Dialogflow Concept | General Bots Equivalent |
-|--------------------|------------------------|
-| Intent | LLM understanding + conditions |
-| Training Phrases | Not needed (LLM handles) |
-| Entity | `HEAR AS <type>` |
-| Context | `SET CONTEXT` / `SET BOT MEMORY` |
-| Fulfillment | Direct BASIC code |
-| Follow-up Intent | Conversation flow |
-| Event | `ON` triggers |
-| Knowledge Connector | `USE KB` |
+## Intents to BASIC
 
-### Entity Types
+Write one script per conversation path using only registered keywords; the intent names themselves are not configuration.
 
-| Dialogflow Entity | General Bots HEAR AS |
-|-------------------|---------------------|
-| @sys.date | `HEAR AS DATE` |
-| @sys.time | `HEAR AS HOUR` |
-| @sys.number | `HEAR AS INTEGER` / `FLOAT` |
-| @sys.email | `HEAR AS EMAIL` |
-| @sys.phone-number | `HEAR AS MOBILE` |
-| @sys.currency-name | `HEAR AS MONEY` |
-| @sys.person | `HEAR AS NAME` |
-| Custom entity | Menu options or LLM extraction |
+## Entity Types
+
+Use plain `HEAR` and validate in the script unless the exact type is present in the generated BASIC reference.
 
 ## Migration Examples
 
-### Simple FAQ Bot
+Begin with FAQ answering, then add a multi-step flow once the knowledge base answers correctly.
 
-**Dialogflow:**
-- Intent: "hours" with training phrases
-- Response: "We're open 9 AM to 5 PM"
+## Simple FAQ Bot
 
-**General Bots:**
+Copy the FAQ documents into `.gbkb/` and ask a fixed set of questions to confirm retrieval.
 
-```basic
-USE KB "company-info"
+## Order Status Bot
 
-SET CONTEXT "You are a helpful assistant for Acme Corp. Answer questions about our business."
+Query an internal table or external service through a registered keyword; do not assume an order API exists.
 
-TALK "Hi! How can I help you today?"
-HEAR question
-answer = LLM question
-TALK answer
-```
+## Appointment Booking
 
-The LLM understands "hours", "when are you open", "opening times", etc. without explicit training.
+Use a registered scheduling keyword if present; otherwise treat the booking as a manual handoff.
 
-### Order Status Bot
+## Multi-Turn Conversation
 
-**Dialogflow:**
-```
-Intent: order.status
-Training phrases: "where is my order", "track order", "order status"
-Entity: @order_number
-Fulfillment: Webhook to order API
-```
-
-**General Bots:**
-
-```basic
-' order-status.bas
-SET CONTEXT "You help customers check their order status."
-
-TALK "I can help you track your order. What's your order number?"
-HEAR order_number
-
-' Direct API call - no webhook needed
-SET HEADER "Authorization", "Bearer " + GET CONFIG "orders-api-key"
-order = GET "https://api.company.com/orders/" + order_number
-
-IF order.error THEN
-    TALK "I couldn't find that order. Please check the number and try again."
-ELSE
-    TALK "Your order #" + order_number + " is " + order.status + "."
-    
-    IF order.status = "shipped" THEN
-        TALK "Tracking number: " + order.tracking
-        TALK "Expected delivery: " + FORMAT(order.delivery_date, "MMMM d")
-    END IF
-END IF
-
-TALK "Is there anything else I can help with?"
-```
-
-### Appointment Booking
-
-**Dialogflow:**
-```
-Intent: book.appointment
-Entities: @sys.date, @sys.time, @service_type
-Slot filling for required parameters
-Fulfillment: Calendar API webhook
-```
-
-**General Bots:**
-
-```basic
-' appointment-booking.bas
-SET CONTEXT "You help customers book appointments."
-
-TALK "I'd be happy to help you book an appointment."
-
-TALK "What type of service do you need?"
-HEAR service AS "Consultation", "Follow-up", "New Patient", "Urgent Care"
-
-TALK "What date works for you?"
-HEAR appointment_date AS DATE
-
-TALK "And what time?"
-HEAR appointment_time AS HOUR
-
-' Check availability
-available = GET "https://api.calendar.com/check?date=" + appointment_date + "&time=" + appointment_time
-
-IF available.open THEN
-    ' Book directly
-    BOOK service + " Appointment" AT appointment_date + " " + appointment_time
-    
-    TALK "Perfect! Your " + service + " appointment is confirmed for " + FORMAT(appointment_date, "MMMM d") + " at " + appointment_time
-    
-    ' Send confirmation
-    TALK "What email should I send the confirmation to?"
-    HEAR email AS EMAIL
-    
-    SEND MAIL TO email SUBJECT "Appointment Confirmation" BODY "Your " + service + " is scheduled for " + appointment_date
-ELSE
-    TALK "That time isn't available. How about " + available.next_slot + "?"
-    HEAR confirm AS BOOLEAN
-    ' ... continue flow
-END IF
-```
-
-### Multi-Turn Conversation
-
-**Dialogflow:**
-- Follow-up intents
-- Context management
-- Lifespan settings
-
-**General Bots:**
-
-```basic
-' pizza-order.bas
-SET CONTEXT "You help customers order pizza."
-
-TALK "Welcome to Pizza Bot! What would you like to order?"
-
-' Size
-TALK "What size pizza?"
-HEAR size AS "Small", "Medium", "Large", "Extra Large"
-
-' Type
-TALK "What type would you like?"
-HEAR pizza_type AS "Pepperoni", "Margherita", "Supreme", "Hawaiian", "Custom"
-
-IF pizza_type = "Custom" THEN
-    TALK "What toppings would you like? (comma separated)"
-    HEAR toppings
-END IF
-
-' Confirm
-TALK "So that's a " + size + " " + pizza_type + " pizza. Is that correct?"
-HEAR confirmed AS BOOLEAN
-
-IF confirmed THEN
-    ' Store order
-    order_id = INSERT "orders", #{
-        size: size,
-        type: pizza_type,
-        toppings: toppings,
-        status: "pending",
-        created_at: NOW()
-    }
-    
-    TALK "Great! Your order #" + order_id + " has been placed."
-    TALK "Would you like to add anything else?"
-    HEAR add_more AS BOOLEAN
-    
-    IF add_more THEN
-        ' Continue ordering
-    ELSE
-        TALK "What's your delivery address?"
-        HEAR address
-        ' ... complete order
-    END IF
-ELSE
-    TALK "No problem, let's start over."
-END IF
-```
+Collect one field at a time with `HEAR` and keep state with bot memory keywords where registered.
 
 ## Migrating Fulfillment Code
 
-### Dialogflow Webhook
+Replace a webhook with a tool script in the bot repository and register it for the session.
 
-```javascript
-// Dialogflow fulfillment
-exports.webhook = (req, res) => {
-  const intent = req.body.queryResult.intent.displayName;
-  const params = req.body.queryResult.parameters;
-  
-  if (intent === 'order.status') {
-    const orderId = params.order_number;
-    // Call API
-    fetch(`https://api.example.com/orders/${orderId}`)
-      .then(response => response.json())
-      .then(order => {
-        res.json({
-          fulfillmentText: `Your order is ${order.status}`
-        });
-      });
-  }
-};
-```
+## Dialogflow Webhook
 
-### General Bots Equivalent
+Export the webhook URL and payload fields as documentation of what behaviour must be recreated.
 
-```basic
-' The logic is inline - no separate webhook needed
-order = GET "https://api.example.com/orders/" + order_id
-TALK "Your order is " + order.status
-```
+## General Bots Equivalent
+
+A tool `.bas` script executed directly (message type 6) bypasses the LLM and responds immediately (root `AGENTS.md`).
 
 ## Knowledge Base Migration
 
-### Dialogflow Knowledge Connector
+Copy documents into `.gbkb/` and verify retrieval. No chunk size, top-k or threshold value is documented here.
 
-Limited to FAQ format, requires Google Cloud.
+## Dialogflow Knowledge Connector
 
-### General Bots Knowledge Base
+Export the source documents; the connector configuration itself is not portable.
 
-Full document support with RAG:
+## General Bots Knowledge Base
 
-```
-my-bot.gbkb/
-├── products/
-│   ├── catalog.pdf
-│   └── specifications.xlsx
-├── support/
-│   ├── faq.md
-│   └── troubleshooting.md
-└── policies/
-    ├── returns.pdf
-    └── warranty.md
-```
-
-```basic
-USE KB "products"
-USE KB "support"
-USE KB "policies"
-
-answer = LLM customer_question
-```
+Retrieval behaviour and configuration keys live under `botserver/src/core/bot/kb_context/`.
 
 ## Context Migration
 
-### Dialogflow Contexts
+Dialogflow context parameters become bot memory or table rows, not a context object.
 
-```javascript
-// Setting context in fulfillment
-outputContexts: [{
-  name: `projects/.../contexts/order-context`,
-  lifespanCount: 5,
-  parameters: { orderId: '12345' }
-}]
-```
+## Dialogflow Contexts
 
-### General Bots Memory
+List the parameters that must survive a turn and map each to a memory key or a column.
 
-```basic
-' Store context
-SET BOT MEMORY "current_order_id", order_id
-SET BOT MEMORY "customer_name", customer_name
+## General Bots Memory
 
-' Retrieve context
-order_id = GET BOT MEMORY "current_order_id"
-```
+Use `SET BOT MEMORY` / `GET BOT MEMORY` when registered; otherwise store the value in a bot table.
 
 ## Multi-Channel Deployment
 
-### Dialogflow Integrations
+The full platform serves other channels; the desktop edition is Chat and Drive only.
 
-Requires separate configuration for each channel:
-- Web: Dialogflow Messenger
-- Telephony: CCAI
-- Other: Custom integrations
+## Dialogflow Integrations
 
-### General Bots
+List the integrations the old agent used and decide which need the full platform.
 
-Same code works everywhere:
+## General Bots
 
-```basic
-' Works on Web, WhatsApp, Teams, Slack, Telegram, SMS
-TALK "How can I help?"
-HEAR question
-USE KB "support"
-answer = LLM question
-TALK answer
-```
+Chat and Drive share one desktop shell; no channel integration is configured from this page.
 
 ## Advanced Features
 
-### Small Talk
+| Feature | Desktop edition |
+|---|---|
+| Small talk | Behaviour written in the prompt, not a built-in module |
+| Sentiment analysis | No dedicated keyword is documented here |
+| Rich responses | Markdown text in the assistant shell |
 
-**Dialogflow:** Enable small talk prebuilt agent
+## Small Talk
 
-**General Bots:** LLM handles naturally
+Add the expected tone to `PROMPT.md` in the bot repository.
 
-```basic
-SET CONTEXT "You are a friendly assistant. Engage in casual conversation when appropriate while staying helpful."
+## Sentiment Analysis
 
-' LLM naturally handles:
-' - "Hello"
-' - "How are you?"
-' - "Thanks"
-' - "Goodbye"
-```
+Do not document a sentiment keyword without checking the generated BASIC reference.
 
-### Sentiment Analysis
+## Rich Responses
 
-**Dialogflow:** Enable sentiment in settings
-
-**General Bots:**
-
-```basic
-HEAR customer_message
-
-sentiment = LLM "Analyze the sentiment of this message and respond with: positive, neutral, or negative. Message: " + customer_message
-
-IF sentiment = "negative" THEN
-    SET CONTEXT "The customer seems frustrated. Be extra helpful and empathetic."
-    ' Or escalate
-    CREATE TASK "Review negative sentiment conversation" 
-END IF
-
-answer = LLM customer_message
-TALK answer
-```
-
-### Rich Responses
-
-**Dialogflow:** Card, suggestion chips, etc.
-
-**General Bots:**
-
-```basic
-' Suggestions
-ADD SUGGESTION "Check Order"
-ADD SUGGESTION "Track Shipment"
-ADD SUGGESTION "Contact Support"
-TALK "What would you like to do?"
-
-' Images
-TALK IMAGE "/products/featured.jpg"
-
-' Files
-TALK FILE "/documents/brochure.pdf"
-```
+The assistant shell renders markdown; custom cards belong to the full Suite, not to the reduced edition.
 
 ## Migration Checklist
 
-### Pre-Migration
+1. Export intents, entities and documents.
+2. Write prompts in `.gbot/` and scripts in `.gbdialog/`.
+3. Copy documents into `.gbkb/`.
+4. Verify a fixed question set in a fresh session.
+5. Deploy and keep the export until answers match.
 
-- [ ] Export Dialogflow agent (JSON)
-- [ ] Document all intents and training phrases
-- [ ] List entities and their values
-- [ ] Map fulfillment webhooks
-- [ ] Identify knowledge connectors
-- [ ] Note channel integrations
+## Pre-Migration
 
-### Migration
+Record the product version 7.1.2 from the root `Cargo.toml` in the migration notes.
 
-- [ ] Set up General Bots environment
-- [ ] Create knowledge base from FAQs/docs
-- [ ] Build BASIC scripts for main flows
-- [ ] Implement entity validation with HEAR AS
-- [ ] Convert fulfillment logic to BASIC
-- [ ] Configure channels
+## Migration
 
-### Post-Migration
+Edit the bot repository, not the materialized work-dir copy.
 
-- [ ] Test all conversation flows
-- [ ] Compare response quality
-- [ ] Verify API integrations
-- [ ] Train team on new system
-- [ ] Redirect channel integrations
-- [ ] Decommission Dialogflow agent
+## Post-Migration
+
+Compare answers before retiring the Dialogflow agent.
 
 ## What You Gain
 
-**No Intent Training:** LLM understands variations without explicit training phrases.
-
-**Simpler Architecture:** Logic lives in BASIC scripts, not spread across intents and webhooks.
-
-**Self-Hosted:** No Google Cloud dependency or per-request fees.
-
-**Native Integrations:** Direct API calls and database access without webhook complexity.
-
-**Full RAG:** Rich knowledge base support beyond simple FAQ.
-
-**Multi-Channel Native:** Deploy everywhere with one codebase.
+Versioned scripts and prompts, a private document store and a choice of where text is processed.
 
 ## See Also
 
-- [HEAR Keyword](../04-basic-scripting/keyword-hear.md) - Input validation (replaces entities)
-- [SET CONTEXT](../04-basic-scripting/keyword-set-context.md) - AI behavior configuration
-- [Knowledge Base](../03-knowledge-ai/README.md) - RAG setup
-- [Platform Comparison](./comparison-matrix.md) - Full feature comparison
+Authority: root `AGENTS.md`, `DESIGN-SYSTEM.md` §0, `.product.gblite` and the BASIC reference.
+
+## Limits
+
+- No Dialogflow importer exists in this repository.
+- No intent-training UI, hosted connector, price or date is claimed.
+- No keyword is treated as available unless it appears in the generated BASIC reference.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [HEAR Keyword](../04-basic-scripting/keyword-hear.md)
+- [SET_CONTEXT Keyword](../04-basic-scripting/keyword-set-context.md)
+- [Knowledge Base](../03-knowledge-ai/README.md)

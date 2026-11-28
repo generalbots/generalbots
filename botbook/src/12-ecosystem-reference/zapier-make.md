@@ -1,489 +1,165 @@
 # Zapier and Make Migration Guide 🟡 BETA
 
-Migrating workflows from Zapier or Make (formerly Integromat) to General Bots.
+This guide maps Zapier and Make automations to BASIC scripts, scheduled jobs and API calls in General Bots.
 
-<img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
+![The desktop guide map: Chat and Drive, the four engines, settings and help](../assets/guides/desktop-map.svg)
 
 ## Overview
 
-Zapier and Make are visual automation platforms connecting apps through triggers and actions. General Bots provides equivalent automation through BASIC scripting, offering more power and flexibility without per-task pricing.
+This guide maps Zapier and Make automations to BASIC scripts and scheduled jobs; no importer exists in this repository.
 
 ## Why Migrate
 
-| Aspect | Zapier/Make | General Bots |
-|--------|-------------|--------------|
-| Pricing | Per-task/operation | Unlimited executions |
-| Automation | Visual workflows | BASIC scripts |
-| AI Integration | Via paid apps | Native LLM keywords |
-| Chat/Bot | Not included | Multi-channel |
-| Productivity Suite | Not included | Email, calendar, files |
-| Custom Logic | Limited | Full programming |
-| Self-hosting | Not available | Full control |
-| API Creation | Not available | Instant webhooks |
+The reason is to keep the automation logic and its data in the bot repository and on the user's machine rather than in a hosted automation service.
 
 ## Cost Comparison
 
-### Zapier Pricing
+No price table is published. An external engine is paid directly by the user; the community code is MIT.
 
-| Plan | Tasks/Month | Cost |
-|------|-------------|------|
-| Free | 100 | $0 |
-| Starter | 750 | $19.99 |
-| Professional | 2,000 | $49 |
-| Team | 50,000 | $69/user |
-| Company | 100,000+ | Custom |
+## Zapier Pricing
 
-### Make Pricing
+Provider-side; not restated here.
 
-| Plan | Operations/Month | Cost |
-|------|------------------|------|
-| Free | 1,000 | $0 |
-| Core | 10,000 | $9 |
-| Pro | 10,000 | $16 |
-| Teams | 10,000 | $29/user |
-| Enterprise | Custom | Custom |
+## Make Pricing
 
-### General Bots
+Provider-side; not restated here.
 
-| Plan | Operations | Cost |
-|------|------------|------|
-| Self-hosted | Unlimited | Infrastructure only |
+## General Bots
+
+No per-operation price is defined in the repository; component pins are in `botserver/3rdparty.toml`.
 
 ## Trigger Mapping
 
-| Zapier/Make Trigger | General Bots Equivalent |
-|---------------------|------------------------|
-| Schedule | `SET SCHEDULE` |
-| Webhook | `WEBHOOK` |
-| New Email | `ON "email:received"` |
-| New Row (Sheets) | `ON "table:name:insert"` |
-| Form Submission | `ON FORM SUBMIT` |
-| New File | `ON "file:created"` |
-| RSS Feed | Scheduled `GET` |
-| App-specific | API polling or webhooks |
+| Source trigger | General Bots counterpart |
+|---|---|
+| Schedule | Registered scheduling keyword / job |
+| Webhook | API-side workflow in the full platform |
+| New email | `ON EMAIL` where registered |
+| App event | `ON` handler where registered |
 
 ## Action Mapping
 
-| Zapier/Make Action | General Bots Equivalent |
-|--------------------|------------------------|
-| Send Email | `SEND MAIL` |
-| HTTP Request | `GET`, `POST`, `PUT`, `DELETE` |
-| Create Row | `INSERT` |
-| Update Row | `UPDATE` |
-| Filter | `IF/THEN/ELSE` |
-| Formatter | String/date functions |
-| Delay | `WAIT` |
-| Paths | `IF` branches |
-| Loop | `FOR EACH` |
-| Code (JS/Python) | BASIC script |
-| Slack Message | `POST` to Slack webhook |
-| Create Task | `CREATE TASK` |
-| Send SMS | SMS integration |
+| Source action | General Bots counterpart |
+|---|---|
+| Send email | `SEND MAIL` where registered |
+| Write file | File keywords where registered |
+| Create row | Data keywords where registered |
+| Call webhook | `GET` / `POST` keywords where registered |
 
 ## Migration Examples
 
-### Simple Zap: Form to Email
+Start with a scheduled sync, then a conditional path, then error handling.
 
-**Zapier:**
-```
-Typeform → Gmail (Send Email)
-```
+## Simple Zap: Form to Email
 
-**General Bots:**
-```basic
-ON FORM SUBMIT "contact-form"
-    name = fields.name
-    email = fields.email
-    message = fields.message
-    
-    SEND MAIL TO "support@company.com" SUBJECT "New Contact: " + name BODY "From: " + email + "\n\nMessage:\n" + message
-END ON
-```
+Collect fields with `HEAR`, then call a registered mail keyword; do not assume an email address is configured.
 
-### Multi-Step Zap: Lead Processing
+## Multi-Step Zap: Lead Processing
 
-**Zapier:**
-```
-Webhook → Filter → Clearbit Enrich → Salesforce (Create Lead) → Slack (Send Message)
-```
+Split each step into a small tool script and store intermediate values in a bot table.
 
-**General Bots:**
-```basic
-WEBHOOK "new-lead"
+## Scheduled Sync
 
-lead = body
+Use a registered scheduling keyword to run the tool on a defined interval.
 
-' Filter
-IF lead.email = "" OR NOT CONTAINS(lead.email, "@") THEN
-    RETURN #{status: "invalid", reason: "Invalid email"}
-END IF
+## Error Handling
 
-' Enrich
-SET HEADER "Authorization", "Bearer " + GET CONFIG "clearbit-key"
-enriched = GET "https://person.clearbit.com/v2/people/find?email=" + lead.email
+Use registered error handling and log the failing step; never hide a failure behind a default value.
 
-' Create in CRM
-WITH salesforce_lead
-    .Email = lead.email
-    .FirstName = enriched.name.givenName
-    .LastName = enriched.name.familyName
-    .Company = enriched.employment.name
-    .Title = enriched.employment.title
-END WITH
+## Conditional Paths
 
-SET HEADER "Authorization", "Bearer " + GET CONFIG "salesforce-token"
-result = POST "https://yourinstance.salesforce.com/services/data/v52.0/sobjects/Lead", salesforce_lead
+Use BASIC `IF` / `ELSE` blocks with registered comparison syntax.
 
-' Notify Slack
-POST GET CONFIG "slack-webhook", #{
-    text: "New lead: " + lead.email + " from " + enriched.employment.name
-}
+## Data Transformation
 
-RETURN #{status: "success", salesforce_id: result.id}
-```
-
-### Scheduled Sync
-
-**Make Scenario:**
-```
-Schedule → HTTP Request → Iterator → Google Sheets (Add Row)
-```
-
-**General Bots:**
-```basic
-SET SCHEDULE "every hour"
-
-data = GET "https://api.example.com/new-orders"
-
-FOR EACH order IN data.orders
-    INSERT "orders", #{
-        order_id: order.id,
-        customer: order.customer_name,
-        total: order.total,
-        status: order.status,
-        synced_at: NOW()
-    }
-NEXT order
-
-TALK "Synced " + LEN(data.orders) + " orders"
-```
-
-### Error Handling
-
-**Zapier:** Error handling path or retry
-
-**General Bots:**
-```basic
-SET SCHEDULE "every 5 minutes"
-
-TRY
-    result = POST "https://api.example.com/sync", data
-    IF result.status <> 200 THEN
-        THROW "API returned " + result.status
-    END IF
-CATCH
-    ' Log error
-    INSERT "error_log", #{
-        error: ERROR_MESSAGE,
-        timestamp: NOW(),
-        data: data
-    }
-    
-    ' Alert
-    SEND MAIL TO "ops@company.com" SUBJECT "Sync Error" BODY ERROR_MESSAGE
-    POST GET CONFIG "slack-alerts", #{text: "Sync failed: " + ERROR_MESSAGE}
-END TRY
-```
-
-### Conditional Paths
-
-**Zapier Paths:**
-```
-Trigger → Path A (if condition) → Actions
-       → Path B (else) → Actions
-```
-
-**General Bots:**
-```basic
-WEBHOOK "order-status"
-
-order = body
-
-IF order.total > 1000 THEN
-    ' High-value order path
-    SEND MAIL TO "vip-team@company.com" SUBJECT "High-Value Order" BODY order
-    POST GET CONFIG "slack-vip", #{text: "VIP Order: $" + order.total}
-    priority = "high"
-    
-ELSEIF order.is_rush = true THEN
-    ' Rush order path
-    SEND MAIL TO "fulfillment@company.com" SUBJECT "RUSH Order" BODY order
-    priority = "rush"
-    
-ELSE
-    ' Standard order path
-    priority = "normal"
-END IF
-
-INSERT "orders", #{
-    id: order.id,
-    total: order.total,
-    priority: priority,
-    created: NOW()
-}
-```
-
-### Data Transformation
-
-**Make/Zapier Formatter:**
-- Split text
-- Format dates
-- Math operations
-- Lookup tables
-
-**General Bots:**
-```basic
-' String operations
-full_name = first_name + " " + last_name
-email_domain = SPLIT(email, "@")[1]
-slug = LOWER(REPLACE(title, " ", "-"))
-
-' Date formatting
-formatted_date = FORMAT(created_at, "MMMM d, yyyy")
-due_date = DATEADD(NOW(), 7, "day")
-days_ago = DATEDIFF("day", created_at, NOW())
-
-' Math
-subtotal = price * quantity
-tax = subtotal * 0.08
-total = subtotal + tax
-discount = IIF(total > 100, total * 0.1, 0)
-
-' Lookup
-status_label = SWITCH status
-    CASE "new" : "New Order"
-    CASE "processing" : "In Progress"
-    CASE "shipped" : "On the Way"
-    CASE "delivered" : "Completed"
-    DEFAULT : "Unknown"
-END SWITCH
-```
+Check the generated BASIC reference for the exact string or table keyword before using it.
 
 ## App-Specific Migrations
 
-### Gmail/Email
+| Source app | Handling |
+|---|---|
+| Gmail / email | Mail keyword or stack mail service |
+| Slack | Channel support in the full platform |
+| Google Sheets / Airtable | Import data into a bot table |
+| CRM | CRM tables in the full platform |
 
-**Zapier:** Gmail trigger/action
+## Gmail/Email
 
-**General Bots:**
-```basic
-' Send email
-SEND MAIL TO recipient SUBJECT subject BODY body
+Credentials stay in Vault; the bot does not store a provider password.
 
-' With attachments
-SEND MAIL TO recipient SUBJECT subject BODY body ATTACH "/files/report.pdf"
+## Slack
 
-' Process incoming (via Stalwart webhook)
-ON "email:received"
-    IF CONTAINS(params.subject, "Order") THEN
-        PROCESS_ORDER(params)
-    END IF
-END ON
-```
+Not part of `apps=chat,drive`; use the full platform channel support.
 
-### Slack
+## Google Sheets
 
-**Zapier:** Slack app
+Export to a file, then load the data into a bot table through a registered keyword.
 
-**General Bots:**
-```basic
-' Simple message
-POST "https://hooks.slack.com/services/xxx", #{text: "Hello!"}
+## Airtable
 
-' Rich message
-WITH slack_message
-    .channel = "#general"
-    .blocks = [
-        #{type: "header", text: #{type: "plain_text", text: "New Order"}},
-        #{type: "section", text: #{type: "mrkdwn", text: "*Customer:* " + customer_name}},
-        #{type: "section", text: #{type: "mrkdwn", text: "*Total:* $" + total}}
-    ]
-END WITH
-POST GET CONFIG "slack-webhook", slack_message
-```
+Export to a file and map fields to columns in `botschema` before loading.
 
-### Google Sheets
+## HubSpot
 
-**Zapier:** Google Sheets app
-
-**General Bots:**
-```basic
-' Read from sheet
-SET HEADER "Authorization", "Bearer " + GET CONFIG "google-token"
-data = GET "https://sheets.googleapis.com/v4/spreadsheets/{spreadsheetId}/values/Sheet1!A1:D100"
-
-' Append row
-POST "https://sheets.googleapis.com/v4/spreadsheets/{spreadsheetId}/values/Sheet1!A1:append?valueInputOption=USER_ENTERED", #{
-    values: [[name, email, phone, NOW()]]
-}
-
-' Or use General Bots tables directly
-INSERT "contacts", #{name: name, email: email, phone: phone}
-```
-
-### Airtable
-
-**Zapier:** Airtable app
-
-**General Bots:**
-```basic
-SET HEADER "Authorization", "Bearer " + GET CONFIG "airtable-key"
-
-' Read records
-records = GET "https://api.airtable.com/v0/{baseId}/{tableName}"
-
-' Create record
-POST "https://api.airtable.com/v0/{baseId}/{tableName}", #{
-    fields: #{
-        Name: name,
-        Email: email,
-        Status: "New"
-    }
-}
-```
-
-### HubSpot
-
-**Zapier:** HubSpot app
-
-**General Bots:**
-```basic
-SET HEADER "Authorization", "Bearer " + GET CONFIG "hubspot-token"
-
-' Create contact
-POST "https://api.hubapi.com/crm/v3/objects/contacts", #{
-    properties: #{
-        email: email,
-        firstname: first_name,
-        lastname: last_name,
-        company: company
-    }
-}
-
-' Create deal
-POST "https://api.hubapi.com/crm/v3/objects/deals", #{
-    properties: #{
-        dealname: deal_name,
-        amount: amount,
-        pipeline: "default",
-        dealstage: "appointmentscheduled"
-    }
-}
-```
+Recreate the required fields in the CRM tables of the full platform; no connector is assumed here.
 
 ## What You Gain
 
-### No Operation Limits
+Versioned scripts, Vault-held credentials and chat access through tools.
 
-```basic
-' Process thousands of records without worrying about limits
-SET SCHEDULE "every hour"
+## No Operation Limits
 
-records = GET "https://api.example.com/all-records"
+No operation quota is defined by the community code; an external engine may have its own limits.
 
-FOR EACH record IN records
-    PROCESS_RECORD(record)  ' No per-operation cost
-NEXT record
-```
+## Native AI Integration
 
-### Native AI Integration
+Answers come from the selected engine and the bot knowledge base.
 
-```basic
-' AI-powered automation
-USE KB "company-docs"
+## Multi-Channel Chat
 
-incoming_email = params.body
-category = LLM "Categorize this email as: support, sales, billing, or other: " + incoming_email
+Full platform only; the desktop edition is Chat and Drive.
 
-IF category = "support" THEN
-    response = LLM "Draft a helpful support response to: " + incoming_email
-    SEND MAIL TO params.from SUBJECT "Re: " + params.subject BODY response
-END IF
-```
+## Built-in Productivity
 
-### Multi-Channel Chat
-
-```basic
-' Same automation works across channels
-TALK "How can I help you?"
-HEAR request
-
-USE KB "help-docs"
-answer = LLM request
-TALK answer
-
-' Available on Web, WhatsApp, Teams, Slack, Telegram, SMS
-```
-
-### Built-in Productivity
-
-```basic
-' No need for separate calendar, task, email apps
-CREATE TASK "Follow up with " + customer_name DUE DATEADD(NOW(), 3, "day")
-BOOK "Call with " + customer_name AT meeting_time
-SEND MAIL TO customer_email SUBJECT "Confirmation" BODY message
-```
+Apps are selected by the product file; the government edition hides all but Chat and Drive.
 
 ## Migration Checklist
 
-### Pre-Migration
+1. Export workflow definitions and credentials lists.
+2. Map triggers and actions to registered keywords.
+3. Write small tools in the bot repository.
+4. Store credentials in Vault.
+5. Verify each workflow against a fixed input.
 
-- [ ] Export Zap/Scenario descriptions
-- [ ] Document all triggers and schedules
-- [ ] List all connected apps and credentials
-- [ ] Identify critical automations
-- [ ] Set up General Bots environment
+## Pre-Migration
 
-### Migration
+Record the product version 7.1.2 from the root `Cargo.toml`.
 
-- [ ] Create BASIC scripts for each workflow
-- [ ] Configure credentials in config.csv
-- [ ] Set up webhooks with same URLs
-- [ ] Configure schedules
-- [ ] Test each automation
+## Migration
 
-### Post-Migration
+Keep scripts in `.gbdialog/`; `.ast` files are build artifacts.
 
-- [ ] Run parallel for verification
-- [ ] Compare execution results
-- [ ] Monitor for errors
-- [ ] Disable Zapier/Make automations
-- [ ] Cancel subscriptions
+## Post-Migration
+
+Compare outputs from the old and new workflow before disconnecting the source.
 
 ## Best Practices
 
-**Start with simple Zaps.** Migrate basic workflows first to learn BASIC syntax.
-
-**Combine multiple Zaps.** Often several Zaps can become one General Bots script.
-
-**Use native features.** Don't replicate Zapier patterns—leverage AI, chat, and productivity features.
-
-**Add error handling.** BASIC provides better error handling than visual builders.
-
-**Document your scripts.** Add comments explaining what each script does.
-
-```basic
-' Daily sales report
-' Runs at 6 PM on weekdays
-' Aggregates daily orders and sends summary to management
-SET SCHEDULE "0 18 * * 1-5"
-
-' ... implementation
-```
+Small tools, no hardcoded secrets, no invented keyword, and test data instead of live provider calls.
 
 ## See Also
 
-- [SET SCHEDULE](../04-basic-scripting/keyword-set-schedule.md) - Scheduling
-- [WEBHOOK](../04-basic-scripting/keyword-webhook.md) - Webhooks
-- [HTTP Keywords](../04-basic-scripting/keywords-http.md) - API calls
-- [Platform Comparison](./comparison-matrix.md) - Full comparison
+Authority: root `AGENTS.md` (Bot Scripts Architecture), the generated BASIC reference and `.product.gblite`.
+
+## Limits
+
+- No Zapier or Make importer, connector or operation-limit comparison exists here.
+- No keyword is assumed available without the generated BASIC reference.
+- The desktop edition exposes Chat and Drive only.
+
+## Related
+
+- [Platform Comparison Matrix](./comparison-matrix.md)
+- [BASIC vs Automation Tools](../04-basic-scripting/basic-vs-automation-tools.md)
+- [Webhook Integrations and Jobs Examples](../04-basic-scripting/examples-consolidated.md)
+- [Migration Overview](./overview.md)

@@ -1,36 +1,41 @@
 # Virtual Desktop (VDI) 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface.
+<img src="../../assets/suite/vdi-screen.svg" alt="Virtual Desktop connection screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where Virtual Desktop appears in the General Bots desktop">
 
-<img src="../../assets/suite/vdi-screen.svg" alt="Vdi Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-VDI connects the suite to remote desktops. Instead of leaving the browser to reach a machine elsewhere, the remote session opens inside the suite as a window.
+The Desktop registry entry (`desktop`) is a virtual desktop infrastructure connection, served by `botui/ui/suite/desktop/vdi.html`.
 
-## What it does
+## Open it
 
-| Capability | Detail |
+The registry lists `desktop` as preview-only and outside the 7.0 always-visible list. Turn on **Preview mode**, click **Start**, type **Desktop** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Connections** | Define remote desktop connections by `host:port` |
-| **VNC** | Connect to VNC servers, including password authentication |
-| **RDP** | Remote Desktop Protocol connections |
-| **Session window** | The remote session runs inside the suite's window manager |
+| Start a connection | **New Connection**, **Connect**, **Save & Connect** |
+| Choose the target | **Connection Name**, **Hostname or IP**, **Port**, **Protocol** |
+| Authenticate | **Authentication**, **None**, **Password**, **VNC Authentication** |
+| Check state | **Connecting...**, **Disconnected**, **No connections yet** |
+| View the desktop | **Fullscreen**, **Fit to Window**, **Actual Size**, **Stretch** |
+| End the session | **Disconnect** |
 
-## Why it is useful
+1. Open **Virtual Desktop** and choose **New Connection**.
+2. Fill **Connection Name**, **Hostname or IP**, **Port** and **Protocol**, then set **Authentication** and choose **Save & Connect**.
+3. Use **Fit to Window**, **Actual Size** or **Stretch** while connected, and **Disconnect** to end the session.
 
-Operational work often requires a machine that is not the one you are sitting at — a build host, a legacy system, a machine on another network. VDI keeps that session alongside the tasks and notes that describe why you opened it.
+## Limits
 
-## Opening it
+- The registry lists `desktop` as preview-only; it is not in any `apps=` tier.
+- With no saved connections the UI reads **No connections yet**; before connecting its state is **Disconnected**.
+- The shipped credential options are **None**, **Password** and **VNC Authentication**.
 
-VDI is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **VDI** from the app menu.
+## Related
 
-## Security note
-
-A remote desktop connection carries credentials and full control of the target machine. Restrict who can define connections, prefer key-based or directory-backed authentication over stored passwords, and confirm that the target is reachable only from networks you intend. Nothing here should be exposed to the public internet directly — reach it through your normal access path (VPN, tunnel or the [Browser](./browser.md) proxy).
-
-## See Also
-
-- [Browser](./browser.md) - Web sessions inside the suite
-- [Terminal](./terminal.md) - Command line access
-- [Security Policy](../../09-security/security-policy.md) - Access rules
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Browser](./browser.md) — the embedded browser app
+- [Terminal](./terminal.md) — shell inside a VM
+- [Security policy](../../09-security/security-policy.md)
+- [Suite apps](./README.md)

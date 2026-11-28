@@ -1,78 +1,60 @@
 # Service Layer 🟡 BETA
 
-The service layer is the set of in-process modules `botserver` mounts at boot.
-It is **not** a list of crates: crates live in `botserver/crates/*` (see
-[Module Structure](./crates.md)) and are reached through Cargo features.
+Use this runbook when a mounted service fails to start or you need to confirm which in-process modules the binary wired at boot.
 
-Authority for this page: `botserver/src/main_module/mod.rs`,
-`botserver/src/core/mod.rs` and the directories they declare.
+<img src="../assets/guides/admin-map.svg" alt="The Admin guide path: install, secure, configure and operate the server.">
 
-## `main_module/` — process wiring
+## When to use
 
-Declared in `botserver/src/main_module/mod.rs`:
+- A route, monitor or background loop is missing after startup.
+- You are changing a feature flag and need to know which host module mounts it.
+- Do not use it as a crate catalog; see [Module Structure](./crates.md).
 
-| Module | Responsibility |
+## Before you start
+
+| Authority | What it declares |
 |---|---|
-| `init` / `init_tasks` | bootstrap sequence, task scheduler start-up |
-| `server/` | Axum server, auth layer, rate limits, fallback responses |
-| `routes/` | hand-written route modules (`chat_handlers.rs`, `product_handlers.rs`, `catalog.rs`, `org_handlers/`, `feature_routers/`, …) |
-| `drive_monitors/` | Drive (OtterIO `.gbai`) scanning, bot discovery, reload on ETag change |
-| `git_bot_monitor/` | pulls git-owned bots every 15 s into the work dir |
-| `state_builder.rs` | assembles `AppState` from config, pools and caches |
-| `background.rs`, `auto_service.rs` | long-running loops |
-| `event_dispatcher.rs`, `channel_delivery.rs` | outbound event and channel fan-out |
-| `ui_plan/` | `__ui_plan__` handling for the web channel |
-| `wizard_provision/` | first-run provisioning of stack components |
-| `health.rs`, `shutdown.rs`, `migrations.rs` | health probes, graceful shutdown, Diesel migrations |
+| `botserver/src/main_module/mod.rs` | Process wiring: `init`, `server/`, `routes/`, `drive_monitors/`, `git_bot_monitor/`, `state_builder.rs`, `health.rs`, `shutdown.rs`. |
+| `botserver/src/core/mod.rs` | Runtime state: `state.rs`, `config.rs`, `secrets/`, `session/`, `bot/`, `directory/`, `oauth/`. |
+| `botserver/src/basic/` | The Rhai script host and local keyword registrations. |
+| `botserver/src/apps/registry/` | The single app catalog (`all_apps()`). |
+| `botserver/src/security/` | `SafeCommand`, `log_and_sanitize`, SQL guards and rate limits. |
 
-## `core/` — runtime state and engines
+A crate is never a module of the binary; it is enabled by a Cargo feature and mounted by one of these hosts.
 
-| Module | Responsibility |
+## Steps
+
+1. Confirm the feature bundle you built with; see [Building from Source](./building.md).
+2. Start the process and watch `botserver.log` for bootstrap and `[drive_monitor]` lines.
+3. If a capability is absent, grep the host module for the route or feature before changing configuration.
+4. Make the smallest change in the owning module, then restart only after the change is saved.
+
+## Verify
+
+| Check | Expected result |
 |---|---|
-| `state.rs` | `AppState` shared by every handler |
-| `config.rs`, `config_reload.rs` | configuration read/reload |
-| `secrets/` | Vault-backed secret resolution |
-| `session/` | user session records and lifecycle |
-| `bot/` | chat engine: `ws/` (handshake, frames, streaming), `pipeline/`, `api_catalog/`, `endpoint_inventory*.rs`, `kb_context/`, `sandbox/`, `runs/` |
-| `directory/` | Zitadel-backed directory operations |
-| `oauth/` | OAuth flows |
-| `home_site.rs`, `peer_network*.rs` | per-tenant home sites and peer federation |
-| `user_memory.rs`, `desktop_activity.rs`, `computer_use.rs` | memory hooks, desktop and computer-use surfaces |
-| `ai_accounts*.rs` | per-tenant LLM account records |
+| API health | `GET /health` returns 200. |
+| Routes | The generated REST reference lists the route you expected. |
+| Monitors | `[drive_monitor]` lines show bot discovery without repeated failures. |
+| App catalog | `GET /api/apps/catalog` returns the entries from `all_apps()`. |
+| Error handling | No raw error string or panic appears in the response or the log. |
 
-## `basic/` — script host
+## Roll back
 
-`basic/` registers the BASIC keyword surface and runs `.gbdialog` scripts. The
-keywords themselves live in `botserver/src/basic/keywords/` and in the
-`botbasic_*` crates (`botbasic_core`, `botbasic_ai`, `botbasic_comms`,
-`botbasic_data`, `botbasic_system`, `botbasic_compiler`, `botbasic_types`).
-Execution is Rhai-based; `tables.bas` is parsed at compile time, not called.
+1. Restore the previous module source or feature bundle, not just the configuration value.
+2. Restart the process and re-run the Verify table.
+3. If Drive content was touched, restore it from a `/tmp` copy; do not leave a git-owned `.gbdialog` or `.gbot` edited only in Drive.
 
-## `apps/` and `security/`
+## Limits
 
-- `apps/registry/` is the single source of the suite app catalog
-  (`all_apps()`); `apps/commands/` holds per-app command surfaces used by
-  `deep_link_params_for_app` and the UI planner.
-- `security/` holds the mandatory guards: `command_guard` (`SafeCommand`),
-  `error_sanitizer` (`log_and_sanitize`), `sql_guard`, rate limiting and CSRF.
+| Claim | Status |
+|---|---|
+| A crate is a module | False; crates are reached through features and mounted by a host module. |
+| `botserver` as a library | No `[lib]` target; other crates cannot `use botserver::...`. |
+| Service inventory | Only modules declared in `main_module/mod.rs` and `core/mod.rs` count. |
 
-## Layering
+## Related
 
-```
-main.rs
- └── main_module (wiring: init → server → routes)
-      └── core (state, bot engine, sessions, secrets)
-           └── basic (script host) → botbasic_* crates
-                └── feature crates (botcrm, botbilling, botdrive, …)
-```
-
-Dependencies point downward only. A feature crate never imports `botserver`
-(it has no library target); it exposes `routes()`/handlers that `botserver`
-mounts behind a Cargo feature.
-
-## Error handling
-
-Every service returns `anyhow::Result<T>` (or a crate-local error) and
-propagates with `?`. `panic!`, `unwrap` and `expect` are forbidden outside
-tests; user-facing HTTP errors go through `log_and_sanitize` so internal detail
-never reaches the client.
+- [Module Structure](./crates.md) — workspace members behind the features.
+- [Architecture Overview](./architecture.md) — how these layers fit the runtime.
+- [Container Deployment](./containers.md) — restarting the container that hosts the process.

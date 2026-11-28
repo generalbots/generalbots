@@ -1,316 +1,161 @@
 # Introduction to General Bots 🟡 BETA
 
-> **⚡ Want to skip ahead?** [Quick Start →](./01-getting-started/quick-start.md) gets you running in 5 minutes.
+This page orients a new reader in the Desktop guide and points to the guide that fits the task.
 
-**Build conversational AI bots in minutes, not months.** General Bots lets you create intelligent chatbots by writing simple [BASIC scripts](./04-basic-scripting/basics.md) and dropping in your [documents](./02-architecture-packages/gbkb.md). No complex frameworks, no cloud dependencies, no AI expertise required.
-
-| Your Goal | Go To |
-|-----------|-------|
-| Run a bot NOW | [Quick Start](./01-getting-started/quick-start.md) |
-| Understand the vision | Keep reading below |
-| Write your first script | [Chapter 06: BASIC Dialogs](./04-basic-scripting/README.md) |
-| Add documents to bot | [Chapter 02: Packages](./02-architecture-packages/README.md) |
+![The four BotBook guides: Lite, Desktop, Admin and Dev.](./assets/guides/guide-map.svg)
 
 ## The No Forms Movement
 
-<img src="./assets/general-bots-2017.svg" alt="General Bots in 2017" style="max-height: 300px; width: 100%; object-fit: contain;">
+![The General Bots mark.](./assets/general-bots-2017.svg)
 
-Since 2017, Pragmatismo has championed the **No Forms** philosophy. The idea is simple but revolutionary:
-
-> **People should converse, not fill forms.**
-
-Traditional software forces users into rigid forms with dropdowns, checkboxes, and validation errors. But humans don't communicate that way. We talk. We explain. We ask questions.
-
-General Bots was born from this vision: **replace forms with conversations**.
+A tool's inputs can be collected in a conversation. The declarations live in the `.bas` file; the dialog is written by the assistant.
 
 ### Before: The Form Experience
 
-```
-┌─────────────────────────────────────────┐
-│ Customer Support Form                    │
-├─────────────────────────────────────────┤
-│ Name: [_______________]                  │
-│ Email: [_______________]                 │
-│ Department: [Select ▼]                   │
-│ Priority: ○ Low ○ Medium ○ High         │
-│ Subject: [_______________]               │
-│ Description:                             │
-│ [                                    ]   │
-│ [                                    ]   │
-│                                          │
-│ Attachments: [Choose File]               │
-│                                          │
-│ [Submit]                                 │
-│                                          │
-│ ⚠️ Error: Email format invalid           │
-│ ⚠️ Error: Description required           │
-└─────────────────────────────────────────┘
-```
-
-**Problems:**
-- Intimidating for users
-- Requires learning the interface
-- Validation errors frustrate
-- No guidance or context
-- One-size-fits-all approach
+| Form step | Conversation equivalent |
+|---|---|
+| Fields with labels | `PARAM` declarations in a tool |
+| Validation rules | The tool's `DESCRIPTION` and parameter types |
+| Submit button | A send action in chat |
 
 ### After: The Conversation Experience
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>I need help with my order</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>I'd be happy to help! What's your order number?</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>It's 12345</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Found it - your laptop order from last week. What's the issue?</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>It arrived damaged</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>I'm sorry to hear that. I'll create a return label for you.</p>
-      <p>Should I send it to your email on file?</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Yes please</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>✅ Done! Check your inbox. Is there anything else?</p>
-      <div class="wa-time">10:31</div>
-    </div>
-  </div>
-</div>
+1. Ask for the action in plain words.
+2. Answer the follow-up questions.
+3. Read the result in the chat reply.
 
-**Benefits:**
-- Natural and intuitive
-- Guides users step by step
-- Adapts to each situation
-- No errors, just clarifications
-- Feels like talking to a human
+This is a description of the tool path, not a promise that every product flow is conversational.
 
 ### Projections, Not Screens
 
-The No Forms philosophy extends beyond chat. In General Bots:
-
-- **Visualizations replace dashboards** - Data is projected contextually, not displayed in static grids
-- **Conversations replace menus** - Ask for what you need, don't hunt through options
-- **AI handles complexity** - The system adapts, users don't configure
-- **Voice-first design** - Everything works without a screen
-
-This is why General Bots focuses on:
-1. **Conversational interfaces** - Chat, voice, messaging
-2. **Contextual projections** - Show relevant info when needed
-3. **Minimal UI** - The less interface, the better
-4. **AI interpretation** - Understand intent, not just input
+The suite also ships app windows. Use [Find an app](./desktop/01-find-an-app.md) to see what is actually in the launcher; this page does not claim that screens have been replaced everywhere.
 
 ## Quick Example
 
-Want a student enrollment bot? Here's all you need:
+1. Add documents to the bot's `.gbkb/` folder.
+2. Add a tool to `.gbdialog/` with `PARAM` declarations and a `DESCRIPTION`.
+3. Ask a question in chat.
 
-1. **Drop your documents** in a [`.gbkb` folder](./02-architecture-packages/gbkb.md):
-```
-edu.gbkb/
-  enrollment-policy.pdf
-  course-catalog.pdf
-```
-
-2. **Write a simple [tool](./03-knowledge-ai/kb-and-tools.md)** (optional):
 ```basic
-' enrollment.bas
-PARAM name, email, course
-SAVE "enrollments.csv", name, email, course
-TALK "Welcome to " + course + "!"
+PARAM topic:string DESCRIPTION "The topic to record"
+DESCRIPTION "Records a short note"
+TALK "Noted: " + topic
 ```
 
-3. **Chat naturally**:
-```
-User: I want to enroll in computer science
-Bot: I'll help you enroll! What's your name?
-User: Sarah Chen
-Bot: Welcome to Computer Science, Sarah!
-```
-
-No form. No UI. Just conversation.
+The compiler parses `PARAM` and `DESCRIPTION`; see [BASIC Basics](./04-basic-scripting/basics.md), the [BASIC Scripting chapter](./04-basic-scripting/README.md) and the [knowledge base chapter](./02-architecture-packages/gbkb.md).
 
 ## What Makes General Bots Different
 
 ### Just Run It
-```bash
-./botserver
-```
-That's it. No Kubernetes, no cloud accounts. The [bootstrap process](./01-getting-started/installation.md) installs everything locally in 2-5 minutes. PostgreSQL, vector database, object storage, cache - all configured automatically with secure credentials stored in Vault.
+
+Run `./botserver` and check `http://localhost:8080/health`. See [Installation](./01-getting-started/installation.md) for the dependency check and [Quick Start](./01-getting-started/quick-start.md) for the first answer.
 
 ### Real BASIC, Real Simple
-We brought BASIC back for conversational AI. See our [complete keyword reference](./04-basic-scripting/keywords.md):
-```basic
-' save-note.bas - A simple tool
-PARAM topic, content
-SAVE "notes.csv", topic, content, NOW()
-TALK "Note saved!"
-```
 
-Four lines. That's a working tool the AI can call automatically.
+A tool needs a short script and a description. Verified calling forms are in the [BASIC keywords](./04-basic-scripting/keywords.md) page and the generated reference.
 
 ### Documents = Knowledge
-Drop PDFs, Word docs, or text files into `.gbkb/` folders. They're instantly searchable. No preprocessing, no configuration, no pipelines. The bot answers questions from your documents automatically.
+
+Documents under `.gbkb/` supply the content the assistant can use. See [KB and TOOL System](./03-knowledge-ai/kb-and-tools.md) for the two surfaces.
 
 ### Tools = Functions
-Create `.bas` files that the AI discovers and calls automatically. Need to save data? Send emails? Call APIs? Just write a tool. The AI figures out when and how to use it.
+
+A `.bas` file declared with `PARAM` and `DESCRIPTION` becomes a tool the assistant can call. The tool's source is in the bot's repository or Drive work dir, not in the chat log.
 
 ## Architecture at a Glance
 
-General Bots is a single binary that includes everything:
+![The product shape: a botserver process, a botui front end and bot files in Drive.](./assets/architecture-overview.svg)
 
-<img src="./assets/architecture-overview.svg" alt="General Bots Architecture" style="max-height: 400px; width: 100%; object-fit: contain;">
-
-One process, one port, one command to run. Deploy anywhere - laptop, server, Incus container.
+| Part | Where it lives |
+|---|---|
+| Server | `botserver` binary and feature crates under `botserver/crates/` |
+| UI | `botui/ui/` for suite, cloud and login |
+| Bot files | Drive prefixes under `{org}.gborg/{workspace}.gbai/` |
+| Generated reference | Published tables for routes, keywords, apps and schema |
 
 ## Real-World Use Cases
 
 ### Customer Support Bot
-```
-documents: FAQs, policies, procedures
-tools: ticket creation, status lookup
-result: 24/7 support that actually helps
-```
+
+Provide manuals in `.gbkb/` and a tool for the action, such as recording a ticket.
 
 ### Employee Assistant
-```
-documents: HR policies, IT guides, company info
-tools: leave requests, equipment orders
-result: Instant answers, automated workflows
-```
+
+Provide policies in `.gbkb/` and a tool for the request to be recorded.
 
 ### Sales Catalog Bot
-```
-documents: product specs, pricing sheets
-tools: quote generation, order placement
-result: Interactive product discovery
-```
+
+Provide product documents in `.gbkb/` and a tool for a quote.
 
 ### Meeting Assistant
-```
-documents: agenda, previous minutes
-tools: action item tracking, scheduling
-result: AI-powered meeting facilitator
-```
+
+Provide an agenda in `.gbkb/` and a tool for the follow-up action.
+
+These are input combinations. No result is guaranteed by this page.
 
 ## The Package System
 
-Bots are organized as packages - just folders with a naming convention:
+1. Create `{bot}.gbot/`, `{bot}.gbdialog/`, `{bot}.gbkb/` and `{bot}.gbdrive/` under a workspace prefix.
+2. Put `config.csv` and `PROMPT-{CHANNEL}.md` in `.gbot/`.
+3. Put `start.bas` and tools in `.gbdialog/`.
+4. Let `drive_monitor` register the bot.
 
-```
-my-bot.gbai/                    # Package root
-├── my-bot.gbdialog/            # BASIC scripts
-│   └── start.bas               # Entry point
-├── my-bot.gbkb/                # Knowledge base
-│   ├── policies/               # Document collection
-│   └── procedures/             # Another collection
-└── my-bot.gbot/                # Configuration
-    └── config.csv              # Bot settings
-```
-
-Copy the folder to deploy. That's it. No XML, no JSON schemas, no build process.
+The `work/` folder is an internal materialization target. See [Packages](./02-architecture-packages/README.md) and [Templates](./02-architecture-packages/templates.md).
 
 ## Getting Started in 3 Steps
 
 ### 1. Install (2 minutes)
-```bash
-wget https://github.com/generalbots/generalbots/releases/latest/download/botserver-linux-x86_64
-chmod +x botserver-linux-x86_64
-mv botserver-linux-x86_64 botserver
-./botserver
-```
+
+Run `./PROD-DEPENDENCIES.sh --check`, install what it reports, then run `./botserver`. See [Installation](./01-getting-started/installation.md).
 
 ### 2. Open Browser
-```
-http://localhost:8080
-```
+
+Open `http://localhost:3000` and select a bot.
 
 ### 3. Start Chatting
-The default bot is ready. Ask it anything. Modify `templates/default.gbai/` to customize.
+
+Type a short question and press **Enter**. Continue with [Chapter 01](./01-getting-started/README.md).
 
 ## Core Philosophy
 
-1. **No Forms** - Conversations replace forms everywhere
-2. **Simplicity First** - If it needs documentation, it's too complex
-3. **Everything Included** - No external dependencies to manage
-4. **Production Ready** - Secure, scalable, enterprise-grade from day one
-5. **AI Does the Work** - Don't write logic the LLM can handle
-6. **Projections Over Screens** - Show data contextually, not in dashboards
+1. Verify a claim against source before publishing it.
+2. Keep bot files in Drive, not in the local `work/` folder.
+3. Use the generated tables for exhaustive lists.
+4. Match the reader to the guide: Lite, Desktop, Admin or Dev.
 
 ## Technical Highlights
 
-- **Language**: Written in Rust for performance and safety
-- **Database**: PostgreSQL with Diesel ORM
-- **Cache**: Redis-compatible cache for sessions
-- **Storage**: S3-compatible object store (OtterIO)
-- **Vectors**: Qdrant for semantic search
-- **Security**: Vault for secrets, Argon2 passwords, AES encryption
-- **Identity**: Zitadel for authentication and MFA
-- **LLM**: OpenAI API, Anthropic, Groq, or local models
-- **Scripting**: Rhai-powered BASIC interpreter
+| Area | What the repository uses |
+|---|---|
+| Language | Rust |
+| Database | PostgreSQL with Diesel |
+| Cache | Valkey |
+| Object storage | OtterIO (S3-compatible) |
+| Vector store | Qdrant |
+| Secrets | Vault-compatible service |
+| Identity | Zitadel |
+| Scripts | Rhai-backed BASIC |
+| Front end | HTMX in the suite |
+
+Versions are pinned in `botserver/3rdparty.toml` and the root manifest; this page states none.
 
 ## A Brief History
 
-**2017** - Pragmatismo launches General Bots with the No Forms manifesto. The vision: conversational interfaces should replace traditional forms in enterprise software.
-
-**2018-2020** - Node.js implementation gains traction. Hundreds of bots deployed across banking, healthcare, education, and government sectors in Brazil and beyond.
-
-**2021-2023** - Major enterprises adopt General Bots for customer service automation. The platform handles millions of conversations.
-
-**2024** - Complete rewrite in Rust for performance, security, and reliability. Version 6.0 introduces the new architecture with integrated services.
-
-**Today** - General Bots powers conversational AI for organizations worldwide, staying true to the original vision: **people should converse, not fill forms**.
+Release facts live in the generated [What shipped](./what-shipped.md) page and in repository issues. This page records no dates or version claims.
 
 ## What's Next?
 
-- **[Chapter 01](./01-getting-started/README.md)** - Install and run your first bot
-- **[Chapter 02](./02-architecture-packages/README.md)** - Understanding packages
-- **[Chapter 06](./04-basic-scripting/README.md)** - Writing BASIC dialogs
-- **[Templates](./02-architecture-packages/templates.md)** - Explore example bots
+- [GB Lite guide](./lite/index.md) — first use.
+- [Desktop guide](./desktop/index.md) — apps and daily work.
+- [Admin guide](./admin/index.md) — servers and channels.
+- [Developer guide](./dev/index.md) — code and generated reference.
 
 ## Community
 
-General Bots is open source (MIT) developed by GeneralBots.org and contributors worldwide.
+The project is MIT licensed. Use the repository issue tracker for reports and contributions.
 
-- **GitHub**: https://github.com/generalbots/generalbots
-- **Version**: 7.1.2
-- **Status**: Production Ready
+## Related
 
-Ready to build your bot? Turn to [Chapter 01](./01-getting-started/README.md) and let's go!
-
----
-
-<div align="center">
-  <img src="./assets/general-bots-2017.svg" alt="General Bots" width="200">
-  <br>
-  <em>Built with ❤️ from Brazil since 2017</em>
-</div>
+- [Quick Start](./01-getting-started/quick-start.md)
+- [Chapter 01](./01-getting-started/README.md)
+- [Desktop guide](./desktop/index.md)

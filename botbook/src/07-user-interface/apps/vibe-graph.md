@@ -1,33 +1,39 @@
 # Knowledge Graph (Vibe) 🟡 PREVIEW
 
-> **Preview application.** Part of the [Vibe](./vibe.md) workspace, usable today, not yet part of the supported surface.
+<img src="../../assets/suite/vibe-graph-screen.svg" alt="Vibe knowledge graph screen">
 
+<img src="../../assets/guides/desktop-map.svg" alt="Where the knowledge graph view appears in the desktop">
 
-<img src="../../assets/suite/vibe-graph-screen.svg" alt="Vibe-Graph Interface Screen" style="max-width: 100%; height: auto;">
+## What it is
 
-The Knowledge Graph shows how a Vibe project is actually wired: which use cases it answers, which runs executed them, and which tools each run reached for.
+Knowledge Graph is a toolwindow inside [Vibe](./vibe.md) that shows a project's asks, plan and AGENTS.md directives as a graph.
 
-## What it does
+## Open it
 
-| Capability | Detail |
+Open **Vibe** from **Start** (with **Preview mode** on) and choose the **Knowledge Graph** tool window on Vibe's toolbar. There is no `vibe-graph` tile in **Start**.
+
+## Do this
+
+| Task | Label you will see |
 |---|---|
-| **Use cases** | The things the project is built to do |
-| **Runs** | Individual executions, including when they happened and how they ended |
-| **Tool usage** | The tools each run invoked, attached to the run that called them |
-| **Panel view** | Opens as a window in the suite, with a side panel for detail on the selected node |
+| Open the graph | **KNOWLEDGE GRAPH**, **Loading graph…** |
+| Follow a user ask | **User asks**, **Loading asks…** |
+| Read the plan | **TODO plan**, **Loading plan…** |
+| Read directives | **AGENTS.md directives**, **Loading directives…** |
+| Read the legend | **use case**, **run**, **tool** |
+| Check metrics | [Vibe Metrics](./vibe-metrics.md) — **Refresh** |
 
-## Why it is worth opening
+1. Open [Vibe](./vibe.md) and choose **Knowledge Graph**.
+2. Wait for **Loading graph…** to clear, then follow **User asks** and **TODO plan**.
+3. Use the legend (**use case**, **run**, **tool**) to read the nodes.
 
-When a project behaves unexpectedly, this is usually the fastest way to find out why: you can see which run made which decision, rather than reasoning from the prompt alone. It is the audit trail of an agentic project.
+## Limits
 
-## Opening it
+- The registry has no `vibe-graph` entry; this is a Vibe toolwindow (`vibeGraphPanel`) with no launcher visibility or status of its own.
+- The labels above are the shipped sections; no additional graph operation is declared in the markup.
 
-Turn on the **Preview** switch in the left sidebar, then open **Knowledge Graph** from the app menu. It is scoped to the **currently selected Vibe project**, so select the project first.
+## Related
 
-You can also ask for it in conversation — the assistant can open the knowledge graph as a window.
-
-## See Also
-
-- [Vibe](./vibe.md) - The project workspace this belongs to
-- [Vibe Metrics](./vibe-metrics.md) - Cost and budget telemetry
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Vibe](./vibe.md)
+- [Vibe Metrics](./vibe-metrics.md)
+- [Suite apps](./README.md)

@@ -1,116 +1,78 @@
 # Core Features 🟡 BETA
 
-Technical overview of botserver capabilities. For the complete feature matrix, see [Feature Reference](./README.md).
+This page maps the platform's shipped capabilities to the crate or configuration key that implements each one; for the full feature matrix, see [Feature Reference](./README.md).
+
+![Developer guide map](../assets/guides/dev-map.svg)
+
+## Capability map
+
+| Capability | Owner |
+|---|---|
+| Channels | `botchannels` and per-channel crates |
+| Scripting | `botbasic_*` and local keywords |
+| Retrieval | `botserver/src/core/bot/kb_context/` |
+| Vectors | `botqdrant` |
+| Tasks | `botautomation`, `botautotask` |
+| Integrations | `botintegrations` |
 
 ## Multi-Channel Communication
 
-| Channel | Protocol | Keywords |
-|---------|----------|----------|
-| Web Chat | WebSocket | `TALK`, `HEAR` |
-| WhatsApp | Cloud API | `SEND`, `SEND TEMPLATE` |
-| Email | SMTP/IMAP | `SEND MAIL` |
-| Teams | Graph API | `SEND` |
-| Voice | WebRTC | `PLAY`, `RECORD` |
-
-All channels share the same conversation logic through a unified abstraction.
+`botchannels`, `botwhatsapp`, `bottelegram`, `botinstagram` and `botmsteams` provide channel adapters. See [Multi-Channel Support](./channels.md) and the [channels chapter](../06-channels/README.md).
 
 ## Authentication & Sessions
 
-- **Password Hashing**: Argon2 with secure defaults
-- **Session Tokens**: Cryptographically secure generation
-- **Session Persistence**: Survives restarts (database-backed)
-- **User Isolation**: Each user has isolated session state
+`botsecurity`, `botsecurity-auth` and `botcore` own identity, roles and sessions. A WebSocket handshake resolves the user before any per-user lookup runs.
 
 ## BASIC Scripting
 
-Built on the Rhai engine with custom keywords:
-
-```basic
-TALK "Hello!"                    ' Output
-HEAR name AS NAME                ' Input with validation
-result = LLM "Summarize: " + text  ' AI integration
-USE KB "docs"                    ' Knowledge base
-```
-
-Scripts stored as `.gbdialog` files in bot packages.
+`botbasic_core`, `botbasic_compiler`, `botbasic_ai`, `botbasic_data` and `botbasic_comms` implement the language; local keywords live in `botserver/src/basic/keywords/`. See the [BASIC Reference](../04-basic-scripting/README.md).
 
 ## LLM Integration
 
-| Provider | Models | Features |
-|----------|--------|----------|
-| OpenAI | GPT-5, o3 | Streaming, function calling |
-| Anthropic | Claude Sonnet 4.5, Opus 4.5 | Analysis, coding, guidelines |
-| Local | GGUF models | GPU acceleration, offline |
-
-Features: prompt templates, context injection, token management, cost optimization.
+`botllm` and the provider factory build a model from bot configuration; retrieval is in `botserver/src/core/bot/kb_context/`. See [AI and LLM](./ai-llm.md).
 
 ## Knowledge Base
 
-- **Vector Database**: Qdrant for semantic search
-- **Document Processing**: PDF, DOCX, HTML, TXT extraction
-- **Auto-Indexing**: Documents indexed on upload
-- **Context Retrieval**: Automatic injection into LLM prompts
+`.gbkb` folders are indexed into tenant-scoped Qdrant collections by `botqdrant`; retrieval is mode-driven. See [Knowledge Base](./knowledge-base.md).
 
 ## Storage
 
 ### Object Storage (S3-Compatible)
 
-- Bucket management
-- Secure credential-based access
-- Template and asset storage
+Drive uses OtterIO buckets: `{org}.gborg` contains workspaces, and bot prefixes live inside a workspace.
 
 ### File Monitoring
 
-- Real-time change detection
-- Automatic processing triggers
-- Event-driven workflows
+`botserver/src/main_module/drive_monitors/` scans buckets, materialises bots and recompiles changed scripts. See [Drive Monitor](./drive-monitor.md).
 
 ## Database
 
-PostgreSQL with Diesel ORM:
-
-- Connection pooling (R2D2)
-- Automatic migrations
-- ACID transactions
-
-Key tables: `users`, `bots`, `sessions`, `messages`, `conversations`
+Diesel and `botschema` own the schema; migrations are the only way to change it.
 
 ## Automation
 
-```basic
-SET SCHEDULE "0 9 * * *"  ' Daily at 9 AM
-SEND MAIL "team@company.com", "Daily Report", report
-```
-
-- Cron scheduling
-- Event triggers
-- Background jobs
+`botautomation` and `botautotask` implement scheduled and AI-generated work. See [Automation](./automation.md).
 
 ## Security
 
-| Feature | Implementation |
-|---------|----------------|
-| Password Storage | Argon2 |
-| Data at Rest | Not provided platform-wide; selected sensitive fields only (`encrypt_field`) |
-| Sessions | Cryptographic tokens |
-| API Access | Token-based auth |
-| Transport | TLS via proxy |
+`botsecurity-protection` and `botsecurity-crypto` provide guards, redaction and encryption; credentials are loaded from Vault.
 
 ## Optional Components
 
-| Component | Port | Purpose |
-|-----------|------|---------|
-| Email Server | 25/993 | SMTP/IMAP |
-| Video Server | 7880 | LiveKit meetings |
-| Vector DB | 6333 | Qdrant search |
-| Time-Series | 8086 | InfluxDB metrics |
+Feature gates in `botserver/Cargo.toml` decide which crates compile. See [Feature Editions](./editions.md).
 
 ## Extensibility
 
-- **Custom Keywords**: Add BASIC keywords in Rust
-- **Tool Integration**: Call external APIs from scripts
-- **Custom Channels**: Implement new communication channels
-- **LLM Providers**: Add new AI providers
+`botintegrations` registers provider adapters; only actions backed by an adapter can execute.
+
+## Limits
+
+- A capability without a compiled crate or a registered adapter is not shipped, even if a page mentions it.
+- Feature flags decide compilation; the product profile decides UI visibility.
+
+## Related
+
+- [Chapter overview](./README.md) - Index of this chapter.
 
 ## See Also
 

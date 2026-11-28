@@ -1,168 +1,42 @@
 # Workspace 🟡 PREVIEW - Pages & Blocks
 
-> **Notion-style page editor**
+<img src="../../assets/suite/workspace-screen.svg" alt="Workspace screen">
 
-<img src="../../assets/suite/workspace-screen.svg" alt="Workspace Interface Screen" style="max-width: 100%; height: auto;">
+<img src="../../assets/guides/desktop-map.svg" alt="Where Workspace appears in the General Bots desktop">
 
----
+## What it is
 
-## Overview
+Workspace is a collaborative workspace with pages and search (registry description for `workspace`).
 
-Workspace is the Notion-style page editor and knowledge base module in General Bots Suite. Create, organize, and collaborate on documents using flexible block-based editing. Workspace provides a powerful yet intuitive platform for team knowledge management and documentation.
+## Open it
 
----
+The registry lists `workspace` as preview-only. Turn on **Preview mode**, click **Start**, type **Workspace** and select its tile; see [Find an app](../../desktop/01-find-an-app.md).
 
-## Features
+## Do this
 
-### Pages
+| Task | Label you will see |
+|---|---|
+| Browse pages | **Pages**, **Recent**, **Favorites** |
+| Find a page | **Search pages...** |
+| Start a page | **Untitled**, **Select a page or create a new one** |
+| Write on a page | **Commands** |
+| Work with others | **Members**, **Invite Members** |
+| Maintain the space | **Templates**, **Trash**, **Settings** |
 
-Create and organize pages in a hierarchical structure.
+1. Open **Workspace** and use **Search pages...** or **Recent** to find a page.
+2. Create a page (it starts as **Untitled**) and use **Commands** to add blocks.
+3. Use **Invite Members** to share the space, and **Trash** for removed pages.
 
-| Action | Description |
-|--------|-------------|
-| **Create Page** | Start new document with title |
-| **Nest Pages** | Create sub-pages for organization |
-| **Favorite Pages** | Pin important pages for quick access |
-| **Move Pages** | Reorganize page hierarchy |
-| **Archive Pages** | Move unused pages to archive |
+## Limits
 
-### Blocks
+- The empty state reads **Your workspace pages will appear in the sidebar**; without a selected page the content says **Select a page or create a new one**.
+- **Service unavailable** is the app's own message when the backing service cannot be reached.
+- Preview-only: the registry assigns `workspace` to `LauncherVisibility::Preview`.
 
-Flexible content blocks for rich document creation.
+## Related
 
-| Block Type | Description |
-|------------|-------------|
-| **Text** | Paragraph text with formatting |
-| **Headings** | H1, H2, H3 headings for structure |
-| **Lists** | Bullet, numbered, and checkbox lists |
-| **Toggles** | Expandable/collapsible content sections |
-| **Code** | Code blocks with syntax highlighting |
-| **Callouts** | Highlighted information boxes |
-| **Quotes** | Blockquotes for references |
-| **Dividers** | Horizontal lines for separation |
-| **Images** | Embedded images with captions |
-| **Files** | Attached documents and media |
-
-### Search
-
-Full-text search across all workspace content.
-
-| Feature | Description |
-|---------|-------------|
-| **Quick Search** | Instant search as you type |
-| **Advanced Filters** | Search by type, author, date |
-| **Highlight Results** | Visual highlighting in search results |
-| **Recent Pages** | Quick access to recently edited |
-
-### Templates
-
-Pre-built page templates for common use cases.
-
-| Template | Description |
-|----------|-------------|
-| **Meeting Notes** | Structured meeting documentation |
-| **Project Brief** | Project planning and overview |
-| **Weekly Report** | Status update template |
-| **Brainstorm** | Idea capture and organization |
-| **Documentation** | Technical documentation format |
-
-### Collaboration
-
-Real-time collaboration features for teams.
-
-| Feature | Description |
-|---------|-------------|
-| **Comments** | Add comments to any block |
-| **Mentions** | Tag colleagues with @mentions |
-| **Version History** | View and restore previous versions |
-| **Page Sharing** | Share pages with specific people |
-| **Public Pages** | Publish pages to the web |
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `N` | Create new page |
-| `E` | Edit page |
-| `F` | Favorite/unfavorite page |
-| `S` | Focus search |
-| `Ctrl+Shift+F` | Full-screen edit mode |
-| `/` | Open block menu |
-| `?` | Show shortcuts |
-
----
-
-## Workspace via Chat
-
-### Creating a New Page
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create a new page: Product Roadmap Q3</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>✅ Page created:</p>
-      <p>📄 Product Roadmap Q3</p>
-      <p>📁 Location: Workspace root</p>
-      <p>✏️ Ready for editing</p>
-      <p>Would you like to add content or use a template?</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-</div>
-
-### Searching for Content
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Search for roadmap</p>
-      <div class="wa-time">14:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>🔍 Search results for "roadmap" (3 found):</p>
-      <p>📄 Product Roadmap Q3 - Edited 2 hours ago</p>
-      <p>📄 Engineering Roadmap 2024 - Edited yesterday</p>
-      <p>📄 Marketing Roadmap - Edited 3 days ago</p>
-      <div class="wa-time">14:30</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Reference
-
-Workspace operations are available via REST API:
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/workspace/pages` | GET | List all pages |
-| `/api/workspace/pages` | POST | Create new page |
-| `/api/workspace/pages/:id` | GET | Get page content |
-| `/api/workspace/pages/:id` | PUT | Update page |
-| `/api/workspace/pages/:id` | DELETE | Delete page |
-| `/api/workspace/pages/:id/blocks` | GET | Get page blocks |
-| `/api/workspace/pages/:id/blocks` | POST | Add block to page |
-| `/api/workspace/pages/:id/favorite` | POST | Toggle favorite |
-| `/api/workspace/pages/:id/comments` | GET | Get page comments |
-| `/api/workspace/search` | GET | Search workspace |
-| `/api/workspace/templates` | GET | List templates |
-
----
-
-## Related Pages
-
-- [Drive App](./drive.md) — Store and manage files
-- [Paper App](./paper.md) — Word processing documents
-- [Tasks App](./tasks.md) — Task management
-- [Chat App](./chat.md) — AI assistance for content creation
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Drive](./drive.md)
+- [Paper](./paper.md)
+- [Tasks](./tasks.md)
+- [Chat](./chat.md)
+- [Suite manual](../suite-manual.md)

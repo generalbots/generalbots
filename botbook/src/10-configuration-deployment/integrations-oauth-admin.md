@@ -1,146 +1,71 @@
 # Integrations OAuth Administration Runbook
 
-Integrations authenticate through the platform OAuth2 authorization-code
-broker (`/api/bots/:bot_id/integrations/oauth/:provider/start` and
-`/api/integrations/oauth/:provider/callback`). Client secrets never live in
-code: each deployment supplies its own provider application credentials,
-stored strictly in Vault.
+Register one OAuth application per deployment, store its client material in Vault, and verify the callback and token lifecycle before connecting a provider.
 
-## 0. One app per deployment — why not a single public client id
+*Admin guide · OAuth runbook*
 
-General Bots is open source: every installation runs on someone else's machine
-and domain. Shipping one maintainer-owned Google/Microsoft client id inside the
-product does not work, and it is not what the vendors allow:
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Connecting Google, Microsoft or Meta providers | Vendor admin access, Vault write access | Register, store, authorize, review scopes | Callback works, token in Vault only | Delete the connection row and revoke the grant |
 
-- **Exact redirect URIs.** Google and Microsoft require every redirect URI to
-  be registered verbatim — no wildcards — so a single client cannot cover
-  `https://<any-host>/api/integrations/oauth/gmail/callback`.
-- **Restricted scopes.** `gmail.readonly`, `drive.readonly` and Microsoft
-  `Mail.Read` are sensitive/restricted scopes. A client distributed to unknown
-  third parties must pass vendor verification (and, for Google restricted
-  scopes, an annual security assessment), and the maintainers would become the
- data controller for every installer's mailbox.
-- **Shared quota and abuse.** One client means one quota, one consent screen
-  and one suspension risk: a single abusive deployment can break integrations
-  for everyone.
-- **Trust.** A self-hoster's users should see *that operator's* application
-  name and legal terms on the consent screen, not the upstream project's.
+## When to use
 
-So: **each deployment registers its own app once** (about five minutes), and
-the operator configures it in Vault. Users never see a client id — they only
-click *Connect* and sign in.
+Use this runbook when an integration must act on behalf of a user, or when an OAuth connection fails after a vendor or deployment change.
 
-Two supported shapes:
+## Before you start
 
-| Shape | When | What is stored |
-|---|---|---|
-| Web client (**recommended**) | server install with a public hostname | `client_id` + `client_secret` |
-| Public/desktop client | local install, loopback or device redirect, no secret | `client_id` only (PKCE is always sent, and the flow works without a secret) |
+- One application per deployment. A single public client id shared across deployments mixes redirect URIs and token audiences; create a separate registration for each deployment.
+- OAuth connections are rows in `botintegrations` with a `vault_path`; credentials are loaded from Vault at use time (`handlers_lifecycle.rs`) and never enter the LLM context.
+- The stable callback is `GET /api/integrations/oauth/:provider/callback`; a bot-scoped variant is `/api/bots/:bot_id/integrations/oauth/:provider/callback` (`botintegrations/src/routes.rs`).
+- The vendor setup steps are in `botserver/src/apps/integration_catalog/auth_steps.rs`: Google Cloud Console for Google, Microsoft Entra for Microsoft Graph, Meta developer portal for Instagram and Facebook Pages.
 
-The local/desktop edition may ship a client id for its own loopback redirect
-(`http://127.0.0.1:<port>/...`) — that is the one case where a bundled,
-non-secret client id is legitimate; the vendor treats it as an installed app.
-
-## 1. Register the application with the vendor
-
-Create **one** developer application per provider family on the vendor console.
-The callback is the same for every bot in the deployment:
-
-```
-https://{your-host}/api/integrations/oauth/{provider}/callback
-```
-
-| Family | Vendor console | Callback |
-|---|---|---|
-| Google (Gmail, Drive, Calendar, Photos, Forms) | console.cloud.google.com → OAuth consent screen + OAuth client (Web) | `/api/integrations/oauth/gmail/callback`, `/api/integrations/oauth/drive/callback`, … |
-| Microsoft (Outlook, Outlook Calendar, OneDrive, SharePoint) | portal.azure.com → App registrations → Web redirect URI | `/api/integrations/oauth/onedrive/callback`, … |
-| HubSpot | app.hubspot.com → App Marketplace | `/api/integrations/oauth/hubspot/callback` |
-| Intercom | app.intercom.io → Developer Hub | `/api/integrations/oauth/intercom/callback` |
-| Todoist | developer.todoist.com → Apps | `/api/integrations/oauth/todoist/callback` |
-| Zoom | marketplace.zoom.us → OAuth app | `/api/integrations/oauth/zoom/callback` |
-| Notion | notion.so/my-integrations → External OAuth | `/api/integrations/oauth/notion/callback` |
-| Meta (Instagram, Facebook Pages) | developers.facebook.com → Facebook Login | `/api/integrations/oauth/instagram/callback` |
-
-The bot id travels inside the HMAC-signed `state`, which is what lets one
-callback serve every bot. Stage and production are registered separately
-because the host differs.
-
-Google requires the app to be **published** (or the user added as a test user)
-before anyone outside the project can consent; Gmail/Drive also need their API
-enabled in the project and the scopes added to the consent screen.
-
-## 2. Store the client in Vault
-
-Resolution order, first match wins:
-
-```
-gbo/{org_id}/{branch_id}/{bot_id}/integrations/oauth/{provider}   # per bot
-gbo/{org_id}/{branch_id}/integrations/oauth/{provider}            # per branch
-integrations/oauth/{provider}                                     # platform-wide
-```
-
-For a normal install, configure the platform-wide entry once:
+## Steps
 
 ```bash
-vault kv put secret/integrations/oauth/gmail \
-    client_id=<id> client_secret=<secret>
+# 1. Register the application with the vendor and add this deployment's
+#    callback URL to the allowed redirect URIs.
 
-vault kv put secret/integrations/oauth/onedrive \
-    client_id=<id> client_secret=<secret>
+# 2. Store the client id and secret in Vault under the connection's
+#    vault_path. Never put them in config.csv or .env.
+source <(grep -E '^VAULT_' "${WORKSPACE}/.env")
+export VAULT_ADDR="$VAULT_ADDR"
+export VAULT_CACERT="${WORKSPACE}/botserver-stack/conf/system/certificates/ca/ca.crt"
+export VAULT_TOKEN=$(cat /tmp/vault-token-gb 2>/dev/null || echo "$VAULT_TOKEN")
+VAULT_BIN="${WORKSPACE}/botserver-stack/bin/vault/vault"
+
+# 3. Start the authorization flow from the Integrations app and approve only
+#    the scopes required by the actions you enabled.
+
+# 4. Review the granted scopes after connecting; revoke and reconnect if
+#    broader access was approved.
+grep -iE "oauth callback|scope validated|ERROR" botserver.log | tail -30
 ```
 
-Describe a branch or a bot only when a tenant wants its own application. A
-missing entry makes *Authorize* answer HTTP 412 with the path it looked for.
+## Verify
 
-**Google needs offline consent** for a durable connection: the flow already
-sends `access_type=offline&prompt=consent`, which is what makes Google return a
-refresh token instead of a one-hour access token.
+| Check | Surface | Pass condition |
+|---|---|---|
+| Callback | `GET /api/integrations/oauth/:provider/callback` | authorization completes |
+| Vault | connection row's `vault_path` | client material present in Vault only |
+| Scopes | vendor consent screen | only the required scopes granted |
+| Token lifecycle | connection status | token refresh works without a new consent |
+| Logs | `botserver.log` | scope validation logged, no secret printed |
 
-## 3. Scopes requested by the built-in flow
+## Troubleshooting
 
-| Provider | Scope string |
-|---|---|
-| hubspot | `crm.objects.contacts.write crm.objects.deals.read` |
-| todoist | `data:read_write` |
-| google_drive | `https://www.googleapis.com/auth/drive.readonly` |
-| google_calendar | `https://www.googleapis.com/auth/calendar.events` |
-| google_photos | `https://www.googleapis.com/auth/photoslibrary.readonly` |
-| google_forms | `https://www.googleapis.com/auth/forms.body` |
-| youtube_analytics | `https://www.googleapis.com/auth/yt-analytics.readonly` |
-| outlook / outlook_calendar / onedrive / sharepoint | `offline_access https://graph.microsoft.com/.default` |
-| instagram | `instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management` |
-| facebook_pages | `pages_show_list,pages_read_engagement,pages_manage_posts` |
+| Symptom | Cause | Action |
+|---|---|---|
+| `redirect_uri_mismatch` | callback not registered for this deployment | add the exact callback URL at the vendor |
+| Token rejected | client material stored outside Vault | move it to the `vault_path` |
+| Too-broad access | over-broad consent | revoke and reconnect with fewer scopes |
 
-Least privilege: request only what enabled actions need; rotate client
-secrets on the vendor console and update Vault in the same window.
+## Roll back
 
-## 4. Token lifecycle
+🔴 Delete the integration connection through the documented surface and revoke the grant at the vendor, then remove the Vault entry only after confirming no other connection uses it. Record a leaked token through [incident response](../09-security/incident-response.md).
 
-Access tokens, rotated refresh tokens and expiry are persisted automatically
-(`token_refresh` worker runs hourly and refreshes anything expiring within two
-hours). No administrator action is required after initial configuration other
-than keeping the Vault envelope current when vendors rotate secrets.
+## Related
 
-### Meta (Instagram, Facebook Pages)
-
-The Meta code exchange answers with a user token that expires in about one
-hour, which is far shorter than any publishing workflow. The callback upgrades
-it in place with `grant_type=fb_exchange_token` and stores the resulting
-long-lived token (about 60 days); if the upgrade call fails the short-lived
-token is kept and the connection simply needs re-authorizing sooner.
-
-Instagram publishing additionally requires a Facebook Page token rather than
-the user token. The adapter resolves it at call time from
-`/me/accounts?fields=instagram_business_account,access_token`, so:
-
-- the authorized user must manage the Page the Instagram account is linked to;
-- the Instagram account must be a Business or Creator account (personal
-  accounts cannot publish through the Graph API);
-- a system-user token, or an envelope carrying `ig_user_id` together with
-  `page_access_token`, bypasses the discovery call.
-
-## 5. Troubleshooting
-
-- `412` at start: Vault envelope missing or lacks keys — recheck §2 path.
-- `state signature mismatch`: INTERNAL_API_TOKEN differs between nodes.
-- Vendor `invalid_grant`: refresh token revoked — disconnect and reconnect.
+- [Secrets management](./secrets-management.md)
+- [Rotate secrets runbook](./operations/runbook-rotate-secrets.md)
+- [Integration catalog](../06-channels/connectors/index.md)
+- [Security features](../09-security/security-features.md)

@@ -1,69 +1,59 @@
 # Signed Releases, SBOM and SLSA Provenance 🟡 BETA
 
-Every product release (`vMAJOR.MINOR.PATCH`) carries verifiable software
-identity. The `Release supply chain` workflow
-(`.github/workflows/release-provenance.yml`) runs as soon as the release is
-published: it inventories the build, signs every published asset with
-Sigstore/cosign, generates an SLSA v1.0 provenance statement, verifies the
-whole chain and only then attaches the trust material to the release.
+Verify a published release by checksum and provenance before installing it; a download alone is not evidence.
 
-## What is published next to the assets
+*Admin guide · release verification runbook*
 
-| File | Purpose |
-|------|---------|
-| `MANIFEST.json` | Every asset with its SHA-256 and byte size, plus release, commit, ref and CI run id. |
-| `SHA256SUMS` | One command check of the whole release (`sha256sum -c SHA256SUMS`). |
-| `sbom-source.cdx.json` | CycloneDX SBOM covering Rust (`pkg:cargo/`), JavaScript (`pkg:npm/`) and Python (`pkg:pypi/`) dependencies, including the vendored trees. |
-| `provenance.slsa.json` | in-toto Statement v1 with an SLSA v1.0 predicate: source repository, exact commit, tag, workflow, builder id and CI run invocation id. |
-| `<asset>.sig`, `<asset>.pem`, `<asset>.bundle` | Detached signature, keyless signing certificate and Sigstore bundle for **every** asset, including the two metadata files above. |
+| When to use | Before you start | Steps | Verify | Roll back |
+|---|---|---|---|---|
+| Installing a release, auditing the supply chain | Release assets and the matching checksum file | Download, compare SHA-256, check provenance | Every asset matches its published digest | Keep the prior binary and restore it |
 
-Signing is **keyless**: cosign obtains a short-lived certificate from the
-GitHub Actions OIDC identity of the workflow. There is no signing key, token
-or certificate stored in this repository and no CDN-hosted key material.
+## When to use
 
-## Fail closed
+Use this runbook before replacing an installed binary or desktop package with a downloaded release.
 
-The CI gate re-checks the checksums, the manifest, the SBOM ecosystem coverage,
-the provenance subjects/commit/run fields and every cosign signature. If any of
-them disagrees, the job fails and immediately returns the release to draft
-(unpublishes it). A release with a broken chain is never left available for
-download.
+## Before you start
 
-## One-line verification command (operators)
+- Release assets are published with checksum files such as `SHA256SUMS-linux`; the release workflow is `.github/workflows/release.yml` and provenance is produced by `.github/workflows/release-provenance.yml`.
+- `scripts/release_supply_chain.py` and `scripts/check_supply_chain_gates.py` check that the release pipeline keeps the required evidence; `scripts/check_component_checksums.py` verifies pinned third-party archives.
+- Component versions and their SHA-256 digests come from `botserver/3rdparty.toml`; the product version comes from the root `Cargo.toml`.
+- Never run a release binary before the checksum comparison passes.
 
-Download the release assets into an empty directory, install
-[cosign](https://github.com/sigstore/cosign/releases) and run:
+## Steps
 
-```sh
-sha256sum -c SHA256SUMS && for f in $(awk '{print $2}' SHA256SUMS); do cosign verify-blob --bundle "$f.bundle" --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/generalbots/generalbots/\.github/workflows/release-provenance\.yml@refs/tags/.*$' "$f" || exit 1; done && echo VERIFIED
+```bash
+# 1. Download the asset and its checksum file from the same release.
+#    Use the release page URL, not an unversioned "latest" redirect you
+#    cannot attribute to a commit.
+
+# 2. Verify every published checksum in one pass.
+sha256sum -c SHA256SUMS-linux
+
+# 3. Check the supply-chain gates and component checksums in the source tree.
+python3 scripts/check_supply_chain_gates.py
+python3 scripts/check_component_checksums.py
+
+# 4. Only after all checks pass, install the asset through the documented
+#    update path (replace-file, package manager or installer).
 ```
 
-`VERIFIED` means every downloaded asset matches the published checksum **and**
-carries a signature issued to the release-provenance workflow by GitHub's OIDC
-provider. The regexp pins the exact workflow that is allowed to sign our
-assets; change the owner/repository only for a fork you control.
+## Verify
 
-To inspect the software identity, read `provenance.slsa.json` and confirm that
-`predicate.buildDefinition.externalParameters.source.commit` is the source
-commit you expect and that `predicate.runDetails.metadata.invocationId` names
-the CI run that built it.
+| Check | Command | Pass condition |
+|---|---|---|
+| Checksums | `sha256sum -c SHA256SUMS-linux` | every listed asset `OK` |
+| Supply-chain gates | `python3 scripts/check_supply_chain_gates.py` | exit `0` |
+| Component pins | `python3 scripts/check_component_checksums.py` | exit `0` |
+| Version | asset name vs root `Cargo.toml` | same version, no stale badge |
+| Provenance | release provenance asset | present for that release |
 
-## Downloads
+## Roll back
 
-- Latest SBOM:
-  [sbom-source.cdx.json](https://github.com/generalbots/generalbots/releases/latest/download/sbom-source.cdx.json)
-- Latest provenance:
-  [provenance.slsa.json](https://github.com/generalbots/generalbots/releases/latest/download/provenance.slsa.json)
-- Combined checksums:
-  [SHA256SUMS](https://github.com/generalbots/generalbots/releases/latest/download/SHA256SUMS)
+🔴 Restore the previous binary or package from the recorded rollback copy and re-run the table. A checksum mismatch is never bypassed: discard the download and report it through [incident response](./incident-response.md).
 
-## Reproducing locally
+## Related
 
-The offline helper has no third-party dependencies:
-
-```sh
-python3 scripts/release_supply_chain.py --self-test
-python3 scripts/release_supply_chain.py verify --dir <directory-with-release-assets>
-```
-
-It exits non-zero on any mismatch and prints each violation with `::error::`.
+- [Signed offline advisory bundle](./offline-advisory-bundle.md)
+- [Deploy and rollback runbook](../10-configuration-deployment/operations/runbook-deploy-rollback.md)
+- [Immutable bulletin mirrors](./immutable-bulletin-mirrors.md)
+- [Security features](./security-features.md)

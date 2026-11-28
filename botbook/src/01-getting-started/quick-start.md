@@ -1,346 +1,198 @@
 # Quick Start 🟡 BETA
 
+This page runs a local botserver stack and takes you to a first chat answer; it is the short path into [GB Lite](../lite/index.md).
+
+![The four BotBook guides: this page is the short start for GB Lite.](../assets/guides/guide-map.svg)
+
 ## Installation in 3 Steps
 
 ### 1. Run botserver
+
+1. Open a terminal in the directory that holds the `botserver` binary.
+2. Run `./botserver`.
+3. Leave the process running until bootstrap finishes.
 
 ```bash
 ./botserver
 ```
 
-That's it! No configuration needed.
-
 ### 2. Wait for Bootstrap (2-5 minutes)
 
-You'll see:
+The first run creates `botserver-stack/`, downloads the pinned components, seeds credentials in Vault and deploys the default bot. Check progress with the health endpoint rather than by reading a fixed log line.
 
-```
-botserver starting...
-Bootstrap: Detecting system...
-Installing PostgreSQL...
-   Database created
-   Schema initialized
-Installing Drive...
-   Object storage ready
-   Buckets created
-Installing Cache...
-   Cache server running
-Creating bots from templates...
-   default.gbai deployed
-   announcements.gbai deployed
-botserver ready at http://localhost:3000
+```bash
+curl -s http://localhost:8080/health
 ```
 
 ### 3. Open Browser
 
-```
-http://localhost:3000
-```
-
-Start chatting with your bot!
-
----
+1. Open `http://localhost:3000`.
+2. Select the default bot.
+3. Type a short question and press **Enter**.
 
 ## What Just Happened?
 
 ### Bootstrap Flow
 
-<img src="../assets/01-getting-started/quick-start-bootstrap.svg" alt="Bootstrap Flow" style="max-height: 400px; width: 100%; object-fit: contain;">
+![Bootstrap stages: detect the host, install components, initialize services and deploy the default bot.](../assets/01-getting-started/quick-start-bootstrap.svg)
 
-The **automatic bootstrap** process:
-
-1. Detected your OS (Linux/macOS/Windows)
-2. Downloaded PostgreSQL database to botserver-stack/
-3. Downloaded drive (S3-compatible storage) to botserver-stack/
-4. Downloaded cache component to botserver-stack/
-5. Generated secure credentials
-6. Created database schema
-7. Deployed default bots to object storage
-8. Started UI server on port 8080
-
-**Zero manual configuration required!**
+| Stage | Result |
+|---|---|
+| Detect host | OS and architecture are read |
+| Install components | Versions come from `botserver/3rdparty.toml` |
+| Initialize services | Database, object storage and secrets are prepared |
+| Deploy default bot | A bot is registered from the templates |
 
 ### Using Existing Services
 
-If you already have PostgreSQL or drive storage running, configure them in `config.csv` of your bot:
-
-```csv
-name,value
-database-url,postgres://myuser:mypass@myhost:5432/mydb
-drive-server,http://my-drive:9000
-drive-accesskey,my-access-key
-drive-secret,my-secret-key
-```
-
----
+Platform endpoints and credentials live in Vault, not in `config.csv`. Per-bot keys, such as `server-port`, live in the bot's `config.csv`. See [Installation](installation.md) for the Vault paths and [config.csv format](../10-configuration-deployment/config-csv.md) for the keys.
 
 ## Step 2: Write a Simple Tool
 
 ### How Tools Work
 
-<img src="../assets/01-getting-started/tool-execution-flow.svg" alt="Tool Execution Flow" style="max-height: 400px; width: 100%; object-fit: contain;">
+![A tool call: the assistant matches a request to a .bas tool and writes the reply.](../assets/01-getting-started/tool-execution-flow.svg)
 
-Tools are just `.bas` files. Create `enrollment.bas`:
+1. Create a `.bas` file in the bot's `.gbdialog/` folder.
+2. Declare inputs with `PARAM` and describe the tool with `DESCRIPTION`.
+3. Use `TALK` for the answer.
+4. Commit the file in the bot's repository when the bot is git-owned.
 
 ```basic
-' Student enrollment tool
-PARAM name, email, course
-DESCRIPTION "Processes student enrollment"
-
-SAVE "enrollments.csv", name, email, course, NOW()
-TALK "Welcome to " + course + ", " + name + "!"
+PARAM topic:string DESCRIPTION "The topic to record"
+DESCRIPTION "Records a short note"
+TALK "Noted: " + topic
 ```
 
-The LLM automatically discovers this tool and knows when to call it!
-
----
+The compiler parses `PARAM` and `DESCRIPTION`. See [Tool Definition](../08-rest-api-tools/tool-definition.md) and the [BASIC keywords](../04-basic-scripting/keywords.md).
 
 ## Step 3: Add Knowledge Base
 
-Drop documents in a `.gbkb/` folder:
-
-```
-mybot.gbai/
-  mybot.gbkb/
-    docs/
-      manual.pdf
-      faq.docx
-      guide.txt
-```
-
-The bot automatically:
-- Indexes documents with vector embeddings
-- Answers questions from the content
-- Updates when files change
-
----
+1. Put documents in the bot's `.gbkb/` folder in Drive.
+2. Wait for the drive monitor to reload them.
+3. Ask a question covered by the documents.
 
 ## Container Deployment (Incus)
 
-For production isolation, botserver supports **Incus** (Linux Containers):
+1. Create an instance with base image `images:ubuntu/24.04`.
+2. Install the runtime dependencies inside it.
+3. Run the binary and check the health endpoint.
 
 ```bash
-# Create container
-incus launch images:ubuntu/22.04 botserver
-
-# Start and attach
+incus launch images:ubuntu/24.04 botserver
 incus start botserver
-incus exec botserver
-
-# Install botserver inside container
-./botserver
 ```
 
-**Benefits**: 
-- Process isolation
-- Resource control
-- Easy management
-- Lightweight virtualization
-
----
-
-
+Run container create commands on the host. See [Container Deployment](../02-architecture-packages/containers.md) for the supported layer.
 
 ## Optional Components
 
-After installation, add more features:
+Use the component CLI only for components you need:
 
 ```bash
-./botserver install email      # Email server
-./botserver install directory  # Identity provider
-./botserver install llm        # Local LLM server (offline mode)
-./botserver install meeting    # Video conferencing
+botserver install vault
+botserver install vector_db
 ```
 
----
+Check the [CLI reference](../12-ecosystem-reference/cli-reference.md) for the exact component names and the `--container` form.
 
 ## Example Bot Structure
 
 ```
-mybot.gbai/
-  mybot.gbdialog/          # Dialog scripts
-    start.bas            # Entry point (required)
-    get-weather.bas      # Tool (auto-discovered)
-    send-email.bas       # Tool (auto-discovered)
-  mybot.gbkb/              # Knowledge base
-    docs/                # Document collection
-    faq/                 # FAQ collection
-  mybot.gbot/              # Configuration
-    config.csv           # Bot parameters
-  mybot.gbtheme/           # UI theme (optional)
-    custom.css
+{org}.gborg/
+└── {workspace}.gbai/
+    ├── {bot}.gbot/          # config.csv, PROMPT-{CHANNEL}.md
+    ├── {bot}.gbdialog/      # start.bas and tools
+    ├── {bot}.gbkb/          # documents
+    └── {bot}.gbdrive/       # generated files and media
 ```
 
-Deploy new bots by uploading to object storage (creates a new bucket), not the local filesystem. The `work/` folder is for internal use only.
+Upload the tree to Drive to register a bot. The `work/` folder is an internal materialization target.
 
 ### Local Development with Auto-Sync
 
-Edit bot files locally and sync automatically to drive storage:
+1. Configure an S3-compatible client for the Drive endpoint.
+2. Sync a local folder to the `{org}.gborg/{workspace}.gbai` prefix.
+3. Let the drive monitor pick up `.gbkb/` and `.gbdrive/` changes.
 
-**Free S3 Sync Tools:**
-- **Cyberduck** - GUI file browser (Windows/Mac/Linux)
-- **rclone** - Command-line sync (All platforms)
-- **WinSCP** - File manager with S3 (Windows)
-- **S3 Browser** - Freeware S3 client (Windows)
-
-**Quick Setup with rclone:**
 ```bash
-# Configure for drive storage
-rclone config  # Follow prompts for S3-compatible storage
-
-# Auto-sync local edits to bucket
-rclone sync ./mybot.gbai drive:mybot --watch
+rclone sync ./workspace.gbai drive:workspace.gborg/workspace.gbai --watch
 ```
 
-Now when you:
-- Edit `.csv` → Bot config reloads automatically
-- Edit `.bas` → Scripts compile automatically
-- Add docs to `.gbkb/` → Knowledge base updates
-
----
+`.gbdialog/` and `.gbot/` changes for a git-owned bot belong in the bot's repository, not in a direct Drive edit.
 
 ## How It Really Works
 
-You DON'T write complex dialog flows. Instead:
-
 ### 1. Add Documents
-```
-mybot.gbkb/
-  policies/enrollment-policy.pdf
-  catalog/courses.pdf
-```
+
+Documents in `.gbkb/` supply the content the bot can use when it answers.
 
 ### 2. Create Tools (Optional)
-```basic
-' enrollment.bas - just define what it does
-PARAM name AS string
-PARAM course AS string
-SAVE "enrollments.csv", name, course
-```
+
+A tool needs a file in `.gbdialog/`, `PARAM` declarations and a `DESCRIPTION`.
 
 ### 3. Start Chatting!
-```
-User: I want to enroll in computer science
-Bot: I'll help you enroll! What's your name?
-User: John Smith
-Bot: [Automatically calls enrollment.bas with collected params]
-     Welcome to Computer Science, John Smith!
-```
 
-The LLM handles ALL conversation logic automatically!
-
----
+Send a question in the suite at `http://localhost:3000`. The thread is kept as a session.
 
 ## Configuration (Optional)
 
-Configure per-bot settings in `config.csv`:
-
-```csv
-name,value
-server_port,8080
-llm-url,http://localhost:8081
-episodic-memory-threshold,4
-theme-color1,#0d2b55
-```
-
----
+Per-bot settings are keys in `config.csv`. The generated [config.csv format](../10-configuration-deployment/config-csv.md) lists the keys; do not copy a key from an older example.
 
 ## Troubleshooting
 
 ### Port 8080 in use?
 
-Edit `templates/default.gbai/default.gbot/config.csv`:
-
-```csv
-name,value
-server_port,3000
-```
+1. Stop the process that holds the port, or set `server-port` in the bot's `config.csv`.
+2. Re-run `curl -s http://localhost:8080/health`.
 
 ### Clean install?
 
-```bash
-# Remove everything and start fresh
-rm -rf botserver-stack/
-rm .env
-./botserver  # Will regenerate everything
-```
+On a dedicated development host, remove `botserver-stack/` and the ignored `.env`, then run `./botserver` again. Do not do this on a host with data you need.
 
 ### Check component status
 
 ```bash
-./botserver status tables    # PostgreSQL
-./botserver status drive     # Drive storage
-./botserver status cache     # Cache component
+botserver list
+botserver status tables
 ```
 
----
+The component name is required after `status`.
 
 ## Documentation
 
-- **[Full Installation Guide](installation.md)** - Detailed bootstrap explanation
-- **[Tool Definition](../08-rest-api-tools/tool-definition.md)** - Creating tools
-- **[BASIC Keywords](../04-basic-scripting/keywords.md)** - Language reference
-- **Package System** - Creating bots
-- **Architecture** - How it works
-
----
+- [Installation](installation.md) — bootstrap, dependencies and ports.
+- [Tool Definition](../08-rest-api-tools/tool-definition.md) — tool declarations.
+- [BASIC keywords](../04-basic-scripting/keywords.md) — the language reference.
 
 ## The Magic Formula
 
-```
-Documents + Tools + LLM = Intelligent Bot
-```
-
 ### What You DON'T Need:
-- IF/THEN logic
-- Intent detection  
-- Dialog flow charts
-- State machines
-- Complex routing
+
+A hand-written intent table, dialog tree or state machine is not required for a simple tool.
 
 ### What You DO:
-- Drop documents in `.gbkb/`
-- Create simple `.bas` tools (optional)
-- Start chatting!
 
-The LLM understands context, calls tools, searches documents, and maintains conversation naturally.
-
----
+Add documents, declare a tool and chat. The inputs are the files under `.gbkb/`, `.gbdialog/` and `.gbot/`.
 
 ## Philosophy
 
-1. **Just Run It** - No manual configuration
-2. **Simple Scripts** - BASIC-like language anyone can learn  
-3. **Automatic Discovery** - Tools and KBs auto-detected
-4. **Secure by Default** - Credentials auto-generated
-5. **Production Ready** - Built for real-world use
-
----
+1. Run the binary first; inspect the result second.
+2. Keep bot files in Drive, not in `work/`.
+3. Keep the channel prompt beside the tool it governs.
+4. Verify with the health endpoint and the rendered page.
 
 ## Real Example: Education Bot
 
-1. **Add course materials:**
-   ```
-   edu.gbkb/
-     courses/computer-science.pdf
-     policies/enrollment.pdf
-   ```
+1. Add course material to `.gbkb/`.
+2. Add a tool to `.gbdialog/` with `PARAM` declarations and a `DESCRIPTION`.
+3. Add the channel prompt to `.gbot/`.
+4. Ask a question about the course in chat.
 
-2. **Create enrollment tool:**
-   ```bas
-   ' enrollment.bas
-   PARAM name AS string
-   PARAM course AS string
-   SAVE "enrollments.csv", name, course
-   ```
+The answer depends on the files you supplied; this page does not guarantee a wording.
 
-3. **Just chat:**
-   ```
-   User: What courses do you offer?
-   Bot: [Searches PDFs] We offer Computer Science, Data Science...
-   
-   User: I want to enroll
-   Bot: [Calls enrollment.bas] Let me help you enroll...
-   ```
+## Related
 
-**No programming logic needed - the LLM handles everything!**
+- [Installation](installation.md)
+- [Start using GB Lite](../lite/01-start.md)
+- [First Conversation](./first-conversation.md)
