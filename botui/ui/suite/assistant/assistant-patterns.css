@@ -9,7 +9,7 @@
     mask: url("/suite/assistant/pattern.png") center / cover no-repeat;
 }
 /* CSS patterns: strip mask and gradient; the dynamic <style> sets the actual background.
-   z-index:1 places the pattern above the paper band (::after, z-index:0) so the
+   z-index:1 places the pattern above the paper band (::after, z-index:var(--z-base)) so the
    pattern is visible across the full area at a subtle opacity. */
 .gb-pattern-css.gb-main::before {
     -webkit-mask: none !important; mask: none !important;
@@ -44,7 +44,7 @@
 }
 .gb-set-range-reset {
     border: 0; background: none; color: var(--id-gray-400); cursor: pointer;
-    font-size: 16px; line-height: 1; padding: 2px; border-radius: 4px;
+    font-size: var(--id-text-lg); line-height: 1; padding: 2px; border-radius: 4px;
 }
 .gb-set-range-reset:hover { color: var(--id-ink); background: var(--id-fill); }
 
@@ -52,7 +52,7 @@
 .gb-suggestion-remove {
     display: inline-flex; align-items: center; justify-content: center;
     width: 16px; height: 16px; margin-left: 4px; margin-right: -4px;
-    border-radius: 50%; font-size: 14px; line-height: 1;
+    border-radius: 50%; font-size: var(--id-text-sm); line-height: 1;
     color: var(--id-gray-400); cursor: pointer;
     transition: background var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease);
 }
@@ -92,7 +92,7 @@
 
 /* == In-page confirmation dialog (replaces confirm/alert) == */
 .gb-inline-dialog {
-    position: fixed; inset: 0; z-index: 300;
+    position: fixed; inset: 0; z-index: var(--z-fixed);
     display: flex; align-items: center; justify-content: center;
 }
 .gb-inline-dialog-backdrop {
@@ -111,159 +111,11 @@
 .gb-inline-dialog-actions {
     display: flex; gap: var(--id-space-2); justify-content: flex-end;
 }
-/* Mantis shares the selected repeat across the frame, conversation, and picker. */
-:root[data-identity="mantis"],
-[data-identity="mantis"] .gb-ap-tile {
-    --id-pattern-ink: rgb(0 0 0 / calc(.11 * var(--gb-pat-strength, 1)));
-    --id-pattern-line: rgb(0 0 0 / calc(.05 * var(--gb-pat-strength, 1)));
-    --id-pattern-major: color-mix(in srgb, var(--id-accent) calc(18% * var(--gb-pat-strength, 1)), transparent);
-    --id-pattern-unit: calc(1px * var(--gb-pat-scale, 1));
-    --id-pattern-pos: 0 0;
-    --id-pattern: radial-gradient(var(--id-pattern-ink) 1px, transparent 1.3px);
-    --id-pattern-size: calc(16 * var(--id-pattern-unit)) calc(16 * var(--id-pattern-unit));
-    --id-pattern-grid: linear-gradient(var(--id-pattern-line) 1px, transparent 1px),
-                       linear-gradient(90deg, var(--id-pattern-line) 1px, transparent 1px);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-[data-identity="mantis"][data-theme="dark"],
-[data-identity="mantis"][data-theme="dark"] .gb-ap-tile {
-    --id-pattern-ink: rgb(255 255 255 / calc(.11 * var(--gb-pat-strength, 1)));
-    --id-pattern-line: rgb(255 255 255 / calc(.05 * var(--gb-pat-strength, 1)));
-}
-[data-identity="mantis"][data-gb-pattern="none"],
-[data-identity="mantis"] [data-gb-pattern="none"] {
-    --id-pattern: none;
-}
-[data-identity="mantis"][data-gb-pattern="microdots"],
-[data-identity="mantis"] [data-gb-pattern="microdots"] {
-    --id-pattern: radial-gradient(var(--id-pattern-ink) .7px, transparent 1px);
-    --id-pattern-size: calc(7 * var(--id-pattern-unit)) calc(7 * var(--id-pattern-unit));
-}
-[data-identity="mantis"][data-gb-pattern="grid"],
-[data-identity="mantis"] [data-gb-pattern="grid"] {
-    --id-pattern: var(--id-pattern-grid);
-    --id-pattern-size: calc(24 * var(--id-pattern-unit)) calc(24 * var(--id-pattern-unit));
-}
-[data-identity="mantis"][data-gb-pattern="blueprint"],
-[data-identity="mantis"] [data-gb-pattern="blueprint"] {
-    --id-pattern: linear-gradient(var(--id-pattern-major) 1px, transparent 1px),
-                  linear-gradient(90deg, var(--id-pattern-major) 1px, transparent 1px),
-                  var(--id-pattern-grid);
-    --gb-pat-major: calc(96 * var(--id-pattern-unit)) calc(96 * var(--id-pattern-unit));
-    --gb-pat-minor: calc(16 * var(--id-pattern-unit)) calc(16 * var(--id-pattern-unit));
-    --id-pattern-size: var(--gb-pat-major), var(--gb-pat-major), var(--gb-pat-minor), var(--gb-pat-minor);
-}
-[data-identity="mantis"][data-gb-pattern="weave"],
-[data-identity="mantis"] [data-gb-pattern="weave"] {
-    --gb-pat-weave: calc(9 * var(--id-pattern-unit));
-    --id-pattern: repeating-linear-gradient(45deg, var(--id-pattern-line) 0 1px, transparent 1px var(--gb-pat-weave)),
-                  repeating-linear-gradient(-45deg, var(--id-pattern-line) 0 1px, transparent 1px var(--gb-pat-weave));
-    --id-pattern-size: auto;
-}
-[data-identity="mantis"][data-gb-pattern="mosaic"],
-[data-identity="mantis"] [data-gb-pattern="mosaic"] {
-    --gb-pat-minor: calc(14 * var(--id-pattern-unit)) calc(14 * var(--id-pattern-unit));
-    --id-pattern: var(--id-pattern-grid), linear-gradient(45deg, var(--id-pattern-line) 25%, transparent 25% 75%, var(--id-pattern-line) 75%);
-    --id-pattern-size: var(--gb-pat-minor), var(--gb-pat-minor), calc(28 * var(--id-pattern-unit)) calc(28 * var(--id-pattern-unit));
-}
-[data-identity="mantis"] .gb-app {
-    background-color: var(--id-frame);
-}
-[data-identity="mantis"] .gb-app,
-[data-identity="mantis"] .gb-main::before,
-[data-identity="mantis"] .gb-ap-tile::before {
-    background-image: var(--id-pattern);
-    background-position: var(--id-pattern-pos);
-    background-size: var(--id-pattern-size);
-}
-[data-identity="mantis"] .gb-main::before {
-    mask: none;
-    -webkit-mask: none;
-    opacity: 1;
-    animation: none;
-}
-/* Paper band: an eased (smoothstep) fade sampled in ten steps each side.
-   Band and panel share --id-surface-solid, so the band only softens the
-   pattern under the conversation and adds no luminance ramp of its own:
-   no layer under it may carry a texture it would fade (a grain here showed
-   as 1-level stripes across the fades). */
-[data-identity="mantis"] .gb-main::after {
-    background: linear-gradient(90deg,
-        color-mix(in srgb, var(--id-surface-solid) 0%, transparent) 0%,
-        color-mix(in srgb, var(--id-surface-solid) 2.5%, transparent) 1.8%,
-        color-mix(in srgb, var(--id-surface-solid) 9.4%, transparent) 3.6%,
-        color-mix(in srgb, var(--id-surface-solid) 19.4%, transparent) 5.4%,
-        color-mix(in srgb, var(--id-surface-solid) 31.7%, transparent) 7.2%,
-        color-mix(in srgb, var(--id-surface-solid) 45%, transparent) 9%,
-        color-mix(in srgb, var(--id-surface-solid) 58.3%, transparent) 10.8%,
-        color-mix(in srgb, var(--id-surface-solid) 70.6%, transparent) 12.6%,
-        color-mix(in srgb, var(--id-surface-solid) 80.6%, transparent) 14.4%,
-        color-mix(in srgb, var(--id-surface-solid) 87.5%, transparent) 16.2%,
-        color-mix(in srgb, var(--id-surface-solid) 90%, transparent) 18%,
-        color-mix(in srgb, var(--id-surface-solid) 90%, transparent) 82%,
-        color-mix(in srgb, var(--id-surface-solid) 87.5%, transparent) 83.8%,
-        color-mix(in srgb, var(--id-surface-solid) 80.6%, transparent) 85.6%,
-        color-mix(in srgb, var(--id-surface-solid) 70.6%, transparent) 87.4%,
-        color-mix(in srgb, var(--id-surface-solid) 58.3%, transparent) 89.2%,
-        color-mix(in srgb, var(--id-surface-solid) 45%, transparent) 91%,
-        color-mix(in srgb, var(--id-surface-solid) 31.7%, transparent) 92.8%,
-        color-mix(in srgb, var(--id-surface-solid) 19.4%, transparent) 94.6%,
-        color-mix(in srgb, var(--id-surface-solid) 9.4%, transparent) 96.4%,
-        color-mix(in srgb, var(--id-surface-solid) 2.5%, transparent) 98.2%,
-        color-mix(in srgb, var(--id-surface-solid) 0%, transparent) 100%);
-}
-[data-identity="mantis"] .gb-ap-tile::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-}
-[data-identity="mantis"] .gb-ap-tile {
-    --gb-pat-strength: 1;
-    --gb-pat-scale: .75;
-}
-/* Appearance window: anchored above the account row, no backdrop. */
-#gbAppearanceDialog { position: fixed; inset: auto auto 84px 12px; margin: 0; width: 336px; max-width: calc(100vw / var(--gb-zoom, 1) - 72px); max-height: calc(100vh / var(--gb-zoom, 1) - 96px); overflow: hidden auto; padding: 0; border: 1px solid var(--id-line); border-radius: 6px; background: var(--id-surface-solid); color: var(--id-ink); box-shadow: 0 2px 2px rgba(0, 0, 0, .04), 0 8px 16px -4px rgba(0, 0, 0, .08); font: 400 13px var(--id-font); }
-#gbAppearanceDialog::backdrop { background: transparent; }
-html:has(.gb-sidebar.collapsed) #gbAppearanceDialog { inset: auto auto 40px 62px; max-height: calc(100vh / var(--gb-zoom, 1) - 52px); }
-#gbAppearanceDialog > header { position: sticky; top: 0; z-index: 2; height: 38px; min-height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 12px; background: var(--id-paper); border-bottom: 1px solid var(--id-line); }
-#gbAppearanceDialog > header h2 { margin: 0; font: 600 11px var(--id-font-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--id-ink); }
-#gbAppearanceDialog > header h2::before { content: "//"; margin-right: 5px; font: 700 11px var(--id-font-mark); letter-spacing: -.05em; color: var(--id-muted); }
-#gbAppearanceDialog > header button { width: 26px; height: 26px; min-width: 26px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 0; background: none; color: var(--id-text); }
-#gbAppearanceDialog > header button:hover { background: var(--id-fill); }
-#gbAppearanceDialog > header button svg { width: 13px; height: 13px; }
-#gbAppearanceDialog #gbAppearanceContent { padding: 0; }
-.gb-ap-sec { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; border-bottom: 1px solid var(--id-line); }
-.gb-ap-sec:last-child { border-bottom: 0; }
-.gb-ap-label { font: 600 10.5px var(--id-font-mono); letter-spacing: .06em; color: var(--id-muted); text-transform: uppercase; }
-.gb-ap-pair { display: flex; justify-content: space-between; align-items: center; }
-.gb-ap-small { font-size: 10px; }
-.gb-ap-ink, .gb-ap-ink output { color: var(--id-ink); font: inherit; }
-.gb-ap-seg { display: grid; gap: 1px; background: var(--id-line); border: 1px solid var(--id-line); }
-.gb-ap-seg button { height: 30px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0; border: 0; border-radius: 0; background: var(--id-surface-solid); color: var(--id-text); font: 500 13px var(--id-font); cursor: pointer; }
-.gb-ap-seg button small { font: 600 10px var(--id-font-mono); opacity: .7; }
-.gb-ap-seg button[aria-pressed="true"] { background: var(--id-ink); color: var(--id-surface-solid); }
-.gb-ap-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.gb-ap-swatches button { aspect-ratio: 1; padding: 2px; border: 1px solid transparent; border-radius: 0; background: none; cursor: pointer; }
-.gb-ap-swatches button i { display: block; width: 100%; height: 100%; }
-.gb-ap-swatches button[aria-pressed="true"] { border-color: var(--id-ink); }
-.gb-ap-hue { display: flex; flex-direction: column; gap: 6px; }
-.gb-ap-track { position: relative; height: 22px; }
-.gb-ap-rail { position: absolute; left: 0; right: 0; top: 7px; height: 8px; border-radius: 4px; background: var(--gb-hue-track); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
-.gb-ap-thumb { position: absolute; top: 2px; left: calc(var(--gb-hue-pct) - 9px); width: 18px; height: 18px; border-radius: 50%; background: var(--id-accent); border: 2px solid var(--id-surface-solid); box-shadow: 0 0 0 1px var(--id-line), 0 1px 3px rgba(0, 0, 0, .2); pointer-events: none; }
-.gb-ap-track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.gb-ap-track:focus-within .gb-ap-thumb { box-shadow: 0 0 0 2px var(--id-accent-text); }
-.gb-ap-hint { font-size: 11.5px; color: var(--id-muted); line-height: 1.4; }
-.gb-ap-pats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.gb-ap-pats button { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--id-muted); font: 400 10.5px var(--id-font); cursor: pointer; }
-.gb-ap-pats button[aria-pressed="true"] { color: var(--id-ink); }
-.gb-ap-tile { position: relative; display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--id-line); background-color: var(--id-paper); overflow: hidden; }
-[aria-pressed="true"] > .gb-ap-tile { border-color: var(--id-ink); }
-.gb-ap-sliders { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--id-line); }
-.gb-ap-slider { display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px 22px; align-items: center; gap: 8px; }
-.gb-ap-slider .gb-ap-label { font-size: 10px; }
-.gb-ap-slider input { width: 100%; margin: 2px; accent-color: var(--id-accent); }
-.gb-ap-slider output { text-align: right; font: 600 11px var(--id-font-mono); color: var(--id-ink); }
-.gb-ap-slider button { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--id-muted); cursor: pointer; }
-.gb-ap-slider button:hover { color: var(--id-ink); background: var(--id-fill); }
-.gb-ap-zoom .gb-ap-slider { grid-template-columns: minmax(0, 1fr) 44px 22px; }
-#gbAppearanceDialog :is(button, input):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--id-accent-text); }
-:root[data-theme="dark"] #gbAppearanceDialog { box-shadow: 0 2px 2px rgba(0, 0, 0, .4), 0 12px 24px -6px rgba(0, 0, 0, .6); }

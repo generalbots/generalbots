@@ -1,229 +1,5 @@
-/* Assistant shell — base layout, sidebar, main area.
- * Light theme only, identity tokens. Chat in assistant-chat.css. */
+@import url("/suite/assistant/assistant-sidebar.css");
 
-/* == Reset & base ================================================= */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html, body {
-    height: 100%;
-    overflow: hidden;
-    font-family: var(--id-font);
-    font-size: var(--id-text-base);
-    line-height: 1.5;
-    color: var(--id-ink);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-}
-
-body {
-    display: flex;
-    flex-direction: column;
-    background: var(--id-paper);
-}
-.gb-app {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-}
-
-/* Geometric pattern: accent colour through an alpha mask.
-   The pattern layer sits on .gb-main so it does not cover the sidebar. */
-.gb-main::before {
-    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-    background: linear-gradient(135deg, var(--id-accent-soft), var(--id-accent-light) 50%, var(--id-accent-soft));
-    background-size: 200% 200%;
-    -webkit-mask: url("/suite/assistant/pattern.png") center / cover no-repeat;
-    mask: url("/suite/assistant/pattern.png") center / cover no-repeat;
-    opacity: .32;
-    animation: gb-pattern-drift 30s ease-in-out infinite alternate;
-}
-@keyframes gb-pattern-drift {
-    0%   { background-position: 0% 50%; }
-    100% { background-position: 100% 50%; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .gb-main::before { animation: none; }
-}
-/* Paper band: covers only the conversation column width (760 + 24*2 = 808px),
-   short 80px fade each side, ~88% paper so pattern breathes through.
-   Uses the paper colour at 88% alpha via a custom property set by accent.js. */
-.gb-main::after {
-    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-    background: linear-gradient(90deg,
-        transparent 0,
-        transparent calc(50% - 484px),
-        var(--id-paper-band, var(--id-paper)) calc(50% - 404px),
-        var(--id-paper-band, var(--id-paper)) calc(50% + 404px),
-        transparent calc(50% + 484px),
-        transparent 100%);
-}
-@media (max-width: 960px) {
-    .gb-main::after { background: var(--id-paper); }
-}
-
-/* Selection */
-::selection { background: var(--id-accent-soft); color: var(--id-ink); }
-
-/* Screen-reader only */
-.gb-sr-only {
-    position: absolute; width: 1px; height: 1px;
-    padding: 0; margin: -1px; overflow: hidden;
-    clip: rect(0,0,0,0); white-space: nowrap; border: 0;
-}
-
-/* ================================================================
-   Focus
-   ================================================================ */
-:focus-visible {
-    outline: none;
-    box-shadow: var(--id-focus);
-    border-radius: var(--id-radius-sm);
-}
-
-/* == Sidebar ====================================================== */
-.gb-sidebar {
-    position: relative; z-index: 10;
-    display: flex; flex-direction: column;
-    width: 280px; min-width: 280px; height: 100%;
-    background: var(--id-surface); border-right: 1px solid var(--id-line);
-    transition: width var(--id-dur-normal) var(--id-ease),
-                min-width var(--id-dur-normal) var(--id-ease);
-    overflow: hidden;
-}
-
-.gb-sidebar.collapsed {
-    width: 0;
-    min-width: 0;
-    border-right: none;
-}
-.gb-sidebar.collapsed .gb-sidebar-top,
-.gb-sidebar.collapsed .gb-sidebar-conversations,
-.gb-sidebar.collapsed .gb-sidebar-bottom {
-    opacity: 0;
-    pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .gb-sidebar { transition: none; }
-}
-
-.gb-sidebar-top {
-    flex-shrink: 0;
-    padding: var(--id-space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--id-space-2);
-}
-
-.gb-sidebar-brand {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: var(--id-space-2);
-}
-
-.gb-wordmark {
-    font-family: var(--id-font);
-    font-weight: 600;
-    font-size: var(--id-text-xl);
-    color: var(--id-muted);
-    user-select: none;
-}
-.gb-wordmark-dot {
-    color: var(--id-accent);
-}
-
-/* Icon buttons */
-.gb-btn-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border: none;
-    border-radius: var(--id-radius-sm);
-    background: transparent;
-    color: var(--id-text);
-    cursor: pointer;
-    transition: background var(--id-dur-fast) var(--id-ease);
-    flex-shrink: 0;
-}
-.gb-btn-icon:hover { background: var(--id-fill); }
-.gb-btn-icon:active { background: var(--id-gray-200); }
-
-/* New chat button */
-.gb-new-chat-btn {
-    display: flex;
-    align-items: center;
-    gap: var(--id-space-2);
-    width: 100%;
-    padding: var(--id-space-2) var(--id-space-3);
-    border: 1px dashed var(--id-line);
-    border-radius: var(--id-radius-control);
-    background: transparent;
-    color: var(--id-text);
-    font-size: var(--id-text-sm);
-    font-family: var(--id-font);
-    cursor: pointer;
-    transition: background var(--id-dur-fast) var(--id-ease),
-                border-color var(--id-dur-fast) var(--id-ease);
-}
-.gb-new-chat-btn:hover {
-    background: var(--id-accent-soft);
-    border-color: var(--id-accent);
-    color: var(--id-accent-text);
-}
-
-/* Search */
-.gb-sidebar-search {
-    position: relative;
-}
-.gb-search-icon {
-    position: absolute;
-    left: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--id-gray-400);
-    pointer-events: none;
-}
-.gb-search-input {
-    width: 100%;
-    padding: var(--id-space-2) var(--id-space-3) var(--id-space-2) 32px;
-    border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-control);
-    background: var(--id-surface-solid);
-    font-family: var(--id-font);
-    font-size: var(--id-text-sm);
-    color: var(--id-ink);
-    outline: none;
-    transition: border-color var(--id-dur-fast) var(--id-ease);
-}
-.gb-search-input::placeholder { color: var(--id-gray-400); }
-.gb-search-input:focus { border-color: var(--id-accent); }
-
-/* Nav items */
-.gb-nav-item {
-    display: flex;
-    align-items: center;
-    gap: var(--id-space-2);
-    width: 100%;
-    padding: var(--id-space-2) var(--id-space-3);
-    border: none;
-    border-radius: var(--id-radius-sm);
-    background: transparent;
-    color: var(--id-text);
-    font-size: var(--id-text-sm);
-    font-family: var(--id-font);
-    cursor: pointer;
-    text-align: left;
-    transition: background var(--id-dur-fast) var(--id-ease);
-}
-.gb-nav-item:hover { background: var(--id-fill); }
-.gb-nav-item.active {
-    background: var(--id-accent-soft);
-    color: var(--id-accent-text);
-}
 
 /* Conversation list */
 .gb-sidebar-conversations {
@@ -333,4 +109,140 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* Status line */
+.gb-status-line {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-1);
+    padding: var(--id-space-1) var(--id-space-1);
+    font-size: var(--id-text-xs);
+    color: var(--id-gray-400);
+    min-height: 20px;
+}
+.gb-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--id-gray-300);
+    flex-shrink: 0;
+}
+.gb-status-dot.connected { background: var(--id-success); }
+.gb-status-dot.error { background: var(--id-danger-icon); }
+.gb-status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.gb-status-external {
+    color: var(--id-accent-text);
+}
+.gb-status-external-icon {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    vertical-align: middle;
+    margin-right: 2px;
+}
+
+/* ================================================================
+   Main area
+   ================================================================ */
+.gb-main {
+    flex: 1;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* Collapse toggle when sidebar is hidden */
+.gb-expand-sidebar {
+    position: fixed;
+    top: var(--id-space-3);
+    left: var(--id-space-3);
+    z-index: 20;
+    display: none;
+}
+.gb-sidebar.collapsed ~ .gb-main .gb-expand-sidebar {
+    display: flex;
+}
+/* The title bar already has the sidebar button: a second one under it showed
+   through the header when the sidebar was collapsed. */
+body:has(.gb-titlebar-toggle) .gb-expand-sidebar { display: none !important; }
+
+/* ================================================================
+   Responsive: sidebar overlay on narrow viewports (< 960px)
+   ================================================================ */
+@media (max-width: 960px) {
+    .gb-sidebar {
+        position: fixed;
+        z-index: var(--z-sticky);
+        height: calc(100vh - 36px);
+        top: 36px;
+    }
+    .gb-sidebar.collapsed {
+        width: 0;
+        min-width: 0;
+    }
+    /* Backdrop behind the slide-over sidebar */
+    .gb-sidebar-backdrop {
+        display: none; position: fixed; inset: 0; z-index: 99;
+        background: var(--id-overlay);
+    }
+    .gb-sidebar:not(.collapsed) ~ .gb-sidebar-backdrop {
+        display: block;
+    }
+    /* Start collapsed on narrow viewports */
+    .gb-sidebar.gb-sidebar-narrow-default {
+        width: 0; min-width: 0; border-right: none;
+    }
+}
+
+/* ================================================================
+   User menu (popup from user row)
+   ================================================================ */
+.gb-user-menu {
+    display: flex; flex-direction: column;
+    background: var(--id-surface-solid); border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm); box-shadow: var(--id-shadow-float);
+    padding: var(--id-space-1); margin-top: var(--id-space-1);
+}
+.gb-user-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    width: 100%;
+    padding: var(--id-space-2) var(--id-space-3);
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+    font-family: var(--id-font-sans);
+    cursor: pointer;
+    text-align: left;
+}
+.gb-user-menu-item:hover { background: var(--id-fill); }
+.gb-user-menu-danger { color: var(--id-danger); }
+.gb-user-menu-danger:hover { background: var(--id-danger-soft); }
+
+/* ================================================================
+   Utility: gutter on the sides
+   ================================================================ */
+.gb-main { padding: 0 var(--id-space-4); }
+@media (min-width: 960px) {
+    .gb-main { padding: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gb-main::before { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gb-sidebar { transition: none; }
 }
