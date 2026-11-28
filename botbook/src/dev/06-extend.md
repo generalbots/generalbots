@@ -36,3 +36,8 @@ These rows describe generation and consumption, not runtime requests. For
 build commands and feature flags, see
 [Building from Source](../02-architecture-packages/building.md); for the
 verification commands, see [Quality](./07-quality.md).
+
+## Related
+
+- [Quality](./07-quality.md)
+- [Dev index](./index.md)

@@ -28,14 +28,14 @@ routine operation: do it when measurements justify it.
 ## Steps
 
 ```bash
-# 1. Measure before changing anything
+## 1. Measure before changing anything
 df -h /
 sudo incus list --format csv
 curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health
 ```
 
 ```bash
-# 2. Snapshot, then apply limits (repository AGENTS.md)
+## 2. Snapshot, then apply limits (repository AGENTS.md)
 sudo incus snapshot create <container> pre-upgrade-$(date +%Y%m%d)
 sudo incus config set <container> limits.cpu 2
 sudo incus config set <container> limits.memory 4GiB
@@ -81,3 +81,8 @@ See also [buying guide](../11-hardware-scaling/buying-guide.md),
 [scaling and load balancing](../02-architecture-packages/scaling.md),
 [disk and queue runbook](../10-configuration-deployment/operations/runbook-disk-and-queue.md)
 and [Operate](./05-operate.md).
+
+## Related
+
+- [Operate](./05-operate.md)
+- [Admin index](./index.md)

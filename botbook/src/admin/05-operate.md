@@ -28,21 +28,21 @@ diagram on the [guide home](./index.md).
 ## Steps
 
 ```bash
-# State and health
+## State and health
 sudo incus list --format csv
 curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health
 sudo incus exec <container> -- pgrep -a botserver
 ```
 
 ```bash
-# Logs
+## Logs
 tail -f botserver.log botui.log
 grep -E "ERROR|WARN|drive_monitor" botserver.log | tail -20
 sudo incus exec <container> -- journalctl -u <service> -f
 ```
 
 ```bash
-# Snapshot before any change, then back up the database
+## Snapshot before any change, then back up the database
 sudo incus snapshot create <container> pre-change-$(date +%Y%m%d%H%M%S)
 pg_dump -U postgres -F c -f /tmp/backup.dump <dbname>
 df -h /
@@ -88,3 +88,8 @@ See also [restore backup runbook](../10-configuration-deployment/operations/runb
 [disable tenant runbook](../10-configuration-deployment/operations/runbook-disable-tenant.md),
 [production readiness](../10-configuration-deployment/production-readiness.md) and
 [incident response](../09-security/incident-response.md).
+
+## Related
+
+- [Deploy](./06-deploy.md)
+- [Admin index](./index.md)

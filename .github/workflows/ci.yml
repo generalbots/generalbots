@@ -914,6 +914,8 @@ jobs:
           set -euo pipefail
           python3 scripts/botbook_guards.py --check
           python3 scripts/botbook_guards.py --self-test
+          python3 scripts/botbook_style.py --check
+          python3 scripts/botbook_style.py --self-test
       - name: Generated references (#2080, #2984)
         # Every reference page is derived from code; a stale page means someone
         # edited the generated output instead of the source.
@@ -946,7 +948,12 @@ jobs:
           python3 -m venv /tmp/botbook-docs-venv
           /tmp/botbook-docs-venv/bin/pip install \
             mkdocs==1.6.1 mkdocs-material==9.8.2 mkdocs-literate-nav==0.6.3 \
-            paramiko==3.5.1
+            paramiko==3.5.1 pyyaml==6.0.2
+      - name: URL preservation (#3000)
+        run: |
+          set -euo pipefail
+          /tmp/botbook-docs-venv/bin/python scripts/gen_botbook_redirects.py --check
+          /tmp/botbook-docs-venv/bin/python scripts/check_botbook_redirects.py --check
       - name: Build and publish
         env:
           DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}

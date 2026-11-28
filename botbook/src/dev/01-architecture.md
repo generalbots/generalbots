@@ -57,3 +57,8 @@ category, URL, owner, status and launch visibility. The suite reads the catalog
 through `GET /api/apps/catalog`; the
 [generated app registry](../07-user-interface/apps/generated/registry.md) is
 the published table.
+
+## Related
+
+- [BASIC](./02-basic.md)
+- [Dev index](./index.md)

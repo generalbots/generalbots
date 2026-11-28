@@ -93,3 +93,8 @@ See also the [deploy and rollback runbook](../10-configuration-deployment/operat
 [CLI reference](../12-ecosystem-reference/cli-reference.md),
 [CI/CD integration](../12-ecosystem-reference/ci-cd.md) and
 [container deployment](../02-architecture-packages/containers.md).
+
+## Related
+
+- [Scale](./07-scale.md)
+- [Admin index](./index.md)

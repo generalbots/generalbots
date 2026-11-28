@@ -906,7 +906,7 @@ Requirements when adding/changing an endpoint or feature:
 6. **RBAC-aware exposure:** mark admin-only capabilities (`admin_only: true` on the command, or a row in `rbac_api_permissions` for endpoint prefixes). The catalog filters admin-only entries for non-admin users via `resolve_user_role` — the injected manifest shortens per role, and the executor enforces the same rule server-side. Never rely on prompt text alone for authorization.
 
 ### Step 6: Document
-Add to the matching chapter under `botbook/src/` if user-facing; module README if developer-facing; inline comments; update API docs.
+Add to the matching chapter under `botbook/src/` if user-facing; module README if developer-facing; inline comments; update API docs. Follow `botbook/STYLE.md` (checked by `python3 scripts/botbook_style.py --check`) for paths, titles, nav depth and `Related` links.
 
 ### Step 7: Commit & Deploy
 ```bash

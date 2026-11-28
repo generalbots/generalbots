@@ -48,3 +48,8 @@ expression, and a guessed argument list does not compile.
 - [Generated agent API](../08-rest-api-tools/generated/api-agent.md) and
   [agent schema](../12-ecosystem-reference/schema/agents.md) — the published
   tables.
+
+## Related
+
+- [AI OS](./05-ai-os.md)
+- [Dev index](./index.md)

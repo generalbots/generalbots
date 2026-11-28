@@ -28,19 +28,19 @@ container tooling is not a supported layer.
 ## Steps
 
 ```bash
-# 1. Prepare the host (run on the host, not inside a container)
+## 1. Prepare the host (run on the host, not inside a container)
 sudo apt install incus
 sudo incus admin init --auto
 sudo usermod -aG incus-admin "$USER"   # then log out and back in
 ```
 
 ```bash
-# 2. Take a pre-change snapshot of any instance you will touch
+## 2. Take a pre-change snapshot of any instance you will touch
 sudo incus snapshot create <container> pre-install-$(date +%Y%m%d%H%M%S)
 ```
 
 ```bash
-# 3. Bring up the local stack and wait for bootstrap (up to 5 minutes)
+## 3. Bring up the local stack and wait for bootstrap (up to 5 minutes)
 nohup ./restart.sh > /tmp/restart.log 2>&1 &
 curl -s http://localhost:8080/health
 ```
@@ -92,3 +92,8 @@ the data. Re-run the verification table after the swap.
 See also [configuration](./02-configure.md),
 [containers](../02-architecture-packages/containers.md) and
 [supported platforms](../11-hardware-scaling/hardware.md).
+
+## Related
+
+- [Configure](./02-configure.md)
+- [Admin index](./index.md)

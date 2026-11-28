@@ -1,4 +1,4 @@
-# Chat 🟢 GA — ask and answer
+# Chat — ask and answer
 
 ## What it is
 

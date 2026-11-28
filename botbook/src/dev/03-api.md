@@ -43,3 +43,8 @@ usage.
 
 For agent routes, start from the [generated agent family](../08-rest-api-tools/generated/api-agent.md).
 Next: [Agents](./04-agents.md).
+
+## Related
+
+- [Agents](./04-agents.md)
+- [Dev index](./index.md)

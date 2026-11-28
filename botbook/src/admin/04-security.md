@@ -29,7 +29,7 @@ runbook verifies the contracts the code enforces.
 ## Steps
 
 ```bash
-# Security headers on every response (AGENTS.md IMP-09)
+## Security headers on every response (AGENTS.md IMP-09)
 curl -sI http://localhost:8080/health
 ```
 
@@ -39,13 +39,13 @@ Expected headers: `Content-Security-Policy`, `Strict-Transport-Security`,
 substitute a different policy.
 
 ```bash
-# Health and running process
+## Health and running process
 curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health
 sudo incus exec <container> -- pgrep -a botserver
 ```
 
 ```bash
-# Weekly dependency audit (AGENTS.md IMP-10)
+## Weekly dependency audit (AGENTS.md IMP-10)
 cargo audit
 ```
 
@@ -86,3 +86,8 @@ See also [security features](../09-security/security-features.md),
 [deployment security checklist](../09-security/security-checklist.md),
 [secrets management](../10-configuration-deployment/secrets-management.md) and
 [production readiness](../10-configuration-deployment/production-readiness.md).
+
+## Related
+
+- [Operate](./05-operate.md)
+- [Admin index](./index.md)

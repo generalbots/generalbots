@@ -36,3 +36,8 @@ source and regenerate it.
 - [GB Lite](../lite/index.md) — the assistant for someone who just wants to use it.
 - [Desktop](../desktop/index.md) — every app in the suite.
 - [Admin](../admin/index.md) — install, secure and operate the server.
+
+## Related
+
+- [Architecture](./01-architecture.md)
+- [Reference](./08-reference.md)

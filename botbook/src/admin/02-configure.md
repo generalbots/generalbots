@@ -89,3 +89,8 @@ See also [environment variables](../10-configuration-deployment/environment-vari
 [LLM configuration](../10-configuration-deployment/llm-config.md),
 [secrets management](../10-configuration-deployment/secrets-management.md) and
 the [secret rotation runbook](../10-configuration-deployment/operations/runbook-rotate-secrets.md).
+
+## Related
+
+- [Install](./01-install.md)
+- [Channels](./03-channels.md)

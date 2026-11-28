@@ -45,3 +45,8 @@ checked.
 
 Start from [Extend](./06-extend.md) for the edit sites, then run the checks in
 [Quality](./07-quality.md).
+
+## Related
+
+- [Extend](./06-extend.md)
+- [Dev index](./index.md)

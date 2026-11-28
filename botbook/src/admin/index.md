@@ -60,3 +60,8 @@ and [hardware and scaling](../11-hardware-scaling/hardware.md).
 - [GB Lite](../lite/index.md) — the small edition for a single computer.
 - [Desktop](../desktop/index.md) — every app in the suite.
 - [Developer](../dev/index.md) — build tools, call the API, read the reference.
+
+## Related
+
+- [Install](./01-install.md)
+- [Operate](./05-operate.md)

@@ -41,3 +41,8 @@ Each guide has one reader and one job. This one is for a person using the full s
 > **Admin** — install, secure and run the server: [Admin guide](../admin/index.md)
 >
 > **Dev** — build apps, keywords and APIs: [Developer guide](../dev/index.md)
+
+## Related
+
+- [Find an app](./01-find-an-app.md)
+- [Help](./08-help.md)

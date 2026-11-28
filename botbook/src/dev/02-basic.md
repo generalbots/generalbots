@@ -52,3 +52,8 @@ name works; per-family pages include
 [messaging](../04-basic-scripting/generated/messaging.md).
 
 Next: [API](./03-api.md) for the other calling surface.
+
+## Related
+
+- [API](./03-api.md)
+- [Dev index](./index.md)

@@ -30,3 +30,8 @@ Regenerate with `scripts/gen_basic_reference.py`, `scripts/gen_api_reference.py`
 generated pages describe the generated table, not a promise of endpoint
 stability. For prose about the API, use the hand-written pages in
 [API examples](../08-rest-api-tools/examples.md).
+
+## Related
+
+- [Contribute](./09-contribute.md)
+- [Dev index](./index.md)

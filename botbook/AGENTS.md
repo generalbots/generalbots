@@ -1,5 +1,10 @@
 # Maintaining BotBook
 
+Naming, titles, navigation depth, cross-links and the four page templates are
+defined in [STYLE.md](./STYLE.md); `python3 scripts/botbook_style.py --check`
+enforces them on the four new guide roots. The legacy `NN-topic/` tree is
+exempt until it is moved.
+
 This book documents software that changes every week. The job is not to write
 prose about General Bots; it is to make every sentence traceable to a file in
 this repository, and to remove what cannot be traced.

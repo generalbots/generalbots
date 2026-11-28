@@ -41,3 +41,8 @@ The [first-run wizard](../07-user-interface/first-run-wizard.md) covers the init
 > **Admin** — servers, channels, security and backup: [Admin guide](../admin/index.md)
 >
 > **Dev** — architecture, BASIC, REST API and agents: [Developer guide](../dev/index.md)
+
+## Related
+
+- [Find an app](./01-find-an-app.md)
+- [Desktop index](./index.md)

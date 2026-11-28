@@ -35,3 +35,8 @@ message. Plans, roadmaps and status tables live in issues, never in `botbook/`.
 The full check list is in [Quality](./07-quality.md). The
 [generated references](./08-reference.md) are the tables your change must keep
 in sync; [Architecture](./01-architecture.md) names the edit sites.
+
+## Related
+
+- [Architecture](./01-architecture.md)
+- [Dev index](./index.md)

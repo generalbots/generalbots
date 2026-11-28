@@ -31,7 +31,7 @@ verification; the per-channel pages carry the detailed setup.
 ## Steps
 
 ```bash
-# WhatsApp: confirm the feature builds (repository AGENTS.md)
+## WhatsApp: confirm the feature builds (repository AGENTS.md)
 cargo check -p botserver --features whatsapp
 ```
 
@@ -77,3 +77,8 @@ See also [channel integrations](../06-channels/channels.md),
 [directory services](../06-channels/directory.md),
 [webhook signature matrix](../06-channels/signature-matrix.md) and the
 [connector catalog](../06-channels/connectors/index.md).
+
+## Related
+
+- [Configure](./02-configure.md)
+- [Admin index](./index.md)

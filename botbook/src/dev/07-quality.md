@@ -37,3 +37,8 @@ new row is a decision, not a way to silence a guard.
 Testing practice and known gaps are documented in
 [Testing](../12-ecosystem-reference/testing.md); the code workflow is in
 [Contribute](./09-contribute.md).
+
+## Related
+
+- [Reference](./08-reference.md)
+- [Dev index](./index.md)
