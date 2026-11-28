@@ -74,7 +74,7 @@ var L = { "pt-BR": {
   keyAgain:"Chave guardada no cofre deste computador. Deixe como está para manter, ou cole outra para trocar.", keyStoredPh:"•••••••••••• %k (guardada)", keyNeeded:"Cole a chave de API.",
   keyOpt:"Deixe em branco se o servidor não pede chave.", urlPh:"https://servidor.exemplo/v1/chat/completions",
   urlNeeded:"Informe o endereço do servidor.", modelNeeded:"Escolha o modelo.",
-  test:"Testar conexão", use:"Usar este provedor", testing:"Testando…",
+  test:"Testar conexão", retest:"Testar", use:"Usar este provedor", testing:"Testando…",
   ok:"Funcionou: o modelo respondeu em %ms ms.", fail:"Não funcionou (%e).",
   e401:"a chave foi recusada", e400:"o provedor recusou o pedido: confira a chave e o modelo",e404:"modelo ou endereço não encontrado", e429:"limite de uso atingido",
   eConn:"o servidor não respondeu", eTimeout:"o servidor demorou demais",
@@ -98,7 +98,7 @@ en: {
   keyAgain:"Key stored in this computer's vault. Leave it to keep it, or paste another to replace it.", keyStoredPh:"•••••••••••• %k (stored)", keyNeeded:"Paste the API key.",
   keyOpt:"Leave empty if the server needs no key.", urlPh:"https://server.example/v1/chat/completions",
   urlNeeded:"Enter the server address.", modelNeeded:"Choose the model.",
-  test:"Test connection", use:"Use this provider", testing:"Testing…",
+  test:"Test connection", retest:"Test", use:"Use this provider", testing:"Testing…",
   ok:"It worked: the model answered in %ms ms.", fail:"It did not work (%e).",
   e401:"the key was refused", e400:"the provider refused the request: check the key and the model",e404:"model or address not found", e429:"usage limit reached",
   eConn:"the server did not answer", eTimeout:"the server took too long",
@@ -231,7 +231,7 @@ function renderSetup(root, id) {
     '<div class="gb-of-consent">' + (G ? G.svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16h.01", 14, 1.8) : '') + '<span>' + esc(g("sent").replace("%h", dest)) + '</span></div>' +
     (same && stored
       ? '<div class="gb-of-acts"><span class="gb-of-res ok">' + esc(g("linkedUp")) + '</span><span class="gb-of-sp"></span>' +
-          '<button type="button" class="gb-of-btn sm" id="gbProvTest">' + esc(g("test")) + '</button>' +
+          '<button type="button" class="gb-of-btn sm" id="gbProvTest">' + esc(g("retest")) + '</button>' +
           '<span id="gbProvMsg" role="status"></span></div>'
       : '<div class="gb-of-acts"><button type="button" class="gb-of-btn" id="gbProvTest">' + esc(g("test")) + '</button>' +
           '<button type="button" class="gb-of-btn pri" id="gbProvSave">' + esc(g("use")) + '</button><span id="gbProvMsg" role="status"></span></div>') +
