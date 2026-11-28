@@ -24,6 +24,8 @@ validation:
 theme:
   name: material
   custom_dir: overrides
+  logo: assets/gb-logo.svg
+  font: false
   palette:
     - scheme: slate
       primary: orange
