@@ -234,8 +234,11 @@ h.staticTest("#2463 malware scan fails closed: NotConfigured is a typed rejectio
 
   var gate = between(h.readRepo(UPLOAD_HOSTILE),
     "pub fn malware_decision(", "/// Inspects a zip container with the default policy.");
-  h.assert(gate.indexOf("MalwareScanDecision::NotConfigured if require_scanner =>") !== -1,
-    "NotConfigured must be gated on require_scanner");
+  // The guard now also honours the scanner-presence switch: when the
+  // deployment explicitly allows a missing scanner, NotConfigured is benign.
+  h.assert(gate.indexOf(
+      "MalwareScanDecision::NotConfigured if require_scanner && !missing_scanner_allowed =>") !== -1,
+    "NotConfigured must be gated on require_scanner and the scanner-presence switch");
   h.assert(gate.indexOf("Err(UploadError::MalwareScannerMissing)") !== -1,
     "missing scanner must produce a typed rejection");
   h.assert(gate.indexOf("Err(UploadError::MalwareDetected") !== -1,

@@ -34,6 +34,16 @@ There is no tile. Open the editor you need — [Docs](./docs.md), [Sheets](./she
 - A malformed package returns an error and the original object is not overwritten.
 - The fidelity lab proposed in issue #2457 does not exist yet; this page states the contract and points at the small regressions that pin it.
 
+### Verified coverage gaps
+
+The fidelity matrix is derived from the regressions that actually ship. The following capability is deliberately disclosed as absent rather than implied:
+
+| Capability | Status |
+|---|---|
+| Cross-browser smoke matrix (Chrome, Firefox, Edge, Safari) for open/edit/save/export | Not implemented |
+
+**That lab does not exist yet.** The contract above is pinned by the offline office-fidelity tests; no four-browser runner or browser-project config is shipped in this repository.
+
 ## Related
 
 - [Docs](./docs.md)

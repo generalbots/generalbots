@@ -46,6 +46,12 @@ HTTP/1.1 200 OK
 | Slides questions | `GET /api/slides/:param/questions` | `botserver/crates/botslides/src/routes.rs` |
 | Slides selections | `GET /api/slides/:param/selections` | `botserver/crates/botslides/src/routes.rs` |
 
+### AI Assistant
+
+`POST /api/slides/ai` is the typed AI entry point for a presentation. Its request body is `SlidesAiRequest`: `command` (the UI's modal posts the same value under the `prompt` alias), plus optional `slide_index` and `presentation_id` that scope the generated action to one slide or one deck. The response body is `SlidesAiResponse` with a required `response` string and optional `action` and `data` fields; `action` names a registered verb such as `slides.slide.add`, never an arbitrary snippet of JavaScript. The handler builds its provider from `LLM_URL`, `LLM_KEY` and `LLM_MODEL`; a missing configuration is reported as `not_configured` and a failing provider as a typed `503` envelope with `error: ai_unavailable`. No canned slide content substitutes for an unavailable model, and the response never invented fields such as a token count or generation duration. Clients should treat a non-2xx AI response as "no change made" and keep the current deck intact; the normal slides routes remain available while the AI provider is down.
+
+---
+
 ## Limits
 
 - The [Generated api-slides reference](./generated/api-slides.md) is authoritative: no endpoint outside its table is inferred here.

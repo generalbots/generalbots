@@ -46,6 +46,12 @@ HTTP/1.1 200 OK
 | Sheet presence | `GET /api/sheet/:param/presence` | `botserver/crates/botsheet/src/routes.rs` |
 | Sheet selections | `GET /api/sheet/:param/selections` | `botserver/crates/botsheet/src/routes.rs` |
 
+### AI Assist
+
+`POST /api/sheet/ai` is the typed AI entry point for a workbook. Its request body is `SheetAiRequest`: `command` describes the requested task, while `selection`, `active_cell` and `sheet_id` carry the current cell context so the model can act on the visible range. The response body is `SheetAiResponse` with a required `response` string and optional `action` and `data` fields; `action` is a registered verb such as `sheet.formula.set`, never a free-form script. The prompt provider is configured with `BOT_AI_PROMPT_URL` and `BOT_AI_PROMPT_MODEL`. When either is missing the handler reports `not_configured`; when the provider fails it returns a typed `503` envelope with `error: ai_unavailable`. The suite must not fabricate an answer in either case, so the sheet stays unchanged and the caller can retry once the configuration is fixed. Treat the generated action as a proposal that still goes through the normal cell-edit and permission checks before it affects the workbook.
+
+---
+
 ## Limits
 
 - The [Generated api-sheet reference](./generated/api-sheet.md) is authoritative: no endpoint outside its table is inferred here.

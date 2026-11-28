@@ -56,6 +56,8 @@ Designer operations are reachable in chat through registered app commands, not b
 - The Designer cannot create a compiled feature that is not present in the build.
 - Git-owned dialogs and prompts are sourced from the repository; editing the Drive copy is out of band.
 - No modification command exists outside the registered routes.
+- Undo in the text editor is per request and per restored HTML body, so it is not a persistent cross-request or agent-batch undo.
+- **One command undoes the last agent batch** is not shipped: the command catalog has no batch undo verb and no candidate history store records a batch id with before/after content. A future implementation must reuse the per-actor overwrite guard that already protects cell undo.
 
 ## Available Keywords
 

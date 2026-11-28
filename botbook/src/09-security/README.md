@@ -52,6 +52,7 @@ Start with [security features](./security-features.md) for what exists, [securit
 - Keep credentials in Vault and token or unseal key files under `/tmp`; the `.env` file holds only `VAULT_*` variables.
 - Use hostnames and environment variables, never internal IP addresses.
 - Re-run the verification table after every change and record the evidence with [incident response](./incident-response.md).
+- Share, revoke, transfer, comment and version events are appended to the collaboration ledger. Document permission changes are owner-only: revoke and ownership transfer are owner-only operations. The transfer route updates the ACL and the audit row but is metadata-only today — document bytes and sidecar comments/versions stay in the previous owner's namespace.
 
 ## Related
 

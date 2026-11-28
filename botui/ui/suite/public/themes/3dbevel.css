@@ -167,9 +167,9 @@
 }
 
 
-/* Chrome partials paint .window-element-glass with a fixed 12px radius after
- * this file's token block. Scope a higher-specificity shape override so the
- * bevel is actually visible on the desktop shell (no new colours). */
+/* Chrome partials paint .window-element-glass with fixed 12px radius after
+ * this file's token block. Scoped higher-specificity shape override keeps
+ * bevelled edges visible on the desktop shell (no new colours). */
 :root[data-theme="3dbevel"] .window-element,
 :root[data-theme="3dbevel"] .window-element-glass {
     border-radius: 0;

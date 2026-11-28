@@ -27,6 +27,20 @@ No request/response example applies because no route is verified for this page.
 - Consult the generated reference for the routes that are actually mounted.
 - No route, parameter or threshold is asserted here that is absent from the code.
 
+### Interoperability gaps
+
+Only the generic `/api/docs/*` router ships. The table below records capabilities that are **not** implemented; it is kept in the book so an API consumer does not assume an Office Online or Google Workspace surface exists:
+
+| Capability | Status |
+|---|---|
+| WOPI / Office for the web / Office Online | Not implemented |
+| Google Workspace import/export connector with a conversion report | Not implemented |
+| Font substitution, metric-compatible fallback, font embedding on export | Not implemented |
+| Embedded objects / OLE round-trip | Not implemented |
+| PDF form fill and save | Not implemented |
+
+No `wopi` reference exists in `botserver/src`; the scanned source trees contain only the generic docs router. There is no ODF 1.3 conformance claim and no LibreOffice round-trip validator in the repository. ODT output is hand-built as an ODF 1.2 package and the import-security pass deliberately never reads non-XML parts, so there is no OLE or PDF-form round-trip to claim.
+
 ## Related
 
 - [Generated REST reference](./generated/README.md) - Full verified route table.
