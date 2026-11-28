@@ -44,7 +44,7 @@ pub struct LoginBody {
     /// Optional Zitadel auth request ID. When present, a successful password
     /// check finalizes this OIDC authorization request server-side. Never a
     /// token: the value is an opaque, short request identifier from Zitadel.
-    #[serde(default)]
+    #[serde(default, alias = "authRequest")]
     pub auth_request: Option<String>,
 }
 
@@ -76,5 +76,19 @@ pub struct OrgResponse {
 pub struct ProfileUpdateBody {
     pub name: Option<String>,
     pub organization: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn login_body_accepts_the_browser_auth_request_alias() {
+        let body: LoginBody = serde_json::from_str(
+            r#"{"email":"user@example.com","password":"secret","authRequest":"V2_123"}"#,
+        )
+        .expect("valid login body");
+        assert_eq!(body.auth_request.as_deref(), Some("V2_123"));
+    }
 }
 
