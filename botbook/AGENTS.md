@@ -181,8 +181,13 @@ heading or a broken screen tells you more than the markdown diff does.
 ## Publishing to docs.generalbots.org
 
 The site is static, served by Caddy inside the `proxy` container from
-`/opt/gbo/data/websites/docs.generalbots.org`. There is no CI for the book; the
-build is produced locally and swapped in.
+`/opt/gbo/data/websites/docs.generalbots.org`. Pushes to `main` that change
+`botbook/` or its scripts trigger the `docs-publish` job in `.github/workflows/ci.yml`.
+It uses the repository secrets `DOCS_DEPLOY_HOST`, `DOCS_DEPLOY_USER` and
+`DOCS_DEPLOY_PASSWORD` as environment variables (never in files or logs), runs
+`scripts/deploy_botbook.py`, validates Caddy, swaps the site and verifies the
+deployed checksum. Pull requests and the mirrored Forgejo CI never publish.
+Manual publishing uses the same script with those variables exported.
 
 ```bash
 # 1. build
