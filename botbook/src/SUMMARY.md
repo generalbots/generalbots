@@ -1,4 +1,7 @@
-# Summary 🟡 BETA
+# User Guide
+
+- [User guide](./user/index.md)
+
 
 [Home](./index.md)
 - [What shipped](./what-shipped.md)
@@ -7,13 +10,9 @@
 
 ---
 
-# Historical
 
-- [Planned roadmap 2018-2026 (superseded)](./assets/roadmap-complete.md)
+## Part I: Getting Started
 
----
-
-# Part I: Getting Started
 
 - [Chapter 1: Getting Started](./01-getting-started/README.md)
    - [Overview](./01-getting-started/overview.md)
@@ -25,7 +24,305 @@
 
 ---
 
-# Part II: Core Architecture
+
+## Part VII: User Interface
+
+
+- [Chapter 7: User Interface](./07-user-interface/README.md)
+   - [Suite User Manual](./07-user-interface/suite-manual.md)
+   - [Admin vs User Views](./07-user-interface/admin-user-views.md)
+   - [UI Structure](./07-user-interface/ui-structure.md)
+   - [single.gbui - Simple Chat](./07-user-interface/single-gbui.md)
+   - [Console Mode](./07-user-interface/console-mode.md)
+   - [First-Run Wizard (Desktop)](./07-user-interface/first-run-wizard.md)
+   - [Mobile and Compact Form Factors](./07-user-interface/mobile.md)
+   - [Monitoring Dashboard](./07-user-interface/monitoring.md)
+   - [HTMX Architecture](./07-user-interface/htmx-architecture.md)
+   - [Suite - Full Desktop](./07-user-interface/apps/suite.md)
+   - [Vibe - AI Dev Environment](./07-user-interface/apps/vibe.md)
+   - [Chat - AI Assistant](./07-user-interface/apps/chat.md)
+   - [Conversation Workspace](./07-user-interface/conversation-workspace.md)
+   - [Drive - File Management](./07-user-interface/apps/drive.md)
+   - [Tasks](./07-user-interface/apps/tasks.md)
+   - [Mail - Email Client](./07-user-interface/apps/mail.md)
+   - [Calendar - Scheduling](./07-user-interface/apps/calendar.md)
+   - [Meet - Video Calls](./07-user-interface/apps/meet.md)
+   - [CRM - Sales Pipeline](./07-user-interface/apps/crm.md)
+   - [Billing - Invoices](./07-user-interface/apps/billing.md)
+   - [Tickets - Support Cases](./07-user-interface/apps/tickets.md)
+   - [Analytics - Dashboards](./07-user-interface/apps/analytics.md)
+   - [Admin - Administration Panel](./07-user-interface/apps/admin.md)
+   - [Settings - User Preferences](./07-user-interface/apps/settings.md)
+   - [Monitoring - System Health](./07-user-interface/apps/monitoring.md)
+   - [Attendant - Human Agent Console](./07-user-interface/apps/attendant.md)
+   - [Designer - Visual Builder](./07-user-interface/apps/designer.md)
+   - [Docs - AI Writing](./07-user-interface/apps/docs.md)
+   - [Sheet - Spreadsheets](./07-user-interface/apps/sheet.md)
+     - [Sheet Parity Plan](./07-user-interface/apps/sheet-parity-plan.md)
+   - [Slides - Presentations](./07-user-interface/apps/slides.md)
+  - [Office Fidelity Contract - DOCX, PPTX, XLSX](./07-user-interface/apps/office-fidelity.md)
+   - [Canvas - Whiteboard](./07-user-interface/apps/canvas.md)
+   - [Campaigns - Marketing](./07-user-interface/apps/campaigns.md)
+   - [Goals - OKR Management](./07-user-interface/apps/goals.md)
+   - [Project - Project Management](./07-user-interface/apps/project.md)
+   - [People - Contacts](./07-user-interface/apps/people.md)
+   - [Learn - E-Learning](./07-user-interface/apps/learn.md)
+   - [Social - Community](./07-user-interface/apps/social.md)
+   - [Workspace - Pages & Blocks](./07-user-interface/apps/workspace.md)
+   - [Browser - Web Browser](./07-user-interface/apps/browser.md)
+   - [Terminal - Console](./07-user-interface/apps/terminal.md)
+   - [Video - AI Monitoring](./07-user-interface/apps/video.md)
+   - [Templates - Content](./07-user-interface/apps/templates.md)
+   - [Tools - Security](./07-user-interface/apps/tools.md)
+   - [Lists - Marketing Lists](./07-user-interface/apps/lists.md)
+   - [Paper - AI Writing](./07-user-interface/apps/paper.md)
+   - [Research - AI Search](./07-user-interface/apps/research.md)
+   - [Sources - Repositories & Apps](./07-user-interface/apps/sources.md)
+   - [Player - Media Viewer](./07-user-interface/apps/player.md)
+   - [Products - Product Catalog](./07-user-interface/apps/products.md)
+   - [Dashboards - Custom Visualizations](./07-user-interface/apps/dashboards.md)
+   - [Compliance - ISO 27001](./07-user-interface/apps/compliance.md)
+   - [About - General Bots](./07-user-interface/apps/about.md)
+   - [Auth - Login](./07-user-interface/apps/auth.md)
+   - [Banking - Financial Reconciliation](./07-user-interface/apps/banking.md)
+   - [Database - Schema Browser](./07-user-interface/apps/database.md)
+   - [Desktop - Virtual Desktop](./07-user-interface/apps/desktop.md)
+   - [Fraud - Anti-Fraud Engine](./07-user-interface/apps/fraud.md)
+   - [Handoff - Chatbot Analytics](./07-user-interface/apps/handoff.md)
+   - [HR - Human Resources](./07-user-interface/apps/hr.md)
+   - [Integrations - Connector Platform](./07-user-interface/apps/integrations.md)
+   - [KYC - Identity Verification](./07-user-interface/apps/kyc.md)
+   - [o365](./07-user-interface/apps/o365.md)
+   - [Minutes - Meeting Minutes](./07-user-interface/apps/minutes.md)
+   - [POS - Point of Sale](./07-user-interface/apps/pos.md)
+   - [Sales - CRM Pipeline](./07-user-interface/apps/sales.md)
+   - [Tax - Fiscal Management](./07-user-interface/apps/tax.md)
+   - [Templates App - Bot Templates](./07-user-interface/apps/templates-app.md)
+   - [Timeclock - Time Tracking](./07-user-interface/apps/timeclock.md)
+   - [Vision - Image Recognition](./07-user-interface/apps/vision.md)
+   - [Suite Apps](./07-user-interface/apps/README.md)
+   - [Generated app registry](./07-user-interface/apps/generated/registry.md)
+   - [Generated app cards](./07-user-interface/apps/generated/cards.md)
+   - [Automations](./07-user-interface/apps/automations.md)
+   - [Biometry](./07-user-interface/apps/biometry.md)
+   - [Clock Widget](./07-user-interface/apps/clock-widget.md)
+   - [Compliance API Reference](./07-user-interface/apps/compliance-api.md)
+   - [Concierge](./07-user-interface/apps/concierge.md)
+   - [Editor](./07-user-interface/apps/editor.md)
+   - [JukeBox](./07-user-interface/apps/jukebox.md)
+   - [Memory](./07-user-interface/apps/memory.md)
+   - [Sticky Notes](./07-user-interface/apps/notes.md)
+   - [Photos](./07-user-interface/apps/photos.md)
+   - [Plan](./07-user-interface/apps/plan.md)
+   - [Recycle Bin](./07-user-interface/apps/recycle.md)
+   - [Retail](./07-user-interface/apps/retail.md)
+   - [App Store](./07-user-interface/apps/store.md)
+   - [Suite Apps Status](./07-user-interface/apps/suite-apps-status.md)
+   - [Timer](./07-user-interface/apps/timer.md)
+   - [Virtual Desktop (VDI)](./07-user-interface/apps/vdi.md)
+   - [Vibe Database](./07-user-interface/apps/vibe-db.md)
+   - [Vibe Deploy](./07-user-interface/apps/vibe-deploy.md)
+   - [Knowledge Graph (Vibe)](./07-user-interface/apps/vibe-graph.md)
+   - [Project Members (Vibe)](./07-user-interface/apps/vibe-members.md)
+   - [Compute Metering (Vibe)](./07-user-interface/apps/vibe-metering.md)
+   - [Vibe Metrics](./07-user-interface/apps/vibe-metrics.md)
+   - [Weather](./07-user-interface/apps/weather.md)
+   - [Create Your First Bot](./07-user-interface/how-to/create-first-bot.md)
+   - [Write Your First Dialog](./07-user-interface/how-to/write-first-dialog.md)
+   - [Add Documents to Knowledge Base](./07-user-interface/how-to/add-kb-documents.md)
+   - [Connect WhatsApp](./07-user-interface/how-to/connect-whatsapp.md)
+   - [How To... Tutorials](./07-user-interface/how-to/README.md)
+   - [How To: Monitor Your Bot](./07-user-interface/how-to/monitor-sessions.md)
+   - [Theme Structure](./07-user-interface/structure.md)
+   - [CSS Customization](./07-user-interface/css.md)
+   - [Agentic UI Orchestration & Universal Search](./07-user-interface/agentic-ui-orchestration.md)
+   - [App Action Model](./07-user-interface/app-action-model.md)
+   - [Supported Matrix](./07-user-interface/app-support-matrix.md)
+   - [Dev Chat Widget](./07-user-interface/dev-chat.md)
+   - [Localization (i18n)](./07-user-interface/i18n/README.md)
+      - [i18n Server Surface](./07-user-interface/i18n/server.md)
+      - [i18n Client Runtime](./07-user-interface/i18n/client.md)
+
+---
+
+
+## Part XIV: Office
+
+
+- [Chapter 14: Office in the Suite](./14-office/README.md)
+   - [Creating office files from chat](./14-office/from-chat.md)
+   - [Working in the editors](./14-office/editors.md)
+   - [Current limitations](./14-office/current-limitations.md)
+
+---
+
+
+## Appendices
+
+
+   - [Glossary](./glossary.md)
+   - [Contact](./contact/README.md)
+   - [Features](./features.md)
+
+# Admin Guide
+
+- [Admin guide](./admin/index.md)
+
+## Part VI: Connectivity
+
+
+- [Chapter 6: Channels & Connectivity](./06-channels/README.md)
+   - [Channel Integrations](./06-channels/channels.md)
+   - [Inbound Webhook Signature Matrix](./06-channels/signature-matrix.md)
+   - [Service Catalog](./06-channels/catalog.md)
+<!-- BEGIN GENERATED CONNECTOR CATALOG -->
+   - [Connector Catalog](./06-channels/connectors/index.md)
+   - [Connectors — Featured](./06-channels/connectors/featured.md)
+   - [Connectors — LLM Providers](./06-channels/connectors/llm.md)
+   - [Connectors — LLM Providers (continued)](./06-channels/connectors/llm-2.md)
+   - [Connectors — Productivity](./06-channels/connectors/productivity.md)
+   - [Connectors — Productivity (continued)](./06-channels/connectors/productivity-2.md)
+   - [Connectors — Developer](./06-channels/connectors/developer.md)
+   - [Connectors — Developer (continued)](./06-channels/connectors/developer-2.md)
+   - [Connectors — Startups](./06-channels/connectors/startups.md)
+   - [Connectors — Startups (continued)](./06-channels/connectors/startups-2.md)
+   - [Connectors — Small Business](./06-channels/connectors/small_business.md)
+   - [Connectors — Finance](./06-channels/connectors/finance.md)
+   - [Connectors — Social & Messaging](./06-channels/connectors/social_messaging.md)
+   - [Connectors — Lifestyle](./06-channels/connectors/lifestyle.md)
+<!-- END GENERATED CONNECTOR CATALOG -->
+    - [WhatsApp Quick Start](./06-channels/whatsapp-quick-start.md)
+    - [WhatsApp Admin Automation](./06-channels/whatsapp-admin-automation.md)
+    - [WhatsApp Webhooks](./06-channels/whatsapp-webhooks.md)
+   - [Teams Channel](./06-channels/teams-channel.md)
+   - [Telegram Channel](./06-channels/telegram-channel.md)
+   - [Attendance Queue](./06-channels/attendance-queue.md)
+   - [LLM Providers](./06-channels/llm-providers.md)
+   - [Storage Services](./06-channels/storage.md)
+   - [Directory Services](./06-channels/directory.md)
+   - [Console Module (XtreeUI)](./06-channels/console.md)
+   - [Hosting, DNS, and MDA Integration](./06-channels/hosting-dns.md)
+   - [Multimodal Module](./06-channels/multimodal.md)
+   - [NVIDIA GPU Module](./06-channels/nvidia.md)
+   - [Time-Series Database Module](./06-channels/timeseries.md)
+   - [Weather API Integration](./06-channels/weather.md)
+   - [Code Examples for WhatsApp Integration](./06-channels/whatsapp-examples.md)
+   - [Quick Reference Guide](./06-channels/whatsapp-quick-reference.md)
+   - [Troubleshooting Guide](./06-channels/whatsapp-troubleshooting.md)
+
+---
+
+
+## Part IX: Security
+
+
+- [Chapter 9: Security](./09-security/README.md)
+   - [Initial Setup & Bootstrap](./09-security/initial-setup.md)
+   - [User Authentication](./09-security/user-auth.md)
+   - [Password Security](./09-security/password-security.md)
+   - [API Endpoints](./09-security/api-endpoints.md)
+   - [Bot Authentication](./09-security/bot-auth.md)
+   - [Security Features](./09-security/security-features.md)
+   - [Browser Policy and Budgets](./09-security/browser-policy.md)
+   - [Input Guardrails: SSRF, DLP, Injection, Files](./09-security/input-guardrails.md)
+   - [Security Policy](./09-security/security-policy.md)
+   - [Immutable Bulletin Mirrors and Always-Available Hosting](./09-security/immutable-bulletin-mirrors.md)
+   - [Incident Response and Publication Authority](./09-security/incident-response.md)
+   - [Signed Offline Advisory Bundle (air-gapped deployments)](./09-security/offline-advisory-bundle.md)
+   - [Forum vs. Authoritative Advisory Channel](./09-security/forum-advisory-boundary.md)
+   - [CVE Issuance Strategy — Decision Record](./09-security/cve-issuance-strategy.md)
+   - [OSV, VEX and NVD advisory sync](./09-security/advisory-feeds-osv-nvd.md)
+   - [Advisory Subscriptions (Feeds, Digest, Webhooks)](./09-security/advisory-subscriptions.md)
+   - [Signed Releases, SBOM and SLSA Provenance](./09-security/signed-releases-provenance.md)
+   - [Production Security Verification (2026-11-06)](./09-security/production-verification.md)
+   - [Production Penetration Test — Results (2026-11-06)](./09-security/production-pentest-results.md)
+   - [Compliance Requirements](./09-security/compliance-requirements.md)
+   - [Office A11y Conformance (Docs, VPAT-style baseline)](./09-security/office-a11y-conformance-docs.md)
+   - [Office A11y Conformance (Slides, VPAT-style baseline)](./09-security/office-a11y-conformance-slides.md)
+   - [Office A11y Conformance (Sheets, VPAT-style baseline)](./09-security/office-a11y-conformance-sheets.md)
+   - [RBAC Overview](./09-security/rbac-overview.md)
+   - [Permissions Matrix](./09-security/permissions-matrix.md)
+   - [RBAC Configuration Guide](./09-security/rbac-configuration.md)
+   - [Organization Multi-Tenancy](./09-security/organizations.md)
+   - [Knowledge Base Permissions](./09-security/kb-permissions.md)
+   - [SOC 2 Compliance](./09-security/soc2-compliance.md)
+   - [Security Matrix Reference](./09-security/security-matrix.md)
+    - [Endpoint Security Checklist](./09-security/endpoint-checklist.md)
+    - [Enterprise Agent Governance](./09-security/enterprise-agent-governance.md)
+    - [Multi-Tenant Data Isolation 🟢 STABLE](./09-security/multi-tenant-isolation.md)
+    - [Complete Permissions Reference](./09-security/permissions-reference.md)
+    - [Security Protection Tools](./09-security/protection-tools.md)
+    - [RBAC & Security Design](./09-security/rbac-design.md)
+    - [Role-Based Tool Access](./09-security/role-based-tools.md)
+    - [Security Review Checklist for SaaS Deployment](./09-security/security-checklist.md)
+    - [System Limits & Rate Limiting](./09-security/system-limits.md)
+    - [User Context vs System Context](./09-security/user-system-context.md)
+
+---
+
+
+## Part X: Deployment
+
+
+- [Chapter 10: Configuration & Deployment](./10-configuration-deployment/README.md)
+   - [config.csv Format](./10-configuration-deployment/config-csv.md)
+   - [Bot Parameters](./10-configuration-deployment/parameters.md)
+   - [Environment Variables](./10-configuration-deployment/environment-variables.md)
+   - [LLM Configuration](./10-configuration-deployment/llm-config.md)
+   - [Context Configuration](./10-configuration-deployment/context-config.md)
+   - [Drive Integration](./10-configuration-deployment/drive.md)
+   - [Multimodal Configuration](./10-configuration-deployment/multimodal.md)
+   - [Secrets Management](./10-configuration-deployment/secrets-management.md)
+   - [Domains & Bot Subdomains](./10-configuration-deployment/domains-and-subdomains.md)
+   - [System Limits](./10-configuration-deployment/system-limits.md)
+   - [OtterIO Storage](./10-configuration-deployment/otterio.md)
+   - [Integrations OAuth Administration Runbook](./10-configuration-deployment/integrations-oauth-admin.md)
+   - [SMS Provider Configuration](./10-configuration-deployment/sms-providers.md)
+   - [Sources Sync Strategy](./10-configuration-deployment/sources-sync-strategy.md)
+   - [Microsoft Teams Channel Configuration](./10-configuration-deployment/teams-channel.md)
+   - [WhatsApp Channel Configuration](./10-configuration-deployment/whatsapp-channel.md)
+   - [Production Readiness Gate](./10-configuration-deployment/production-readiness.md)
+   - [Operations: on-call, SLOs and runbooks](./10-configuration-deployment/operations/README.md)
+      - [Runbook: deploy and rollback](./10-configuration-deployment/operations/runbook-deploy-rollback.md)
+      - [Runbook: restore PostgreSQL or OtterIO](./10-configuration-deployment/operations/runbook-restore-backup.md)
+      - [Runbook: rotate Vault secrets](./10-configuration-deployment/operations/runbook-rotate-secrets.md)
+      - [Runbook: drain or disable a tenant](./10-configuration-deployment/operations/runbook-disable-tenant.md)
+      - [Runbook: LLM provider outage](./10-configuration-deployment/operations/runbook-llm-outage.md)
+      - [Runbook: disk full, failed migration or stuck queue](./10-configuration-deployment/operations/runbook-disk-and-queue.md)
+
+---
+
+
+## Part XI: Hardware & Scale
+
+
+- [Chapter 11: Hardware & Scaling](./11-hardware-scaling/README.md)
+   - [Buying Guide for Beginners](./11-hardware-scaling/buying-guide.md)
+   - [Mobile (Android & HarmonyOS)](./11-hardware-scaling/mobile.md)
+   - [Supported Platforms](./11-hardware-scaling/hardware.md)
+   - [Desktop & Server Hardware](./11-hardware-scaling/desktop-hardware.md)
+   - [Local LLM with llama.cpp](./11-hardware-scaling/local-llm.md)
+   - [Sharding Architecture](./11-hardware-scaling/sharding.md)
+   - [Database Optimization](./11-hardware-scaling/database-optimization.md)
+   - [Service Level Objectives (SLOs)](./11-hardware-scaling/slo.md)
+
+---
+
+
+# Developer Guide
+
+- [Developer guide](./dev/index.md)
+
+## Historical
+
+
+- [Planned roadmap 2018-2026 (superseded)](./assets/roadmap-complete.md)
+
+---
+
+
+## Part II: Core Architecture
+
 
 - [Chapter 2: Architecture & Packages](./02-architecture-packages/README.md)
    - [Architecture Overview](./02-architecture-packages/architecture.md)
@@ -74,7 +371,9 @@
 
 ---
 
-# Part III: Intelligence
+
+## Part III: Intelligence
+
 
 - [Chapter 3: Knowledge & AI](./03-knowledge-ai/README.md)
    - [KB and Tools System](./03-knowledge-ai/kb-and-tools.md)
@@ -112,7 +411,9 @@
 
 ---
 
-# Part IV: Programming
+
+## Part IV: Programming
+
 
 - [Chapter 4: BASIC Scripting](./04-basic-scripting/README.md)
    - [BASIC Basics](./04-basic-scripting/basics.md)
@@ -278,7 +579,9 @@
 
 ---
 
-# Part V: Orchestration
+
+## Part V: Orchestration
+
 
 - [Chapter 5: Multi-Agent Orchestration](./05-multi-agent/README.md)
    - [Task Workflow](./05-multi-agent/workflow.md)
@@ -291,169 +594,9 @@
 
 ---
 
-# Part VI: Connectivity
 
-- [Chapter 6: Channels & Connectivity](./06-channels/README.md)
-   - [Channel Integrations](./06-channels/channels.md)
-   - [Inbound Webhook Signature Matrix](./06-channels/signature-matrix.md)
-   - [Service Catalog](./06-channels/catalog.md)
-<!-- BEGIN GENERATED CONNECTOR CATALOG -->
-   - [Connector Catalog](./06-channels/connectors/index.md)
-   - [Connectors — Featured](./06-channels/connectors/featured.md)
-   - [Connectors — LLM Providers](./06-channels/connectors/llm.md)
-   - [Connectors — LLM Providers (continued)](./06-channels/connectors/llm-2.md)
-   - [Connectors — Productivity](./06-channels/connectors/productivity.md)
-   - [Connectors — Productivity (continued)](./06-channels/connectors/productivity-2.md)
-   - [Connectors — Developer](./06-channels/connectors/developer.md)
-   - [Connectors — Developer (continued)](./06-channels/connectors/developer-2.md)
-   - [Connectors — Startups](./06-channels/connectors/startups.md)
-   - [Connectors — Startups (continued)](./06-channels/connectors/startups-2.md)
-   - [Connectors — Small Business](./06-channels/connectors/small_business.md)
-   - [Connectors — Finance](./06-channels/connectors/finance.md)
-   - [Connectors — Social & Messaging](./06-channels/connectors/social_messaging.md)
-   - [Connectors — Lifestyle](./06-channels/connectors/lifestyle.md)
-<!-- END GENERATED CONNECTOR CATALOG -->
-    - [WhatsApp Quick Start](./06-channels/whatsapp-quick-start.md)
-    - [WhatsApp Admin Automation](./06-channels/whatsapp-admin-automation.md)
-    - [WhatsApp Webhooks](./06-channels/whatsapp-webhooks.md)
-   - [Teams Channel](./06-channels/teams-channel.md)
-   - [Telegram Channel](./06-channels/telegram-channel.md)
-   - [Attendance Queue](./06-channels/attendance-queue.md)
-   - [LLM Providers](./06-channels/llm-providers.md)
-   - [Storage Services](./06-channels/storage.md)
-   - [Directory Services](./06-channels/directory.md)
-   - [Console Module (XtreeUI)](./06-channels/console.md)
-   - [Hosting, DNS, and MDA Integration](./06-channels/hosting-dns.md)
-   - [Multimodal Module](./06-channels/multimodal.md)
-   - [NVIDIA GPU Module](./06-channels/nvidia.md)
-   - [Time-Series Database Module](./06-channels/timeseries.md)
-   - [Weather API Integration](./06-channels/weather.md)
-   - [Code Examples for WhatsApp Integration](./06-channels/whatsapp-examples.md)
-   - [Quick Reference Guide](./06-channels/whatsapp-quick-reference.md)
-   - [Troubleshooting Guide](./06-channels/whatsapp-troubleshooting.md)
+## Part VIII: Integration
 
----
-
-# Part VII: User Interface
-
-- [Chapter 7: User Interface](./07-user-interface/README.md)
-   - [Suite User Manual](./07-user-interface/suite-manual.md)
-   - [Admin vs User Views](./07-user-interface/admin-user-views.md)
-   - [UI Structure](./07-user-interface/ui-structure.md)
-   - [single.gbui - Simple Chat](./07-user-interface/single-gbui.md)
-   - [Console Mode](./07-user-interface/console-mode.md)
-   - [First-Run Wizard (Desktop)](./07-user-interface/first-run-wizard.md)
-   - [Mobile and Compact Form Factors](./07-user-interface/mobile.md)
-   - [Monitoring Dashboard](./07-user-interface/monitoring.md)
-   - [HTMX Architecture](./07-user-interface/htmx-architecture.md)
-   - [Suite - Full Desktop](./07-user-interface/apps/suite.md)
-   - [Vibe - AI Dev Environment](./07-user-interface/apps/vibe.md)
-   - [Chat - AI Assistant](./07-user-interface/apps/chat.md)
-   - [Conversation Workspace](./07-user-interface/conversation-workspace.md)
-   - [Drive - File Management](./07-user-interface/apps/drive.md)
-   - [Tasks](./07-user-interface/apps/tasks.md)
-   - [Mail - Email Client](./07-user-interface/apps/mail.md)
-   - [Calendar - Scheduling](./07-user-interface/apps/calendar.md)
-   - [Meet - Video Calls](./07-user-interface/apps/meet.md)
-   - [CRM - Sales Pipeline](./07-user-interface/apps/crm.md)
-   - [Billing - Invoices](./07-user-interface/apps/billing.md)
-   - [Tickets - Support Cases](./07-user-interface/apps/tickets.md)
-   - [Analytics - Dashboards](./07-user-interface/apps/analytics.md)
-   - [Admin - Administration Panel](./07-user-interface/apps/admin.md)
-   - [Settings - User Preferences](./07-user-interface/apps/settings.md)
-   - [Monitoring - System Health](./07-user-interface/apps/monitoring.md)
-   - [Attendant - Human Agent Console](./07-user-interface/apps/attendant.md)
-   - [Designer - Visual Builder](./07-user-interface/apps/designer.md)
-   - [Docs - AI Writing](./07-user-interface/apps/docs.md)
-   - [Sheet - Spreadsheets](./07-user-interface/apps/sheet.md)
-     - [Sheet Parity Plan](./07-user-interface/apps/sheet-parity-plan.md)
-   - [Slides - Presentations](./07-user-interface/apps/slides.md)
-  - [Office Fidelity Contract - DOCX, PPTX, XLSX](./07-user-interface/apps/office-fidelity.md)
-   - [Canvas - Whiteboard](./07-user-interface/apps/canvas.md)
-   - [Campaigns - Marketing](./07-user-interface/apps/campaigns.md)
-   - [Goals - OKR Management](./07-user-interface/apps/goals.md)
-   - [Project - Project Management](./07-user-interface/apps/project.md)
-   - [People - Contacts](./07-user-interface/apps/people.md)
-   - [Learn - E-Learning](./07-user-interface/apps/learn.md)
-   - [Social - Community](./07-user-interface/apps/social.md)
-   - [Workspace - Pages & Blocks](./07-user-interface/apps/workspace.md)
-   - [Browser - Web Browser](./07-user-interface/apps/browser.md)
-   - [Terminal - Console](./07-user-interface/apps/terminal.md)
-   - [Video - AI Monitoring](./07-user-interface/apps/video.md)
-   - [Templates - Content](./07-user-interface/apps/templates.md)
-   - [Tools - Security](./07-user-interface/apps/tools.md)
-   - [Lists - Marketing Lists](./07-user-interface/apps/lists.md)
-   - [Paper - AI Writing](./07-user-interface/apps/paper.md)
-   - [Research - AI Search](./07-user-interface/apps/research.md)
-   - [Sources - Repositories & Apps](./07-user-interface/apps/sources.md)
-   - [Player - Media Viewer](./07-user-interface/apps/player.md)
-   - [Products - Product Catalog](./07-user-interface/apps/products.md)
-   - [Dashboards - Custom Visualizations](./07-user-interface/apps/dashboards.md)
-   - [Compliance - ISO 27001](./07-user-interface/apps/compliance.md)
-   - [About - General Bots](./07-user-interface/apps/about.md)
-   - [Auth - Login](./07-user-interface/apps/auth.md)
-   - [Banking - Financial Reconciliation](./07-user-interface/apps/banking.md)
-   - [Database - Schema Browser](./07-user-interface/apps/database.md)
-   - [Desktop - Virtual Desktop](./07-user-interface/apps/desktop.md)
-   - [Fraud - Anti-Fraud Engine](./07-user-interface/apps/fraud.md)
-   - [Handoff - Chatbot Analytics](./07-user-interface/apps/handoff.md)
-   - [HR - Human Resources](./07-user-interface/apps/hr.md)
-   - [Integrations - Connector Platform](./07-user-interface/apps/integrations.md)
-   - [KYC - Identity Verification](./07-user-interface/apps/kyc.md)
-   - [o365](./07-user-interface/apps/o365.md)
-   - [Minutes - Meeting Minutes](./07-user-interface/apps/minutes.md)
-   - [POS - Point of Sale](./07-user-interface/apps/pos.md)
-   - [Sales - CRM Pipeline](./07-user-interface/apps/sales.md)
-   - [Tax - Fiscal Management](./07-user-interface/apps/tax.md)
-   - [Templates App - Bot Templates](./07-user-interface/apps/templates-app.md)
-   - [Timeclock - Time Tracking](./07-user-interface/apps/timeclock.md)
-   - [Vision - Image Recognition](./07-user-interface/apps/vision.md)
-   - [Suite Apps](./07-user-interface/apps/README.md)
-   - [Generated app registry](./07-user-interface/apps/generated/registry.md)
-   - [Generated app cards](./07-user-interface/apps/generated/cards.md)
-   - [Automations](./07-user-interface/apps/automations.md)
-   - [Biometry](./07-user-interface/apps/biometry.md)
-   - [Clock Widget](./07-user-interface/apps/clock-widget.md)
-   - [Compliance API Reference](./07-user-interface/apps/compliance-api.md)
-   - [Concierge](./07-user-interface/apps/concierge.md)
-   - [Editor](./07-user-interface/apps/editor.md)
-   - [JukeBox](./07-user-interface/apps/jukebox.md)
-   - [Memory](./07-user-interface/apps/memory.md)
-   - [Sticky Notes](./07-user-interface/apps/notes.md)
-   - [Photos](./07-user-interface/apps/photos.md)
-   - [Plan](./07-user-interface/apps/plan.md)
-   - [Recycle Bin](./07-user-interface/apps/recycle.md)
-   - [Retail](./07-user-interface/apps/retail.md)
-   - [App Store](./07-user-interface/apps/store.md)
-   - [Suite Apps Status](./07-user-interface/apps/suite-apps-status.md)
-   - [Timer](./07-user-interface/apps/timer.md)
-   - [Virtual Desktop (VDI)](./07-user-interface/apps/vdi.md)
-   - [Vibe Database](./07-user-interface/apps/vibe-db.md)
-   - [Vibe Deploy](./07-user-interface/apps/vibe-deploy.md)
-   - [Knowledge Graph (Vibe)](./07-user-interface/apps/vibe-graph.md)
-   - [Project Members (Vibe)](./07-user-interface/apps/vibe-members.md)
-   - [Compute Metering (Vibe)](./07-user-interface/apps/vibe-metering.md)
-   - [Vibe Metrics](./07-user-interface/apps/vibe-metrics.md)
-   - [Weather](./07-user-interface/apps/weather.md)
-   - [Create Your First Bot](./07-user-interface/how-to/create-first-bot.md)
-   - [Write Your First Dialog](./07-user-interface/how-to/write-first-dialog.md)
-   - [Add Documents to Knowledge Base](./07-user-interface/how-to/add-kb-documents.md)
-   - [Connect WhatsApp](./07-user-interface/how-to/connect-whatsapp.md)
-   - [How To... Tutorials](./07-user-interface/how-to/README.md)
-   - [How To: Monitor Your Bot](./07-user-interface/how-to/monitor-sessions.md)
-   - [Theme Structure](./07-user-interface/structure.md)
-   - [CSS Customization](./07-user-interface/css.md)
-   - [Agentic UI Orchestration & Universal Search](./07-user-interface/agentic-ui-orchestration.md)
-   - [App Action Model](./07-user-interface/app-action-model.md)
-   - [Supported Matrix](./07-user-interface/app-support-matrix.md)
-   - [Dev Chat Widget](./07-user-interface/dev-chat.md)
-   - [Localization (i18n)](./07-user-interface/i18n/README.md)
-      - [i18n Server Surface](./07-user-interface/i18n/server.md)
-      - [i18n Client Runtime](./07-user-interface/i18n/client.md)
-
----
-
-# Part VIII: Integration
 
 - [Chapter 8: REST API & Tools](./08-rest-api-tools/README.md)
 <!-- BEGIN GENERATED API REFERENCE -->
@@ -633,97 +776,9 @@
 
 ---
 
-# Part IX: Security
 
-- [Chapter 9: Security](./09-security/README.md)
-   - [Initial Setup & Bootstrap](./09-security/initial-setup.md)
-   - [User Authentication](./09-security/user-auth.md)
-   - [Password Security](./09-security/password-security.md)
-   - [API Endpoints](./09-security/api-endpoints.md)
-   - [Bot Authentication](./09-security/bot-auth.md)
-   - [Security Features](./09-security/security-features.md)
-   - [Browser Policy and Budgets](./09-security/browser-policy.md)
-   - [Input Guardrails: SSRF, DLP, Injection, Files](./09-security/input-guardrails.md)
-   - [Security Policy](./09-security/security-policy.md)
-   - [Immutable Bulletin Mirrors and Always-Available Hosting](./09-security/immutable-bulletin-mirrors.md)
-   - [Incident Response and Publication Authority](./09-security/incident-response.md)
-   - [Signed Offline Advisory Bundle (air-gapped deployments)](./09-security/offline-advisory-bundle.md)
-   - [Forum vs. Authoritative Advisory Channel](./09-security/forum-advisory-boundary.md)
-   - [CVE Issuance Strategy — Decision Record](./09-security/cve-issuance-strategy.md)
-   - [OSV, VEX and NVD advisory sync](./09-security/advisory-feeds-osv-nvd.md)
-   - [Advisory Subscriptions (Feeds, Digest, Webhooks)](./09-security/advisory-subscriptions.md)
-   - [Signed Releases, SBOM and SLSA Provenance](./09-security/signed-releases-provenance.md)
-   - [Production Security Verification (2026-11-06)](./09-security/production-verification.md)
-   - [Production Penetration Test — Results (2026-11-06)](./09-security/production-pentest-results.md)
-   - [Compliance Requirements](./09-security/compliance-requirements.md)
-   - [Office A11y Conformance (Docs, VPAT-style baseline)](./09-security/office-a11y-conformance-docs.md)
-   - [Office A11y Conformance (Slides, VPAT-style baseline)](./09-security/office-a11y-conformance-slides.md)
-   - [Office A11y Conformance (Sheets, VPAT-style baseline)](./09-security/office-a11y-conformance-sheets.md)
-   - [RBAC Overview](./09-security/rbac-overview.md)
-   - [Permissions Matrix](./09-security/permissions-matrix.md)
-   - [RBAC Configuration Guide](./09-security/rbac-configuration.md)
-   - [Organization Multi-Tenancy](./09-security/organizations.md)
-   - [Knowledge Base Permissions](./09-security/kb-permissions.md)
-   - [SOC 2 Compliance](./09-security/soc2-compliance.md)
-   - [Security Matrix Reference](./09-security/security-matrix.md)
-    - [Endpoint Security Checklist](./09-security/endpoint-checklist.md)
-    - [Enterprise Agent Governance](./09-security/enterprise-agent-governance.md)
-    - [Multi-Tenant Data Isolation 🟢 STABLE](./09-security/multi-tenant-isolation.md)
-    - [Complete Permissions Reference](./09-security/permissions-reference.md)
-    - [Security Protection Tools](./09-security/protection-tools.md)
-    - [RBAC & Security Design](./09-security/rbac-design.md)
-    - [Role-Based Tool Access](./09-security/role-based-tools.md)
-    - [Security Review Checklist for SaaS Deployment](./09-security/security-checklist.md)
-    - [System Limits & Rate Limiting](./09-security/system-limits.md)
-    - [User Context vs System Context](./09-security/user-system-context.md)
+## Part XII: Ecosystem
 
----
-
-# Part X: Deployment
-
-- [Chapter 10: Configuration & Deployment](./10-configuration-deployment/README.md)
-   - [config.csv Format](./10-configuration-deployment/config-csv.md)
-   - [Bot Parameters](./10-configuration-deployment/parameters.md)
-   - [Environment Variables](./10-configuration-deployment/environment-variables.md)
-   - [LLM Configuration](./10-configuration-deployment/llm-config.md)
-   - [Context Configuration](./10-configuration-deployment/context-config.md)
-   - [Drive Integration](./10-configuration-deployment/drive.md)
-   - [Multimodal Configuration](./10-configuration-deployment/multimodal.md)
-   - [Secrets Management](./10-configuration-deployment/secrets-management.md)
-   - [Domains & Bot Subdomains](./10-configuration-deployment/domains-and-subdomains.md)
-   - [System Limits](./10-configuration-deployment/system-limits.md)
-   - [OtterIO Storage](./10-configuration-deployment/otterio.md)
-   - [Integrations OAuth Administration Runbook](./10-configuration-deployment/integrations-oauth-admin.md)
-   - [SMS Provider Configuration](./10-configuration-deployment/sms-providers.md)
-   - [Sources Sync Strategy](./10-configuration-deployment/sources-sync-strategy.md)
-   - [Microsoft Teams Channel Configuration](./10-configuration-deployment/teams-channel.md)
-   - [WhatsApp Channel Configuration](./10-configuration-deployment/whatsapp-channel.md)
-   - [Production Readiness Gate](./10-configuration-deployment/production-readiness.md)
-   - [Operations: on-call, SLOs and runbooks](./10-configuration-deployment/operations/README.md)
-      - [Runbook: deploy and rollback](./10-configuration-deployment/operations/runbook-deploy-rollback.md)
-      - [Runbook: restore PostgreSQL or OtterIO](./10-configuration-deployment/operations/runbook-restore-backup.md)
-      - [Runbook: rotate Vault secrets](./10-configuration-deployment/operations/runbook-rotate-secrets.md)
-      - [Runbook: drain or disable a tenant](./10-configuration-deployment/operations/runbook-disable-tenant.md)
-      - [Runbook: LLM provider outage](./10-configuration-deployment/operations/runbook-llm-outage.md)
-      - [Runbook: disk full, failed migration or stuck queue](./10-configuration-deployment/operations/runbook-disk-and-queue.md)
-
----
-
-# Part XI: Hardware & Scale
-
-- [Chapter 11: Hardware & Scaling](./11-hardware-scaling/README.md)
-   - [Buying Guide for Beginners](./11-hardware-scaling/buying-guide.md)
-   - [Mobile (Android & HarmonyOS)](./11-hardware-scaling/mobile.md)
-   - [Supported Platforms](./11-hardware-scaling/hardware.md)
-   - [Desktop & Server Hardware](./11-hardware-scaling/desktop-hardware.md)
-   - [Local LLM with llama.cpp](./11-hardware-scaling/local-llm.md)
-   - [Sharding Architecture](./11-hardware-scaling/sharding.md)
-   - [Database Optimization](./11-hardware-scaling/database-optimization.md)
-   - [Service Level Objectives (SLOs)](./11-hardware-scaling/slo.md)
-
----
-
-# Part XII: Ecosystem
 
 - [Chapter 12: Ecosystem & Reference](./12-ecosystem-reference/README.md)
    - [Migration Overview](./12-ecosystem-reference/overview.md)   - [Platform Comparison Matrix](./12-ecosystem-reference/comparison-matrix.md)
@@ -844,7 +899,9 @@
 
 ---
 
-# Part XIII: AI OS
+
+## Part XIII: AI OS
+
 
 - [Chapter 13: AI OS](./13-ai-os/README.md)
    - [Agent Mode & Snapshots](./13-ai-os/agent-mode.md)
@@ -863,18 +920,3 @@
    - [Laptop Appliance](./13-ai-os/appliance.md)
 
 ---
-
-# Part XIV: Office
-
-- [Chapter 14: Office in the Suite](./14-office/README.md)
-   - [Creating office files from chat](./14-office/from-chat.md)
-   - [Working in the editors](./14-office/editors.md)
-   - [Current limitations](./14-office/current-limitations.md)
-
----
-
-# Appendices
-
-   - [Glossary](./glossary.md)
-   - [Contact](./contact/README.md)
-   - [Features](./features.md)

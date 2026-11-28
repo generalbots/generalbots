@@ -175,26 +175,35 @@ def nav_markdown() -> str:
     both the guard (SUMMARY.md) and the renderer (NAV.md) stay in sync.
     """
     lines = ["<!--nav-->", ""]
-    pending = ""
+    stack: list[tuple[int, int]] = []  # (heading level, indent units)
+    seen_zero = False  # a 0-indent chapter under the current heading
     for raw in SUMMARY.read_text(encoding="utf-8").splitlines():
-        heading = re.match(r"^#+\s+(.*)", raw)
+        heading = re.match(r"^(#+)\s+(.*)", raw)
         if heading:
-            pending = heading.group(1).strip()
+            level = len(heading.group(1))
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            indent = len(stack)
+            lines.append("    " * indent + "- " + heading.group(2).strip())
+            stack.append((level, indent))
+            seen_zero = False
             continue
         if raw.strip() in {"", "---"} or raw.lstrip().startswith("<!--"):
             continue
         item = re.match(r"^(\s*)-\s+(\[.*?\]\([^)]+\))", raw)
         flat = re.match(r"^(\[.*?\]\([^)]+\))", raw)
-        if item or flat:
-            had_pending = bool(pending)
-            if pending:
-                lines.append(f"- {pending}")
-                pending = ""
-            if item:
-                indent = "    " * max(1, len(item.group(1)) // 3)
-                lines.append(indent + "- " + item.group(2))
+        if item:
+            spaces = len(item.group(1))
+            if spaces == 0:
+                seen_zero = True
+                depth = len(stack)
             else:
-                lines.append(("    " if had_pending else "") + "- " + flat.group(1))
+                # 3 spaces mean "under the chapter" only when a chapter line
+                # actually exists; otherwise it is a direct child of a heading.
+                depth = len(stack) + (1 if seen_zero else 0)
+            lines.append("    " * max(1, depth) + "- " + item.group(2))
+        elif flat:
+            lines.append("    " * max(1, len(stack)) + "- " + flat.group(1))
     return "\n".join(lines) + "\n"
 
 
