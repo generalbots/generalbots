@@ -33,6 +33,25 @@ fn body_or_empty(body: std::result::Result<String, mailparse::MailParseError>) -
         String::new()
     })
 }
+
+/// The suite uses canonical folder ids (`sent`, `drafts`, `trash`, `spam`)
+/// while Stalwart names the same mailboxes `Sent Items`, `Drafts`,
+/// `Deleted Items` and `Junk Mail`. Translate the ids before selecting so a
+/// click on Sent does not answer 500 with `Mailbox does not exist`.
+#[cfg(feature = "mail")]
+fn canonical_imap_folder(folder: &str) -> String {
+    match folder.trim().to_ascii_lowercase().as_str() {
+        "inbox" => "INBOX",
+        "sent" | "sent items" => "Sent Items",
+        "draft" | "drafts" => "Drafts",
+        "trash" | "deleted" | "deleted items" => "Deleted Items",
+        "spam" | "junk" | "junk mail" => "Junk Mail",
+        "archive" => "Archive",
+        _ => return folder.to_string(),
+    }
+    .to_string()
+}
+
 #[cfg(feature = "mail")]
 pub async fn list_emails(
     State(state): State<Arc<AppState>>,
@@ -71,9 +90,16 @@ pub async fn list_emails(
         .login(&username, &password)
         .map_err(|e| EmailError(format!("Login failed: {e:?}")))?;
 
-    let folder = request.folder.unwrap_or_else(|| "INBOX".to_string());
-    session.select(&folder)
-        .map_err(|e| EmailError(format!("Failed to select folder: {e:?}")))?;
+    let requested_folder = request.folder.unwrap_or_else(|| "INBOX".to_string());
+    let folder = canonical_imap_folder(&requested_folder);
+    if let Err(mapped_error) = session.select(&folder) {
+        if folder == requested_folder {
+            return Err(EmailError(format!("Failed to select folder: {mapped_error:?}")));
+        }
+        log::warn!("IMAP folder {folder} unavailable, trying {requested_folder}: {mapped_error:?}");
+        session.select(&requested_folder)
+            .map_err(|e| EmailError(format!("Failed to select folder: {e:?}")))?;
+    }
 
     let messages = session.search("ALL")
         .map_err(|e| EmailError(format!("Failed to search emails: {e:?}")))?;
