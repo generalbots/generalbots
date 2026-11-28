@@ -11,7 +11,8 @@ name: CI
 #   migrations    fresh PostgreSQL run of every embedded migration
 #   quality       structural adequacy baseline (AGENTS.md rules)
 #   boteval       guards, unit tests and the evaluation gate (CI-only)
-#   botbook       MkDocs rebuild, generated references and SUMMARY.md link check
+#   botbook       MkDocs rebuild, generated references, SUMMARY.md link check and
+#                 auto-publish to docs.generalbots.org on main (push only)
 #   product       always/preview/hidden classification and feature coverage
 #   readiness     one gate over every readiness check + the BotBook scoreboard (#2121)
 #   windows       Windows agent/VM adapter compile check
@@ -107,7 +108,7 @@ jobs:
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|scripts/(gen_catalogs|gen_api_reference|gen_api_ws|gen_basic_reference|gen_schema_reference|gen_source_catalogs|botbook_guards|botbook_reindex|build_botbook_docs)\.(py|sh)$|.*\.md$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|scripts/(gen_catalogs|gen_api_reference|gen_api_ws|gen_basic_reference|gen_schema_reference|gen_source_catalogs|botbook_guards|botbook_reindex|build_botbook_docs|deploy_botbook|deploy_botbook_stage)\.(py|sh)$|.*\.md$)'; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
@@ -927,6 +928,32 @@ jobs:
           set -euo pipefail
           chmod +x scripts/botbook_reindex.sh
           ./scripts/botbook_reindex.sh
+
+  docs-publish:
+    name: Publish BotBook to docs.generalbots.org
+    needs: [changes, reindex]
+    # Push to main only: PRs never publish, and the mirrored Forgejo CI has no
+    # docs credentials.
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.server_url == 'https://github.com' && needs.changes.outputs.botbook == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # release tags feed the generated What shipped page
+      - name: Install docs toolchain
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/botbook-docs-venv
+          /tmp/botbook-docs-venv/bin/pip install \
+            mkdocs==1.6.1 mkdocs-material==9.8.2 mkdocs-literate-nav==0.6.3 \
+            paramiko==3.5.1
+      - name: Build and publish
+        env:
+          DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
+          DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
+          DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
+          BOTBOOK_VENV: /tmp/botbook-docs-venv
+        run: /tmp/botbook-docs-venv/bin/python scripts/deploy_botbook.py
 
   migrate:
     name: Fresh-database migration run
