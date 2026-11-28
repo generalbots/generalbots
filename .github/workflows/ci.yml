@@ -907,7 +907,7 @@ jobs:
             mkdocs==1.6.1 mkdocs-material==9.8.2 mkdocs-literate-nav==0.6.3 \
             pyyaml==6.0.2
           echo "/tmp/botbook-docs-venv/bin" >> "$GITHUB_PATH"
-          mkdocs --version
+          /tmp/botbook-docs-venv/bin/mkdocs --version
       - name: BotBook guards (#2082)
         # SUMMARY/link/version/port guards. Pre-existing debt is recorded in
         # botbook/guards-allowlist.txt, which may only shrink.
