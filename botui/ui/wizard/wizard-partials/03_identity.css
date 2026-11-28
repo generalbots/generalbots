@@ -262,3 +262,15 @@
   color: var(--id-text);
 }
 .wiz-engine-dbody p + p { margin-top: 6px; }
+.wiz-engine-links a {
+  color: var(--id-accent-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+.wiz-engine-links a:hover { text-decoration: underline; }
+.wiz-engine-links a:focus-visible { box-shadow: var(--id-focus); outline: none; }
+
+/* Clickable engine cards: highlight on hover, show selection */
+.wiz-engine { cursor: pointer; transition: background-color var(--id-dur-fast); }
+.wiz-engine:hover { background: var(--id-fill); }
+.wiz-engine[aria-current="true"] { background: var(--id-accent-soft); }

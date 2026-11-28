@@ -1,17 +1,15 @@
 /* First-run wizard — Agent Mode section in the install step.
- * Renders as clear sections: description, requirements, switch, status.
- * Nothing fixed over the content. */
+ * One bordered section: header with status chip, one description line,
+ * facts row, experimental notice, switch row, real status. */
 (function () {
   "use strict";
 
   var App = window.GBWizardApp;
   var B = App.B, esc = App.esc, t = App.t;
-  var state = App.state, draft = App.draft;
+  var draft = App.draft;
 
   function persistDraft() { return App.persistDraft(); }
   function say(text) { return App.say(text); }
-
-  /* -- formatting -- */
 
   function fmtBytes(bytes) {
     if (bytes == null || bytes <= 0) { return ""; }
@@ -62,36 +60,59 @@
     return s && s.managed === false;
   }
 
+  /* -- status chip (in the section header row) -- */
+
+  function chipKind() {
+    if (isManual()) { return "ok"; }
+    if (agentState.installed || (agentState.status && agentState.status.state === "ready")) { return "ok"; }
+    if (agentState.installing) { return "run"; }
+    if (agentState.failed || isBlocked()) { return "err"; }
+    return "";
+  }
+
+  function chipText() {
+    if (isManual()) { return t("agent.status-managed"); }
+    if (agentState.installed || (agentState.status && agentState.status.state === "ready")) { return t("agent.status-installed"); }
+    if (agentState.installing) { return t("agent.status-installing"); }
+    if (agentState.failed) { return t("agent.status-failed", { reason: agentState.failed }); }
+    if (isBlocked()) {
+      return agentState.status.state === "unsupported"
+        ? t("agent.status-unsupported") : t("agent.status-policy-blocked");
+    }
+    return t("agent.status-not-installed");
+  }
+
+  function updateChip() {
+    var el = document.getElementById("agentStatusChip");
+    if (!el) { return; }
+    el.className = "agent-status-chip badge " + chipKind();
+    el.textContent = chipText();
+  }
+
   /* -- rendering -- */
 
   function renderAgentSection() {
     var el = document.getElementById("agentRuntimeSection");
     if (!el) { return; }
+    updateChip();
     var s = agentState.status;
-
     var html = "";
-    html += '<div class="agent-what">';
-    html += '<p class="note">' + esc(t("agent.section-what")) + "</p>";
-    html += '<p class="note">' + esc(t("agent.section-require")) + "</p>";
-    html += '<p class="note">' + esc(t("agent.section-optional")) + "</p>";
-    html += '<p class="note" style="font-size:12px">' + esc(t("agent.experimental")) + "</p>";
-    html += "</div>";
 
-    if (s && s.download_bytes) {
-      html += '<div class="agent-sizes">';
-      html += '<span class="note">' + esc(t("agent.download-size", { size: fmtBytes(s.download_bytes) })) + "</span>";
-      if (s.disk_bytes) {
-        html += ' <span class="note">' + esc(t("agent.disk-size", { size: fmtBytes(s.disk_bytes) })) + "</span>";
-      }
-      html += "</div>";
-    }
-    if (s && s.needs_admin) {
-      html += '<p class="note" style="font-size:12px">' + esc(t("agent.admin-note")) + "</p>";
-    }
+    /* Description (one line) */
+    html += '<p class="agent-desc">' + esc(t("agent.section-what")) + "</p>";
 
-    /* Switch: disabled when blocked, managed, already installed, or installing.
-       When managed externally the switch shows checked+disabled so the user
-       sees the runtime is present without thinking they need to toggle it. */
+    /* Facts row: requirement + sizes + admin note */
+    var facts = [];
+    facts.push(t("agent.section-require"));
+    if (s && s.download_bytes) { facts.push(t("agent.download-size", { size: fmtBytes(s.download_bytes) })); }
+    if (s && s.disk_bytes) { facts.push(t("agent.disk-size", { size: fmtBytes(s.disk_bytes) })); }
+    if (s && s.needs_admin) { facts.push(t("agent.admin-note")); }
+    html += '<p class="agent-facts">' + facts.map(function (f) { return esc(f); }).join(" \xb7 ") + "</p>";
+
+    /* Experimental notice */
+    html += '<p class="agent-notice note">' + esc(t("agent.experimental")) + "</p>";
+
+    /* Switch row */
     var managedReady = isManual() && s && s.state === "ready";
     var canToggle = !isBlocked() && !isManual() && !agentState.installed && !agentState.installing;
     var checked = managedReady || agentState.enabled || agentState.installing || agentState.installed || (s && s.state === "ready");
@@ -104,14 +125,33 @@
     html += '<span class="card-title">' + esc(t("agent.switch-label")) + "</span>";
     html += "</label></div>";
 
-    /* Status */
-    html += '<div class="agent-status">';
-    html += renderStatusText(s);
-    html += "</div>";
+    /* Progress (only while installing) */
+    if (agentState.installing) {
+      var prog = agentState.progress;
+      var pct = prog ? Math.round(prog.percent || 0) : 0;
+      var stepLabel = prog ? stepName(prog.step) : "";
+      html += '<div class="agent-progress">';
+      html += '<div class="install-bar"><div class="install-bar-fill" style="width:' + pct + '%"></div></div>';
+      if (stepLabel) {
+        html += '<p class="note">' + esc(stepLabel) + " — " + pct + "%";
+        if (prog && prog.total_bytes > 0) {
+          html += " (" + fmtBytes(prog.done_bytes) + " / " + fmtBytes(prog.total_bytes) + ")";
+        }
+        html += "</p>";
+      }
+      html += "</div>";
+    }
+
+    /* Failure with retry */
+    if (agentState.failed) {
+      html += '<div class="agent-failure">';
+      html += '<p class="note err">' + esc(t("agent.status-failed", { reason: agentState.failed })) + "</p>";
+      html += '<button type="button" class="btn btn-secondary btn-sm" id="agentRetryBtn">' + esc(t("nav.retry")) + "</button>";
+      html += "</div>";
+    }
 
     el.innerHTML = html;
 
-    /* Bind switch */
     var toggle = document.getElementById("agentToggle");
     if (toggle && canToggle) {
       toggle.addEventListener("change", function () {
@@ -122,49 +162,8 @@
       });
     }
 
-    /* Bind retry */
     var retry = document.getElementById("agentRetryBtn");
     if (retry) { retry.addEventListener("click", startAgentInstall); }
-  }
-
-  function renderStatusText(s) {
-    /* Manual setup (env var AGENT_INCUS_BIN without the product marker):
-       show truthfully before any other check, since state may be "ready". */
-    if (isManual()) {
-      return '<p class="note">' + esc(t("agent.status-managed")) + "</p>";
-    }
-    /* Blocked states (unsupported hardware, policy). */
-    if (isBlocked()) {
-      var reason = s && s.state === "unsupported"
-        ? t("agent.status-unsupported") : t("agent.status-policy-blocked");
-      return '<p class="note err">' + esc(reason) + "</p>";
-    }
-    /* Installed by this app (state is exactly "ready", not a substring). */
-    if (agentState.installed || (s && s.state === "ready")) {
-      return '<p class="note ok">' + esc(t("agent.status-installed")) + "</p>";
-    }
-    if (agentState.installing) {
-      var prog = agentState.progress;
-      var pct = prog ? Math.round(prog.percent || 0) : 0;
-      var stepLabel = prog ? stepName(prog.step) : "";
-      var html = '<p class="note">' + esc(t("agent.status-installing")) + "</p>";
-      html += '<div class="install-bar" style="margin:8px 0"><div class="install-bar-fill" style="width:' + pct + '%"></div></div>';
-      if (stepLabel) {
-        html += '<p class="note" style="font-size:12px">' + esc(stepLabel) + " — " + pct + "%";
-        if (prog && prog.total_bytes > 0) {
-          html += " (" + fmtBytes(prog.done_bytes) + " / " + fmtBytes(prog.total_bytes) + ")";
-        }
-        html += "</p>";
-      }
-      return html;
-    }
-    if (agentState.failed) {
-      return '<p class="note err">' + esc(t("agent.status-failed", { reason: agentState.failed })) + "</p>" +
-        '<div class="inline-row" style="margin-top:8px">' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="agentRetryBtn">' +
-        esc(t("nav.retry")) + "</button></div>";
-    }
-    return '<p class="note">' + esc(t("agent.status-not-installed")) + "</p>";
   }
 
   /* -- install lifecycle -- */
@@ -223,15 +222,10 @@
     if (agentState.pollTimer) { clearInterval(agentState.pollTimer); agentState.pollTimer = null; }
   }
 
-  /* -- public interface -- */
-
   App.bindAgentRuntime = function () {
     B.agentRuntimeStatus().then(function (s) {
       agentState.status = s;
       if (draft.agent_runtime_install) { agentState.enabled = true; }
-      /* Mark as installed only when the product itself installed it
-         (managed === true and state is exactly "ready"). A manual setup
-         (managed === false) is reported separately. */
       if (s && s.state === "ready" && s.managed !== false) { agentState.installed = true; }
       renderAgentSection();
     }).catch(function () {

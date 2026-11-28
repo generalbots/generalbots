@@ -210,14 +210,15 @@
           "</div>" +
         "</div>" +
       "</div>" +
-      '<div class="agent-section" style="margin-top:var(--id-space-4)">' +
+      '<p class="install-status" id="installStatus" style="margin-top:4px">' + esc(t("install.preparing", { count: planned.length })) + "</p>" +
+      '<div class="agent-section" id="agentSectionWrap">' +
         '<div class="agent-section-head">' +
           '<span class="wiz-sl">//</span>' +
           '<span class="agent-section-label">' + esc(t("agent.section-title")) + '</span>' +
+          '<span class="agent-status-chip" id="agentStatusChip"></span>' +
         '</div>' +
         '<div id="agentRuntimeSection"></div>' +
       '</div>' +
-      '<p class="install-status" id="installStatus" style="margin-top:4px">' + esc(t("install.preparing", { count: planned.length })) + "</p>" +
       '<div class="install-footer">' +
         '<div class="install-footer-left">' +
           '<button type="button" class="install-toggle-details" id="toggleInstallDetails">' +
