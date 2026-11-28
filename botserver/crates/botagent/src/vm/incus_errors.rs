@@ -9,11 +9,17 @@ use axum::http::StatusCode;
 /// Remediation returned when the host has no usable Incus daemon. The text is
 /// fixed and free of host paths/identities, so it is safe to send to API
 /// callers (the raw command output stays in the log).
+#[cfg(target_os = "windows")]
+pub(super) const INCUS_MISSING_MESSAGE: &str = "The agent runtime is not installed on this computer. Install Agent Mode from the first-run wizard or reinstall the application with Agent Mode enabled.";
+#[cfg(not(target_os = "windows"))]
 pub(super) const INCUS_MISSING_MESSAGE: &str = "Incus is not available on this host: install the incus package (Debian/Ubuntu: apt install incus), run `incus admin init --minimal`, add the botserver user to the incus-admin group, then restart the botserver service";
 
 /// Remediation for the socket-permission failure: `/var/lib/incus/unix.socket`
 /// is `root:incus-admin 0660` and the daemon checks the peer credentials, so
 /// the group must be present in the running process, not only in `/etc/group`.
+#[cfg(target_os = "windows")]
+const INCUS_PERMISSION_MESSAGE: &str = "The agent runtime cannot access the workspace daemon. Reinstall Agent Mode from the first-run wizard.";
+#[cfg(not(target_os = "windows"))]
 const INCUS_PERMISSION_MESSAGE: &str = "The botserver service cannot access the Incus daemon: add the botserver user to the incus-admin group (sudo usermod -aG incus-admin botserver) and restart the botserver service";
 
 /// Maps an Incus failure to an actionable capability error when it is caused
@@ -66,7 +72,10 @@ mod incus_error_tests {
                 .expect("missing binary must map to a setup error");
         assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(message, INCUS_MISSING_MESSAGE);
+        #[cfg(not(target_os = "windows"))]
         assert!(message.contains("incus-admin"));
+        #[cfg(target_os = "windows")]
+        assert!(message.contains("agent runtime"));
     }
 
     #[test]
@@ -77,7 +86,10 @@ mod incus_error_tests {
         .expect("socket permission must map to a setup error");
         assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(message, INCUS_PERMISSION_MESSAGE);
+        #[cfg(not(target_os = "windows"))]
         assert!(message.contains("usermod -aG incus-admin"));
+        #[cfg(target_os = "windows")]
+        assert!(message.contains("agent runtime"));
     }
 
     #[test]
