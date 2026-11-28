@@ -103,12 +103,12 @@ jobs:
             exit 0
           fi
           CHANGED="$(git diff --name-only "$BASE" "${{ github.sha }}")"
-          if printf '%s\n' "$CHANGED" | grep -qE '^botserver/migrations/'; then
+          if grep -qE '^botserver/migrations/' <<< "$CHANGED"; then
             echo "migrations=true" >> "$GITHUB_OUTPUT"
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_catalogs|gen_api_reference|gen_api_ws|gen_basic_reference|gen_schema_reference|gen_source_catalogs|gen_botbook_nav|gen_botbook_redirects|botbook_guards|botbook_ia|botbook_reindex|botbook_tree_report|build_botbook_docs|deploy_botbook|deploy_botbook_stage)\.(py|sh)$|.*\.md$)'; then
+          if grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_catalogs|gen_api_reference|gen_api_ws|gen_basic_reference|gen_schema_reference|gen_source_catalogs|gen_botbook_nav|gen_botbook_redirects|botbook_guards|botbook_ia|botbook_reindex|botbook_tree_report|build_botbook_docs|deploy_botbook|deploy_botbook_stage)\.(py|sh)$|.*\.md$)' <<< "$CHANGED"; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
