@@ -47,7 +47,6 @@
   display: grid;
   grid-template-columns: 45% 1fr;
   gap: var(--id-space-6);
-  flex: 1;
   min-height: 0;
 }
 /* The failure notice sits above the step list so it and its actions fit the
@@ -218,6 +217,7 @@
   font-size: 11px;
   font-weight: 600;
   letter-spacing: .06em;
+  text-transform: uppercase;
   color: var(--id-ink);
 }
 .agent-status-chip { margin-left: auto; }
@@ -231,7 +231,13 @@
   font-size: var(--id-text-sm);
   color: var(--id-muted);
   line-height: 1.5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  align-items: baseline;
 }
+.agent-dot { color: var(--id-gray-400); }
+.agent-admin { margin: 0 0 var(--id-space-1); }
 .agent-notice { margin: 0 0 var(--id-space-2); }
 .agent-switch-row { padding: var(--id-space-1) 0; }
 .agent-progress { margin-top: var(--id-space-2); }

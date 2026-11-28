@@ -82,8 +82,8 @@
         field.type = reveal ? "text" : "password";
         togglePassword.setAttribute("aria-pressed", reveal ? "true" : "false");
         togglePassword.textContent = reveal
-          ? (window.WizardI18n ? WizardI18n.t("finish.hide-password") : "Hide password")
-          : (window.WizardI18n ? WizardI18n.t("finish.show-password") : "Show password");
+          ? (window.WizardI18n ? window.WizardI18n.t("finish.hide-password") : "Hide password")
+          : (window.WizardI18n ? window.WizardI18n.t("finish.show-password") : "Show password");
       });
     }
 

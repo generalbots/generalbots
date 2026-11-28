@@ -270,7 +270,14 @@
 .wiz-engine-links a:hover { text-decoration: underline; }
 .wiz-engine-links a:focus-visible { box-shadow: var(--id-focus); outline: none; }
 
-/* Clickable engine cards: highlight on hover, show selection */
-.wiz-engine { cursor: pointer; transition: background-color var(--id-dur-fast); }
+/* Clickable engine cards: match Settings > Modelo selection pattern */
+.wiz-engine {
+  cursor: pointer;
+  transition: background-color var(--id-dur-fast), box-shadow var(--id-dur-fast);
+}
 .wiz-engine:hover { background: var(--id-fill); }
-.wiz-engine[aria-current="true"] { background: var(--id-accent-soft); }
+.wiz-engine:focus-visible { box-shadow: var(--id-focus); outline: none; }
+.wiz-engine[aria-current="true"] {
+  background: var(--id-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--id-accent);
+}

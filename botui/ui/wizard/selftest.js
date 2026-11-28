@@ -75,8 +75,8 @@
     assert(engines.length === 4, "four engine cards in step 2", String(engines.length));
     var engineIds = Array.prototype.map.call(engines, function (e) { return e.getAttribute("data-engine"); });
     assert(engineIds.join(",") === "local,own-key,free,acp", "engine order is local, own-key, free, acp", engineIds.join(","));
-    var controls = document.querySelectorAll("#stepBody button, #stepBody input, #stepBody select, #stepBody [tabindex]");
-    assert(controls.length === 0, "step 2 is an overview with no controls", String(controls.length));
+    var controls = document.querySelectorAll("#stepBody button, #stepBody input, #stepBody select");
+    assert(controls.length === 0, "step 2 is an overview with no form controls", String(controls.length));
     var start = document.querySelectorAll(".wiz-engine.start");
     assert(start.length === 1 && start[0].getAttribute("data-engine") === "free" &&
       /AT START/.test(start[0].textContent), "the free card is marked as the engine at start");

@@ -101,13 +101,16 @@
     /* Description (one line) */
     html += '<p class="agent-desc">' + esc(t("agent.section-what")) + "</p>";
 
-    /* Facts row: requirement + sizes + admin note */
+    /* Facts row: requirement + sizes, joined by mid-dot */
     var facts = [];
     facts.push(t("agent.section-require"));
     if (s && s.download_bytes) { facts.push(t("agent.download-size", { size: fmtBytes(s.download_bytes) })); }
     if (s && s.disk_bytes) { facts.push(t("agent.disk-size", { size: fmtBytes(s.disk_bytes) })); }
-    if (s && s.needs_admin) { facts.push(t("agent.admin-note")); }
-    html += '<p class="agent-facts">' + facts.map(function (f) { return esc(f); }).join(" \xb7 ") + "</p>";
+    html += '<p class="agent-facts">' + facts.map(function (f) { return '<span>' + esc(f) + "</span>"; }).join(' <span class="agent-dot">\xb7</span> ') + "</p>";
+    /* Admin note on its own line */
+    if (s && s.needs_admin) {
+      html += '<p class="agent-admin note">' + esc(t("agent.admin-note")) + "</p>";
+    }
 
     /* Experimental notice */
     html += '<p class="agent-notice note">' + esc(t("agent.experimental")) + "</p>";

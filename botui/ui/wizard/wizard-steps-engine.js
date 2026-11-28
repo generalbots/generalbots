@@ -39,7 +39,7 @@
   function engineCard(m, startId) {
     var start = m.id === startId;
     return '<div class="wiz-engine' + (start ? " start" : "") + '" role="listitem"' +
-      ' data-engine="' + esc(m.id) + '"' +
+      ' tabindex="0" data-engine="' + esc(m.id) + '"' +
       (start ? ' aria-current="true"' : "") + '>' +
       '<span class="wiz-engine-top">' +
         '<span class="wiz-engine-ico">' + svg(m.icon, 15) + '</span>' +
@@ -90,28 +90,36 @@
       '</section>';
   }
 
+  function selectEngine(grid, card) {
+    grid.querySelectorAll(".wiz-engine").forEach(function (c) {
+      c.removeAttribute("aria-current");
+    });
+    card.setAttribute("aria-current", "true");
+    var id = card.getAttribute("data-engine");
+    var model = null;
+    for (var i = 0; i < W.MODELS.length; i += 1) {
+      if (W.MODELS[i].id === id) { model = W.MODELS[i]; break; }
+    }
+    if (!model) { return; }
+    var dname = document.querySelector(".wiz-engine-dname");
+    var dnow = document.querySelector(".wiz-engine-now");
+    if (dname) { dname.textContent = t(model.titleKey); }
+    var startId = "free";
+    var check = svg("M20 6 9 17l-5-5", 13, 2.2);
+    if (dnow) {
+      dnow.innerHTML = model.id === startId ? check + esc(t("model.at-start")) : "";
+    }
+  }
+
   function bindEngineGrid() {
     var grid = document.getElementById("wizEngineGrid");
     if (!grid) { return; }
     grid.querySelectorAll(".wiz-engine").forEach(function (card) {
-      card.addEventListener("click", function () {
-        grid.querySelectorAll(".wiz-engine").forEach(function (c) {
-          c.removeAttribute("aria-current");
-        });
-        card.setAttribute("aria-current", "true");
-        var id = card.getAttribute("data-engine");
-        var model = null;
-        for (var i = 0; i < W.MODELS.length; i += 1) {
-          if (W.MODELS[i].id === id) { model = W.MODELS[i]; break; }
-        }
-        if (!model) { return; }
-        var dname = document.querySelector(".wiz-engine-dname");
-        var dnow = document.querySelector(".wiz-engine-now");
-        if (dname) { dname.textContent = t(model.titleKey); }
-        var startId = "free";
-        var check = svg("M20 6 9 17l-5-5", 13, 2.2);
-        if (dnow) {
-          dnow.innerHTML = model.id === startId ? check + esc(t("model.at-start")) : "";
+      card.addEventListener("click", function () { selectEngine(grid, card); });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectEngine(grid, card);
         }
       });
     });
