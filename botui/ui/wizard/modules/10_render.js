@@ -89,12 +89,10 @@
 
     if (state.step === 3) {
       var path = document.getElementById("workspacePath");
-      var size = document.getElementById("workspaceSize");
       if (path) {
         path.addEventListener("change", function () { draft.workspace.path = path.value.trim(); checkWorkspace(); });
         path.addEventListener("input", function () { draft.workspace.path = path.value.trim(); });
       }
-      if (size) { size.addEventListener("change", function () { draft.workspace.size = size.value; persistDraft(); }); }
       var browse = document.getElementById("browseFolderBtn");
       if (browse) {
         browse.addEventListener("click", function () {

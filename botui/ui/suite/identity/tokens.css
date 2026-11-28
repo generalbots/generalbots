@@ -4,6 +4,13 @@
 
 /* Stacking scale used by the assistant's CSS. Same layers and values as
    /suite/css/base/01_root.css, which pages built on this stylesheet do not load. */
+/* The hairline border width the wizard and app CSS reference as var(--id-stroke).
+   The canonical identity-tokens.css dropped this token when it moved to /suite/css/;
+   keep it here until it is restored upstream. */
+:root {
+    --id-stroke: 1px;
+}
+
 :root {
     --z-below: -1;
     --z-base: 0;

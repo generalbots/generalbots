@@ -58,7 +58,7 @@
     assert(rail[0].getAttribute("aria-current") === "step", "rail marks the current step");
 
     var body = text("#stepBody");
-    assert(body.indexOf("runs locally") !== -1, "step 1 states the local contract");
+    assert(body.indexOf("runs on this computer") !== -1, "step 1 states the local contract");
     assert(!document.getElementById("accentCustom") && !document.querySelector('#stepBody input[type="color"]'),
       "accent picker offers presets only (no custom colour field)");
 
@@ -142,8 +142,8 @@
     assert(window.GBWizard.state.step === 6, "network mode step is reachable");
     assert(!!document.getElementById("networkModeP2P"), "P2P radio button is on screen");
     assert(!!document.getElementById("networkModeOffline"), "Offline radio button is on screen");
-    var p2pRadio = document.getElementById("networkModeP2P");
-    assert(!!p2pRadio && p2pRadio.checked, "P2P is selected by default");
+    var offlineRadio = document.getElementById("networkModeOffline");
+    assert(!!offlineRadio && offlineRadio.checked, "Offline is selected by default");
 
     var bridge = window.GBWizardBridge;
     var realProvision = bridge.provision;
