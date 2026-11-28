@@ -97,8 +97,21 @@ pub async fn list_emails(
             return Err(EmailError(format!("Failed to select folder: {mapped_error:?}")));
         }
         log::warn!("IMAP folder {folder} unavailable, trying {requested_folder}: {mapped_error:?}");
-        session.select(&requested_folder)
-            .map_err(|e| EmailError(format!("Failed to select folder: {e:?}")))?;
+        if let Err(requested_error) = session.select(&requested_folder) {
+            let optional = matches!(
+                requested_folder.to_ascii_lowercase().as_str(),
+                "sent" | "drafts" | "draft" | "trash" | "deleted" | "spam" | "junk" | "archive"
+            );
+            if !optional {
+                return Err(EmailError(format!("Failed to select folder: {requested_error:?}")));
+            }
+            log::warn!("Optional mailbox {requested_folder} is absent; showing an empty folder");
+            return Ok(Json(ApiResponse {
+                success: true,
+                data: Some(Vec::new()),
+                message: Some("Folder is not available on this mailbox".to_string()),
+            }));
+        }
     }
 
     let messages = session.search("ALL")
@@ -340,4 +353,19 @@ pub async fn save_draft(
         draft_id: Some(draft_id.to_string()),
         message: "Draft saved successfully".to_string(),
     }))
+}
+
+#[cfg(all(test, feature = "mail"))]
+mod tests {
+    use super::canonical_imap_folder;
+
+    #[test]
+    fn canonical_folder_ids_match_stalwart_mailboxes() {
+        assert_eq!(canonical_imap_folder("sent"), "Sent Items");
+        assert_eq!(canonical_imap_folder("DRAFTS"), "Drafts");
+        assert_eq!(canonical_imap_folder("trash"), "Deleted Items");
+        assert_eq!(canonical_imap_folder("spam"), "Junk Mail");
+        assert_eq!(canonical_imap_folder("Inbox"), "INBOX");
+        assert_eq!(canonical_imap_folder("Custom"), "Custom");
+    }
 }
