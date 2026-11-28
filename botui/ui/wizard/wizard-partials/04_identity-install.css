@@ -85,6 +85,9 @@
   flex: 1;
   min-height: 0;
 }
+/* The failure notice sits above the step list so it and its actions fit the
+   window; the step list keeps its height and the step body scrolls to it. */
+.install-failure:not(:empty) ~ .install-columns { flex: 1 0 auto; }
 .install-col-steps {
   display: flex;
   flex-direction: column;
@@ -181,6 +184,29 @@ pre.log {
   color: var(--id-muted);
   font-size: 13px;
 }
+.install-step-item .install-step-source {
+  font-size: var(--id-text-sm);
+  font-weight: 400;
+  color: var(--id-muted);
+}
+
+/* Failure notice: what stopped, why, where the log is, what to do. */
+.install-failure:not(:empty) {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 var(--id-space-3);
+  padding: var(--id-space-3) var(--id-space-4);
+  border: 1px solid var(--id-danger-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-danger-soft);
+  color: var(--id-ink);
+}
+.install-failure .install-failure-title { color: var(--id-danger-text); }
+.install-failure .install-failure-log { color: var(--id-muted); word-break: break-all; }
+.install-failure .install-failure-tech { color: var(--id-muted); font-size: 12px; word-break: break-word; }
+.install-failure .install-failure-actions { margin-top: 6px; gap: 8px; }
 
 /* Spinner for current step */
 .install-spinner {

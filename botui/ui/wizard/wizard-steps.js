@@ -151,17 +151,17 @@
         '<div class="field-grid">' +
           '<div class="field">' +
             '<label class="radio-label">' +
-              '<input type="radio" name="networkMode" id="networkModeP2P" value="p2p"' + (p2p ? " checked" : "") + " />" +
-              " " + esc(t("network.p2p.title")) +
-            "</label>" +
-            '<span class="hint">' + esc(t("network.p2p.desc")) + "</span>" +
-          "</div>" +
-          '<div class="field">' +
-            '<label class="radio-label">' +
               '<input type="radio" name="networkMode" id="networkModeOffline" value="offline"' + (!p2p ? " checked" : "") + " />" +
               " " + esc(t("network.offline.title")) +
             "</label>" +
             '<span class="hint">' + esc(t("network.offline.desc")) + "</span>" +
+          "</div>" +
+          '<div class="field">' +
+            '<label class="radio-label">' +
+              '<input type="radio" name="networkMode" id="networkModeP2P" value="p2p"' + (p2p ? " checked" : "") + " />" +
+              " " + esc(t("network.p2p.title")) +
+            "</label>" +
+            '<span class="hint">' + esc(t("network.p2p.desc")) + "</span>" +
           "</div>" +
         "</div>" +
       "</div>" +
@@ -192,6 +192,7 @@
           "</div>" +
         "</div>" +
       "</details>" +
+      '<div id="provisionError" class="note err" role="status"></div>' +
       '<div class="install-columns" id="installColumns">' +
         '<div class="install-col-steps">' +
           '<div class="install-head">' +
@@ -213,7 +214,6 @@
           "</div>" +
         "</div>" +
       "</div>" +
-      '<div id="provisionError" class="note err" role="status"></div>' +
       '<div class="card" style="margin-top:14px" id="agentRuntimeCardWrap">' +
         '<div class="card-head"><span class="card-title">' + esc(t("agent.card-title")) + '</span></div>' +
         '<div id="agentRuntimeCard"></div>' +

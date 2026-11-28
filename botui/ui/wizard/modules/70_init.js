@@ -4,7 +4,7 @@
 
   var App = window.GBWizardApp;
   var W = App.W, B = App.B, I = App.I, esc = App.esc, t = App.t;
-  var el = App.el, state = App.state, draft = App.draft, logLines = App.logLines;
+  var el = App.el, state = App.state, draft = App.draft;
 
   function resumeBanner() {
     if (!state.context.resume_step || state.context.resume_step <= 1) { return; }
@@ -54,10 +54,9 @@
       return;
     }
     if (event.state === "failed") {
-      state.provisioning.running = false;
-      state.provisioning.failed = event.message;
-      logLines.push("[" + event.id + "] failed: " + event.message);
-      App.showProvisionError(event.message);
+      App.updateComponent(event);
+      App.renderLog();
+      App.showProvisionError(event.message, event.id);
       return;
     }
     App.updateComponent(event);
@@ -80,6 +79,8 @@
         draft.workspace = Object.assign(draft.workspace, saved.workspace || {});
         draft.services = (saved.services && !Array.isArray(saved.services)) ? saved.services : {};
         Object.keys(draft.services).forEach(function (id) { draft.services[id].client_secret = ""; });
+        /* Only "p2p" is an opt-in; anything else stays on the offline default. */
+        draft.network = { mode: saved.network && saved.network.mode === "p2p" ? "p2p" : "offline" };
         if (saved.appearance && saved.appearance.accent) {
           draft.appearance = { accent: saved.appearance.accent };
         }

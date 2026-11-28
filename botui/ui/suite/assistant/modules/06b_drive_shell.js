@@ -48,11 +48,8 @@
             '</div>' +
             '<div class="gb-drv-panel">' +
             '<div class="gb-drv-toolbar" id="gbDrvToolbar">' +
-                '<button class="gb-drv-btn gb-drv-btn-accent" id="gbDrvUploadBtn">' +
-                    I("plus", 14) + ' <span>' + esc(t("drive.upload", "Upload")) + '</span></button>' +
-                '<input type="file" id="gbDrvFileInput" style="display:none" multiple />' +
-                '<button class="gb-drv-btn" id="gbDrvNewFolder">' +
-                    I("folder", 14) + ' <span>' + esc(t("drive.new-folder", "Nova pasta")) + '</span></button>' +
+                '<div class="gb-drv-location">' + D.svg(P.folder, 15, 1.7) +
+                    '<div class="gb-drv-breadcrumb" id="gbDrvBreadcrumb"></div></div>' +
                 '<div class="gb-drv-search-wrap">' +
                     D.svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 14, 1.7) +
                     '<input type="search" class="gb-drv-search-input" id="gbDrvSearchInput" aria-label="' + esc(t("drive.search-placeholder", "Search")) +
@@ -233,38 +230,36 @@
 
     D.uploadFiles = function (files) {
         if (!files || !files.length) return;
-        /* Reject files over the limit before starting the upload. */
-        var tooBig = [];
+        /* A file the page will not send is listed in the same failure toast
+           as a file the server refused, each with its reason. */
+        var failures = [];
         var ok = [];
         for (var fi = 0; fi < files.length; fi++) {
             if (overDriveLimit(files[fi])) {
-                tooBig.push(files[fi].name + " (" + D.fmtBytes(files[fi].size) + ")");
+                failures.push({ name: files[fi].name, reason: D.fmtBytes(files[fi].size) + ", " +
+                    A.t("drive.file-too-big", "acima do limite de 75 MB por arquivo do Drive.") });
             } else {
                 ok.push(files[fi]);
             }
         }
-        if (tooBig.length) {
-            D.showToast(
-                A.t("drive.file-too-big", "Arquivo grande demais para o Drive (limite de 75 MB por arquivo): ") + tooBig.join(", "),
-                "error"
-            );
-        }
+        var total = files.length;
         files = ok;
-        if (!files.length) return;
+        var toast = showUploadToast(total);
+        if (!files.length) {
+            showUploadFailures(toast, 0, total, failures);
+            return;
+        }
         /* Track which names already exist so the toast can say "replaced". */
         var existingNames = {};
         for (var ei = 0; ei < D.files.length; ei++) {
             existingNames[(D.files[ei].name || "").toLowerCase()] = true;
         }
         var replaced = 0;
-        var toast = showUploadToast(files.length);
         var done = 0;
-        var failed = 0;
-        var failures = [];
 
         (function next(i) {
             if (i >= files.length) {
-                if (failed === 0) {
+                if (!failures.length) {
                     var doneMsg = A.t("drive.upload-done", "Envio concluido");
                     if (replaced > 0) {
                         doneMsg += " (" + replaced + " " + A.t("drive.replaced", "substituido(s)") + ")";
@@ -272,10 +267,7 @@
                     updateUploadToast(toast, files.length, files.length, doneMsg);
                     setTimeout(function () { removeToast(); }, replaced > 0 ? 4000 : 2000);
                 } else {
-                    var label = failures.slice(0, 2).join("; ");
-                    updateUploadToast(toast, done, files.length,
-                        failed + " " + A.t("drive.upload-failed", "falha(s)") + ": " + label);
-                    setTimeout(function () { removeToast(); }, 6000);
+                    showUploadFailures(toast, done, total, failures);
                 }
                 if (D.inboxMode) {
                     var filesTab = document.querySelector('#gbDrvTabs [data-tab="files"]');
@@ -300,8 +292,7 @@
                 if (existingNames[files[i].name.toLowerCase()]) { replaced++; }
                 next(i + 1);
             }).catch(function (e) {
-                failed++;
-                failures.push(files[i].name + " (" + (e.message || "error") + ")");
+                failures.push({ name: files[i].name, reason: (e && e.message) || A.t("drive.upload-failed", "falha(s)") });
                 next(i + 1);
             });
         })(0);
@@ -321,8 +312,31 @@
         var label = document.getElementById("gbDrvUploadLabel");
         var detail = document.getElementById("gbDrvUploadDetail");
         if (bar) bar.style.width = pct + "%";
-        if (label) label.textContent = text ? (text.length > 35 ? text.substring(0, 32) + "..." : text) : "";
+        if (label) label.textContent = text || "";
         if (detail) detail.textContent = current + " / " + total;
+    }
+    /* A failed upload keeps the server's whole reason (already in the page
+       language when the server localizes it), one line per file, wrapped. */
+    function showUploadFailures(toast, done, total, failures) {
+        if (!toast) return;
+        updateUploadToast(toast, done, total, A.t("drive.upload-failed-title", "Envio não concluído"));
+        toast.classList.add("is-error");
+        toast.setAttribute("role", "alert");
+        var shown = failures.slice(0, 3).map(function (f) {
+            return '<div class="gb-drv-upload-reason"><span class="gb-drv-upload-reason-name">' + esc(f.name) +
+                '</span>' + esc(f.reason) + '</div>';
+        }).join("");
+        if (failures.length > 3) {
+            shown += '<div class="gb-drv-upload-reason">+' + (failures.length - 3) + '</div>';
+        }
+        var label = document.getElementById("gbDrvUploadLabel");
+        if (label) label.insertAdjacentHTML("afterend", shown);
+        var close = document.createElement("button");
+        close.type = "button"; close.className = "gb-drv-upload-close";
+        close.setAttribute("aria-label", A.t("drive.close", "Fechar")); close.textContent = "×";
+        close.addEventListener("click", removeToast);
+        toast.appendChild(close);
+        setTimeout(function () { if (toast.isConnected) toast.remove(); }, 15000);
     }
     function removeToast() { var el = document.getElementById("gbDrvUploadToast"); if (el) el.remove(); }
 

@@ -187,15 +187,19 @@ pub async fn run_bootstrap(
         // #1942 — `app_templates` is created on demand by the templates
         // handlers. Bootstrap used to run the sync before the table existed,
         // logging `relation "app_templates" does not exist` on every start.
+        // Without the `templates` feature nothing creates or reads the table,
+        // so the sync is skipped instead of failing on every start.
         #[cfg(feature = "templates")]
-        if let Err((_, message)) = bottemplates::storage::ensure_schema_sync() {
-            warn!("Failed to ensure app_templates schema: {}", message);
-        }
+        {
+            if let Err((_, message)) = bottemplates::storage::ensure_schema_sync() {
+                warn!("Failed to ensure app_templates schema: {}", message);
+            }
 
-        if let Err(e) = bootstrap.sync_templates_to_database() {
-            warn!("Failed to sync templates to database: {}", e);
-        } else {
-            trace!("Templates synced to database");
+            if let Err(e) = bootstrap.sync_templates_to_database() {
+                warn!("Failed to sync templates to database: {}", e);
+            } else {
+                trace!("Templates synced to database");
+            }
         }
 
         match tokio::time::timeout(
@@ -357,7 +361,7 @@ pub async fn load_config(
     pool: &botcore::shared::utils::DbPool,
 ) -> Result<AppConfig, std::io::Error> {
     info!("Loading config from database after template sync...");
-    let refreshed_cfg = AppConfig::from_database(pool).unwrap_or_else(|e| {
+    let mut refreshed_cfg = AppConfig::from_database(pool).unwrap_or_else(|e| {
         warn!(
             "Failed to load config from database: {}, falling back to env",
             e
@@ -367,6 +371,8 @@ pub async fn load_config(
             AppConfig::default()
         })
     });
+    refreshed_cfg.server.host =
+        super::bind_policy::effective_bind_ip(super::bind_policy::product_no_security()).to_string();
     let config = std::sync::Arc::new(refreshed_cfg.clone());
     info!(
         "Server configured to listen on {}:{}",

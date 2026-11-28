@@ -55,6 +55,10 @@
     if (el.back) { el.back.textContent = t("wizard.back"); }
     if (el.skip) { el.skip.textContent = t("wizard.skip"); }
     if (el.modalCancel) { el.modalCancel.textContent = t("wizard.cancel"); }
+    if (el.modal && el.modal.hidden) {
+      el.modalTitle.textContent = t("wizard.confirm");
+      el.modalConfirm.textContent = t("wizard.confirm");
+    }
   }
 
   function render() {
@@ -187,7 +191,7 @@
   function bindNetwork() {
     Array.prototype.forEach.call(document.querySelectorAll('input[name="networkMode"]'), function (input) {
       input.addEventListener("change", function () {
-        draft.network = draft.network || { mode: "p2p" };
+        draft.network = draft.network || { mode: "offline" };
         draft.network.mode = input.value === "offline" ? "offline" : "p2p";
         persistDraft();
       });

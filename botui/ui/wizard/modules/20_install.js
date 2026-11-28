@@ -13,22 +13,11 @@
   function say(text) { return App.say(text); }
   function persistDraft() { return App.persistDraft(); }
 
-  /* -- per-component timing ------------------------------------------- */
-  var compStartTimes = {};
   /* Components the provisioner has actually announced via progress events.
      The static context.components list includes every component the shell
      knows about, but the provisioner only runs a subset; this tracks which
      ones really run, in the order they were announced. */
   var announcedPlan = [];
-
-  function formatDuration(ms) {
-    if (ms == null || ms <= 0) { return ""; }
-    if (ms < 1000) { return ms + "ms"; }
-    if (ms < 60000) { return (ms / 1000).toFixed(1) + "s"; }
-    var m = Math.floor(ms / 60000);
-    var s = Math.round((ms % 60000) / 1000);
-    return m + "m " + s + "s";
-  }
 
   /* -- install step binding ------------------------------------------- */
 
@@ -36,7 +25,13 @@
     var start = document.getElementById("startSetupBtn");
     if (start) { start.addEventListener("click", startProvisioning); }
     var cancel = document.getElementById("cancelSetupBtn");
-    if (cancel) { cancel.addEventListener("click", function () { B.cancel(); }); }
+    if (cancel) {
+      cancel.addEventListener("click", function () {
+        state.provisioning.cancelledRun = state.provisioning.startedAt;
+        syncInstallActions();
+        B.cancel();
+      });
+    }
     var logs = document.getElementById("openLogsBtn");
     if (logs) { logs.addEventListener("click", function () { B.openFolder("logs"); }); }
     var reset = document.getElementById("resetStackBtn");
@@ -81,9 +76,28 @@
       updateInstallProgress();
       if (state.host.checked && !state.host.checking) { renderHostCheck(); }
       else { checkHost(false); }
+    } else if (state.provisioning.failed) {
+      renderComponents();
+      renderHostCheck();
+      App.paintFailure();
     } else if (!state.skipped) {
       if (state.host.checked || state.host.checking) { renderHostCheck(); }
       else { checkHost(true); }
+    }
+    syncInstallActions();
+  }
+
+  /* The footer offers only what applies now: Start before a run, Cancel
+     while one runs, nothing once it ended (success moves on; a failure has
+     its own Retry and log actions). */
+  function syncInstallActions() {
+    var p = state.provisioning;
+    var start = document.getElementById("startSetupBtn");
+    if (start) { start.style.display = p.running || p.ready || p.failed ? "none" : ""; }
+    var cancel = document.getElementById("cancelSetupBtn");
+    if (cancel) {
+      cancel.style.display = p.running ? "" : "none";
+      cancel.disabled = !p.running || p.cancelledRun === p.startedAt;
     }
   }
 
@@ -129,32 +143,11 @@
 
   /* -- component template and rendering ------------------------------- */
 
-  /* #2441 — only claim "from this medium" when the bridge actually reports
-     a bundled/offline source. With no source flag the install may still hit
-     the network, so the safe label is "downloading" (never a false offline
-     claim). A per-component hint wins over the global context flag. */
-  function componentFromMedium(component) {
-    if (component && typeof component === "object") {
-      if (component.from_medium === true || component.bundled === true ||
-          component.source === "medium" || component.source === "cache" ||
-          component.source === "installers") { return true; }
-      if (component.from_medium === false || component.bundled === false ||
-          component.source === "download" || component.source === "network") { return false; }
-    }
-    var ctx = state.context || {};
-    return ctx.installers_bundled === true || ctx.offline_payload === true ||
-      ctx.payload_staged === true || ctx.desktop_offline === true ||
-      ctx.offline === true;
-  }
-
   function componentTemplate(component) {
-    var source = componentFromMedium(component)
-      ? t("install.from-medium", { name: component.label })
-      : t("install.downloading", { name: component.label });
     return '<div class="install-step-item" data-comp="' + esc(component.id) + '">' +
       '<span class="install-step-icon" aria-hidden="true"></span>' +
-      '<span class="install-step-name">' + esc(component.label) + "</span>" +
-      '<span class="install-step-source">' + esc(source) + "</span>" +
+      '<span class="install-step-name">' + esc(App.componentName(component)) + "</span>" +
+      '<span class="install-step-source">' + esc(App.rowState(null)) + "</span>" +
       '<span class="install-step-dur"></span></div>';
   }
 
@@ -205,10 +198,13 @@
     if (label) { label.textContent = percent + "%"; }
     if (fill) { fill.style.width = percent + "%"; }
     var stepCount = document.getElementById("installStepCount");
-    if (stepCount) { stepCount.textContent = t("install.steps-of", { ready: ready, total: planned.length }); }
+    if (stepCount) {
+      /* Nothing announced yet: no "0 of 0" while the provisioner starts. */
+      stepCount.textContent = planned.length ? t("install.steps-of", { ready: ready, total: planned.length }) : t("install.waiting");
+    }
     if (status) {
       if (state.provisioning.failed || failed) {
-        status.textContent = t("install.stopped", { reason: state.provisioning.failed || t("nav.unknown") });
+        status.textContent = t("install.failed-title");
       } else if (state.provisioning.ready) {
         status.textContent = t("install.all-ready", { count: planned.length });
       } else if (state.provisioning.running) {
@@ -228,6 +224,11 @@
       entry = { id: event.id, state: "pending", message: "", elapsed_ms: 0 };
       state.provisioning.components.push(entry);
     }
+    /* A failed row keeps its cross until a retry starts a new run; a
+       finished row keeps its tick unless a run reports it running again. */
+    if (!state.provisioning.running && entry.state === "failed" &&
+        (event.state === "starting" || event.state === "pending")) { return; }
+    if (entry.state === "ready" && event.state === "pending") { return; }
     var changed = entry.state !== event.state;
     entry.state = event.state;
     entry.message = event.message || "";
@@ -236,10 +237,7 @@
       logLines.push("[" + event.id + "] " + event.state + " — " + (event.message || event.state));
       if (logLines.length > 200) { logLines.splice(0, logLines.length - 200); }
     }
-    /* Track per-component start time for accurate durations. */
-    if (event.state === "starting" && !compStartTimes[event.id]) {
-      compStartTimes[event.id] = Date.now();
-    }
+    App.rowTimer.note(event.id, event.state, event.elapsed_ms);
     /* Add newly announced components to the plan and DOM dynamically. */
     if (event.id !== "__done__" && !announcedPlan.some(function (c) { return c.id === event.id; })) {
       var spec = null;
@@ -255,22 +253,24 @@
     }
     var node = document.querySelector('[data-comp="' + event.id + '"]');
     if (!node) { return; }
+    App.setRowState(node, entry);
     var icon = node.querySelector(".install-step-icon");
     var dur = node.querySelector(".install-step-dur");
+    var time = App.rowTimer.text(event.id);
     if (event.state === "starting") {
-      icon.innerHTML = '<span class="install-spinner"></span>';
+      if (!icon.querySelector(".install-spinner")) { icon.innerHTML = '<span class="install-spinner"></span>'; }
       node.className = "install-step-item current";
-      if (dur) { dur.textContent = "0s"; }
+      if (dur) { dur.textContent = time; }
     } else if (event.state === "ready") {
-      var elapsed = compStartTimes[event.id] ? Date.now() - compStartTimes[event.id] : event.elapsed_ms;
       node.className = "install-step-item done";
-      if (dur) { dur.innerHTML = formatDuration(elapsed) + ' <span class="install-step-check">✓</span>'; }
+      if (dur) { dur.innerHTML = esc(time) + ' <span class="install-step-check">✓</span>'; }
       icon.textContent = "";
+      icon.style.color = "";
     } else if (event.state === "failed") {
-      node.className = "install-step-item done";
+      node.className = "install-step-item done failed";
       icon.textContent = "✗";
       icon.style.color = "var(--id-danger-text)";
-      if (dur) { dur.textContent = ""; }
+      if (dur) { dur.textContent = time; }
     }
     updateInstallProgress();
   }
@@ -285,20 +285,36 @@
   /* -- provisioning lifecycle ----------------------------------------- */
 
   function setProvisionUi(running) {
-    var cancel = document.getElementById("cancelSetupBtn");
-    if (cancel) { cancel.disabled = !running; }
+    syncInstallActions();
     var reset = document.getElementById("resetStackBtn");
     if (reset) { reset.hidden = running; }
-    if (running) {
-      state.provisioning.running = true;
-      state.provisioning.failed = null;
-      state.provisioning.startedAt = Date.now();
-      state.provisioning.components = [];
-      compStartTimes = {};
-      announcedPlan = [];
-    }
+    if (!running) { App.rowTimer.freezeOpen(); }
     syncStartButton();
     renderFooter();
+    renderHostCheck();
+  }
+
+  /* A first run starts from empty rows and clocks. A retry after a failure
+     keeps the rows that finished (time and tick) and sets the others back
+     to pending; re-rendering the step while a run is in progress keeps them. */
+  function beginRun() {
+    var retry = !!state.provisioning.failed && announcedPlan.length > 0;
+    state.provisioning.running = true;
+    state.provisioning.failed = null;
+    state.provisioning.startedAt = Date.now();
+    shellRunSeen = false;
+    if (retry) {
+      var again = [];
+      state.provisioning.components.forEach(function (c) {
+        if (c.state !== "ready") { c.state = "pending"; c.message = ""; again.push(c.id); }
+      });
+      App.rowTimer.retry(again);
+    } else {
+      state.provisioning.components = [];
+      announcedPlan = [];
+      App.rowTimer.reset();
+    }
+    setProvisionUi(true);
   }
 
   function handleDone() {
@@ -310,8 +326,6 @@
     renderLog();
     markAllReady();
     setProvisionUi(false);
-    var start = document.getElementById("startSetupBtn");
-    if (start) { start.textContent = t("install.complete"); start.disabled = true; }
     updateInstallProgress();
     renderHostCheck();
     renderFooter();
@@ -321,13 +335,17 @@
     if (state.step === 7) { goTo(8); }
   }
 
+  /* Until the shell reports this run as started, its status is the previous
+     run's snapshot: a retry would otherwise read the old failure back. */
+  var shellRunSeen = false;
   function pollStatus() {
     B.status().then(function (s) {
-      if (!s) {
+      if (s && s.running) { shellRunSeen = true; }
+      if (!s || !shellRunSeen) {
         if (state.provisioning.running) { setTimeout(pollStatus, 700); }
         return;
       }
-      if (s.failed && !s.ready) { showProvisionError(s.failed); return; }
+      if (s.failed && !s.ready) { App.showProvisionError(s.failed, App.failedComponentId(s.components)); return; }
       (s.components || []).forEach(function (ev) {
         if (ev.id !== "__done__") { updateComponent(ev); }
       });
@@ -347,7 +365,8 @@
       } else { say(t("host.blocked-say")); }
       return;
     }
-    setProvisionUi(true);
+    App.clearProvisionError();
+    beginRun();
     renderComponents();
     pollStatus();
     B.provision({
@@ -355,24 +374,8 @@
       services: App.W.sentServices(draft.services), display_name: draft.display_name,
       skip_all_agentic_work: draft.skip_all_agentic_work === true
     }).then(function () { handleDone(); }).catch(function (e) {
-      state.provisioning.running = false;
-      state.provisioning.failed = String(e && e.message ? e.message : e);
-      showProvisionError(state.provisioning.failed);
+      App.showProvisionError(String(e && e.message ? e.message : e));
     });
-  }
-
-  function showProvisionError(message) {
-    var box = document.getElementById("provisionError");
-    if (box) {
-      box.innerHTML = esc(message) +
-        ' <button type="button" class="btn btn-secondary btn-sm" id="retryComponentBtn">' +
-        esc(t("install.retry")) + "</button>";
-      var retry = document.getElementById("retryComponentBtn");
-      if (retry) { retry.addEventListener("click", startProvisioning); }
-    }
-    /* Reveal the log on failure so the user can see what went wrong. */
-    setDetailsOpen(true);
-    setProvisionUi(false);
   }
 
   function markAllReady() {
@@ -396,7 +399,11 @@
           return B.resetStack(token);
         }).then(function () {
           state.provisioning.ready = false;
+          state.provisioning.failed = null;
+          state.provisioning.failedId = "";
           state.provisioning.components = [];
+          announcedPlan = [];
+          App.rowTimer.reset();
           render(); say(t("nav.reset-done"));
         }).catch(function (err) {
           say(String(err));
@@ -411,7 +418,7 @@
   App.renderHostCheck = renderHostCheck;
   App.checkHost = checkHost;
   App.componentTemplate = componentTemplate;
-  App.componentFromMedium = componentFromMedium;
+  App.setDetailsOpen = setDetailsOpen;
   App.renderComponents = renderComponents;
   App.plannedComponents = plannedComponents;
   App.updateInstallProgress = updateInstallProgress;
@@ -421,7 +428,6 @@
   App.handleDone = handleDone;
   App.pollStatus = pollStatus;
   App.startProvisioning = startProvisioning;
-  App.showProvisionError = showProvisionError;
   App.markAllReady = markAllReady;
   App.confirmReset = confirmReset;
 })();

@@ -8,7 +8,6 @@
 use super::secret_store;
 use anyhow::{Context, Result};
 use botlib::security::SafeCommand;
-use log::warn;
 use std::path::Path;
 
 pub const SIDECAR_POLICY: &str = "gb-sidecar";
@@ -33,17 +32,23 @@ path "sys/capabilities-self" {
 }
 "#;
 
-fn vault_command(vault_bin: &Path) -> Result<SafeCommand> {
+/// The sidecar token is periodic: it has no maximum lifetime while it is
+/// renewed, and `token_recovery` re-issues it when it lapsed anyway.
+pub const SIDECAR_TOKEN_PERIOD: &str = "768h";
+
+pub(super) fn vault_command(vault_bin: &Path) -> Result<SafeCommand> {
     let vault_bin_str = vault_bin.to_string_lossy().to_string();
     SafeCommand::new(&vault_bin_str).context("Cannot run vault")
 }
 
-fn with_tls(mut command: SafeCommand, ca_cert: &Path) -> Result<SafeCommand> {
+/// TLS settings go into the environment: the CLI refuses flags placed before
+/// its subcommand, which is where a builder-added flag would land.
+pub(super) fn with_tls(mut command: SafeCommand, ca_cert: &Path) -> Result<SafeCommand> {
     if ca_cert.is_file() {
         command = command.env("VAULT_CACERT", &ca_cert.to_string_lossy())?;
     } else {
-        warn!("Vault CA certificate not found; TLS verification skipped");
-        command = command.trusted_arg("-tls-skip-verify")?;
+        log::debug!("Vault CA certificate not found; TLS verification skipped");
+        command = command.env("VAULT_SKIP_VERIFY", "true")?;
     }
     Ok(command)
 }
@@ -70,7 +75,8 @@ pub fn create_scoped_token(
         ca_cert,
     )?;
     let result = command
-        .args(&["policy", "write", SIDECAR_POLICY, &policy_arg])?
+        .args(&["policy", "write", SIDECAR_POLICY])?
+        .trusted_arg(&policy_arg)?
         .execute();
     if let Err(e) = std::fs::remove_file(&policy_path) {
         log::warn!("Failed to remove temporary policy file {}: {e}", policy_path.display());
@@ -97,9 +103,9 @@ pub fn create_scoped_token(
         .args(&[
             "token",
             "create",
+            "-orphan",
             &format!("-policy={SIDECAR_POLICY}"),
-            "-ttl=720h",
-            "-renewable=true",
+            &format!("-period={SIDECAR_TOKEN_PERIOD}"),
             "-format=json",
         ])?
         .execute()?;

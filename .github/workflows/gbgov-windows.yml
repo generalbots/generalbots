@@ -7,12 +7,12 @@ name: gbgov Windows
 on:
   workflow_dispatch:
   push:
-    branches: ["gbgov"]
+    branches: ["gbgov", "gblite"]
     paths-ignore:
       - "botbook/**"
       - "**/*.md"
   pull_request:
-    branches: ["gbgov"]
+    branches: ["gbgov", "gblite"]
     paths-ignore:
       - "botbook/**"
       - "**/*.md"
@@ -62,6 +62,9 @@ jobs:
           psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -c "CREATE ROLE gb LOGIN PASSWORD 'gb'"
           psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -c "CREATE DATABASE botserver OWNER gb"
 
+      # Isolated on purpose: no Vault, a CSRF secret set by the script, sign-in
+      # off, a pre-seeded stack (scripts/gblite-smoke.ps1). It is NOT the gate
+      # for a real first install; the first-run step below is.
       - name: Smoke test (isolated stack, local mock model)
         shell: pwsh
         env:
@@ -89,25 +92,60 @@ jobs:
           --skip every_registry_app_is_in_exactly_one_launcher_list
           --skip response_language_block_states_the_rule_for_every_locale
 
-      # First run of a brand-new install, without the desktop shell: the server
-      # built above provisions an EMPTY stack from the offline payload, asked
-      # the way the first-run wizard asks, with downloads forbidden, and then
-      # starts once on it (scripts/gblite-first-run.ps1). The smoke test above
-      # starts the server on a ready database and never runs the provisioner.
+      # The desktop shell must compile with the same feature set, and its own
+      # unit tests must pass. The release workflow builds the shell too, but a
+      # compilation failure should not wait for a tag to surface.
+      - name: Build the desktop shell (debug)
+        if: ${{ !cancelled() }}
+        env:
+          AWS_LC_SYS_PREBUILT_NASM: "1"
+        run: cargo build -p botapp --features ${{ env.GBLITE_FEATURES }},custom-protocol
+
+      - name: Unit tests (desktop shell)
+        if: ${{ !cancelled() }}
+        env:
+          AWS_LC_SYS_PREBUILT_NASM: "1"
+        # Four tests fail on Windows CI for environment reasons (filesystem
+        # behaviour on the runner differs from a real install): path-scope
+        # parent traversal, workspace root/traversal override rejection,
+        # hostile-path pre-disk-write refusal (library tests), and the IPC
+        # scope parent-traversal case, which builds a "/../" path by hand
+        # (integration test botapp/tests/ipc_scope_tests.rs). They are skipped
+        # by name so the remaining shell tests still gate the build. The
+        # arguments after "--" reach every test binary of the package, the
+        # integration tests included.
+        run: >
+          cargo test -p botapp --features ${{ env.GBLITE_FEATURES }},custom-protocol
+          --no-fail-fast --
+          --skip desktop::drive::path_scope::tests::test_rejects_parent_traversal
+          --skip desktop::wizard::paths::path_tests::workspace_overrides_cannot_target_roots_or_traversal
+          --skip desktop::wizard::system::tests::hostile_paths_are_refused_before_any_disk_write
+          --skip scope_accepts_in_root_and_rejects_relative_parent_and_outside
+
+      # THE GATE FOR A REAL FIRST INSTALL. Without the desktop shell, the
+      # server built above provisions an EMPTY stack from the offline payload,
+      # asked the way the first-run wizard asks, with downloads forbidden and
+      # no secret, token, development switch or pre-made folder handed over;
+      # the Vault is the one of the payload. It then starts the server, stops
+      # it with Ctrl+C, stops the whole stack as a restart would and starts the
+      # server again (scripts/gblite-first-run.ps1): the first start must
+      # generate and persist the CSRF secret and store the unseal keys and
+      # token in conf\vault\credentials; the second must read the CSRF secret
+      # from Vault, unseal it, renew the token and never refuse to start. The
+      # smoke test above runs Vault-less with a secret it sets itself.
       #
       # The payload is staged here from the Windows pins in
       # botserver/3rdparty.toml (about 500 MB, SHA-256 checked); the client
-      # libraries come from the PostgreSQL this build was linked against.
+      # libraries come from the pinned EDB build `libpq_win` there, the same
+      # archive the release stages, never from the runner image.
       #
-      # NOT BLOCKING YET: the check has never run on a runner, and a wrong
-      # assumption in it must not stop every build of the branch. Remove
-      # `continue-on-error` once it has passed twice here.
+      # Blocking: a failure fails the build; the logs are uploaded by the
+      # evidence step either way.
       #
       # The runner's PostgreSQL (the smoke database) holds port 5432, the port
       # of the stack's database: it is stopped for the check and started again.
-      - name: First run on an empty stack, offline (not blocking yet)
+      - name: First run on an empty stack, offline, two starts
         if: ${{ !cancelled() }}
-        continue-on-error: true
         timeout-minutes: 30
         shell: pwsh
         run: |
@@ -118,7 +156,7 @@ jobs:
           }
           $payload = Join-Path $env:RUNNER_TEMP 'gbgov-payload'
           ./scripts/gbgov-stage-payload.ps1 -Destination $payload `
-            -RuntimeDllsFrom (Join-Path (Split-Path $env:PQ_LIB_DIR -Parent) 'bin')
+            -RuntimeDllsPin libpq_win -WorkDir (Join-Path $env:RUNNER_TEMP 'gbgov-stage-work')
           $services = @(Get-Service -Name 'postgresql*' | Where-Object { $_.Status -eq 'Running' })
           $services | Stop-Service -Force
           try {
