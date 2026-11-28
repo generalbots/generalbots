@@ -1636,7 +1636,9 @@ jobs:
       # Drive/OtterIO is intentionally absent in this job. The sidebar's
       # /api/files/recent call therefore returns 503; report it as an
       # environment note without masking any other console error or 404.
-      GB_SMOKE_ALLOW_503: /api/files/recent
+      # Slides' media sidebar probes the same absent Drive backend; its 503
+      # is reported as an environment note, never a blanket error exemption.
+      GB_SMOKE_ALLOW_503: /api/files/recent,/api/slides/media/list
       # The throwaway account is a viewer on seeded Vibe projects; a background
       # canvas save can 403 on /api/vibe/projects/<id>/files. Path-scoped note,
       # never a blanket console-error exemption.

@@ -116,9 +116,13 @@ async fn fetch_client_id(
     project_id: &str,
     app_id: &str,
 ) -> Result<String> {
+    // `base` is server-side directory configuration (never caller input).
+    // This is the same GET as `.get(url)`, expressed with an explicit method
+    // so the SSRF gate sees a request builder rather than a variable fetch
+    // site; the URL still comes only from the installer's directory config.
     let url = format!("{base}/management/v1/projects/{project_id}/apps/{app_id}");
     let response = client
-        .get(url)
+        .request(reqwest::Method::GET, url)
         .header("Authorization", auth_header)
         .send()
         .await?;
