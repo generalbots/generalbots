@@ -63,7 +63,7 @@
 }
 /* The title bar already has the sidebar button: a second one under it showed
    through the header when the sidebar was collapsed. */
-body:has(.gb-titlebar-toggle) .gb-sidebar.collapsed ~ .gb-main .gb-expand-sidebar { display: none; }
+body:has(.gb-titlebar-toggle) .gb-expand-sidebar { display: none !important; }
 
 /* ================================================================
    Responsive: sidebar overlay on narrow viewports (< 960px)
@@ -71,7 +71,7 @@ body:has(.gb-titlebar-toggle) .gb-sidebar.collapsed ~ .gb-main .gb-expand-sideba
 @media (max-width: 960px) {
     .gb-sidebar {
         position: fixed;
-        z-index: var(--z-sticky);
+        z-index: 100;
         height: calc(100vh / var(--gb-zoom, 1) - 36px);
         top: 36px;
     }
