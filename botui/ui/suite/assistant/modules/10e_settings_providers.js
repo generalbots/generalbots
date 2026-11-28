@@ -229,8 +229,12 @@ function renderSetup(root, id) {
       '<div>' + (p ? '<select class="gb-of-in mono" id="gbProvModel" aria-label="' + esc(g("model")) + '">' + opts + '</select>' : '') +
       '<input class="gb-of-in mono" id="gbProvModelOther" placeholder="' + esc(g("otherPh")) + '" aria-label="' + esc(g("model")) + '"' + (p ? ' hidden' : ' value="' + esc(savedModel) + '"') + '/></div></div>' +
     '<div class="gb-of-consent">' + (G ? G.svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16h.01", 14, 1.8) : '') + '<span>' + esc(g("sent").replace("%h", dest)) + '</span></div>' +
-    '<div class="gb-of-acts"><button type="button" class="gb-of-btn" id="gbProvTest">' + esc(g("test")) + '</button>' +
-      '<button type="button" class="gb-of-btn pri" id="gbProvSave">' + esc(g("use")) + '</button><span id="gbProvMsg" role="status"></span></div>' +
+    (same && stored
+      ? '<div class="gb-of-acts"><span class="gb-of-res ok">' + esc(g("linkedUp")) + '</span><span class="gb-of-sp"></span>' +
+          '<button type="button" class="gb-of-btn sm" id="gbProvTest">' + esc(g("test")) + '</button>' +
+          '<span id="gbProvMsg" role="status"></span></div>'
+      : '<div class="gb-of-acts"><button type="button" class="gb-of-btn" id="gbProvTest">' + esc(g("test")) + '</button>' +
+          '<button type="button" class="gb-of-btn pri" id="gbProvSave">' + esc(g("use")) + '</button><span id="gbProvMsg" role="status"></span></div>') +
     '<div id="gbProvKeyModels"></div>';
 
   var sel = el.querySelector("#gbProvModel"), other = el.querySelector("#gbProvModelOther");
@@ -257,22 +261,27 @@ function renderSetup(root, id) {
       .then(function (d) {
         if (d.reachable && d.model_responded) {
           say("ok", g("okShort").replace("%ms", String(d.latency_ms || "?")));
-          if (km) { km.refresh(); }
+          renderKeyModels(el.querySelector("#gbProvKeyModels"), {
+            id: p ? p.id : "org", name: p ? p.name : g("orgT"), keyOptional: !p,
+            url: function () { return read().url; }, key: function () { return read().key; }
+          });
           return;
         }
         say("bad", failMsg(g("fail"), d.error) + (d.detail ? " " + g("said") + " “" + d.detail + "”" : ""));
       })
       .catch(function (e) { say("bad", g("fail").replace("%e", String(e && e.message || e))); });
   });
-  el.querySelector("#gbProvSave").addEventListener("click", function () {
-    var v = read(); if (!check(v)) { return; }
-    var btn = el.querySelector("#gbProvSave");
-    S().inlineConfirm(S().t("confirmExt").replace("%h", host(v.url) || v.url), function () {
-      var body = { mode: "own_key", endpoint: v.url, model: v.model }; if (v.key) { body.api_key = v.key; }
-      S().doSwitchMode(body, el.querySelector("#gbProvMsg"), btn);
-      el.querySelector("#gbProvKey").value = "";
+  var saveBtn = el.querySelector("#gbProvSave");
+  if (saveBtn) {
+    saveBtn.addEventListener("click", function () {
+      var v = read(); if (!check(v)) { return; }
+      S().inlineConfirm(S().t("confirmExt").replace("%h", host(v.url) || v.url), function () {
+        var body = { mode: "own_key", endpoint: v.url, model: v.model }; if (v.key) { body.api_key = v.key; }
+        S().doSwitchMode(body, el.querySelector("#gbProvMsg"), saveBtn);
+        el.querySelector("#gbProvKey").value = "";
+      });
     });
-  });
+  }
   renderKeyModels(el.querySelector("#gbProvKeyModels"), {
     id: p ? p.id : "org", name: p ? p.name : g("orgT"), keyOptional: !p,
     url: function () { return read().url; }, key: function () { return read().key; }
@@ -292,7 +301,7 @@ function renderAcp(el) {
 }
 
 A._modelProviders = { render: renderOwnKey, renderAcp: renderAcp, renderKeyModels: renderKeyModels,
-  list: P, t: g, reason: reason, esc: esc };
+  list: P, t: g, reason: reason, failMsg: failMsg, esc: esc };
 /* 10g may load before this module; honour its pending ACP renderer either way. */
 if (A._acpRenderPending) { A._modelProviders.renderAcp = A._acpRenderPending; }
 })();

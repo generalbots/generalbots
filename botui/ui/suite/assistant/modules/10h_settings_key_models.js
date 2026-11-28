@@ -52,7 +52,9 @@ function mount(box, ctx) {
   var on = {};
   var savedOn = {};
   var filter = "";
+  var saveTimer = null, saving = false, pendingSave = false;
   var available = false;
+  var G = A._modelGarage;
 
   box.innerHTML = '<section class="gb-of-km"><div class="gb-of-km-h"><span class="gb-of-k">' + (G ? G.sl() : '') + esc(g("title")) + '</span>' +
     (G ? G.help(g("hint") + " " + g("stored")) : '') + '<span class="gb-of-sp"></span><span class="gb-of-meta" id="gbKmCount"></span>' +
