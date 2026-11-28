@@ -388,7 +388,7 @@ pub async fn run() -> std::io::Result<()> {
         let services_off: Vec<String> = product
             .as_ref()
             .map(|c| c.get_services_off())
-            .unwrap_or_default();
+            .unwrap_or_else(Vec::new);
         match source {
             Some(path) => eprintln!("provision: product file loaded: {path}"),
             None => eprintln!("provision: no product file found, using built-in defaults"),

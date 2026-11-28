@@ -64,7 +64,7 @@ impl MailOAuthProvider {
             Self::Google => "https://accounts.google.com/o/oauth2/v2/auth".to_string(),
             Self::Zitadel => zitadel_api_base()
                 .map(|base| format!("{base}/oauth/v2/authorize"))
-                .unwrap_or_default(),
+                .unwrap_or_else(String::new),
         }
     }
 

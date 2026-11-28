@@ -54,7 +54,7 @@ pub async fn publish_turn_output(identity: &SessionIdentity<'_>) -> PublishRepor
     let session_id = identity.session_id;
     let kept = super::offer::take_turn(session_id);
     let mut report = PublishReport {
-        folder: kept.folder.unwrap_or_default(),
+        folder: kept.folder.unwrap_or_else(String::new),
         published: kept.published,
         unsaved: kept
             .unsaved
@@ -187,7 +187,10 @@ pub async fn publish_and_attach(identity: &SessionIdentity<'_>) {
     }
     let listing: Vec<OutputFile> = agent_vm_hook::list_session_folder_meta(user_id, session_id, "output")
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            log::warn!("session output listing failed: {e}");
+            Vec::new()
+        })
         .into_iter()
         .map(|(name, size, modified)| OutputFile { name, size, modified })
         .collect();

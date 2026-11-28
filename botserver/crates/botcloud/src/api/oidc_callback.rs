@@ -83,7 +83,7 @@ pub(crate) async fn create_callback_url(
     let callback_url = body
         .get("callbackUrl")
         .and_then(Value::as_str)
-        .unwrap_or_default();
+        .unwrap_or("");
     if !callback_url.starts_with("https://") {
         return Err((
             StatusCode::BAD_GATEWAY,

@@ -38,7 +38,7 @@ pub fn api_base() -> Option<String> {
             return Some(format!("https://{host}"));
         }
     }
-    let stack = std::env::var("BOTSERVER_STACK_PATH").unwrap_or_default();
+    let stack = std::env::var("BOTSERVER_STACK_PATH").unwrap_or_else(|_| String::new());
     let candidates: Vec<String> = if stack.trim().is_empty() {
         vec![
             "botserver-stack/conf/system/directory_config.json".to_string(),

@@ -58,7 +58,7 @@ pub(crate) fn product_no_security() -> bool {
 }
 
 pub(crate) fn configured_host() -> String {
-    std::env::var("BOTSERVER_HOST").unwrap_or_default()
+    std::env::var("BOTSERVER_HOST").unwrap_or_else(|_| String::new())
 }
 
 /// The address this process listens on, from the environment and the product.

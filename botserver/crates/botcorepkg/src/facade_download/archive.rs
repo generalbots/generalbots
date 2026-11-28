@@ -25,7 +25,9 @@ pub fn handle_downloaded_file(temp_file: &std::path::Path, bin_path: &std::path:
             if let Some(name) = binary_name {
                 install_binary(temp_file, bin_path, name, preserve_source)?;
             } else {
-                let final_path = bin_path.join(temp_file.file_name().unwrap_or_default());
+                let final_path = bin_path.join(temp_file
+                    .file_name()
+                    .unwrap_or_else(|| std::ffi::OsStr::new("download")));
                 if preserve_source || temp_file.to_string_lossy().contains("botserver-installers") {
                     std::fs::copy(temp_file, &final_path)?;
                 } else {
