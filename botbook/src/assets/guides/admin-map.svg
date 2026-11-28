@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="t d">
+<title id="t">The admin operating loop</title><desc id="d">Install, configure, connect, secure, then operate and scale, with verification and rollback.</desc>
+<style>
+  :root {
+    --id-paper:#FFF8F2; --id-surface-solid:#ffffff; --id-ink:#2C2C2C;
+    --id-text:#4B5563; --id-muted:#5F6673; --id-line:#e5e7eb;
+    --id-accent:#F28C28; --id-accent-text:#B45309; --id-accent-soft:rgba(242,140,40,.10);
+    --id-success:#16a34a; --id-warn:#92400e; --id-radius:12px;
+    --id-font-heading:'Fira Sans','Inter',system-ui,sans-serif;
+    --id-font-mono:ui-monospace,'SFMono-Regular',Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --id-paper:#1c1c28; --id-surface-solid:#262633; --id-ink:#e4e4ea;
+      --id-text:#c7c7d2; --id-muted:#808898; --id-line:#3a3a48;
+      --id-accent:#f28c28; --id-accent-text:#f5b46a; --id-accent-soft:rgba(242,140,40,.16);
+    }
+  }
+  .paper{fill:var(--id-paper)}
+  .card{fill:var(--id-surface-solid);stroke:var(--id-line);stroke-width:1.5}
+  .soft{fill:var(--id-accent-soft);stroke:var(--id-accent);stroke-width:1.5}
+  .accent{fill:var(--id-accent)}
+  .stroke{fill:none;stroke:var(--id-accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .hair{fill:none;stroke:var(--id-line);stroke-width:1.5}
+  .title{font:600 26px var(--id-font-heading);fill:var(--id-ink)}
+  .label{font:600 17px var(--id-font-heading);fill:var(--id-ink)}
+  .body{font:15px var(--id-font-heading);fill:var(--id-text)}
+  .eyebrow{font:600 11px var(--id-font-mono);letter-spacing:.14em;fill:var(--id-accent-text)}
+  .mono{font:13px var(--id-font-mono);fill:var(--id-muted)}
+</style>
+
+<rect class="paper" width="960" height="560" rx="20"/>
+<text class="eyebrow" x="40" y="60">ADMIN · THE OPERATING LOOP</text>
+<rect class="soft" x="45" y="110" width="180" height="175" rx="12"/>
+<text class="eyebrow" x="63" y="138">STEP 1</text>
+<text class="label" x="63" y="168">Install</text>
+<text class="body" x="63" y="196">Requirements</text>
+<text class="body" x="63" y="218">First run</text>
+<rect class="card" x="255" y="110" width="180" height="175" rx="12"/>
+<text class="eyebrow" x="273" y="138">STEP 2</text>
+<text class="label" x="273" y="168">Configure</text>
+<text class="body" x="273" y="196">Environment</text>
+<text class="body" x="273" y="218">Domains</text>
+<rect class="card" x="465" y="110" width="180" height="175" rx="12"/>
+<text class="eyebrow" x="483" y="138">STEP 3</text>
+<text class="label" x="483" y="168">Connect</text>
+<text class="body" x="483" y="196">Channels</text>
+<text class="body" x="483" y="218">Providers</text>
+<rect class="card" x="675" y="110" width="235" height="175" rx="12"/>
+<text class="eyebrow" x="693" y="138">STEP 4</text>
+<text class="label" x="693" y="168">Secure</text>
+<text class="body" x="693" y="196">Access</text>
+<text class="body" x="693" y="218">Policy</text>
+<path class="stroke" d="M230 197 L250 197"/><path class="accent" d="M250 197 l-11 -6 l0 12 Z"/>
+<path class="stroke" d="M440 197 L460 197"/><path class="accent" d="M460 197 l-11 -6 l0 12 Z"/>
+<path class="stroke" d="M650 197 L670 197"/><path class="accent" d="M670 197 l-11 -6 l0 12 Z"/>
+<rect class="card" x="140" y="325" width="250" height="160" rx="12"/>
+<text class="eyebrow" x="158" y="353">ALWAYS</text>
+<text class="label" x="158" y="383">Operate</text>
+<text class="body" x="158" y="411">Backup</text>
+<text class="body" x="158" y="433">Monitor</text>
+<text class="body" x="158" y="455">Update</text>
+<rect class="card" x="430" y="325" width="250" height="160" rx="12"/>
+<text class="eyebrow" x="448" y="353">WHEN NEEDED</text>
+<text class="label" x="448" y="383">Scale</text>
+<text class="body" x="448" y="411">Hardware</text>
+<text class="body" x="448" y="433">Sharding</text>
+<text class="body" x="448" y="455">SLO</text>
+<path class="stroke" d="M395 405 L425 405"/><path class="accent" d="M425 405 l-11 -6 l0 12 Z"/>
+<text class="mono" x="140" y="525">Every runbook ends with how to verify it worked and how to roll back.</text>
+</svg>

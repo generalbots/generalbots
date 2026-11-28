@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="t d">
+<title id="t">The four GB Lite engines</title><desc id="d">Four engine cards showing where text is processed: this computer, your server, a free provider, a subscription agent.</desc>
+<style>
+  :root {
+    --id-paper:#FFF8F2; --id-surface-solid:#ffffff; --id-ink:#2C2C2C;
+    --id-text:#4B5563; --id-muted:#5F6673; --id-line:#e5e7eb;
+    --id-accent:#F28C28; --id-accent-text:#B45309; --id-accent-soft:rgba(242,140,40,.10);
+    --id-success:#16a34a; --id-warn:#92400e; --id-radius:12px;
+    --id-font-heading:'Fira Sans','Inter',system-ui,sans-serif;
+    --id-font-mono:ui-monospace,'SFMono-Regular',Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --id-paper:#1c1c28; --id-surface-solid:#262633; --id-ink:#e4e4ea;
+      --id-text:#c7c7d2; --id-muted:#808898; --id-line:#3a3a48;
+      --id-accent:#f28c28; --id-accent-text:#f5b46a; --id-accent-soft:rgba(242,140,40,.16);
+    }
+  }
+  .paper{fill:var(--id-paper)}
+  .card{fill:var(--id-surface-solid);stroke:var(--id-line);stroke-width:1.5}
+  .soft{fill:var(--id-accent-soft);stroke:var(--id-accent);stroke-width:1.5}
+  .accent{fill:var(--id-accent)}
+  .stroke{fill:none;stroke:var(--id-accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .hair{fill:none;stroke:var(--id-line);stroke-width:1.5}
+  .title{font:600 26px var(--id-font-heading);fill:var(--id-ink)}
+  .label{font:600 17px var(--id-font-heading);fill:var(--id-ink)}
+  .body{font:15px var(--id-font-heading);fill:var(--id-text)}
+  .eyebrow{font:600 11px var(--id-font-mono);letter-spacing:.14em;fill:var(--id-accent-text)}
+  .mono{font:13px var(--id-font-mono);fill:var(--id-muted)}
+</style>
+
+<rect class="paper" width="960" height="560" rx="20"/>
+<text class="eyebrow" x="40" y="60">GB LITE · WHERE YOUR WORDS GO</text>
+<rect class="soft" x="50" y="100" width="205" height="300" rx="12"/>
+<text class="eyebrow" x="68" y="128">ENGINE</text>
+<text class="label" x="68" y="158">On this computer</text>
+<text class="body" x="68" y="186">Nothing leaves</text>
+<text class="body" x="68" y="208">Needs a GPU</text>
+<text class="body" x="68" y="230">Offline</text>
+<rect class="card" x="275" y="100" width="205" height="300" rx="12"/>
+<text class="eyebrow" x="293" y="128">ENGINE</text>
+<text class="label" x="293" y="158">Own server or key</text>
+<text class="body" x="293" y="186">Your organization</text>
+<text class="body" x="293" y="208">A key you own</text>
+<text class="body" x="293" y="230">You choose the host</text>
+<rect class="card" x="500" y="100" width="205" height="300" rx="12"/>
+<text class="eyebrow" x="518" y="128">ENGINE</text>
+<text class="label" x="518" y="158">Free model</text>
+<text class="body" x="518" y="186">No key needed</text>
+<text class="body" x="518" y="208">Outside provider</text>
+<text class="body" x="518" y="230">Lower limits</text>
+<rect class="card" x="725" y="100" width="185" height="300" rx="12"/>
+<text class="eyebrow" x="743" y="128">ENGINE</text>
+<text class="label" x="743" y="158">Subscription agent</text>
+<text class="body" x="743" y="186">Your own account</text>
+<text class="body" x="743" y="208">Isolated space</text>
+<text class="body" x="743" y="230">Windows: WSL2</text>
+<text class="body" x="50" y="455">The app always shows the destination before you start. Read it first.</text>
+<text class="mono" x="50" y="490">Settings → Model changes this at any time.</text>
+</svg>
