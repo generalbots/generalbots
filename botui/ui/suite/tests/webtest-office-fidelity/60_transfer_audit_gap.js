@@ -40,7 +40,7 @@ var TRANSFER = "botserver/src/main_module/routes/collab_routes/transfer.rs";
 var COLLAB_DIR = "botserver/src/main_module/routes/collab_routes";
 var STORAGE_CORE = "botserver/crates/botdocs/src/storage_core.rs";
 var STORAGE_DRIVE = "botserver/crates/botdocs/src/storage_drive.rs";
-var BOOK_SECURITY = "botbook/src/09-security/README.md";
+var BOOK_SECURITY = "botbook/src/admin/security/README.md";
 
 var LOGIN = "botserver/crates/botcloud/src/api/login.rs";
 var LOGIN_HELPERS = "botserver/crates/botcloud/src/api/login_helpers.rs";

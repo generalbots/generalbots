@@ -34,8 +34,8 @@ var SLIDES_DTO = "botserver/crates/botslides/src/types/requests.rs";
 var SHEET = "botserver/crates/botsheet/src/handlers/ai.rs";
 var SHEET_TESTS = "botserver/crates/botsheet/src/handlers/ai_tests.rs";
 var SHEET_DTO = "botserver/crates/botsheet-core/src/types/requests_feature.rs";
-var SLIDES_DOC = "botbook/src/08-rest-api-tools/slides-api.md";
-var SHEET_DOC = "botbook/src/08-rest-api-tools/sheets-api.md";
+var SLIDES_DOC = "botbook/src/dev/api/slides-api.md";
+var SHEET_DOC = "botbook/src/dev/api/sheets-api.md";
 var RUNNER = "botui/ui/suite/tests/webtest-office-fidelity.js";
 
 function readSrc(rel) {

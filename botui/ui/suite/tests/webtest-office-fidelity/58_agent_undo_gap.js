@@ -45,7 +45,7 @@ var EDITOR_EDITS = "botserver/crates/boteditor/src/handlers/edits.rs";
 var DOCS_HISTORY = "botserver/crates/botdocs/src/handlers_api/history.rs";
 var SHEET_UNDO = "botserver/crates/botsheet/src/collaboration/undo.rs";
 var SLIDES_UNDO = "botui/ui/suite/slides/modules/09_undo.js";
-var DESIGNER = "botbook/src/05-multi-agent/designer.md";
+var DESIGNER = "botbook/src/dev/multi-agent/designer.md";
 var MIGRATIONS = "botserver/migrations";
 
 /** Literal substring assertion — no regex metacharacter escaping needed. */

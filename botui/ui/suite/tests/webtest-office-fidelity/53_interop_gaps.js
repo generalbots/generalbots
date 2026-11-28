@@ -36,7 +36,7 @@ var h = require("./00_harness");
 var fs = h.fs;
 var path = h.path;
 
-var BOOK = "botbook/src/08-rest-api-tools/document-processing.md";
+var BOOK = "botbook/src/dev/api/document-processing.md";
 var DOCS_LIB = "botserver/crates/botdocs/src/lib.rs";
 var DOCS_IMPORT = "botserver/crates/botdocs/src/handlers_api/import.rs";
 var ODT_BUILDER = "botserver/crates/botdocs/src/utils_ooxml.rs";
