@@ -88,11 +88,11 @@ it with the [configure runbook](./02-configure.md). If the container itself is
 unhealthy, copy the pre-deploy snapshot into a new instance and re-run the
 verification table.
 
-See also the [deploy and rollback runbook](../10-configuration-deployment/operations/runbook-deploy-rollback.md),
-[production readiness](../10-configuration-deployment/production-readiness.md),
-[CLI reference](../12-ecosystem-reference/cli-reference.md),
-[CI/CD integration](../12-ecosystem-reference/ci-cd.md) and
-[container deployment](../02-architecture-packages/containers.md).
+See also the [deploy and rollback runbook](./deploy/operations/runbook-deploy-rollback.md),
+[production readiness](./deploy/production-readiness.md),
+[CLI reference](../dev/reference/cli-reference.md),
+[CI/CD integration](../dev/reference/ci-cd.md) and
+[container deployment](../dev/architecture/containers.md).
 
 ## Related
 

@@ -15,8 +15,10 @@ if ! command -v mkdocs >/dev/null 2>&1; then
     exit 1
 fi
 
-python3 scripts/gen_source_catalogs.py --check
+python3 scripts/gen_botbook_nav.py --check
 (cd botbook && NO_MKDOCS_2_WARNING=1 DISABLE_MKDOCS_2_WARNING=true mkdocs build)
+python3 scripts/gen_botbook_redirects.py --check
+python3 scripts/check_botbook_redirects.py --check
 
 index="botbook/book/search/search_index.json"
 if [ ! -s "$index" ]; then

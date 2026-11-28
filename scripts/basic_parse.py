@@ -25,7 +25,7 @@ CRATES = BOTSERVER / "crates"
 LOCAL_KEYWORDS = BOTSERVER / "src" / "basic" / "keywords"
 KEYWORDS_MOD = LOCAL_KEYWORDS / "mod.rs"
 ALIASES = CRATES / "botbasic_compiler" / "src" / "syntax_transforms" / "convert_multiword_keywords.rs"
-DOCS = REPO / "botbook" / "src" / "04-basic-scripting"
+DOCS = REPO / "botbook" / "src" / "dev" / "basic"
 TEMPLATES = REPO / "bottemplates"
 
 # (path fragment, category) — first match wins, checked in this order.

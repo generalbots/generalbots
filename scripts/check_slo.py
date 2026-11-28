@@ -2,7 +2,7 @@
 """Enforce the performance budgets from ``ops/slo.yaml`` (#2115).
 
 The SLOs are declared once, in ``ops/slo.yaml``, and the human-readable table in
-``botbook/src/11-hardware-scaling/slo.md`` mirrors it. This script is the gate:
+``botbook/src/admin/scale/slo.md`` mirrors it. This script is the gate:
 it takes a metrics snapshot (JSON) and exits non-zero when a budget is breached,
 so a performance regression fails the build instead of shipping invisibly.
 

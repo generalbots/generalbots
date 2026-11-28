@@ -20,7 +20,7 @@ verification; the per-channel pages carry the detailed setup.
   `botserver/src/apps/integration_catalog/` and executable adapters in
   `botserver/crates/botintegrations/src/providers/`. A seed without an adapter
   cannot execute anything.
-- Status in the [connector catalog](../06-channels/connectors/index.md) is
+- Status in the [connector catalog](./channels/connectors/index.md) is
   **derived** from the adapter registry: `built` = adapter present and every
   advertised action implemented; `partial` = only part of the surface is
   covered; `planned` = an explicit decision; `unsupported` = no adapter.
@@ -43,7 +43,7 @@ from your secret store; do not print them. Use a tunnel as the reverse proxy for
 local webhook testing, as described in the repository `AGENTS.md`.
 
 For every other provider, open the Integrations app and follow its OAuth or
-API-key flow (see [integrations OAuth administration](../10-configuration-deployment/integrations-oauth-admin.md)).
+API-key flow (see [integrations OAuth administration](./deploy/integrations-oauth-admin.md)).
 The catalog page lists the real slugs, for example `aws`, `github` and `stripe`
 among the `built` entries, and shows which ones are only partial.
 
@@ -68,15 +68,15 @@ added with `vault kv delete <path>` and restore the previous connection record
 from backup. Re-check the verification table; a removed adapter-backed action
 must return `unknown_action` rather than a live call.
 
-See also [channel integrations](../06-channels/channels.md),
-[WhatsApp quick start](../06-channels/whatsapp-quick-start.md),
-[Teams](../06-channels/teams-channel.md),
-[Telegram](../06-channels/telegram-channel.md),
-[LLM providers](../06-channels/llm-providers.md),
-[storage services](../06-channels/storage.md),
-[directory services](../06-channels/directory.md),
-[webhook signature matrix](../06-channels/signature-matrix.md) and the
-[connector catalog](../06-channels/connectors/index.md).
+See also [channel integrations](./channels/channels.md),
+[WhatsApp quick start](./channels/whatsapp-quick-start.md),
+[Teams](./channels/teams-channel.md),
+[Telegram](./channels/telegram-channel.md),
+[LLM providers](./channels/llm-providers.md),
+[storage services](./channels/storage.md),
+[directory services](./channels/directory.md),
+[webhook signature matrix](./channels/signature-matrix.md) and the
+[connector catalog](./channels/connectors/index.md).
 
 ## Related
 

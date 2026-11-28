@@ -2,7 +2,7 @@
 
 ## What it is
 
-> **Explorer 🟢 GA** — File explorer with Bots, My Files, Shared and Public; its app page is titled [Drive 🟢 GA](../07-user-interface/apps/drive.md). The office editors open from the same launcher and keep work in Drive.
+> **Explorer 🟢 GA** — File explorer with Bots, My Files, Shared and Public; its app page is titled [Drive 🟢 GA](./interface/apps/drive.md). The office editors open from the same launcher and keep work in Drive.
 
 ## Open it
 
@@ -29,14 +29,14 @@ Click **Start → Explorer**, or the Explorer icon in the sidebar. The top tabs 
 
 | App | What it does (registry description) | App page |
 |---|---|---|
-| Docs 🟢 GA | Collaborative document editor with AI assistance | [Docs 🟢 GA](../07-user-interface/apps/docs.md) |
-| Sheets 🟢 GA | Spreadsheets: formulas, charts, filtering, sorting, merge, freeze panes, validation, CSV/XLSX import and export | [Sheets 🟢 GA](../07-user-interface/apps/sheet.md) |
-| Slides 🟢 GA | Presentation builder with themes and collaboration | [Slides 🟢 GA](../07-user-interface/apps/slides.md) |
-| Paper 🟢 GA | Rich notes and documents with AI writing assistance | [Paper 🟢 GA](../07-user-interface/apps/paper.md) |
-| Notepad 🟢 GA | Plain text editor with a single textarea; saves locally | Generated [cards](../07-user-interface/apps/generated/cards.md) |
-| Preview 🟢 GA | Renders the last generated file or document (finalize-only) | Generated [cards](../07-user-interface/apps/generated/cards.md) |
-| Photos 🟢 GA | Photo gallery from Drive with lightbox viewing | [Photos 🟢 GA](../07-user-interface/apps/photos.md) |
-| Recycle Bin 🟡 PREVIEW | Restore or permanently delete trashed files from Drive | [Recycle Bin 🟡 PREVIEW](../07-user-interface/apps/recycle.md) |
+| Docs 🟢 GA | Collaborative document editor with AI assistance | [Docs 🟢 GA](./interface/apps/docs.md) |
+| Sheets 🟢 GA | Spreadsheets: formulas, charts, filtering, sorting, merge, freeze panes, validation, CSV/XLSX import and export | [Sheets 🟢 GA](./interface/apps/sheet.md) |
+| Slides 🟢 GA | Presentation builder with themes and collaboration | [Slides 🟢 GA](./interface/apps/slides.md) |
+| Paper 🟢 GA | Rich notes and documents with AI writing assistance | [Paper 🟢 GA](./interface/apps/paper.md) |
+| Notepad 🟢 GA | Plain text editor with a single textarea; saves locally | Generated [cards](./interface/apps/generated/cards.md) |
+| Preview 🟢 GA | Renders the last generated file or document (finalize-only) | Generated [cards](./interface/apps/generated/cards.md) |
+| Photos 🟢 GA | Photo gallery from Drive with lightbox viewing | [Photos 🟢 GA](./interface/apps/photos.md) |
+| Recycle Bin 🟡 PREVIEW | Restore or permanently delete trashed files from Drive | [Recycle Bin 🟡 PREVIEW](./interface/apps/recycle.md) |
 
 ## Limits
 
@@ -46,4 +46,4 @@ Click **Start → Explorer**, or the Explorer icon in the sidebar. The top tabs 
 
 ## Related
 
-[Use Drive (GB Lite)](../lite/03-drive.md) · [Chat 🟢 GA](./02-chat.md) · [Generated app cards](../07-user-interface/apps/generated/cards.md)
+[Use Drive (GB Lite)](../lite/03-drive.md) · [Chat 🟢 GA](./02-chat.md) · [Generated app cards](./interface/apps/generated/cards.md)

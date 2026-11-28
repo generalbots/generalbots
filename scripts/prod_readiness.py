@@ -49,7 +49,7 @@ from prod_readiness_gates import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = "botbook/src/10-configuration-deployment/production-readiness.md"
+DOC = "botbook/src/admin/deploy/production-readiness.md"
 TIMEOUT = 300
 
 

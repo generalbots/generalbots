@@ -3,7 +3,7 @@
 Part of [Dev](./index.md). Work in this repository is traceable: a sentence
 that cannot be verified against a file is removed, not softened. The workflow
 below follows the repository agent instructions and
-[Instructions for Logging Issues](../12-ecosystem-reference/contributing-guidelines.md).
+[Instructions for Logging Issues](./reference/contributing-guidelines.md).
 
 ## One change, one issue
 

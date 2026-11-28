@@ -19,12 +19,14 @@ python3 scripts/gen_basic_reference.py
 python3 scripts/gen_catalogs.py
 python3 scripts/gen_schema_reference.py
 python3 scripts/gen_source_catalogs.py
+python3 scripts/gen_botbook_nav.py
 
 python3 scripts/botbook_guards.py --check
 for gen in gen_api_reference gen_api_ws gen_basic_reference gen_catalogs \
-           gen_schema_reference gen_source_catalogs; do
+           gen_schema_reference gen_source_catalogs gen_botbook_nav; do
   python3 "scripts/$gen.py" --check
 done
 
 (cd botbook && NO_MKDOCS_2_WARNING=1 DISABLE_MKDOCS_2_WARNING=true "$MKDOCS" build)
+python3 scripts/gen_botbook_redirects.py
 printf 'BotBook built: %s HTML files in botbook/book\n' "$(find botbook/book -name '*.html' | wc -l)"

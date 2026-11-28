@@ -24,7 +24,7 @@ artifacts in so a cold container needs no package download.
 ## BASIC surface
 
 Registered agent and orchestration keywords are listed in the
-[generated agent family](../04-basic-scripting/generated/agent.md). Examples
+[generated agent family](./basic/generated/agent.md). Examples
 with a registration in `botbasic_ai/src/keywords/`:
 
 | Keyword | Source file |
@@ -41,12 +41,12 @@ expression, and a guessed argument list does not compile.
 
 ## Read next
 
-- [Agent Mode & Snapshots](../13-ai-os/agent-mode.md) — capability and feature
+- [Agent Mode & Snapshots](./ai-os/agent-mode.md) — capability and feature
   flag view.
-- [Agent Workspaces](../05-multi-agent/agent-workspaces.md) — the multi-agent
+- [Agent Workspaces](./multi-agent/agent-workspaces.md) — the multi-agent
   view of the same backend.
-- [Generated agent API](../08-rest-api-tools/generated/api-agent.md) and
-  [agent schema](../12-ecosystem-reference/schema/agents.md) — the published
+- [Generated agent API](./api/generated/api-agent.md) and
+  [agent schema](./reference/schema/agents.md) — the published
   tables.
 
 ## Related

@@ -33,7 +33,7 @@ source and regenerate it.
 
 ## Need more?
 
-- [GB Lite](../lite/index.md) — the assistant for someone who just wants to use it.
+- [GB Lite](../index.md) — the assistant for someone who just wants to use it.
 - [Desktop](../desktop/index.md) — every app in the suite.
 - [Admin](../admin/index.md) — install, secure and operate the server.
 

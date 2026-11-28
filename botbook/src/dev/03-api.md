@@ -20,16 +20,16 @@ of methods and paths is generated, not maintained by hand.
 | `GET /health` | `botserver/src/main_module/routes/api_setup.rs` |
 | `GET /api/health` | `ApiUrls::HEALTH` in `botserver/crates/botcore/src/urls/mod.rs`, mounted in `api_setup.rs` |
 | `GET /api/product` | `botserver/src/main_module/routes/api_setup.rs` |
-| `GET /api/apps/catalog` | `botserver/src/apps/mod.rs`; listed in the [generated apps family](../08-rest-api-tools/generated/api-apps.md) |
-| `GET /ws/:param` | `botserver/src/main_module/routes/api_setup.rs`; listed in the [generated WebSocket family](../08-rest-api-tools/generated/api-ws.md) |
+| `GET /api/apps/catalog` | `botserver/src/apps/mod.rs`; listed in the [generated apps family](./api/generated/api-apps.md) |
+| `GET /ws/:param` | `botserver/src/main_module/routes/api_setup.rs`; listed in the [generated WebSocket family](./api/generated/api-ws.md) |
 | `GET /ws/canvas/:param` | `botserver/crates/botcanvas/src/lib.rs`; listed in the generated WebSocket family |
 
 These examples are entry points for navigation. The
-[generated REST reference](../08-rest-api-tools/generated/api-apps.md) and its
+[generated REST reference](./api/generated/api-apps.md) and its
 family pages carry the full method/path table with a `schema not modeled`
 marker where a handler has no typed schema. The
-[network contract](../02-architecture-packages/network-contract.md) states the
-base URL; [API examples](../08-rest-api-tools/examples.md) show hand-written
+[network contract](./architecture/network-contract.md) states the
+base URL; [API examples](./api/examples.md) show hand-written
 usage.
 
 ## Rules for a new route
@@ -41,7 +41,7 @@ usage.
 3. Regenerate the reference and run its `--check` guard. Never edit a generated
    family page to make a route appear.
 
-For agent routes, start from the [generated agent family](../08-rest-api-tools/generated/api-agent.md).
+For agent routes, start from the [generated agent family](./api/generated/api-agent.md).
 Next: [Agents](./04-agents.md).
 
 ## Related

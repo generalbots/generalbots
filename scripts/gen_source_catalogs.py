@@ -2,8 +2,9 @@
 """Generate the BotBook app registry and version matrix from source manifests.
 
 Sources: botserver/src/apps/registry/{entries.rs,entries_extra.rs,ownership.rs},
-root Cargo.toml and botserver/3rdparty.toml. The SUMMARY.md blocks are regenerated
-too, so a new app or component appears in the published book without prose edits.
+root Cargo.toml and botserver/3rdparty.toml. Navigation is generated separately by
+`scripts/gen_botbook_nav.py`, so a new app or component appears in the published
+book without prose edits.
 
 Usage:
     python3 scripts/gen_source_catalogs.py           # write pages
@@ -24,17 +25,11 @@ BOOK = ROOT / "botbook" / "src"
 REGISTRY = ROOT / "botserver" / "src" / "apps" / "registry"
 CARGO = ROOT / "Cargo.toml"
 THIRDPARTY = ROOT / "botserver" / "3rdparty.toml"
-SUMMARY = BOOK / "SUMMARY.md"
 
-APP_PAGE = BOOK / "07-user-interface" / "apps" / "generated" / "registry.md"
-VERSION_PAGE = BOOK / "12-ecosystem-reference" / "generated" / "versions.md"
-NAV_PAGE = BOOK / "NAV.md"
-CARDS_PAGE = BOOK / "07-user-interface/apps/generated/cards.md"
-SHIPPED_PAGE = BOOK / "what-shipped.md"
-APP_LINK = "   - [Generated app registry](./07-user-interface/apps/generated/registry.md)"
-VER_LINK = "   - [Generated version matrix](./12-ecosystem-reference/generated/versions.md)"
-CARD_LINK = "   - [Generated app cards](./07-user-interface/apps/generated/cards.md)"
-SHIPPED_LINK = "- [What shipped](./what-shipped.md)"
+APP_PAGE = BOOK / "desktop" / "interface" / "apps" / "generated" / "registry.md"
+VERSION_PAGE = BOOK / "dev" / "reference" / "generated" / "versions.md"
+CARDS_PAGE = BOOK / "desktop/interface/apps/generated/cards.md"
+SHIPPED_PAGE = BOOK / "desktop" / "what-shipped.md"
 
 APP_SPEC = re.compile(r"AppSpec\s*\{(.*?)\}", re.S)
 FIELD = re.compile(r'^\s*(\w+):\s*"([^"]*)",', re.M)
@@ -60,7 +55,7 @@ def app_rows() -> list[tuple[str, ...]]:
     out = []
     for app, title, category, visibility, url, description in sorted(rows):
         owner, status = ownership.get(app, ("unowned", "Preview"))
-        has_page = (BOOK / "07-user-interface" / "apps" / f"{app}.md").is_file()
+        has_page = (BOOK / "desktop" / "interface" / "apps" / f"{app}.md").is_file()
         has_screen = (BOOK / "assets" / "suite" / f"{app}-screen.svg").is_file()
         out.append((app, title, category, status, owner, visibility,
                     "yes" if has_page else "no", "yes" if has_screen else "no",
@@ -135,7 +130,7 @@ def cards_markdown() -> str:
     ]
     for app, title, category, status, owner, visibility, page, screen, url, description in app_rows():
         doc = f"[Guide](../../apps/{app}.md)" if page == "yes" else "—"
-        shot = f"![{title} screen](../../../assets/suite/{app}-screen.svg)" if screen == "yes" else "—"
+        shot = f"![{title} screen](../../../../assets/suite/{app}-screen.svg)" if screen == "yes" else "—"
         lines += [f"## {title} — `{app}`", "",
                   f"**{status}** · {category} · owned by {owner} · launcher: {visibility}", "",
                   description, "",
@@ -167,74 +162,12 @@ def shipped_markdown() -> str:
     return "\n".join(lines) + "\n"
 
 
-def nav_markdown() -> str:
-    """Turn SUMMARY.md's heading + list layout into one nav list for literate-nav.
-
-    literate-nav reads a single list (the first one after `<!--nav-->`), while
-    SUMMARY.md is several lists separated by headings. NAV.md is generated so
-    both the guard (SUMMARY.md) and the renderer (NAV.md) stay in sync.
-    """
-    lines = ["<!--nav-->", ""]
-    stack: list[tuple[int, int]] = []  # (heading level, indent units)
-    seen_zero = False  # a 0-indent chapter under the current heading
-    for raw in SUMMARY.read_text(encoding="utf-8").splitlines():
-        heading = re.match(r"^(#+)\s+(.*)", raw)
-        if heading:
-            level = len(heading.group(1))
-            while stack and stack[-1][0] >= level:
-                stack.pop()
-            indent = len(stack)
-            lines.append("    " * indent + "- " + heading.group(2).strip())
-            stack.append((level, indent))
-            seen_zero = False
-            continue
-        if raw.strip() in {"", "---"} or raw.lstrip().startswith("<!--"):
-            continue
-        item = re.match(r"^(\s*)-\s+(\[.*?\]\([^)]+\))", raw)
-        flat = re.match(r"^(\[.*?\]\([^)]+\))", raw)
-        if item:
-            spaces = len(item.group(1))
-            if spaces == 0:
-                seen_zero = True
-                depth = len(stack)
-            else:
-                # 3 spaces mean "under the chapter" only when a chapter line
-                # actually exists; otherwise it is a direct child of a heading.
-                depth = len(stack) + (1 if seen_zero else 0)
-            lines.append("    " * max(1, depth) + "- " + item.group(2))
-        elif flat:
-            lines.append("    " * max(1, len(stack)) + "- " + flat.group(1))
-    return "\n".join(lines) + "\n"
-
-
-def update_summary(text: str) -> str:
-    """Keep exactly one nav line per generated page, at its current position."""
-    for needle, line in ((APP_LINK.split("]")[0], APP_LINK), (VER_LINK.split("]")[0], VER_LINK),
-                         (CARD_LINK.split("]")[0], CARD_LINK), (SHIPPED_LINK.split("]")[0], SHIPPED_LINK)):
-        lines = text.splitlines(keepends=True)
-        seen = False
-        out: list[str] = []
-        for existing in lines:
-            if needle in existing:
-                if not seen:
-                    out.append(line + "\n")
-                    seen = True
-                continue
-            out.append(existing)
-        if not seen:
-            raise SystemExit(f"SUMMARY.md is missing the nav slot for {needle}")
-        text = "".join(out)
-    return text
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     pages = {APP_PAGE: app_markdown(), VERSION_PAGE: version_markdown(),
-             CARDS_PAGE: cards_markdown(), SHIPPED_PAGE: shipped_markdown(),
-             NAV_PAGE: nav_markdown(),
-             SUMMARY: update_summary(SUMMARY.read_text(encoding="utf-8"))}
+             CARDS_PAGE: cards_markdown(), SHIPPED_PAGE: shipped_markdown()}
     stale = [str(path.relative_to(ROOT)) for path, body in pages.items()
              if not path.is_file() or path.read_text(encoding="utf-8") != body]
     if args.check:

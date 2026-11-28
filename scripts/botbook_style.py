@@ -2,8 +2,10 @@
 """BotBook style checker (issue #2999).
 
 Enforces botbook/STYLE.md on the four new guide roots (lite, desktop, admin,
-dev). The legacy NN-topic tree is exempt until its pages are moved; pass
---legacy to include it as a non-gating report.
+dev). Pages moved from the legacy NN-topic tree are marked ``style_scope:
+legacy`` in botbook/ia-map.yml: they are staged for the content pass (#3006)
+and do not gate the structural rebuild. Pass --legacy to report them without
+failing.
 
 Usage:
     python3 scripts/botbook_style.py --check
@@ -19,13 +21,15 @@ import sys
 import tempfile
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "botbook" / "src"
+MAP = ROOT / "botbook" / "ia-map.yml"
 GUIDES = ("lite", "desktop", "admin", "dev")
 PAGE_NAME = re.compile(r"^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 EMOJI = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 BAD_TITLE = re.compile(r"\bChapter\s+\d|\b(?:GA|Preview|Deprecated|BETA|Supported)\b|\d+\.\d+")
-LEGACY_ROOT = re.compile(r"^\d{2}-")
 
 
 def guide_pages(base: Path, guides: tuple[str, ...]) -> list[Path]:
@@ -77,12 +81,16 @@ def check_page(page: Path, base: Path, strict_related: bool = True) -> list[str]
 
 
 def legacy_pages(base: Path) -> list[Path]:
-    return [
-        page
-        for child in sorted(base.iterdir())
-        if child.is_dir() and LEGACY_ROOT.match(child.name)
-        for page in sorted(child.rglob("*.md"))
-    ]
+    """Pages moved out of the legacy tree, deferred to the content pass."""
+    rows = yaml.safe_load(MAP.read_text(encoding="utf-8")) or []
+    deferred = {r["new"] for r in rows if r.get("style_scope") == "legacy"}
+    return [base / rel for rel in sorted(deferred) if (base / rel).is_file()]
+
+
+def gated_pages(base: Path) -> list[Path]:
+    deferred = {p.relative_to(base).as_posix() for p in legacy_pages(base)}
+    return [p for p in guide_pages(base, GUIDES)
+            if p.relative_to(base).as_posix() not in deferred]
 
 
 def main() -> int:
@@ -98,7 +106,7 @@ def main() -> int:
         return self_test()
 
     violations: list[str] = []
-    for page in guide_pages(SRC, GUIDES):
+    for page in gated_pages(SRC):
         violations.extend(check_page(page, SRC))
     if args.legacy:
         for page in legacy_pages(SRC):
@@ -114,7 +122,8 @@ def main() -> int:
             print(f"botbook_style: FAIL — {len(violations)} style violation(s)")
             return 1
     if args.check:
-        print(f"botbook_style: OK — {len(guide_pages(SRC, GUIDES))} new-tree pages conform")
+        print(f"botbook_style: OK — {len(gated_pages(SRC))} new-tree pages conform; "
+              f"{len(legacy_pages(SRC))} moved pages deferred to #3006")
     return 0
 
 

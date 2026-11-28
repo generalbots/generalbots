@@ -42,6 +42,10 @@ STUB = """<!doctype html>
 
 
 def html_path(markdown: str) -> str:
+    """mdBook and MkDocs both emit index.html for a README.md/index.md page."""
+    if markdown.endswith("/README.md") or markdown == "README.md":
+        parent = markdown.rsplit("/", 1)[0] if "/" in markdown else ""
+        return "/" + (parent + "/" if parent else "") + "index.html"
     return "/" + markdown[:-3] + ".html" if markdown.endswith(".md") else "/" + markdown
 
 
@@ -51,9 +55,13 @@ def redirects() -> dict[str, str]:
     for row in rows:
         old = row.get("old")
         target = row.get("canonical") or row.get("new")
-        if not old or not target or old == target:
+        if not old or not target:
             continue
-        result[html_path(old)] = html_path(target)
+        old_url, target_url = html_path(old), html_path(target)
+        # README.md and index.md can be two names for the same HTML file.
+        if old_url == target_url:
+            continue
+        result[old_url] = target_url
 
     # The map also relocates a few already-new pages (lite/01-start.md ->
     # lite/01-start/01-start.md). Collapse those hops: a reader must never

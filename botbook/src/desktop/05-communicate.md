@@ -19,7 +19,7 @@ Click **Start**, type the app name, then select its tile. Enable **Preview mode*
 | Control a call | Meet 🟡 PREVIEW | **Mute**, **Camera On**, **Share Screen** |
 | Keep a record | Meet 🟡 PREVIEW | **Start Recording**, **Recordings** |
 
-Full pages: [Mail 🟢 GA](../07-user-interface/apps/mail.md) and [Meet 🟡 PREVIEW](../07-user-interface/apps/meet.md). Put an event in [Calendar 🟢 GA](../07-user-interface/apps/calendar.md) first if you want a time on the schedule.
+Full pages: [Mail 🟢 GA](./interface/apps/mail.md) and [Meet 🟡 PREVIEW](./interface/apps/meet.md). Put an event in [Calendar 🟢 GA](./interface/apps/calendar.md) first if you want a time on the schedule.
 
 > **A component is required.** Mail needs the mail server (Stalwart); Meet needs the meeting server (LiveKit). A fixed image without the component hides the app from the catalog rather than opening an empty pane.
 
@@ -27,11 +27,11 @@ Full pages: [Mail 🟢 GA](../07-user-interface/apps/mail.md) and [Meet 🟡 PRE
 
 | App | What it does (registry description) | App page |
 |---|---|---|
-| Social 🟡 PREVIEW | Social media posting and feed management — **Feed**, **Communities**, **New Post**, **What's on your mind?** | [Social 🟡 PREVIEW](../07-user-interface/apps/social.md) |
-| Message Templates 🟡 PREVIEW | Channel message templates for email, WhatsApp, social, bot and notifications — **Create Template**, **Template Name**, **Channel** | [Message Templates 🟡 PREVIEW](../07-user-interface/apps/templates.md) |
-| Attendant 🟡 PREVIEW | Human attendant console with queue and LLM assist — **Waiting**, **Mine**, **No conversations in queue** | [Attendant 🟡 PREVIEW](../07-user-interface/apps/attendant.md) |
-| Handoff 🟡 PREVIEW | Human handoff and escalation workflows | [Handoff 🟡 PREVIEW](../07-user-interface/apps/handoff.md) |
-| Concierge 🟡 PREVIEW | Natural-language goal execution across every app | [Concierge 🟡 PREVIEW](../07-user-interface/apps/concierge.md) |
+| Social 🟡 PREVIEW | Social media posting and feed management — **Feed**, **Communities**, **New Post**, **What's on your mind?** | [Social 🟡 PREVIEW](./interface/apps/social.md) |
+| Message Templates 🟡 PREVIEW | Channel message templates for email, WhatsApp, social, bot and notifications — **Create Template**, **Template Name**, **Channel** | [Message Templates 🟡 PREVIEW](./interface/apps/templates.md) |
+| Attendant 🟡 PREVIEW | Human attendant console with queue and LLM assist — **Waiting**, **Mine**, **No conversations in queue** | [Attendant 🟡 PREVIEW](./interface/apps/attendant.md) |
+| Handoff 🟡 PREVIEW | Human handoff and escalation workflows | [Handoff 🟡 PREVIEW](./interface/apps/handoff.md) |
+| Concierge 🟡 PREVIEW | Natural-language goal execution across every app | [Concierge 🟡 PREVIEW](./interface/apps/concierge.md) |
 
 1. Open **Message Templates**, choose **Create Template** and set the **Channel** (for example Notification).
 2. Open **Social**, choose **New Post** and write in **What's on your mind?**.
@@ -45,4 +45,4 @@ Full pages: [Mail 🟢 GA](../07-user-interface/apps/mail.md) and [Meet 🟡 PRE
 
 ## Related
 
-[Organize work](./04-organize-work.md) · [Business apps](./06-business-apps.md) · [Generated app cards](../07-user-interface/apps/generated/cards.md)
+[Organize work](./04-organize-work.md) · [Business apps](./06-business-apps.md) · [Generated app cards](./interface/apps/generated/cards.md)

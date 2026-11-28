@@ -16,7 +16,7 @@ exists only where a registration exists; a name in a prose list is not proof.
 | `botbasic_compiler/src/` | Syntax transforms and rewrite aliases consumed before execution. |
 
 The crate paths above are relative to `botserver/crates/`. See
-[BASIC Basics](../04-basic-scripting/basics.md) for the language introduction.
+[BASIC Basics](./basic/basics.md) for the language introduction.
 
 ## Verified forms
 
@@ -39,17 +39,17 @@ answer = LLM "Summarize this in one sentence"
 
 ## Check before you emit a keyword
 
-The [generated BASIC reference](../04-basic-scripting/generated/index.md) is
+The [generated BASIC reference](./basic/generated/index.md) is
 built from `register_custom_syntax` / `register_fn` registrations, rewrite
 aliases and compiler directives. It also publishes a drift report: names listed
 by `get_all_keywords()` that have no registration behind them. `POST HTTP` and
 `PUT HTTP`, for example, are advertised there with no registered form. Use the
 generated page for a keyword's status and signature instead of assuming that a
 name works; per-family pages include
-[agents](../04-basic-scripting/generated/agent.md),
-[data](../04-basic-scripting/generated/data.md),
-[dialog](../04-basic-scripting/generated/dialog.md) and
-[messaging](../04-basic-scripting/generated/messaging.md).
+[agents](./basic/generated/agent.md),
+[data](./basic/generated/data.md),
+[dialog](./basic/generated/dialog.md) and
+[messaging](./basic/generated/messaging.md).
 
 Next: [API](./03-api.md) for the other calling surface.
 

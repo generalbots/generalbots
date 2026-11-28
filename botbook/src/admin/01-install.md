@@ -18,7 +18,7 @@ container tooling is not a supported layer.
 
 - A Linux host with Incus. Add your user to `incus-admin` and log out and back
   in, or every `incus` command fails on socket permissions
-  ([container deployment](../02-architecture-packages/containers.md)).
+  ([container deployment](../dev/architecture/containers.md)).
 - Base image `images:ubuntu/24.04` (repository `AGENTS.md`).
 - Product version **7.1.2** (`Cargo.toml`). The installer fetches components
   from `botserver/3rdparty.toml`; the core versions are listed below.
@@ -90,8 +90,8 @@ Data lives on host mounts, so deleting or replacing an instance does not delete
 the data. Re-run the verification table after the swap.
 
 See also [configuration](./02-configure.md),
-[containers](../02-architecture-packages/containers.md) and
-[supported platforms](../11-hardware-scaling/hardware.md).
+[containers](../dev/architecture/containers.md) and
+[supported platforms](./scale/hardware.md).
 
 ## Related
 

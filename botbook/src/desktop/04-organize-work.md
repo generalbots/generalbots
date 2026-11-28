@@ -25,19 +25,19 @@ Click **Start**, type the app name, then select its tile. Turn on **Preview mode
 2. Fill in the title and **Due date**, then **Save**.
 3. Open **Calendar**, choose **New Event** and use **Today** to check the day's plan.
 
-Full app pages: [Tasks 🟢 GA](../07-user-interface/apps/tasks.md) and [Calendar 🟢 GA](../07-user-interface/apps/calendar.md).
+Full app pages: [Tasks 🟢 GA](./interface/apps/tasks.md) and [Calendar 🟢 GA](./interface/apps/calendar.md).
 
 ## Other ways to keep track
 
 | App | What it does (registry description) | App page |
 |---|---|---|
-| Sticky Notes 🟢 GA | Colorful sticky notes that persist on the desktop | [Sticky Notes 🟢 GA](../07-user-interface/apps/notes.md) |
-| Timer 🟢 GA | Pomodoro and countdown timer with notifications | [Timer 🟢 GA](../07-user-interface/apps/timer.md) |
-| Minutes 🟡 PREVIEW | Meeting minutes with action items and summaries | [Minutes 🟡 PREVIEW](../07-user-interface/apps/minutes.md) |
-| Goals 🟡 PREVIEW | Objective and key results tracking with AI suggestions | [Goals 🟡 PREVIEW](../07-user-interface/apps/goals.md) |
-| Plan 🟡 PREVIEW | Strategic planning with OKRs and roadmap boards | [Plan 🟡 PREVIEW](../07-user-interface/apps/plan.md) |
-| Time Clock 🟡 PREVIEW | Time tracking and attendance with overtime forms | [Time Clock 🟡 PREVIEW](../07-user-interface/apps/timeclock.md) |
-| Project 🟡 PREVIEW | Project planning with phases and deliverables | [Project 🟡 PREVIEW](../07-user-interface/apps/project.md) |
+| Sticky Notes 🟢 GA | Colorful sticky notes that persist on the desktop | [Sticky Notes 🟢 GA](./interface/apps/notes.md) |
+| Timer 🟢 GA | Pomodoro and countdown timer with notifications | [Timer 🟢 GA](./interface/apps/timer.md) |
+| Minutes 🟡 PREVIEW | Meeting minutes with action items and summaries | [Minutes 🟡 PREVIEW](./interface/apps/minutes.md) |
+| Goals 🟡 PREVIEW | Objective and key results tracking with AI suggestions | [Goals 🟡 PREVIEW](./interface/apps/goals.md) |
+| Plan 🟡 PREVIEW | Strategic planning with OKRs and roadmap boards | [Plan 🟡 PREVIEW](./interface/apps/plan.md) |
+| Time Clock 🟡 PREVIEW | Time tracking and attendance with overtime forms | [Time Clock 🟡 PREVIEW](./interface/apps/timeclock.md) |
+| Project 🟡 PREVIEW | Project planning with phases and deliverables | [Project 🟡 PREVIEW](./interface/apps/project.md) |
 
 ## Limits
 
@@ -47,4 +47,4 @@ Full app pages: [Tasks 🟢 GA](../07-user-interface/apps/tasks.md) and [Calenda
 
 ## Related
 
-[Files and office](./03-files-and-office.md) · [Communicate](./05-communicate.md) · [Generated app registry](../07-user-interface/apps/generated/registry.md)
+[Files and office](./03-files-and-office.md) · [Communicate](./05-communicate.md) · [Generated app registry](./interface/apps/generated/registry.md)

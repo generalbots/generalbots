@@ -1,35 +1,37 @@
-# General Bots Documentation
+# GB Lite guide
 
-Four guides. Pick the one that matches what you are doing today.
+GB Lite is the small desktop edition of General Bots. It runs on your own computer. Only two apps are visible: **Chat** and **Drive**. Every other app is hidden. Settings is a core surface you open from the sidebar, not an app in the list. Sign-in is required: you sign in with the account created when the app was set up.
 
-<img src="./assets/guides/guide-map.svg" alt="Four guides: GB Lite for beginners, Desktop for all apps, Admin for operators, Dev for builders.">
+![The three parts of GB Lite: Assistant, Drive and Settings, with a note about where data goes.](./assets/guides/lite-three-things.svg)
 
-| Guide | Read it when | Starts at |
-|---|---|---|
-| **GB Lite** | You use a desktop assistant and want to ask questions, keep files and change settings. No technical background needed. | [GB Lite](./lite/index.md) |
-| **Desktop** | You use the full suite and need to find an app, do a task or check what an app can do. | [Desktop](./desktop/index.md) |
-| **Admin** | You install, secure, connect, back up or scale a server. | [Admin](./admin/index.md) |
-| **Dev** | You write scripts, call the API, extend an app or read generated reference. | [Dev](./dev/index.md) |
+The sketch above shows the three parts. It leaves out sign-in: GB Lite requires the account created when the app was set up.
 
-Each page has one reader and one job. Pages that are generated from source code
-are marked as such and are never edited by hand.
+## Three things
 
-## What ships today
+1. **Assistant** — ask a question, read the answer, stop it or ask again.
+2. **Drive** — keep files on this computer and use one in a conversation.
+3. **Settings** — choose where your words go, and change language and look.
 
-The product version is **7.1.2** (`Cargo.toml`). The app registry has **72 apps**;
-their status comes from `botserver/src/apps/registry/`, not from prose. Plans and
-open work live in [GitHub issues](https://github.com/generalbots/generalbots/issues).
+Nothing leaves this computer unless you choose an outside engine. The app shows the destination before you send.
 
-Reference that is generated from code: [app registry](./07-user-interface/apps/generated/registry.md),
-[app cards](./07-user-interface/apps/generated/cards.md),
-[version matrix](./12-ecosystem-reference/generated/versions.md),
-[API reference](./08-rest-api-tools/generated/README.md),
-[schema](./12-ecosystem-reference/schema.md) and
-[what shipped](./what-shipped.md).
+## Start here
 
-## Conventions
+1. [Start using GB Lite](./lite/01-start.md) — open the app and ask.
+2. [Talk to the assistant](./lite/02-assistant.md) — send, stop, retry.
+3. [Use Drive](./lite/03-drive.md) — add and find files.
+4. [Use a Drive file in chat](./lite/05-file-to-chat.md) — ask about a document.
+5. [Change Settings](./lite/04-settings.md) — engines and privacy.
+6. [If it goes wrong](./lite/06-if-it-goes-wrong.md) — stop, retry, help.
 
-- A status marker in an app page title tells you if it is supported or still changing.
-- Commands and configuration flags come from code. If a value is not in the source,
-  it is not documented here.
-- Older addresses keep working; they point at the guide that replaced them.
+The launcher switches between Chat and Drive. The sidebar shows earlier conversations. The taskbar search box is off in this edition.
+
+## Need more?
+
+- [Desktop guide](./desktop/index.md) — the full suite.
+- [Admin guide](./admin/index.md) — setup and operation.
+- [Developer guide](./dev/index.md) — tools and integrations.
+
+## Related
+
+- [Start using GB Lite](./lite/01-start.md)
+- [Choose where your words go](./lite/04-settings.md)

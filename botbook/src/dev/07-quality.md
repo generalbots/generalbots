@@ -35,7 +35,7 @@ new row is a decision, not a way to silence a guard.
 | Browser-test web-facing work. | One short CDP script per action; record the observed state. |
 
 Testing practice and known gaps are documented in
-[Testing](../12-ecosystem-reference/testing.md); the code workflow is in
+[Testing](./reference/testing.md); the code workflow is in
 [Contribute](./09-contribute.md).
 
 ## Related

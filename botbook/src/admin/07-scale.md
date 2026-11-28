@@ -21,8 +21,8 @@ routine operation: do it when measurements justify it.
   can fill the host. Reuse an existing project where possible and clean up with
   `incus delete --force <container>` when a clean VM is not required.
 - Record the current limits so they can be restored verbatim.
-- Read the [SLOs](../11-hardware-scaling/slo.md) and the
-  [hardware guide](../11-hardware-scaling/hardware.md) before buying capacity.
+- Read the [SLOs](./scale/slo.md) and the
+  [hardware guide](./scale/hardware.md) before buying capacity.
 - Use the `incus` CLI only; the legacy container runtime is not supported.
 
 ## Steps
@@ -44,10 +44,10 @@ sudo incus config device set <container> root size 20GiB
 
 Choose the numbers for your host; the values above are the documented examples,
 not a recommended size. For data growth, follow
-[database optimization](../11-hardware-scaling/database-optimization.md) and
-[sharding architecture](../11-hardware-scaling/sharding.md). For local models,
-see [local LLM](../11-hardware-scaling/local-llm.md) and
-[desktop hardware](../11-hardware-scaling/desktop-hardware.md).
+[database optimization](./scale/database-optimization.md) and
+[sharding architecture](./scale/sharding.md). For local models,
+see [local LLM](./scale/local-llm.md) and
+[desktop hardware](./scale/desktop-hardware.md).
 
 ## Verify
 
@@ -75,11 +75,11 @@ sudo incus start <container>-restored
 
 Re-run the verification table after the swap.
 
-See also [buying guide](../11-hardware-scaling/buying-guide.md),
-[supported platforms](../11-hardware-scaling/hardware.md),
-[SLOs](../11-hardware-scaling/slo.md),
-[scaling and load balancing](../02-architecture-packages/scaling.md),
-[disk and queue runbook](../10-configuration-deployment/operations/runbook-disk-and-queue.md)
+See also [buying guide](./scale/buying-guide.md),
+[supported platforms](./scale/hardware.md),
+[SLOs](./scale/slo.md),
+[scaling and load balancing](../dev/architecture/scaling.md),
+[disk and queue runbook](./deploy/operations/runbook-disk-and-queue.md)
 and [Operate](./05-operate.md).
 
 ## Related

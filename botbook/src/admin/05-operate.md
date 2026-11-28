@@ -81,13 +81,13 @@ sudo incus start <container>-restored
 The host mounts under `botserver-stack/` survive an instance replacement. Re-run
 the verification table after recovery.
 
-See also [restore backup runbook](../10-configuration-deployment/operations/runbook-restore-backup.md),
-[disk and queue runbook](../10-configuration-deployment/operations/runbook-disk-and-queue.md),
-[LLM outage runbook](../10-configuration-deployment/operations/runbook-llm-outage.md),
-[rotate secrets runbook](../10-configuration-deployment/operations/runbook-rotate-secrets.md),
-[disable tenant runbook](../10-configuration-deployment/operations/runbook-disable-tenant.md),
-[production readiness](../10-configuration-deployment/production-readiness.md) and
-[incident response](../09-security/incident-response.md).
+See also [restore backup runbook](./deploy/operations/runbook-restore-backup.md),
+[disk and queue runbook](./deploy/operations/runbook-disk-and-queue.md),
+[LLM outage runbook](./deploy/operations/runbook-llm-outage.md),
+[rotate secrets runbook](./deploy/operations/runbook-rotate-secrets.md),
+[disable tenant runbook](./deploy/operations/runbook-disable-tenant.md),
+[production readiness](./deploy/production-readiness.md) and
+[incident response](./security/incident-response.md).
 
 ## Related
 

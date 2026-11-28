@@ -20,7 +20,7 @@ the repository root.
 ## Crate map
 
 A curated set; the full module list is in
-[Module Structure](../02-architecture-packages/crates.md).
+[Module Structure](./architecture/crates.md).
 
 | Crate | Responsibility (from its manifest or crate documentation) |
 |---|---|
@@ -44,9 +44,9 @@ crates do not redeclare a table; they re-export from the schema crate, for
 example `pub use botschema::support_tickets;` in
 `botserver/crates/bottickets/src/lib.rs`. A schema change goes through a
 migration, then `botschema`, then the re-export. The generated
-[database reference](../12-ecosystem-reference/schema/index.md) is the table
-index; the [architecture overview](../02-architecture-packages/architecture.md)
-and [building from source](../02-architecture-packages/building.md) cover the
+[database reference](./reference/schema/index.md) is the table
+index; the [architecture overview](./architecture/architecture.md)
+and [building from source](./architecture/building.md) cover the
 runtime shape and toolchain.
 
 ## One app catalog
@@ -55,7 +55,7 @@ runtime shape and toolchain.
 `entries_extra.rs`. Each entry is an `AppDefinition` with an id, title,
 category, URL, owner, status and launch visibility. The suite reads the catalog
 through `GET /api/apps/catalog`; the
-[generated app registry](../07-user-interface/apps/generated/registry.md) is
+[generated app registry](../desktop/interface/apps/generated/registry.md) is
 the published table.
 
 ## Related

@@ -904,7 +904,8 @@ jobs:
           set -euo pipefail
           python3 -m venv /tmp/botbook-docs-venv
           /tmp/botbook-docs-venv/bin/pip install \
-            mkdocs==1.6.1 mkdocs-material==9.8.2 mkdocs-literate-nav==0.6.3
+            mkdocs==1.6.1 mkdocs-material==9.8.2 mkdocs-literate-nav==0.6.3 \
+            pyyaml==6.0.2
           echo "/tmp/botbook-docs-venv/bin" >> "$GITHUB_PATH"
           mkdocs --version
       - name: BotBook guards (#2082)
@@ -916,6 +917,7 @@ jobs:
           python3 scripts/botbook_guards.py --self-test
           python3 scripts/botbook_style.py --check
           python3 scripts/botbook_style.py --self-test
+          python3 scripts/botbook_ia.py --check
       - name: Generated references (#2080, #2984)
         # Every reference page is derived from code; a stale page means someone
         # edited the generated output instead of the source.

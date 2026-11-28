@@ -2,7 +2,7 @@
 
 ## What it is
 
-> **Chat 🟢 GA** — Conversational assistant with suggestions, tools and memory. Open it from **Start → Chat** or the Chat icon in the sidebar. Full app page: [Chat 🟢 GA](../07-user-interface/apps/chat.md).
+> **Chat 🟢 GA** — Conversational assistant with suggestions, tools and memory. Open it from **Start → Chat** or the Chat icon in the sidebar. Full app page: [Chat 🟢 GA](./interface/apps/chat.md).
 
 ## Open it
 
@@ -37,9 +37,9 @@ See [Files and office](./03-files-and-office.md) for the full file workflow.
 ## Limits
 
 - Web search is a toggle in Chat (**Web on** / **Web off**); it is not always running.
-- The learned profile is a separate app, [Memory 🟡 PREVIEW](../07-user-interface/apps/memory.md): view, edit and export it there.
+- The learned profile is a separate app, [Memory 🟡 PREVIEW](./interface/apps/memory.md): view, edit and export it there.
 - The registry describes suggestions, tools and memory, but does not promise a particular model or answer time. This page names no model.
 
 ## Related
 
-[Talk to the assistant (GB Lite)](../lite/02-assistant.md) · [Chat 🟢 GA app page](../07-user-interface/apps/chat.md) · [Find an app](./01-find-an-app.md)
+[Talk to the assistant (GB Lite)](../lite/02-assistant.md) · [Chat 🟢 GA app page](./interface/apps/chat.md) · [Find an app](./01-find-an-app.md)

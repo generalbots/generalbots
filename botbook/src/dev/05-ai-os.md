@@ -12,24 +12,24 @@ legacy behavior when disabled.
 
 | Feature | Crate | Book page |
 |---|---|---|
-| `agent-vm` | `botagent` | [Agent Mode & Snapshots](../13-ai-os/agent-mode.md) |
-| `automations` | `botautomation`, `botautotask` | [Adaptive Automations](../13-ai-os/automations.md) |
-| `marketplace` | `botmarketplace` | [Skills Marketplace](../13-ai-os/marketplace.md) |
-| `consent` | `botconsent` | [Consent System](../13-ai-os/consent.md) |
-| `memory-os` | `botmemory` | [Memory OS](../13-ai-os/memory-os.md) |
-| `connectors` | `botconnectors` | [Connector catalog](../06-channels/connectors/index.md) |
-| `browser-policy` | `botbrowserpolicy` | [Browser app](../07-user-interface/apps/browser.md) |
+| `agent-vm` | `botagent` | [Agent Mode & Snapshots](./ai-os/agent-mode.md) |
+| `automations` | `botautomation`, `botautotask` | [Adaptive Automations](./ai-os/automations.md) |
+| `marketplace` | `botmarketplace` | [Skills Marketplace](./ai-os/marketplace.md) |
+| `consent` | `botconsent` | [Consent System](./ai-os/consent.md) |
+| `memory-os` | `botmemory` | [Memory OS](./ai-os/memory-os.md) |
+| `connectors` | `botconnectors` | [Connector catalog](../admin/channels/connectors/index.md) |
+| `browser-policy` | `botbrowserpolicy` | [Browser app](../desktop/interface/apps/browser.md) |
 | `channel-bindings` | `botchannelbindings` | Per-bot default number and domain bindings |
 
 Model routing is different: it lives in `botllm` and activates when
 `GB_LLM_PROFILES` is present; see
-[Model Routing and Fallback](../13-ai-os/model-routing.md).
+[Model Routing and Fallback](./ai-os/model-routing.md).
 
 ## Skills are files, not compiled code
 
 A skill is instructions plus optional support files under
 `botskills/<category>/<skill>/SKILL.md`. The repository currently has 101 such
-files. The [Skills Catalog](../13-ai-os/skills-catalog.md) is generated from
+files. The [Skills Catalog](./ai-os/skills-catalog.md) is generated from
 them by `scripts/gen_catalogs.py`; do not edit the catalog table by hand. A
 change to a skill starts in its `SKILL.md`, then the catalog is regenerated and
 checked.

@@ -52,17 +52,17 @@ cargo audit
 Set up RBAC from the documented pages, keep one tenant per scope, and confirm
 the admin identity comes from the directory service rather than an unverified
 database row. Rotate secrets with the
-[rotation runbook](../10-configuration-deployment/operations/runbook-rotate-secrets.md).
+[rotation runbook](./deploy/operations/runbook-rotate-secrets.md).
 
 ## Verify
 
 | Check | Command / surface | Pass condition |
 |---|---|---|
 | Headers | `curl -sI http://localhost:8080/health` | all six headers above present |
-| Auth | [Initial setup](../09-security/initial-setup.md), [user auth](../09-security/user-auth.md) | admin login works, no anonymous admin |
-| RBAC | [RBAC overview](../09-security/rbac-overview.md), [configuration](../09-security/rbac-configuration.md) | roles match the permissions matrix |
-| Tenants | [Multi-tenant isolation](../09-security/multi-tenant-isolation.md) | no cross-tenant read |
-| Limits | [System limits](../09-security/system-limits.md) | 100/10/50 req/s defaults in force |
+| Auth | [Initial setup](./security/initial-setup.md), [user auth](./security/user-auth.md) | admin login works, no anonymous admin |
+| RBAC | [RBAC overview](./security/rbac-overview.md), [configuration](./security/rbac-configuration.md) | roles match the permissions matrix |
+| Tenants | [Multi-tenant isolation](./security/multi-tenant-isolation.md) | no cross-tenant read |
+| Limits | [System limits](./security/system-limits.md) | 100/10/50 req/s defaults in force |
 | Audit | `cargo audit` | no unpatched critical advisories |
 | Logs | `grep -E "ERROR|WARN" botserver.log \| tail -20` | no credential values printed |
 
@@ -75,17 +75,17 @@ checksum, because a missing page can return the home page with status `200`.
 then re-run the verification table. If access was changed through a directory
 service, use its documented recovery path rather than editing database rows.
 Record the change and the evidence in the
-[incident response](../09-security/incident-response.md) record.
+[incident response](./security/incident-response.md) record.
 
-See also [security features](../09-security/security-features.md),
-[security policy](../09-security/security-policy.md),
-[production verification](../09-security/production-verification.md),
-[permissions matrix](../09-security/permissions-matrix.md),
-[organizations](../09-security/organizations.md),
-[input guardrails](../09-security/input-guardrails.md),
-[deployment security checklist](../09-security/security-checklist.md),
-[secrets management](../10-configuration-deployment/secrets-management.md) and
-[production readiness](../10-configuration-deployment/production-readiness.md).
+See also [security features](./security/security-features.md),
+[security policy](./security/security-policy.md),
+[production verification](./security/production-verification.md),
+[permissions matrix](./security/permissions-matrix.md),
+[organizations](./security/organizations.md),
+[input guardrails](./security/input-guardrails.md),
+[deployment security checklist](./security/security-checklist.md),
+[secrets management](./deploy/secrets-management.md) and
+[production readiness](./deploy/production-readiness.md).
 
 ## Related
 

@@ -2,7 +2,7 @@
 """Render half of the database reference generator (issue #2078).
 
 Turns the inventory produced by `scripts/schema_parse.py` into the BotBook
-pages under `botbook/src/12-ecosystem-reference/`.
+pages under `botbook/src/dev/reference/`.
 
 Usage:
     python3 scripts/gen_schema_reference.py --report   # inventory to stdout

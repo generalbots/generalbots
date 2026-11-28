@@ -5,7 +5,7 @@ A CVE ID is never invented here. A record is emitted only when the advisory
 front matter declares a ``cve.cve_id`` that is already present in the
 evidence-backed CNA assignment registry. IDs are sponsored by an existing CNA
 (CERT.br/NIC.br with CTIR Gov coordination, or the GitHub CNA as an interim
-route) — see botbook/src/09-security/cve-issuance-strategy.md. When the ID is
+route) — see botbook/src/admin/security/cve-issuance-strategy.md. When the ID is
 sponsored, the generated JSON is the payload submitted to that CNA; the CNA
 publishes the record in the CVE List.
 

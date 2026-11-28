@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate botbook/src/12-ecosystem-reference/unit-coverage.md from the tree.
+"""Generate botbook/src/dev/reference/unit-coverage.md from the tree.
 
 The report is deterministic: crates are discovered by walking
 ``botserver/crates/*`` plus the root crates, tests are counted by parsing
@@ -20,7 +20,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = os.path.join(
-    ROOT, "botbook", "src", "12-ecosystem-reference", "unit-coverage.md"
+    ROOT, "botbook", "src", "dev", "reference", "unit-coverage.md"
 )
 
 # Directories that never contain hand-written Rust.

@@ -84,11 +84,11 @@ file back with `oc` and wait for the reload — do not restart. For an LLM
 provider change, restart with `./restart.sh` after restoring, then re-run the
 verification table.
 
-See also [environment variables](../10-configuration-deployment/environment-variables.md),
-[config.csv format](../10-configuration-deployment/config-csv.md),
-[LLM configuration](../10-configuration-deployment/llm-config.md),
-[secrets management](../10-configuration-deployment/secrets-management.md) and
-the [secret rotation runbook](../10-configuration-deployment/operations/runbook-rotate-secrets.md).
+See also [environment variables](./deploy/environment-variables.md),
+[config.csv format](./deploy/config-csv.md),
+[LLM configuration](./deploy/llm-config.md),
+[secrets management](./deploy/secrets-management.md) and
+the [secret rotation runbook](./deploy/operations/runbook-rotate-secrets.md).
 
 ## Related
 

@@ -2,9 +2,9 @@
 
 ## What it is
 
-The Desktop shell opens apps in windows. Its launcher reads the same catalog as the [generated app registry](../07-user-interface/apps/generated/registry.md); every registered entry has a category, a status and a launcher rule. Short descriptions of each entry are in the [generated app cards](../07-user-interface/apps/generated/cards.md).
+The Desktop shell opens apps in windows. Its launcher reads the same catalog as the [generated app registry](./interface/apps/generated/registry.md); every registered entry has a category, a status and a launcher rule. Short descriptions of each entry are in the [generated app cards](./interface/apps/generated/cards.md).
 
-The same two markers are used everywhere in this guide: 🟢 GA for a `Supported` entry, 🟡 PREVIEW for a `Preview` entry. The support decision itself is in the [supported matrix](../07-user-interface/app-support-matrix.md).
+The same two markers are used everywhere in this guide: 🟢 GA for a `Supported` entry, 🟡 PREVIEW for a `Preview` entry. The support decision itself is in the [supported matrix](./interface/app-support-matrix.md).
 
 ## Open it
 
@@ -35,8 +35,8 @@ The same two markers are used everywhere in this guide: 🟢 GA for a `Supported
 
 - 🟡 PREVIEW entries are withheld from the launchers until **Preview mode** is on. The marker is a support decision, not a broken app.
 - Mail 🟢 GA needs the mail server (Stalwart) and Meet 🟡 PREVIEW needs the meeting server (LiveKit). A fixed image without that component hides the app instead of showing a pane that cannot load.
-- Hidden and deprecated ids are not advertised; the [generated registry](../07-user-interface/apps/generated/registry.md) is the authoritative list of what ships.
+- Hidden and deprecated ids are not advertised; the [generated registry](./interface/apps/generated/registry.md) is the authoritative list of what ships.
 
 ## Related
 
-[Chat](./02-chat.md) · [Suite apps status](../07-user-interface/apps/suite-apps-status.md) · [Help](./08-help.md)
+[Chat](./02-chat.md) · [Suite apps status](./interface/apps/suite-apps-status.md) · [Help](./08-help.md)

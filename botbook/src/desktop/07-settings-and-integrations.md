@@ -2,9 +2,9 @@
 
 ## What it is
 
-> **Settings 🟢 GA** — Unified Settings: profile, appearance, wallpaper, language, security and admin sections (RBAC-gated). Open it from **Start → Settings** or the taskbar clock. App page: [Settings 🟢 GA](../07-user-interface/apps/settings.md).
+> **Settings 🟢 GA** — Unified Settings: profile, appearance, wallpaper, language, security and admin sections (RBAC-gated). Open it from **Start → Settings** or the taskbar clock. App page: [Settings 🟢 GA](./interface/apps/settings.md).
 
-> **Integrations 🟢 GA** — Configure provider connections, repositories, models, MCP servers and LLM action verbs. App page: [Integrations 🟢 GA](../07-user-interface/apps/integrations.md).
+> **Integrations 🟢 GA** — Configure provider connections, repositories, models, MCP servers and LLM action verbs. App page: [Integrations 🟢 GA](./interface/apps/integrations.md).
 
 ## Change your settings
 
@@ -39,10 +39,10 @@ Sections such as **Administration**, **Versions**, **Updates** and **Storage** a
 
 | App | What it does (registry description) | App page |
 |---|---|---|
-| About 🟢 GA | Product, version and licensing information | [About 🟢 GA](../07-user-interface/apps/about.md) |
-| Memory 🟡 PREVIEW | View, edit and export the personal memory profile your assistant learns from | [Memory 🟡 PREVIEW](../07-user-interface/apps/memory.md) |
-| Store 🟡 PREVIEW | Browse, install and manage applications for the desktop | [App Store 🟡 PREVIEW](../07-user-interface/apps/store.md) |
-| Plugins 🟡 PREVIEW | Install, enable and configure suite plugin modules | Generated [cards](../07-user-interface/apps/generated/cards.md) |
+| About 🟢 GA | Product, version and licensing information | [About 🟢 GA](./interface/apps/about.md) |
+| Memory 🟡 PREVIEW | View, edit and export the personal memory profile your assistant learns from | [Memory 🟡 PREVIEW](./interface/apps/memory.md) |
+| Store 🟡 PREVIEW | Browse, install and manage applications for the desktop | [App Store 🟡 PREVIEW](./interface/apps/store.md) |
+| Plugins 🟡 PREVIEW | Install, enable and configure suite plugin modules | Generated [cards](./interface/apps/generated/cards.md) |
 
 ## Limits
 
@@ -52,4 +52,4 @@ Sections such as **Administration**, **Versions**, **Updates** and **Storage** a
 
 ## Related
 
-[Find an app](./01-find-an-app.md) · [Help](./08-help.md) · [Supported matrix](../07-user-interface/app-support-matrix.md)
+[Find an app](./01-find-an-app.md) · [Help](./08-help.md) · [Supported matrix](./interface/app-support-matrix.md)

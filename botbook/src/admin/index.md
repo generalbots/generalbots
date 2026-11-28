@@ -46,18 +46,18 @@ the repository `AGENTS.md`; integration providers come from
 `botserver/src/apps/integration_catalog/` and
 `botserver/crates/botintegrations/src/providers/`.
 
-Deeper references: [Channels](../06-channels/channels.md),
-[connector catalog](../06-channels/connectors/index.md),
-[Security](../09-security/security-features.md),
-[Configuration and deployment](../10-configuration-deployment/production-readiness.md),
-[runbooks](../10-configuration-deployment/operations/runbook-deploy-rollback.md)
-and [hardware and scaling](../11-hardware-scaling/hardware.md).
+Deeper references: [Channels](./channels/channels.md),
+[connector catalog](./channels/connectors/index.md),
+[Security](./security/security-features.md),
+[Configuration and deployment](./deploy/production-readiness.md),
+[runbooks](./deploy/operations/runbook-deploy-rollback.md)
+and [hardware and scaling](./scale/hardware.md).
 
 ## Need more?
 
 ![The four BotBook guides](../assets/guides/guide-map.svg)
 
-- [GB Lite](../lite/index.md) — the small edition for a single computer.
+- [GB Lite](../index.md) — the small edition for a single computer.
 - [Desktop](../desktop/index.md) — every app in the suite.
 - [Developer](../dev/index.md) — build tools, call the API, read the reference.
 

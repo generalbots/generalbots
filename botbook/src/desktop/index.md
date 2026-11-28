@@ -1,6 +1,6 @@
 # Desktop Guide — the full suite
 
-The Desktop is the full General Bots suite: the assistant and files you know from [GB Lite](../lite/index.md), plus office editors, scheduling, mail, meetings and business apps. This guide is organised by task: start with what you want to do, then open the app.
+The Desktop is the full General Bots suite: the assistant and files you know from [GB Lite](../index.md), plus office editors, scheduling, mail, meetings and business apps. This guide is organised by task: start with what you want to do, then open the app.
 
 ![Desktop app categories: Talk & Know, Files, Organize, Talk, Business, Platform and Help](../assets/guides/desktop-map.svg)
 
@@ -26,7 +26,7 @@ App names in this guide carry the marker from the registry's ownership table:
 | 🟢 GA | `Supported` — in `apps=` of at least one tier, covered by the support matrix. |
 | 🟡 PREVIEW | `Preview` — ships, but sits outside the support SLA and is shown only when Preview mode is on. |
 
-The full list, with category, owner and launcher visibility, is in the [generated app registry](../07-user-interface/apps/generated/registry.md) and the [generated app cards](../07-user-interface/apps/generated/cards.md).
+The full list, with category, owner and launcher visibility, is in the [generated app registry](./interface/apps/generated/registry.md) and the [generated app cards](./interface/apps/generated/cards.md).
 
 ## The four guides
 
@@ -36,7 +36,7 @@ Each guide has one reader and one job. This one is for a person using the full s
 
 ## Need more?
 
-> **GB Lite** — the assistant and files on your computer: [GB Lite guide](../lite/index.md)
+> **GB Lite** — the assistant and files on your computer: [GB Lite guide](../index.md)
 >
 > **Admin** — install, secure and run the server: [Admin guide](../admin/index.md)
 >

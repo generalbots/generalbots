@@ -167,8 +167,8 @@ def build_ws() -> str:
         "single Rust struct describes them; the tables above list the `type` values\n",
         "the code actually emits. Fields not shown here are not part of a contract.\n\n",
         "## See also\n\n",
-        "- [Network Contract](../02-architecture-packages/network-contract.md)\n",
-        "- [REST reference](../08-rest-api-tools/generated/README.md)\n",
+        "- [Network Contract](../../dev/architecture/network-contract.md)\n",
+        "- [REST reference](../../dev/api/generated/README.md)\n",
     ]
     return "".join(lines)
 
