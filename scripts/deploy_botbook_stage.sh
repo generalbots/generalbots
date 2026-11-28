@@ -9,7 +9,7 @@ tar -xzf /tmp/docs-book.tar.gz -C docs.generalbots.org.new
 pages="$(find docs.generalbots.org.new -name '*.html' | wc -l)"
 test "$pages" -ge 790
 grep -q 'General Bots Documentation' docs.generalbots.org.new/index.html
-grep -q 'Generated app cards' docs.generalbots.org.new/desktop/interface/apps/generated/cards.html
+grep -q 'Suite App Cards' docs.generalbots.org.new/desktop/interface/apps/generated/cards.html
 
 # Install the generated 301 snippet (#3000). Keep a /tmp backup of the Caddy
 # file and roll it back if validation fails — never reload a broken config.
