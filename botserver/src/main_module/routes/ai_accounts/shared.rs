@@ -25,9 +25,14 @@ pub(super) fn err(
 
 /// Upstream driver failure: the provider's own message is not ours to
 /// translate, so it is passed through while the status code stays stable.
+/// When the message matches a known Incus error, its stable code is included
+/// so the UI can map to localized text instead of showing English prose.
 pub(super) fn err_upstream(status: StatusCode, message: &str) -> ApiError {
     log::warn!("ai accounts: upstream error ({}): {message}", status.as_u16());
-    (status, Json(json!({ "error": message })))
+    match botagent::vm::incus_error_code(message) {
+        Some(code) => (status, Json(json!({ "error": code, "message": message }))),
+        None => (status, Json(json!({ "error": message }))),
+    }
 }
 
 /// Internal failure: the cause is logged, the client gets a generic localized
