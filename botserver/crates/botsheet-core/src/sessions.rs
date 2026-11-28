@@ -251,6 +251,23 @@ impl SessionStore {
         Ok(session)
     }
 
+    /// Stores a brand-new in-memory workbook for a user and sheet id.
+    ///
+    /// Used by the Sheet app's unsaved "current" scratch workbook: it never
+    /// touches Drive, so a fresh CI/suite account can open the grid without a
+    /// 404 from `get_or_load`.
+    pub async fn insert(
+        &self,
+        user_id: &str,
+        sheet_id: &str,
+        sheet: Spreadsheet,
+    ) -> Arc<SheetSession> {
+        let key = session_key(user_id, sheet_id);
+        let session = SheetSession::new(sheet);
+        let mut map = self.sessions.write().await;
+        Arc::clone(map.entry(key).or_insert(session))
+    }
+
     /// Records an operation on a session and schedules the debounced save.
     pub fn record(
         &self,
