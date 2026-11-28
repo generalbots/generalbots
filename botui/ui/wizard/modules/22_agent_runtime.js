@@ -101,21 +101,7 @@
     /* Description (one line) */
     html += '<p class="agent-desc">' + esc(t("agent.section-what")) + "</p>";
 
-    /* Facts row: requirement + sizes, joined by mid-dot */
-    var facts = [];
-    facts.push(t("agent.section-require"));
-    if (s && s.download_bytes) { facts.push(t("agent.download-size", { size: fmtBytes(s.download_bytes) })); }
-    if (s && s.disk_bytes) { facts.push(t("agent.disk-size", { size: fmtBytes(s.disk_bytes) })); }
-    html += '<p class="agent-facts">' + facts.map(function (f) { return '<span>' + esc(f) + "</span>"; }).join(' <span class="agent-dot">\xb7</span> ') + "</p>";
-    /* Admin note on its own line */
-    if (s && s.needs_admin) {
-      html += '<p class="agent-admin note">' + esc(t("agent.admin-note")) + "</p>";
-    }
-
-    /* Experimental notice */
-    html += '<p class="agent-notice note">' + esc(t("agent.experimental")) + "</p>";
-
-    /* Switch row */
+    /* Switch row (always visible) */
     var managedReady = isManual() && s && s.state === "ready";
     var canToggle = !isBlocked() && !isManual() && !agentState.installed && !agentState.installing;
     var checked = managedReady || agentState.enabled || agentState.installing || agentState.installed || (s && s.state === "ready");
@@ -127,6 +113,21 @@
     html += " />";
     html += '<span class="card-title">' + esc(t("agent.switch-label")) + "</span>";
     html += "</label></div>";
+
+    /* Details disclosure (compact by default; opens on switch-on or click) */
+    var detailsOpen = agentState.enabled || agentState.installing || agentState.installed || managedReady;
+    html += '<details class="agent-details"' + (detailsOpen ? " open" : "") + '>';
+    html += '<summary class="agent-details-summary">' + esc(t("agent.section-optional")) + "</summary>";
+    var facts = [];
+    facts.push(t("agent.section-require"));
+    if (s && s.download_bytes) { facts.push(t("agent.download-size", { size: fmtBytes(s.download_bytes) })); }
+    if (s && s.disk_bytes) { facts.push(t("agent.disk-size", { size: fmtBytes(s.disk_bytes) })); }
+    html += '<p class="agent-facts">' + facts.map(function (f) { return '<span>' + esc(f) + "</span>"; }).join(' <span class="agent-dot">\xb7</span> ') + "</p>";
+    if (s && s.needs_admin) {
+      html += '<p class="agent-admin note">' + esc(t("agent.admin-note")) + "</p>";
+    }
+    html += '<p class="agent-notice note">' + esc(t("agent.experimental")) + "</p>";
+    html += "</details>";
 
     /* Progress (only while installing) */
     if (agentState.installing) {
