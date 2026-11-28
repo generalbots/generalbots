@@ -35,9 +35,9 @@ var L = { "pt-BR": {
   vmStartingMsg:"A máquina virtual está iniciando. O login continua em instantes.",
   vmUnavailableMsg:"A máquina virtual não está disponível agora. Tentaremos de novo em instantes.",
   notInstalled:"Modo Agente não instalado", installIt:"Instalar Modo Agente",
-  eIncusMissing:"O daemon do espaço de trabalho não está acessível. Instale o Modo Agente em Configurações.",
-  eIncusPerm:"O daemon do espaço de trabalho recusou acesso. Reinstale o Modo Agente em Configurações.",
-  eImageFailed:"O espaço de trabalho não pôde ser iniciado: a imagem necessária está faltando ou danificada. Reinstale o Modo Agente em Configurações." },
+  eIncusMissing:"O Modo Agente não está respondendo. Abra Configurações › Modo Agente para instalar.",
+  eIncusPerm:"O Modo Agente não consegue acessar seu serviço. Remova e reinstale em Configurações › Modo Agente.",
+  eImageFailed:"O Modo Agente não conseguiu preparar o espaço isolado: a imagem do sistema está faltando ou danificada. Remova e reinstale em Configurações › Modo Agente." },
 en: {
   title:"Subscription agents", tip:"The agent runs apart from the rest of the system, in an isolated virtual machine on this computer. Without it, agent mode stays off.",
   space:"ISOLATED SPACE", spaceOff:"UNAVAILABLE",
@@ -56,9 +56,9 @@ en: {
   vmStartingMsg:"The virtual machine is starting. The sign-in continues shortly.",
   vmUnavailableMsg:"The virtual machine is not available right now. Trying again shortly.",
   notInstalled:"Agent Mode not installed", installIt:"Install Agent Mode",
-  eIncusMissing:"The workspace daemon is not reachable. Install Agent Mode in Settings.",
-  eIncusPerm:"The workspace daemon refused access. Reinstall Agent Mode in Settings.",
-  eImageFailed:"The workspace could not be started: a required image is missing or damaged. Reinstall Agent Mode in Settings." } };
+  eIncusMissing:"Agent Mode is not responding. Open Settings › Agent Mode to install it.",
+  eIncusPerm:"Agent Mode cannot reach its service. Remove and reinstall from Settings › Agent Mode.",
+  eImageFailed:"Agent Mode could not prepare the isolated space: the system image is missing or damaged. Remove and reinstall from Settings › Agent Mode." } };
 function g(k) { var l = A.locale && A.locale.startsWith("pt") ? L["pt-BR"] : L.en; return l[k] || L.en[k] || k; }
 /** Map stable server error codes to locale keys; unknown codes fall through. */
 var ERR_CODES = { incus_missing:"eIncusMissing", incus_permission:"eIncusPerm", instance_image_failed:"eImageFailed" };

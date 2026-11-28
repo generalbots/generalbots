@@ -12,7 +12,7 @@ use axum::http::StatusCode;
 /// The binary cannot start or the daemon cannot be reached at all.
 #[cfg(target_os = "windows")]
 pub(super) const INCUS_MISSING_MESSAGE: &str =
-    "The agent workspace daemon is not reachable. Open Settings \u{2192} Agent Mode to install or repair it.";
+    "Agent Mode is not responding. Install it from Settings \u{203A} Agent Mode.";
 #[cfg(not(target_os = "windows"))]
 pub(super) const INCUS_MISSING_MESSAGE: &str =
     "Incus is not available on this host: install the incus package (Debian/Ubuntu: apt install incus), run `incus admin init --minimal`, add the botserver user to the incus-admin group, then restart the botserver service";
@@ -20,7 +20,7 @@ pub(super) const INCUS_MISSING_MESSAGE: &str =
 /// Socket permission denied.
 #[cfg(target_os = "windows")]
 const INCUS_PERMISSION_MESSAGE: &str =
-    "The agent workspace daemon refused access. Open Settings \u{2192} Agent Mode to repair it.";
+    "Agent Mode cannot access its service. Remove and reinstall it from Settings \u{203A} Agent Mode.";
 #[cfg(not(target_os = "windows"))]
 const INCUS_PERMISSION_MESSAGE: &str =
     "The botserver service cannot access the Incus daemon: add the botserver user to the incus-admin group (sudo usermod -aG incus-admin botserver) and restart the botserver service";
@@ -29,7 +29,7 @@ const INCUS_PERMISSION_MESSAGE: &str =
 /// missing/corrupt, a storage pool is full, or a network resource failed.
 #[cfg(target_os = "windows")]
 const INSTANCE_CREATE_MESSAGE: &str =
-    "The agent workspace could not be started: a required image is missing or damaged. Open Settings \u{2192} Agent Mode to repair or reinstall it.";
+    "Agent Mode could not prepare the isolated space: the system image is missing or damaged. Remove and reinstall Agent Mode from Settings \u{203A} Agent Mode.";
 #[cfg(not(target_os = "windows"))]
 const INSTANCE_CREATE_MESSAGE: &str =
     "The agent workspace could not be started: a required image is missing or damaged in the Incus image store. Run `incus image list` to check; re-importing or re-downloading the image is the remedy.";
