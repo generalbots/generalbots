@@ -651,5 +651,5 @@ calendar-state-empty-upcoming-title = 予定はありません
 calendar-state-empty-upcoming-desc = 次の予定がここに表示されるので、急な予定に慌てません。
 calendar-state-empty-upcoming-action = 予定を作成
 
-mail-rsvp-subject = 会議の招待を受け付けました
+mail-rsvp-subject = 会議の招待を受け付けました: {$title}
 mail-rsvp-body = 会議の招待を受け付けました。日時: {$when}

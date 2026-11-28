@@ -230,7 +230,11 @@
     // fragment; reuse it for the RSVP so accepting an invite answers the
     // sender, not an address parsed out of rendered prose.
     var reply = actions.querySelector("[data-reply-from]");
-    if (reply) button.dataset.organizer = reply.getAttribute("data-reply-from") || "";
+    if (reply) {
+      var raw = reply.getAttribute("data-reply-from") || "";
+      var addr = raw.match(/<([^<>]+)>/);
+      button.dataset.organizer = (addr ? addr[1] : raw).trim();
+    }
     actions.appendChild(button);
   }
 
@@ -244,7 +248,7 @@
     if (!to || !account) return Promise.resolve(false);
     var t = window.gbT || function (key, fallback) { return fallback; };
     var when = button.dataset.meetingStart || "";
-    var subject = t("mail-rsvp-subject", "Accepted meeting invitation", {});
+    var subject = t("mail-rsvp-subject", "Accepted meeting invitation: " + (button.dataset.meetingTitle || "Meeting"), { title: button.dataset.meetingTitle || "Meeting" });
     var body = t("mail-rsvp-body", "I accept your meeting invitation. When: " + when, { when: when });
     return fetch("/api/email/send", {
       method: "POST",

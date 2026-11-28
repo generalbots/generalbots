@@ -665,5 +665,5 @@ calendar-state-empty-upcoming-title = Ничего не запланирован
 calendar-state-empty-upcoming-desc = Твоя следующая встреча здесь, чтобы день никогда не удивил тебя.
 calendar-state-empty-upcoming-action = Расписание события
 
-mail-rsvp-subject = Приглашение на встречу принято
+mail-rsvp-subject = Приглашение на встречу принято: {$title}
 mail-rsvp-body = Я принимаю ваше приглашение на встречу. Когда: {$when}

@@ -193,7 +193,7 @@ loc = 2138
 [apps."mail"]
 routes = 36
 js_modules = 8
-loc = 5598
+loc = 5602
 
 [apps."meet"]
 routes = 13

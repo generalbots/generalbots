@@ -665,5 +665,5 @@ calendar-state-empty-upcoming-title = Nada agendado
 calendar-state-empty-upcoming-desc = Seus próximos compromissos aparecem aqui para o dia não te surpreender.
 calendar-state-empty-upcoming-action = Agendar um evento
 
-mail-rsvp-subject = Convite de reunião aceito
+mail-rsvp-subject = Convite de reunião aceito: {$title}
 mail-rsvp-body = Aceito seu convite de reunião. Quando: {$when}

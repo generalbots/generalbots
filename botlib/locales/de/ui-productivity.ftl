@@ -651,5 +651,5 @@ calendar-state-empty-upcoming-title = Nichts geplant
 calendar-state-empty-upcoming-desc = Ihre nächsten Termine erscheinen hier, damit der Tag keine Überraschungen bringt.
 calendar-state-empty-upcoming-action = Termin planen
 
-mail-rsvp-subject = Besprechungseinladung angenommen
+mail-rsvp-subject = Besprechungseinladung angenommen: {$title}
 mail-rsvp-body = Ich nehme Ihre Besprechungseinladung an. Wann: {$when}
