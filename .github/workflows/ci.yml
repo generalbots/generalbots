@@ -1644,9 +1644,11 @@ jobs:
       # never a blanket console-error exemption.
       # Docs' share dialog lists links for a seeded document the throwaway
       # account does not own; /api/collab/links correctly answers 403. Both
-      # entries are path-scoped, reported as environment notes, never blanket
-      # console-error exemptions.
-      GB_SMOKE_ALLOW_403: /api/vibe/projects/,/api/collab/links
+      # Paper's presence probe checks conflicts for a seeded slide the
+      # throwaway account does not own; /api/collab/conflicts answers 403.
+      # All entries are path-scoped, reported as environment notes, never
+      # blanket console-error exemptions.
+      GB_SMOKE_ALLOW_403: /api/vibe/projects/,/api/collab/links,/api/collab/conflicts
       # Blocking chat computer-use UAT: real terminal consent flow against a
       # CI-only Incus test double (GitHub-hosted runners have no Incus daemon).
       GB_CI_INCUS_ROOT: /tmp/gb-ci-incus-root

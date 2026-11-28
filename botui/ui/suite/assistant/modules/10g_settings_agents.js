@@ -356,7 +356,9 @@ function bindRow(el, a) {
     off.addEventListener("click", function () {
       off.disabled = true;
       delete started[a.id];
-      api("/api/ai-accounts/" + a.id + "/disconnect", {}).catch(function () {}).then(function () { renderAgents(el); refreshPickers(); });
+      api("/api/ai-accounts/" + a.id + "/disconnect", {})
+        .catch(function (err) { console.warn("[settings] agent disconnect failed", err); })
+        .then(function () { renderAgents(el); refreshPickers(); });
     });
   }
 }
