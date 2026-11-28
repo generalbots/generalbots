@@ -68,10 +68,10 @@ h.staticTest("#2933 deferIdle is declared once at module scope and exported, not
   var helper = "var deferIdle = function (fn) {";
   h.assertEqual(countIn(src, helper), 1, "exactly one deferIdle helper ships");
   var handler = span(src, 'document.addEventListener("DOMContentLoaded", async () => {',
-    "            // #2933 — module-scope idle scheduler");
+    "            // #2933 — module-scope idle scheduler for the boot-chrome initializer.");
   absent(handler, helper, "the helper is no longer scoped to the boot handler");
-  var boot = span(src, "            // #2933 — module-scope idle scheduler",
-    "// Listen to HTMX afterRequest event");
+  var boot = span(src, "            // #2933 — module-scope idle scheduler for the boot-chrome initializer.",
+    "// #2968 — HTMX swaps never change identity");
   contains(boot, helper, "the helper ships at module scope");
   contains(boot, "window.requestIdleCallback(fn, { timeout: 800 })", "idle path preserved");
   contains(boot, "window.setTimeout(fn, 1)", "safe timer fallback preserved");

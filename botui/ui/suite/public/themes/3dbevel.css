@@ -167,6 +167,22 @@
 }
 
 
+/* Chrome partials paint .window-element-glass with a fixed 12px radius after
+ * this file's token block. Scope a higher-specificity shape override so the
+ * bevel is actually visible on the desktop shell (no new colours). */
+:root[data-theme="3dbevel"] .window-element,
+:root[data-theme="3dbevel"] .window-element-glass {
+    border-radius: 0;
+    border-width: 3px;
+    border-color: var(--id-line);
+    box-shadow: 2px 2px 0 0 var(--id-line);
+}
+:root[data-theme="3dbevel"] .window-element-glass.window-focused {
+    box-shadow:
+        3px 3px 0 0 var(--id-line),
+        inset 2px 2px 0 0 var(--id-surface-solid);
+}
+
 /* == Dark accent — scheme keyed, never theme id (#2591) ================= */
 /* Same identity surfaces; only the accent family brightens on dark paper. */
 :root[data-color-scheme="dark"] {

@@ -1,4 +1,4 @@
-/* 99_THEME — Sheet app follows the active identity theme (#2994).
+/* 99_THEME — Sheet app follows the active identity theme (#theme, #2994).
  *
  * The previous revision re-pinned a fixed blue/dark palette with a doubled
  * class, so Sheets stayed blue under every theme. Every token below is now an
@@ -7,6 +7,8 @@
  * shell still gets a dark grid/formula bar without any app-local palette.
  */
 .sheet-app.sheet-app {
+    /* #theme — suite.css paints the office toolbars with !important, so the
+     * token values scoped here decide their resolved colour. */
     --sheet-bg: var(--id-paper);
     --sheet-bg-elevated: var(--id-surface-solid);
     --sheet-fg: var(--id-ink);

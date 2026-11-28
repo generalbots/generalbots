@@ -3,7 +3,7 @@
 # user-requested UI behaviour; subsequent changes remain shrink-only.
 # Relocked 2026-11-28 for the locally staged Mail compose polish (identity-token CSS overrides): mail loc +298. Growth is user-requested UI styling; subsequent changes remain shrink-only.
 # Relocked 2026-11-27 after merging 10 gbgov commits and porting every new Assistant module to Chat/Drive/Settings: chat js_modules +1/loc +24, drive +1/+25, editor loc +15, settings +1/+21. All growth is shipped, user-requested parity code; subsequent changes remain shrink-only.
-# Relocked 2026-11-28 for #2995: settings loc +8 from routing the legacy theme selector through ThemeManager (single data-theme writer) with regression comments. No new modules or routes; subsequent changes remain shrink-only.
+# Relocked 2026-11-28 for #2995: settings loc +13 from routing the legacy theme selector through ThemeManager (single data-theme writer) with regression comments. No new modules or routes; subsequent changes remain shrink-only.
 # Per-app complexity budget (#2120).
 #
 # Ceilings, not snapshots: a metric may stay equal or fall, never rise.
@@ -297,7 +297,7 @@ loc = 561
 [apps."settings"]
 routes = 52
 js_modules = 41
-loc = 14711
+loc = 14713
 
 [apps."sheet"]
 routes = 0

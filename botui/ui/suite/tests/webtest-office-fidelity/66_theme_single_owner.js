@@ -123,6 +123,9 @@ h.staticTest("#2995 Light is white and 3D Bevel has bevelled edges", function ()
   contains(bevel, "--win-border-width: 3px;", "3D Bevel has a thick raised border");
   contains(bevel, "--win-shadow: 2px 2px 0 0 var(--id-line);",
     "3D Bevel's shadow is an identity-token hard edge, not a new palette");
+  contains(bevel, ':root[data-theme="3dbevel"] .window-element-glass {',
+    "the chrome partial's fixed 12px radius is overridden by a scoped bevel rule");
+  contains(bevel, "border-radius: 0;", "the scoped rule squares the window");
   var base = h.readRepo("botui/ui/suite/css/base/02_theme_3dbevel.css");
   contains(base, "--id-radius-control: 0px;",
     "the shared base squares controls for the bevel theme");
