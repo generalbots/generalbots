@@ -143,7 +143,7 @@
       const cell = resolveCell(msg);
       if (!cell) return;
       const name = msg.user_name || msg.userId || "User";
-      const color = msg.user_color || "#3b82f6";
+      const color = msg.user_color || "var(--id-accent, #3b82f6)";
       // textContent is used below, so the name is safe without escaping.
       placeCursor(msg.user_id, name, color, cell.row, cell.col);
     },
@@ -153,7 +153,7 @@
       const cell = resolveCell(msg);
       if (!cell) return;
       const name = msg.user_name || msg.userId || "User";
-      const color = msg.user_color || "#3b82f6";
+      const color = msg.user_color || "var(--id-accent, #3b82f6)";
       showTyping(msg.user_id, name, color, cell.row, cell.col);
     },
 

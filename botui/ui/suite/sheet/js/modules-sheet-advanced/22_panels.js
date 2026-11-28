@@ -253,7 +253,7 @@
       '<option value="SUM">SUM</option><option value="COUNT">COUNT</option>' +
       '<option value="AVG">AVG</option><option value="MIN">MIN</option><option value="MAX">MAX</option>' +
       "</select></label>" +
-      '<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">' +
+      '<button type="submit" style="background:var(--id-accent,#3b82f6);color:var(--id-on-accent,#fff);border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">' +
       escapeHtml(label("pivot.run", "Run pivot")) +
       "</button>" +
       '<div id="pivot-result" style="min-height:48px;color:#cbd5e1;font-size:13px;"></div>' +

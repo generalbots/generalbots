@@ -47,7 +47,7 @@
     --border: 220 13% 91%;
     --input: 0 0% 100%;
     --ring: 240 100% 33%;
-    --radius: 0.75rem;
+    --radius: 0px;
     --chart-1: 240 100% 33%;
     --chart-2: 142 71% 45%;
     --chart-3: 38 92% 50%;
@@ -90,17 +90,21 @@
     --shadow-glow: var(--id-accent-glow);
 
     /* Window chrome and shell — identity surfaces, accent on active only. */
-    --win-radius: var(--id-radius-card);
-    --win-border-width: 1px;
+    /* 3D Bevel is a shape treatment, not a new palette: hard edges and a
+     * raised/sunken border built only from identity surface + line tokens. */
+    --win-radius: 0px;
+    --win-border-width: 3px;
     --win-border-color: var(--id-line);
     --win-border-active: var(--id-accent);
-    --win-bg: var(--id-surface);
-    --win-titlebar-bg: var(--id-surface);
+    --win-bg: var(--id-surface-solid);
+    --win-titlebar-bg: var(--id-surface-solid);
     --win-titlebar-text: var(--id-text);
     --win-titlebar-sep: var(--id-line);
     --win-caption-hover: var(--id-accent-soft);
-    --win-shadow: var(--id-shadow-float);
-    --win-shadow-active: var(--id-shadow-card-hover);
+    --win-shadow: 2px 2px 0 0 var(--id-line);
+    --win-shadow-active:
+        3px 3px 0 0 var(--id-line),
+        inset 2px 2px 0 0 var(--id-surface-solid);
     --shell-bg: var(--id-surface);
     --shell-border: var(--id-line);
     --shell-blur: blur(24px) saturate(160%);

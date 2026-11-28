@@ -137,8 +137,8 @@
 }
 
 .ss-structured-primary {
-  background: var(--palette-2563eb);
-  border-color: var(--palette-2563eb);
+  background: var(--id-accent-hover);
+  border-color: var(--id-accent-hover);
   color: var(--palette-ffffff);
   font-weight: 600;
 }
@@ -210,8 +210,8 @@
 
 .ss-structured-chip[aria-pressed="true"],
 .ss-structured-slicer-values .ss-structured-btn[aria-pressed="true"] {
-  background: var(--palette-2563eb);
-  border-color: var(--palette-2563eb);
+  background: var(--id-accent-hover);
+  border-color: var(--id-accent-hover);
   color: var(--palette-ffffff);
 }
 

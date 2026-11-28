@@ -325,7 +325,7 @@
       head.dataset.col = c;
       head.title = "Filter";
       head.style.cssText =
-        "position:absolute;left:" + (baseX + w - 18) + "px;top:2px;width:16px;height:16px;color:" + (active[c] ? "#3b82f6" : "#475569") +
+        "position:absolute;left:" + (baseX + w - 18) + "px;top:2px;width:16px;height:16px;color:" + (active[c] ? "var(--id-accent, #3b82f6)" : "#475569") +
         ";cursor:pointer;z-index:6;font-size:10px;line-height:16px;text-align:center;";
       head.textContent = "▾";
       g.headerRow.appendChild(head);

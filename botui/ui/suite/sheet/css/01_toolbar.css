@@ -80,7 +80,7 @@
     height: 26px;
 }
 .sheet-toolbar-row-format .btn-icon[aria-pressed="true"] {
-    background: var(--sentient-accent, var(--palette-4285f4));
+    background: var(--sentient-accent, var(--id-accent));
     color: var(--id-surface-solid);
 }
 .sheet-numfmt {
@@ -175,7 +175,7 @@
 
 .sheet-name-input:focus {
     outline: none;
-    border-color: var(--sentient-accent, var(--palette-4285f4));
+    border-color: var(--sentient-accent, var(--id-accent));
     background: var(--sentient-bg-primary, var(--palette-ffffff));
 }
 
@@ -204,7 +204,7 @@
 }
 
 .btn-icon.active {
-    background: var(--sentient-accent, var(--palette-4285f4));
+    background: var(--sentient-accent, var(--id-accent));
     color: white;
 }
 
@@ -266,7 +266,7 @@
 
 .toolbar-select:focus {
     outline: none;
-    border-color: var(--sentient-accent, var(--palette-4285f4));
+    border-color: var(--sentient-accent, var(--id-accent));
 }
 
 /* =============================================================================

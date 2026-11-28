@@ -1,8 +1,8 @@
 
 
 .dv-tab.active {
-    color: var(--sentient-accent, var(--palette-4285f4));
-    border-bottom-color: var(--sentient-accent, var(--palette-4285f4));
+    color: var(--sentient-accent, var(--id-accent));
+    border-bottom-color: var(--sentient-accent, var(--id-accent));
 }
 
 .dv-tab-content.active {
@@ -36,7 +36,7 @@
 }
 
 .cnf-format-item.selected {
-    border-color: var(--sentient-accent, var(--palette-4285f4));
+    border-color: var(--sentient-accent, var(--id-accent));
     background: color-mix(in srgb, var(--id-accent) 10%, transparent);
 }
 

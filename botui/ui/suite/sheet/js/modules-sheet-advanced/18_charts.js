@@ -84,7 +84,7 @@
     for (let i = 0; i < sets.length; i++) {
       const d = sets[i];
       const label = d.label || ("Series " + (i + 1));
-      svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" fill="' + escapeXml(d.color || "#3b82f6") + '"/>');
+      svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" fill="' + escapeXml(d.color || "var(--id-accent, #3b82f6)") + '"/>');
       svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" fill="var(--sheet-muted, #94a3b8)" font-size="9">' + escapeXml(label) + '</text>');
       x += 14 + label.length * 6 + 14;
       if (x > w - 20) break;
@@ -113,7 +113,7 @@
         const bh = Math.max(0, (v / max) * plotH);
         const x = pad.l + i * groupW + (groupW * 0.15) + sIdx * barW;
         const y = pad.t + plotH - bh;
-        parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" fill="' + escapeXml(d.color || "#3b82f6") + '"/>');
+        parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" fill="' + escapeXml(d.color || "var(--id-accent, #3b82f6)") + '"/>');
       }
       if (labels[i] != null) {
         parts.push('<text x="' + (pad.l + i * groupW + groupW / 2) + '" y="' + (pad.t + plotH + 12) + '" fill="var(--sheet-muted, #94a3b8)" font-size="9" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
@@ -145,7 +145,7 @@
         const y = pad.t + plotH - ((Number(data[i]) || 0) / max) * plotH;
         pts.push(x + "," + y);
       }
-      parts.push('<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + escapeXml(d.color || "#3b82f6") + '" stroke-width="2"/>');
+      parts.push('<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + escapeXml(d.color || "var(--id-accent, #3b82f6)") + '" stroke-width="2"/>');
     }
     for (let i = 0; i < labels.length; i++) {
       const x = pad.l + (count === 1 ? plotW / 2 : (i / (count - 1 || 1)) * plotW);
@@ -165,7 +165,7 @@
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, #0f172a)" rx="5"/>');
     parts.push('<text x="' + (w / 2) + '" y="14" fill="#e2e8f0" font-size="11" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
-    const colors = ["#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899"];
+    const colors = ["var(--id-accent, #3b82f6)", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899"];
     const labels = c.labels && c.labels.length ? c.labels : [];
     let a0 = -Math.PI / 2;
     const slices = [];

@@ -28,9 +28,13 @@
      * Neutral triplets are the design-system defaults (identical in every
      * theme); --primary/--ring/--accent/--chart-1 carry this theme's accent.
      * See the token-to-HSL bridge note in base/01_root-themes.css. */
-    --background: 28 100% 97%;
+    /* Light is the white variant: the shell/body paint from --background via
+     * theme-scheme.js's bridge, so a pure-white triplet is what makes the
+     * desktop actually go white. Still no new palette — white is the identity
+     * surface token colour (--id-surface-solid). */
+    --background: 0 0% 100%;
     --foreground: 0 0% 17%;
-    --card: 30 100% 99%;
+    --card: 0 0% 100%;
     --card-foreground: 0 0% 17%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 17%;
@@ -114,7 +118,7 @@
         radial-gradient(ellipse at 50% 110%, var(--id-accent-soft) 0%, transparent 60%);
 
     /* Sentient bridge (Sheet, Docs, Slides) — identity-only, accent varies. */
-    --sentient-bg-primary: var(--id-paper);
+    --sentient-bg-primary: var(--id-surface-solid);
     --sentient-bg-secondary: var(--id-surface-solid);
     --sentient-bg-tertiary: var(--id-gray-100);
     --sentient-bg-hover: var(--id-accent-soft);

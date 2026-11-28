@@ -1,72 +1,70 @@
-/* 99_THEME — dark surface tokens for the Sheet app.
+/* 99_THEME — Sheet app follows the active identity theme (#2994).
  *
- * The sheet CSS files default --sentient-* to light values, but the app runs
- * inside the dark desktop shell, so the header and grid looked like a light
- * spreadsheet pasted onto a dark desktop. Re-pin the tokens (scoped to
- * .sheet-app, doubled class for specificity) so every rule that reads them
- * agrees with the formula bar, which already used the dark --sheet-* tokens.
+ * The previous revision re-pinned a fixed blue/dark palette with a doubled
+ * class, so Sheets stayed blue under every theme. Every token below is now an
+ * alias of the identity layer. The identity tokens are themselves scoped for
+ * both light and dark by data-color-scheme (identity-tokens.css), so a dark
+ * shell still gets a dark grid/formula bar without any app-local palette.
  */
 .sheet-app.sheet-app {
-    /* Force the dark palette inside the app so it agrees with the desktop
-     * shell even when <html data-color-scheme="light"> is published. */
-    --sheet-bg: var(--palette-0f172a);
-    --sheet-bg-elevated: var(--palette-1e293b);
-    --sheet-fg: var(--palette-f8fafc);
-    --sheet-muted: var(--palette-94a3b8);
-    --sheet-border: var(--palette-334155);
-    --sheet-selection: var(--palette-3b82f6);
+    --sheet-bg: var(--id-paper);
+    --sheet-bg-elevated: var(--id-surface-solid);
+    --sheet-fg: var(--id-ink);
+    --sheet-muted: var(--id-muted);
+    --sheet-border: var(--id-line);
+    --sheet-selection: var(--id-accent);
     --sheet-selection-wash: color-mix(in srgb, var(--id-accent) 8%, transparent);
-    --sentient-bg-primary: var(--palette-0f172a);
-    --sentient-bg-secondary: var(--palette-111827);
-    --sentient-bg-tertiary: var(--palette-1e293b);
-    --sentient-bg-elevated: var(--palette-1e293b);
-    --sentient-text-primary: var(--palette-e5e7eb);
-    --sentient-text-secondary: var(--palette-94a3b8);
-    --sentient-text-muted: var(--palette-64748b);
-    --sentient-border: var(--palette-1f2937);
-    --sentient-accent: var(--palette-3b82f6);
-    --sentient-accent-hover: var(--palette-2563eb);
-    --sentient-accent-light: var(--palette-1e3a8a);
-    /* #theme — suite.css paints the office toolbars with
-     * `background: var(--surface-raised, ...) !important`. Scope the same
-     * tokens Docs uses to the app so the toolbar and its first row follow the
-     * office skin instead of the light product theme's near-white surface. */
-    --surface: var(--palette-0f172a);
-    --surface-raised: var(--palette-111827);
-    --surface-hover: var(--palette-1e293b);
-    --border: var(--palette-1f2937);
-    --border-color: var(--palette-1f2937);
-    background: var(--palette-0f172a);
-    color: var(--palette-e5e7eb);
+
+    --sentient-bg-primary: var(--id-paper);
+    --sentient-bg-secondary: var(--id-surface-solid);
+    --sentient-bg-tertiary: var(--id-gray-100);
+    --sentient-bg-elevated: var(--id-surface);
+    --sentient-text-primary: var(--id-ink);
+    --sentient-text-secondary: var(--id-text);
+    --sentient-text-muted: var(--id-muted);
+    --sentient-border: var(--id-line);
+    --sentient-accent: var(--id-accent);
+    --sentient-accent-hover: var(--id-accent-hover);
+    --sentient-accent-light: var(--id-accent-soft);
+
+    /* Office toolbars are painted by suite.css with --surface-raised. Scope
+     * the same identity aliases to the app so the toolbar follows the theme. */
+    --surface: var(--id-surface);
+    --surface-raised: var(--id-surface-solid);
+    --surface-hover: var(--id-fill);
+    --border: var(--id-line);
+    --border-color: var(--id-line);
+    background: var(--id-paper);
+    color: var(--id-ink);
 }
 .sheet-app.sheet-app .sheet-toolbar {
-    background: var(--palette-111827);
-    border-bottom: 1px solid var(--palette-1f2937);
+    background: var(--id-surface-solid);
+    border-bottom: 1px solid var(--id-line);
     box-shadow: none;
 }
 .sheet-app.sheet-app .sheet-toolbar-row-main,
 .sheet-app.sheet-app .sheet-toolbar-row-format {
-    background: var(--surface-raised, var(--palette-111827));
+    background: var(--surface-raised, var(--id-surface-solid));
 }
 .sheet-app.sheet-app .sheet-name-input {
-    color: var(--palette-f8fafc);
+    color: var(--id-ink);
 }
 .sheet-app.sheet-app .btn-icon {
-    color: var(--palette-94a3b8);
+    color: var(--id-muted);
 }
 .sheet-app.sheet-app .btn-icon:hover {
-    background: var(--palette-1f2937);
-    color: var(--palette-f8fafc);
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 .sheet-app.sheet-app .toolbar-select {
-    background: var(--palette-1e293b);
-    color: var(--palette-e5e7eb);
-    border-color: var(--palette-334155);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border-color: var(--id-line);
 }
 .sheet-app.sheet-app .btn-secondary {
-    color: var(--palette-e5e7eb);
-    border-color: var(--palette-334155);
+    color: var(--id-ink);
+    border-color: var(--id-line);
 }
 .sheet-app.sheet-app .btn-secondary:hover {
-    background: var(--palette-1f2937);
+    background: var(--id-fill);
 }

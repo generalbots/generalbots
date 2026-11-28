@@ -47,7 +47,7 @@
   padding: 8px 12px; cursor: pointer; color: inherit; font-size: 0.9rem;
 }
 .ss-connect-tab[aria-selected="true"] {
-  border-bottom-color: var(--gb-accent, var(--palette-2563eb));
+  border-bottom-color: var(--gb-accent, var(--id-accent-hover));
   font-weight: 600;
 }
 .ss-connect-status {
@@ -69,7 +69,7 @@
 .ss-connect-section {
   margin: 16px 0 8px;
   font-size: 0.95rem;
-  border-left: 3px solid var(--gb-accent, var(--palette-2563eb));
+  border-left: 3px solid var(--gb-accent, var(--id-accent-hover));
   padding-left: 8px;
 }
 .ss-connect-type-row,
@@ -91,11 +91,11 @@
   font-size: 0.85rem;
 }
 .ss-connect-type-btn.is-active {
-  border-color: var(--gb-accent, var(--palette-2563eb));
-  background: var(--gb-accent-soft, var(--palette-e8efff));
+  border-color: var(--gb-accent, var(--id-accent-hover));
+  background: var(--gb-accent-soft, var(--id-accent-soft));
 }
 .ss-connect-btn:hover,
-.ss-connect-type-btn:hover { border-color: var(--gb-accent, var(--palette-2563eb)); }
+.ss-connect-type-btn:hover { border-color: var(--gb-accent, var(--id-accent-hover)); }
 .ss-connect-icon-btn {
   border: 0; background: transparent; cursor: pointer;
   padding: 2px 6px; font-size: 0.95rem; color: inherit;
@@ -154,7 +154,7 @@
 }
 .ss-connect-table th { background: var(--gb-muted-bg, var(--palette-f1f4f8)); position: sticky; top: 0; }
 .ss-connect-table td[role="button"] { cursor: pointer; }
-.ss-connect-table td[role="button"]:focus { outline: 2px solid var(--gb-accent, var(--palette-2563eb)); }
+.ss-connect-table td[role="button"]:focus { outline: 2px solid var(--gb-accent, var(--id-accent-hover)); }
 .ss-connect-definition {
   background: var(--gb-code-bg, var(--palette-0f1724));
   color: var(--palette-d8e2f0);
@@ -190,7 +190,7 @@
   text-transform: uppercase;
   border-radius: 3px;
   padding: 2px 5px;
-  background: var(--gb-accent-soft, var(--palette-e8efff));
+  background: var(--gb-accent-soft, var(--id-accent-soft));
 }
 .ss-connect-stale { background: var(--palette-fff0c2); color: var(--palette-6b4b00); font-weight: 700; }
 .ss-connect-step {

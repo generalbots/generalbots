@@ -36,7 +36,7 @@
   padding: 8px 12px; cursor: pointer; color: inherit; font-size: 0.9rem;
 }
 .ss-fn-tab[aria-selected="true"] {
-  border-bottom-color: var(--gb-accent, var(--palette-2563eb));
+  border-bottom-color: var(--gb-accent, var(--id-accent-hover));
   font-weight: 600;
 }
 .ss-fn-status {
@@ -58,14 +58,14 @@
   border: 1px solid var(--gb-border, var(--palette-ccd3dc)); background: var(--gb-button-bg, var(--palette-f8fafc));
   color: inherit; border-radius: 5px; padding: 6px 10px; cursor: pointer; font-size: 0.85rem;
 }
-.ss-fn-category.is-active { border-color: var(--gb-accent, var(--palette-2563eb)); background: var(--gb-accent-soft, var(--palette-e8efff)); }
+.ss-fn-category.is-active { border-color: var(--gb-accent, var(--id-accent-hover)); background: var(--gb-accent-soft, var(--id-accent-soft)); }
 .ss-fn-columns { display: grid; grid-template-columns: 190px 1fr; gap: 12px; min-height: 260px; }
 .ss-fn-list { border-right: 1px solid var(--gb-border, var(--palette-ccd3dc)); max-height: 52vh; overflow-y: auto; }
 .ss-fn-item {
   display: block; width: 100%; text-align: left; border: 0; background: transparent;
   color: inherit; padding: 5px 8px; cursor: pointer; font-family: monospace; font-size: 0.82rem;
 }
-.ss-fn-item[aria-selected="true"] { background: var(--gb-accent-soft, var(--palette-e8efff)); font-weight: 600; }
+.ss-fn-item[aria-selected="true"] { background: var(--gb-accent-soft, var(--id-accent-soft)); font-weight: 600; }
 .ss-fn-detail { min-width: 0; }
 .ss-fn-fn-title { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-family: monospace; }
 .ss-fn-badge { border-radius: 999px; padding: 2px 8px; font-size: var(--text-2xs); font-family: sans-serif; font-weight: 600; }

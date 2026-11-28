@@ -80,7 +80,7 @@
 
 .ss-rpt-tab[aria-selected="true"] {
   color: var(--sheet-fg, var(--palette-f8fafc));
-  border-bottom-color: var(--palette-3b82f6);
+  border-bottom-color: var(--id-accent);
 }
 
 .ss-rpt-status {
@@ -151,16 +151,16 @@
 }
 
 .ss-rpt-checkbox {
-  accent-color: var(--palette-3b82f6);
+  accent-color: var(--id-accent);
 }
 
 .ss-rpt-button,
 .ss-rpt-button-small,
 .ss-rpt-button-quiet {
   padding: 6px 12px;
-  border: 1px solid var(--palette-3b82f6);
+  border: 1px solid var(--id-accent);
   border-radius: 4px;
-  background: var(--palette-3b82f6);
+  background: var(--id-accent);
   color: var(--id-surface-solid);
   cursor: pointer;
   font-size: var(--text-2xs);
@@ -245,7 +245,7 @@
 
 .ss-rpt-page-titles {
   margin: 8px 0 2px;
-  color: var(--palette-93c5fd);
+  color: var(--id-accent-text);
   font-size: var(--text-2xs);
 }
 
@@ -265,8 +265,8 @@
 }
 
 .ss-rpt-page-cell-title {
-  border-color: var(--palette-3b82f6);
-  color: var(--palette-93c5fd);
+  border-color: var(--id-accent);
+  color: var(--id-accent-text);
 }
 
 .ss-rpt-page-break {
