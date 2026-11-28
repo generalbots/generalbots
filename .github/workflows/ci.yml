@@ -108,7 +108,7 @@ jobs:
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|scripts/(gen_catalogs|gen_api_reference|gen_api_ws|gen_basic_reference|gen_schema_reference|gen_source_catalogs|botbook_guards|botbook_reindex|build_botbook_docs|deploy_botbook|deploy_botbook_stage)\.(py|sh)$|.*\.md$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_catalogs|gen_api_reference|gen_api_ws|gen_basic_reference|gen_schema_reference|gen_source_catalogs|gen_botbook_nav|gen_botbook_redirects|botbook_guards|botbook_ia|botbook_reindex|botbook_tree_report|build_botbook_docs|deploy_botbook|deploy_botbook_stage)\.(py|sh)$|.*\.md$)'; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
@@ -918,13 +918,14 @@ jobs:
           python3 scripts/botbook_style.py --check
           python3 scripts/botbook_style.py --self-test
           python3 scripts/botbook_ia.py --check
+          python3 scripts/botbook_tree_report.py --check
       - name: Generated references (#2080, #2984)
         # Every reference page is derived from code; a stale page means someone
         # edited the generated output instead of the source.
         run: |
           set -euo pipefail
           for gen in gen_api_reference gen_api_ws gen_basic_reference \
-                     gen_catalogs gen_schema_reference gen_source_catalogs; do
+                     gen_catalogs gen_schema_reference gen_source_catalogs gen_botbook_nav; do
             python3 "scripts/$gen.py" --check
           done
       - name: Rebuild and compare
@@ -932,6 +933,14 @@ jobs:
           set -euo pipefail
           chmod +x scripts/botbook_reindex.sh
           ./scripts/botbook_reindex.sh
+      - name: Save the verified site
+        # The publish job deploys exactly these bytes, not a second build.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: botbook-site
+          path: botbook/book/
+          if-no-files-found: error
+          retention-days: 1
 
   docs-publish:
     name: Publish BotBook to docs.generalbots.org
@@ -942,27 +951,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Download the verified site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          fetch-depth: 0 # release tags feed the generated What shipped page
-      - name: Install docs toolchain
+          name: botbook-site
+          path: botbook/book
+      - name: Install deploy dependency
         run: |
           set -euo pipefail
-          python3 -m venv /tmp/botbook-docs-venv
-          /tmp/botbook-docs-venv/bin/pip install \
-            mkdocs==1.6.1 mkdocs-material==9.8.2 mkdocs-literate-nav==0.6.3 \
-            paramiko==3.5.1 pyyaml==6.0.2
+          python3 -m venv /tmp/botbook-deploy-venv
+          /tmp/botbook-deploy-venv/bin/pip install paramiko==3.5.1 pyyaml==6.0.2
       - name: URL preservation (#3000)
         run: |
           set -euo pipefail
-          /tmp/botbook-docs-venv/bin/python scripts/gen_botbook_redirects.py --check
-          /tmp/botbook-docs-venv/bin/python scripts/check_botbook_redirects.py --check
-      - name: Build and publish
+          /tmp/botbook-deploy-venv/bin/python scripts/gen_botbook_redirects.py --check
+          /tmp/botbook-deploy-venv/bin/python scripts/check_botbook_redirects.py --check
+      - name: Publish and verify
         env:
           DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
           DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
           DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
-          BOTBOOK_VENV: /tmp/botbook-docs-venv
-        run: /tmp/botbook-docs-venv/bin/python scripts/deploy_botbook.py
+        run: /tmp/botbook-deploy-venv/bin/python scripts/deploy_botbook.py
 
   migrate:
     name: Fresh-database migration run
