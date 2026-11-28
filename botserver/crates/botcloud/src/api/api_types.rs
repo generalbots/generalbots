@@ -41,6 +41,11 @@ pub struct SignupBody {
 pub struct LoginBody {
     pub email: String,
     pub password: String,
+    /// Optional Zitadel auth request ID. When present, a successful password
+    /// check finalizes this OIDC authorization request server-side. Never a
+    /// token: the value is an opaque, short request identifier from Zitadel.
+    #[serde(default)]
+    pub auth_request: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

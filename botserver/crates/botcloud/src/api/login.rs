@@ -1,4 +1,5 @@
 use super::*;
+use super::oidc_callback::{create_callback_url, valid_auth_request};
 
 
 /// Uses Zitadel sessions API when directory is configured; falls back to
@@ -47,7 +48,8 @@ pub(crate) async fn handle_login(
     // credentials" purely because the Zitadel round trip exceeded the client
     // timeout, which sends users chasing password resets that are not needed.
     let mut directory_unreachable = false;
-    let (zitadel_user_id, zitadel_password_verified) = match (&service.config.directory_api_url, &effective_directory_token) {
+    let (zitadel_user_id, zitadel_password_verified, zitadel_session_id, zitadel_session_token) =
+        match (&service.config.directory_api_url, &effective_directory_token) {
         (Some(dir_url), Some(dir_token)) => {
             let client = reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))
@@ -63,6 +65,8 @@ pub(crate) async fn handle_login(
 
                     let mut user_id: Option<String> = None;
                     let mut verified = false;
+                    let mut session_id: Option<String> = None;
+                    let mut session_token: Option<String> = None;
 
                     for login_name in &login_names {
                         // Use the v2 `checks` wrapper so the password is actually
@@ -89,6 +93,15 @@ pub(crate) async fn handle_login(
                                 // the verified user factor directly; use it as the
                                 // stable JWT subject (RBAC derives UUIDv5 from it).
                                 let session = r.json::<serde_json::Value>().await.ok();
+                                // OIDC finalization needs the fresh session proof.
+                                // It is consumed in-process by CreateCallback and is
+                                // never returned to the browser or placed in a URL.
+                                session_id = session.as_ref()
+                                    .and_then(|v| v.get("sessionId").and_then(|s| s.as_str()))
+                                    .map(|s| s.to_string());
+                                session_token = session.as_ref()
+                                    .and_then(|v| v.get("sessionToken").and_then(|s| s.as_str()))
+                                    .map(|s| s.to_string());
                                 // #1263 — never fall back to `sessionId` here: it
                                 // changes on every login, so the JWT sub (and
                                 // everything derived from it — RBAC UUIDv5, org
@@ -114,12 +127,12 @@ pub(crate) async fn handle_login(
                         }
                     }
 
-                    (user_id, verified)
+                    (user_id, verified, session_id, session_token)
                 }
-                None => (None, false),
+                None => (None, false, None, None),
             }
         }
-        _ => (None, false),
+        _ => (None, false, None, None),
     };
 
     // The password was never checked because the directory did not answer.
@@ -229,6 +242,50 @@ pub(crate) async fn handle_login(
                 serde_json::json!({ "detail": "Invalid credentials" }).to_string(),
             )
         })?;
+
+    // OIDC relying parties (issue #2992): finalize the authorization request
+    // with the session that was just created by the password check. The
+    // session token is used only in-process and is never sent to the browser.
+    if let Some(auth_request) = body.auth_request.as_deref() {
+        if !valid_auth_request(auth_request) {
+            return Err((StatusCode::BAD_REQUEST, "Invalid auth request".to_string()));
+        }
+        let directory_url = service.config.directory_api_url.as_deref().ok_or_else(|| {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Directory service unavailable".to_string(),
+            )
+        })?;
+        let directory_token = effective_directory_token.as_deref().ok_or_else(|| {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Directory service unavailable".to_string(),
+            )
+        })?;
+        let (session_id, session_token) = match (zitadel_session_id, zitadel_session_token) {
+            (Some(id), Some(token)) => (id, token),
+            _ => {
+                return Err((
+                    StatusCode::UNAUTHORIZED,
+                    "OIDC session unavailable after password check".to_string(),
+                ))
+            }
+        };
+        let external_domain = service.config.directory_external_domain.as_deref();
+        let redirect = create_callback_url(
+            directory_url,
+            directory_token,
+            external_domain,
+            auth_request,
+            &session_id,
+            &session_token,
+        )
+        .await?;
+        return Ok(Json(serde_json::json!({
+            "status": "oidc_redirect",
+            "redirect": redirect,
+        })));
+    }
 
     // Mint verified tenant scope claims (issue #736): the branch comes from
     // the CRM contact owned by the authenticated identity — never from the

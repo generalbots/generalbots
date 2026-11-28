@@ -133,6 +133,7 @@ mod jwt_api_tests;
 mod llm_api;
 mod login;
 mod login_helpers;
+mod oidc_callback;
 mod orgs;
 mod resources;
 mod signup;
