@@ -1,20 +1,26 @@
 <!--nav-->
 
-- User Guide
-    - [User guide](./user/index.md)
-    - [Home](./index.md)
-    - [What shipped](./what-shipped.md)
-    - [Verification Checklist](./VERIFICATION-CHECKLIST.md)
-    - [Introduction](./introduction.md)
-    - Part I: Getting Started
+- Guide 1 — GB Lite
+    - [GB Lite guide](./1-user-lite/README.md)
+    - 1.1 Start here
+        - [Start using GB Lite](./1-user-lite/01-start.md)
+        - [Talk to the assistant](./1-user-lite/02-assistant.md)
+        - [Use Drive](./1-user-lite/03-drive.md)
+        - [Change Settings](./1-user-lite/04-settings.md)
+    - 1.2 Getting started
         - [Chapter 1: Getting Started](./01-getting-started/README.md)
             - [Overview](./01-getting-started/overview.md)
             - [Quick Start](./01-getting-started/quick-start.md)
             - [Installation](./01-getting-started/installation.md)
-            - [Configuring .local Domains](./01-getting-started/local-domains.md)
             - [First Conversation](./01-getting-started/first-conversation.md)
             - [Sessions and Channels](./01-getting-started/sessions.md)
-    - Part VII: User Interface
+- Guide 2 — Standard
+    - [Standard guide](./2-user-standard/README.md)
+    - 2.1 Apps and daily work
+        - [Home](./index.md)
+        - [What shipped](./what-shipped.md)
+        - [Verification Checklist](./VERIFICATION-CHECKLIST.md)
+        - [Introduction](./introduction.md)
         - [Chapter 7: User Interface](./07-user-interface/README.md)
             - [Suite User Manual](./07-user-interface/suite-manual.md)
             - [Admin vs User Views](./07-user-interface/admin-user-views.md)
@@ -26,7 +32,6 @@
             - [Monitoring Dashboard](./07-user-interface/monitoring.md)
             - [HTMX Architecture](./07-user-interface/htmx-architecture.md)
             - [Suite - Full Desktop](./07-user-interface/apps/suite.md)
-            - [Vibe - AI Dev Environment](./07-user-interface/apps/vibe.md)
             - [Chat - AI Assistant](./07-user-interface/apps/chat.md)
             - [Conversation Workspace](./07-user-interface/conversation-workspace.md)
             - [Drive - File Management](./07-user-interface/apps/drive.md)
@@ -39,7 +44,6 @@
             - [Tickets - Support Cases](./07-user-interface/apps/tickets.md)
             - [Analytics - Dashboards](./07-user-interface/apps/analytics.md)
             - [Admin - Administration Panel](./07-user-interface/apps/admin.md)
-            - [Settings - User Preferences](./07-user-interface/apps/settings.md)
             - [Monitoring - System Health](./07-user-interface/apps/monitoring.md)
             - [Attendant - Human Agent Console](./07-user-interface/apps/attendant.md)
             - [Designer - Visual Builder](./07-user-interface/apps/designer.md)
@@ -57,7 +61,6 @@
             - [Social - Community](./07-user-interface/apps/social.md)
             - [Workspace - Pages & Blocks](./07-user-interface/apps/workspace.md)
             - [Browser - Web Browser](./07-user-interface/apps/browser.md)
-            - [Terminal - Console](./07-user-interface/apps/terminal.md)
             - [Video - AI Monitoring](./07-user-interface/apps/video.md)
             - [Templates - Content](./07-user-interface/apps/templates.md)
             - [Tools - Security](./07-user-interface/apps/tools.md)
@@ -72,12 +75,10 @@
             - [About - General Bots](./07-user-interface/apps/about.md)
             - [Auth - Login](./07-user-interface/apps/auth.md)
             - [Banking - Financial Reconciliation](./07-user-interface/apps/banking.md)
-            - [Database - Schema Browser](./07-user-interface/apps/database.md)
             - [Desktop - Virtual Desktop](./07-user-interface/apps/desktop.md)
             - [Fraud - Anti-Fraud Engine](./07-user-interface/apps/fraud.md)
             - [Handoff - Chatbot Analytics](./07-user-interface/apps/handoff.md)
             - [HR - Human Resources](./07-user-interface/apps/hr.md)
-            - [Integrations - Connector Platform](./07-user-interface/apps/integrations.md)
             - [KYC - Identity Verification](./07-user-interface/apps/kyc.md)
             - [o365](./07-user-interface/apps/o365.md)
             - [Minutes - Meeting Minutes](./07-user-interface/apps/minutes.md)
@@ -95,7 +96,6 @@
             - [Clock Widget](./07-user-interface/apps/clock-widget.md)
             - [Compliance API Reference](./07-user-interface/apps/compliance-api.md)
             - [Concierge](./07-user-interface/apps/concierge.md)
-            - [Editor](./07-user-interface/apps/editor.md)
             - [JukeBox](./07-user-interface/apps/jukebox.md)
             - [Memory](./07-user-interface/apps/memory.md)
             - [Sticky Notes](./07-user-interface/apps/notes.md)
@@ -129,18 +129,19 @@
             - [Localization (i18n)](./07-user-interface/i18n/README.md)
             - [i18n Server Surface](./07-user-interface/i18n/server.md)
             - [i18n Client Runtime](./07-user-interface/i18n/client.md)
-    - Part XIV: Office
         - [Chapter 14: Office in the Suite](./14-office/README.md)
             - [Creating office files from chat](./14-office/from-chat.md)
             - [Working in the editors](./14-office/editors.md)
             - [Current limitations](./14-office/current-limitations.md)
-    - Appendices
-        - [Glossary](./glossary.md)
-        - [Contact](./contact/README.md)
-        - [Features](./features.md)
-- Admin Guide
-    - [Admin guide](./admin/index.md)
-    - Part VI: Connectivity
+            - [Glossary](./glossary.md)
+            - [Contact](./contact/README.md)
+            - [Features](./features.md)
+- Guide 3 — Administration
+    - [Admin guide](./3-admin/README.md)
+    - 3.1 Operate the platform
+        - [Configuring .local Domains](./01-getting-started/local-domains.md)
+        - [Settings - User Preferences](./07-user-interface/apps/settings.md)
+        - [Integrations - Connector Platform](./07-user-interface/apps/integrations.md)
         - [Chapter 6: Channels & Connectivity](./06-channels/README.md)
             - [Channel Integrations](./06-channels/channels.md)
             - [Inbound Webhook Signature Matrix](./06-channels/signature-matrix.md)
@@ -177,7 +178,6 @@
             - [Code Examples for WhatsApp Integration](./06-channels/whatsapp-examples.md)
             - [Quick Reference Guide](./06-channels/whatsapp-quick-reference.md)
             - [Troubleshooting Guide](./06-channels/whatsapp-troubleshooting.md)
-    - Part IX: Security
         - [Chapter 9: Security](./09-security/README.md)
             - [Initial Setup & Bootstrap](./09-security/initial-setup.md)
             - [User Authentication](./09-security/user-auth.md)
@@ -219,7 +219,6 @@
             - [Security Review Checklist for SaaS Deployment](./09-security/security-checklist.md)
             - [System Limits & Rate Limiting](./09-security/system-limits.md)
             - [User Context vs System Context](./09-security/user-system-context.md)
-    - Part X: Deployment
         - [Chapter 10: Configuration & Deployment](./10-configuration-deployment/README.md)
             - [config.csv Format](./10-configuration-deployment/config-csv.md)
             - [Bot Parameters](./10-configuration-deployment/parameters.md)
@@ -245,7 +244,6 @@
             - [Runbook: drain or disable a tenant](./10-configuration-deployment/operations/runbook-disable-tenant.md)
             - [Runbook: LLM provider outage](./10-configuration-deployment/operations/runbook-llm-outage.md)
             - [Runbook: disk full, failed migration or stuck queue](./10-configuration-deployment/operations/runbook-disk-and-queue.md)
-    - Part XI: Hardware & Scale
         - [Chapter 11: Hardware & Scaling](./11-hardware-scaling/README.md)
             - [Buying Guide for Beginners](./11-hardware-scaling/buying-guide.md)
             - [Mobile (Android & HarmonyOS)](./11-hardware-scaling/mobile.md)
@@ -255,11 +253,14 @@
             - [Sharding Architecture](./11-hardware-scaling/sharding.md)
             - [Database Optimization](./11-hardware-scaling/database-optimization.md)
             - [Service Level Objectives (SLOs)](./11-hardware-scaling/slo.md)
-- Developer Guide
-    - [Developer guide](./dev/index.md)
-    - Historical
+- Guide 4 — Developer
+    - [Developer guide](./4-dev/README.md)
+    - 4.1 Build and extend
+        - [Vibe - AI Dev Environment](./07-user-interface/apps/vibe.md)
+        - [Terminal - Console](./07-user-interface/apps/terminal.md)
+        - [Database - Schema Browser](./07-user-interface/apps/database.md)
+        - [Editor](./07-user-interface/apps/editor.md)
         - [Planned roadmap 2018-2026 (superseded)](./assets/roadmap-complete.md)
-    - Part II: Core Architecture
         - [Chapter 2: Architecture & Packages](./02-architecture-packages/README.md)
             - [Architecture Overview](./02-architecture-packages/architecture.md)
             - [Network Contract](./02-architecture-packages/network-contract.md)
@@ -304,7 +305,6 @@
             - [Template Samples & Conversations](./02-architecture-packages/template-samples.md)
             - [Template for Creating Templates (template.gbai)](./02-architecture-packages/template-template.md)
             - [Testing and Safety Tooling](./02-architecture-packages/testing-safety.md)
-    - Part III: Intelligence
         - [Chapter 3: Knowledge & AI](./03-knowledge-ai/README.md)
             - [KB and Tools System](./03-knowledge-ai/kb-and-tools.md)
             - [Vector Collections](./03-knowledge-ai/vector-collections.md)
@@ -338,7 +338,6 @@
             - [Chapter 03 – Knowledge Base System Overview](./03-knowledge-ai/summary.md)
             - [What's New](./03-knowledge-ai/whats-new.md)
             - [Meeting Whiteboard User Guide](./03-knowledge-ai/whiteboard.md)
-    - Part IV: Programming
         - [Chapter 4: BASIC Scripting](./04-basic-scripting/README.md)
             - [BASIC Basics](./04-basic-scripting/basics.md)
             - [Execution Modes: RUNTIME vs WORKFLOW](./04-basic-scripting/execution-modes.md)
@@ -500,7 +499,6 @@
             - [Store Template](./04-basic-scripting/templates/store.md)
             - [Talk to Data Template](./04-basic-scripting/templates/talk-to-data.md)
             - [WhatsApp Template](./04-basic-scripting/templates/whatsapp.md)
-    - Part V: Orchestration
         - [Chapter 5: Multi-Agent Orchestration](./05-multi-agent/README.md)
             - [Task Workflow](./05-multi-agent/workflow.md)
             - [App Generation](./05-multi-agent/app-generation.md)
@@ -509,7 +507,6 @@
             - [Agent Workspaces](./05-multi-agent/agent-workspaces.md)
             - [API Reference](./05-multi-agent/api-reference.md)
             - [Examples](./05-multi-agent/examples.md)
-    - Part VIII: Integration
         - [Chapter 8: REST API & Tools](./08-rest-api-tools/README.md)
             - [Generated REST reference](./08-rest-api-tools/generated/README.md)
             - [api-accounts](./08-rest-api-tools/generated/api-accounts.md)
@@ -683,7 +680,6 @@
             - [Security API](./08-rest-api-tools/security-api.md)
             - [User Security API](./08-rest-api-tools/user-security.md)
             - [Whiteboard API](./08-rest-api-tools/whiteboard-api.md)
-    - Part XII: Ecosystem
         - [Chapter 12: Ecosystem & Reference](./12-ecosystem-reference/README.md)
             - [Migration Overview](./12-ecosystem-reference/overview.md)
             - [OpenClaw and General Bots](./12-ecosystem-reference/openclaw.md)
@@ -800,7 +796,6 @@
             - [Code Standards](./12-ecosystem-reference/standards.md)
             - [Testing](./12-ecosystem-reference/testing.md)
             - [Validation](./12-ecosystem-reference/validation.md)
-    - Part XIII: AI OS
         - [Chapter 13: AI OS](./13-ai-os/README.md)
             - [Agent Mode & Snapshots](./13-ai-os/agent-mode.md)
             - [Model Routing and Fallback](./13-ai-os/model-routing.md)

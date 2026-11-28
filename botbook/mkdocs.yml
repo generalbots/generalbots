@@ -45,7 +45,6 @@ theme:
     - navigation.tracking
     - navigation.sections
     - navigation.tabs
-    - navigation.expand
     - navigation.top
     - search.suggest
     - search.highlight

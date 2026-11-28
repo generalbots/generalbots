@@ -1,29 +1,8 @@
-# User Guide
+# User Guide moved
 
-Everything you need to install General Bots, run the suite and work with apps.
-This guide is for people using the product, not operating or extending it.
+The user guide is now split in two:
 
-## Start
+- [GB Lite User Guide](../1-user-lite/README.md) — assistant, Drive and Settings.
+- [Standard User Guide](../2-user-standard/README.md) — every app in the suite.
 
-| Task | Where |
-|---|---|
-| Install and run | [Getting Started](../01-getting-started/README.md) |
-| First conversation | [First Conversation](../01-getting-started/first-conversation.md) |
-| Understand the screen | [User Interface](../07-user-interface/README.md) |
-| App catalog | [Suite Apps](../07-user-interface/apps/README.md) |
-
-## Work with apps
-
-- [Chat](../07-user-interface/apps/chat.md) — talk to a bot, use suggestions and tools.
-- [Explorer (Drive)](../07-user-interface/apps/drive.md) — files and documents.
-- [Office editors](../14-office/README.md) — sheets, documents and slides.
-- [Knowledge and retrieval](../03-knowledge-ai/README.md) — what the bot knows.
-
-## Get help
-
-- [Contact](../contact/README.md) — support, security and the DPO contact.
-- [Glossary](../glossary.md) — terms used across the product.
-- [What shipped](../what-shipped.md) — released version tags.
-
-Administrators should continue with the [Admin Guide](../admin/index.md); people
-writing code should use the [Developer Guide](../dev/index.md).
+This address is kept so old links still work.
