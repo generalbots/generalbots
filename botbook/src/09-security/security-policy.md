@@ -21,7 +21,7 @@ Our security framework aims to reduce the risk of IT problems through proactive 
 
 ### 1.4 Roles and Responsibilities
 
-Rodrigo Rodriguez serves as the director with overall responsibility for IT security strategy and policy approval. Pragmatismo Data Center functions as the IT partner organization we use to help with planning and technical support. The Data Protection Officer advises on data protection laws and best practices, reporting directly to senior management. All employees are responsible for following security policies and reporting security incidents promptly. System administrators are responsible for implementing and maintaining security controls according to this policy. Department heads are responsible for ensuring their teams comply with security policies and complete required training.
+The Security Director has overall responsibility for IT security strategy and policy approval. Pragmatismo Data Center functions as the IT partner organization we use to help with planning and technical support. The Data Protection Officer advises on data protection laws and best practices, reporting directly to senior management. All employees are responsible for following security policies and reporting security incidents promptly. System administrators are responsible for implementing and maintaining security controls according to this policy. Department heads are responsible for ensuring their teams comply with security policies and complete required training.
 
 ### 1.5 Review Process
 
@@ -125,7 +125,7 @@ Post-incident review occurs within 1 week. The complete incident timeline is doc
 
 ### 5.3 Contact Information
 
-Internal contacts for security matters include the Security Team at security@generalbots.org, IT Support at support@generalbots.org, and Management through Rodrigo Rodriguez.
+Internal contacts for security matters include the Security Team at security@generalbots.org, IT Support at support@generalbots.org, and Management through the Security Director.
 
 External contacts should be maintained in a separate secure document and include local law enforcement authorities, legal counsel, the relevant Data Protection Authority, and the cyber insurance provider.
 
@@ -424,7 +424,7 @@ Exception requests require written justification, a completed risk assessment, i
 
 ## 20. Document Control
 
-This document is owned by Rodrigo Rodriguez, Security Director. The last update date and next review date are indicated in the document header. The current version is 2.0 with approved status.
+This document is owned by the Security Director. The last update date and next review date are indicated in the document header. The current version is 2.0 with approved status.
 
 The change history shows Version 1.0 as the initial policy creation and Version 2.0 as the comprehensive expansion with detailed procedures.
 

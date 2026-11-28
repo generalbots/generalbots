@@ -2,63 +2,33 @@
 
 ## Get in Touch
 
-General Bots has been powering conversational AI solutions since 2018. We're here to help you build intelligent automation and enhanced customer engagement.
+- 🌐 **Website**: [generalbots.org](https://generalbots.org)
+- 📧 **Email**: support@generalbots.org
+- 📞 **WhatsApp (Eric, Itália)**: +39 345 142 9009
 
-### Support
+## Data Protection
 
-For technical support and documentation:
-- **Documentation**: [https://generalbots.org](https://generalbots.org)
-- **GitHub**: [https://github.com/GeneralBots](https://github.com/GeneralBots)
-- **Email**: support@generalbots.org
+Questions about data protection can be sent to the Data Protection Officer (DPO)
+at security@generalbots.org.
 
-### Business Inquiries
-
-Interested in implementing General Bots for your organization?
-
-**Pragmatismo Inovações Ltda.**  
-Avenida Rio Branco, 177, Sala 201 a 2201  
-Rio de Janeiro - Brasil  
-CNPJ: 40.293.841/0001-59  
-
-📞 **Phone**: +55 21 4040-2160 (24h)  
-📧 **Email**: info@generalbots.org  
-🌐 **Website**: [generalbots.org](https://generalbots.org)
-
-### Schedule a Demo
-
-Want to see General Bots in action? Our team can demonstrate:
-- Custom bot development
-- LLM integration
-- Knowledge base setup
-- Multi-channel deployment
-- Enterprise automation
-
-[Schedule a meeting](https://calendly.com/pragmatismo) to explore how General Bots can transform your business operations.
-
-### Data Protection
-
-**Data Protection Officer (DPO)**  
-Rodrigo Rodriguez  
-📧 security@generalbots.org
-
-### Open Source Community
+## Open Source Community
 
 General Bots is open source and we welcome contributions:
+
 - Report issues on GitHub
 - Submit pull requests
 - Join discussions
 - Share your use cases
 
-### Legal
+## Legal
 
 - [Terms of Service](/terms)
 - [Privacy Policy](/privacy)
-- DUNS Number: 926754884
 
 ---
 
-*General Bots® - Enterprise conversational AI platform*  
-*Copyright © 2016-2025 Pragmatismo Inovações Ltda.*
+*General Bots® — Enterprise conversational AI platform*  
+*Copyright © General Bots*
 
 ---
 
