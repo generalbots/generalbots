@@ -306,4 +306,5 @@ window.GBWizardLocales["pt-BR"] = {
   "host.summary-running": "Configurando esta máquina…",
   "host.summary-failed": "A configuração parou antes de terminar",
   "install.comp.botmodels": "Serviço de mídia de IA",
+  "install.comp.unknown": "Componente"
 };

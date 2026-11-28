@@ -47,6 +47,7 @@
   display: grid;
   grid-template-columns: 45% 1fr;
   gap: var(--id-space-6);
+  flex: 1;
   min-height: 0;
 }
 /* The failure notice sits above the step list so it and its actions fit the

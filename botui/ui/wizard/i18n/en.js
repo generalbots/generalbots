@@ -306,5 +306,6 @@ window.GBWizardLocales["en"] = {
   "agent.step-boot": "First boot",
   "agent.step-image-dl": "Downloading the workspace image",
   "agent.step-image-import": "Importing the workspace image",
-  "agent.step-finish": "Finishing"
+  "agent.step-finish": "Finishing",
+  "install.comp.unknown": "Component"
 };
