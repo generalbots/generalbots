@@ -187,10 +187,7 @@ pub async fn publish_and_attach(identity: &SessionIdentity<'_>) {
     }
     let listing: Vec<OutputFile> = agent_vm_hook::list_session_folder_meta(user_id, session_id, "output")
         .await
-        .unwrap_or_else(|e| {
-            log::warn!("session output listing failed: {e}");
-            Vec::new()
-        })
+        .unwrap_or_else(Vec::new)
         .into_iter()
         .map(|(name, size, modified)| OutputFile { name, size, modified })
         .collect();
