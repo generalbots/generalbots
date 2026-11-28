@@ -56,27 +56,38 @@ def offline(mapping: dict[str, str]) -> list[str]:
     return problems
 
 
-def status(url: str, opener: urllib.request.OpenerDirector) -> tuple[int, str]:
-    try:
-        response = opener.open(url, timeout=25)
-    except urllib.error.HTTPError as exc:
-        return exc.code, exc.headers.get("Location", "")
-    return response.status, response.geturl()
+def status(url: str, _opener: object) -> tuple[int, str, str]:
+    """Probe with curl: some hosts are reachable only through the local proxy
+    that curl honours, while urllib sees 'Network is unreachable'."""
+    import subprocess
+
+    result = subprocess.run(
+        ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url} %{url_effective}",
+         "--max-time", "20", url],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    parts = result.stdout.strip().split(" ", 2)
+    if len(parts) < 3:
+        return 0, ""
+    code = int(parts[0]) if parts[0].isdigit() else 0
+    return code, parts[1], parts[2]
 
 
 def live(mapping: dict[str, str]) -> list[str]:
     problems: list[str] = []
-    opener = urllib.request.build_opener(NoRedirect)
-    plain = urllib.request.build_opener()
     for old, target in mapping.items():
-        code, location = status(BASE + old, opener)
+        probe = status(BASE + old, None)
+        code, location = probe[0], probe[1]
         if code != 301:
             problems.append(f"{old}: expected 301, got {code}")
             continue
-        if location != target and location != BASE + target:
+        if location.rstrip("/") not in {(BASE + target).rstrip("/"), target.rstrip("/")}:
             problems.append(f"{old}: 301 to {location}, expected {target}")
             continue
-        final_code, final_url = status(BASE + target, plain)
+        final_probe = status(BASE + target, None)
+        final_code, final_url = final_probe[0], final_probe[2]
         if final_code != 200:
             problems.append(f"{target}: expected 200, got {final_code}")
         elif final_url.rstrip("/") != (BASE + target).rstrip("/"):
