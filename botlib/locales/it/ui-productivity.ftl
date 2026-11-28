@@ -664,3 +664,6 @@ calendar-state-empty-calendars-desc = Un calendario contiene i suoi eventi. Ne c
 calendar-state-empty-upcoming-title = Niente di programmato
 calendar-state-empty-upcoming-desc = I tuoi prossimi appuntamenti arriveranno qui, cosi' il giorno non ti sorprendera' mai.
 calendar-state-empty-upcoming-action = Organizza un evento
+
+mail-rsvp-subject = Invito a riunione accettato
+mail-rsvp-body = Accetto il tuo invito alla riunione. Quando: {$when}

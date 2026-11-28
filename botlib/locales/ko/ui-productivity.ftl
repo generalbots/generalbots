@@ -660,3 +660,6 @@ tasks-progress-minimize = 진행률 최소화
 tasks-progress-output = 작업 출력
 tasks-progress-region = 작업 진행률
 tasks-terminal-log = 실시간 상담원 활동
+
+mail-rsvp-subject = 회의 초대를 수락했습니다
+mail-rsvp-body = 회의 초대를 수락했습니다. 일시: {$when}

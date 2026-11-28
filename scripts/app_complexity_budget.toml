@@ -1,3 +1,4 @@
+# Relocked 2026-11-29 for the meeting RSVP: mail loc +43 from sending an acceptance reply to the organizer after a calendar accept, plus locale keys. Shipped end-to-end behaviour; subsequent changes remain shrink-only.
 # Relocked 2026-11-28 for Mail production UAT fixes: template-toolbar CSS (+333),
 # working Reply/Forward hand-off and meeting Accept action (+120). All growth is
 # user-requested UI behaviour; subsequent changes remain shrink-only.
@@ -192,7 +193,7 @@ loc = 2138
 [apps."mail"]
 routes = 36
 js_modules = 8
-loc = 5555
+loc = 5598
 
 [apps."meet"]
 routes = 13

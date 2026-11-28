@@ -226,7 +226,45 @@
     button.dataset.meetingTitle = subject.replace(/^meeting:\s*/i, "");
     button.dataset.meetingStart = when[1];
     button.dataset.meetingEnd = when[2] || "";
+    // The organizer's address is carried on the Reply action by the message
+    // fragment; reuse it for the RSVP so accepting an invite answers the
+    // sender, not an address parsed out of rendered prose.
+    var reply = actions.querySelector("[data-reply-from]");
+    if (reply) button.dataset.organizer = reply.getAttribute("data-reply-from") || "";
     actions.appendChild(button);
+  }
+
+  // RSVP back to the organizer so accepting an invite is a two-way calendar
+  // transaction, as in a real collaboration suite. The calendar event is
+  // already local; this answer goes to the address on the original message.
+  function sendMeetingRsvp(button, token) {
+    var to = button.dataset.organizer || "";
+    var accounts = window.MailAccounts || [];
+    var account = accounts.filter(function (a) { return a.is_primary; })[0] || accounts[0];
+    if (!to || !account) return Promise.resolve(false);
+    var t = window.gbT || function (key, fallback) { return fallback; };
+    var when = button.dataset.meetingStart || "";
+    var subject = t("mail-rsvp-subject", "Accepted meeting invitation", {});
+    var body = t("mail-rsvp-body", "I accept your meeting invitation. When: " + when, { when: when });
+    return fetch("/api/email/send", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        account_id: String(account.id || ""),
+        to: to,
+        subject: subject,
+        body: body,
+        is_html: false,
+      }),
+    })
+      .then(function (response) { return response.ok; })
+      .catch(function (err) {
+        console.warn("[mail] meeting RSVP failed", err);
+        return false;
+      });
   }
 
   function acceptMeeting(button) {
@@ -257,6 +295,11 @@
           ? window.gbT ? window.gbT("contacts-calendar-response-accepted", "Accepted") : "Accepted"
           : "";
         button.disabled = response.ok;
+        if (response.ok) {
+          sendMeetingRsvp(button, token).then(function (sent) {
+            if (!sent) status.setAttribute("data-rsvp", "failed");
+          });
+        }
       })
       .catch(function () { button.disabled = false; });
   }

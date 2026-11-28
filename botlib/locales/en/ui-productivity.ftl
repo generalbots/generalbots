@@ -664,3 +664,6 @@ calendar-state-empty-calendars-desc = A calendar holds your events. Create one t
 calendar-state-empty-upcoming-title = Nothing scheduled
 calendar-state-empty-upcoming-desc = Your next appointments show up here so the day never surprises you.
 calendar-state-empty-upcoming-action = Schedule an event
+
+mail-rsvp-subject = Accepted meeting invitation
+mail-rsvp-body = I accept your meeting invitation. When: {$when}

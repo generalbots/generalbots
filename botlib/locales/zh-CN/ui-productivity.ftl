@@ -650,3 +650,6 @@ calendar-state-empty-calendars-desc = 日历用来存放日程。创建一个即
 calendar-state-empty-upcoming-title = 没有安排
 calendar-state-empty-upcoming-desc = 接下来的日程会显示在这里，让您不会措手不及。
 calendar-state-empty-upcoming-action = 安排日程
+
+mail-rsvp-subject = 已接受会议邀请
+mail-rsvp-body = 我接受您的会议邀请。时间：{$when}
