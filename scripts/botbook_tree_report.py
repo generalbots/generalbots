@@ -72,7 +72,7 @@ def main() -> int:
     problems = []
     if legacy:
         problems.append(f"{len(legacy)} legacy pages remain under NN-topic roots")
-    if list(sections) != ["GB Lite", "Desktop", "Admin", "Dev"]:
+    if list(sections) != ["Lite", "Standard", "Admin", "Dev"]:
         problems.append(f"unexpected nav sections: {list(sections)}")
     if nav_legacy:
         problems.append(f"legacy links in nav: {nav_legacy[:5]}")

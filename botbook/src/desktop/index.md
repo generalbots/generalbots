@@ -1,4 +1,4 @@
-# Desktop Guide — the full suite
+# Standard Guide — the full suite
 
 The Desktop is the full General Bots suite: the assistant and files you know from [GB Lite](../index.md), plus office editors, scheduling, mail, meetings and business apps. This guide is organised by task: start with what you want to do, then open the app.
 

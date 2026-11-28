@@ -1,4 +1,4 @@
-# GB Lite guide
+# Lite guide
 
 GB Lite is the small desktop edition of General Bots. It runs on your own computer. Only two apps are visible: **Chat** and **Drive**. Every other app is hidden. Settings is a core surface you open from the sidebar, not an app in the list. Sign-in is required: you sign in with the account created when the app was set up.
 

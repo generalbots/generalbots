@@ -1,30 +1,37 @@
-# GB Lite
+# Lite
 
-- [GB Lite guide](./index.md)
-- [Start using GB Lite](./lite/01-start.md)
-- [Talk to the assistant](./lite/02-assistant.md)
-- [Use Drive](./lite/03-drive.md)
-- [Choose where your words go](./lite/04-settings.md)
-- [Use a Drive file in chat](./lite/05-file-to-chat.md)
-- [If it goes wrong](./lite/06-if-it-goes-wrong.md)
+## Start here
 
-# Desktop
+   - [Lite guide](./index.md)
+   - [Start using GB Lite](./lite/01-start.md)
+   - [Talk to the assistant](./lite/02-assistant.md)
+   - [Use Drive](./lite/03-drive.md)
+   - [Choose where your words go](./lite/04-settings.md)
+   - [Use a Drive file in chat](./lite/05-file-to-chat.md)
+   - [If it goes wrong](./lite/06-if-it-goes-wrong.md)
 
-- [Desktop Guide — the full suite](./desktop/index.md)
-- [Find an app](./desktop/01-find-an-app.md)
-- [Chat — ask and answer](./desktop/02-chat.md)
-- [Files and office](./desktop/03-files-and-office.md)
-- [Organize work](./desktop/04-organize-work.md)
-- [Communicate](./desktop/05-communicate.md)
-- [Business apps](./desktop/06-business-apps.md)
-- [Settings and integrations](./desktop/07-settings-and-integrations.md)
-- [Help](./desktop/08-help.md)
-- [Contact 🟡 BETA](./desktop/contact.md)
-- [Feature System 🟡 BETA](./desktop/features.md)
-- [Introduction to General Bots 🟡 BETA](./desktop/introduction.md)
-- [Historical — planned roadmap 2018-2026 (superseded)](./desktop/roadmap-complete.md)
-- [Verification Checklist — September 2026 sweep](./desktop/verification-checklist.md)
-- [What shipped 🟢 GA](./desktop/what-shipped.md)
+# Standard
+
+## Start here
+
+   - [Standard Guide — the full suite](./desktop/index.md)
+   - [Find an app](./desktop/01-find-an-app.md)
+   - [Chat — ask and answer](./desktop/02-chat.md)
+   - [Files and office](./desktop/03-files-and-office.md)
+   - [Organize work](./desktop/04-organize-work.md)
+   - [Communicate](./desktop/05-communicate.md)
+   - [Business apps](./desktop/06-business-apps.md)
+   - [Settings and integrations](./desktop/07-settings-and-integrations.md)
+   - [Help](./desktop/08-help.md)
+
+## Help and reference
+
+   - [Contact 🟡 BETA](./desktop/contact.md)
+   - [Feature System 🟡 BETA](./desktop/features.md)
+   - [Introduction to General Bots 🟡 BETA](./desktop/introduction.md)
+   - [Historical — planned roadmap 2018-2026 (superseded)](./desktop/roadmap-complete.md)
+   - [Verification Checklist — September 2026 sweep](./desktop/verification-checklist.md)
+   - [What shipped 🟢 GA](./desktop/what-shipped.md)
 
 ## Run and Talk 🟡 BETA
 
@@ -163,14 +170,16 @@
 
 # Admin
 
-- [Admin](./admin/index.md)
-- [Install](./admin/01-install.md)
-- [Configure](./admin/02-configure.md)
-- [Channels](./admin/03-channels.md)
-- [Security](./admin/04-security.md)
-- [Operate](./admin/05-operate.md)
-- [Deploy](./admin/06-deploy.md)
-- [Scale](./admin/07-scale.md)
+## Run the server
+
+   - [Admin](./admin/index.md)
+   - [Install](./admin/01-install.md)
+   - [Configure](./admin/02-configure.md)
+   - [Channels](./admin/03-channels.md)
+   - [Security](./admin/04-security.md)
+   - [Operate](./admin/05-operate.md)
+   - [Deploy](./admin/06-deploy.md)
+   - [Scale](./admin/07-scale.md)
 
 ## Channels & Connectivity 🟡 BETA
 
@@ -297,16 +306,18 @@
 
 # Dev
 
-- [Dev](./dev/index.md)
-- [Architecture](./dev/01-architecture.md)
-- [BASIC](./dev/02-basic.md)
-- [API](./dev/03-api.md)
-- [Agents](./dev/04-agents.md)
-- [AI OS](./dev/05-ai-os.md)
-- [Extend](./dev/06-extend.md)
-- [Quality](./dev/07-quality.md)
-- [Reference](./dev/08-reference.md)
-- [Contribute](./dev/09-contribute.md)
+## Developer path
+
+   - [Dev](./dev/index.md)
+   - [Architecture](./dev/01-architecture.md)
+   - [BASIC](./dev/02-basic.md)
+   - [API](./dev/03-api.md)
+   - [Agents](./dev/04-agents.md)
+   - [AI OS](./dev/05-ai-os.md)
+   - [Extend](./dev/06-extend.md)
+   - [Quality](./dev/07-quality.md)
+   - [Reference](./dev/08-reference.md)
+   - [Contribute](./dev/09-contribute.md)
 
 ## Architecture & Packages 🟡 BETA
 

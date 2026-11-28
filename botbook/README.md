@@ -9,7 +9,7 @@
 
 ## Overview
 
-BotBook is the official documentation set for General Bots, built with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) and `mkdocs-literate-nav`. It is published as four self-contained books: GB Lite, Desktop, Admin and Dev.
+BotBook is the official documentation set for General Bots, built with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) and `mkdocs-literate-nav`. It is published as four self-contained books: Lite, Standard, Admin and Dev (folders `lite/`, `desktop/`, `admin/`, `dev/`).
 
 The published version is at **[docs.generalbots.org](https://docs.generalbots.org)**.
 

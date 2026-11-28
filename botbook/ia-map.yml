@@ -7403,7 +7403,7 @@
   notes: ''
   style_scope: legacy
 - old: 1-user-lite/index.md
-  title: GB Lite guide
+  title: Lite guide
   audience: end user
   guide: lite
   chapter: lite
@@ -9431,7 +9431,7 @@
   notes: ''
   style_scope: legacy
 - old: 2-user-standard/index.md
-  title: Desktop Guide — the full suite
+  title: Standard Guide — the full suite
   audience: end user
   guide: desktop
   chapter: desktop
@@ -9467,7 +9467,7 @@
   notes: Historical address, now redirects to the GB Lite cover.
   style_scope: legacy
 - old: README.md
-  title: GB Lite guide
+  title: Lite guide
   audience: end user
   guide: lite
   chapter: lite
@@ -9707,7 +9707,7 @@
   notes: ''
   style_scope: new
 - old: desktop/index.md
-  title: Desktop Guide — the full suite
+  title: Standard Guide — the full suite
   audience: end user
   guide: desktop
   chapter: desktop
@@ -9863,7 +9863,7 @@
   notes: ''
   style_scope: legacy
 - old: index.md
-  title: GB Lite guide
+  title: Lite guide
   audience: end user
   guide: lite
   chapter: lite
@@ -9959,7 +9959,7 @@
   notes: ''
   style_scope: new
 - old: lite/index.md
-  title: GB Lite guide
+  title: Lite guide
   audience: new user
   guide: lite
   chapter: lite
@@ -9971,7 +9971,7 @@
   notes: Historical address, now redirects to the GB Lite cover.
   style_scope: new
 - old: user/index.md
-  title: GB Lite guide
+  title: Lite guide
   audience: end user
   guide: lite
   chapter: lite

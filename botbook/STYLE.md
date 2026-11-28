@@ -27,9 +27,9 @@ A book may be flat (`guide/NN-page.md`) or chaptered
 
 ## Navigation
 
-- Four tabs in this order: GB Lite, Desktop, Admin, Dev.
+- Four tabs in this order: Lite, Standard, Admin, Dev (source folders `lite/`, `desktop/`, `admin/`, `dev/`).
 - Maximum three levels; each chapter has an index page.
-- GB Lite contains exactly its seven task pages and nothing from a legacy tree.
+- Lite contains exactly its seven task pages and nothing from a legacy tree.
 - A page belongs to exactly one book.
 
 ## Cross-links

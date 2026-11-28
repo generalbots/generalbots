@@ -3,8 +3,8 @@
 
 The book has exactly four self-contained guides, in this order:
 
-    GB Lite   index.md + lite/*.md
-    Desktop   desktop/**
+    Lite      index.md + lite/**
+    Standard  desktop/**
     Admin     admin/**
     Dev       dev/**
 
@@ -31,11 +31,28 @@ SUMMARY = BOOK / "SUMMARY.md"
 NAV = BOOK / "NAV.md"
 
 BOOKS = [
-    ("GB Lite", "lite"),
-    ("Desktop", "desktop"),
+    ("Lite", "lite"),
+    ("Standard", "desktop"),
     ("Admin", "admin"),
     ("Dev", "dev"),
 ]
+
+# The reader-facing tab names differ from the folder names for the first two
+# books: the source tree keeps `lite/` and `desktop/` (no renames).
+FIRST_GROUP = {
+    "lite": "Start here",
+    "desktop": "Start here",
+    "admin": "Run the server",
+    "dev": "Developer path",
+}
+OTHER_GROUP = "Help and reference"
+
+
+def direct_group(guide: str, path: Path) -> str:
+    """Group loose guide-root pages so no book starts with a flat list."""
+    if guide == "lite" or re.match(r"^\d{2}-", path.name) or path.name == "index.md":
+        return FIRST_GROUP[guide]
+    return OTHER_GROUP
 
 # Chapter order follows the reader's path, not the old chapter numbers.
 CHAPTER_ORDER = {
@@ -120,10 +137,15 @@ def build() -> tuple[str, str, list[tuple[int, str, str | None]]]:
 
         direct = direct_pages(guide_dir, guide)
         direct.sort(key=lambda p: page_key(p, p.relative_to(BOOK), order))
+        groups: dict[str, list[Path]] = {}
         for path in direct:
-            rel = path.relative_to(BOOK).as_posix()
-            tree.append((1, title_of(path), rel))
-            seen[rel] = seen.get(rel, 0) + 1
+            groups.setdefault(direct_group(guide, path), []).append(path)
+        for group_title, paths in groups.items():
+            tree.append((1, group_title, None))
+            for path in paths:
+                rel = path.relative_to(BOOK).as_posix()
+                tree.append((2, title_of(path), rel))
+                seen[rel] = seen.get(rel, 0) + 1
 
         for folder in chapter_dirs(guide_dir, guide):
             pages = sorted(
@@ -162,7 +184,7 @@ def render_summary(tree: list[tuple[int, str, str | None]]) -> str:
             lines.append(f"# {title}")
             lines.append("")
         elif level == 1 and href is None:
-            if lines:
+            if lines and lines[-1] != "":
                 lines.append("")
             lines.append(f"## {title}")
             lines.append("")
@@ -197,13 +219,13 @@ def shape_problems() -> list[str]:
         lines = section.splitlines()
         title = lines[0].strip()
         links = re.findall(r"\]\((\./[^)#]+)\)", section)
-        if title == "GB Lite":
+        if title == "Lite":
             bad = [link for link in links
                    if link[2:] != "index.md" and not link[2:].startswith("lite/")]
             if bad:
-                problems.append(f"GB Lite contains non-Lite pages: {bad[:5]}")
-        elif title in {"Desktop", "Admin", "Dev"}:
-            prefix = f"./{title.lower()}/"
+                problems.append(f"Lite contains non-Lite pages: {bad[:5]}")
+        elif title in {"Standard", "Admin", "Dev"}:
+            prefix = "./desktop/" if title == "Standard" else f"./{title.lower()}/"
             bad = [link for link in links if not link.startswith(prefix)]
             if bad:
                 problems.append(f"{title} contains pages from another book: {bad[:5]}")
