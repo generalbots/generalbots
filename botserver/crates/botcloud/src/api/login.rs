@@ -263,7 +263,9 @@ pub(crate) async fn handle_login(
             )
         })?;
         let (session_id, session_token) = match (zitadel_session_id, zitadel_session_token) {
-            (Some(id), Some(token)) => (id, token),
+            // Do not name these bindings `id`/`token`: `botcloud::api::*` also
+            // imports the Diesel `id` column unit struct, which shadows them.
+            (Some(sid), Some(stoken)) => (sid, stoken),
             _ => {
                 return Err((
                     StatusCode::UNAUTHORIZED,
