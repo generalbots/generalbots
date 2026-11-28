@@ -68,7 +68,7 @@
 .gb-dock-above:empty { display: none; }
 .gb-scroll-pill {
     padding: var(--id-space-1) var(--id-space-4); background: var(--id-surface-solid);
-    border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
+    border: 1px solid var(--id-line); border-radius: 0;
     box-shadow: var(--id-shadow-float); font-size: var(--id-text-sm);
     font-family: var(--id-font); color: var(--id-text); cursor: pointer; }
 .gb-scroll-pill:hover { background: var(--id-fill); }
@@ -76,7 +76,7 @@
 /* ================================================================
    Docked composer
    ================================================================ */
-.gb-composer-dock { flex-shrink: 0; padding: 0 var(--id-space-4) var(--id-space-4); position: relative; z-index: 1; }
+.gb-composer-dock { flex-shrink: 0; padding: 0; position: relative; z-index: 1; }
 .gb-composer-inner {
     max-width: 760px; margin: 0 auto;
     background: var(--id-surface); border: 1px solid var(--id-line);
@@ -103,7 +103,7 @@
 }
 .gb-file-chip-remove {
     cursor: pointer; color: var(--id-gray-400); border: none;
-    background: none; padding: 0; font-size: var(--text-sm); line-height: 1;
+    background: none; padding: 0; font-size: 14px; line-height: 1;
 }
 .gb-file-chip-remove:hover { color: var(--id-ink); }
 .gb-suggestions-dock { justify-content: center; }
@@ -186,7 +186,7 @@
 .gb-attach-btn { cursor: pointer; }
 
 /* Drive & Settings */
-.gb-drive-container { flex: 1; overflow: auto; }
+.gb-drive-container { flex: none; overflow: visible; }
 .gb-drive-container .drive-sidebar { background: var(--id-surface); }
 .gb-settings-view { overflow: auto; padding: var(--id-space-6); position: relative; z-index: 1; }
 /* ================================================================
@@ -221,7 +221,7 @@
 .gb-shortcut-list { list-style: none; padding: 0; margin: 0; }
 .gb-shortcut-list li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--id-line-soft); font-size: var(--id-text-sm); color: var(--id-text); }
 .gb-shortcut-list li:last-child { border-bottom: none; }
-.gb-shortcut-list kbd { font-family: var(--id-font-mono, monospace); font-size: var(--text-2xs); background: var(--id-fill); color: var(--id-ink); border: 1px solid var(--id-line); border-radius: 4px; padding: 1px 6px; }
+.gb-shortcut-list kbd { font-family: var(--id-font-mono, monospace); font-size: 11px; background: var(--id-fill); color: var(--id-ink); border: 1px solid var(--id-line); border-radius: 4px; padding: 1px 6px; }
 
 /* Agent action in the Virtual Machine: the card in the answer that waits,
    the "allow all" bar above the composer, the waiting mark in the sidebar,
