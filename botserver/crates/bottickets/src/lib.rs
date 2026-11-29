@@ -27,6 +27,9 @@ pub struct TicketsState {
 }
 
 pub use botschema::support_tickets;
+// #3076 — ticket create/status events are mirrored onto the linked CRM
+// contact's activity timeline (schema owned by botschema).
+pub use botschema::crm_activities;
 
 pub use botschema::ticket_comments;
 
@@ -159,6 +162,8 @@ pub struct CreateTicketRequest {
     pub tags: Option<Vec<String>>,
     pub record_type: Option<String>,
     pub due_date: Option<String>,
+    /// #3076 — CRM contact this ticket is about (stored in custom_fields).
+    pub contact_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize)]
