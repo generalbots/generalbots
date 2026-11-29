@@ -114,7 +114,9 @@
         var payload = {
             title: form.querySelector('[name="title"]').value,
             start_time: new Date(form.querySelector('[name="start"]').value).toISOString(),
-            end_time: new Date(form.querySelector('[name="end"]').value).toISOString()
+            end_time: new Date(form.querySelector('[name="end"]').value).toISOString(),
+            organizer: "user",
+            all_day: false
         };
         var location = form.querySelector('[name="location"]');
         if (location) payload.location = location.value;
@@ -125,7 +127,7 @@
             payload.attendees = attendees.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
         }
         fetch("/api/calendar/events/" + encodeURIComponent(id), {
-            method: "PATCH",
+            method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
         })
