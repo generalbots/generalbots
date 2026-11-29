@@ -157,7 +157,19 @@ pub(super) fn add_mail_routes(r: Router, s: &Arc<AppState>) -> Router {
             .map(|r| (r.branch_id, "default".to_string()))
             .unwrap_or_else(|_| (uuid::Uuid::nil(), "default".to_string()))
         }),
-        secrets_provider: Arc::new(|_key: &str| Err("secrets not available".to_string())),
+        // Read receipts need the pixel producer to know whether it is enabled
+        // and which first-party host serves the 1x1 image. A stub provider
+        // silently disabled every receipt; `EMAIL_READ_PIXEL=false` opts out.
+        secrets_provider: Arc::new(|key: &str| match key {
+            "email-read-pixel" => Ok(
+                std::env::var("EMAIL_READ_PIXEL").unwrap_or_else(|_| "true".to_string())
+            ),
+            "server-url" => Ok(
+                std::env::var("GB_PUBLIC_URL")
+                    .unwrap_or_else(|_| "https://chat.generalbots.org".to_string())
+            ),
+            _ => Err(format!("secret {key} is not configured for mail")),
+        }),
     };
     crate::email::poller::spawn_imap_sync_worker(s.conn.clone());
     r.merge(crate::email::routes::configure(Arc::new(email_state)))

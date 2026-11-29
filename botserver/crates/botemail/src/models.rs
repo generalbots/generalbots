@@ -25,6 +25,31 @@ pub const ACTIVE_ACCOUNT_SELECT: &str =
     "SELECT id, email, display_name, is_primary, last_error \
      FROM user_email_accounts WHERE user_id = $1 AND is_active = true";
 
+/// Resolve the `(branch_id, bot_id)` pair required by every `email_labels`
+/// insert. Both columns are NOT NULL / foreign-keyed, so inserting nils made
+/// label creation and bulk auto-create answer HTTP 500.
+pub fn workspace_ids(
+    conn: &mut diesel::PgConnection,
+    default_bot: &GetDefaultBotFn,
+) -> Result<(Uuid, Uuid), String> {
+    let (branch_id, _) = default_bot(conn);
+    #[derive(diesel::QueryableByName)]
+    #[diesel(check_for_backend(diesel::pg::Pg))]
+    struct BotIdRow {
+        #[diesel(sql_type = DieselUuid)]
+        id: Uuid,
+    }
+    let bot_id = diesel::sql_query(
+        "SELECT id FROM bots WHERE branch_id = $1 AND is_active = true \
+         ORDER BY is_default_for_branch DESC, created_at ASC LIMIT 1",
+    )
+    .bind::<DieselUuid, _>(branch_id)
+    .get_result::<BotIdRow>(conn)
+    .map(|row| row.id)
+    .map_err(|_| "No active bot for this workspace".to_string())?;
+    Ok((branch_id, bot_id))
+}
+
 #[derive(Clone)]
 pub struct AppState {
     pub pool: Arc<DbPool>,

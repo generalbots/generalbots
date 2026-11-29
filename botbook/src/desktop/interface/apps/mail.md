@@ -41,6 +41,7 @@ Mail is the email client: folders, labels, signatures, rules and templates, with
 - The rule condition shown is **Condition (Sender contains)**; the page documents no other condition type.
 - Schedule Send is a composer action; the page names no delivery guarantee for it.
 - Meeting invitations are plain messages with a `Meeting:` subject and a `When:` line in the body; the reply address comes from the message's reply action.
+- Read receipts on HTML mail use a first-party 1x1 pixel. Set `EMAIL_READ_PIXEL=false` to opt out and `GB_PUBLIC_URL` to change the host that serves the pixel.
 
 ## Related
 
