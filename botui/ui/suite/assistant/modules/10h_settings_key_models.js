@@ -6,7 +6,8 @@
  * One key, many models: the server lists the models the key unlocks (in its
  * own order), the person switches them on and off, and "Salvar modelos"
  * stores the account. The switched-on models appear in the chat model menu.
- * A stored key loads the list by itself; "Atualizar" asks again.
+ * A stored key loads the list by itself, a successful connection test loads it
+ * with the typed key, and "Atualizar" asks again.
  */
 (function () {
 var A = window.GBAssistant;
@@ -52,7 +53,7 @@ function mount(box, ctx) {
   var savedOn = {};
   var filter = "";
   var saveTimer = null, saving = false, pendingSave = false;
-  var available = false;
+  var available = false, wantLoad = false;
   var G = A._modelGarage;
 
   box.innerHTML = '<section class="gb-of-km"><div class="gb-of-km-h"><span class="gb-of-k">' + (G ? G.sl() : '') + esc(g("title")) + '</span>' +
@@ -139,7 +140,12 @@ function mount(box, ctx) {
     fetchBtn.disabled = true;
     say("gb-set-hint", g("fetching"));
     A.apiFetch("/api/llm/accounts/models", { method: "POST", body: JSON.stringify(req) })
-      .then(function (r) { if (!r.ok) { throw new Error("http_" + r.status); } return r.json(); })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (d) {
+          if (!r.ok) { throw d && d.error ? d : new Error("http_" + r.status); }
+          return d;
+        });
+      })
       .then(function (d) {
         var got = (d && d.models) || [];
         if (!got.length) { say("gb-set-warn", d && d.error ? failText("fetchFail", d) : g("empty")); return; }
@@ -149,8 +155,9 @@ function mount(box, ctx) {
         render();
       })
       .catch(function (e) {
+        if (e && e.error) { say("gb-set-warn", failText("fetchFail", e)); return; }
         var msg = String(e && e.message || e);
-        say("gb-set-warn", /http_40[45]/.test(msg) ? g("unavailable") : g("fetchFail").replace("%e", msg));
+        say("gb-set-warn", /http_40[45]/.test(msg) ? g("unavailable") : g("fetchFail").replace("%e", M().reason(msg)));
       })
       .then(function () { fetchBtn.disabled = false; });
   }
@@ -203,7 +210,7 @@ function mount(box, ctx) {
         all.forEach(function (m) { on[m] = true; savedOn[m] = true; });
       }
       render();
-      if (keyStored()) { autoLoad(); }
+      if (keyStored() || wantLoad) { autoLoad(); }
     })
     .catch(function (e) {
       account = null;
@@ -211,6 +218,10 @@ function mount(box, ctx) {
       say("gb-set-warn", g("unavailable"));
       console.debug("gbKeyModels: key accounts unavailable", e);
     });
+
+  /* The setup form calls this after a successful connection test; before the
+     probe above has answered, the load waits for it. */
+  return { refresh: function () { if (available) { autoLoad(); } else { wantLoad = true; } } };
 }
 
 A._keyModels = { mount: mount };

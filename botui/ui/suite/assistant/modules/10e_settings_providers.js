@@ -261,10 +261,7 @@ function renderSetup(root, id) {
       .then(function (d) {
         if (d.reachable && d.model_responded) {
           say("ok", g("okShort").replace("%ms", String(d.latency_ms || "?")));
-          renderKeyModels(el.querySelector("#gbProvKeyModels"), {
-            id: p ? p.id : "org", name: p ? p.name : g("orgT"), keyOptional: !p,
-            url: function () { return read().url; }, key: function () { return read().key; }
-          });
+          if (km && km.refresh) { km.refresh(); }
           return;
         }
         say("bad", failMsg(g("fail"), d.error) + (d.detail ? " " + g("said") + " “" + d.detail + "”" : ""));
@@ -282,17 +279,18 @@ function renderSetup(root, id) {
       });
     });
   }
-  renderKeyModels(el.querySelector("#gbProvKeyModels"), {
+  var km = renderKeyModels(el.querySelector("#gbProvKeyModels"), {
     id: p ? p.id : "org", name: p ? p.name : g("orgT"), keyOptional: !p,
     url: function () { return read().url; }, key: function () { return read().key; }
   });
 }
 
-/** Mounts "Models for this key" (10h); a worded note when that module is absent. */
+/** Mounts "Models for this key" (10h) and returns its handle; a worded note when that module is absent. */
 function renderKeyModels(box, ctx) {
-  if (!box) { return; }
-  if (A._keyModels && A._keyModels.mount) { A._keyModels.mount(box, ctx); return; }
+  if (!box) { return null; }
+  if (A._keyModels && A._keyModels.mount) { return A._keyModels.mount(box, ctx); }
   box.innerHTML = '<p class="gb-set-hint">' + esc(g("soon")) + '</p>';
+  return null;
 }
 
 /** "Agente (ACP)" detail: 10g_settings_agents.js replaces this at load time. */
