@@ -1,5 +1,11 @@
 use super::*;
 
+/// The Windows config is written line by line with `echo`.
+fn lease_ttl_echo(index: usize) -> String {
+    let lines = crate::installer_vault::secret_store::lease_ttl_config_lines();
+    format!("echo {} >> {}", lines[index], r"{{CONF_PATH}}\vault\config.hcl")
+}
+
 pub fn register_vault(components: &mut HashMap<String, ComponentConfig>) {
     components.insert(
         "vault".to_string(),
@@ -34,6 +40,8 @@ api_addr = "https://127.0.0.1:8200"
 cluster_addr = "https://127.0.0.1:8201"
 ui = true
 disable_mlock = true
+default_lease_ttl = "768h"
+max_lease_ttl = "87600h"
 EOF"#.to_string(),
             ],
             post_install_cmds_linux: vec![
@@ -78,6 +86,8 @@ api_addr = "https://127.0.0.1:8200"
 cluster_addr = "https://127.0.0.1:8201"
 ui = true
 disable_mlock = true
+default_lease_ttl = "768h"
+max_lease_ttl = "87600h"
 EOF"#.to_string(),
             ],
             post_install_cmds_macos: vec![],
@@ -100,6 +110,8 @@ EOF"#.to_string(),
                 "echo cluster_addr = \"http://127.0.0.1:8201\" >> {{CONF_PATH}}\\vault\\config.hcl".to_string(),
                 "echo ui = true >> {{CONF_PATH}}\\vault\\config.hcl".to_string(),
                 "echo disable_mlock = true >> {{CONF_PATH}}\\vault\\config.hcl".to_string(),
+                lease_ttl_echo(0),
+                lease_ttl_echo(1),
             ],
             post_install_cmds_windows: vec![],
             env_vars: {
@@ -133,3 +145,6 @@ EOF"#.to_string(),
     );
 }
 
+#[cfg(test)]
+#[path = "register_secrets_tests.rs"]
+mod tests;
