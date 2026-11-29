@@ -122,7 +122,7 @@ EOF"#.to_string(),
                 .to_string(),
             check_cmd: "if [ -f {{CONF_PATH}}/system/certificates/botserver/client.crt ]; then curl -f -sk --connect-timeout 2 -m 5 --cert {{CONF_PATH}}/system/certificates/botserver/client.crt --key {{CONF_PATH}}/system/certificates/botserver/client.key \"${VAULT_ADDR}/v1/sys/health?standbyok=true&uninitcode=200&sealedcode=200\" >/dev/null 2>&1; else curl -f -sk --connect-timeout 2 -m 5 \"${VAULT_ADDR}/v1/sys/health?standbyok=true&uninitcode=200&sealedcode=200\" >/dev/null 2>&1; fi"
                 .to_string(),
-            exec_cmd_windows: Some("start /B {{BIN_PATH}}\\{{SECRETS_CLI}}.exe server -config={{CONF_PATH}}\\vault\\config.hcl > {{LOGS_PATH}}\\vault.log 2>&1".to_string()),
+            exec_cmd_windows: Some("start /B {{BIN_PATH}}\\{{SECRETS_CLI}}.exe server -config={{CONF_PATH}}\\vault\\config.hcl >> {{LOGS_PATH}}\\vault.log 2>&1".to_string()),
             // #1960 — the Windows listener is plain HTTP (tls_disable = true).
             // Probe the literal address instead of `%VAULT_ADDR%`: the check can
             // run before the component's env block is applied, and a stale or
