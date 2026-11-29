@@ -23,7 +23,7 @@
 
     A.renderEdition = function () {
         var version = A.productConfig && A.productConfig.version;
-        if (version && id("gbBuildVersion")) id("gbBuildVersion").textContent = "v" + version.replace(/^v/i, "");
+        if (version && id("gbBuildVersion")) id("gbBuildVersion").textContent = "v" + version.replace(/^v/i, "") + " Preview";
     };
 
     /* Machine row: mini processor chart. One sample every 10 s while the
