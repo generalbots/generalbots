@@ -154,11 +154,22 @@ pub async fn update_deal(
 
         if stage == "won" || stage == "lost" {
 
+            // #3068 — the dashboard and conversion filters read `won`, not
+            // the stage string. Without this, a won deal stayed worth $0 in
+            // "Won this month" and never counted as a conversion.
             diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
 
                 .filter(crm_deals::branch_id.eq(branch_id)))
 
-                .set(crm_deals::closed_at.eq(Some(now)))
+                .set((
+
+                    crm_deals::closed_at.eq(Some(now)),
+
+                    crm_deals::actual_close_date.eq(Some(now.date_naive())),
+
+                    crm_deals::won.eq(Some(stage == "won")),
+
+                ))
 
                 .execute(&mut conn)
 
