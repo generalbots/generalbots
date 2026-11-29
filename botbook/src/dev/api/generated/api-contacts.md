@@ -9,16 +9,16 @@ Base URL: `http://localhost:8080` — see
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/contacts/:param/tasks` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| POST | `/api/contacts/:param/tasks` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| POST | `/api/contacts/:param/tasks/create` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| GET | `/api/contacts/:param/tasks/stats` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| POST | `/api/contacts/:param/tasks/stats` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| GET | `/api/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| POST | `/api/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
 | GET | `/api/contacts/search` | registered in src/main_module/routes/misc_handlers.rs | yes | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | POST | `/api/contacts/search` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | GET | `/contacts/:param/events` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | POST | `/contacts/:param/events` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| GET | `/contacts/:param/tasks` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/contacts/:param/tasks` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/contacts/:param/tasks/create` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| GET | `/contacts/:param/tasks/stats` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/contacts/:param/tasks/stats` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| GET | `/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
 
 [All families](./index.md)
