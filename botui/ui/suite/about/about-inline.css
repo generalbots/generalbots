@@ -333,6 +333,34 @@ button.resource-link {
     line-height: 1.5;
 }
 
+/* #2978 — signing disclosure: identity tokens only, no ad-hoc colors. */
+.gb-license-disclosure {
+    margin-bottom: 3rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-left: 4px solid var(--id-accent);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-card);
+}
+
+.gb-license-disclosure h2 {
+    margin: 0 0 0.75rem;
+    font-size: var(--id-text-lg);
+    color: var(--id-text);
+}
+
+.gb-license-disclosure p {
+    margin: 0 0 0.5rem;
+    font-size: var(--id-text-sm);
+    line-height: 1.5;
+    color: var(--id-text);
+}
+
+.gb-disclosure-detail {
+    margin-top: 0.5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

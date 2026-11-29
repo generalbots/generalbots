@@ -585,3 +585,38 @@ en: "For personal, confidential or government data, use the local model: nothing
 pt-BR: "Para usar a placa NVIDIA, o aplicativo baixa as bibliotecas de execução CUDA da NVIDIA (cudart-llama-bin-win-cuda-12.4-x64.zip ou cudart-llama-bin-win-cuda-13.5-x64.zip) da página de versões do llama.cpp no GitHub (github.com/ggml-org/llama.cpp/releases). Elas são software da NVIDIA, sob o Contrato de Licença de Usuário Final do CUDA Toolkit: https://docs.nvidia.com/cuda/eula/. Ao continuar, você declara que leu e aceita esses termos; se não aceitar, cancele e nada será baixado."
 
 en: "To use the NVIDIA card, the app downloads NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-12.4-x64.zip or cudart-llama-bin-win-cuda-13.5-x64.zip) from the llama.cpp releases page on GitHub (github.com/ggml-org/llama.cpp/releases). They are NVIDIA software under the CUDA Toolkit End User License Agreement: https://docs.nvidia.com/cuda/eula/. By continuing you confirm that you have read and accept those terms; if you do not, cancel and nothing will be downloaded."
+
+## 11. Disclosure for application signing / Divulgação para assinatura
+
+The signing programme requires the licensing of third-party components to be
+declared in the application. This section is that public declaration. It
+contains no contract terms or confidential information, and it is shown in
+Settings > About in the app.
+
+- **MinIO is AGPL-3.0, and its publisher also sells a commercial license.** This
+  edition embedded `minio.exe` (RELEASE.2025-10-15T17-29-55Z) and `mc.exe`
+  (RELEASE.2025-08-13T08-35-41Z) in earlier releases; both were recorded here as
+  AGPL-3.0-or-later before the file store moved to OtterIO and OC (Apache-2.0,
+  section 1). The declaration is made because the signing terms do not say how
+  a third-party binary embedded in the application is treated: disclosing it is
+  safer than omitting it.
+- **Zitadel** is the other bundled component with the same pattern:
+  AGPL-3.0-only, and its publisher's `LICENSING.md` (shipped as
+  `licenses/zitadel-LICENSING.md`) says to contact it to discuss commercial
+  licensing options. Zitadel is not in the Windows installer and is fetched
+  only when the `directory` service is switched on (section 2.2).
+- Stalwart Mail Server (AGPL-3.0-only) and HashiCorp Vault 1.18.2 (BUSL-1.1, a
+  bundled legacy Linux cache copy) are copyleft or source-available components
+  in section 4. This record has no evidence that their publishers sell a
+  commercial alternative, so none is claimed here.
+- **Third-party binaries may be embedded in the signed application without being
+  signed themselves** under the signing programme's terms. That is our case:
+  the binaries listed here are embedded as they are, and we do not sign them.
+
+This is disclosure, not legal advice. The full component record is in section 4.
+
+### NOTICE D — signing disclosure / divulgação para assinatura
+
+pt-BR: "A MinIO é AGPL-3.0 e sua editora também vende uma licença comercial. O Zitadel é AGPL-3.0-only e sua editora oferece opções de licenciamento comercial. Binários de terceiros podem ser incorporados ao aplicativo assinado sem serem assinados por nós — é o nosso caso. Esta é uma declaração pública, não um parecer jurídico."
+
+en: "MinIO is AGPL-3.0 and its publisher also sells a commercial license. Zitadel is AGPL-3.0-only and its publisher offers commercial licensing options. Third-party binaries may be embedded in the signed application without being signed by us — that is our case. This is a public disclosure, not legal advice."

@@ -28,6 +28,11 @@ about-licenses-notice-title = 声明
 about-licenses-record-title = 组件记录
 about-licenses-loading = 正在加载许可证记录...
 about-licenses-unavailable = 此版本中不提供许可证记录。
+# #2978 — public third-party licensing disclosure
+about-disclosure-title = 第三方许可披露
+about-disclosure-minio = MinIO 采用 AGPL-3.0 许可；其发布方也销售商业许可。
+about-disclosure-others = Zitadel 采用 AGPL-3.0-only 许可；其发布方也提供商业许可选项。
+about-disclosure-signing = 第三方二进制文件可以嵌入已签名的应用程序而无需由我们签名——我们的情况正是如此。
 about-modular = 模块化设计
 about-modular-desc = 按功能编译,以最小化二进制体积和资源占用
 about-multi-agent = 多智能体 AI
