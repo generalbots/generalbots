@@ -1,6 +1,17 @@
 // DECISION HANDLING
 // =============================================================================
 
+// #3035 — every task action is caller-scoped; send the signed-in user's JWT
+// so the server can resolve the right branch instead of returning
+// `missing_token` and blanking the edit fields.
+function authHeaders(extra) {
+  var headers = Object.assign({}, extra || {});
+  var token = (typeof localStorage !== "undefined" && localStorage.getItem("gb-access-token")) ||
+    (typeof sessionStorage !== "undefined" && sessionStorage.getItem("gb-access-token"));
+  if (token) headers.Authorization = "Bearer " + token;
+  return headers;
+}
+
 function selectDecision(element, value) {
   // Remove selected from all options
   document.getElementById("window-tasks").querySelectorAll(".decision-option").forEach((opt) => {
@@ -32,7 +43,7 @@ function submitDecision() {
   // In real app, send to API
   fetch(`/api/tasks/${taskId}/decide`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ decision: value }),
   })
     .then((response) => response.json())
@@ -202,7 +213,7 @@ function editTask(taskId) {
   if (!taskId) return;
 
   fetch(`/api/tasks/${taskId}`, {
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
   })
     .then((response) => response.json())
     .then((data) => {
@@ -275,7 +286,7 @@ function saveTaskEdit() {
 
   fetch(`/api/tasks/${taskId}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   })
     .then((response) => response.json())
@@ -323,7 +334,7 @@ function completeTask(taskId) {
 
   fetch(`/api/tasks/${taskId}/complete`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
   })
     .then((response) => response.json())
     .then((result) => {
@@ -349,7 +360,7 @@ function reopenTask(taskId) {
 
   fetch(`/api/tasks/${taskId}/reopen`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
   })
     .then((response) => response.json())
     .then((result) => {
@@ -383,7 +394,7 @@ async function deleteTask(taskId) {
 
   fetch(`/api/tasks/${taskId}`, {
     method: "DELETE",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
   })
     .then((response) => response.json())
     .then((result) => {
