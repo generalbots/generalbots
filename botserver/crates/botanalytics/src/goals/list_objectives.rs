@@ -2,6 +2,18 @@ use super::*;
 use axum::body::Bytes;
 use axum::http::{header, HeaderMap};
 
+#[derive(QueryableByName)]
+struct ViewerIdRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+}
+
+#[derive(QueryableByName)]
+struct OwnerNameRow {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+}
+
 pub async fn list_objectives(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
@@ -20,8 +32,10 @@ pub async fn list_objectives(
         if let Ok(mut conn) = pool.get() {
             let ids = diesel::sql_query("SELECT id FROM users WHERE lower(email) = lower($1)")
                 .bind::<diesel::sql_types::Text, _>(email)
-                .load::<Uuid>(&mut conn)
-                .unwrap_or_default();
+                .load::<ViewerIdRow>(&mut conn)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|row| row.id);
             viewer_ids.extend(ids);
         }
     }
@@ -83,9 +97,9 @@ pub async fn list_objectives(
                 "SELECT COALESCE(username, email) FROM users WHERE id = $1",
             )
             .bind::<diesel::sql_types::Uuid, _>(record.owner_id)
-            .load::<String>(&mut conn)
+            .load::<OwnerNameRow>(&mut conn)
             .ok()
-            .and_then(|rows| rows.into_iter().next());
+            .and_then(|rows| rows.into_iter().next().map(|row| row.name));
             named.push((record, name));
         }
         Ok(named)
