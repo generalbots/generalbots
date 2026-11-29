@@ -25,6 +25,20 @@ fn state(server_url: &'static str) -> Arc<AppState> {
 
 const TRACKING_ID: &str = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
+/// A missing bind used to shift the LIMIT bigint into the UUID account filter
+/// and return HTTP 500 for the whole tracking list (UAT #3029).
+#[test]
+fn tracking_list_sql_binds_account_limit_and_offset() {
+    let sql = tracking_list_sql("");
+    assert!(sql.contains("account_id = $1"));
+    assert!(sql.contains("LIMIT $2 OFFSET $3"));
+    assert_eq!(sql.matches("$1").count(), 2);
+    assert_eq!(sql.matches("$2").count(), 1);
+    assert_eq!(sql.matches("$3").count(), 1);
+    assert!(sql.contains("00000000-0000-0000-0000-000000000000"));
+    assert!(tracking_list_sql(" AND is_read = true").contains("is_read = true"));
+}
+
 #[test]
 fn the_pixel_is_appended_when_there_is_no_body_tag() {
     let html = inject_tracking_pixel("<p>Hello</p>", TRACKING_ID, &state("https://gb.example"));
