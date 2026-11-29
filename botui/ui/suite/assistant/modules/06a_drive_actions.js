@@ -163,7 +163,7 @@
             return r.blob();
         }).then(function (blob) {
             if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
-                window.GBShared.saveBlob(blob, name);
+                return window.GBShared.saveBlob(blob, name);
             } else {
                 var url = URL.createObjectURL(blob);
                 var a = document.createElement("a");
