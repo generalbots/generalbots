@@ -303,6 +303,21 @@
 
         let monacoEditorInstance = null;
 
+        // editor-inline-monaco.js defines initMonaco. If the boot module wins
+        // the load order (or the inline script is still pending), calling it
+        // directly threw ReferenceError and the Editor never fell back to the
+        // textarea. Keep the textarea usable until the initializer exists.
+        function bootMonaco() {
+            if (typeof initMonaco === "function") {
+                initMonaco();
+                return;
+            }
+            clearTimeout(monacoFallbackTimer);
+            var ta = document.getElementById('text-editor');
+            var mc = document.getElementById('monaco-editor');
+            if (ta && mc) { ta.style.display = 'block'; mc.style.display = 'none'; }
+        }
+
         // Load Monaco Editor
         if (!document.getElementById('monaco-script')) {
             const script = document.createElement('script');
@@ -312,7 +327,7 @@
                 require.config({ paths: { 'vs': '/suite/js/vendor/vs' }});
                 require(['vs/editor/editor.main'], function() {
                     clearTimeout(monacoFallbackTimer);
-                    initMonaco();
+                    bootMonaco();
                 });
             };
             script.onerror = function() {
@@ -324,5 +339,5 @@
             document.head.appendChild(script);
         } else if (window.monaco) {
             clearTimeout(monacoFallbackTimer);
-            initMonaco();
+            bootMonaco();
         }
