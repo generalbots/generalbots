@@ -103,7 +103,17 @@ pub async fn track_email_open_pixel(
             {
                 log::warn!("Failed to record email open pixel: {e}");
             } else {
-                crate::campaign_activity::mirror_email_event(&mut conn, token_uuid, "opened");
+                // The open token is not the tracking row id; resolve it before
+                // mirroring onto the CRM timeline.
+                let tracking_id: Option<uuid::Uuid> = email_tracking::table
+                    .filter(email_tracking::open_token.eq(Some(token_uuid)))
+                    .select(email_tracking::id)
+                    .first(&mut conn)
+                    .optional()
+                    .unwrap_or(None);
+                if let Some(tracking_id) = tracking_id {
+                    crate::campaign_activity::mirror_email_event(&mut conn, tracking_id, "opened");
+                }
             }
 
             log::info!(
