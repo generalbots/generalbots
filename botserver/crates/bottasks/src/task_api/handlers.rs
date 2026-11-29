@@ -28,6 +28,7 @@ pub struct ListQuery {
 /// task.
 fn resolve_branch(state: &Arc<TasksState>, headers: &HeaderMap) -> Uuid {
     botsecurity_core::tenant::branch_from_claims(headers)
+        .or_else(|| botsecurity_core::scope::branch_from_jwt_pool(headers, &state.pool))
         .or_else(|| {
             (state.get_config)("default_branch_id")
                 .ok()
