@@ -1,4 +1,4 @@
-# Calendar 🟡 PREVIEW - Scheduling
+# Calendar — Scheduling
 
 ## What it is
 

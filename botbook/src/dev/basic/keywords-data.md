@@ -1,4 +1,4 @@
-# Data Operations 🟡 BETA
+# Data Operations
 
 Data operations read, filter and write bot tables through registered keywords.
 
@@ -45,5 +45,5 @@ The catalog exposes `GET`, `FIND`, `FILTER`, `FIRST`, `LAST`, `GROUP BY`, `AGGRE
 - [PIVOT](./keyword-pivot.md)
 - [GROUP BY](./keyword-group-by.md)
 - [TABLE](./keyword-table.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

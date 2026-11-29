@@ -1,4 +1,4 @@
-# Common Migration Concepts 🟡 BETA
+# Common Migration Concepts
 
 Migration concepts are the same across sources: export data, rebuild conversations as scripts and documents, then verify each answer.
 

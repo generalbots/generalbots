@@ -1,4 +1,4 @@
-# Quick Reference Guide 🟡 BETA
+# Quick Reference Guide
 
 A compact lookup for the WhatsApp keys, routes, headers and failure states the server actually implements.
 
@@ -70,11 +70,11 @@ A compact lookup for the WhatsApp keys, routes, headers and failure states the s
 2. Rotate a key if it may have been exposed; never store it in this page.
 3. Re-run the Verify table. The gate must remain fails-closed.
 
-General troubleshooting is indexed in [Troubleshooting](../../dev/reference/troubleshooting.md); the chapter index is [here](./README.md).
+General troubleshooting is indexed in [Troubleshooting](../../dev/reference/troubleshooting.md); the chapter index is [here](index.md).
 
 ## Related
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [WhatsApp Webhooks](./whatsapp-webhooks.md)
 - [Code Examples for WhatsApp Integration](./whatsapp-examples.md)
 - [Inbound Webhook Signature Matrix](./signature-matrix.md)

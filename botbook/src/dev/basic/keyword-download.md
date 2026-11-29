@@ -1,4 +1,4 @@
-# DOWNLOAD 🟡 BETA
+# DOWNLOAD
 
 `DOWNLOAD` fetches a remote file into bot storage.
 
@@ -32,5 +32,5 @@ DOWNLOAD "https://example.com/report.pdf", "inbox/report.pdf"
 - [WRITE](./keyword-write.md)
 - [LIST](./keyword-list.md)
 - [GENERATE PDF](./keyword-generate-pdf.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

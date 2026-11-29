@@ -1,4 +1,4 @@
-# Campaigns 🟡 PREVIEW - Marketing
+# Campaigns — Marketing
 
 ## What it is
 

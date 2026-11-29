@@ -68,4 +68,4 @@ Owner: platform on-call with the data owner. Escalate if tenant isolation cannot
 - [Deploy and rollback runbook](./runbook-deploy-rollback.md)
 - [Drive integration](../drive.md)
 - [OtterIO storage](../otterio.md)
-- [Admin operate guide](../../05-operate.md)
+- [Admin operate guide](../../operate.md)

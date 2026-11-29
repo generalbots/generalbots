@@ -33,4 +33,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/hr/training` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | POST | `/api/hr/training` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

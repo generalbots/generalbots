@@ -1,4 +1,4 @@
-# Meeting Whiteboard User Guide 🟡 BETA
+# Meeting Whiteboard User Guide
 
 There is no standalone whiteboard application; the collaborative drawing surface is the Canvas app, used alongside Meet for meetings.
 
@@ -32,7 +32,7 @@ A meeting can share the Canvas screen. Notes or outcomes can be turned into work
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Related Topics
 

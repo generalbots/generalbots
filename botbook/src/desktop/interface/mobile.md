@@ -38,6 +38,6 @@ A native thin client is not part of the shipped surface. The contract above is t
 
 ## Related
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [UI Structure](./ui-structure.md)
 - [single.gbui - Simple Chat](./single-gbui.md)

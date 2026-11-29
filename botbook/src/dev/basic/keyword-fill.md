@@ -1,4 +1,4 @@
-# FILL 🟡 BETA
+# FILL
 
 `FILL` populates a template with values.
 
@@ -19,5 +19,5 @@
 - [MERGE PDF](./keyword-merge-pdf.md)
 - [UPLOAD](./keyword-upload.md)
 - [SEND MAIL](./keyword-send-mail.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

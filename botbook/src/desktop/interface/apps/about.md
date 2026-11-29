@@ -1,4 +1,4 @@
-# About 🟡 PREVIEW - General Bots
+# About — General Bots
 
 > **Product information.** About reports the installed build; it does not change configuration.
 <!-- botbook:not-an-app reason="product information page — About is not a launcher app" -->
@@ -38,7 +38,7 @@ About shows the installed product's version, compiled features, system informati
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Suite](./suite.md)
 - [Admin](./admin.md)
 - [Compliance](./compliance.md)

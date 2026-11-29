@@ -1,4 +1,4 @@
-# USE ACCOUNT 🟡 BETA
+# USE ACCOUNT
 
 `USE ACCOUNT` selects the account used for a request.
 
@@ -18,5 +18,5 @@
 - [USE KB](./keyword-use-kb.md)
 - [SEND MAIL](./keyword-send-mail.md)
 - [Sources Sync Strategy](../../admin/deploy/sources-sync-strategy.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

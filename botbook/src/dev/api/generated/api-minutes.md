@@ -38,4 +38,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/minutes/transcripts` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | PUT | `/api/minutes/transcripts` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

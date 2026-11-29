@@ -77,4 +77,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/directory/users/provision` | schema not modeled | no | `botserver/crates/botcoredirectory/src/api.rs` |
 | GET | `/api/directory/users/search` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

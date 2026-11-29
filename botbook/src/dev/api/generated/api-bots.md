@@ -51,4 +51,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/bots/tree` | schema not modeled | no | `botserver/src/main_module/routes/bot_tree/handle_bot_config_get.rs` |
 | PUT | `/api/bots/tree` | schema not modeled | no | `botserver/src/main_module/routes/bot_tree/handle_bot_config_get.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

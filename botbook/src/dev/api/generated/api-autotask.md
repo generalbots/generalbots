@@ -39,4 +39,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/autotask/tasks/:param/cancel` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/tasks/:param/cancel` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# Adding Dependencies 🟡 BETA
+# Adding Dependencies
 
 Dependency versions for the 123-member workspace are centralized in `[workspace.dependencies]` in the root `Cargo.toml`.
 

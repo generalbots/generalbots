@@ -1,4 +1,4 @@
-# Notion Migration Guide 🟡 BETA
+# Notion Migration Guide
 
 This guide maps Notion pages and databases to Drive documents and bot tables.
 
@@ -186,6 +186,6 @@ Authority: root `AGENTS.md`, `DESIGN-SYSTEM.md` §0, `botschema/README.md` and t
 ## Related
 
 - [Platform Comparison Matrix](./comparison-matrix.md)
-- [Knowledge Base](../knowledge-ai/README.md)
+- [Knowledge Base](../knowledge-ai/index.md)
 - [Projects](../knowledge-ai/projects.md)
 - [Template Variables](../basic/template-variables.md)

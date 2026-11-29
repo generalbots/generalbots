@@ -1,4 +1,4 @@
-# MERGE 🟡 BETA
+# MERGE
 
 `MERGE` combines records or lists.
 
@@ -19,5 +19,5 @@
 - [UPDATE](./keyword-update.md)
 - [SAVE](./keyword-save.md)
 - [FIND](./keyword-find.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

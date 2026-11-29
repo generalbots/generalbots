@@ -1,4 +1,4 @@
-# Biometry 🟡 PREVIEW
+# Biometry
 
 ## What it is
 
@@ -39,4 +39,4 @@ Biometry is a preview view over KYC identity checks, liveness sessions, signatur
 - [KYC](./kyc.md)
 - [Compliance](./compliance.md)
 - [Anti-Fraud](./fraud.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

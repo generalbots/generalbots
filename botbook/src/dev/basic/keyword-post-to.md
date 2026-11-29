@@ -1,4 +1,4 @@
-# POST TO 🟡 BETA
+# POST TO
 
 `POST TO` publishes a post to a social channel.
 
@@ -21,5 +21,5 @@
 - [FILL](./keyword-fill.md)
 - [SET BOT MEMORY](./keyword-set-bot-memory.md)
 - [ON ERROR](./keyword-on-error.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# The gbapp Philosophy: Let Machines Do Machine Work 🟡 BETA
+# The gbapp Philosophy: Let Machines Do Machine Work
 
 General Bots favors describing an outcome in natural language or BASIC and letting the runtime carry it out, while keeping core mechanisms explicit in Rust.
 
@@ -43,4 +43,4 @@ A tool call of message type 6 (`TOOL_EXEC`) bypasses the LLM and runs the tool d
 
 - [Autonomous Task AI](./autonomous-tasks.md) — intent-to-execution flow.
 - [Bot Templates](./templates.md) — shipped starting points.
-- [Dev guide](../06-extend.md) — how to add a keyword, app, route or table.
+- [Dev guide](../extend.md) — how to add a keyword, app, route or table.

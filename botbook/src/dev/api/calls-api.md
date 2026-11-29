@@ -1,4 +1,4 @@
-# Calls API 🟡 BETA
+# Calls API
 
 No route under a calls prefix is mounted in this server.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Generated api-video reference](./generated/api-video.md) - Routes that serve this topic.
 - [Calendar API](./calendar-api.md)
 - [Notifications API](./notifications-api.md)

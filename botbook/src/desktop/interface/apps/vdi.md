@@ -1,4 +1,4 @@
-# Virtual Desktop (VDI) 🟡 PREVIEW
+# Virtual Desktop (VDI)
 
 <img src="../../../assets/suite/vdi-screen.svg" alt="Virtual Desktop connection screen">
 
@@ -10,7 +10,7 @@ The Desktop registry entry (`desktop`) is a virtual desktop infrastructure conne
 
 ## Open it
 
-The registry lists `desktop` as preview-only and outside the 7.0 always-visible list. Turn on **Preview mode**, click **Start**, type **Desktop** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `desktop` as preview-only and outside the 7.0 always-visible list. Turn on **Preview mode**, click **Start**, type **Desktop** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -38,4 +38,4 @@ The registry lists `desktop` as preview-only and outside the 7.0 always-visible 
 - [Browser](./browser.md) — the embedded browser app
 - [Terminal](./terminal.md) — shell inside a VM
 - [Security policy](../../../admin/security/security-policy.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

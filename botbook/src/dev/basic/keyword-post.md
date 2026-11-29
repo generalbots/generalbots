@@ -1,4 +1,4 @@
-# POST 🟡 BETA
+# POST
 
 `POST` issues an HTTP POST request.
 
@@ -26,5 +26,5 @@ POST "https://api.example.com/items" WITH data
 - [DELETE HTTP](./keyword-delete-http.md)
 - [SET HEADER](./keyword-set-header.md)
 - [GRAPHQL](./keyword-graphql.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

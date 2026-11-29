@@ -182,4 +182,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/crm/whatsapp/send` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/crm/whatsapp/send` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# .gbtheme UI Theming 🟡 BETA
+# .gbtheme UI Theming
 
 Visual customization is driven by the `--id-*` identity tokens; a theme is allowed to change the accent, not the layout or the typography.
 
@@ -34,5 +34,5 @@ CSS custom properties cascade, so overriding an accent token changes every consu
 
 ## Related
 
-- [UI overview](../../desktop/interface/README.md) — the suite surface.
+- [UI overview](../../desktop/interface/index.md) — the suite surface.
 - [.gbai Architecture](./gbai.md) — where a theme folder would sit.

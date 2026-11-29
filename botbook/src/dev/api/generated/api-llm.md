@@ -52,4 +52,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/llm/runtime/status` | schema not modeled | no | `botserver/crates/botsettings/src/model_config/mod.rs` |
 | POST | `/api/llm/subscription/chat/completions` | schema not modeled | no | `botserver/src/main_module/routes/subscription_llm.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

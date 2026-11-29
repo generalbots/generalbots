@@ -1,4 +1,4 @@
-# COPY 🟡 BETA
+# COPY
 
 `COPY` copies a file from one path to another.
 
@@ -32,5 +32,5 @@ COPY "inbox/a.pdf", "archive/a.pdf"
 - [READ](./keyword-read.md)
 - [WRITE](./keyword-write.md)
 - [LIST](./keyword-list.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

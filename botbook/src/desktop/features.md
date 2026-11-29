@@ -1,4 +1,4 @@
-# Feature System 🟡 BETA
+# Feature System
 
 This page tells a builder which Cargo features exist and where to check their dependencies before choosing a build.
 
@@ -201,6 +201,6 @@ The `sampledata` feature enables `botsampledata`. It is opt-in: add it to a buil
 
 ## Related
 
-- [Architecture — Dev guide](../dev/01-architecture.md)
-- [Extend — Dev guide](../dev/06-extend.md)
+- [Architecture — Dev guide](../dev/architecture.md)
+- [Extend — Dev guide](../dev/extend.md)
 - [Version matrix](../dev/reference/generated/versions.md)

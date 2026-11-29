@@ -1,4 +1,4 @@
-# Configuration Management 🟡 BETA
+# Configuration Management
 
 Resolve a configuration value from its real source — Vault, environment or the bot's config.csv — before changing it.
 

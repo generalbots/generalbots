@@ -22,4 +22,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/ws/task-progress` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/ws/task-progress/:param` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

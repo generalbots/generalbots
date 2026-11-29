@@ -1,4 +1,4 @@
-# Browser 🟡 PREVIEW - Web Browser
+# Browser — Web Browser
 
 ## What it is
 

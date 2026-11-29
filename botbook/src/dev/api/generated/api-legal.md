@@ -31,4 +31,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/legal/gdpr/delete/:param` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | POST | `/api/legal/gdpr/export/:param` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

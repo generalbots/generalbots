@@ -1,4 +1,4 @@
-# Tickets 🟡 PREVIEW - AI-Assisted Support Cases
+# Tickets — AI-Assisted Support Cases
 
 <img src="../../../assets/suite/tickets-screen.svg" alt="Tickets screen">
 
@@ -10,7 +10,7 @@ Tickets is support tickets with AI triage and resolution (registry description f
 
 ## Open it
 
-The registry lists `tickets` as preview-only. Turn on **Preview mode**, click **Start**, type **Tickets** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `tickets` as preview-only. Turn on **Preview mode**, click **Start**, type **Tickets** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

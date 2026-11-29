@@ -1,4 +1,4 @@
-# UI Structure 🟡 BETA
+# UI Structure
 
 **What it is.** The layout of `botui/ui/`: the suite shell and its app fragments, the minimal single-file shell, the identity token layer and the local vendor scripts.
 
@@ -98,7 +98,7 @@ Planned changes belong in issues, not in this page. Only shipped structure is de
 
 ## See Also
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [Console Mode](./console-mode.md)
 - [Monitoring Dashboard](./monitoring.md)
 - [single.gbui - Simple Chat](./single-gbui.md)

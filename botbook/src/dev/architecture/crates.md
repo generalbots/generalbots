@@ -1,4 +1,4 @@
-# Module Structure 🟡 BETA
+# Module Structure
 
 The repository is a Cargo workspace of 123 members: six application crates, 117 feature crates under `botserver/crates/` and two vendored crates excluded from the workspace.
 
@@ -266,4 +266,4 @@ reached through `dep:<crate>` in a feature and mounted by a host module.
 
 - [Architecture Overview](./architecture.md) — how the crates are wired at runtime.
 - [Building from Source](./building.md) — toolchain, features and commands.
-- [Dev guide](../01-architecture.md) — the curated crate map.
+- [Dev guide](../architecture.md) — the curated crate map.

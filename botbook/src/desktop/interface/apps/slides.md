@@ -1,4 +1,4 @@
-# Slides 🟡 PREVIEW — IN TEST
+# Slides —
 
 <img src="../../../assets/suite/slides-screen.svg" alt="Slides presentation screen">
 
@@ -10,7 +10,7 @@ Slides is a presentation builder with themes and collaboration (registry descrip
 
 ## Open it
 
-The registry lists `slides` as always visible. Click **Start**, type **Slides** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `slides` as always visible. Click **Start**, type **Slides** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -43,4 +43,4 @@ Use **Presenter console** to present and **Delivery tools** for the delivery hel
 - [Sheet](./sheet.md)
 - [Office fidelity contract](./office-fidelity.md)
 - [Meet](./meet.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

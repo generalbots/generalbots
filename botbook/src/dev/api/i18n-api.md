@@ -1,4 +1,4 @@
-# Internationalization API 🟡 BETA
+# Internationalization API
 
 These routes are mounted outside a single named family and are listed in the grouped generated table.
 
@@ -55,7 +55,7 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-misc-2 reference](./generated/api-misc-2.md) - Full verified route table.
-- [Localization (i18n)](../../desktop/interface/i18n/README.md)
+- [Localization (i18n)](../../desktop/interface/i18n/index.md)
 - [i18n Server Surface](../../desktop/interface/i18n/server.md)
 - [i18n Client Runtime](../../desktop/interface/i18n/client.md)
 - [Admin API](./admin-api.md)

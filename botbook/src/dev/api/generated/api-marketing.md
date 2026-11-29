@@ -20,4 +20,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/marketing/unsubscribe/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/marketing/unsubscribe/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

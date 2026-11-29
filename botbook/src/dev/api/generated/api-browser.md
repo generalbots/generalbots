@@ -83,4 +83,4 @@ Base URL: `http://localhost:8080` — see
 | DELETE | `/api/browser/vm/:param/tabs/:param/attach` | schema not modeled | no | `botserver/crates/botbrowser/src/api/configure_routes.rs` |
 | POST | `/api/browser/vm/:param/tabs/:param/attach` | registered in crates/botbrowser/src/api/handle_tabs.rs; explicit conversation attach | yes | `botserver/crates/botbrowser/src/api/configure_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

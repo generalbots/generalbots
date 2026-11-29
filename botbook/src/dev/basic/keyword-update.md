@@ -1,4 +1,4 @@
-# UPDATE 🟡 BETA
+# UPDATE
 
 `UPDATE` changes rows in a table.
 
@@ -20,5 +20,5 @@
 - [MERGE](./keyword-merge.md)
 - [FIND](./keyword-find.md)
 - [TABLE](./keyword-table.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# Complete Keyword Reference 🟡 BETA
+# Complete Keyword Reference
 
 The closed catalog is the authority for which BASIC keywords exist.
 
@@ -44,4 +44,4 @@ The complete table is in [Generated BASIC Reference](./generated/index.md).
 - [Generated BASIC Reference](./generated/index.md)
 - [Generated BASIC reference](./generated/index.md)
 - [Grammar summary](./generated/grammar-summary.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)

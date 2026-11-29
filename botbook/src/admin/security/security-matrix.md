@@ -1,4 +1,4 @@
-# Security Matrix Reference 🟡 BETA
+# Security Matrix Reference
 
 Use this matrix to find the code that enforces a control, then verify the control on the running service.
 

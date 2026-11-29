@@ -1,4 +1,4 @@
-# Testing Architecture 🟡 BETA
+# Testing Architecture
 
 The test architecture is a workspace of unit, integration and browser suites that share the `bottest` harness.
 
@@ -100,4 +100,4 @@ Authority: `bottest/Cargo.toml` (features and test targets), `bottest/src/` (har
 - [CI/CD Integration](./ci-cd.md) — where the jobs run.
 - [End-to-End Testing](./e2e-testing.md) — browser suites in detail.
 - [Testing](./testing.md) — unit and integration practice.
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

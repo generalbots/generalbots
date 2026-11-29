@@ -1,4 +1,4 @@
-# .gbkb Knowledge Base 🟡 BETA
+# .gbkb Knowledge Base
 
 The `.gbkb` prefix holds the documents that a bot retrieves as grounding context during a conversation.
 
@@ -38,6 +38,6 @@ CLEAR KB "policies"
 
 ## Related
 
-- [Chapter 03: Knowledge Base](../knowledge-ai/README.md) — retrieval behaviour.
+- [Chapter 03: Knowledge Base](../knowledge-ai/index.md) — retrieval behaviour.
 - [USE KB](../basic/keyword-use-kb.md) — keyword reference.
 - [CLEAR KB](../basic/keyword-clear-kb.md) — keyword reference.

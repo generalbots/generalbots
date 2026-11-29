@@ -1,4 +1,4 @@
-# Validation 🟡 BETA
+# Validation
 
 Post-migration validation is a fixed set of checks that proves the new bot answers from the data you moved.
 
@@ -98,4 +98,4 @@ Keep the source export until validation passes, then close the issue with per-cr
 - [Common Migration Concepts](./common-concepts.md)
 - [Knowledge Base Migration](./kb-migration.md)
 - [Automation Scripts](./automation.md)
-- [Start using GB Lite](../../lite/01-start.md)
+- [Start using GB Lite](../../lite/start.md)

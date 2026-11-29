@@ -1,4 +1,4 @@
-# READ 🟡 BETA
+# READ
 
 `READ` loads the contents of a file.
 
@@ -33,5 +33,5 @@ content = READ "inbox/report.txt"
 - [UPLOAD](./keyword-upload.md)
 - [DELETE FILE](./keyword-delete-file.md)
 - [GET](./keyword-get.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

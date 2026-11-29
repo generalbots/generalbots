@@ -1,4 +1,4 @@
-# Player 🟡 PREVIEW - Media Viewer
+# Player — Media Viewer
 
 <img src="../../../assets/suite/player-flow.svg" alt="Player loading flow">
 
@@ -12,7 +12,7 @@ Player is the media player for the suite (registry description for `player`).
 
 ## Open it
 
-The registry lists `player` as always visible. Click **Start**, type **Player** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `player` as always visible. Click **Start**, type **Player** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

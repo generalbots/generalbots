@@ -1,4 +1,4 @@
-# SET_CONTEXT Keyword 🟡 BETA
+# SET_CONTEXT Keyword
 
 `SET CONTEXT` stores a named value in the conversation context.
 
@@ -30,5 +30,5 @@ SET CONTEXT "language" = "pt-BR"
 - [`SET BOT MEMORY`](./keyword-set-bot-memory.md)
 - [`GET BOT MEMORY`](./keyword-get-bot-memory.md)
 - [`SET SCHEDULE`](./keyword-set-schedule.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

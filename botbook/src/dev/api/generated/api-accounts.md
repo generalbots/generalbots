@@ -19,4 +19,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/accounts/add` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/accounts/add` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# DELETE FILE 🟡 BETA
+# DELETE FILE
 
 `DELETE FILE` removes a file from bot storage.
 
@@ -33,5 +33,5 @@ DELETE FILE "inbox/old.txt"
 - [WRITE](./keyword-write.md)
 - [COPY](./keyword-copy.md)
 - [MOVE](./keyword-move.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

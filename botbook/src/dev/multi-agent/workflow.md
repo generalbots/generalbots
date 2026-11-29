@@ -1,4 +1,4 @@
-# Task Workflow 🟡 BETA
+# Task Workflow
 
 A task in `botautotask` moves through classification, compilation, execution and approval using a fixed set of registered routes.
 
@@ -43,7 +43,7 @@ An action is approval-gated when the safety layer marks it as such. The approval
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Next Steps
 

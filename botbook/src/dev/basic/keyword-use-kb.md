@@ -1,4 +1,4 @@
-# USE KB 🟡 BETA
+# USE KB
 
 `USE KB` selects a knowledge base for the current session.
 
@@ -28,7 +28,7 @@ USE KB "product_manual"
 ## Related
 
 - [CLEAR KB](./keyword-clear-kb.md)
-- [Knowledge Base System](../knowledge-ai/README.md)
+- [Knowledge Base System](../knowledge-ai/index.md)
 - [Retrieval and RAG](../knowledge-ai/hybrid-search.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

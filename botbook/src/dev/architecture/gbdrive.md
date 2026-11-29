@@ -1,4 +1,4 @@
-# .gbdrive File Storage 🟡 BETA
+# .gbdrive File Storage
 
 The `.gbdrive` prefix is the Drive-owned area of a bot where user files and media are stored.
 

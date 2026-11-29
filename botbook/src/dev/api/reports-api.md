@@ -1,4 +1,4 @@
-# Reports API 🟡 BETA
+# Reports API
 
 The reports family holds the routes mounted for report generation and retrieval.
 
@@ -55,4 +55,4 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-reports reference](./generated/api-reports.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

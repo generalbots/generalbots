@@ -1,4 +1,4 @@
-# Recycle Bin 🟡 PREVIEW
+# Recycle Bin
 
 <img src="../../../assets/suite/recycle-screen.svg" alt="Recycle Bin screen">
 
@@ -10,7 +10,7 @@ Recycle Bin restores or permanently deletes trashed files from Drive (registry d
 
 ## Open it
 
-The registry lists `recycle` as preview-only. Turn on **Preview mode**, click **Start**, type **Recycle Bin** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `recycle` as preview-only. Turn on **Preview mode**, click **Start**, type **Recycle Bin** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -33,4 +33,4 @@ The registry lists `recycle` as preview-only. Turn on **Preview mode**, click **
 
 - [Drive](./drive.md) — where files are trashed and restored
 - [Backup and recovery](../../../dev/reference/backup-recovery.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

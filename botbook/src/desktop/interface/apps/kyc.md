@@ -1,4 +1,4 @@
-# KYC 🟡 PREVIEW - Identity Verification
+# KYC — Identity Verification
 
 ## What it is
 

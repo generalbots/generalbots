@@ -1,4 +1,4 @@
-# USE TOOL 🟡 BETA
+# USE TOOL
 
 `USE TOOL` invokes a named tool of the current bot.
 
@@ -30,5 +30,5 @@ USE TOOL "get_weather"
 - [CLEAR TOOLS](./keyword-clear-tools.md)
 - [Tool Definition](../api/tool-definition.md)
 - [PARAM Declaration](../api/param-declaration.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# OpenAI Frontier and General Bots 🟡 BETA
+# OpenAI Frontier and General Bots
 
 OpenAI Frontier and General Bots Desktop overlap as assistants, but differ in where the model and the data live.
 
@@ -57,4 +57,4 @@ Authority: `DESIGN-SYSTEM.md` §0, `.product.gblite`, root `AGENTS.md` and `bots
 - [Platform Comparison Matrix](./comparison-matrix.md)
 - [OpenClaw and General Bots](./openclaw.md)
 - [Security Policy](../../admin/security/security-policy.md)
-- [Choose where your words go](../../lite/04-settings.md)
+- [Choose where your words go](../../lite/settings.md)

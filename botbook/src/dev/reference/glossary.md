@@ -1,4 +1,4 @@
-# Glossary 🟡 BETA
+# Glossary
 
 This page defines the terms used in the four guides and points to the generated reference when a keyword's status matters.
 

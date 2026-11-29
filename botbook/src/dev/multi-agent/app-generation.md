@@ -1,4 +1,4 @@
-# App Generation 🟡 BETA
+# App Generation
 
 App generation compiles an intent into a task manifest, persists sources under the bot's Drive tree and exposes the result through the Designer and task APIs.
 
@@ -43,7 +43,7 @@ Apps in one bot share the bot's table scope. A table is attached to a task manif
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Next Steps
 

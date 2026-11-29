@@ -24,4 +24,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/peer/status` | schema not modeled | no | `botserver/src/main_module/routes/peer_network.rs` |
 | POST | `/api/peer/status` | schema not modeled | no | `botserver/src/main_module/routes/peer_network.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

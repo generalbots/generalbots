@@ -1,4 +1,4 @@
-# Multi-Tenant Data Isolation 🟢 STABLE
+# Multi-Tenant Data Isolation
 
 Prove that every CRUD path resolves the tenant from a verified source and that no client-supplied value can widen a query.
 

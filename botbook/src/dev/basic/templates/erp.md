@@ -1,4 +1,4 @@
-# ERP Template 🟡 BETA
+# ERP Template
 
 The ERP (Enterprise Resource Planning) template provides comprehensive inventory management, purchasing, and warehouse operations through a conversational AI interface.
 

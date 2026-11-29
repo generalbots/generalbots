@@ -22,4 +22,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/editor/save-as` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | POST | `/api/editor/undo` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -65,4 +65,4 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/health
 - [Environment variables](../environment-variables.md)
 - [LLM configuration](../llm-config.md)
 - [Drive integration](../drive.md)
-- [Admin operate guide](../../05-operate.md)
+- [Admin operate guide](../../operate.md)

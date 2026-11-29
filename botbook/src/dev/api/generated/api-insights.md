@@ -26,4 +26,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/insights/weekly` | registered in crates/botanalytics/src/insights.rs | yes | `botserver/crates/botanalytics/src/insights/handle_track_usage.rs` |
 | PUT | `/api/insights/weekly` | schema not modeled | no | `botserver/crates/botanalytics/src/insights/handle_track_usage.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

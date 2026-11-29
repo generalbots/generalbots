@@ -1,4 +1,4 @@
-# How To: Add Documents to Knowledge Base 🟡 BETA
+# How To: Add Documents to Knowledge Base
 
 **What it is.** A knowledge base is the bot's `.gbkb` package in Drive. Documents placed in its `docs/` prefix become retrieval sources for the bot's answers.
 
@@ -153,7 +153,7 @@ Each bot owns its own `.gbkb` package. Keep documents in the bot whose answers s
 
 - [Write Your First Dialog](./write-first-dialog.md)
 - [Create Your First Bot](./create-first-bot.md)
-- [How To... Tutorials](./README.md)
+- [How To... Tutorials](index.md)
 - [Knowledge Base](../../../dev/knowledge-ai/knowledge-base.md)
 
 ## Quick Reference

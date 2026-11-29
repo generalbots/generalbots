@@ -1,4 +1,4 @@
-# SAVE 🟡 BETA
+# SAVE
 
 `SAVE` writes a record to a table.
 
@@ -30,5 +30,5 @@ SAVE customer TO customers
 - [UPDATE](./keyword-update.md)
 - [DELETE](./keyword-delete.md)
 - [FIND](./keyword-find.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

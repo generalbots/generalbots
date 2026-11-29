@@ -1,4 +1,4 @@
-# SET USER MEMORY 🟡 BETA
+# SET USER MEMORY
 
 `SET USER MEMORY` writes a value to user-scoped memory.
 
@@ -21,5 +21,5 @@
 - [Memory Management](../knowledge-ai/memory-management.md)
 - [Multi-Agent Orchestration](../knowledge-ai/multi-agent-orchestration.md)
 - [User Context](../../admin/security/user-system-context.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

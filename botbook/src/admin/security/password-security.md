@@ -1,4 +1,4 @@
-# Password Security 🟡 BETA
+# Password Security
 
 Confirm that passwords and resets are owned by the directory service, and that General Bots stores no internal password database.
 

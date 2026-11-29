@@ -1,4 +1,4 @@
-# Development Setup 🟡 BETA
+# Development Setup
 
 A development setup is a debug build, a local stack started by `reset.sh`, and health checks on the canonical ports.
 
@@ -174,4 +174,4 @@ Read the [Code Standards](./standards.md) and [Pull Requests](./pull-requests.md
 - [Instructions for Logging Issues](./contributing-guidelines.md)
 - [Code Standards](./standards.md)
 - [Pull Requests](./pull-requests.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

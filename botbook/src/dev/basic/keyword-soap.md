@@ -1,4 +1,4 @@
-# SOAP 🟡 BETA
+# SOAP
 
 `SOAP` sends a SOAP request.
 
@@ -20,5 +20,5 @@
 - [GET](./keyword-get.md)
 - [GRAPHQL](./keyword-graphql.md)
 - [SET HEADER](./keyword-set-header.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

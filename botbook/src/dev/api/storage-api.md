@@ -1,4 +1,4 @@
-# Storage API 🟡 BETA
+# Storage API
 
 No route under a storage prefix is mounted in this server; Drive files are reached through the files family.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Generated api-files reference](./generated/api-files.md) - Routes that serve this topic.
 - [Document Processing API](./document-processing.md)
 - [Reports API](./reports-api.md)

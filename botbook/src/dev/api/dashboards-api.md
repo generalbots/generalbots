@@ -1,4 +1,4 @@
-# Dashboards API 🟡 BETA
+# Dashboards API
 
 The dashboards family holds the routes mounted for dashboard widgets and tiles.
 

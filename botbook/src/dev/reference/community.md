@@ -1,4 +1,4 @@
-# Community Guidelines 🟡 BETA
+# Community Guidelines
 
 The community works in issues, pull requests and code review, with the code of conduct applying to every space.
 
@@ -40,4 +40,4 @@ Plans, roadmaps and status tables live as issues, not as documentation (root `AG
 
 - [Code of Conduct](./code-of-conduct.md)
 - [Instructions for Logging Issues](./contributing-guidelines.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

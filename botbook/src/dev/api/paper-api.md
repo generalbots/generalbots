@@ -1,4 +1,4 @@
-# Paper API 🟡 BETA
+# Paper API
 
 No paper route is mounted in this server although paper URL constants are declared.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Docs API](./docs-api.md)
 - [Slides API](./slides-api.md)
 - [Research API](./research-api.md)

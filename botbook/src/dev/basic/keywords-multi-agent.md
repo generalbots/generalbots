@@ -1,4 +1,4 @@
-# Multi-Agent Keywords 🟡 BETA
+# Multi-Agent Keywords
 
 Multi-agent keywords address other bots and transfer the conversation between them.
 
@@ -30,5 +30,5 @@ The catalog registers `ADD BOT`, `DELEGATE TO BOT`, `BROADCAST TO BOTS`, `TRANSF
 - [DELEGATE TO BOT](./keyword-delegate-to-bot.md)
 - [BOT REFLECTION](./keyword-bot-reflection.md)
 - [Multi-Agent Orchestration](../knowledge-ai/multi-agent-orchestration.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

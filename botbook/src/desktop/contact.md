@@ -1,4 +1,4 @@
-# Contact 🟡 BETA
+# Contact
 
 This page lists the channels for security reports, community questions and legal documents in the Desktop guide.
 
@@ -34,7 +34,7 @@ Send data protection questions to `security@generalbots.org`. The address is pub
 
 ## Related
 
-- [Help — Desktop guide](./08-help.md)
+- [Help — Desktop guide](help.md)
 - [Desktop guide](./index.md)
 - [Introduction](./introduction.md)
 

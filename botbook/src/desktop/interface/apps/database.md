@@ -1,4 +1,4 @@
-# Database 🟡 PREVIEW - Schema Browser
+# Database — Schema Browser
 
 ## What it is
 

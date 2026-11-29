@@ -1,4 +1,4 @@
-# Configuration Parameters 🟡 BETA
+# Configuration Parameters
 
 Look up a parameter by finding its consumer in source, then verify the value the running bot actually reads.
 

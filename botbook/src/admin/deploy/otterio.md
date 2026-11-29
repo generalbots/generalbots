@@ -1,4 +1,4 @@
-# Drive Integration 🟡 BETA
+# Drive Integration
 
 Operate the OtterIO object store with Vault-issued credentials and verify that the runtime sees the objects you change.
 

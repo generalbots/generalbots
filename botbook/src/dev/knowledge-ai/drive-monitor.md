@@ -1,4 +1,4 @@
-# Drive Monitor 🟡 BETA
+# Drive Monitor
 
 The Drive monitor scans OtterIO buckets, materialises bots into the work directory and recompiles changed script and knowledge files.
 
@@ -60,7 +60,7 @@ Monitor logs use the `[drive_monitor]` prefix. Check them when a bot does not ap
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

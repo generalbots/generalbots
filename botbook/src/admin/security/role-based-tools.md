@@ -1,4 +1,4 @@
-# Role-Based Tool Access 🟡 BETA
+# Role-Based Tool Access
 
 Gate tool execution on the resolved `role` scope variable and prove that a non-admin session cannot run an admin tool.
 

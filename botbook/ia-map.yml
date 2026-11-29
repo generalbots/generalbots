@@ -1,9 +1,9 @@
 - old: 01-getting-started/README.md
-  title: Run and Talk 🟡 BETA
+  title: Run and Talk
   audience: end user
   guide: desktop
   chapter: desktop/getting-started
-  new: desktop/getting-started/README.md
+  new: desktop/getting-started/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -11,7 +11,7 @@
   notes: ''
   style_scope: legacy
 - old: 01-getting-started/first-conversation.md
-  title: First Conversation 🟡 BETA
+  title: First Conversation
   audience: new user
   guide: desktop
   chapter: desktop/getting-started
@@ -23,7 +23,7 @@
   notes: ''
   style_scope: legacy
 - old: 01-getting-started/installation.md
-  title: Installation 🟡 BETA
+  title: Installation
   audience: new user
   guide: desktop
   chapter: desktop/getting-started
@@ -35,7 +35,7 @@
   notes: ''
   style_scope: legacy
 - old: 01-getting-started/local-domains.md
-  title: Configuring Local Development Access 🟡 BETA
+  title: Configuring Local Development Access
   audience: operator
   guide: desktop
   chapter: desktop/getting-started
@@ -47,7 +47,7 @@
   notes: ''
   style_scope: legacy
 - old: 01-getting-started/overview.md
-  title: Overview 🟡 BETA
+  title: Overview
   audience: new user
   guide: desktop
   chapter: desktop/getting-started
@@ -59,7 +59,7 @@
   notes: ''
   style_scope: legacy
 - old: 01-getting-started/quick-start.md
-  title: Quick Start 🟡 BETA
+  title: Quick Start
   audience: new user
   guide: desktop
   chapter: desktop/getting-started
@@ -71,7 +71,7 @@
   notes: ''
   style_scope: legacy
 - old: 01-getting-started/sessions.md
-  title: Sessions and Channels 🟡 BETA
+  title: Sessions and Channels
   audience: new user
   guide: desktop
   chapter: desktop/getting-started
@@ -83,11 +83,11 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/README.md
-  title: Architecture & Packages 🟡 BETA
+  title: Architecture & Packages
   audience: developer
   guide: dev
   chapter: dev/architecture
-  new: dev/architecture/README.md
+  new: dev/architecture/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -95,7 +95,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/architecture.md
-  title: Architecture Overview 🟡 BETA
+  title: Architecture Overview
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -107,7 +107,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/autonomous-tasks.md
-  title: Autonomous Task AI 🟡 BETA
+  title: Autonomous Task AI
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -119,7 +119,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/building.md
-  title: Building from Source 🟡 BETA
+  title: Building from Source
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -131,7 +131,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/cargo-tools.md
-  title: Cargo Tools Reference 🟡 BETA
+  title: Cargo Tools Reference
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -143,7 +143,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/containers.md
-  title: Container Deployment (Incus) 🟡 BETA
+  title: Container Deployment (Incus)
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -155,7 +155,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/crates.md
-  title: Module Structure 🟡 BETA
+  title: Module Structure
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -167,7 +167,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/custom-keywords.md
-  title: Creating Custom Keywords 🟡 BETA
+  title: Creating Custom Keywords
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -179,7 +179,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/dependencies.md
-  title: Adding Dependencies 🟡 BETA
+  title: Adding Dependencies
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -191,7 +191,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/docker-deployment.md
-  title: Docker Deployment 🟡 BETA
+  title: Docker Deployment
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -203,7 +203,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/dynamic-plugin-manifest.md
-  title: Dynamic Plugin Manifest Engine 🟡 BETA
+  title: Dynamic Plugin Manifest Engine
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -215,7 +215,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/example-gbapp.md
-  title: 'Example: Creating a New gbapp Virtual Crate 🟡 BETA'
+  title: 'Example: Creating a New gbapp Virtual Crate'
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -227,7 +227,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/gbai.md
-  title: .gbai Architecture 🟡 BETA
+  title: .gbai Architecture
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -239,7 +239,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/gbdialog.md
-  title: .gbdialog Dialogs 🟡 BETA
+  title: .gbdialog Dialogs
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -251,7 +251,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/gbdrive.md
-  title: .gbdrive File Storage 🟡 BETA
+  title: .gbdrive File Storage
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -263,7 +263,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/gbkb.md
-  title: .gbkb Knowledge Base 🟡 BETA
+  title: .gbkb Knowledge Base
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -275,7 +275,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/gbot.md
-  title: .gbot Bot Configuration 🟡 BETA
+  title: .gbot Bot Configuration
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -287,7 +287,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/gbtheme.md
-  title: .gbtheme UI Theming 🟡 BETA
+  title: .gbtheme UI Theming
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -299,7 +299,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/infrastructure.md
-  title: Infrastructure Design 🟡 BETA
+  title: Infrastructure Design
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -311,7 +311,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/kubernetes-deployment.md
-  title: Kubernetes Deployment 🟡 BETA
+  title: Kubernetes Deployment
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -323,7 +323,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/network-contract.md
-  title: Network Contract 🟡 BETA
+  title: Network Contract
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -335,7 +335,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/observability.md
-  title: Observability 🟡 BETA
+  title: Observability
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -347,7 +347,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/philosophy.md
-  title: 'The gbapp Philosophy: Let Machines Do Machine Work 🟡 BETA'
+  title: 'The gbapp Philosophy: Let Machines Do Machine Work'
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -359,7 +359,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/scaling.md
-  title: Scaling and Load Balancing 🟡 BETA
+  title: Scaling and Load Balancing
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -371,7 +371,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/services.md
-  title: Service Layer 🟡 BETA
+  title: Service Layer
   audience: operator
   guide: dev
   chapter: dev/architecture
@@ -383,7 +383,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/summary.md
-  title: Package Documentation Overview 🟡 BETA
+  title: Package Documentation Overview
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -392,10 +392,11 @@
   canonical: dev/architecture/architecture.md
   merge_into: dev/architecture/architecture.md
   owner: null
-  notes: 'Merged into dev/architecture/architecture.md (#3006): the prefix map and runtime source tables are now the "Bot content packages" section.'
+  notes: 'Merged into dev/architecture/architecture.md (#3006): the prefix map and
+    runtime source tables are now the "Bot content packages" section.'
   style_scope: legacy
 - old: dev/architecture/summary.md
-  title: Package Documentation Overview 🟡 BETA
+  title: Package Documentation Overview
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -404,10 +405,10 @@
   canonical: dev/architecture/architecture.md
   merge_into: null
   owner: null
-  notes: 'Published alias retired with a 301 to Architecture Overview (#3006).'
+  notes: Published alias retired with a 301 to Architecture Overview (#3006).
   style_scope: new
 - old: 02-architecture-packages/template-analytics.md
-  title: Platform Analytics Template (analytics.gbai) 🟡 BETA
+  title: Platform Analytics Template (analytics.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -419,7 +420,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-api-client.md
-  title: API Client Template (api-client.gbai) 🟡 BETA
+  title: API Client Template (api-client.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -431,7 +432,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-attendance-crm.md
-  title: Attendance CRM Template (attendance-crm.gbai) 🟡 BETA
+  title: Attendance CRM Template (attendance-crm.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -443,7 +444,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-bi.md
-  title: Business Intelligence Template (bi.gbai) 🟡 BETA
+  title: Business Intelligence Template (bi.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -455,7 +456,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-crawler.md
-  title: Web Crawler Template (crawler.gbai) 🟡 BETA
+  title: Web Crawler Template (crawler.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -467,7 +468,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-crm-contacts.md
-  title: CRM Contacts Template 🟡 BETA
+  title: CRM Contacts Template
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -479,7 +480,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-crm.md
-  title: Sales CRM Template (crm.gbai) 🟡 BETA
+  title: Sales CRM Template (crm.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -491,7 +492,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-embedded.md
-  title: 'Template: Embedded Devices 🟡 BETA'
+  title: 'Template: Embedded Devices'
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -503,7 +504,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-law.md
-  title: Legal Document Processing Template (law.gbai) 🟡 BETA
+  title: Legal Document Processing Template (law.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -515,7 +516,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-llm-server.md
-  title: LLM Server Template (llm-server.gbai) 🟡 BETA
+  title: LLM Server Template (llm-server.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -527,7 +528,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-llm-tools.md
-  title: LLM Tools Template (llm-tools.gbai) 🟡 BETA
+  title: LLM Tools Template (llm-tools.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -539,7 +540,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-marketing.md
-  title: Marketing Automation Template (marketing.gbai) 🟡 BETA
+  title: Marketing Automation Template (marketing.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -551,7 +552,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-office.md
-  title: Office Automation Template (office.gbai) 🟡 BETA
+  title: Office Automation Template (office.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -563,7 +564,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-reminder.md
-  title: Reminder Template (reminder.gbai) 🟡 BETA
+  title: Reminder Template (reminder.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -575,7 +576,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-samples.md
-  title: Template Samples & Conversations 🟡 BETA
+  title: Template Samples & Conversations
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -587,7 +588,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/template-template.md
-  title: Template for Creating Templates (template.gbai) 🟡 BETA
+  title: Template for Creating Templates (template.gbai)
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -599,7 +600,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/templates.md
-  title: Bot Templates 🟡 BETA
+  title: Bot Templates
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -611,7 +612,7 @@
   notes: ''
   style_scope: legacy
 - old: 02-architecture-packages/testing-safety.md
-  title: Testing and Safety Tooling 🟡 BETA
+  title: Testing and Safety Tooling
   audience: developer
   guide: dev
   chapter: dev/architecture
@@ -623,11 +624,11 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/README.md
-  title: Knowledge & AI 🟡 BETA
+  title: Knowledge & AI
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
-  new: dev/knowledge-ai/README.md
+  new: dev/knowledge-ai/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -635,7 +636,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/ai-llm.md
-  title: AI and LLM 🟡 BETA
+  title: AI and LLM
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -647,7 +648,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/ai-sheet-cache.md
-  title: AI Sheet Cache 🟡 BETA
+  title: AI Sheet Cache
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -659,7 +660,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/attendant-llm-assist.md
-  title: LLM-Assisted Attendant Features 🟡 BETA
+  title: LLM-Assisted Attendant Features
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -671,7 +672,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/automation.md
-  title: Automation 🟡 BETA
+  title: Automation
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -683,7 +684,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/caching.md
-  title: Caching 🟡 BETA
+  title: Caching
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -695,7 +696,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/channel-setup.md
-  title: Channel Setup Guide 🟡 BETA
+  title: Channel Setup Guide
   audience: operator
   guide: dev
   chapter: dev/knowledge-ai
@@ -707,7 +708,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/channels.md
-  title: Multi-Channel Support 🟡 BETA
+  title: Multi-Channel Support
   audience: operator
   guide: dev
   chapter: dev/knowledge-ai
@@ -719,7 +720,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/conversation.md
-  title: Conversation Management 🟡 BETA
+  title: Conversation Management
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -731,7 +732,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/core-features.md
-  title: Core Features 🟡 BETA
+  title: Core Features
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -743,7 +744,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/drive-monitor.md
-  title: Drive Monitor 🟡 BETA
+  title: Drive Monitor
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -755,7 +756,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/editions.md
-  title: Feature Editions 🟡 BETA
+  title: Feature Editions
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -767,7 +768,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/email.md
-  title: Email Integration 🟡 BETA
+  title: Email Integration
   audience: operator
   guide: dev
   chapter: dev/knowledge-ai
@@ -779,7 +780,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/episodic-memory.md
-  title: Episodic Memory 🟡 BETA
+  title: Episodic Memory
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -791,7 +792,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/feature-map.md
-  title: Cargo Feature Map 🟡 BETA
+  title: Cargo Feature Map
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -803,7 +804,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/hybrid-search.md
-  title: Retrieval and RAG 🟡 BETA
+  title: Retrieval and RAG
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -815,7 +816,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/indexing.md
-  title: Document Indexing 🟡 BETA
+  title: Document Indexing
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -827,7 +828,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/intelligent-email-triaging.md
-  title: Intelligent Email Triaging 🟡 BETA
+  title: Intelligent Email Triaging
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -839,7 +840,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/kb-and-tools.md
-  title: KB and TOOL System Documentation 🟡 BETA
+  title: KB and TOOL System Documentation
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -851,7 +852,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/knowledge-base.md
-  title: Knowledge Base 🟡 BETA
+  title: Knowledge Base
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -863,7 +864,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/m365-comparison.md
-  title: Enterprise Platform Migration 🟡 BETA
+  title: Enterprise Platform Migration
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -875,7 +876,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/memory-management.md
-  title: Memory Management 🟡 BETA
+  title: Memory Management
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -887,7 +888,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/multi-agent-design.md
-  title: Multi-Agent Office Suite — Design Document (vision and plan) 🟡 BETA
+  title: Multi-Agent Office Suite — Design Document (vision and plan)
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -899,7 +900,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/multi-agent-orchestration.md
-  title: Multi-Agent Orchestration 🟡 BETA
+  title: Multi-Agent Orchestration
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -911,7 +912,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/platform-comparison.md
-  title: Platform Capabilities 🟡 BETA
+  title: Platform Capabilities
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -923,7 +924,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/project-app.md
-  title: Project App User Guide 🟡 BETA
+  title: Project App User Guide
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -935,7 +936,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/projects.md
-  title: Projects 🟡 BETA
+  title: Projects
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -947,7 +948,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/storage.md
-  title: Storage and Data 🟡 BETA
+  title: Storage and Data
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -959,7 +960,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/summary.md
-  title: Knowledge Base System Overview 🟡 BETA
+  title: Knowledge Base System Overview
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -971,7 +972,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/transfer-to-human.md
-  title: Transfer to Human 🟡 BETA
+  title: Transfer to Human
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -983,7 +984,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/vector-collections.md
-  title: Vector Collections 🟡 BETA
+  title: Vector Collections
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -995,7 +996,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/whats-new.md
-  title: What's New 🟡 BETA
+  title: What's New
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -1007,7 +1008,7 @@
   notes: ''
   style_scope: legacy
 - old: 03-knowledge-ai/whiteboard.md
-  title: Meeting Whiteboard User Guide 🟡 BETA
+  title: Meeting Whiteboard User Guide
   audience: end user
   guide: dev
   chapter: dev/knowledge-ai
@@ -1019,11 +1020,11 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/README.md
-  title: BASIC Scripting 🟡 BETA
+  title: BASIC Scripting
   audience: developer
   guide: dev
   chapter: dev/basic
-  new: dev/basic/README.md
+  new: dev/basic/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -1031,7 +1032,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/api-possibilities.md
-  title: API Possibilities 🟡 BETA
+  title: API Possibilities
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1043,7 +1044,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/basic-vs-automation-tools.md
-  title: 'BASIC vs Automation Tools: A Practical Comparison 🟡 BETA'
+  title: 'BASIC vs Automation Tools: A Practical Comparison'
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1055,7 +1056,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/basics.md
-  title: Dialog Basics 🟡 BETA
+  title: Dialog Basics
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1067,7 +1068,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/examples-consolidated.md
-  title: Webhook Integrations and Jobs Examples 🟡 BETA
+  title: Webhook Integrations and Jobs Examples
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1079,7 +1080,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/execution-modes.md
-  title: 'BASIC Execution Modes: RUNTIME vs WORKFLOW 🟡 BETA'
+  title: 'BASIC Execution Modes: RUNTIME vs WORKFLOW'
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1295,7 +1296,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-add-bot.md
-  title: ADD BOT Keywords 🟡 BETA
+  title: ADD BOT Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1307,7 +1308,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-add-member.md
-  title: ADD MEMBER Keywords 🟡 BETA
+  title: ADD MEMBER Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1319,7 +1320,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-add-suggestion.md
-  title: ADD SUGGESTION / CLEAR SUGGESTIONS Keywords 🟡 BETA
+  title: ADD SUGGESTION / CLEAR SUGGESTIONS Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1331,7 +1332,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-aggregate.md
-  title: AGGREGATE 🟡 BETA
+  title: AGGREGATE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1343,7 +1344,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-book.md
-  title: BOOK / BOOK_MEETING / CHECK_AVAILABILITY Keywords 🟡 BETA
+  title: BOOK / BOOK_MEETING / CHECK_AVAILABILITY Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1355,7 +1356,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-bot-reflection.md
-  title: BOT REFLECTION 🟡 BETA
+  title: BOT REFLECTION
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1367,7 +1368,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-card.md
-  title: CARD 🟡 BETA
+  title: CARD
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1379,7 +1380,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-clear-kb.md
-  title: CLEAR KB 🟡 BETA
+  title: CLEAR KB
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1391,7 +1392,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-clear-tools.md
-  title: CLEAR TOOLS Keyword 🟡 BETA
+  title: CLEAR TOOLS Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1403,7 +1404,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-compress.md
-  title: COMPRESS 🟡 BETA
+  title: COMPRESS
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1415,7 +1416,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-copy.md
-  title: COPY 🟡 BETA
+  title: COPY
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1427,7 +1428,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-create-draft.md
-  title: CREATE DRAFT Keyword 🟡 BETA
+  title: CREATE DRAFT Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1439,7 +1440,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-create-site.md
-  title: CREATE SITE Keyword 🟡 BETA
+  title: CREATE SITE Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1451,7 +1452,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-create-task.md
-  title: CREATE TASK 🟡 BETA
+  title: CREATE TASK
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1463,7 +1464,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-delegate-to-bot.md
-  title: DELEGATE TO BOT 🟡 BETA
+  title: DELEGATE TO BOT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1475,7 +1476,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-delete-file.md
-  title: DELETE FILE 🟡 BETA
+  title: DELETE FILE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1487,7 +1488,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-delete-http.md
-  title: DELETE HTTP 🟡 BETA
+  title: DELETE HTTP
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1499,7 +1500,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-delete.md
-  title: DELETE 🟡 BETA
+  title: DELETE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1511,7 +1512,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-download.md
-  title: DOWNLOAD 🟡 BETA
+  title: DOWNLOAD
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1523,7 +1524,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-exit-for.md
-  title: EXIT FOR Keyword 🟡 BETA
+  title: EXIT FOR Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1535,7 +1536,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-extract.md
-  title: EXTRACT 🟡 BETA
+  title: EXTRACT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1547,7 +1548,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-face-api.md
-  title: Face API Keywords 🟡 BETA
+  title: Face API Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1559,7 +1560,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-fill.md
-  title: FILL 🟡 BETA
+  title: FILL
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1571,7 +1572,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-filter.md
-  title: FILTER 🟡 BETA
+  title: FILTER
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1583,7 +1584,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-find.md
-  title: FIND 🟡 BETA
+  title: FIND
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1595,7 +1596,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-first.md
-  title: FIRST Keyword 🟡 BETA
+  title: FIRST Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1607,7 +1608,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-for-each.md
-  title: FOR EACH Keyword 🟡 BETA
+  title: FOR EACH Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1619,7 +1620,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-format.md
-  title: FORMAT Keyword 🟡 BETA
+  title: FORMAT Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1631,7 +1632,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-generate-pdf.md
-  title: GENERATE PDF 🟡 BETA
+  title: GENERATE PDF
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1643,7 +1644,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-get-bot-memory.md
-  title: GET BOT MEMORY 🟡 BETA
+  title: GET BOT MEMORY
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1655,7 +1656,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-get-user-memory.md
-  title: GET USER MEMORY 🟡 BETA
+  title: GET USER MEMORY
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1667,7 +1668,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-get.md
-  title: GET Keyword 🟡 BETA
+  title: GET Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1679,7 +1680,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-goto.md
-  title: GOTO Keyword 🟡 BETA
+  title: GOTO Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1691,7 +1692,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-graphql.md
-  title: GRAPHQL 🟡 BETA
+  title: GRAPHQL
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1703,7 +1704,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-group-by.md
-  title: GROUP BY 🟡 BETA
+  title: GROUP BY
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1715,7 +1716,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-hear.md
-  title: HEAR Keyword 🟡 BETA
+  title: HEAR Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1727,7 +1728,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-insert.md
-  title: INSERT 🟡 BETA
+  title: INSERT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1739,7 +1740,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-instr.md
-  title: INSTR 🟡 BETA
+  title: INSTR
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1751,7 +1752,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-is-numeric.md
-  title: IS NUMERIC 🟡 BETA
+  title: IS NUMERIC
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1763,7 +1764,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-join.md
-  title: JOIN 🟡 BETA
+  title: JOIN
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1775,7 +1776,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-kb-collection-stats.md
-  title: KB COLLECTION STATS 🟡 BETA
+  title: KB COLLECTION STATS
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1787,7 +1788,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-kb-documents-added-since.md
-  title: KB DOCUMENTS ADDED SINCE 🟡 BETA
+  title: KB DOCUMENTS ADDED SINCE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1799,7 +1800,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-kb-documents-count.md
-  title: KB DOCUMENTS COUNT 🟡 BETA
+  title: KB DOCUMENTS COUNT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1811,7 +1812,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-kb-list-collections.md
-  title: KB LIST COLLECTIONS 🟡 BETA
+  title: KB LIST COLLECTIONS
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1823,7 +1824,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-kb-statistics.md
-  title: KB STATISTICS 🟡 BETA
+  title: KB STATISTICS
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1835,7 +1836,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-kb-storage-size.md
-  title: KB STORAGE SIZE 🟡 BETA
+  title: KB STORAGE SIZE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1847,7 +1848,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-last.md
-  title: LAST Keyword 🟡 BETA
+  title: LAST Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1859,7 +1860,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-list.md
-  title: LIST 🟡 BETA
+  title: LIST
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1871,7 +1872,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-map.md
-  title: MAP 🟡 BETA
+  title: MAP
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1883,7 +1884,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-merge-pdf.md
-  title: MERGE PDF 🟡 BETA
+  title: MERGE PDF
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1895,7 +1896,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-merge.md
-  title: MERGE 🟡 BETA
+  title: MERGE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1907,7 +1908,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-model-route.md
-  title: MODEL ROUTE Keywords 🟡 BETA
+  title: MODEL ROUTE Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1919,7 +1920,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-move.md
-  title: MOVE 🟡 BETA
+  title: MOVE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1931,7 +1932,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-on-change.md
-  title: ON CHANGE 🟡 BETA
+  title: ON CHANGE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1943,7 +1944,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-on-email.md
-  title: ON EMAIL 🟡 BETA
+  title: ON EMAIL
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1955,7 +1956,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-on-error.md
-  title: ON ERROR RESUME NEXT 🟡 BETA
+  title: ON ERROR RESUME NEXT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1967,7 +1968,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-on-update-of.md
-  title: ON UPDATE OF 🟡 BETA
+  title: ON UPDATE OF
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1979,7 +1980,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-on.md
-  title: ON Keyword 🟡 BETA
+  title: ON Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -1991,7 +1992,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-patch.md
-  title: PATCH 🟡 BETA
+  title: PATCH
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2003,7 +2004,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-pivot.md
-  title: PIVOT 🟡 BETA
+  title: PIVOT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2015,7 +2016,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-play.md
-  title: PLAY 🟡 BETA
+  title: PLAY
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2027,7 +2028,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-post-to.md
-  title: POST TO 🟡 BETA
+  title: POST TO
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2039,7 +2040,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-post.md
-  title: POST 🟡 BETA
+  title: POST
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2051,7 +2052,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-print.md
-  title: PRINT 🟡 BETA
+  title: PRINT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2063,7 +2064,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-put.md
-  title: PUT 🟡 BETA
+  title: PUT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2075,7 +2076,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-qrcode.md
-  title: QR CODE 🟡 BETA
+  title: QR CODE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2087,7 +2088,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-read.md
-  title: READ 🟡 BETA
+  title: READ
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2099,7 +2100,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-reference-complete.md
-  title: Complete Keyword Reference 🟡 BETA
+  title: Complete Keyword Reference
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2111,7 +2112,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-remember.md
-  title: REMEMBER / RECALL Keywords 🟡 BETA
+  title: REMEMBER / RECALL Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2123,7 +2124,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-run-code.md
-  title: RUN PYTHON / RUN JAVASCRIPT / RUN BASH 🟡 BETA
+  title: RUN PYTHON / RUN JAVASCRIPT / RUN BASH
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2135,7 +2136,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-save.md
-  title: SAVE 🟡 BETA
+  title: SAVE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2147,7 +2148,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-send-mail.md
-  title: SEND MAIL 🟡 BETA
+  title: SEND MAIL
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2159,7 +2160,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-send-template.md
-  title: SEND TEMPLATE Keywords 🟡 BETA
+  title: SEND TEMPLATE Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2171,7 +2172,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-set-bot-memory.md
-  title: SET BOT MEMORY 🟡 BETA
+  title: SET BOT MEMORY
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2183,7 +2184,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-set-context.md
-  title: SET_CONTEXT Keyword 🟡 BETA
+  title: SET_CONTEXT Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2195,7 +2196,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-set-header.md
-  title: SET HEADER 🟡 BETA
+  title: SET HEADER
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2207,7 +2208,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-set-schedule.md
-  title: SET SCHEDULE 🟡 BETA
+  title: SET SCHEDULE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2219,7 +2220,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-set-user-memory.md
-  title: SET USER MEMORY 🟡 BETA
+  title: SET USER MEMORY
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2231,7 +2232,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-set-user.md
-  title: SET USER Keyword 🟡 BETA
+  title: SET USER Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2243,7 +2244,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-set.md
-  title: SET 🟡 BETA
+  title: SET
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2255,7 +2256,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-sms.md
-  title: SEND SMS 🟡 BETA
+  title: SEND SMS
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2267,7 +2268,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-soap.md
-  title: SOAP 🟡 BETA
+  title: SOAP
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2279,7 +2280,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-start-meet.md
-  title: START MEET / JOIN MEET Keywords 🟡 BETA
+  title: START MEET / JOIN MEET Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2291,7 +2292,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-switch.md
-  title: SWITCH 🟡 BETA
+  title: SWITCH
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2303,7 +2304,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-synchronize.md
-  title: SYNCHRONIZE 🟡 BETA
+  title: SYNCHRONIZE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2315,7 +2316,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-table.md
-  title: TABLE Keyword 🟡 BETA
+  title: TABLE Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2327,7 +2328,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-talk.md
-  title: TALK 🟡 BETA
+  title: TALK
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2339,7 +2340,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-think-kb.md
-  title: THINK KB 🟡 BETA
+  title: THINK KB
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2351,7 +2352,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-update.md
-  title: UPDATE 🟡 BETA
+  title: UPDATE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2363,7 +2364,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-upload.md
-  title: UPLOAD 🟡 BETA
+  title: UPLOAD
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2375,7 +2376,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-use-account.md
-  title: USE ACCOUNT 🟡 BETA
+  title: USE ACCOUNT
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2387,7 +2388,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-use-kb.md
-  title: USE KB 🟡 BETA
+  title: USE KB
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2399,7 +2400,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-use-mcp.md
-  title: USE MCP 🟡 BETA
+  title: USE MCP
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2411,7 +2412,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-use-model.md
-  title: USE MODEL 🟡 BETA
+  title: USE MODEL
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2423,7 +2424,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-use-tool.md
-  title: USE TOOL 🟡 BETA
+  title: USE TOOL
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2435,7 +2436,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-use-website.md
-  title: USE WEBSITE Keyword 🟡 BETA
+  title: USE WEBSITE Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2447,7 +2448,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-wait.md
-  title: WAIT Keyword 🟡 BETA
+  title: WAIT Keyword
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2459,7 +2460,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-weather.md
-  title: WEATHER / FORECAST Keywords 🟡 BETA
+  title: WEATHER / FORECAST Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2471,7 +2472,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-webhook.md
-  title: WEBHOOK 🟡 BETA
+  title: WEBHOOK
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2483,7 +2484,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keyword-write.md
-  title: WRITE 🟡 BETA
+  title: WRITE
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2495,7 +2496,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-data.md
-  title: Data Operations 🟡 BETA
+  title: Data Operations
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2507,7 +2508,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-file.md
-  title: File Operations 🟡 BETA
+  title: File Operations
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2519,7 +2520,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-gpio.md
-  title: GPIO & IoT Keywords 🟡 BETA
+  title: GPIO & IoT Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2531,7 +2532,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-http.md
-  title: HTTP & API Operations 🟡 BETA
+  title: HTTP & API Operations
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2543,7 +2544,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-kb-statistics.md
-  title: KB Statistics Keywords 🟡 BETA
+  title: KB Statistics Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2555,7 +2556,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-lead-scoring.md
-  title: Lead Scoring Keywords 🟡 BETA
+  title: Lead Scoring Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2567,7 +2568,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-media.md
-  title: Media & Messaging Keywords 🟡 BETA
+  title: Media & Messaging Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2579,7 +2580,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-multi-agent.md
-  title: Multi-Agent Keywords 🟡 BETA
+  title: Multi-Agent Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2591,7 +2592,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords-social-media.md
-  title: Social Media Keywords 🟡 BETA
+  title: Social Media Keywords
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2603,7 +2604,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/keywords.md
-  title: Keyword Reference 🟡 BETA
+  title: Keyword Reference
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2615,7 +2616,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/prompt-blocks.md
-  title: 'Prompt Blocks: BEGIN SYSTEM PROMPT, BEGIN TALK & Channel Prompts 🟡 BETA'
+  title: 'Prompt Blocks: BEGIN SYSTEM PROMPT, BEGIN TALK & Channel Prompts'
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2627,7 +2628,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/script-execution-flow.md
-  title: Script Execution Flow & Entry Points 🟡 BETA
+  title: Script Execution Flow & Entry Points
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2639,7 +2640,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/template-enrollment.md
-  title: Enrollment Tool Example 🟡 BETA
+  title: Enrollment Tool Example
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2651,7 +2652,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/template-start.md
-  title: start.bas Template 🟡 BETA
+  title: start.bas Template
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2663,7 +2664,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/template-summary.md
-  title: generate-summary.bas Template 🟡 BETA
+  title: generate-summary.bas Template
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2675,7 +2676,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/template-variables.md
-  title: Template Variables 🟡 BETA
+  title: Template Variables
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2687,7 +2688,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/ai-search.md
-  title: AI Search Template 🟡 BETA
+  title: AI Search Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2699,7 +2700,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/analytics-dashboard.md
-  title: Analytics Dashboard Template 🟡 BETA
+  title: Analytics Dashboard Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2711,7 +2712,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/announcements.md
-  title: Announcements Template 🟡 BETA
+  title: Announcements Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2723,7 +2724,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/auth.md
-  title: Authentication Template 🟡 BETA
+  title: Authentication Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2735,7 +2736,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/backup.md
-  title: Backup Template 🟡 BETA
+  title: Backup Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2747,7 +2748,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/bank.md
-  title: Bank Template 🟡 BETA
+  title: Bank Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2759,7 +2760,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/broadcast.md
-  title: Broadcast Template 🟡 BETA
+  title: Broadcast Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2771,7 +2772,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/default.md
-  title: Default Template 🟡 BETA
+  title: Default Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2783,7 +2784,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/edu.md
-  title: Education Template 🟡 BETA
+  title: Education Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2795,7 +2796,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/employees.md
-  title: HR Employees Template 🟡 BETA
+  title: HR Employees Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2807,7 +2808,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/enrollment.md
-  title: Enrollment Template 🟡 BETA
+  title: Enrollment Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2819,7 +2820,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/erp.md
-  title: ERP Template 🟡 BETA
+  title: ERP Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2831,7 +2832,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/helpdesk.md
-  title: IT Helpdesk Template 🟡 BETA
+  title: IT Helpdesk Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2843,7 +2844,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/privacy.md
-  title: Privacy Template 🟡 BETA
+  title: Privacy Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2855,7 +2856,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/sales-pipeline.md
-  title: Sales Pipeline Template 🟡 BETA
+  title: Sales Pipeline Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2867,7 +2868,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/start.md
-  title: Start Template 🟡 BETA
+  title: Start Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2879,7 +2880,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/store.md
-  title: Store Template 🟡 BETA
+  title: Store Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2891,7 +2892,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/talk-to-data.md
-  title: Talk to Data Template 🟡 BETA
+  title: Talk to Data Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2903,7 +2904,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates/whatsapp.md
-  title: WhatsApp Template 🟡 BETA
+  title: WhatsApp Template
   audience: developer
   guide: dev
   chapter: dev/basic/templates
@@ -2915,7 +2916,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/templates.md
-  title: Template Examples 🟡 BETA
+  title: Template Examples
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2927,7 +2928,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/tools-data-sync.md
-  title: Data Sync Tools 🟡 BETA
+  title: Data Sync Tools
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2939,7 +2940,7 @@
   notes: ''
   style_scope: legacy
 - old: 04-basic-scripting/universal-messaging.md
-  title: Universal Messaging & Multi-Channel 🟡 BETA
+  title: Universal Messaging & Multi-Channel
   audience: developer
   guide: dev
   chapter: dev/basic
@@ -2951,11 +2952,11 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/README.md
-  title: Multi-Agent Orchestration 🟡 BETA
+  title: Multi-Agent Orchestration
   audience: developer
   guide: dev
   chapter: dev/multi-agent
-  new: dev/multi-agent/README.md
+  new: dev/multi-agent/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -2963,7 +2964,7 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/agent-workspaces.md
-  title: Agent Workspaces 🟡 BETA
+  title: Agent Workspaces
   audience: developer
   guide: dev
   chapter: dev/multi-agent
@@ -2975,7 +2976,7 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/api-reference.md
-  title: API Reference 🟡 BETA
+  title: API Reference
   audience: developer
   guide: dev
   chapter: dev/multi-agent
@@ -2987,7 +2988,7 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/app-generation.md
-  title: App Generation 🟡 BETA
+  title: App Generation
   audience: developer
   guide: dev
   chapter: dev/multi-agent
@@ -2999,7 +3000,7 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/data-model.md
-  title: Data Model 🟡 BETA
+  title: Data Model
   audience: developer
   guide: dev
   chapter: dev/multi-agent
@@ -3011,7 +3012,7 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/designer.md
-  title: Designer 🟡 BETA
+  title: Designer
   audience: developer
   guide: dev
   chapter: dev/multi-agent
@@ -3023,7 +3024,7 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/examples.md
-  title: Examples 🟡 BETA
+  title: Examples
   audience: developer
   guide: dev
   chapter: dev/multi-agent
@@ -3035,7 +3036,7 @@
   notes: ''
   style_scope: legacy
 - old: 05-multi-agent/workflow.md
-  title: Task Workflow 🟡 BETA
+  title: Task Workflow
   audience: developer
   guide: dev
   chapter: dev/multi-agent
@@ -3047,11 +3048,11 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/README.md
-  title: Channels & Connectivity 🟡 BETA
+  title: Channels & Connectivity
   audience: operator
   guide: admin
   chapter: admin/channels
-  new: admin/channels/README.md
+  new: admin/channels/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -3059,7 +3060,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/attendance-queue.md
-  title: Attendance Queue Module 🟡 BETA
+  title: Attendance Queue Module
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3071,7 +3072,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/catalog.md
-  title: Service Catalog 🟡 BETA
+  title: Service Catalog
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3083,7 +3084,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/channels.md
-  title: Channel Integrations 🟡 BETA
+  title: Channel Integrations
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3263,7 +3264,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/console.md
-  title: Console Module (XtreeUI) 🟡 BETA
+  title: Console Module (XtreeUI)
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3275,7 +3276,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/directory.md
-  title: Directory Services 🟡 BETA
+  title: Directory Services
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3287,7 +3288,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/hosting-dns.md
-  title: Hosting, DNS, and MDA Integration 🟡 BETA
+  title: Hosting, DNS, and MDA Integration
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3299,7 +3300,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/llm-providers.md
-  title: LLM Providers 🟡 BETA
+  title: LLM Providers
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3311,7 +3312,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/multimodal.md
-  title: Multimodal Module 🟡 BETA
+  title: Multimodal Module
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3323,7 +3324,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/nvidia.md
-  title: NVIDIA GPU Module 🟡 BETA
+  title: NVIDIA GPU Module
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3335,7 +3336,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/signature-matrix.md
-  title: Inbound Webhook Signature Matrix 🟡 BETA
+  title: Inbound Webhook Signature Matrix
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3347,7 +3348,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/storage.md
-  title: Storage Services 🟡 BETA
+  title: Storage Services
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3359,7 +3360,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/teams-channel.md
-  title: Teams Channel 🟡 BETA
+  title: Teams Channel
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3371,7 +3372,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/telegram-channel.md
-  title: Telegram Channel 🟡 BETA
+  title: Telegram Channel
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3383,7 +3384,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/timeseries.md
-  title: Time-Series Database Module 🟡 BETA
+  title: Time-Series Database Module
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3395,7 +3396,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/weather.md
-  title: Weather API Integration 🟡 BETA
+  title: Weather API Integration
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3407,7 +3408,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/whatsapp-admin-automation.md
-  title: WhatsApp Admin Automation 🟡 BETA
+  title: WhatsApp Admin Automation
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3419,7 +3420,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/whatsapp-examples.md
-  title: Code Examples for WhatsApp Integration 🟡 BETA
+  title: Code Examples for WhatsApp Integration
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3431,7 +3432,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/whatsapp-quick-reference.md
-  title: Quick Reference Guide 🟡 BETA
+  title: Quick Reference Guide
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3443,7 +3444,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/whatsapp-quick-start.md
-  title: Quick Start Guide 🟡 BETA
+  title: Quick Start Guide
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3455,7 +3456,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/whatsapp-troubleshooting.md
-  title: Troubleshooting Guide 🟡 BETA
+  title: Troubleshooting Guide
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3467,7 +3468,7 @@
   notes: ''
   style_scope: legacy
 - old: 06-channels/whatsapp-webhooks.md
-  title: Webhook Configuration Guide 🟡 BETA
+  title: Webhook Configuration Guide
   audience: operator
   guide: admin
   chapter: admin/channels
@@ -3479,11 +3480,11 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/README.md
-  title: User Interface 🟡 BETA
+  title: User Interface
   audience: end user
   guide: desktop
   chapter: desktop/interface
-  new: desktop/interface/README.md
+  new: desktop/interface/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -3491,7 +3492,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/admin-user-views.md
-  title: Admin vs User Views 🟡 BETA
+  title: Admin vs User Views
   audience: developer
   guide: desktop
   chapter: desktop/interface
@@ -3515,7 +3516,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/app-action-model.md
-  title: App Action Model 🟢 GA
+  title: App Action Model
   audience: developer
   guide: desktop
   chapter: desktop/interface
@@ -3527,7 +3528,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/app-support-matrix.md
-  title: Supported Matrix 🟢 GA
+  title: Supported Matrix
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -3539,11 +3540,11 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/README.md
-  title: Suite Apps 🟡 PREVIEW
+  title: Suite Apps
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
-  new: desktop/interface/apps/README.md
+  new: desktop/interface/apps/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -3551,7 +3552,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/about.md
-  title: About 🟡 PREVIEW - General Bots
+  title: About — General Bots
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3563,7 +3564,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/admin.md
-  title: Admin 🟡 PREVIEW - Administration Panel
+  title: Admin — Administration Panel
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3575,7 +3576,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/analytics.md
-  title: Analytics 🟡 PREVIEW - Dashboards
+  title: Analytics — Dashboards
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3587,7 +3588,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/attendant.md
-  title: Attendant 🟡 PREVIEW - Human Agent Console
+  title: Attendant — Human Agent Console
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3599,7 +3600,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/auth.md
-  title: Auth 🟡 PREVIEW - Login
+  title: Auth — Login
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3611,7 +3612,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/automations.md
-  title: Automations 🟡 PREVIEW
+  title: Automations
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3623,7 +3624,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/banking.md
-  title: Banking 🟡 PREVIEW - Financial Reconciliation
+  title: Banking — Financial Reconciliation
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3635,7 +3636,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/billing.md
-  title: Billing 🟡 PREVIEW - Invoices, Payments & Quotes
+  title: Billing — Invoices, Payments & Quotes
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3647,7 +3648,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/biometry.md
-  title: Biometry 🟡 PREVIEW
+  title: Biometry
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3659,7 +3660,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/browser.md
-  title: Browser 🟡 PREVIEW - Web Browser
+  title: Browser — Web Browser
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3671,7 +3672,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/calendar.md
-  title: Calendar 🟡 PREVIEW - Scheduling
+  title: Calendar — Scheduling
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3683,7 +3684,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/campaigns.md
-  title: Campaigns 🟡 PREVIEW - Marketing
+  title: Campaigns — Marketing
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3695,7 +3696,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/canvas.md
-  title: Canvas 🟡 PREVIEW - Whiteboard
+  title: Canvas — Whiteboard
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3707,7 +3708,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/chat.md
-  title: Chat 🟢 GA - AI Assistant
+  title: Chat — AI Assistant
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3719,7 +3720,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/clock-widget.md
-  title: Clock Widget 🟡 PREVIEW
+  title: Clock Widget
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3731,7 +3732,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/compliance-api.md
-  title: Compliance API Reference 🟡 PREVIEW
+  title: Compliance API Reference
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3743,7 +3744,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/compliance.md
-  title: Compliance 🟡 PREVIEW - ISO 27001
+  title: Compliance — ISO 27001
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3755,7 +3756,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/concierge.md
-  title: Concierge 🟡 PREVIEW
+  title: Concierge
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3767,7 +3768,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/crm.md
-  title: CRM 🟡 PREVIEW - Customer Relationship Management
+  title: CRM — Customer Relationship Management
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3779,7 +3780,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/dashboards.md
-  title: Dashboards 🟡 PREVIEW
+  title: Dashboards
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3791,7 +3792,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/database.md
-  title: Database 🟡 PREVIEW - Schema Browser
+  title: Database — Schema Browser
   audience: developer
   guide: desktop
   chapter: desktop/interface/apps
@@ -3803,7 +3804,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/designer.md
-  title: Designer 🟡 PREVIEW - Visual Builder
+  title: Designer — Visual Builder
   audience: developer
   guide: desktop
   chapter: desktop/interface/apps
@@ -3815,7 +3816,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/desktop.md
-  title: Desktop 🟡 PREVIEW - Virtual Desktop
+  title: Desktop — Virtual Desktop
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3827,7 +3828,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/docs.md
-  title: Docs 🟡 PREVIEW — IN TEST
+  title: Docs —
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3839,7 +3840,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/drive.md
-  title: Drive 🟢 GA - File Management
+  title: Drive — File Management
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3851,7 +3852,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/editor.md
-  title: Editor 🟡 PREVIEW
+  title: Editor
   audience: developer
   guide: desktop
   chapter: desktop/interface/apps
@@ -3863,7 +3864,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/fraud.md
-  title: Anti-Fraud 🟡 PREVIEW - Anti-Fraud Engine
+  title: Anti-Fraud — Anti-Fraud Engine
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3875,7 +3876,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/generated/cards.md
-  title: Suite App Cards (generated) 🟡 BETA
+  title: Suite App Cards (generated)
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps/generated
@@ -3887,7 +3888,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/generated/registry.md
-  title: App Registry (generated) 🟡 BETA
+  title: App Registry (generated)
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps/generated
@@ -3899,7 +3900,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/goals.md
-  title: Goals 🟡 PREVIEW - OKR Management
+  title: Goals — OKR Management
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3911,7 +3912,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/handoff.md
-  title: Handoff 🟡 PREVIEW - Chatbot Analytics
+  title: Handoff — Chatbot Analytics
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3923,7 +3924,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/hr.md
-  title: HR 🟡 PREVIEW - Human Resources
+  title: HR — Human Resources
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3935,7 +3936,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/integrations.md
-  title: Integrations 🟡 PREVIEW - Connector Platform
+  title: Integrations — Connector Platform
   audience: operator
   guide: desktop
   chapter: desktop/interface/apps
@@ -3947,7 +3948,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/jukebox.md
-  title: JukeBox 🟡 PREVIEW
+  title: JukeBox
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3959,7 +3960,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/kyc.md
-  title: KYC 🟡 PREVIEW - Identity Verification
+  title: KYC — Identity Verification
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3971,7 +3972,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/learn.md
-  title: Learn 🟡 PREVIEW - E-Learning
+  title: Learn — E-Learning
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3983,7 +3984,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/lists.md
-  title: Lists 🟡 PREVIEW - Marketing Lists
+  title: Lists — Marketing Lists
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -3995,7 +3996,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/mail.md
-  title: Mail 🟡 PREVIEW (advanced) - Email Client
+  title: Mail — Email Client
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4007,7 +4008,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/meet.md
-  title: Meet 🟡 PREVIEW - Video Calls
+  title: Meet — Video Calls
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4019,7 +4020,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/memory.md
-  title: Memory 🟡 PREVIEW
+  title: Memory
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4031,7 +4032,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/minutes.md
-  title: Minutes 🟡 PREVIEW - Meeting Minutes
+  title: Minutes — Meeting Minutes
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4043,7 +4044,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/monitoring.md
-  title: Monitoring 🟡 PREVIEW - System Health
+  title: Monitoring — System Health
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4055,7 +4056,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/notes.md
-  title: Sticky Notes 🟡 PREVIEW
+  title: Sticky Notes
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4067,7 +4068,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/o365.md
-  title: o365 🟡 PREVIEW - Unified Office Productivity
+  title: o365 — Unified Office Productivity
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4091,7 +4092,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/paper.md
-  title: Paper 🟡 PREVIEW - AI Writing
+  title: Paper — AI Writing
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4103,7 +4104,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/people.md
-  title: People 🟡 PREVIEW - Contacts
+  title: People — Contacts
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4115,7 +4116,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/photos.md
-  title: Photos 🟡 PREVIEW
+  title: Photos
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4127,7 +4128,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/plan.md
-  title: Plan 🟡 PREVIEW
+  title: Plan
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4139,7 +4140,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/player.md
-  title: Player 🟡 PREVIEW - Media Viewer
+  title: Player — Media Viewer
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4151,7 +4152,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/pos.md
-  title: POS 🟡 PREVIEW - Point of Sale
+  title: POS — Point of Sale
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4163,7 +4164,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/products.md
-  title: Products 🟡 PREVIEW - Product & Service Catalog
+  title: Products — Product & Service Catalog
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4175,7 +4176,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/project.md
-  title: Project 🟡 PREVIEW - Project Management
+  title: Project — Project Management
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4187,7 +4188,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/recycle.md
-  title: Recycle Bin 🟡 PREVIEW
+  title: Recycle Bin
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4199,7 +4200,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/research.md
-  title: Research 🟡 PREVIEW - AI Search
+  title: Research — AI Search
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4211,7 +4212,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/retail.md
-  title: Retail 🟡 PREVIEW
+  title: Retail
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4223,7 +4224,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/sales.md
-  title: Sales 🟡 PREVIEW - CRM Pipeline
+  title: Sales — CRM Pipeline
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4235,7 +4236,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/settings.md
-  title: Settings 🟡 PREVIEW - User Preferences
+  title: Settings — User Preferences
   audience: operator
   guide: desktop
   chapter: desktop/interface/apps
@@ -4247,7 +4248,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/sheet-parity-plan.md
-  title: Sheet — Desktop Spreadsheet Parity Plan 🟡 PREVIEW
+  title: Sheet — Desktop Spreadsheet Parity Plan
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4259,7 +4260,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/sheet.md
-  title: Sheets 🟡 PREVIEW (advanced) - Spreadsheets
+  title: Sheets — Spreadsheets
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4271,7 +4272,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/slides.md
-  title: Slides 🟡 PREVIEW — IN TEST
+  title: Slides —
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4283,7 +4284,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/social.md
-  title: Social 🟡 PREVIEW - Community
+  title: Social — Community
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4295,7 +4296,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/sources.md
-  title: Sources 🟡 PREVIEW
+  title: Sources
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4307,7 +4308,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/store.md
-  title: App Store 🟡 PREVIEW
+  title: App Store
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4319,7 +4320,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/suite-apps-status.md
-  title: Suite Apps Status 🟡 BETA
+  title: Suite Apps Status
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4331,7 +4332,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/suite.md
-  title: Suite 🟡 PREVIEW - Full Desktop Interface
+  title: Suite — Full Desktop Interface
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4343,7 +4344,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/tasks.md
-  title: Tasks 🟡 PREVIEW - Autonomous App Builder
+  title: Tasks — Autonomous App Builder
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4355,7 +4356,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/tax.md
-  title: Tax 🟡 PREVIEW - Fiscal Management
+  title: Tax — Fiscal Management
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4367,7 +4368,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/templates-app.md
-  title: Templates 🟡 PREVIEW - Bot Templates
+  title: Templates — Bot Templates
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4379,7 +4380,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/templates.md
-  title: Message Templates 🟡 PREVIEW - Content
+  title: Message Templates — Content
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4391,7 +4392,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/terminal.md
-  title: Terminal 🟡 PREVIEW - Console
+  title: Terminal — Console
   audience: developer
   guide: desktop
   chapter: desktop/interface/apps
@@ -4403,7 +4404,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/tickets.md
-  title: Tickets 🟡 PREVIEW - AI-Assisted Support Cases
+  title: Tickets — AI-Assisted Support Cases
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4415,7 +4416,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/timeclock.md
-  title: Time Clock 🟡 PREVIEW - Time Tracking
+  title: Time Clock — Time Tracking
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4427,7 +4428,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/timer.md
-  title: Timer 🟡 PREVIEW
+  title: Timer
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4439,7 +4440,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/tools.md
-  title: Tools 🟡 PREVIEW - Security
+  title: Tools — Security
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4451,7 +4452,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vdi.md
-  title: Virtual Desktop (VDI) 🟡 PREVIEW
+  title: Virtual Desktop (VDI)
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4463,7 +4464,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vibe-db.md
-  title: Vibe Database 🟡 PREVIEW
+  title: Vibe Database
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4475,7 +4476,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vibe-deploy.md
-  title: Vibe Deploy 🟡 PREVIEW
+  title: Vibe Deploy
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4487,7 +4488,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vibe-graph.md
-  title: Knowledge Graph (Vibe) 🟡 PREVIEW
+  title: Knowledge Graph (Vibe)
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4499,7 +4500,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vibe-members.md
-  title: Project Members (Vibe) 🟡 PREVIEW
+  title: Project Members (Vibe)
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4511,7 +4512,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vibe-metering.md
-  title: Compute Metering (Vibe) 🟡 PREVIEW
+  title: Compute Metering (Vibe)
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4523,7 +4524,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vibe-metrics.md
-  title: Vibe Metrics 🟡 PREVIEW
+  title: Vibe Metrics
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4535,7 +4536,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vibe.md
-  title: Vibe — AI Development Environment 🟡 PREVIEW
+  title: Vibe — AI Development Environment
   audience: developer
   guide: desktop
   chapter: desktop/interface/apps
@@ -4547,7 +4548,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/video.md
-  title: Video AI 🟡 PREVIEW - AI Monitoring
+  title: Video AI — AI Monitoring
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4559,7 +4560,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/vision.md
-  title: Vision 🟡 PREVIEW - Image Recognition
+  title: Vision — Image Recognition
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4571,7 +4572,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/weather.md
-  title: Weather 🟢 GA
+  title: Weather
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4583,7 +4584,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/apps/workspace.md
-  title: Workspace 🟡 PREVIEW - Pages & Blocks
+  title: Workspace — Pages & Blocks
   audience: end user
   guide: desktop
   chapter: desktop/interface/apps
@@ -4595,7 +4596,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/console-mode.md
-  title: Console Mode 🟡 BETA
+  title: Console Mode
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -4619,7 +4620,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/css.md
-  title: CSS Customization 🟡 BETA
+  title: CSS Customization
   audience: developer
   guide: desktop
   chapter: desktop/interface
@@ -4631,7 +4632,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/dev-chat.md
-  title: Dev Chat Widget 🟡 BETA
+  title: Dev Chat Widget
   audience: developer
   guide: desktop
   chapter: desktop/interface
@@ -4659,7 +4660,7 @@
   audience: end user
   guide: desktop
   chapter: desktop/interface/how-to
-  new: desktop/interface/how-to/README.md
+  new: desktop/interface/how-to/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -4667,7 +4668,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/how-to/add-kb-documents.md
-  title: 'How To: Add Documents to Knowledge Base 🟡 BETA'
+  title: 'How To: Add Documents to Knowledge Base'
   audience: end user
   guide: desktop
   chapter: desktop/interface/how-to
@@ -4679,7 +4680,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/how-to/connect-whatsapp.md
-  title: 'How To: Connect WhatsApp 🟡 BETA'
+  title: 'How To: Connect WhatsApp'
   audience: end user
   guide: desktop
   chapter: desktop/interface/how-to
@@ -4691,7 +4692,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/how-to/create-first-bot.md
-  title: 'How To: Create Your First Bot 🟡 BETA'
+  title: 'How To: Create Your First Bot'
   audience: end user
   guide: desktop
   chapter: desktop/interface/how-to
@@ -4703,7 +4704,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/how-to/monitor-sessions.md
-  title: 'How To: Monitor Your Bot 🟡 BETA'
+  title: 'How To: Monitor Your Bot'
   audience: end user
   guide: desktop
   chapter: desktop/interface/how-to
@@ -4715,7 +4716,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/how-to/write-first-dialog.md
-  title: 'How To: Write Your First Dialog 🟡 BETA'
+  title: 'How To: Write Your First Dialog'
   audience: end user
   guide: desktop
   chapter: desktop/interface/how-to
@@ -4727,7 +4728,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/htmx-architecture.md
-  title: HTMX Architecture 🟡 BETA
+  title: HTMX Architecture
   audience: developer
   guide: desktop
   chapter: desktop/interface
@@ -4739,11 +4740,11 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/i18n/README.md
-  title: Localization (i18n) 🟡 BETA
+  title: Localization (i18n)
   audience: end user
   guide: desktop
   chapter: desktop/interface/i18n
-  new: desktop/interface/i18n/README.md
+  new: desktop/interface/i18n/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -4751,7 +4752,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/i18n/client.md
-  title: i18n Client Runtime 🟡 BETA
+  title: i18n Client Runtime
   audience: end user
   guide: desktop
   chapter: desktop/interface/i18n
@@ -4763,7 +4764,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/i18n/server.md
-  title: i18n Server Surface 🟡 BETA
+  title: i18n Server Surface
   audience: end user
   guide: desktop
   chapter: desktop/interface/i18n
@@ -4787,7 +4788,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/monitoring.md
-  title: Monitoring Dashboard 🟡 BETA
+  title: Monitoring Dashboard
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -4799,7 +4800,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/single-gbui.md
-  title: single.gbui - Simplified Chat Interface 🟡 BETA
+  title: single.gbui - Simplified Chat Interface
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -4811,7 +4812,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/structure.md
-  title: Theme Structure 🟡 BETA
+  title: Theme Structure
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -4823,7 +4824,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/suite-manual.md
-  title: General Bots Suite - User Manual 🟡 BETA
+  title: General Bots Suite - User Manual
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -4835,7 +4836,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/ui-structure.md
-  title: UI Structure 🟡 BETA
+  title: UI Structure
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -4847,7 +4848,7 @@
   notes: ''
   style_scope: legacy
 - old: 07-user-interface/ws-protocol.md
-  title: WebSocket Protocol 🟡 BETA
+  title: WebSocket Protocol
   audience: end user
   guide: desktop
   chapter: desktop/interface
@@ -4859,11 +4860,11 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/README.md
-  title: REST API & Tools 🟡 BETA
+  title: REST API & Tools
   audience: developer
   guide: dev
   chapter: dev/api
-  new: dev/api/README.md
+  new: dev/api/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -4871,7 +4872,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/admin-api-full.md
-  title: Admin API (Full) 🟡 BETA
+  title: Admin API (Full)
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4880,10 +4881,11 @@
   canonical: dev/api/admin-api.md
   merge_into: dev/api/admin-api.md
   owner: null
-  notes: 'Merged into dev/api/admin-api.md (#3006): identical endpoint table, richer Related links kept on the canonical page.'
+  notes: 'Merged into dev/api/admin-api.md (#3006): identical endpoint table, richer
+    Related links kept on the canonical page.'
   style_scope: legacy
 - old: dev/api/admin-api-full.md
-  title: Admin API (Full) 🟡 BETA
+  title: Admin API (Full)
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4892,10 +4894,10 @@
   canonical: dev/api/admin-api.md
   merge_into: null
   owner: null
-  notes: 'Published alias retired with a 301 to the canonical Admin API page (#3006).'
+  notes: Published alias retired with a 301 to the canonical Admin API page (#3006).
   style_scope: new
 - old: 08-rest-api-tools/admin-api.md
-  title: Admin API 🟡 BETA
+  title: Admin API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4907,7 +4909,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/ai-api.md
-  title: AI API 🟡 BETA
+  title: AI API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4919,7 +4921,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/analytics-api.md
-  title: Analytics API 🟡 BETA
+  title: Analytics API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4931,7 +4933,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/attendance-api.md
-  title: Attendance API 🟡 BETA
+  title: Attendance API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4943,7 +4945,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/attendant-api.md
-  title: Attendant Console API 🟡 BETA
+  title: Attendant Console API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4955,7 +4957,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/backup-api.md
-  title: Data Protection API 🟡 PREVIEW
+  title: Data Protection API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4967,7 +4969,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/billing-api.md
-  title: Billing API 🟡 BETA
+  title: Billing API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4979,7 +4981,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/calendar-api.md
-  title: Calendar API 🟡 BETA
+  title: Calendar API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -4991,7 +4993,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/calls-api.md
-  title: Calls API 🟡 BETA
+  title: Calls API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5015,7 +5017,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/compilation.md
-  title: Tool Compilation 🟡 BETA
+  title: Tool Compilation
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5027,7 +5029,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/compliance-api.md
-  title: Compliance API 🟡 BETA
+  title: Compliance API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5039,7 +5041,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/conversations-api.md
-  title: Conversations API 🟡 BETA
+  title: Conversations API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5051,7 +5053,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/crm-api.md
-  title: CRM / Contacts API 🟡 BETA
+  title: CRM / Contacts API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5063,7 +5065,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/dashboards-api.md
-  title: Dashboards API 🟡 BETA
+  title: Dashboards API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5075,7 +5077,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/database-admin-api.md
-  title: Database Admin API 🟡 BETA
+  title: Database Admin API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5087,7 +5089,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/db-api.md
-  title: Database API 🟡 BETA
+  title: Database API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5099,7 +5101,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/designer-api.md
-  title: Designer API 🟡 BETA
+  title: Designer API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5111,7 +5113,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/dns-api.md
-  title: DNS API 🟡 BETA
+  title: DNS API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5123,7 +5125,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/docs-api.md
-  title: Docs API 🟡 BETA
+  title: Docs API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5135,7 +5137,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/document-processing.md
-  title: Document Processing API 🟡 BETA
+  title: Document Processing API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5147,7 +5149,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/editor-api.md
-  title: Code Editor API 🟡 BETA
+  title: Code Editor API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5159,7 +5161,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/email-api.md
-  title: Email API 🟡 BETA
+  title: Email API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5171,7 +5173,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/examples.md
-  title: API Examples 🟡 BETA
+  title: API Examples
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5183,7 +5185,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/external-apis.md
-  title: External APIs 🟡 BETA
+  title: External APIs
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5195,7 +5197,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/files-api.md
-  title: Files API Reference 🟡 BETA
+  title: Files API Reference
   audience: developer
   guide: dev
   chapter: dev/api
@@ -5207,11 +5209,11 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/generated/README.md
-  title: Generated REST reference 🟡 BETA
+  title: Generated REST reference
   audience: developer
   guide: dev
   chapter: dev/api/generated
-  new: dev/api/generated/README.md
+  new: dev/api/generated/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -6455,7 +6457,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/get-integration.md
-  title: GET Keyword Integration 🟡 BETA
+  title: GET Keyword Integration
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6467,7 +6469,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/git-api.md
-  title: Git API 🟡 BETA
+  title: Git API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6479,7 +6481,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/group-membership.md
-  title: Group Membership API 🟡 BETA
+  title: Group Membership API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6491,7 +6493,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/groups-api.md
-  title: Groups API 🟡 BETA
+  title: Groups API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6503,7 +6505,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/i18n-api.md
-  title: Internationalization API 🟡 BETA
+  title: Internationalization API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6515,7 +6517,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/legal-api.md
-  title: Legal / LGPD API 🟡 BETA
+  title: Legal / LGPD API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6527,7 +6529,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/llm-rest-server.md
-  title: Creating an LLM REST Server 🟡 BETA
+  title: Creating an LLM REST Server
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6539,7 +6541,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/mcp-format.md
-  title: MCP Format 🟡 BETA
+  title: MCP Format
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6551,7 +6553,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/meet-api.md
-  title: Meet API 🟡 BETA
+  title: Meet API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6563,7 +6565,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/ml-api.md
-  title: ML API 🟡 BETA
+  title: ML API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6575,7 +6577,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/monitoring-api.md
-  title: Monitoring API 🟡 BETA
+  title: Monitoring API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6587,7 +6589,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/notifications-api.md
-  title: Notifications API 🟡 BETA
+  title: Notifications API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6599,7 +6601,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/nvidia-gpu-setup.md
-  title: NVIDIA GPU Setup for Incus Containers 🟡 BETA
+  title: NVIDIA GPU Setup for Incus Containers
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6611,7 +6613,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/oauth-api.md
-  title: OAuth API 🟡 BETA
+  title: OAuth API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6623,7 +6625,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/openai-format.md
-  title: Tool Format 🟡 BETA
+  title: Tool Format
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6635,7 +6637,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/opensource-components.md
-  title: Open Source Components in GeneralBots Installer 🟡 BETA
+  title: Open Source Components in GeneralBots Installer
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6647,7 +6649,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/organizations-api.md
-  title: Organizations API 🟡 BETA
+  title: Organizations API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6659,7 +6661,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/paper-api.md
-  title: Paper API 🟡 BETA
+  title: Paper API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6671,7 +6673,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/param-declaration.md
-  title: PARAM Declaration 🟡 BETA
+  title: PARAM Declaration
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6683,7 +6685,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/people-api.md
-  title: People API 🟡 BETA
+  title: People API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6695,7 +6697,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/products-api.md
-  title: Products API 🟡 BETA
+  title: Products API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6707,7 +6709,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/reports-api.md
-  title: Reports API 🟡 BETA
+  title: Reports API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6719,7 +6721,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/research-api.md
-  title: Research API 🟡 BETA
+  title: Research API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6731,7 +6733,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/scim-api.md
-  title: SCIM API 🟡 BETA
+  title: SCIM API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6743,7 +6745,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/security-api.md
-  title: Security API 🟡 BETA
+  title: Security API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6755,7 +6757,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/sheets-api.md
-  title: Sheets API 🟡 BETA
+  title: Sheets API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6767,7 +6769,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/slides-api.md
-  title: Slides API 🟡 BETA
+  title: Slides API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6779,7 +6781,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/sources-api.md
-  title: Sources API 🟡 BETA
+  title: Sources API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6791,7 +6793,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/storage-api.md
-  title: Storage API 🟡 BETA
+  title: Storage API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6803,7 +6805,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/system-api.md
-  title: System API 🟡 BETA
+  title: System API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6815,7 +6817,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/tasks-api.md
-  title: Tasks API 🟡 BETA
+  title: Tasks API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6827,7 +6829,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/terminal-api.md
-  title: Terminal API 🟡 BETA
+  title: Terminal API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6839,7 +6841,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/tickets-api.md
-  title: Tickets API 🟡 BETA
+  title: Tickets API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6851,7 +6853,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/tool-definition.md
-  title: Tool Definition 🟡 BETA
+  title: Tool Definition
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6863,7 +6865,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/user-security.md
-  title: User Security API 🟡 BETA
+  title: User Security API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6875,7 +6877,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/users-api.md
-  title: Users API 🟡 BETA
+  title: Users API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6887,7 +6889,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/video-api.md
-  title: Video API 🟡 BETA
+  title: Video API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6899,7 +6901,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/whatsapp-api.md
-  title: WhatsApp API 🟡 BETA
+  title: WhatsApp API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6911,7 +6913,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/whiteboard-api.md
-  title: Whiteboard API 🟡 BETA
+  title: Whiteboard API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6923,7 +6925,7 @@
   notes: ''
   style_scope: legacy
 - old: 08-rest-api-tools/workspaces-api.md
-  title: Workspaces API 🟡 BETA
+  title: Workspaces API
   audience: developer
   guide: dev
   chapter: dev/api
@@ -6935,11 +6937,11 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/README.md
-  title: Security 🟡 BETA
+  title: Security
   audience: operator
   guide: admin
   chapter: admin/security
-  new: admin/security/README.md
+  new: admin/security/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -6971,7 +6973,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/api-endpoints.md
-  title: API Endpoints 🟡 BETA
+  title: API Endpoints
   audience: operator
   guide: admin
   chapter: admin/security
@@ -6983,7 +6985,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/bot-auth.md
-  title: Bot Authentication 🟡 BETA
+  title: Bot Authentication
   audience: operator
   guide: admin
   chapter: admin/security
@@ -6995,7 +6997,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/browser-policy.md
-  title: Browser Policy and Budgets 🟡 BETA
+  title: Browser Policy and Budgets
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7007,7 +7009,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/compliance-requirements.md
-  title: Compliance Requirements Checklist 🟡 BETA
+  title: Compliance Requirements Checklist
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7019,7 +7021,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/cve-issuance-strategy.md
-  title: CVE Issuance Strategy — Decision Record 🟡 BETA
+  title: CVE Issuance Strategy — Decision Record
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7031,7 +7033,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/endpoint-checklist.md
-  title: Endpoint Security Checklist 🟡 BETA
+  title: Endpoint Security Checklist
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7043,7 +7045,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/enterprise-agent-governance.md
-  title: Enterprise Agent Governance 🟡 BETA
+  title: Enterprise Agent Governance
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7055,7 +7057,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/forum-advisory-boundary.md
-  title: Forum vs. Authoritative Advisory Channel 🟡 BETA
+  title: Forum vs. Authoritative Advisory Channel
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7091,7 +7093,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/initial-setup.md
-  title: Initial Setup & Admin Bootstrap 🟡 BETA
+  title: Initial Setup & Admin Bootstrap
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7103,7 +7105,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/input-guardrails.md
-  title: 'Input Guardrails: SSRF, DLP, Injection, Files 🟡 BETA'
+  title: 'Input Guardrails: SSRF, DLP, Injection, Files'
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7115,7 +7117,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/kb-permissions.md
-  title: Knowledge Base Permissions Guide 🟡 BETA
+  title: Knowledge Base Permissions Guide
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7127,7 +7129,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/multi-tenant-isolation.md
-  title: Multi-Tenant Data Isolation 🟢 STABLE
+  title: Multi-Tenant Data Isolation
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7187,7 +7189,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/organizations.md
-  title: Organization Management Guide 🟡 BETA
+  title: Organization Management Guide
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7199,7 +7201,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/password-security.md
-  title: Password Security 🟡 BETA
+  title: Password Security
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7211,7 +7213,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/permissions-matrix.md
-  title: Permissions Matrix 🟡 BETA
+  title: Permissions Matrix
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7223,7 +7225,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/permissions-reference.md
-  title: Complete Permissions Reference 🟡 BETA
+  title: Complete Permissions Reference
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7259,7 +7261,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/protection-tools.md
-  title: Security Protection Tools 🟡 BETA
+  title: Security Protection Tools
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7271,7 +7273,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/rbac-configuration.md
-  title: RBAC Configuration Guide 🟡 BETA
+  title: RBAC Configuration Guide
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7283,7 +7285,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/rbac-design.md
-  title: RBAC & Security Design 🟡 BETA
+  title: RBAC & Security Design
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7295,7 +7297,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/rbac-overview.md
-  title: Role-Based Access Control (RBAC) Overview 🟡 BETA
+  title: Role-Based Access Control (RBAC) Overview
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7307,7 +7309,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/role-based-tools.md
-  title: Role-Based Tool Access 🟡 BETA
+  title: Role-Based Tool Access
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7319,7 +7321,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/security-checklist.md
-  title: Security Review Checklist for SaaS Deployment 🟡 BETA
+  title: Security Review Checklist for SaaS Deployment
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7331,7 +7333,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/security-features.md
-  title: General Bots Security Features Guide 🟡 BETA
+  title: General Bots Security Features Guide
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7343,7 +7345,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/security-matrix.md
-  title: Security Matrix Reference 🟡 BETA
+  title: Security Matrix Reference
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7355,7 +7357,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/security-policy.md
-  title: General Bots Security Policy 🟡 BETA
+  title: General Bots Security Policy
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7367,7 +7369,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/signed-releases-provenance.md
-  title: Signed Releases, SBOM and SLSA Provenance 🟡 BETA
+  title: Signed Releases, SBOM and SLSA Provenance
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7379,7 +7381,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/soc2-compliance.md
-  title: SOC 2 Type II Compliance 🟡 BETA
+  title: SOC 2 Type II Compliance
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7391,7 +7393,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/system-limits.md
-  title: System Limits & Rate Limiting 🟡 BETA
+  title: System Limits & Rate Limiting
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7403,7 +7405,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/user-auth.md
-  title: User Authentication 🟡 BETA
+  title: User Authentication
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7415,7 +7417,7 @@
   notes: ''
   style_scope: legacy
 - old: 09-security/user-system-context.md
-  title: User Context vs System Context 🟡 BETA
+  title: User Context vs System Context
   audience: operator
   guide: admin
   chapter: admin/security
@@ -7439,11 +7441,11 @@
   notes: Historical address, now redirects to the GB Lite cover.
   style_scope: legacy
 - old: 10-configuration-deployment/README.md
-  title: Configuration & Deployment 🟡 BETA
+  title: Configuration & Deployment
   audience: operator
   guide: admin
   chapter: admin/deploy
-  new: admin/deploy/README.md
+  new: admin/deploy/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -7451,7 +7453,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/config-csv.md
-  title: config.csv Format 🟡 BETA
+  title: config.csv Format
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7463,7 +7465,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/context-config.md
-  title: Configuration Management 🟡 BETA
+  title: Configuration Management
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7487,7 +7489,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/drive.md
-  title: Drive Integration 🟢 GA
+  title: Drive Integration
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7499,7 +7501,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/environment-variables.md
-  title: Environment Variables 🟡 BETA
+  title: Environment Variables
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7523,7 +7525,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/llm-config.md
-  title: LLM Configuration 🟡 BETA
+  title: LLM Configuration
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7535,7 +7537,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/multimodal.md
-  title: Multimodal Configuration 🟡 BETA
+  title: Multimodal Configuration
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7547,11 +7549,11 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/operations/README.md
-  title: 'Operations: on-call, SLOs and runbooks 🟡 BETA'
+  title: 'Operations: on-call, SLOs and runbooks'
   audience: operator
   guide: admin
   chapter: admin/deploy/operations
-  new: admin/deploy/operations/README.md
+  new: admin/deploy/operations/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -7631,7 +7633,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/otterio.md
-  title: Drive Integration 🟡 BETA
+  title: Drive Integration
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7643,7 +7645,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/parameters.md
-  title: Configuration Parameters 🟡 BETA
+  title: Configuration Parameters
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7655,7 +7657,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/production-readiness.md
-  title: Production Readiness Gate 🟡 IN PROGRESS
+  title: Production Readiness Gate
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7667,7 +7669,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/secrets-management.md
-  title: Secrets Management 🟡 BETA
+  title: Secrets Management
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7679,7 +7681,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/sms-providers.md
-  title: SMS Provider Configuration 🟡 BETA
+  title: SMS Provider Configuration
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7691,7 +7693,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/sources-sync-strategy.md
-  title: Sources Sync Strategy 🟡 BETA
+  title: Sources Sync Strategy
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7703,7 +7705,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/system-limits.md
-  title: System Limits 🟡 BETA
+  title: System Limits
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7715,7 +7717,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/teams-channel.md
-  title: Microsoft Teams Channel Configuration 🟡 BETA
+  title: Microsoft Teams Channel Configuration
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7727,7 +7729,7 @@
   notes: ''
   style_scope: legacy
 - old: 10-configuration-deployment/whatsapp-channel.md
-  title: WhatsApp Channel Configuration 🟡 BETA
+  title: WhatsApp Channel Configuration
   audience: operator
   guide: admin
   chapter: admin/deploy
@@ -7739,11 +7741,11 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/README.md
-  title: Hardware & Scaling 🟡 BETA
+  title: Hardware & Scaling
   audience: operator
   guide: admin
   chapter: admin/scale
-  new: admin/scale/README.md
+  new: admin/scale/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -7751,7 +7753,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/buying-guide.md
-  title: 'Beginner''s Guide: Buying Your First SBC 🟡 BETA'
+  title: 'Beginner''s Guide: Buying Your First SBC'
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7763,7 +7765,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/database-optimization.md
-  title: Database Optimization 🟡 BETA
+  title: Database Optimization
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7775,7 +7777,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/desktop-hardware.md
-  title: Desktop & Workstation Hardware Guide 🟡 BETA
+  title: Desktop & Workstation Hardware Guide
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7787,7 +7789,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/hardware.md
-  title: Supported Platforms 🟡 BETA
+  title: Supported Platforms
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7799,7 +7801,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/local-llm.md
-  title: Local LLM with llama.cpp 🟡 BETA
+  title: Local LLM with llama.cpp
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7811,7 +7813,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/mobile.md
-  title: Mobile Deployment - Android & HarmonyOS 🟡 BETA
+  title: Mobile Deployment - Android & HarmonyOS
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7823,7 +7825,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/sharding.md
-  title: Sharding Architecture 🟡 BETA
+  title: Sharding Architecture
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7835,7 +7837,7 @@
   notes: ''
   style_scope: legacy
 - old: 11-hardware-scaling/slo.md
-  title: Service Level Objectives (SLOs) 📊 STABLE
+  title: Service Level Objectives (SLOs)
   audience: operator
   guide: admin
   chapter: admin/scale
@@ -7847,11 +7849,11 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/README.md
-  title: Ecosystem & Reference 🟡 BETA
+  title: Ecosystem & Reference
   audience: developer
   guide: dev
   chapter: dev/reference
-  new: dev/reference/README.md
+  new: dev/reference/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -7859,7 +7861,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/architecture.md
-  title: Testing Architecture 🟡 BETA
+  title: Testing Architecture
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7871,7 +7873,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/automation.md
-  title: Automation Scripts 🟡 BETA
+  title: Automation Scripts
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7883,7 +7885,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/backup-recovery.md
-  title: Backup and Recovery 🟡 BETA
+  title: Backup and Recovery
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7895,7 +7897,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/billing.md
-  title: Subscription & Billing Guide 🟡 BETA
+  title: Subscription & Billing Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7907,7 +7909,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/botpress.md
-  title: Botpress Migration Guide 🟡 BETA
+  title: Botpress Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7919,7 +7921,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/ci-cd.md
-  title: CI/CD Integration 🟡 BETA
+  title: CI/CD Integration
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7931,7 +7933,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/cli-reference.md
-  title: CLI Reference 🟡 BETA
+  title: CLI Reference
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7943,7 +7945,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/code-of-conduct-pt-br.md
-  title: Código de Conduta do Convênio do Colaborador 🟡 BETA
+  title: Código de Conduta do Convênio do Colaborador
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7955,7 +7957,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/code-of-conduct.md
-  title: Contributor Covenant Code of Conduct 🟡 BETA
+  title: Contributor Covenant Code of Conduct
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7967,7 +7969,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/common-concepts.md
-  title: Common Migration Concepts 🟡 BETA
+  title: Common Migration Concepts
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7979,7 +7981,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/community.md
-  title: Community Guidelines 🟡 BETA
+  title: Community Guidelines
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -7991,7 +7993,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/comparison-matrix.md
-  title: Platform Comparison Matrix 🟡 BETA
+  title: Platform Comparison Matrix
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8003,7 +8005,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/component-reference.md
-  title: Component Reference 🟡 BETA
+  title: Component Reference
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8015,7 +8017,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/contributing-guidelines.md
-  title: Instructions for Logging Issues 🟡 BETA
+  title: Instructions for Logging Issues
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8027,7 +8029,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/dialogflow.md
-  title: Dialogflow Migration Guide 🟡 BETA
+  title: Dialogflow Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8039,7 +8041,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/documentation.md
-  title: Documentation 🟡 BETA
+  title: Documentation
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8051,7 +8053,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/e2e-testing.md
-  title: End-to-End Testing 🟡 BETA
+  title: End-to-End Testing
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8063,7 +8065,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/generated/versions.md
-  title: Version Matrix (generated) 🟡 BETA
+  title: Version Matrix (generated)
   audience: developer
   guide: dev
   chapter: dev/reference/generated
@@ -8075,7 +8077,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/github-actions.md
-  title: GitHub Actions Workflows 🟡 BETA
+  title: GitHub Actions Workflows
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8087,7 +8089,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/google-workspace.md
-  title: Google Workspace Migration Guide 🟡 BETA
+  title: Google Workspace Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8099,7 +8101,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/ide-extensions.md
-  title: IDEs 🟡 BETA
+  title: IDEs
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8111,7 +8113,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/incus-migration.md
-  title: Migrating BotServer to Incus Instances 🟡 BETA
+  title: Migrating BotServer to Incus Instances
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8123,7 +8125,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/intercom.md
-  title: Intercom Migration Guide 🟡 BETA
+  title: Intercom Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8135,7 +8137,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/kb-migration.md
-  title: Knowledge Base Migration 🟡 BETA
+  title: Knowledge Base Migration
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8147,7 +8149,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/microsoft-365.md
-  title: Microsoft 365 Migration Guide 🟡 BETA
+  title: Microsoft 365 Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8159,7 +8161,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/n8n.md
-  title: n8n Migration Guide 🟡 BETA
+  title: n8n Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8171,7 +8173,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/notion.md
-  title: Notion Migration Guide 🟡 BETA
+  title: Notion Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8183,7 +8185,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/openai-frontier.md
-  title: OpenAI Frontier and General Bots 🟡 BETA
+  title: OpenAI Frontier and General Bots
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8195,7 +8197,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/openclaw.md
-  title: OpenClaw and General Bots 🟡 BETA
+  title: OpenClaw and General Bots
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8207,7 +8209,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/overview.md
-  title: Migration Overview 🟡 BETA
+  title: Migration Overview
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8219,7 +8221,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/perplexity.md
-  title: Perplexity Migration Guide 🟡 BETA
+  title: Perplexity Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8231,7 +8233,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/pull-requests.md
-  title: Pull Requests 🟡 BETA
+  title: Pull Requests
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -8255,7 +8257,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/resources.md
-  title: Migration Resources 🟡 BETA
+  title: Migration Resources
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9119,7 +9121,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/schema.md
-  title: Database Schema Overview 🟡 BETA
+  title: Database Schema Overview
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9131,7 +9133,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/security-auditing.md
-  title: Security Auditing 🟡 BETA
+  title: Security Auditing
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9143,7 +9145,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/setup.md
-  title: Development Setup 🟡 BETA
+  title: Development Setup
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9155,7 +9157,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/standards.md
-  title: Code Standards 🟡 BETA
+  title: Code Standards
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9179,7 +9181,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/testing.md
-  title: Testing 🟡 BETA
+  title: Testing
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9191,7 +9193,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/troubleshooting.md
-  title: Troubleshooting 🟡 BETA
+  title: Troubleshooting
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9215,7 +9217,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/updating-components.md
-  title: Updating Components 🟡 BETA
+  title: Updating Components
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9227,7 +9229,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/validation.md
-  title: Validation 🟡 BETA
+  title: Validation
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9239,7 +9241,7 @@
   notes: ''
   style_scope: legacy
 - old: 12-ecosystem-reference/zapier-make.md
-  title: Zapier and Make Migration Guide 🟡 BETA
+  title: Zapier and Make Migration Guide
   audience: developer
   guide: dev
   chapter: dev/reference
@@ -9251,11 +9253,11 @@
   notes: ''
   style_scope: legacy
 - old: 13-ai-os/README.md
-  title: AI OS 🟡 BETA
+  title: AI OS
   audience: developer
   guide: dev
   chapter: dev/ai-os
-  new: dev/ai-os/README.md
+  new: dev/ai-os/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -9347,7 +9349,7 @@
   notes: ''
   style_scope: legacy
 - old: 13-ai-os/model-routing.md
-  title: Model Routing and Fallback 🟡 BETA
+  title: Model Routing and Fallback
   audience: developer
   guide: dev
   chapter: dev/ai-os
@@ -9407,11 +9409,11 @@
   notes: ''
   style_scope: legacy
 - old: 14-office/README.md
-  title: Office in the Suite 🟡 PREVIEW — IN TEST
+  title: Office in the Suite
   audience: end user
   guide: desktop
   chapter: desktop/office
-  new: desktop/office/README.md
+  new: desktop/office/index.md
   action: keep
   canonical: null
   merge_into: null
@@ -9455,7 +9457,7 @@
   notes: ''
   style_scope: legacy
 - old: 2-user-standard/index.md
-  title: Standard Guide — the full suite
+  title: Standard guide
   audience: end user
   guide: desktop
   chapter: desktop
@@ -9467,7 +9469,7 @@
   notes: Historical address, now redirects to the GB Lite cover.
   style_scope: legacy
 - old: 3-admin/index.md
-  title: Admin
+  title: Admin guide
   audience: end user
   guide: admin
   chapter: admin
@@ -9479,7 +9481,7 @@
   notes: Historical address, now redirects to the GB Lite cover.
   style_scope: legacy
 - old: 4-dev/index.md
-  title: Dev
+  title: Dev guide
   audience: end user
   guide: dev
   chapter: dev
@@ -9519,7 +9521,7 @@
   audience: operator
   guide: admin
   chapter: admin
-  new: admin/01-install.md
+  new: admin/install.md
   action: keep
   canonical: null
   merge_into: null
@@ -9531,7 +9533,7 @@
   audience: operator
   guide: admin
   chapter: admin
-  new: admin/02-configure.md
+  new: admin/configure.md
   action: keep
   canonical: null
   merge_into: null
@@ -9543,7 +9545,7 @@
   audience: operator
   guide: admin
   chapter: admin
-  new: admin/03-channels.md
+  new: admin/channels.md
   action: keep
   canonical: null
   merge_into: null
@@ -9555,7 +9557,7 @@
   audience: operator
   guide: admin
   chapter: admin
-  new: admin/04-security.md
+  new: admin/security.md
   action: keep
   canonical: null
   merge_into: null
@@ -9567,7 +9569,7 @@
   audience: operator
   guide: admin
   chapter: admin
-  new: admin/05-operate.md
+  new: admin/operate.md
   action: keep
   canonical: null
   merge_into: null
@@ -9579,7 +9581,7 @@
   audience: operator
   guide: admin
   chapter: admin
-  new: admin/06-deploy.md
+  new: admin/deploy.md
   action: keep
   canonical: null
   merge_into: null
@@ -9591,7 +9593,7 @@
   audience: operator
   guide: admin
   chapter: admin
-  new: admin/07-scale.md
+  new: admin/scale.md
   action: keep
   canonical: null
   merge_into: null
@@ -9599,7 +9601,7 @@
   notes: ''
   style_scope: new
 - old: admin/index.md
-  title: Admin
+  title: Admin guide
   audience: operator
   guide: admin
   chapter: admin
@@ -9623,7 +9625,7 @@
   notes: ''
   style_scope: legacy
 - old: contact/README.md
-  title: Contact 🟡 BETA
+  title: Contact
   audience: end user
   guide: desktop
   chapter: desktop
@@ -9639,7 +9641,7 @@
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/01-find-an-app.md
+  new: desktop/find-an-app.md
   action: keep
   canonical: null
   merge_into: null
@@ -9647,11 +9649,11 @@
   notes: ''
   style_scope: new
 - old: desktop/02-chat.md
-  title: Chat 🟢 GA — ask and answer
+  title: Chat — ask and answer
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/02-chat.md
+  new: desktop/chat.md
   action: keep
   canonical: null
   merge_into: null
@@ -9663,7 +9665,7 @@
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/03-files-and-office.md
+  new: desktop/files-and-office.md
   action: keep
   canonical: null
   merge_into: null
@@ -9675,7 +9677,7 @@
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/04-organize-work.md
+  new: desktop/organize-work.md
   action: keep
   canonical: null
   merge_into: null
@@ -9687,7 +9689,7 @@
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/05-communicate.md
+  new: desktop/communicate.md
   action: keep
   canonical: null
   merge_into: null
@@ -9699,7 +9701,7 @@
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/06-business-apps.md
+  new: desktop/business-apps.md
   action: keep
   canonical: null
   merge_into: null
@@ -9711,7 +9713,7 @@
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/07-settings-and-integrations.md
+  new: desktop/settings-and-integrations.md
   action: keep
   canonical: null
   merge_into: null
@@ -9723,7 +9725,7 @@
   audience: end user
   guide: desktop
   chapter: desktop
-  new: desktop/08-help.md
+  new: desktop/help.md
   action: keep
   canonical: null
   merge_into: null
@@ -9731,7 +9733,7 @@
   notes: ''
   style_scope: new
 - old: desktop/index.md
-  title: Standard Guide — the full suite
+  title: Standard guide
   audience: end user
   guide: desktop
   chapter: desktop
@@ -9747,7 +9749,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/01-architecture.md
+  new: dev/architecture.md
   action: keep
   canonical: null
   merge_into: null
@@ -9759,7 +9761,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/02-basic.md
+  new: dev/basic.md
   action: keep
   canonical: null
   merge_into: null
@@ -9771,7 +9773,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/03-api.md
+  new: dev/api.md
   action: keep
   canonical: null
   merge_into: null
@@ -9783,7 +9785,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/04-agents.md
+  new: dev/agents.md
   action: keep
   canonical: null
   merge_into: null
@@ -9795,7 +9797,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/05-ai-os.md
+  new: dev/ai-os.md
   action: keep
   canonical: null
   merge_into: null
@@ -9807,7 +9809,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/06-extend.md
+  new: dev/extend.md
   action: keep
   canonical: null
   merge_into: null
@@ -9819,7 +9821,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/07-quality.md
+  new: dev/quality.md
   action: keep
   canonical: null
   merge_into: null
@@ -9831,7 +9833,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/08-reference.md
+  new: dev/reference.md
   action: keep
   canonical: null
   merge_into: null
@@ -9843,7 +9845,7 @@
   audience: developer
   guide: dev
   chapter: dev
-  new: dev/09-contribute.md
+  new: dev/contribute.md
   action: keep
   canonical: null
   merge_into: null
@@ -9851,7 +9853,7 @@
   notes: ''
   style_scope: new
 - old: dev/index.md
-  title: Dev
+  title: Dev guide
   audience: developer
   guide: dev
   chapter: dev
@@ -9863,7 +9865,7 @@
   notes: ''
   style_scope: new
 - old: features.md
-  title: Feature System 🟡 BETA
+  title: Feature System
   audience: end user
   guide: desktop
   chapter: desktop
@@ -9875,7 +9877,7 @@
   notes: ''
   style_scope: legacy
 - old: glossary.md
-  title: Glossary 🟡 BETA
+  title: Glossary
   audience: end user
   guide: dev
   chapter: dev/reference
@@ -9899,7 +9901,7 @@
   notes: ''
   style_scope: legacy
 - old: introduction.md
-  title: Introduction to General Bots 🟡 BETA
+  title: Introduction to General Bots
   audience: end user
   guide: desktop
   chapter: desktop
@@ -9915,7 +9917,7 @@
   audience: new user
   guide: lite
   chapter: lite
-  new: lite/01-start.md
+  new: lite/start.md
   action: keep
   canonical: null
   merge_into: null
@@ -9927,7 +9929,7 @@
   audience: new user
   guide: lite
   chapter: lite
-  new: lite/02-assistant.md
+  new: lite/assistant.md
   action: keep
   canonical: null
   merge_into: null
@@ -9939,7 +9941,7 @@
   audience: new user
   guide: lite
   chapter: lite
-  new: lite/03-drive.md
+  new: lite/drive.md
   action: keep
   canonical: null
   merge_into: null
@@ -9951,7 +9953,7 @@
   audience: new user
   guide: lite
   chapter: lite
-  new: lite/04-settings.md
+  new: lite/settings.md
   action: keep
   canonical: null
   merge_into: null
@@ -9963,7 +9965,7 @@
   audience: new user
   guide: lite
   chapter: lite
-  new: lite/05-file-to-chat.md
+  new: lite/file-to-chat.md
   action: keep
   canonical: null
   merge_into: null
@@ -9975,7 +9977,7 @@
   audience: new user
   guide: lite
   chapter: lite
-  new: lite/06-if-it-goes-wrong.md
+  new: lite/if-it-goes-wrong.md
   action: keep
   canonical: null
   merge_into: null
@@ -10007,7 +10009,7 @@
   notes: Historical address, now redirects to the GB Lite cover.
   style_scope: legacy
 - old: what-shipped.md
-  title: What shipped 🟢 GA
+  title: What shipped
   audience: end user
   guide: desktop
   chapter: desktop
@@ -10017,4 +10019,232 @@
   merge_into: null
   owner: null
   notes: ''
+  style_scope: legacy
+- old: admin/_toc/channels.md
+  title: Contents
+  audience: end user
+  guide: admin
+  chapter: admin/contents
+  new: admin/contents/channels.md
+  action: retire
+  canonical: admin/contents/channels.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: admin/_toc/deploy.md
+  title: Contents
+  audience: end user
+  guide: admin
+  chapter: admin/contents
+  new: admin/contents/deploy.md
+  action: retire
+  canonical: admin/contents/deploy.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: admin/_toc/run-the-server.md
+  title: Contents
+  audience: end user
+  guide: admin
+  chapter: admin/contents
+  new: admin/contents/overview.md
+  action: retire
+  canonical: admin/contents/overview.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: admin/_toc/scale.md
+  title: Contents
+  audience: end user
+  guide: admin
+  chapter: admin/contents
+  new: admin/contents/scale.md
+  action: retire
+  canonical: admin/contents/scale.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: admin/_toc/security.md
+  title: Contents
+  audience: end user
+  guide: admin
+  chapter: admin/contents
+  new: admin/contents/security.md
+  action: retire
+  canonical: admin/contents/security.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: desktop/_toc/getting-started.md
+  title: Contents
+  audience: end user
+  guide: desktop
+  chapter: desktop/contents
+  new: desktop/contents/getting-started.md
+  action: retire
+  canonical: desktop/contents/getting-started.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: desktop/_toc/help-and-reference.md
+  title: Contents
+  audience: end user
+  guide: desktop
+  chapter: desktop/contents
+  new: desktop/contents/reference.md
+  action: retire
+  canonical: desktop/contents/reference.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: desktop/_toc/interface.md
+  title: Contents
+  audience: end user
+  guide: desktop
+  chapter: desktop/contents
+  new: desktop/contents/interface.md
+  action: retire
+  canonical: desktop/contents/interface.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: desktop/_toc/office.md
+  title: Contents
+  audience: end user
+  guide: desktop
+  chapter: desktop/contents
+  new: desktop/contents/office.md
+  action: retire
+  canonical: desktop/contents/office.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: desktop/_toc/start-here.md
+  title: Contents
+  audience: end user
+  guide: desktop
+  chapter: desktop/contents
+  new: desktop/contents/overview.md
+  action: retire
+  canonical: desktop/contents/overview.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/ai-os.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/ai-os.md
+  action: retire
+  canonical: dev/contents/ai-os.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/api.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/api.md
+  action: retire
+  canonical: dev/contents/api.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/architecture.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/architecture.md
+  action: retire
+  canonical: dev/contents/architecture.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/basic.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/basic.md
+  action: retire
+  canonical: dev/contents/basic.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/developer-path.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/overview.md
+  action: retire
+  canonical: dev/contents/overview.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/knowledge-ai.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/knowledge-ai.md
+  action: retire
+  canonical: dev/contents/knowledge-ai.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/multi-agent.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/multi-agent.md
+  action: retire
+  canonical: dev/contents/multi-agent.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: dev/_toc/reference.md
+  title: Contents
+  audience: end user
+  guide: dev
+  chapter: dev/contents
+  new: dev/contents/reference.md
+  action: retire
+  canonical: dev/contents/reference.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
+  style_scope: legacy
+- old: lite/_toc/start-here.md
+  title: Contents
+  audience: end user
+  guide: lite
+  chapter: lite/contents
+  new: lite/contents/overview.md
+  action: retire
+  canonical: lite/contents/overview.md
+  merge_into: null
+  owner: null
+  notes: Generated TOC folder renamed to contents/.
   style_scope: legacy

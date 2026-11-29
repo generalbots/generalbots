@@ -1,4 +1,4 @@
-# Sources API 🟡 BETA
+# Sources API
 
 No sources route is mounted in this server although sources URL constants are declared.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [MCP Format](./mcp-format.md)
 - [Tool Definition](./tool-definition.md)
 - [KB Integration](./get-integration.md)

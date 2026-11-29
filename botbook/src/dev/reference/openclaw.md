@@ -1,4 +1,4 @@
-# OpenClaw and General Bots 🟡 BETA
+# OpenClaw and General Bots
 
 OpenClaw and General Bots Desktop both put an assistant on the user machine, with different assumptions about data and packaging.
 
@@ -52,4 +52,4 @@ Authority: `DESIGN-SYSTEM.md` §0, `.product.gblite`, root `AGENTS.md` and `bots
 - [Platform Comparison Matrix](./comparison-matrix.md)
 - [OpenAI Frontier and General Bots](./openai-frontier.md)
 - [Channels](../../admin/channels/channels.md)
-- [Talk to the assistant](../../lite/02-assistant.md)
+- [Talk to the assistant](../../lite/assistant.md)

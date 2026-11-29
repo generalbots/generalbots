@@ -1,4 +1,4 @@
-# BOT REFLECTION 🟡 BETA
+# BOT REFLECTION
 
 `BOT REFLECTION` is catalogued as a reflection capability.
 
@@ -22,5 +22,5 @@
 - [keyword reference](./generated/index.md)
 - [Generated BASIC reference](./generated/index.md)
 - [USE MODEL](./keyword-use-model.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

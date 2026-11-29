@@ -1,4 +1,4 @@
-# UPLOAD 🟡 BETA
+# UPLOAD
 
 `UPLOAD` stores data as a file in bot storage.
 
@@ -33,5 +33,5 @@ UPLOAD data, "inbox/input.csv"
 - [LIST](./keyword-list.md)
 - [DELETE FILE](./keyword-delete-file.md)
 - [COPY](./keyword-copy.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

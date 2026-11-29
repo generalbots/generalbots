@@ -1,4 +1,4 @@
-# Multimodal Configuration 🟡 BETA
+# Multimodal Configuration
 
 Point the BotModels service at a reachable host, verify the multimodal keywords in the generated reference, and test one attachment end to end.
 

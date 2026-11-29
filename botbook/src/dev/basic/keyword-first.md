@@ -1,4 +1,4 @@
-# FIRST Keyword 🟡 BETA
+# FIRST Keyword
 
 `FIRST` returns the first element of a list.
 
@@ -27,5 +27,5 @@ FIRST(items)
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

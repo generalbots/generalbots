@@ -1,4 +1,4 @@
-# Memory 🟡 PREVIEW
+# Memory
 
 ## What it is
 
@@ -40,4 +40,4 @@ A dry run validates and previews counts without writing; choose **Run Import** t
 
 - [Memory management](../../../dev/knowledge-ai/memory-management.md)
 - [Episodic memory](../../../dev/knowledge-ai/episodic-memory.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

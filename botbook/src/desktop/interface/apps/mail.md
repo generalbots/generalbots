@@ -1,4 +1,4 @@
-# Mail 🟡 PREVIEW (advanced) - Email Client
+# Mail — Email Client
 
 ## What it is
 

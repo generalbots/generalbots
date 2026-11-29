@@ -24,4 +24,4 @@ Base URL: `http://localhost:8080` — see
 | ANY | `/api/sales/orders` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | ANY | `/api/sales/quotes` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

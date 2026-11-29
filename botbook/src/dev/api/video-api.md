@@ -1,4 +1,4 @@
-# Video API 🟡 BETA
+# Video API
 
 The video family holds the routes mounted for video, audio and transcription.
 

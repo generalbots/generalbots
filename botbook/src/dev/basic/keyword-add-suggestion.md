@@ -1,4 +1,4 @@
-# ADD SUGGESTION / CLEAR SUGGESTIONS Keywords 🟡 BETA
+# ADD SUGGESTION / CLEAR SUGGESTIONS Keywords
 
 `ADD SUGGESTION` offers a tappable reply in chat.
 
@@ -39,5 +39,5 @@ CLEAR SUGGESTIONS
 - [TALK](./keyword-talk.md)
 - [HEAR](./keyword-hear.md)
 - [CARD](./keyword-card.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

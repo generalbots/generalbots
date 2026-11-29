@@ -1,4 +1,4 @@
-# Platform Capabilities 🟡 BETA
+# Platform Capabilities
 
 This page describes what the shipped platform does, so comparisons start from verified mechanisms rather than marketing labels.
 
@@ -48,7 +48,7 @@ Scheduled jobs (`SET SCHEDULE`), event handlers (`ON` keywords) and AI-generated
 | Option | Reference |
 |---|---|
 | Local development build | [Building from Source](../architecture/building.md) |
-| Container deployment | [Configuration](../../admin/deploy/README.md) |
+| Container deployment | [Configuration](../../admin/deploy/index.md) |
 
 ## Summary
 
@@ -62,11 +62,11 @@ The platform is a self-hosted bot server with a scriptable runtime, scoped retri
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
-- [Getting started](../../desktop/getting-started/README.md) - First steps
-- [BASIC Reference](../basic/README.md) - Scripting
-- [REST API](../api/README.md) - API documentation
+- [Getting started](../../desktop/getting-started/index.md) - First steps
+- [BASIC Reference](../basic/index.md) - Scripting
+- [REST API](../api/index.md) - API documentation
 - [Projects](./projects.md) - Team collaboration features

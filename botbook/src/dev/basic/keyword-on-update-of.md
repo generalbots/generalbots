@@ -1,4 +1,4 @@
-# ON UPDATE OF 🟡 BETA
+# ON UPDATE OF
 
 `ON UPDATE OF` declares a file-change trigger.
 
@@ -21,5 +21,5 @@
 - [SAVE](./keyword-save.md)
 - [GET BOT MEMORY](./keyword-get-bot-memory.md)
 - [SEND MAIL](./keyword-send-mail.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

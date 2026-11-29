@@ -1,4 +1,4 @@
-# Admin vs User Views 🟡 BETA
+# Admin vs User Views
 
 **What it is.** Two scopes of the same suite: **Settings** for the signed-in person, **Admin Panel** for organisation-wide administration. Both are windows in the shell; the difference is the data they can read and change.
 
@@ -37,7 +37,7 @@ The locale catalog lists **General**, **Account**, **Profile**, **Notifications*
 | `/api/settings` | Personal settings |
 | `/api/settings/security/*` | Security preferences |
 
-The [generated REST reference](../../dev/api/README.md) is the full list; do not invent a user endpoint that is not there.
+The [generated REST reference](../../dev/api/index.md) is the full list; do not invent a user endpoint that is not there.
 
 ## Admin View
 
@@ -84,6 +84,6 @@ The desktop shell uses the same windows as the browser suite. Theme and language
 ## Related Documentation
 
 - [Suite User Manual](./suite-manual.md)
-- [REST API tools](../../dev/api/README.md)
+- [REST API tools](../../dev/api/index.md)
 - [Permissions matrix](../../admin/security/permissions-matrix.md)
 - [User authentication](../../admin/security/user-auth.md)

@@ -11,7 +11,7 @@ This page records how to verify a BotBook change with published links, generated
 
 ## Generated numbers — do not hand-edit
 
-Counts and generated tables come from the repository. Regenerate them with the scripts named in [Help — Desktop guide](./08-help.md) and in the [Developer reference](../dev/08-reference.md); never copy a number from an older page. The authorities are `botbook/src/SUMMARY.md` for published pages, `botserver/src/apps/registry/` for apps and `botserver/3rdparty.toml` for component versions.
+Counts and generated tables come from the repository. Regenerate them with the scripts named in [Help — Desktop guide](help.md) and in the [Developer reference](../dev/reference.md); never copy a number from an older page. The authorities are `botbook/src/SUMMARY.md` for published pages, `botserver/src/apps/registry/` for apps and `botserver/3rdparty.toml` for component versions.
 
 ## Live acceptance gates (not claimable offline)
 
@@ -82,6 +82,6 @@ The guard allowlist may only shrink; do not add a row to silence a new violation
 
 ## Related
 
-- [Help — Desktop guide](./08-help.md)
+- [Help — Desktop guide](help.md)
 - [End-to-End Testing](../dev/reference/e2e-testing.md)
-- [Developer reference](../dev/08-reference.md)
+- [Developer reference](../dev/reference.md)

@@ -1,4 +1,4 @@
-# Storage and Data 🟡 BETA
+# Storage and Data
 
 Botserver separates structured data, object storage, cache and vectors into four stores, each owned by a distinct crate or service.
 
@@ -46,10 +46,10 @@ Credentials for all stores come from Vault, not from committed files. Retrieval 
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
 - [Module Structure](../architecture/crates.md) - Crate ownership
 - [Knowledge Base](./knowledge-base.md) - Vector tenants
-- [Configuration](../../admin/deploy/README.md) - Deployment settings
+- [Configuration](../../admin/deploy/index.md) - Deployment settings

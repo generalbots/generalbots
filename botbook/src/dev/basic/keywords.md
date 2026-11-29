@@ -1,4 +1,4 @@
-# Keyword Reference 🟡 BETA
+# Keyword Reference
 
 The BASIC keyword catalog is closed: a name is available only if the runtime registers it.
 
@@ -33,5 +33,5 @@ The BASIC keyword catalog is closed: a name is available only if the runtime reg
 - [Prompt Blocks](./prompt-blocks.md)
 - [Basics](./basics.md)
 - [Examples](./examples-consolidated.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

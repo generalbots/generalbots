@@ -63,7 +63,7 @@ Owner: platform on-call. Escalate if health does not return within 15 minutes of
 
 ## Related
 
-- [Operations overview](./README.md)
+- [Operations overview](index.md)
 - [Restore backup runbook](./runbook-restore-backup.md)
 - [Production readiness](../production-readiness.md)
-- [Admin deploy guide](../../06-deploy.md)
+- [Admin deploy guide](../../deploy.md)

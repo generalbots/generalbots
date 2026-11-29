@@ -1,4 +1,4 @@
-# Learn 🟡 PREVIEW - E-Learning
+# Learn — E-Learning
 
 ## What it is
 

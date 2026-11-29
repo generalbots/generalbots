@@ -1,4 +1,4 @@
-# Bot Authentication 🟡 BETA
+# Bot Authentication
 
 Prove that a bot identity is resolved from the server's own state and that one bot cannot read another bot's data.
 

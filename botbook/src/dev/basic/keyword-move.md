@@ -1,4 +1,4 @@
-# MOVE 🟡 BETA
+# MOVE
 
 `MOVE` relocates a file in bot storage.
 
@@ -33,5 +33,5 @@ MOVE "inbox/a.pdf", "archive/a.pdf"
 - [WRITE](./keyword-write.md)
 - [LIST](./keyword-list.md)
 - [UPLOAD](./keyword-upload.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

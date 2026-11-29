@@ -57,4 +57,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/apps/:param/unpublish` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 | POST | `/apps/:param/unpublish` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

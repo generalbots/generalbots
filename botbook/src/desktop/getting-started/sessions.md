@@ -1,4 +1,4 @@
-# Sessions and Channels 🟡 BETA
+# Sessions and Channels
 
 This page explains where a chat thread is kept and how the channel identifies its user, so you can resume a conversation or debug one.
 
@@ -141,5 +141,5 @@ A session ties one user, one bot and one thread together. Identity is resolved a
 ## Related
 
 - [First Conversation](./first-conversation.md)
-- [Talk to the assistant — GB Lite guide](../../lite/02-assistant.md)
-- [Chat — Desktop guide](../02-chat.md)
+- [Talk to the assistant — GB Lite guide](../../lite/assistant.md)
+- [Chat — Desktop guide](../chat.md)

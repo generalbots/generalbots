@@ -1,4 +1,4 @@
-# Desktop 🟡 PREVIEW - Virtual Desktop
+# Desktop — Virtual Desktop
 
 > **Virtual desktop.** This page describes the VDI window, not the desktop shell that hosts it.
 <!-- botbook:not-an-app reason="the desktop shell itself, not an app running inside it" -->
@@ -40,7 +40,7 @@ Desktop is a virtual-desktop client: it stores connections and opens a remote se
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Admin](./admin.md)
 - [Tickets](./tickets.md)
 - [Chat](./chat.md)

@@ -1,4 +1,4 @@
-# People API 🟡 BETA
+# People API
 
 The people family holds the routes mounted for contacts and people records.
 

@@ -1,4 +1,4 @@
-# Timer 🟡 PREVIEW
+# Timer
 
 <img src="../../../assets/suite/timer-screen.svg" alt="Timer screen">
 
@@ -10,7 +10,7 @@ Timer is a Pomodoro and countdown timer with notifications (registry description
 
 ## Open it
 
-The registry lists `timer` as always visible. Click **Start**, type **Timer** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `timer` as always visible. Click **Start**, type **Timer** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -34,4 +34,4 @@ The registry lists `timer` as always visible. Click **Start**, type **Timer** an
 
 - [Time Clock](./timeclock.md) — attendance and overtime
 - [Clock Widget](./clock-widget.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

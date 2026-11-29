@@ -1,4 +1,4 @@
-# Vision 🟡 PREVIEW - Image Recognition
+# Vision — Image Recognition
 
 <img src="../../../assets/suite/vision-screen.svg" alt="Vision image recognition screen">
 
@@ -10,7 +10,7 @@ Vision is computer vision: image analysis, QR codes and video description (regis
 
 ## Open it
 
-The registry lists `vision` as preview-only. Turn on **Preview mode**, click **Start**, type **Vision** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `vision` as preview-only. Turn on **Preview mode**, click **Start**, type **Vision** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -34,5 +34,5 @@ The registry lists `vision` as preview-only. Turn on **Preview mode**, click **S
 
 ## Related
 
-- [Find an app](../../01-find-an-app.md)
+- [Find an app](../../find-an-app.md)
 - [Video AI](./video.md)

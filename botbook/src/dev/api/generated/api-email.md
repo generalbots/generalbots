@@ -83,4 +83,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/email/tracking/stats` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/status/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

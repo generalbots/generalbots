@@ -1,4 +1,4 @@
-# GPIO & IoT Keywords 🟡 BETA
+# GPIO & IoT Keywords
 
 GPIO and IoT keywords are not registered.
 
@@ -22,5 +22,5 @@ No GPIO, I2C, SPI or sensor keyword appears in a registration site or in the clo
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

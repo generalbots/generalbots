@@ -30,4 +30,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/plan/task/depends` | schema not modeled | no | `botserver/crates/botplan/src/routes.rs` |
 | POST | `/api/plan/task/update` | schema not modeled | no | `botserver/crates/botplan/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

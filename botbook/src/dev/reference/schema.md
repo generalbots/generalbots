@@ -1,4 +1,4 @@
-# Database Schema Overview 🟡 BETA
+# Database Schema Overview
 
 The database schema is declared once in `botschema` and published through generated reference pages.
 
@@ -138,4 +138,4 @@ Roadmap items live as GitHub issues. This page records the mechanism in the tree
 - [Schema Relationships](./relationships.md)
 - [Database Tables](./tables.md)
 - [Generated Database Reference](./schema/index.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

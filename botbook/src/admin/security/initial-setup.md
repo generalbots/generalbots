@@ -1,4 +1,4 @@
-# Initial Setup & Admin Bootstrap 🟡 BETA
+# Initial Setup & Admin Bootstrap
 
 Create the first administrator through the directory service and verify that no unverified database row can grant admin access.
 

@@ -1,4 +1,4 @@
-# Lists 🟡 PREVIEW - Marketing Lists
+# Lists — Marketing Lists
 
 ## What it is
 

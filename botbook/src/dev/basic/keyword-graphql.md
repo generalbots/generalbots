@@ -1,4 +1,4 @@
-# GRAPHQL 🟡 BETA
+# GRAPHQL
 
 `GRAPHQL` sends a GraphQL request.
 
@@ -19,5 +19,5 @@
 - [GET](./keyword-get.md)
 - [SET HEADER](./keyword-set-header.md)
 - [SOAP](./keyword-soap.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

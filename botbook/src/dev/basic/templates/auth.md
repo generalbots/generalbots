@@ -1,4 +1,4 @@
-# Authentication Template 🟡 BETA
+# Authentication Template
 
 The authentication template demonstrates secure user verification flows including login, registration, password validation, and session management.
 

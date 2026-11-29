@@ -1,4 +1,4 @@
-# Templates 🟡 PREVIEW - Bot Templates
+# Templates — Bot Templates
 
 <img src="../../../assets/suite/templates-app-screen.svg" alt="Bot Templates screen">
 
@@ -23,7 +23,7 @@ There is no tile for this page. To reach the launcher catalog, open [Message Tem
 | Channel message templates | [Message Templates](./templates.md) (`templates` registry id) |
 | Bot starter templates | `bottemplates/` in the repository |
 | Published bot templates | [AI OS marketplace](../../../dev/ai-os/marketplace.md) |
-| Suite overview | [Suite apps](./README.md) |
+| Suite overview | [Suite apps](index.md) |
 
 1. Decide which catalog you need: channel messages use the `templates` app, bot starters are repository content.
 2. For channel messages, open [Message Templates](./templates.md) and use **Create Template**.
@@ -36,5 +36,5 @@ There is no tile for this page. To reach the launcher catalog, open [Message Tem
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [AI OS marketplace](../../../dev/ai-os/marketplace.md)

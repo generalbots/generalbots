@@ -1,4 +1,4 @@
-# LIST 🟡 BETA
+# LIST
 
 `LIST` enumerates files in a folder.
 
@@ -33,5 +33,5 @@ LIST "inbox"
 - [MOVE](./keyword-move.md)
 - [DELETE FILE](./keyword-delete-file.md)
 - [UPLOAD](./keyword-upload.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

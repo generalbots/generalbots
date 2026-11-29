@@ -1,4 +1,4 @@
-# MAP 🟡 BETA
+# MAP
 
 `MAP` transforms each element of a list.
 
@@ -19,5 +19,5 @@
 - [FOR EACH](./keyword-for-each.md)
 - [JOIN](./keyword-join.md)
 - [AGGREGATE](./keyword-aggregate.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# Input Guardrails: SSRF, DLP, Injection, Files 🟡 BETA
+# Input Guardrails: SSRF, DLP, Injection, Files
 
 Distinguish the guards that are wired into a request path from the validators that exist only as a library, then verify the wired ones.
 

@@ -73,4 +73,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/slides/transition/remove` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/transition/remove` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

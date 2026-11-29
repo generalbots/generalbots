@@ -59,4 +59,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/groups/search` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 | POST | `/groups/search` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

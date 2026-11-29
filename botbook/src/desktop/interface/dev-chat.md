@@ -1,4 +1,4 @@
-# Dev Chat Widget 🟡 BETA
+# Dev Chat Widget
 
 **What it is.** An older name for a chat widget embedded in a developer's own app. No such widget ships in the current tree: search of `botui/ui/suite/` finds no dev-chat module, no `DEV_MODE` flag and no separate widget bundle. The supported chat surface is the Chat app inside the suite shell.
 
@@ -100,6 +100,6 @@ Check that the tool or BASIC keyword exists in source before documenting it as a
 
 ## See Also
 
-- [REST API tools](../../dev/api/README.md)
+- [REST API tools](../../dev/api/index.md)
 - [HTMX Architecture](./htmx-architecture.md)
 - [Suite User Manual](./suite-manual.md)

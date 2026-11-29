@@ -1,4 +1,4 @@
-# Template Variables 🟡 BETA
+# Template Variables
 
 Templates are rendered by the send keyword; the catalog does not define a placeholder syntax.
 
@@ -27,5 +27,5 @@ Templates are rendered by the send keyword; the catalog does not define a placeh
 - [SEND TEMPLATE Keyword](./keywords.md)
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [Universal Messaging](./universal-messaging.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

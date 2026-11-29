@@ -1,4 +1,4 @@
-# Document Indexing 🟡 BETA
+# Document Indexing
 
 Indexing turns files in a bot's Drive folders and crawled websites into scoped vector records that `rag-mode` retrieval can read.
 
@@ -55,10 +55,10 @@ The citation index keys records by document identity and section reference, and 
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
-- [Knowledge Base System](./README.md) - Architecture overview
+- [Knowledge Base System](index.md) - Architecture overview
 - [Retrieval and RAG](./hybrid-search.md) - How retrieval works
 - [Vector Collections](./vector-collections.md) - Collection management

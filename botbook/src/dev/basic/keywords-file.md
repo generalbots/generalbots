@@ -1,4 +1,4 @@
-# File Operations 🟡 BETA
+# File Operations
 
 File operations are gated by the `drive` feature and use single-argument file keywords.
 
@@ -45,5 +45,5 @@ The catalog registers `READ`, `WRITE`, `LIST`, `COPY`, `MOVE`, `DELETE FILE`, `U
 - [DOWNLOAD](./keyword-download.md)
 - [GENERATE PDF](./keyword-generate-pdf.md)
 - [MERGE PDF](./keyword-merge-pdf.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# Universal Messaging & Multi-Channel 🟡 BETA
+# Universal Messaging & Multi-Channel
 
 Universal messaging lets one keyword address more than one channel.
 
@@ -31,5 +31,5 @@ The catalog exposes `SEND TO` and `SEND SMS` as the channel-oriented messaging f
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

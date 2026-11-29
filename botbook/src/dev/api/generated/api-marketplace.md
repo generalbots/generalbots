@@ -21,4 +21,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/marketplace/skills/my` | schema not modeled | no | `botserver/crates/botmarketplace/src/api.rs` |
 | POST | `/api/marketplace/skills/my` | schema not modeled | no | `botserver/crates/botmarketplace/src/api.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

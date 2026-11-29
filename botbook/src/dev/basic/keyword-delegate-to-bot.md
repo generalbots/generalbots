@@ -1,4 +1,4 @@
-# DELEGATE TO BOT 🟡 BETA
+# DELEGATE TO BOT
 
 `DELEGATE TO BOT` hands the current turn to another bot.
 
@@ -19,5 +19,5 @@
 - [`ADD BOT`](./keyword-add-bot.md)
 - [Multi-Agent Orchestration](../knowledge-ai/multi-agent-orchestration.md)
 - [Bot Configuration](../../admin/deploy/parameters.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

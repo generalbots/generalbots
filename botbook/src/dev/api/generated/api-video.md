@@ -96,4 +96,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/video/templates` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/ws/export/:param` | registered in crates/botvideo/src/routes.rs | yes | `botserver/crates/botvideo/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

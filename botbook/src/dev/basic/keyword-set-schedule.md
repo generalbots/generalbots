@@ -1,4 +1,4 @@
-# SET SCHEDULE 🟡 BETA
+# SET SCHEDULE
 
 `SET SCHEDULE` registers a script to run on a cron schedule.
 
@@ -31,5 +31,5 @@ SET SCHEDULE "0 9 * * 1"
 - [SET BOT MEMORY](./keyword-set-bot-memory.md)
 - [SEND MAIL](./keyword-send-mail.md)
 - [GET](./keyword-get.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

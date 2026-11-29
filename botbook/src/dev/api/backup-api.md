@@ -1,4 +1,4 @@
-# Data Protection API 🟡 PREVIEW
+# Data Protection API
 
 No backup endpoint is mounted; data-protection behaviour is declared, not exposed as a REST route.
 
@@ -29,6 +29,6 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Generated api-os reference](./generated/api-os.md) - Routes that serve this topic.
-- [Chapter 9: Security](../../admin/security/README.md)
+- [Chapter 9: Security](../../admin/security/index.md)

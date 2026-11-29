@@ -1,4 +1,4 @@
-# Designer 🟡 BETA
+# Designer
 
 The Designer edits bot files and app sources through file, dialog and canvas routes, with an LLM-backed modify endpoint for conversational changes.
 
@@ -61,11 +61,11 @@ Designer operations are reachable in chat through registered app commands, not b
 
 ## Available Keywords
 
-`SET SCHEDULE`, `TABLE`, `FIND` and the memory keywords remain the execution primitives; see the [BASIC Reference](../basic/README.md).
+`SET SCHEDULE`, `TABLE`, `FIND` and the memory keywords remain the execution primitives; see the [BASIC Reference](../basic/index.md).
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Next Steps
 

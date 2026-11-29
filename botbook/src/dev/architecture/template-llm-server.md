@@ -1,4 +1,4 @@
-# LLM Server Template (llm-server.gbai) 🟡 BETA
+# LLM Server Template (llm-server.gbai)
 
 `llm-server.gbai` turns a bot into a headless HTTP service that answers structured requests with an LLM.
 
@@ -27,7 +27,7 @@ HTTP request → bot endpoint → start.bas + catalog → LLM → structured res
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — scripting surface.
+- [BASIC Reference](../basic/index.md) — scripting surface.
 - [API Client Template](./template-api-client.md) — the calling side.
 - [LLM Tools Template](./template-llm-tools.md) — tool registration example.
 - [Template Samples](./template-samples.md) — example conversations.

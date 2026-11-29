@@ -26,4 +26,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/auth/oauth/:param/callback` | schema not modeled | no | `botserver/crates/botcoreoauth/src/routes/configure.rs` |
 | GET | `/auth/oauth/providers` | schema not modeled | no | `botserver/crates/botcoreoauth/src/routes/configure.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

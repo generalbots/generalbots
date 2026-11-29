@@ -69,4 +69,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/projects/import` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/projects/import` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

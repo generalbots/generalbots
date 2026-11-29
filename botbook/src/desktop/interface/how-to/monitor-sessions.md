@@ -1,4 +1,4 @@
-# How To: Monitor Your Bot 🟡 BETA
+# How To: Monitor Your Bot
 
 **What it is.** The monitoring app shows live sessions, messages, resource use and service health from the server's own endpoints. The suite ships `monitoring.html`, `health.html`, `metrics.html`, `logs.html` and `alerts.html` under `botui/ui/suite/monitoring/`.
 
@@ -172,6 +172,6 @@ Read [Monitoring Dashboard](../monitoring.md) for the full view reference.
 
 ## Related
 
-- [How To... Tutorials](./README.md)
+- [How To... Tutorials](index.md)
 - [Monitoring Dashboard](../monitoring.md)
 - [Console Mode](../console-mode.md)

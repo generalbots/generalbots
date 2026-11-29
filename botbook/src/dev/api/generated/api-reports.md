@@ -22,4 +22,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/reports/support/by-priority` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/support/resolution-time` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

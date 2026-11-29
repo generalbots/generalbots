@@ -1,4 +1,4 @@
-# KB DOCUMENTS COUNT 🟡 BETA
+# KB DOCUMENTS COUNT
 
 `KB DOCUMENTS COUNT` returns the number of documents in a collection.
 
@@ -22,5 +22,5 @@
 - [KB LIST COLLECTIONS](./keyword-kb-list-collections.md)
 - [CLEAR KB](./keyword-clear-kb.md)
 - [USE KB](./keyword-use-kb.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

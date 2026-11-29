@@ -1,4 +1,4 @@
-# API Client Template (api-client.gbai) 🟡 BETA
+# API Client Template (api-client.gbai)
 
 `api-client.gbai` demonstrates REST integration patterns from BASIC to external services.
 
@@ -26,7 +26,7 @@ BASIC tool → HTTP keyword → external REST API → parsed response → chat o
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — HTTP keywords.
+- [BASIC Reference](../basic/index.md) — HTTP keywords.
 - [Sales CRM Template](./template-crm.md) — a data-consuming bot.
 - [LLM Server Template](./template-llm-server.md) — the server-side counterpart.
 - [Template Samples](./template-samples.md) — example conversations.

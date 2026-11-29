@@ -1,4 +1,4 @@
-# Multimodal Module 🟡 BETA
+# Multimodal Module
 
 The `botmultimodal` crate holds the image, video and speech configuration and provider adapters that back the BASIC multimodal keywords.
 

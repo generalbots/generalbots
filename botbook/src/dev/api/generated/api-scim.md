@@ -36,4 +36,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/scim/v2/Users/:param/replace` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
 | PUT | `/scim/v2/Users/:param/replace` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

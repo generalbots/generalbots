@@ -1,4 +1,4 @@
-# SCIM API 🟡 BETA
+# SCIM API
 
 The SCIM family holds the routes mounted for identity provisioning.
 

@@ -1,6 +1,6 @@
-# Automations 🟡 PREVIEW
+# Automations
 
-> **Preview application.** Usable today, not yet part of the supported surface. See [stability](./README.md#what-is-stable-and-what-is-preview).
+> **Preview application.** Usable today, not yet part of the supported surface. See [stability](index.md#what-is-stable-and-what-is-preview).
 
 ## What it is
 
@@ -44,4 +44,4 @@ A typical entry is a recurring job — an inventory digest or a periodic check �
 
 - [Tasks](./tasks.md)
 - [Autonomous Tasks](../../../dev/architecture/autonomous-tasks.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

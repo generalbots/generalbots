@@ -1,4 +1,4 @@
-# Data Model 🟡 BETA
+# Data Model
 
 A generated app's data model is a set of tables in the bot's database, attached to a task manifest and queried from BASIC with `TABLE` and `FIND`.
 
@@ -46,10 +46,10 @@ Apps in one bot share table scope. Cross-bot access uses the memory and delegati
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Next Steps
 
 - [Designer Guide](./designer.md) - Modify tables through conversation
 - [Examples](./examples.md) - Real-world data models
-- [BASIC Reference](../basic/README.md) - Keyword syntax
+- [BASIC Reference](../basic/index.md) - Keyword syntax

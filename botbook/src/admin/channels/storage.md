@@ -1,4 +1,4 @@
-# Storage Services 🟡 BETA
+# Storage Services
 
 Drive stores bot files on an S3-compatible endpoint; the default is the self-hosted OtterIO shipped with the stack, with Backblaze B2, Cloudflare R2 and Wasabi selectable without a rebuild.
 

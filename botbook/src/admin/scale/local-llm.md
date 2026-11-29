@@ -1,4 +1,4 @@
-# Local LLM with llama.cpp 🟡 BETA
+# Local LLM with llama.cpp
 
 Use the pinned llama.cpp release and model entries from the manifest, verify their checksums, and confirm a local turn before calling the setup ready.
 
@@ -77,6 +77,6 @@ It does not promise a token rate, a memory figure or a quality score that is not
 
 ## Related
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [Multimodal configuration](../deploy/multimodal.md)
 - [LLM outage runbook](../deploy/operations/runbook-llm-outage.md)

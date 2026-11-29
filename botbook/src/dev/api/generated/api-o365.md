@@ -29,4 +29,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/o365/teams` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | POST | `/api/o365/teams` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

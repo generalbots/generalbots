@@ -1,4 +1,4 @@
-# Knowledge Graph (Vibe) 🟡 PREVIEW
+# Knowledge Graph (Vibe)
 
 <img src="../../../assets/suite/vibe-graph-screen.svg" alt="Vibe knowledge graph screen">
 
@@ -36,4 +36,4 @@ Open **Vibe** from **Start** (with **Preview mode** on) and choose the **Knowled
 
 - [Vibe](./vibe.md)
 - [Vibe Metrics](./vibe-metrics.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

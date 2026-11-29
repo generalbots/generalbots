@@ -1,4 +1,4 @@
-# FILTER 🟡 BETA
+# FILTER
 
 `FILTER` selects list items whose field matches a value.
 
@@ -30,5 +30,5 @@ FILTER orders, "status", "open"
 - [MAP](./keyword-map.md)
 - [FOR EACH](./keyword-for-each.md)
 - [AGGREGATE](./keyword-aggregate.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -81,7 +81,7 @@ VERSION_RE = re.compile(
 )
 PORT_RE = re.compile(r"\bport\s+(\d{2,5})\b|:(\d{4,5})\b")
 PRODUCT_MAJORS = {"6", "7"}
-ALLOWED_ORPHANS = {"README.md", "SUMMARY.md"}
+ALLOWED_ORPHANS = {"README.md", "index.md", "SUMMARY.md"}
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-# Email API 🟡 BETA
+# Email API
 
 The email family holds the routes mounted for accounts, messages and folders.
 

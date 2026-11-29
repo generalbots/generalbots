@@ -1,4 +1,4 @@
-# GET BOT MEMORY 🟡 BETA
+# GET BOT MEMORY
 
 `GET BOT MEMORY` reads a value from the bot-wide memory store.
 
@@ -31,5 +31,5 @@ value = GET BOT MEMORY "api_token"
 - [SET](./keyword-set.md)
 - [GET](./keyword-get.md)
 - [REMEMBER](./keyword-remember.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

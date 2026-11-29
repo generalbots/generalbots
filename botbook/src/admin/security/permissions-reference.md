@@ -1,4 +1,4 @@
-# Complete Permissions Reference 🟡 BETA
+# Complete Permissions Reference
 
 Use this page as a map to the permission sources and the route-level gates; the RBAC tables and the source are the authority for any specific key.
 

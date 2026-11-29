@@ -1,4 +1,4 @@
-# How To: Connect WhatsApp 🟡 BETA
+# How To: Connect WhatsApp
 
 **What it is.** WhatsApp is a messaging channel: inbound messages reach the bot and bot answers are delivered back through the provider adapter. The adapter and its auth fields live in the integration catalog and provider crate, not in a page.
 

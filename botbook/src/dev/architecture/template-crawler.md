@@ -1,4 +1,4 @@
-# Web Crawler Template (crawler.gbai) 🟡 BETA
+# Web Crawler Template (crawler.gbai)
 
 `crawler.gbai` configures a bot to fetch web content for knowledge-base population.
 
@@ -26,7 +26,7 @@ config.csv targets → crawl → extract text → index into .gbkb → answer fr
 
 ## Related
 
-- [Chapter 03: Knowledge Base](../knowledge-ai/README.md) — indexing and retrieval.
+- [Chapter 03: Knowledge Base](../knowledge-ai/index.md) — indexing and retrieval.
 - [Legal Document Processing Template](./template-law.md) — document ingestion example.
 - [Template Samples](./template-samples.md) — example conversations.
 - [Bot Templates](./templates.md) — full inventory.

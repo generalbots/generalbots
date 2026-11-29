@@ -1,4 +1,4 @@
-# How To: Create Your First Bot 🟡 BETA
+# How To: Create Your First Bot
 
 **What it is.** A bot is a set of files in Drive: a `.gbai` workspace containing the bot's `.gbot` configuration, `.gbdialog` scripts, `.gbkb` knowledge and `.gbdrive` files. For a git-owned bot, the `.gbot` and `.gbdialog` folders come from the bot's ALM repository.
 
@@ -126,7 +126,7 @@ Check the suite service and reload. A 200 from a fallback page does not prove th
 
 - [Write Your First Dialog](./write-first-dialog.md)
 - [Add Documents to Knowledge Base](./add-kb-documents.md)
-- [How To... Tutorials](./README.md)
+- [How To... Tutorials](index.md)
 
 ## Quick Reference
 

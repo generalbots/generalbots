@@ -1,4 +1,4 @@
-# JOIN 🟡 BETA
+# JOIN
 
 `JOIN` combines list items into one string.
 
@@ -17,5 +17,5 @@
 
 - [FOR EACH](./keyword-for-each.md)
 - [FILTER](./keyword-filter.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

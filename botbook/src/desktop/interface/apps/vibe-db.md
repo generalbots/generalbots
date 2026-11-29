@@ -1,4 +1,4 @@
-# Vibe Database 🟡 PREVIEW
+# Vibe Database
 
 <img src="../../../assets/suite/vibe-db-screen.svg" alt="Vibe database view screen">
 
@@ -34,4 +34,4 @@ Open **Vibe** from **Start** (with **Preview mode** on) and use the **Database**
 - [Vibe](./vibe.md)
 - [Database](./database.md)
 - [Vibe Deploy](./vibe-deploy.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

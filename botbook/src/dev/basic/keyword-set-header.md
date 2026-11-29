@@ -1,4 +1,4 @@
-# SET HEADER 🟡 BETA
+# SET HEADER
 
 `SET HEADER` adds a header to subsequent HTTP requests.
 
@@ -22,5 +22,5 @@
 - [PATCH](./keyword-patch.md)
 - [DELETE HTTP](./keyword-delete-http.md)
 - [GRAPHQL](./keyword-graphql.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

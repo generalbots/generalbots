@@ -1,4 +1,4 @@
-# GET USER MEMORY 🟡 BETA
+# GET USER MEMORY
 
 `GET USER MEMORY` reads a value from user-scoped memory.
 
@@ -22,5 +22,5 @@
 - [Memory Management](../knowledge-ai/memory-management.md)
 - [Multi-Agent Orchestration](../knowledge-ai/multi-agent-orchestration.md)
 - [User Context](../../admin/security/user-system-context.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

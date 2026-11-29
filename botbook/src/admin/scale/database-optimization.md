@@ -1,4 +1,4 @@
-# Database Optimization 🟡 BETA
+# Database Optimization
 
 Measure a slow query with `EXPLAIN ANALYZE`, then change a migration or an index rather than guessing at a setting.
 

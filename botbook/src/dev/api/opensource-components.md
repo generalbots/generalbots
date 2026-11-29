@@ -1,4 +1,4 @@
-# Open Source Components in GeneralBots Installer 🟡 BETA
+# Open Source Components in GeneralBots Installer
 
 Installer components are inspected on the host; this page exposes no REST endpoint.
 
@@ -29,5 +29,5 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Signed Releases, SBOM and SLSA Provenance](../../admin/security/signed-releases-provenance.md)

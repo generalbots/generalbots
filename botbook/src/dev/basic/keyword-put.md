@@ -1,4 +1,4 @@
-# PUT 🟡 BETA
+# PUT
 
 `PUT` issues an HTTP PUT request.
 
@@ -25,5 +25,5 @@ PUT "https://api.example.com/item/1" WITH data
 - [PATCH](./keyword-patch.md)
 - [DELETE HTTP](./keyword-delete-http.md)
 - [SET HEADER](./keyword-set-header.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

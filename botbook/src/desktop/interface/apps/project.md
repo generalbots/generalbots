@@ -1,4 +1,4 @@
-# Project 🟡 PREVIEW - Project Management
+# Project — Project Management
 
 <img src="../../../assets/suite/project-screen.svg" alt="Projects screen">
 
@@ -10,7 +10,7 @@ Project plans work in phases and deliverables (registry description for `project
 
 ## Open it
 
-The registry lists `project` as preview-only. Turn on **Preview mode**, click **Start**, type **Project** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `project` as preview-only. Turn on **Preview mode**, click **Start**, type **Project** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

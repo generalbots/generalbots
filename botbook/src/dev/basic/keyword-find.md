@@ -1,4 +1,4 @@
-# FIND 🟡 BETA
+# FIND
 
 `FIND` locates a value inside a table.
 
@@ -29,5 +29,5 @@ FIND "Acme" IN customers
 - [SET](./keyword-set.md)
 - [GET](./keyword-get.md)
 - [FOR EACH](./keyword-for-each.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

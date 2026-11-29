@@ -1,4 +1,4 @@
-# Attendance Queue Module 🟡 BETA
+# Attendance Queue Module
 
 The attendance module is the `botattendance` crate: it holds the queue, attendant status, assignment and transfer routes, plus a keyboard/WebSocket surface for attendants.
 

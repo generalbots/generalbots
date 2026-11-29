@@ -1,4 +1,4 @@
-# Quick Start Guide 🟡 BETA
+# Quick Start Guide
 
 Connect a Meta WhatsApp Cloud API number to a bot by storing the provider credentials in Vault and registering a verified inbound webhook.
 
@@ -55,11 +55,11 @@ Connect a Meta WhatsApp Cloud API number to a bot by storing the provider creden
 2. Remove or rotate the Vault values you added. The inbound route must keep refusing unsigned deliveries.
 3. Re-run the Verify table. Keep any account-level change made at Meta reversible at Meta; the server has no provisioning API.
 
-See the [chapter overview](./README.md) for the rest of this chapter. Questions about the product can be raised on [Discord](https://discord.gg/general-bots).
+See the [chapter overview](index.md) for the rest of this chapter. Questions about the product can be raised on [Discord](https://discord.gg/general-bots).
 
 ## Related
 
-- [Chapter overview](./README.md) — index of this chapter.
+- [Chapter overview](index.md) — index of this chapter.
 - [WhatsApp Webhooks](./whatsapp-webhooks.md) — payload, handshake and retries.
 - [WhatsApp Admin Automation](./whatsapp-admin-automation.md) — routes and credential resolution.
 - [Inbound Webhook Signature Matrix](./signature-matrix.md) — gate and failure status.

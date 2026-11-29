@@ -1,4 +1,4 @@
-# Dialog Basics 🟡 BETA
+# Dialog Basics
 
 A BASIC tool answers a user by pairing `TALK` output with `HEAR` input.
 
@@ -33,7 +33,7 @@ The smallest dialog is one `TALK` followed by one `HEAR`. Both forms are in the 
 
 - [Execution Modes](./execution-modes.md)
 - [Keywords Reference](./keywords.md)
-- [Chapter Overview](./README.md)
+- [Chapter Overview](index.md)
 - [Templates](./templates.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

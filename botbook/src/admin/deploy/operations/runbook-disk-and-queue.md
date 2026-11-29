@@ -65,4 +65,4 @@ Owner: platform on-call. Escalate if space keeps growing after rotation or if a 
 - [Deploy and rollback runbook](./runbook-deploy-rollback.md)
 - [Restore backup runbook](./runbook-restore-backup.md)
 - [System limits](../system-limits.md)
-- [Admin operate guide](../../05-operate.md)
+- [Admin operate guide](../../operate.md)

@@ -1,4 +1,4 @@
-# Vibe — AI Development Environment 🟡 PREVIEW
+# Vibe — AI Development Environment
 
 <img src="../../../assets/suite/vibe-screen.svg" alt="Vibe workspace screen">
 
@@ -10,7 +10,7 @@ Vibe is a generative agentic workspace for building and running assistants (regi
 
 ## Open it
 
-The registry lists `vibe` as preview-only but auto-pins it on the launcher (`launcher_default: true`). Turn on **Preview mode**, click **Start** and select the **Vibe** tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `vibe` as preview-only but auto-pins it on the launcher (`launcher_default: true`). Turn on **Preview mode**, click **Start** and select the **Vibe** tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

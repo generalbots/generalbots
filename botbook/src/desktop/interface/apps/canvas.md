@@ -1,4 +1,4 @@
-# Canvas 🟡 PREVIEW - Whiteboard
+# Canvas — Whiteboard
 
 ## What it is
 

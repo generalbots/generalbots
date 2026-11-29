@@ -1,4 +1,4 @@
-# Examples 🟡 BETA
+# Examples
 
 These examples describe shapes of generated apps: tables, sources and automation, all produced by the same classify–compile–execute path.
 
@@ -46,7 +46,7 @@ State the entities and their relationships explicitly. Name the schedule or even
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Next Steps
 

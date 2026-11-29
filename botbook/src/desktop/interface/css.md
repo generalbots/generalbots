@@ -1,4 +1,4 @@
-# CSS Customization 🟡 BETA
+# CSS Customization
 
 **What it is.** The stylesheet layer of the suite: identity tokens, component styles and a selectable theme. Customisation means changing token values in a local theme, not editing generated pages.
 
@@ -100,9 +100,9 @@ No separate browser matrix is published for CSS. The suite uses the local librar
 ## See Also
 
 - [Theme Structure](./structure.md)
-- [Chapter overview](./README.md)
-- [Chapter overview (parent)](./README.md)
+- [Chapter overview](index.md)
+- [Chapter overview (parent)](index.md)
 
 ## Next Step
 
-Read [Theme Structure](./structure.md) before editing a theme. Styling does not change bot behaviour; see the [BASIC scripting chapter](../../dev/basic/README.md).
+Read [Theme Structure](./structure.md) before editing a theme. Styling does not change bot behaviour; see the [BASIC scripting chapter](../../dev/basic/index.md).

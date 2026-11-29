@@ -1,4 +1,7 @@
-# Admin
+---
+title: Admin guide
+---
+# Admin guide
 
 Install, configure, secure and operate General Bots. This is the operator's
 guide. Every page below is a runbook: it says when to use it, what to have
@@ -14,13 +17,13 @@ Every loop ends in **Verify** and **Roll back**.
 
 | Runbook | Use when | Status |
 |---|---|---|
-| [Install](./01-install.md) | Bringing up a host or a local stack | 🟢 Supported |
-| [Configure](./02-configure.md) | Changing environment, config.csv or LLM settings | 🟢 Supported |
-| [Channels](./03-channels.md) | Connecting a chat channel or an integration provider | 🟢 Supported |
-| [Security](./04-security.md) | Bootstrapping access, RBAC and response policy | 🟢 Supported |
-| [Operate](./05-operate.md) | Daily health, logs, backup and updates | 🟢 Supported |
-| [Deploy](./06-deploy.md) | Shipping a code change through CI/CD | 🟢 Supported |
-| [Scale](./07-scale.md) | Adding capacity, limits or sharding | 🟡 When needed |
+| [Install](install.md) | Bringing up a host or a local stack | 🟢 Supported |
+| [Configure](configure.md) | Changing environment, config.csv or LLM settings | 🟢 Supported |
+| [Channels](channels.md) | Connecting a chat channel or an integration provider | 🟢 Supported |
+| [Security](security.md) | Bootstrapping access, RBAC and response policy | 🟢 Supported |
+| [Operate](operate.md) | Daily health, logs, backup and updates | 🟢 Supported |
+| [Deploy](deploy.md) | Shipping a code change through CI/CD | 🟢 Supported |
+| [Scale](scale.md) | Adding capacity, limits or sharding | 🟡 When needed |
 
 ## Verify and roll back
 
@@ -63,5 +66,5 @@ and [hardware and scaling](./scale/hardware.md).
 
 ## Related
 
-- [Install](./01-install.md)
-- [Operate](./05-operate.md)
+- [Install](install.md)
+- [Operate](operate.md)

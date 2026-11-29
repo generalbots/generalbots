@@ -1,4 +1,4 @@
-# Monitoring API 🟡 BETA
+# Monitoring API
 
 The monitoring family holds the routes mounted for health, services and metrics.
 

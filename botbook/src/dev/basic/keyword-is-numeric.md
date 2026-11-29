@@ -1,4 +1,4 @@
-# IS NUMERIC 🟡 BETA
+# IS NUMERIC
 
 `IS NUMERIC` tests whether a value is a number.
 
@@ -19,5 +19,5 @@
 - [SET BOT MEMORY](./keyword-set-bot-memory.md)
 - [INSTR](./keyword-instr.md)
 - [FORMAT](./keyword-format.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

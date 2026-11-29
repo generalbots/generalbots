@@ -1,4 +1,4 @@
-# JukeBox 🟡 PREVIEW
+# JukeBox
 
 ## What it is
 
@@ -38,4 +38,4 @@ JukeBox is a genre-station player with an instrumental radio and a playlist queu
 - [Drive](./drive.md)
 - [Player](./player.md)
 - [Video](./video.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

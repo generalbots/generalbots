@@ -1,4 +1,4 @@
-# Permissions Matrix 🟡 BETA
+# Permissions Matrix
 
 Read the effective permission set for a user or bot from the RBAC tables and the session context, not from a role name alone.
 

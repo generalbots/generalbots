@@ -56,7 +56,7 @@ Owner: platform on-call for service isolation, security on-call for an exposure.
 
 ## Related
 
-- [Operations overview](./README.md)
+- [Operations overview](index.md)
 - [LLM outage runbook](./runbook-llm-outage.md)
 - [Multi-tenant isolation](../../security/multi-tenant-isolation.md)
 - [Organizations](../../security/organizations.md)

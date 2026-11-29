@@ -98,5 +98,5 @@ Sheet and Docs scope their toolbar skin to app-level tokens. The editors emit br
 
 ## Related
 
-- [Office in the Suite](./README.md)
-- [Files and office — Desktop guide](../03-files-and-office.md)
+- [Office in the Suite](index.md)
+- [Files and office — Desktop guide](../files-and-office.md)

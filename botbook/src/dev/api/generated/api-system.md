@@ -27,4 +27,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/system/versions` | schema not modeled | no | `botserver/crates/botapi/src/system.rs` |
 | POST | `/api/system/versions` | schema not modeled | no | `botserver/crates/botapi/src/system.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

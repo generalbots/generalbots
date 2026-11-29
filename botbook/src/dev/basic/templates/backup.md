@@ -1,4 +1,4 @@
-# Backup Template 🟡 BETA
+# Backup Template
 
 The backup template provides automated file archiving and restoration capabilities, helping you protect important data with scheduled backups and easy recovery options.
 

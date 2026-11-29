@@ -1,4 +1,4 @@
-# Projects 🟡 BETA
+# Projects
 
 Projects are tenant-scoped records in `botproject`, with tasks, resources, dependencies and Gantt/timeline views exposed through one shared router.
 
@@ -47,10 +47,10 @@ No dedicated project-template keyword is registered in the BASIC keyword tree. U
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
 - [Project App User Guide](./project-app.md) - UI walkthrough
 - [Project app](../../desktop/interface/apps/project.md) - Application surface
-- [BASIC Reference](../basic/README.md) - Available keywords
+- [BASIC Reference](../basic/index.md) - Available keywords

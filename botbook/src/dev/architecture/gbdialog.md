@@ -1,4 +1,4 @@
-# .gbdialog Dialogs 🟡 BETA
+# .gbdialog Dialogs
 
 The `.gbdialog` prefix holds the BASIC `.bas` files that define a bot's tools and event handlers.
 
@@ -38,12 +38,12 @@ For git-owned bots the repository is authoritative. Editing a `.bas` file straig
 
 - [Quick Start](../../desktop/getting-started/quick-start.md) — a first conversation.
 - [Knowledge Base](../knowledge-ai/knowledge-base.md) — the document surface.
-- [Chapter 03: Knowledge Base](../knowledge-ai/README.md) — how KB context is injected.
+- [Chapter 03: Knowledge Base](../knowledge-ai/index.md) — how KB context is injected.
 - [Conversation](../knowledge-ai/conversation.md) — the chat flow.
 - [KB and TOOL system](../knowledge-ai/kb-and-tools.md) — the keyword surface.
 - [AI and LLM](../knowledge-ai/ai-llm.md) — generation path.
-- [UI overview](../../desktop/interface/README.md) — the suite surface.
+- [UI overview](../../desktop/interface/index.md) — the suite surface.
 - [External APIs](../api/external-apis.md) — outbound calls from tools.
 - [System limits](../../admin/security/system-limits.md) — documented quotas.
-- [Package overview](./README.md) — chapter index.
+- [Package overview](index.md) — chapter index.
 - [.gbdialog reference](./gbdialog.md) — this page.

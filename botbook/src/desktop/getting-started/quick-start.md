@@ -1,4 +1,4 @@
-# Quick Start 🟡 BETA
+# Quick Start
 
 This page runs a local botserver stack and takes you to a first chat answer; it is the short path into [GB Lite](../../index.md).
 
@@ -194,5 +194,5 @@ The answer depends on the files you supplied; this page does not guarantee a wor
 ## Related
 
 - [Installation](./installation.md)
-- [Start using GB Lite](../../lite/01-start.md)
+- [Start using GB Lite](../../lite/start.md)
 - [First Conversation](./first-conversation.md)

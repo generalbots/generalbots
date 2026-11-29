@@ -44,4 +44,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/conversations/create` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
 | POST | `/conversations/create` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

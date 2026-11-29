@@ -1,4 +1,4 @@
-# Sources Sync Strategy 🟡 BETA
+# Sources Sync Strategy
 
 Connect an account as a source, use `account://` paths for its files, and verify the account is scoped to the right user.
 

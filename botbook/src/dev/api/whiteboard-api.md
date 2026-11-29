@@ -1,4 +1,4 @@
-# Whiteboard API 🟡 BETA
+# Whiteboard API
 
 The canvas family holds the routes mounted for canvases and their elements.
 

@@ -1,4 +1,4 @@
-# AI Sheet Cache 🟡 BETA
+# AI Sheet Cache
 
 The Sheet editor evaluates `BOT_AI_PROMPT` cells through the LLM path and stores the resulting answer in a bounded in-process cache.
 
@@ -38,7 +38,7 @@ The Sheet app (see [Sheet - Spreadsheets](../../desktop/interface/apps/sheet.md)
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

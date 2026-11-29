@@ -45,4 +45,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/goals/templates` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

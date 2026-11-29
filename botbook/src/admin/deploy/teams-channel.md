@@ -1,4 +1,4 @@
-# Microsoft Teams Channel Configuration 🟡 BETA
+# Microsoft Teams Channel Configuration
 
 Configure the Teams adapter with its real configuration keys, validate the webhook, and verify a message round trip.
 

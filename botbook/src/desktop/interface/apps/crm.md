@@ -1,4 +1,4 @@
-# CRM 🟡 PREVIEW - Customer Relationship Management
+# CRM — Customer Relationship Management
 
 ## What it is
 

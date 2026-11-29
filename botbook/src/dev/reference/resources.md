@@ -1,4 +1,4 @@
-# Migration Resources 🟡 BETA
+# Migration Resources
 
 This page points to the repository files and published guides that support a move to General Bots Desktop.
 
@@ -41,7 +41,7 @@ The full product uses Zitadel; the government desktop edition uses the administr
 
 | Topic | Source |
 |---|---|
-| Startup | [Start using GB Lite](../../lite/01-start.md) |
+| Startup | [Start using GB Lite](../../lite/start.md) |
 | Components | [Component Reference](./component-reference.md) |
 | Updates | [Updating Components](./updating-components.md) |
 | Recovery | [Backup and Recovery](./backup-recovery.md) |

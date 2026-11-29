@@ -1,4 +1,4 @@
-# Building from Source 🟡 BETA
+# Building from Source
 
 Build the `botserver` binary from the workspace with the feature bundle that matches the target product.
 
@@ -59,4 +59,4 @@ cargo test -p bottest                    # cross-crate integration
 
 - [Module Structure](./crates.md) — workspace members and crate responsibilities.
 - [Cargo Tools Reference](./cargo-tools.md) — lint, audit and coverage tools.
-- [Chapter 01: Run and Talk](../../desktop/getting-started/README.md) — run the result locally.
+- [Chapter 01: Run and Talk](../../desktop/getting-started/index.md) — run the result locally.

@@ -27,4 +27,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/git/tree` | schema not modeled | no | `botserver/crates/botgit/src/routes.rs` |
 | POST | `/api/git/tree` | schema not modeled | no | `botserver/crates/botgit/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

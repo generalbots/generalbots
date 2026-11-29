@@ -1,4 +1,4 @@
-# Docs 🟡 PREVIEW — IN TEST
+# Docs —
 
 > **In test.** Docs is a preview application and is **not part of the supported surface**. Behaviour and interface may still change.
 
@@ -46,4 +46,4 @@ A public link is read-only by design: the shared viewer has no toolbar and no ed
 - [Slides](./slides.md)
 - [Office fidelity contract](./office-fidelity.md)
 - [Drive](./drive.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

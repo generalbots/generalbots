@@ -1,4 +1,4 @@
-# General Bots Security Features Guide 🟡 BETA
+# General Bots Security Features Guide
 
 Read the implemented security contracts from their source and verify them on the running service; do not infer a feature from a flag name.
 

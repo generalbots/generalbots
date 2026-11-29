@@ -1,4 +1,4 @@
-# Retail 🟡 PREVIEW
+# Retail
 
 <img src="../../../assets/suite/retail-screen.svg" alt="Retail Management screen">
 
@@ -10,7 +10,7 @@ Retail covers retail operations and inventory (registry description for `retail`
 
 ## Open it
 
-The registry lists `retail` as preview-only. Turn on **Preview mode**, click **Start**, type **Retail** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `retail` as preview-only. Turn on **Preview mode**, click **Start**, type **Retail** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -37,4 +37,4 @@ The registry lists `retail` as preview-only. Turn on **Preview mode**, click **S
 - [Products](./products.md) — catalog, services and price lists
 - [POS](./pos.md) — point of sale
 - [Sales](./sales.md) — CRM pipeline vocabulary
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

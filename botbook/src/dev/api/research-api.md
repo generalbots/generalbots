@@ -1,4 +1,4 @@
-# Research API 🟡 BETA
+# Research API
 
 No research route is mounted in this server although research URL constants are declared.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Docs API](./docs-api.md)
 - [Paper API](./paper-api.md)
 - [Slides API](./slides-api.md)

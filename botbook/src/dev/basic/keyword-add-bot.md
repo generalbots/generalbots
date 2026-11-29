@@ -1,4 +1,4 @@
-# ADD BOT Keywords 🟡 BETA
+# ADD BOT Keywords
 
 `ADD BOT` registers another bot in the current workspace.
 
@@ -21,5 +21,5 @@
 ## Related
 
 - [DELEGATE TO BOT](./keyword-delegate-to-bot.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

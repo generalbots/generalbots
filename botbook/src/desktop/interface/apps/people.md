@@ -1,4 +1,4 @@
-# People 🟡 PREVIEW - Contacts
+# People — Contacts
 
 <img src="../../../assets/suite/people-screen.svg" alt="People contacts screen">
 
@@ -10,7 +10,7 @@ People manages contacts and leads (registry description for `people`); the shipp
 
 ## Open it
 
-The registry lists `people` as preview-only. Turn on **Preview mode**, click **Start**, type **People** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `people` as preview-only. Turn on **Preview mode**, click **Start**, type **People** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

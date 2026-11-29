@@ -1,4 +1,4 @@
-# ON ERROR RESUME NEXT 🟡 BETA
+# ON ERROR RESUME NEXT
 
 `ON ERROR RESUME NEXT` makes a script continue after a runtime error.
 
@@ -22,5 +22,5 @@ The error forms are registered in `crates/botbasic_core/src/keywords/errors/on_e
 
 - [PRINT](./keyword-print.md)
 - [WAIT](./keyword-wait.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

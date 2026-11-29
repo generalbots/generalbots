@@ -1,4 +1,4 @@
-# CLEAR TOOLS Keyword 🟡 BETA
+# CLEAR TOOLS Keyword
 
 `CLEAR TOOLS` removes the tools currently offered to the model.
 
@@ -26,5 +26,5 @@ CLEAR TOOLS
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

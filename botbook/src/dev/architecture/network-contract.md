@@ -1,4 +1,4 @@
-# Network Contract 🟡 BETA
+# Network Contract
 
 Use this runbook when you need the authoritative ports, base URLs and path prefixes instead of repeating them in another page.
 
@@ -70,6 +70,6 @@ Use this runbook when you need the authoritative ports, base URLs and path prefi
 
 ## Related
 
-- [REST API](../api/README.md) — the endpoint catalog.
+- [REST API](../api/index.md) — the endpoint catalog.
 - [WebSocket protocol](../../desktop/interface/ws-protocol.md) — the frame contract.
 - [Installation](../../desktop/getting-started/installation.md) — how the ports are bound.

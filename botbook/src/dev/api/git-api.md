@@ -1,4 +1,4 @@
-# Git API 🟡 BETA
+# Git API
 
 The git family holds the routes mounted for repository and branch operations.
 

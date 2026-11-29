@@ -1,4 +1,4 @@
-# WAIT Keyword 🟡 BETA
+# WAIT Keyword
 
 `WAIT` pauses a script for a number of seconds.
 
@@ -32,5 +32,5 @@ WAIT 5
 - [`PRINT`](./keyword-print.md)
 - [`TALK`](./keyword-talk.md)
 - [`HEAR`](./keyword-hear.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

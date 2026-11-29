@@ -1,4 +1,4 @@
-# ON CHANGE 🟡 BETA
+# ON CHANGE
 
 `ON CHANGE` is not an active BASIC keyword.
 
@@ -25,5 +25,5 @@ Use `ON EVENT "event_name"`; the event declaration takes only the event name and
 - [COPY](./keyword-copy.md)
 - [MOVE](./keyword-move.md)
 - [USE ACCOUNT](./keyword-use-account.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

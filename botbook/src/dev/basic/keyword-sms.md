@@ -1,4 +1,4 @@
-# SEND SMS 🟡 BETA
+# SEND SMS
 
 `SEND SMS` sends a short message to a phone number.
 
@@ -32,5 +32,5 @@ SEND SMS TO "+5511999999999" MESSAGE "Your code is ready"
 - [SEND TEMPLATE](./keyword-send-template.md)
 - [Universal Messaging](./universal-messaging.md)
 - [SMS Provider Configuration](../../admin/deploy/sms-providers.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

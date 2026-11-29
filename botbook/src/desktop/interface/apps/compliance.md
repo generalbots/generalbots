@@ -1,4 +1,4 @@
-# Compliance 🟡 PREVIEW - ISO 27001
+# Compliance — ISO 27001
 
 ## What it is
 

@@ -1,4 +1,4 @@
-# KB and TOOL System Documentation 🟡 BETA
+# KB and TOOL System Documentation
 
 The KB and TOOL keywords control which knowledge a session can retrieve and which scripts the model may invoke during that session.
 
@@ -57,7 +57,7 @@ Knowledge behaviour is read per bot from configuration: `rag-mode` selects the r
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

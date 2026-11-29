@@ -1,4 +1,4 @@
-# Message Templates 🟡 PREVIEW - Content
+# Message Templates — Content
 
 <img src="../../../assets/suite/templates-screen.svg" alt="Message Templates screen">
 
@@ -10,7 +10,7 @@ Message Templates is the channel message template catalog for email, WhatsApp, s
 
 ## Open it
 
-The registry lists `templates` as preview-only, under the title **Message Templates**. Turn on **Preview mode**, click **Start**, type **Message Templates** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `templates` as preview-only, under the title **Message Templates**. Turn on **Preview mode**, click **Start**, type **Message Templates** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

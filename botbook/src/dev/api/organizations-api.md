@@ -1,4 +1,4 @@
-# Organizations API 🟡 BETA
+# Organizations API
 
 The organizations family holds the routes mounted for organization scope, settings and stats.
 

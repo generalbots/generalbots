@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate BotBook's four-book navigation and section tables of contents.
+"""Generate BotBook's four-book navigation and chapter contents pages.
 
 The book has exactly four self-contained guides, in this order:
 
@@ -8,16 +8,16 @@ The book has exactly four self-contained guides, in this order:
     Admin     admin/**
     Dev       dev/**
 
-Only chapter/section names go in ``NAV.md`` (the left sidebar). Each section
-links to a generated ``_toc/*.md`` page that lists its articles, so the sidebar
-stays short and collapsible while every article stays reachable. ``SUMMARY.md``
-keeps the full tree for the guards. Both files are generated here so a page
+``NAV.md`` contains only book names and short, readable chapter names. Each
+chapter has one ``Contents`` link to a generated ``*/contents/*.md`` page that
+lists its articles. ``SUMMARY.md`` keeps the full tree so the guards can verify
+that every published page is reachable. Both files are generated here so a page
 cannot be published under the wrong book and a legacy chapter cannot reappear
 by hand.
 
 Usage
 -----
-    python3 scripts/gen_botbook_nav.py            # write SUMMARY.md, NAV.md and TOCs
+    python3 scripts/gen_botbook_nav.py            # write SUMMARY.md, NAV.md and contents
     python3 scripts/gen_botbook_nav.py --check    # exit 1 when any is stale/malformed
 """
 
@@ -41,25 +41,53 @@ BOOKS = [
     ("Dev", "dev"),
 ]
 
-# Reader-facing tab names differ from two folder names; no source rename.
-FIRST_GROUP = {
-    "lite": "Start here",
-    "desktop": "Start here",
-    "admin": "Run the server",
-    "dev": "Developer path",
+TOC_FOLDER = "contents"
+
+# Reader-facing names for the generated chapter nodes. No numbers, no status
+# badges, no legacy "Chapter N:" prefixes — just the name of the task.
+CHAPTER_LABELS = {
+    ("lite", "overview"): "GB Lite guide",
+    ("desktop", "overview"): "Overview",
+    ("desktop", "reference"): "Help & reference",
+    ("desktop", "getting-started"): "Quick start",
+    ("desktop", "interface"): "User interface",
+    ("desktop", "office"): "Office suite",
+    ("admin", "overview"): "Get started",
+    ("admin", "channels"): "Channels",
+    ("admin", "security"): "Security",
+    ("admin", "deploy"): "Deployment",
+    ("admin", "scale"): "Scaling",
+    ("dev", "overview"): "Start here",
+    ("dev", "architecture"): "Architecture",
+    ("dev", "basic"): "BASIC scripting",
+    ("dev", "api"): "REST API",
+    ("dev", "multi-agent"): "Agents",
+    ("dev", "knowledge-ai"): "Knowledge & AI",
+    ("dev", "ai-os"): "AI OS",
+    ("dev", "reference"): "Reference",
 }
-OTHER_GROUP = "Help and reference"
-TOC_FOLDER = "_toc"
 
 # Chapter order follows the reader's path, not the old chapter numbers.
 CHAPTER_ORDER = {
-    "desktop": ["getting-started", "interface", "office"],
-    "admin": ["channels", "security", "deploy", "scale"],
-    "dev": ["architecture", "basic", "api", "multi-agent", "knowledge-ai",
-            "ai-os", "reference"],
+    "lite": ["overview"],
+    "desktop": ["overview", "getting-started", "interface", "office", "reference"],
+    "admin": ["overview", "channels", "security", "deploy", "scale"],
+    "dev": ["overview", "architecture", "basic", "api", "multi-agent",
+            "knowledge-ai", "ai-os", "reference"],
 }
 
 CHAPTER_PREFIX = re.compile(r"^Chapter\s+\d+\s*[:–—-]\s*", re.I)
+STATUS_MID = re.compile(
+    r"\s*[🟡🔴🟢⚪📊]\s*"
+    r"(?:BETA|PREVIEW|IN TEST|IN PROGRESS|GA|STABLE)"
+    r"(?:\s*\([^)]*\))?\s*[—–-]\s*",
+    re.I,
+)
+STATUS_SUFFIX = re.compile(
+    r"\s*[🟡🔴🟢⚪📊]?\s*"
+    r"(?:BETA|PREVIEW(?:\s*[—–-]\s*IN TEST)?|IN TEST|IN PROGRESS|GA|STABLE)\s*$",
+    re.I,
+)
 SKIP = {"SUMMARY.md", "NAV.md"}
 
 
@@ -70,20 +98,31 @@ def guide_of(rel: Path) -> str | None:
     return first if first in {"lite", "desktop", "admin", "dev"} else None
 
 
+def clean_title(text: str) -> str:
+    text = CHAPTER_PREFIX.sub("", text).strip()
+    text = STATUS_MID.sub(" — ", text)
+    return STATUS_SUFFIX.sub("", text).strip()
+
+
 def title_of(path: Path) -> str:
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("# "):
-            title = CHAPTER_PREFIX.sub("", line[2:]).strip()
+            title = clean_title(line[2:])
             return title.replace("[", r"\[").replace("]", r"\]")
     return path.stem.replace("-", " ").replace("_", " ").title()
 
 
-def chapter_title(folder: Path) -> str:
-    for name in ("README.md", "index.md"):
-        candidate = folder / name
-        if candidate.is_file():
-            return title_of(candidate)
-    return folder.name.replace("-", " ").title()
+def chapter_title(guide: str, key: str, folder: Path | None) -> str:
+    label = CHAPTER_LABELS.get((guide, key))
+    if label:
+        return label
+    if folder:
+        for name in ("index.md", "README.md"):
+            candidate = folder / name
+            if candidate.is_file():
+                return title_of(candidate)
+        return folder.name.replace("-", " ").title()
+    return key.replace("-", " ").title()
 
 
 def slug(text: str) -> str:
@@ -104,10 +143,8 @@ def old_order() -> dict[str, int]:
 
 
 def page_key(path: Path, rel: Path, order: dict[str, int]) -> tuple:
-    numeric = re.match(r"(\d+)-", path.name)
-    is_index = 0 if path.name in {"README.md", "index.md"} else 1
-    return (is_index, order.get(rel.as_posix(), 10**9),
-            int(numeric.group(1)) if numeric else 10**6, path.name)
+    is_index = 0 if path.name in {"index.md", "README.md"} else 1
+    return (is_index, order.get(rel.as_posix(), 10**9), path.name)
 
 
 def direct_pages(guide_dir: Path, guide: str) -> list[Path]:
@@ -117,11 +154,15 @@ def direct_pages(guide_dir: Path, guide: str) -> list[Path]:
     return pages
 
 
-def direct_group(guide: str, path: Path) -> str:
-    """Group loose guide-root pages so no book starts with a flat list."""
-    if guide == "lite" or re.match(r"^\d{2}-", path.name) or path.name == "index.md":
-        return FIRST_GROUP[guide]
-    return OTHER_GROUP
+def loose_key(guide: str, path: Path) -> str:
+    """Loose guide-root pages become one overview and one reference chapter."""
+    if path.name == "index.md":
+        return "overview"
+    if guide == "desktop" and not re.match(
+            r"^(find-an-app|chat|files-and-office|organize-work|communicate|business-apps)\.md$",
+            path.name):
+        return "reference"
+    return "overview"
 
 
 def chapter_dirs(guide_dir: Path, guide: str) -> list[Path]:
@@ -137,7 +178,7 @@ def chapter_dirs(guide_dir: Path, guide: str) -> list[Path]:
 
 def toc_body(book_title: str, guide: str, section: str, toc_rel: str,
              links: list[tuple[str, str]]) -> str:
-    """One page that is the table of contents for a sidebar section."""
+    """One page that is the table of contents for a sidebar chapter."""
     start = str(Path(toc_rel).parent)
 
     def relative(target: str) -> str:
@@ -146,10 +187,9 @@ def toc_body(book_title: str, guide: str, section: str, toc_rel: str,
 
     guide_index = "index.md" if guide == "lite" else f"{guide}/index.md"
     lines = [
-        f"# Contents — {section}",
+        f"# {section}",
         "",
-        f"Articles in the **{book_title}** guide under **{section}**. "
-        "This is the table of contents for that sidebar section.",
+        f"Articles in the **{book_title}** guide under **{section}**.",
         "",
     ]
     lines += [f"- [{title}]({relative(rel)})" for title, rel in links]
@@ -169,14 +209,15 @@ def build() -> tuple[str, str, dict[str, str], list[tuple[int, str, str | None]]
         tree.append((0, book_title, None))
         nav_tree.append((0, book_title, None))
 
-        sections: list[tuple[str, str, list[tuple[str, str]]]] = []
+        sections: list[tuple[str, str, list[Path]]] = []
         direct = direct_pages(guide_dir, guide)
         direct.sort(key=lambda p: page_key(p, p.relative_to(BOOK), order))
         groups: dict[str, list[Path]] = {}
         for path in direct:
-            groups.setdefault(direct_group(guide, path), []).append(path)
-        for group_title, paths in groups.items():
-            sections.append((group_title, slug(group_title), paths))
+            groups.setdefault(loose_key(guide, path), []).append(path)
+        for key, paths in groups.items():
+            if paths:
+                sections.append((chapter_title(guide, key, None), key, paths))
 
         for folder in chapter_dirs(guide_dir, guide):
             pages = sorted(
@@ -184,12 +225,20 @@ def build() -> tuple[str, str, dict[str, str], list[tuple[int, str, str | None]]
                 key=lambda p: page_key(p, p.relative_to(BOOK), order),
             )
             if pages:
-                sections.append((chapter_title(folder), folder.name, pages))
+                sections.append((chapter_title(guide, folder.name, folder),
+                                 folder.name, pages))
 
-        for section, section_slug, paths in sections:
+        # Loose chapters and chapter folders share one reader-first order.
+        order_list = CHAPTER_ORDER.get(guide, [])
+        sections.sort(
+            key=lambda item: (0, order_list.index(item[1]), item[1])
+            if item[1] in order_list else (1, 0, item[1])
+        )
+
+        for section, key, paths in sections:
             rels = [(title_of(path), path.relative_to(BOOK).as_posix())
                     for path in paths]
-            toc_rel = f"{guide}/{TOC_FOLDER}/{slug(section_slug)}.md"
+            toc_rel = f"{guide}/{TOC_FOLDER}/{slug(key)}.md"
             tree.append((1, section, None))
             tree.append((2, "Table of contents", toc_rel))
             nav_tree.append((1, section, None))
@@ -234,7 +283,7 @@ def render_summary(tree: list[tuple[int, str, str | None]]) -> str:
 
 
 def render_nav(tree: list[tuple[int, str, str | None]]) -> str:
-    """Books and collapsible sections; each section holds one Contents link."""
+    """Books and collapsible chapters; each chapter holds one Contents link."""
     lines = ["<!--nav-->", ""]
     for level, title, href in tree:
         if level == 0:
@@ -274,13 +323,14 @@ def shape_problems() -> list[str]:
                 problems.append(f"legacy chapter heading in {title}: {line.strip()}")
             if re.search(r"\]\([^)]*Chapter\s+\d+", line, re.I):
                 problems.append(f"legacy chapter link in {title}: {line.strip()}")
+            if STATUS_SUFFIX.search(line.lstrip("#- ")) or STATUS_MID.search(line.lstrip("#- ")):
+                problems.append(f"status badge in {title}: {line.strip()}")
 
     nav_text = NAV.read_text(encoding="utf-8") if NAV.is_file() else ""
     nav_pages = re.findall(r"\]\(\./([^)#]+)\)", nav_text)
-    if nav_pages and any(not rel.startswith(("lite/_toc/", "desktop/_toc/",
-                                             "admin/_toc/", "dev/_toc/"))
-                         for rel in nav_pages):
-        problems.append("NAV.md lists article links; only section TOCs belong in the sidebar")
+    contents_prefixes = tuple(f"{guide}/{TOC_FOLDER}/" for _, guide in BOOKS)
+    if nav_pages and any(not rel.startswith(contents_prefixes) for rel in nav_pages):
+        problems.append("NAV.md lists article links; only chapter Contents belong in the sidebar")
     return problems
 
 
@@ -310,8 +360,8 @@ def main() -> int:
             print(f"gen_botbook_nav: {problem}")
         if problems:
             return 1
-        print(f"gen_botbook_nav: OK — 4 books, {len(BOOKS)} tabs, "
-              f"{len(toc_pages)} section TOCs, {len(tree)} SUMMARY entries")
+        print(f"gen_botbook_nav: OK — 4 books, 4 tabs, "
+              f"{len(toc_pages)} chapter TOCs, {len(tree)} SUMMARY entries")
         return 0
 
     SUMMARY.write_text(summary, encoding="utf-8")
@@ -325,7 +375,7 @@ def main() -> int:
         for problem in problems:
             print(f"gen_botbook_nav: {problem}", file=sys.stderr)
         return 1
-    print(f"gen_botbook_nav: wrote SUMMARY.md, NAV.md and {len(toc_pages)} section TOCs")
+    print(f"gen_botbook_nav: wrote SUMMARY.md, NAV.md and {len(toc_pages)} chapter TOCs")
     return 0
 
 

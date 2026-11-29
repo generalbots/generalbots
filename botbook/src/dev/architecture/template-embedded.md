@@ -1,4 +1,4 @@
-# Template: Embedded Devices 🟡 BETA
+# Template: Embedded Devices
 
 No embedded-device template ships in `bottemplates/bots/`; a bot that needs device data must use registered keywords and a real hardware integration.
 

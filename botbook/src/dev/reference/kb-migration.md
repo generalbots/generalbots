@@ -1,4 +1,4 @@
-# Knowledge Base Migration 🟡 BETA
+# Knowledge Base Migration
 
 Knowledge migration means copying exported documents into a Drive knowledge base and verifying the answers they produce.
 
@@ -84,5 +84,5 @@ Read [Validation](./validation.md) and [Common Migration Concepts](./common-conc
 
 - [Migration Overview](./overview.md)
 - [Validation](./validation.md)
-- [Knowledge Base](../knowledge-ai/README.md)
-- [Use a Drive file in chat](../../lite/05-file-to-chat.md)
+- [Knowledge Base](../knowledge-ai/index.md)
+- [Use a Drive file in chat](../../lite/file-to-chat.md)

@@ -1,4 +1,4 @@
-# Bot Templates 🟡 BETA
+# Bot Templates
 
 Shipped templates are `.gbai` directories under `bottemplates/bots/<category>/` that are deployed during bootstrap as starting points for new bots.
 

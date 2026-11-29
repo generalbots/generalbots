@@ -1,4 +1,4 @@
-# MODEL ROUTE Keywords 🟡 BETA
+# MODEL ROUTE Keywords
 
 The catalog exposes `USE MODEL` for model selection.
 
@@ -21,5 +21,5 @@ The catalog exposes `USE MODEL` for model selection.
 ## Related
 
 - [USE MODEL](./keyword-use-model.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

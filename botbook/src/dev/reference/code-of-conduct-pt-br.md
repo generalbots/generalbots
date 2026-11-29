@@ -1,4 +1,4 @@
-# Código de Conduta do Convênio do Colaborador 🟡 BETA
+# Código de Conduta do Convênio do Colaborador
 
 Este código de conduta define o comportamento aceitável nos espaços do projeto e quando colaboradores representam o projeto.
 
@@ -45,4 +45,4 @@ Adaptado do Contributor Covenant, versão 1.4, e do Código de Conduta ICAPS.
 - [Community Guidelines](./community.md)
 - [Instructions for Logging Issues](./contributing-guidelines.md)
 - [Code of Conduct](./code-of-conduct.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

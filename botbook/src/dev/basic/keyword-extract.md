@@ -1,4 +1,4 @@
-# EXTRACT 🟡 BETA
+# EXTRACT
 
 `EXTRACT` pulls a value out of a document or string.
 
@@ -20,5 +20,5 @@
 - [LIST](./keyword-list.md)
 - [MOVE](./keyword-move.md)
 - [DELETE FILE](./keyword-delete-file.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

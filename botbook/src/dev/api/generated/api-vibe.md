@@ -205,4 +205,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/vibe/vms/:param/stop` | schema not modeled | no | `botserver/crates/botvibe/src/vms_api.rs` |
 | POST | `/api/vibe/vms/:param/stop` | schema not modeled | no | `botserver/crates/botvibe/src/vms_api.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

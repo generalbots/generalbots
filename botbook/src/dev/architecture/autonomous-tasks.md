@@ -1,4 +1,4 @@
-# Autonomous Task AI 🟡 BETA
+# Autonomous Task AI
 
 `CREATE SITE` turns a natural-language description into an HTMX site that calls botserver's `/api/db/*` routes directly.
 
@@ -37,4 +37,4 @@ There is no generated backend tier: the browser talks to botserver. Repository-b
 
 - [CREATE SITE](../basic/keyword-create-site.md) — the keyword behind the flow.
 - [HTMX Architecture](../../desktop/interface/htmx-architecture.md) — the frontend pattern.
-- [REST API Tools](../api/README.md) — the generated endpoint reference.
+- [REST API Tools](../api/index.md) — the generated endpoint reference.

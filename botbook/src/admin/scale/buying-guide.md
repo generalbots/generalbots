@@ -1,4 +1,4 @@
-# Beginner's Guide: Buying Your First SBC 🟡 BETA
+# Beginner's Guide: Buying Your First SBC
 
 Choose a single-board computer by the workload it must run, then verify the chosen board against the installer's actual requirements.
 
@@ -96,5 +96,5 @@ Read [local LLM](./local-llm.md) for model memory requirements, [hardware](./har
 
 - [Embedded template](../../dev/architecture/template-embedded.md)
 - [GPIO keywords](../../dev/basic/keywords-gpio.md)
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [Local LLM](./local-llm.md)

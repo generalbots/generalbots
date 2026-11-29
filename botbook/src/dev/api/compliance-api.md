@@ -1,4 +1,4 @@
-# Compliance API 🟡 BETA
+# Compliance API
 
 The compliance family holds the routes mounted for compliance records and exports.
 

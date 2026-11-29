@@ -22,4 +22,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/computer/actions/pending` | schema not modeled | no | `botserver/src/main_module/routes/computer_use_routes.rs` |
 | POST | `/api/computer/actions/pending` | schema not modeled | no | `botserver/src/main_module/routes/computer_use_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

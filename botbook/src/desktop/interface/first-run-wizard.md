@@ -82,6 +82,6 @@ Subscription accounts live in `user_llm_accounts` with per-account enabled model
 
 ## Related
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [Mobile and compact form factors](./mobile.md)
 - [UI Structure](./ui-structure.md)

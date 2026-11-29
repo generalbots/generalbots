@@ -1,4 +1,4 @@
-# Supported Platforms 🟡 BETA
+# Supported Platforms
 
 Confirm the host meets the installer's requirements before provisioning, and use the support bundle's graphics facts instead of guessing.
 
@@ -95,6 +95,6 @@ Local model inference depends on the machine's memory and, where used, GPU suppo
 
 ## Related
 
-- [Chapter overview](./README.md)
-- [Admin install guide](../01-install.md)
+- [Chapter overview](index.md)
+- [Admin install guide](../install.md)
 - [Database optimization](./database-optimization.md)

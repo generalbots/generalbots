@@ -1,4 +1,4 @@
-# PIVOT 🟡 BETA
+# PIVOT
 
 `PIVOT` reshapes a list of records.
 
@@ -18,5 +18,5 @@
 - [GROUP BY](./keyword-group-by.md)
 - [AGGREGATE](./keyword-aggregate.md)
 - [TABLE](./keyword-table.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

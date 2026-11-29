@@ -1,4 +1,4 @@
-# START MEET / JOIN MEET Keywords 🟡 BETA
+# START MEET / JOIN MEET Keywords
 
 `START MEET` and its companion forms are not registered BASIC keywords.
 
@@ -19,5 +19,5 @@ No registration site contains `START MEET`, `JOIN MEET`, `LEAVE MEET`, `INVITE T
 - [BOOK_MEETING](./keyword-book.md)
 - [Calls API](../api/calls-api.md)
 - [Multi-Agent Keywords](./keywords-multi-agent.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

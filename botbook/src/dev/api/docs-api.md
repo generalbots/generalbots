@@ -1,4 +1,4 @@
-# Docs API 🟡 BETA
+# Docs API
 
 The docs family holds the routes mounted for document creation, editing and export.
 

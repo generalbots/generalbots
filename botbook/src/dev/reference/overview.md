@@ -1,4 +1,4 @@
-# Migration Overview 🟡 BETA
+# Migration Overview
 
 This chapter collects the platform comparisons and migration guides for people moving to General Bots Desktop.
 
@@ -44,7 +44,7 @@ Use the [Platform Comparison Matrix](./comparison-matrix.md) to decide whether t
 
 ## Related
 
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)
 - [Automation Scripts](./automation.md)
 - [Google Workspace Migration Guide](./google-workspace.md)
 - [Knowledge Base Migration](./kb-migration.md)

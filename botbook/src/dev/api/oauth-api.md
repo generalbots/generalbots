@@ -1,4 +1,4 @@
-# OAuth API 🟡 BETA
+# OAuth API
 
 The auth family holds the routes mounted for authentication and single sign-on hops.
 

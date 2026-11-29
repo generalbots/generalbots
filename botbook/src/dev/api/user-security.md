@@ -1,4 +1,4 @@
-# User Security API 🟡 BETA
+# User Security API
 
 The user family holds the routes mounted for the signed-in user and personal API keys.
 

@@ -1,4 +1,4 @@
-# Botpress Migration Guide 🟡 BETA
+# Botpress Migration Guide
 
 This guide maps Botpress concepts to the Chat and Drive surfaces shipped in General Bots Desktop.
 
@@ -191,4 +191,4 @@ Authority: `botserver/.product.gblite`, root `AGENTS.md`, `DESIGN-SYSTEM.md` §0
 - [Platform Comparison Matrix](./comparison-matrix.md)
 - [Dialog Basics](../basic/basics.md)
 - [HEAR Keyword](../basic/keyword-hear.md)
-- [Knowledge Base](../knowledge-ai/README.md)
+- [Knowledge Base](../knowledge-ai/index.md)

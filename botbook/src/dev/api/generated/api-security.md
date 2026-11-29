@@ -51,4 +51,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/security/signatures/requests` | schema not modeled | no | `botserver/crates/botsecurity/src/routes_security.rs` |
 | POST | `/api/security/signatures/requests/:param/complete` | schema not modeled | no | `botserver/crates/botsecurity/src/routes_security.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

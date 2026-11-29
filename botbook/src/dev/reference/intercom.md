@@ -1,4 +1,4 @@
-# Intercom Migration Guide 🟡 BETA
+# Intercom Migration Guide
 
 This guide maps Intercom messaging and support workflows to the Chat and Drive surfaces of General Bots Desktop.
 
@@ -165,4 +165,4 @@ Authority: root `AGENTS.md`, `DESIGN-SYSTEM.md` §0, `.product.gblite` and the B
 - [Platform Comparison Matrix](./comparison-matrix.md)
 - [Projects](../knowledge-ai/projects.md)
 - [HEAR Keyword](../basic/keyword-hear.md)
-- [Knowledge Base](../knowledge-ai/README.md)
+- [Knowledge Base](../knowledge-ai/index.md)

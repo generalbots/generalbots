@@ -51,4 +51,4 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/people/time-off` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | PUT | `/api/people/time-off/:param/approve` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

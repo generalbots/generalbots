@@ -1,4 +1,4 @@
-# Prompt Blocks: BEGIN SYSTEM PROMPT, BEGIN TALK & Channel Prompts 🟡 BETA
+# Prompt Blocks: BEGIN SYSTEM PROMPT, BEGIN TALK & Channel Prompts
 
 Prompt blocks are file-based prompt sources, not BASIC keywords.
 
@@ -34,5 +34,5 @@ SET CONTEXT "tone" = "formal"
 - [TALK](./keyword-talk.md)
 - [Script Execution Flow](./script-execution-flow.md)
 - [Tools System](./keyword-use-tool.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

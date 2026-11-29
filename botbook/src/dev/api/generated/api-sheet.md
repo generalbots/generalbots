@@ -113,4 +113,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/sheet/worksheets/rename` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/worksheets/switch` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

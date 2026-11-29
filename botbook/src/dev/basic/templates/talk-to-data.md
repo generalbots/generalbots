@@ -1,4 +1,4 @@
-# Talk to Data Template 🟡 BETA
+# Talk to Data Template
 
 The Talk to Data template enables natural language queries against your structured data, transforming plain English questions into SQL queries and visualizations. It's like having a data analyst available 24/7.
 

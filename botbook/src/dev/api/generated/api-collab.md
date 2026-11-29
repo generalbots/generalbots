@@ -66,4 +66,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/collab/versions/:param/name` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
 | POST | `/api/collab/versions/:param/restore` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

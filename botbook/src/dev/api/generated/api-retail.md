@@ -22,4 +22,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/retail/suppliers` | schema not modeled | no | `botserver/crates/botretail/src/lib.rs` |
 | GET | `/api/retail/top-products` | schema not modeled | no | `botserver/crates/botretail/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

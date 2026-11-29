@@ -1,4 +1,4 @@
-# Files API Reference 🟡 BETA
+# Files API Reference
 
 The files family holds the routes mounted for Drive listing, reading and writing.
 

@@ -1,4 +1,4 @@
-# Email Integration 🟡 BETA
+# Email Integration
 
 Email support is split between the `botemail` crate (IMAP/OAuth, threading, triage and routes) and BASIC keywords such as `SEND MAIL` and `ON EMAIL`.
 
@@ -55,10 +55,10 @@ Email can trigger automation through `ON EMAIL`, add knowledge through the Sourc
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
 - [Intelligent Email Triaging](./intelligent-email-triaging.md) - Classification details
 - [Mail app](../../desktop/interface/apps/mail.md) - UI surface
-- [Configuration](../../admin/deploy/README.md) - Deployment settings
+- [Configuration](../../admin/deploy/index.md) - Deployment settings

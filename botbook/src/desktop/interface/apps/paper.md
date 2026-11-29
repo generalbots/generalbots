@@ -1,4 +1,4 @@
-# Paper 🟡 PREVIEW - AI Writing
+# Paper — AI Writing
 
 <img src="../../../assets/suite/paper-flow.svg" alt="Paper document flow">
 
@@ -12,7 +12,7 @@ Paper is a rich note and document editor with AI writing assistance (registry de
 
 ## Open it
 
-The registry lists `paper` as always visible. Click **Start**, type **Paper** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `paper` as always visible. Click **Start**, type **Paper** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

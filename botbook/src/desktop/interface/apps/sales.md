@@ -1,4 +1,4 @@
-# Sales 🟡 PREVIEW - CRM Pipeline
+# Sales — CRM Pipeline
 
 <img src="../../../assets/suite/sales-screen.svg" alt="Sales pipeline screen">
 

@@ -1,4 +1,4 @@
-# Project Members (Vibe) 🟡 PREVIEW
+# Project Members (Vibe)
 
 <img src="../../../assets/suite/vibe-members-screen.svg" alt="Vibe project members screen">
 
@@ -35,4 +35,4 @@ Open **Vibe** from **Start** (with **Preview mode** on) and choose **Project Mem
 
 - [Vibe](./vibe.md)
 - [RBAC overview](../../../admin/security/rbac-overview.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

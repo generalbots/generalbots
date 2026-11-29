@@ -1,4 +1,4 @@
-# Troubleshooting Guide 🟡 BETA
+# Troubleshooting Guide
 
 Diagnose WhatsApp delivery and sending failures by checking the server's configuration gate before the provider's account state.
 
@@ -101,7 +101,7 @@ If a token may have been exposed, rotate it at the provider and remove the value
 2. Re-run the Verify table. If a credential was exposed, rotate it rather than reusing it.
 3. Keep the gate fails-closed at every step.
 
-For help, use the [chapter index](./README.md) or the [Discord community](https://discord.gg/general-bots).
+For help, use the [chapter index](index.md) or the [Discord community](https://discord.gg/general-bots).
 
 ## Related
 

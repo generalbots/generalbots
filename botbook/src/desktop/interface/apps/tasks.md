@@ -1,4 +1,4 @@
-# Tasks 🟡 PREVIEW - Autonomous App Builder
+# Tasks — Autonomous App Builder
 
 <img src="../../../assets/suite/tasks-flow.svg" alt="Task execution flow">
 
@@ -12,7 +12,7 @@ Tasks is task management with AI autotask execution (registry description for `t
 
 ## Open it
 
-The registry lists `tasks` as always visible and gives it a launcher default. Click **Start**, type **Tasks** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `tasks` as always visible and gives it a launcher default. Click **Start**, type **Tasks** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

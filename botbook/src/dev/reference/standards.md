@@ -1,4 +1,4 @@
-# Code Standards 🟡 BETA
+# Code Standards
 
 Code standards are the mandatory patterns in root `AGENTS.md`: no panics in production, no lint exceptions and files under 450 lines.
 
@@ -177,4 +177,4 @@ The standard is enforced by CI gates and by review; a guard that does not exist 
 - [Development Setup](./setup.md)
 - [Instructions for Logging Issues](./contributing-guidelines.md)
 - [Testing](./testing.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

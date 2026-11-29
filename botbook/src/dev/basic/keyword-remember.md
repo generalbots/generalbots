@@ -1,4 +1,4 @@
-# REMEMBER / RECALL Keywords 🟡 BETA
+# REMEMBER / RECALL Keywords
 
 `REMEMBER` persists a key/value pair across sessions.
 
@@ -32,5 +32,5 @@ REMEMBER "preferred_name" = name
 - [SET BOT MEMORY](./keyword-set-bot-memory.md)
 - [GET BOT MEMORY](./keyword-get-bot-memory.md)
 - [Memory Management](../knowledge-ai/memory-management.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

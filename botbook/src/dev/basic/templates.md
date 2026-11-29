@@ -1,4 +1,4 @@
-# Template Examples 🟡 BETA
+# Template Examples
 
 This chapter ships example tool scripts that use only catalogued keywords.
 
@@ -33,5 +33,5 @@ The templates show how to combine dialog, data and messaging keywords in one `.b
 - [BASIC vs n8n/Zapier/Make](./basic-vs-automation-tools.md)
 - [Keywords Reference](./keywords.md)
 - [Consolidated Examples](./examples-consolidated.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

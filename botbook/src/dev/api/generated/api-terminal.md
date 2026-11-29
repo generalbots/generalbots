@@ -20,4 +20,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/terminal/list` | schema not modeled | no | `botserver/src/api/terminal/routes/mod.rs` |
 | GET | `/api/terminal/ws` | schema not modeled | no | `botserver/src/api/terminal/routes/mod.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

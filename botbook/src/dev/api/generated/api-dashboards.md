@@ -46,4 +46,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/dashboards/templates` | schema not modeled | no | `botserver/crates/botdashboards/src/lib.rs` |
 | PUT | `/api/dashboards/templates` | schema not modeled | no | `botserver/crates/botdashboards/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

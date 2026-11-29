@@ -1,4 +1,4 @@
-# Groups API 🟡 BETA
+# Groups API
 
 The groups family holds the routes mounted for groups and group membership.
 
@@ -41,4 +41,4 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-groups reference](./generated/api-groups.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

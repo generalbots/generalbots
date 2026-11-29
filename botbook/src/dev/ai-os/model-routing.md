@@ -1,4 +1,4 @@
-# Model Routing and Fallback 🟡 BETA
+# Model Routing and Fallback
 
 Three separate mechanisms in the code could be called "model routing"; they are independent, and only one is on the live chat path today.
 

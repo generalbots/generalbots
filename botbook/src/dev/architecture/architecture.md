@@ -1,4 +1,4 @@
-# Architecture Overview 🟡 BETA
+# Architecture Overview
 
 botserver is a single Rust binary wired to feature libraries, an Axum HTTP surface, a Rhai-based BASIC interpreter and a set of external services.
 
@@ -90,5 +90,5 @@ Production runs on Incus containers, with Caddy as the reverse proxy. The contai
 - [.gbai Architecture](./gbai.md) — the application root and discovery.
 - [Bot Templates](./templates.md) — shipped `.gbai` starting points.
 - [Installation](../../desktop/getting-started/installation.md) — local setup (Standard guide).
-- [Configuration and Deployment](../../admin/deploy/README.md) — operator runbooks (Admin guide).
+- [Configuration and Deployment](../../admin/deploy/index.md) — operator runbooks (Admin guide).
 - [Dev guide](../index.md) — the curated developer reading path.

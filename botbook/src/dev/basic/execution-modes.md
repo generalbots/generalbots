@@ -1,4 +1,4 @@
-# BASIC Execution Modes: RUNTIME vs WORKFLOW 🟡 BETA
+# BASIC Execution Modes: RUNTIME vs WORKFLOW
 
 BASIC tools run in RUNTIME mode by default, with WORKFLOW mode as a persisting alternative.
 
@@ -27,5 +27,5 @@ Use RUNTIME for short, single-turn tools. Use WORKFLOW where a reply may arrive 
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

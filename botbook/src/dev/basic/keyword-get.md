@@ -1,4 +1,4 @@
-# GET Keyword 🟡 BETA
+# GET Keyword
 
 `GET` reads records from a table.
 
@@ -30,5 +30,5 @@ GET FROM customers WHERE status = "active"
 - [`FIND`](./keyword-find.md)
 - [`FORMAT`](./keyword-format.md)
 - [`PRINT`](./keyword-print.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

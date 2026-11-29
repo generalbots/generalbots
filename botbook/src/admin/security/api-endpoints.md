@@ -1,4 +1,4 @@
-# API Endpoints 🟡 BETA
+# API Endpoints
 
 Check that the API exposes only the routes the source declares and that every state-changing call is authenticated and protected.
 

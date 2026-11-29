@@ -1,4 +1,4 @@
-# Sheets 🟡 PREVIEW (advanced) - Spreadsheets
+# Sheets — Spreadsheets
 
 <img src="../../../assets/suite/sheet-screen.svg" alt="Sheets spreadsheet screen">
 
@@ -10,7 +10,7 @@ Sheets is a spreadsheet app with formulas, charts, filtering, sorting, merge, fr
 
 ## Open it
 
-The registry lists `sheet` as always visible. Click **Start**, type **Sheets** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `sheet` as always visible. Click **Start**, type **Sheets** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

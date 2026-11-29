@@ -1,4 +1,4 @@
-# Drive Integration 🟢 GA
+# Drive Integration
 
 Read and write bot files through Drive with Vault-issued credentials, and prove the change is visible to the runtime.
 

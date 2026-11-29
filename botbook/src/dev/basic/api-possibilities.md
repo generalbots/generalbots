@@ -1,4 +1,4 @@
-# API Possibilities 🟡 BETA
+# API Possibilities
 
 BASIC reaches external systems through the registered HTTP keywords.
 
@@ -36,6 +36,6 @@ The catalog exposes `GET HTTP`, `POST HTTP`, `PUT HTTP`, `DELETE HTTP`, `GRAPHQL
 
 - [Keywords Reference](./keywords.md)
 - [HTTP Operations](./keywords-http.md)
-- [Tools and Integration](../api/README.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Tools and Integration](../api/index.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

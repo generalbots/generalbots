@@ -1,4 +1,4 @@
-# Directory Services 🟡 BETA
+# Directory Services
 
 The directory layer is the `botcoredirectory` crate plus the Zitadel provider: it owns organisation, user and group provisioning and the `/api/directory/*` HTTP surface.
 

@@ -18,4 +18,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/jukebox/jobs/:param` | Get an ACE-Step music generation job. | yes | `botserver/src/jukebox/mod.rs` |
 | GET | `/api/jukebox/models` | List available ACE-Step music models. | yes | `botserver/src/jukebox/mod.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

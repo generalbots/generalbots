@@ -1,4 +1,4 @@
-# Social 🟡 PREVIEW - Community
+# Social — Community
 
 <img src="../../../assets/suite/social-screen.svg" alt="Social feed screen">
 
@@ -10,7 +10,7 @@ Social posts to social media and manages feeds (registry description for `social
 
 ## Open it
 
-The registry lists `social` as preview-only. Turn on **Preview mode**, click **Start**, type **Social** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `social` as preview-only. Turn on **Preview mode**, click **Start**, type **Social** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

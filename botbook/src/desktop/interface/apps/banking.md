@@ -1,4 +1,4 @@
-# Banking 🟡 PREVIEW - Financial Reconciliation
+# Banking — Financial Reconciliation
 
 ## What it is
 

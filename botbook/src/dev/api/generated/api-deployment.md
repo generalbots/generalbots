@@ -20,4 +20,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/deployment/types` | registered in crates/botdeployment/src/handlers.rs | yes | `botserver/crates/botdeployment/src/handlers.rs` |
 | POST | `/api/deployment/types` | schema not modeled | no | `botserver/crates/botdeployment/src/handlers.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# Settings 🟡 PREVIEW - User Preferences
+# Settings — User Preferences
 
 <img src="../../../assets/suite/settings-screen.svg" alt="Settings screen">
 
@@ -10,7 +10,7 @@ Settings is the unified preferences surface: profile, appearance, wallpaper, lan
 
 ## Open it
 
-The registry lists `settings` as always visible. Click **Start**, type **Settings** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `settings` as always visible. Click **Start**, type **Settings** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

@@ -40,4 +40,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/agent/vm/status` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
 | POST | `/api/agent/vm/status` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

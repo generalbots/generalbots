@@ -20,4 +20,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/deploy/stop` | schema not modeled | no | `botserver/crates/botdeployment/src/gateway_server/configure_gateway_routes.rs` |
 | POST | `/deploy/stop` | schema not modeled | no | `botserver/crates/botdeployment/src/gateway_server/configure_gateway_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

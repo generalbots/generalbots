@@ -1,4 +1,4 @@
-# RBAC Configuration Guide 🟡 BETA
+# RBAC Configuration Guide
 
 Apply roles and groups through the supported surfaces, then prove the effective permissions match the intended least-privilege model.
 

@@ -1,4 +1,4 @@
-# Terminal 🟡 PREVIEW - Console
+# Terminal — Console
 
 <img src="../../../assets/suite/terminal-screen.svg" alt="Terminal screen">
 
@@ -10,7 +10,7 @@ Terminal is a shell inside your workspace VM, next to the conversation files (re
 
 ## Open it
 
-The registry lists `terminal` as preview-only and outside the 7.0 always-visible list. Turn on **Preview mode**, click **Start**, type **Terminal** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `terminal` as preview-only and outside the 7.0 always-visible list. Turn on **Preview mode**, click **Start**, type **Terminal** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

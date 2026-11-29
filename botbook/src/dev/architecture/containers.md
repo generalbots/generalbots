@@ -1,4 +1,4 @@
-# Container Deployment (Incus) 🟡 BETA
+# Container Deployment (Incus)
 
 Use this runbook when you need the reference single-host stack that the installer creates as Incus instances.
 

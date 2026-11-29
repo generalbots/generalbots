@@ -1,4 +1,4 @@
-# Channel Setup Guide 🟡 BETA
+# Channel Setup Guide
 
 Channel setup links a bot to an external service through a catalog provider, a stored connection and a registered adapter that executes its actions.
 
@@ -59,7 +59,7 @@ Credentials are loaded from Vault immediately before an invocation and outcomes 
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Related Topics
 

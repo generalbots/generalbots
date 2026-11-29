@@ -1,4 +1,4 @@
-# Products 🟡 PREVIEW - Product & Service Catalog
+# Products — Product & Service Catalog
 
 <img src="../../../assets/suite/products-screen.svg" alt="Products catalog screen">
 
@@ -10,7 +10,7 @@ Products is the product catalog with items, services and price lists (registry d
 
 ## Open it
 
-The registry lists `products` as always visible. Click **Start**, type **Products** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `products` as always visible. Click **Start**, type **Products** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

@@ -1,4 +1,4 @@
-# Browser Policy and Budgets 🟡 BETA
+# Browser Policy and Budgets
 
 Confirm that browser automation is bounded by the policy crate and that a browser task cannot silently exceed its page or credential budget.
 

@@ -1,4 +1,4 @@
-# KB LIST COLLECTIONS 🟡 BETA
+# KB LIST COLLECTIONS
 
 `KB LIST COLLECTIONS` lists the knowledge collections available to the session.
 
@@ -22,5 +22,5 @@
 - [KB STORAGE SIZE](./keyword-kb-storage-size.md)
 - [USE KB](./keyword-use-kb.md)
 - [CLEAR KB](./keyword-clear-kb.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# Meet API 🟡 BETA
+# Meet API
 
 The meet family holds the routes mounted for rooms, recording and transcription.
 

@@ -1,4 +1,4 @@
-# i18n Server Surface 🟡 BETA
+# i18n Server Surface
 
 **What it is.** The HTTP routes, the single locale resolver and the localized error shape, all in `botcore/src/i18n/` and mounted once from the server route merge.
 
@@ -90,6 +90,6 @@ let count = t_args(&locale, "admin-group-member-count", &[("count", "3")]);
 
 ## See also
 
-- [Localization (i18n)](./README.md) — catalogue and tooling
+- [Localization (i18n)](index.md) — catalogue and tooling
 - [i18n Client Runtime](./client.md) — what consumes these endpoints
 - [i18n API](../../../dev/api/i18n-api.md) — the HTTP reference

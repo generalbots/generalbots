@@ -1,4 +1,4 @@
-# FORMAT Keyword 🟡 BETA
+# FORMAT Keyword
 
 `FORMAT` builds a string from a template and arguments.
 
@@ -27,5 +27,5 @@ FORMAT "Order {0}: {1}", id, total
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

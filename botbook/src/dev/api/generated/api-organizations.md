@@ -50,4 +50,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/organizations/list` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 | PUT | `/organizations/list` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

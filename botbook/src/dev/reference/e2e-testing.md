@@ -1,4 +1,4 @@
-# End-to-End Testing 🟡 BETA
+# End-to-End Testing
 
 End-to-end suites drive the real browser through Chrome DevTools Protocol and keep evidence for every case.
 
@@ -201,4 +201,4 @@ Authority: `bottest/tests/e2e/`, `bottest/src/web/`, root `AGENTS.md` (Mandatory
 - [Testing Architecture](./architecture.md)
 - [Testing](./testing.md)
 - [CI/CD Integration](./ci-cd.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

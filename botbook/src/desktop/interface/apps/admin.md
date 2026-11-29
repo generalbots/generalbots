@@ -1,4 +1,4 @@
-# Admin 🟡 PREVIEW - Administration Panel
+# Admin — Administration Panel
 
 ## What it is
 

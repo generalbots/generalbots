@@ -41,4 +41,4 @@ A low count is not a failure by itself. The modules named in the generated row s
 
 - [Testing](./testing.md)
 - [Testing Architecture](./architecture.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

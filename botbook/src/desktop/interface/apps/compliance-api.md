@@ -1,4 +1,4 @@
-# Compliance API Reference 🟡 PREVIEW
+# Compliance API Reference
 
 > **REST reference.** This is an API reference, not an app window.
 <!-- botbook:not-an-app reason="REST API reference — belongs with the API chapter, not the app catalogue" -->
@@ -45,5 +45,5 @@ Routes are taken from `botserver/src/core/bot/endpoint_inventory.rs`; they are r
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Compliance](./compliance.md)

@@ -1,4 +1,4 @@
-# SET 🟡 BETA
+# SET
 
 `SET` assigns a value to a BASIC variable.
 
@@ -30,5 +30,5 @@ SET total = 10
 - [HEAR](./keyword-hear.md)
 - [FORMAT](./keyword-format.md)
 - [SET BOT MEMORY](./keyword-set-bot-memory.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# Perplexity Migration Guide 🟡 BETA
+# Perplexity Migration Guide
 
 This guide maps Perplexity-style search over documents to a private knowledge base with citations from source files.
 
@@ -146,4 +146,4 @@ Authority: `DESIGN-SYSTEM.md` §0, `lite/04-settings.md`, root `AGENTS.md` and `
 - [Platform Comparison Matrix](./comparison-matrix.md)
 - [SET_CONTEXT Keyword](../basic/keyword-set-context.md)
 - [USE KB Keyword](../basic/keyword-use-kb.md)
-- [Knowledge Base](../knowledge-ai/README.md)
+- [Knowledge Base](../knowledge-ai/index.md)

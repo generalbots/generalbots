@@ -1,4 +1,4 @@
-# Intelligent Email Triaging 🟡 BETA
+# Intelligent Email Triaging
 
 Email triage in `botemail` classifies an incoming message into a small set of categories using the configured LLM.
 
@@ -48,7 +48,7 @@ See [Mail - Email Client](../../desktop/interface/apps/mail.md) for the email in
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

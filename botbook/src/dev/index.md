@@ -1,4 +1,7 @@
-# Dev
+---
+title: Dev guide
+---
+# Dev guide
 
 Build on General Bots from the same sources the guards read: crates, BASIC
 keywords, routes, the app registry and the generated references. This guide has
@@ -14,15 +17,15 @@ one reader — someone changing the product.
 
 | Page | One job |
 |---|---|
-| [Architecture](./01-architecture.md) | Find the layer, the crate and the owner of the schema. |
-| [BASIC](./02-basic.md) | Use only keywords that are actually registered. |
-| [API](./03-api.md) | Locate a route without copying the generated table. |
-| [Agents](./04-agents.md) | Understand the VM-backed agent workspace and its BASIC surface. |
-| [AI OS](./05-ai-os.md) | See which capabilities are feature-gated and where they live. |
-| [Extend](./06-extend.md) | Add a keyword, app, route or table in the right place. |
-| [Quality](./07-quality.md) | Run the guards before calling a change done. |
-| [Reference](./08-reference.md) | Pick the generated table that answers your question. |
-| [Contribute](./09-contribute.md) | Follow the traceability and evidence rules. |
+| [Architecture](architecture.md) | Find the layer, the crate and the owner of the schema. |
+| [BASIC](basic.md) | Use only keywords that are actually registered. |
+| [API](api.md) | Locate a route without copying the generated table. |
+| [Agents](agents.md) | Understand the VM-backed agent workspace and its BASIC surface. |
+| [AI OS](ai-os.md) | See which capabilities are feature-gated and where they live. |
+| [Extend](extend.md) | Add a keyword, app, route or table in the right place. |
+| [Quality](quality.md) | Run the guards before calling a change done. |
+| [Reference](reference.md) | Pick the generated table that answers your question. |
+| [Contribute](contribute.md) | Follow the traceability and evidence rules. |
 
 ## Sources, not prose
 
@@ -39,5 +42,5 @@ source and regenerate it.
 
 ## Related
 
-- [Architecture](./01-architecture.md)
-- [Reference](./08-reference.md)
+- [Architecture](architecture.md)
+- [Reference](reference.md)

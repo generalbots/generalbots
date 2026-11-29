@@ -1,4 +1,4 @@
-# Suite Apps Status 🟡 BETA
+# Suite Apps Status
 
 <img src="../../../assets/guides/desktop-map.svg" alt="Where the desktop app catalog is shown">
 

@@ -1,4 +1,4 @@
-# Clock Widget 🟡 PREVIEW
+# Clock Widget
 
 ## What it is
 
@@ -34,4 +34,4 @@ Clock Widget is a desktop widget that shows local time and date; the registry re
 
 - [Desktop](./desktop.md)
 - [Timer](./timer.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

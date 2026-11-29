@@ -1,4 +1,4 @@
-# Agent Workspaces 🟡 BETA
+# Agent Workspaces
 
 An agent workspace is a per-user Incus VM managed by `botagent`, with one folder per conversation and a sandboxed execution service.
 
@@ -26,7 +26,7 @@ Workspace images are described by profiles: `base`, `office` (the default, with 
 
 ## Verified runtime (AI OS, Chapter 13)
 
-The runtime state exposed at `/api/product` uses the stable code `agent_runtime_state` plus `agent_backend_unavailable` when the backend cannot run. Conflict gates are applied in chat. See [Chapter 13: AI OS](../ai-os/README.md) and [Agent mode](../ai-os/agent-mode.md).
+The runtime state exposed at `/api/product` uses the stable code `agent_runtime_state` plus `agent_backend_unavailable` when the backend cannot run. Conflict gates are applied in chat. See [Chapter 13: AI OS](../ai-os/index.md) and [Agent mode](../ai-os/agent-mode.md).
 
 ## Limits
 
@@ -36,10 +36,10 @@ The runtime state exposed at `/api/product` uses the stable code `agent_runtime_
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
 - [Agent mode](../ai-os/agent-mode.md) - Runtime surface
 - [Consent](../ai-os/consent.md) - Permission gates
-- [Chapter 5 guide](./README.md) - Task workflow
+- [Chapter 5 guide](index.md) - Task workflow

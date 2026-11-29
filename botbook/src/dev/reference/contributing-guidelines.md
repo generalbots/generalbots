@@ -1,4 +1,4 @@
-# Instructions for Logging Issues 🟡 BETA
+# Instructions for Logging Issues
 
 Issues are the tracking mechanism: search first, measure the problem, then close only with evidence.
 
@@ -70,4 +70,4 @@ Reproduce locally with a debug build and the canonical ports. Do not run a paid 
 - [Community Guidelines](./community.md)
 - [Pull Requests](./pull-requests.md)
 - [Development Setup](./setup.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

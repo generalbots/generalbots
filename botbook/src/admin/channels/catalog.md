@@ -1,4 +1,4 @@
-# Service Catalog 🟡 BETA
+# Service Catalog
 
 This page lists the external service families the server talks to and where their credentials live; the provider-by-provider catalog is generated separately in the [connector catalog](./connectors/index.md).
 

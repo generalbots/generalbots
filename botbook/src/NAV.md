@@ -1,44 +1,44 @@
 <!--nav-->
 
 - Lite
-    - Start here
-        - [Contents](./lite/_toc/start-here.md)
+    - GB Lite guide
+        - [Contents](./lite/contents/overview.md)
 - Standard
-    - Start here
-        - [Contents](./desktop/_toc/start-here.md)
-    - Help and reference
-        - [Contents](./desktop/_toc/help-and-reference.md)
-    - Run and Talk 🟡 BETA
-        - [Contents](./desktop/_toc/getting-started.md)
-    - User Interface 🟡 BETA
-        - [Contents](./desktop/_toc/interface.md)
-    - Office in the Suite 🟡 PREVIEW — IN TEST
-        - [Contents](./desktop/_toc/office.md)
+    - Overview
+        - [Contents](./desktop/contents/overview.md)
+    - Quick start
+        - [Contents](./desktop/contents/getting-started.md)
+    - User interface
+        - [Contents](./desktop/contents/interface.md)
+    - Office suite
+        - [Contents](./desktop/contents/office.md)
+    - Help & reference
+        - [Contents](./desktop/contents/reference.md)
 - Admin
-    - Run the server
-        - [Contents](./admin/_toc/run-the-server.md)
-    - Channels & Connectivity 🟡 BETA
-        - [Contents](./admin/_toc/channels.md)
-    - Security 🟡 BETA
-        - [Contents](./admin/_toc/security.md)
-    - Configuration & Deployment 🟡 BETA
-        - [Contents](./admin/_toc/deploy.md)
-    - Hardware & Scaling 🟡 BETA
-        - [Contents](./admin/_toc/scale.md)
+    - Get started
+        - [Contents](./admin/contents/overview.md)
+    - Channels
+        - [Contents](./admin/contents/channels.md)
+    - Security
+        - [Contents](./admin/contents/security.md)
+    - Deployment
+        - [Contents](./admin/contents/deploy.md)
+    - Scaling
+        - [Contents](./admin/contents/scale.md)
 - Dev
-    - Developer path
-        - [Contents](./dev/_toc/developer-path.md)
-    - Architecture & Packages 🟡 BETA
-        - [Contents](./dev/_toc/architecture.md)
-    - BASIC Scripting 🟡 BETA
-        - [Contents](./dev/_toc/basic.md)
-    - REST API & Tools 🟡 BETA
-        - [Contents](./dev/_toc/api.md)
-    - Multi-Agent Orchestration 🟡 BETA
-        - [Contents](./dev/_toc/multi-agent.md)
-    - Knowledge & AI 🟡 BETA
-        - [Contents](./dev/_toc/knowledge-ai.md)
-    - AI OS 🟡 BETA
-        - [Contents](./dev/_toc/ai-os.md)
-    - Ecosystem & Reference 🟡 BETA
-        - [Contents](./dev/_toc/reference.md)
+    - Start here
+        - [Contents](./dev/contents/overview.md)
+    - Architecture
+        - [Contents](./dev/contents/architecture.md)
+    - BASIC scripting
+        - [Contents](./dev/contents/basic.md)
+    - REST API
+        - [Contents](./dev/contents/api.md)
+    - Agents
+        - [Contents](./dev/contents/multi-agent.md)
+    - Knowledge & AI
+        - [Contents](./dev/contents/knowledge-ai.md)
+    - AI OS
+        - [Contents](./dev/contents/ai-os.md)
+    - Reference
+        - [Contents](./dev/contents/reference.md)

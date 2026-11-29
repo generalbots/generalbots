@@ -1,4 +1,4 @@
-# Cargo Feature Map 🟡 BETA
+# Cargo Feature Map
 
 This page lists the feature keys that actually appear in `botserver/Cargo.toml`; a feature with no manifest entry does not exist.
 
@@ -46,7 +46,7 @@ Inspect the build command and the `/api/product` response. Do not infer availabi
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

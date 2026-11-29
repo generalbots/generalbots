@@ -1,4 +1,4 @@
-# Security Protection Tools 🟡 BETA
+# Security Protection Tools
 
 Install and verify the optional host-protection tools through the supported crate, and record what each one actually checks.
 

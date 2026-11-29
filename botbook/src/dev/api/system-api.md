@@ -1,4 +1,4 @@
-# System API 🟡 BETA
+# System API
 
 The system family holds the routes mounted for versions, usage and operating-system controls.
 

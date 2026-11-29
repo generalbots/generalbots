@@ -1,4 +1,4 @@
-# Infrastructure Design 🟡 BETA
+# Infrastructure Design
 
 Use this runbook for the reference single-host topology: Incus containers, host-mounted data and Caddy at the edge.
 

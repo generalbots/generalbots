@@ -1,4 +1,4 @@
-# Installation 🟡 BETA
+# Installation
 
 This page installs the local stack that hosts GB Lite and checks that its services answer.
 
@@ -200,16 +200,16 @@ incus list | grep mycompany
 | Shared-library error | `--check` names the missing library and the package for this host |
 | Bootstrap stalls | Look for the bootstrap completion line in `botserver.log` |
 
-See the [Configuration Reference](../../admin/deploy/README.md) for all settings.
+See the [Configuration Reference](../../admin/deploy/index.md) for all settings.
 
 ## Next Steps
 
 - [Quick Start](./quick-start.md) — run and chat.
 - [First Conversation](./first-conversation.md) — the first thread.
-- [Start using GB Lite](../../lite/01-start.md).
+- [Start using GB Lite](../../lite/start.md).
 
 ## Related
 
-- [Install — Admin guide](../../admin/01-install.md)
-- [Configure — Admin guide](../../admin/02-configure.md)
+- [Install — Admin guide](../../admin/install.md)
+- [Configure — Admin guide](../../admin/configure.md)
 - [First-Run Wizard](../interface/first-run-wizard.md)

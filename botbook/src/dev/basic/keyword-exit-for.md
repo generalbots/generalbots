@@ -1,4 +1,4 @@
-# EXIT FOR Keyword 🟡 BETA
+# EXIT FOR Keyword
 
 `EXIT FOR` leaves the enclosing `FOR EACH` loop early.
 
@@ -15,5 +15,5 @@
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

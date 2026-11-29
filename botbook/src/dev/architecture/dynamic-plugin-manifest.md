@@ -1,4 +1,4 @@
-# Dynamic Plugin Manifest Engine 🟡 BETA
+# Dynamic Plugin Manifest Engine
 
 The designer crate loads signed plugin manifests from Drive and exposes their functions to BASIC through `PLUGIN_CALL` and `PLUGIN_LIST`.
 

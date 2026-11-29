@@ -1,4 +1,4 @@
-# Subscription & Billing Guide 🟡 BETA
+# Subscription & Billing Guide
 
 Billing is implemented by the `botbilling` crate over a feature-gated product catalog in `botproducts`.
 
@@ -214,4 +214,4 @@ Authority: `botserver/crates/botbilling/src/`, `botserver/crates/botproducts/` a
 ## Related
 
 - [Instructions for Logging Issues](./contributing-guidelines.md) — how to report a billing defect.
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

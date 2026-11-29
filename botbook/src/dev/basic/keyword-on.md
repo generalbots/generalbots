@@ -1,4 +1,4 @@
-# ON Keyword 🟡 BETA
+# ON Keyword
 
 `ON` declares an event trigger for the current tool.
 
@@ -17,5 +17,5 @@
 ## Related
 
 - [documentação completa do ON UPDATE OF](./keyword-on-update-of.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

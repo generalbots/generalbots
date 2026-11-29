@@ -1,4 +1,4 @@
-# First Conversation 🟡 BETA
+# First Conversation
 
 This page takes a new user from an open chat window to a first answer and shows which bot files supply that answer.
 
@@ -112,9 +112,9 @@ The thread keeps earlier turns. The `history-limit` bot setting governs how much
 
 - [Quick Start](./quick-start.md) — run the stack.
 - [Sessions and Channels](./sessions.md) — how a thread is kept.
-- [Talk to the assistant — GB Lite guide](../../lite/02-assistant.md).
+- [Talk to the assistant — GB Lite guide](../../lite/assistant.md).
 
 ## Related
 
 - [Quick Start](./quick-start.md)
-- [Talk to the assistant — GB Lite guide](../../lite/02-assistant.md)
+- [Talk to the assistant — GB Lite guide](../../lite/assistant.md)

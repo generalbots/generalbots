@@ -1,4 +1,4 @@
-# FOR EACH Keyword 🟡 BETA
+# FOR EACH Keyword
 
 `FOR EACH` iterates over the items of a list.
 
@@ -16,5 +16,5 @@
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

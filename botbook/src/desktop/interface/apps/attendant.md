@@ -1,4 +1,4 @@
-# Attendant 🟡 PREVIEW - Human Agent Console
+# Attendant — Human Agent Console
 
 ## What it is
 

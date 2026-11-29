@@ -1,4 +1,4 @@
-# Security Review Checklist for SaaS Deployment 🟡 BETA
+# Security Review Checklist for SaaS Deployment
 
 Run the pre-deployment security checks against the source and the running service, and record a result for every row.
 

@@ -1,4 +1,4 @@
-# GENERATE PDF 🟡 BETA
+# GENERATE PDF
 
 `GENERATE PDF` renders a document as a PDF file.
 
@@ -21,5 +21,5 @@
 - [DOWNLOAD](./keyword-download.md)
 - [SEND MAIL](./keyword-send-mail.md)
 - [WRITE](./keyword-write.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

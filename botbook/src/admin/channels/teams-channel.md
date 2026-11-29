@@ -1,4 +1,4 @@
-# Teams Channel 🟡 BETA
+# Teams Channel
 
 The Microsoft Teams channel is the `botmsteams` crate: it authenticates inbound Bot Framework activities or outgoing webhooks, then reaches Teams through the Bot Framework client credentials flow.
 

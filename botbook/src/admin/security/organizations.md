@@ -1,4 +1,4 @@
-# Organization Management Guide 🟡 BETA
+# Organization Management Guide
 
 Create and scope organizations from their real sources, and prove that a name change in the cloud does not silently rename Drive bots.
 

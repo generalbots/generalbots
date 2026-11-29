@@ -1,4 +1,4 @@
-# Knowledge Base System Overview 🟡 BETA
+# Knowledge Base System Overview
 
 This overview maps the retrieval, indexing, memory and caching pages in the Knowledge & AI chapter to the mechanism each one documents.
 
@@ -6,7 +6,7 @@ This overview maps the retrieval, indexing, memory and caching pages in the Know
 
 | Page | Mechanism |
 |---|---|
-| [README.md](./README.md) | Chapter index and feature categories. |
+| [README.md](index.md) | Chapter index and feature categories. |
 | [kb-and-tools.md](./kb-and-tools.md) | Session activation of knowledge and tools. |
 | [vector-collections.md](./vector-collections.md) | Tenant-scoped collections from `.gbkb` folders. |
 | [indexing.md](./indexing.md) | Whole-file embedding and metadata storage. |
@@ -54,7 +54,7 @@ Start at [Retrieval and RAG](./hybrid-search.md) for query behaviour, then follo
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

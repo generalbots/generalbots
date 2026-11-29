@@ -1,4 +1,4 @@
-# Database API 🟡 BETA
+# Database API
 
 The database family holds the routes mounted for table and record operations.
 

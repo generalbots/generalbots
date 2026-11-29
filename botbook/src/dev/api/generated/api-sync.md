@@ -23,4 +23,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/sync/accounts/:param/sync` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
 | POST | `/sync/mappings/:param/resolve` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

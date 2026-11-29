@@ -1,4 +1,4 @@
-# Testing and Safety Tooling 🟡 BETA
+# Testing and Safety Tooling
 
 The repository uses standard Cargo test targets plus explicit security and traceability rules; optional analyzers are additions, not gates defined in this book.
 

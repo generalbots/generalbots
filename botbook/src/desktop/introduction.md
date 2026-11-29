@@ -1,4 +1,4 @@
-# Introduction to General Bots 🟡 BETA
+# Introduction to General Bots
 
 This page orients a new reader in the Desktop guide and points to the guide that fits the task.
 
@@ -28,7 +28,7 @@ This is a description of the tool path, not a promise that every product flow is
 
 ### Projections, Not Screens
 
-The suite also ships app windows. Use [Find an app](./01-find-an-app.md) to see what is actually in the launcher; this page does not claim that screens have been replaced everywhere.
+The suite also ships app windows. Use [Find an app](find-an-app.md) to see what is actually in the launcher; this page does not claim that screens have been replaced everywhere.
 
 ## Quick Example
 
@@ -42,7 +42,7 @@ DESCRIPTION "Records a short note"
 TALK "Noted: " + topic
 ```
 
-The compiler parses `PARAM` and `DESCRIPTION`; see [BASIC Basics](../dev/basic/basics.md), the [BASIC Scripting chapter](../dev/basic/README.md) and the [knowledge base chapter](../dev/architecture/gbkb.md).
+The compiler parses `PARAM` and `DESCRIPTION`; see [BASIC Basics](../dev/basic/basics.md), the [BASIC Scripting chapter](../dev/basic/index.md) and the [knowledge base chapter](../dev/architecture/gbkb.md).
 
 ## What Makes General Bots Different
 
@@ -100,7 +100,7 @@ These are input combinations. No result is guaranteed by this page.
 3. Put `start.bas` and tools in `.gbdialog/`.
 4. Let `drive_monitor` register the bot.
 
-The `work/` folder is an internal materialization target. See [Packages](../dev/architecture/README.md) and [Templates](../dev/architecture/templates.md).
+The `work/` folder is an internal materialization target. See [Packages](../dev/architecture/index.md) and [Templates](../dev/architecture/templates.md).
 
 ## Getting Started in 3 Steps
 
@@ -114,7 +114,7 @@ Open `http://localhost:3000` and select a bot.
 
 ### 3. Start Chatting
 
-Type a short question and press **Enter**. Continue with [Chapter 01](./getting-started/README.md).
+Type a short question and press **Enter**. Continue with [Chapter 01](getting-started/index.md).
 
 ## Core Philosophy
 
@@ -157,5 +157,5 @@ The project is MIT licensed. Use the repository issue tracker for reports and co
 ## Related
 
 - [Quick Start](./getting-started/quick-start.md)
-- [Chapter 01](./getting-started/README.md)
+- [Chapter 01](getting-started/index.md)
 - [Desktop guide](./index.md)

@@ -1,4 +1,4 @@
-# Face API Keywords 🟡 BETA
+# Face API Keywords
 
 The face API keywords are not registered.
 
@@ -19,5 +19,5 @@ The face API keywords are not registered.
 - [SET USER](./keyword-set-user.md)
 - [ON ERROR](./keyword-on-error.md)
 - [SEND MAIL](./keyword-send-mail.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

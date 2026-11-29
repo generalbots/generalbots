@@ -1,4 +1,4 @@
-# Suite 🟡 PREVIEW - Full Desktop Interface
+# Suite — Full Desktop Interface
 
 <img src="../../../assets/suite/suite-screen.svg" alt="Suite desktop screen">
 
@@ -14,7 +14,7 @@ Suite is the desktop window manager and app rail that hosts the launcher, chat a
 
 ## Open it
 
-The shell is what loads when the desktop starts; it has no tile. Use **Start** to open an app, and **Preview mode** to reveal the preview-only tiles. See [Find an app](../../01-find-an-app.md).
+The shell is what loads when the desktop starts; it has no tile. Use **Start** to open an app, and **Preview mode** to reveal the preview-only tiles. See [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -36,7 +36,7 @@ The shell is what loads when the desktop starts; it has no tile. Use **Start** t
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Chat](./chat.md)
 - [Drive](./drive.md)
 - [Tasks](./tasks.md)

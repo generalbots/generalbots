@@ -1,4 +1,4 @@
-# USE WEBSITE Keyword 🟡 BETA
+# USE WEBSITE Keyword
 
 `USE WEBSITE` attaches a web source to the session.
 
@@ -29,5 +29,5 @@ USE WEBSITE "https://example.com/docs"
 
 - [USE KB](./keyword-use-kb.md)
 - [FIND](./keyword-find.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

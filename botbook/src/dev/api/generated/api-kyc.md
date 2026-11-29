@@ -21,4 +21,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/kyc/verifications/:param` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | PUT | `/api/kyc/verifications/:param` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

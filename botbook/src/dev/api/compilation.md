@@ -1,4 +1,4 @@
-# Tool Compilation 🟡 BETA
+# Tool Compilation
 
 Tool compilation is a build step, not a REST endpoint.
 
@@ -29,5 +29,5 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Generated REST reference](generated/index.md) - Full verified route table.
+- [Chapter overview](index.md)

@@ -1,4 +1,4 @@
-# Vector Collections 🟡 BETA
+# Vector Collections
 
 A vector collection is the searchable unit that a `.gbkb` folder becomes, named through the bot's tenant scope and activated for a session with `USE KB`.
 
@@ -45,10 +45,10 @@ Collections stay active until the session ends or the keyword clears them. Multi
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
-- [Knowledge Base System](./README.md) - Architecture overview
+- [Knowledge Base System](index.md) - Architecture overview
 - [Retrieval and RAG](./hybrid-search.md) - How retrieval works
 - [Document Indexing](./indexing.md) - Processing pipeline

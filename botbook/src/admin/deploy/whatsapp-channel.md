@@ -1,4 +1,4 @@
-# WhatsApp Channel Configuration 🟡 BETA
+# WhatsApp Channel Configuration
 
 Connect the WhatsApp Business adapter with the vault-backed credentials, verify the webhook, and send one test message.
 

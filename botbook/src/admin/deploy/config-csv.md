@@ -1,4 +1,4 @@
-# config.csv Format 🟡 BETA
+# config.csv Format
 
 Edit a bot's `config.csv` in its ALM repository, let the Drive monitor reload it, and read the value back through the running bot.
 

@@ -1,4 +1,4 @@
-# Research 🟡 PREVIEW - AI Search
+# Research — AI Search
 
 <img src="../../../assets/suite/research-flow.svg" alt="Research source flow">
 

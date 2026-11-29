@@ -1,4 +1,4 @@
-# Console Module (XtreeUI) 🟡 BETA
+# Console Module (XtreeUI)
 
 The console is an optional terminal UI in `botserver/src/console/`: an `XtreeUI` shell with file tree, editor, status, log and chat panels.
 
@@ -45,10 +45,10 @@ The console is a Cargo feature, not a web page. It needs a terminal with crosste
 2. Rebuild without the `console` feature if the terminal UI is not wanted in the deployment.
 3. Re-run the Verify table. No repository file is changed by simply running the console.
 
-Deployment settings are in [Configuration](../deploy/README.md).
+Deployment settings are in [Configuration](../deploy/index.md).
 
 ## Related
 
 - [Building from Source](../../dev/architecture/building.md)
-- [Configuration](../deploy/README.md)
-- [Chapter overview](./README.md)
+- [Configuration](../deploy/index.md)
+- [Chapter overview](index.md)

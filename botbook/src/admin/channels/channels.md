@@ -1,4 +1,4 @@
-# Channel Integrations 🟡 BETA
+# Channel Integrations
 
 A channel is a compiled adapter crate that normalises an external transport's message into the bot's message model and delivers it to the shared session and response pipeline.
 
@@ -59,7 +59,7 @@ Configuration keys below are the exact names read by the channel adapters in `bo
 
 ## Related
 
-- [Chapter overview](./README.md) — index of this chapter.
+- [Chapter overview](index.md) — index of this chapter.
 - [WhatsApp Quick Start](./whatsapp-quick-start.md)
 - [WhatsApp Webhooks](./whatsapp-webhooks.md)
 - [WhatsApp Quick Reference](./whatsapp-quick-reference.md)

@@ -1,4 +1,4 @@
-# Mobile Deployment - Android & HarmonyOS 🟡 BETA
+# Mobile Deployment - Android & HarmonyOS
 
 Install BotDevice on a compatible device using the level that matches the access you have, and verify the app runs as the launcher.
 
@@ -90,5 +90,5 @@ An offline deployment needs the pinned local model assets on the machine serving
 
 - [Local LLM](./local-llm.md)
 - [Buying guide](./buying-guide.md)
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [Supported platforms](./hardware.md)

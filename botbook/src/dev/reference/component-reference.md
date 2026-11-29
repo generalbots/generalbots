@@ -1,4 +1,4 @@
-# Component Reference 🟡 BETA
+# Component Reference
 
 This reference lists the stack components pinned in `botserver/3rdparty.toml` and the role each one plays.
 
@@ -135,4 +135,4 @@ Versions are read from the manifest; generated pages under `generated/` are not 
 - [Security Auditing](./security-auditing.md)
 - [Troubleshooting](./troubleshooting.md)
 - [Updating Components](./updating-components.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

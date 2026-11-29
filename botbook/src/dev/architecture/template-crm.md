@@ -1,4 +1,4 @@
-# Sales CRM Template (crm.gbai) 🟡 BETA
+# Sales CRM Template (crm.gbai)
 
 `crm.gbai` is the full sales template covering leads, opportunities, accounts and activities.
 
@@ -27,7 +27,7 @@ tables.bas → sync_bot_tables() → BASIC tool → CRM table → chat / schedul
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — data keywords.
+- [BASIC Reference](../basic/index.md) — data keywords.
 - [Platform Analytics Template](./template-analytics.md) — reporting variant.
 - [CRM Contacts Template](./template-crm-contacts.md) — minimal contacts variant.
 - [Marketing Automation Template](./template-marketing.md) — campaign variant.

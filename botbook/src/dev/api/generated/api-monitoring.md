@@ -66,4 +66,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/monitoring/resources/system` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/system/status` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

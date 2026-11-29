@@ -134,4 +134,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/cloud/vouchers/redeem` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/cloud/partials/sidebar.html` | registered in crates/botcloud/src/cloud_ui.rs | yes | `botserver/crates/botcloud/src/cloud_ui.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

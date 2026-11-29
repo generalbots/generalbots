@@ -1,4 +1,4 @@
-# LLM-Assisted Attendant Features 🟡 BETA
+# LLM-Assisted Attendant Features
 
 The attendant's LLM assist features are five independently enabled switches read from `config.csv` by `botattendance/src/llm_assist_config.rs`.
 
@@ -49,7 +49,7 @@ The console shows the enabled surfaces: suggested replies, a polish action, tips
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

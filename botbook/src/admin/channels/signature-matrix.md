@@ -1,4 +1,4 @@
-# Inbound Webhook Signature Matrix 🟡 BETA
+# Inbound Webhook Signature Matrix
 
 Each inbound channel route performs its own authenticity check, and every hardened route fails closed when its credential is missing.
 

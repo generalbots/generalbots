@@ -1,4 +1,4 @@
-# IDEs 🟡 BETA
+# IDEs
 
 Editing happens in the suite editor and terminal; no external IDE extension is required to contribute.
 
@@ -55,4 +55,4 @@ A directly opened suite HTML file is a fragment and will fail; open the desktop 
 
 - [Dialog Basics](../basic/basics.md)
 - [Development Setup](./setup.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

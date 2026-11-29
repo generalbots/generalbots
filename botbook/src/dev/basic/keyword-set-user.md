@@ -1,4 +1,4 @@
-# SET USER Keyword 🟡 BETA
+# SET USER Keyword
 
 `SET USER` binds values to the current user.
 
@@ -18,5 +18,5 @@
 - [SET USER MEMORY](./keyword-set-user-memory.md)
 - [GET USER MEMORY](./keyword-get-user-memory.md)
 - [SET CONTEXT](./keyword-set-context.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

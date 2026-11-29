@@ -1,4 +1,4 @@
-# .gbai Architecture 🟡 BETA
+# .gbai Architecture
 
 A `.gbai` directory is the unit that groups a bot's prompts, scripts, knowledge and files under one workspace prefix.
 

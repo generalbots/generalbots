@@ -1,4 +1,4 @@
-# PLAY 🟡 BETA
+# PLAY
 
 `PLAY` starts playing media for the session.
 
@@ -20,5 +20,5 @@
 - [TALK](./keyword-talk.md)
 - [UPLOAD](./keyword-upload.md)
 - [DOWNLOAD](./keyword-download.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

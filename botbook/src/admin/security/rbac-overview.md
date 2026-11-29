@@ -1,4 +1,4 @@
-# Role-Based Access Control (RBAC) Overview 🟡 BETA
+# Role-Based Access Control (RBAC) Overview
 
 Understand the four objects RBAC resolves — users, roles, groups and permissions — before changing an assignment.
 

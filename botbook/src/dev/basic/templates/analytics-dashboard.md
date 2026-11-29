@@ -1,4 +1,4 @@
-# Analytics Dashboard Template 🟡 BETA
+# Analytics Dashboard Template
 
 The analytics dashboard template provides real-time insights into your knowledge base performance, document statistics, and system health metrics. It uses pre-computed statistics stored in bot memory for fast loading.
 

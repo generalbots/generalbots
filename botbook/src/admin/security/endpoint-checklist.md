@@ -1,4 +1,4 @@
-# Endpoint Security Checklist 🟡 BETA
+# Endpoint Security Checklist
 
 Check every new or changed HTTP handler for identity, tenant scoping, sanitised errors and the required headers before it ships.
 
@@ -14,7 +14,7 @@ Use this runbook when a handler is added or changed, or when an endpoint is susp
 
 ## Before you start
 
-- The generated route list is the authority for what exists; start with the [generated API reference index](../../dev/api/generated/README.md).
+- The generated route list is the authority for what exists; start with the [generated API reference index](../../dev/api/generated/index.md).
 - The permission model is in the [permissions matrix](./permissions-matrix.md) and the enforcement map in the [security matrix](./security-matrix.md).
 - Repository rules that apply to every handler: no `unwrap`/`expect`/`panic`, `SafeCommand` for process execution, `sql_guard` for identifiers, `log_and_sanitize` for error responses, CSRF for state-changing methods except Bearer-token API endpoints.
 
@@ -55,4 +55,4 @@ curl -s -o /dev/null -w '%{http_code}\n' "<route-url>"
 - [Permissions matrix](./permissions-matrix.md)
 - [Security matrix](./security-matrix.md)
 - [Endpoint security checklist](./security-checklist.md)
-- [Generated API reference](../../dev/api/generated/README.md)
+- [Generated API reference](../../dev/api/generated/index.md)

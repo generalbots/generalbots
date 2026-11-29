@@ -1,4 +1,4 @@
-# Template Samples & Conversations 🟡 BETA
+# Template Samples & Conversations
 
 Sample conversations are illustrative prompts for a shipped template; the template's own scripts decide what actually happens.
 

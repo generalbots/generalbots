@@ -1,4 +1,4 @@
-# Handoff 🟡 PREVIEW - Chatbot Analytics
+# Handoff — Chatbot Analytics
 
 ## What it is
 

@@ -1,4 +1,4 @@
-# SOC 2 Type II Compliance 🟡 BETA
+# SOC 2 Type II Compliance
 
 Collect SOC 2 control evidence from the running deployment and mark untested criteria as open rather than asserting them.
 

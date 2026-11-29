@@ -1,4 +1,4 @@
-# Kubernetes Deployment 🟡 BETA
+# Kubernetes Deployment
 
 Kubernetes deployment is not supported: this repository contains no manifests, Helm chart, operator or CI job that builds or applies one.
 

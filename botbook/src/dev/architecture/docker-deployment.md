@@ -1,4 +1,4 @@
-# Docker Deployment 🟡 BETA
+# Docker Deployment
 
 Docker is an experimental option in this repository: no image is published and no `Dockerfile` ships, so you must build and host your own image.
 

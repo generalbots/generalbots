@@ -1,4 +1,4 @@
-# NVIDIA GPU Module 🟡 BETA
+# NVIDIA GPU Module
 
 The `botnvidia` crate reports NVIDIA GPU availability and utilisation by invoking `nvidia-smi` through `SafeCommand`.
 

@@ -1,4 +1,4 @@
-# QR CODE 🟡 BETA
+# QR CODE
 
 `QR CODE` generates a QR code image from a value.
 
@@ -19,5 +19,5 @@
 - [SEND FILE](./keyword-send-mail.md)
 - [TALK](./keyword-talk.md)
 - [FORMAT](./keyword-format.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

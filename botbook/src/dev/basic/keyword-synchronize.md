@@ -1,4 +1,4 @@
-# SYNCHRONIZE 🟡 BETA
+# SYNCHRONIZE
 
 `SYNCHRONIZE` is not an active BASIC keyword.
 
@@ -20,5 +20,5 @@
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [Script Execution Flow](./script-execution-flow.md)
 - [Data Operations](./keywords-data.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

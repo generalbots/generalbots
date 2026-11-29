@@ -1,4 +1,4 @@
-# Time Clock 🟡 PREVIEW - Time Tracking
+# Time Clock — Time Tracking
 
 <img src="../../../assets/suite/timeclock-screen.svg" alt="Electronic Time Clock screen">
 
@@ -10,7 +10,7 @@ Time Clock tracks time and attendance with overtime forms (registry description 
 
 ## Open it
 
-The registry lists `timeclock` as preview-only. Turn on **Preview mode**, click **Start**, type **Time Clock** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `timeclock` as preview-only. Turn on **Preview mode**, click **Start**, type **Time Clock** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

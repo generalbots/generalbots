@@ -1,4 +1,4 @@
-# Signed Releases, SBOM and SLSA Provenance 🟡 BETA
+# Signed Releases, SBOM and SLSA Provenance
 
 Verify a published release by checksum and provenance before installing it; a download alone is not evidence.
 

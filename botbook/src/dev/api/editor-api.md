@@ -1,4 +1,4 @@
-# Code Editor API 🟡 BETA
+# Code Editor API
 
 The editor family holds the routes mounted for source-file editing.
 

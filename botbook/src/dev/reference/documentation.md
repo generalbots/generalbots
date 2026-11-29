@@ -1,4 +1,4 @@
-# Documentation 🟡 BETA
+# Documentation
 
 Documentation is traceable to code: a claim that cannot be verified against the repository is deleted.
 
@@ -234,6 +234,6 @@ Documentation is a traceability exercise: every sentence must be reproducible fr
 
 ## Related
 
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)
 - [Pull Requests](./pull-requests.md)
 - [Testing](./testing.md)

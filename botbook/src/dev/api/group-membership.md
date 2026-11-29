@@ -1,4 +1,4 @@
-# Group Membership API 🟡 BETA
+# Group Membership API
 
 The groups family holds the routes mounted for groups and group membership.
 

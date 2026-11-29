@@ -1,4 +1,4 @@
-# Observability 🟡 BETA
+# Observability
 
 Use this runbook to inspect logs and metrics from the running stack and to change their retention or verbosity without changing application code.
 

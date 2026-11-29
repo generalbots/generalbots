@@ -1,4 +1,4 @@
-# Terminal API 🟡 BETA
+# Terminal API
 
 The terminal family holds the routes mounted for terminal sessions.
 

@@ -203,4 +203,4 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | GET | `/who` | schema not modeled | no | `botserver/src/main_module/listen_impl.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

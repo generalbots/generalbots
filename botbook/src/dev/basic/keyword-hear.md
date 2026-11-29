@@ -1,4 +1,4 @@
-# HEAR Keyword 🟡 BETA
+# HEAR Keyword
 
 `HEAR` pauses a script until the user replies.
 
@@ -20,5 +20,5 @@
 - [TALK Keyword](./keyword-talk.md)
 - [Dialog Basics](./basics.md)
 - [Template Variables](./template-variables.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

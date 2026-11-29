@@ -1,4 +1,4 @@
-# Platform Comparison Matrix 🟡 BETA
+# Platform Comparison Matrix
 
 This matrix compares the capabilities of General Bots Desktop with the platforms named in this chapter, using only behaviour visible in the repository.
 

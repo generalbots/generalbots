@@ -1,4 +1,4 @@
-# Dialogflow Migration Guide 🟡 BETA
+# Dialogflow Migration Guide
 
 This guide maps Dialogflow intents and fulfillment to the scripts and documents used by General Bots Desktop.
 
@@ -192,4 +192,4 @@ Authority: root `AGENTS.md`, `DESIGN-SYSTEM.md` §0, `.product.gblite` and the B
 - [Platform Comparison Matrix](./comparison-matrix.md)
 - [HEAR Keyword](../basic/keyword-hear.md)
 - [SET_CONTEXT Keyword](../basic/keyword-set-context.md)
-- [Knowledge Base](../knowledge-ai/README.md)
+- [Knowledge Base](../knowledge-ai/index.md)

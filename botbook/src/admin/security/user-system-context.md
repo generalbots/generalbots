@@ -1,4 +1,4 @@
-# User Context vs System Context 🟡 BETA
+# User Context vs System Context
 
 Identify which execution context a script or handler uses, and keep system-context power out of user-triggered paths.
 

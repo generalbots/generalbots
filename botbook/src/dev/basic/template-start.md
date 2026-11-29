@@ -1,4 +1,4 @@
-# start.bas Template 🟡 BETA
+# start.bas Template
 
 `start.bas` runs once per session and commonly seeds the suggestion list.
 
@@ -23,5 +23,5 @@ ADD SUGGESTION "Check my order"
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# POS 🟡 PREVIEW - Point of Sale
+# POS — Point of Sale
 
 <img src="../../../assets/suite/pos-screen.svg" alt="Point of Sale screen">
 
@@ -10,7 +10,7 @@ POS is a point of sale with orders and products (registry description for `pos`)
 
 ## Open it
 
-The registry lists `pos` as preview-only. Turn on **Preview mode**, click **Start**, type **POS** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `pos` as preview-only. Turn on **Preview mode**, click **Start**, type **POS** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

@@ -1,4 +1,4 @@
-# GOTO Keyword 🟡 BETA
+# GOTO Keyword
 
 `GOTO` is not a registered BASIC keyword.
 
@@ -22,5 +22,5 @@ Use `ON EVENT` with a named event, or one of the structured control-flow forms: 
 - [ON Keyword](./keyword-on.md)
 - [FOR EACH ... NEXT](./keyword-for-each.md)
 - [ON ERROR](./keyword-on-error.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

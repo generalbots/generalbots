@@ -1,4 +1,4 @@
-# Photos 🟡 PREVIEW
+# Photos
 
 <img src="../../../assets/suite/photos-screen.svg" alt="Photos screen">
 
@@ -10,7 +10,7 @@ Photos is a photo gallery from Drive with lightbox viewing (registry description
 
 ## Open it
 
-The registry lists `photos` as always visible. Click **Start**, type **Photos** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `photos` as always visible. Click **Start**, type **Photos** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -36,4 +36,4 @@ The registry lists `photos` as always visible. Click **Start**, type **Photos** 
 
 - [Drive](./drive.md) — the file source for the gallery
 - [Canvas](./canvas.md) — creative canvas
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

@@ -60,4 +60,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/rbac/users/:param/roles/:param` | schema not modeled | no | `botserver/crates/botsettings/src/rbac/mod.rs` |
 | GET | `/api/rbac/users/search` | schema not modeled | no | `botserver/crates/botsettings/src/rbac/mod.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# Document Processing API 🟡 BETA
+# Document Processing API
 
 Document processing is performed by mounted docs routes, not by a documents prefix.
 
@@ -43,7 +43,7 @@ No `wopi` reference exists in `botserver/src`; the scanned source trees contain 
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Generated api-docs reference](./generated/api-docs.md) - Routes that serve this topic.
 - [Storage API](./storage-api.md)
 - [ML API](./ml-api.md)

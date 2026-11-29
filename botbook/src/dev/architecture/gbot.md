@@ -1,4 +1,4 @@
-# .gbot Bot Configuration 🟡 BETA
+# .gbot Bot Configuration
 
 The `.gbot` prefix holds a bot's channel prompts and its `config.csv` key/value settings.
 

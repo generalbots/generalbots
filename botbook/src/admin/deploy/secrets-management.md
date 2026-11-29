@@ -1,4 +1,4 @@
-# Secrets Management 🟡 BETA
+# Secrets Management
 
 Read every secret from Vault, keep only `VAULT_*` variables in `.env`, and never write a credential into the repository.
 

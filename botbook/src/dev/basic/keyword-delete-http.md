@@ -1,4 +1,4 @@
-# DELETE HTTP 🟡 BETA
+# DELETE HTTP
 
 `DELETE HTTP` issues an HTTP DELETE request.
 
@@ -27,5 +27,5 @@ DELETE HTTP "https://api.example.com/item/1"
 ## Related
 
 - [DELETE](./keyword-delete.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

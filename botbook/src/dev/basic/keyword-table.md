@@ -1,4 +1,4 @@
-# TABLE Keyword 🟡 BETA
+# TABLE Keyword
 
 `TABLE` is not a registered BASIC keyword.
 
@@ -21,5 +21,5 @@
 - [UPDATE](./keyword-update.md)
 - [DELETE](./keyword-delete.md)
 - [config.csv](../../admin/deploy/config-csv.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

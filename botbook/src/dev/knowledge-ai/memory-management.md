@@ -1,4 +1,4 @@
-# Memory Management 🟡 BETA
+# Memory Management
 
 Memory is split into user, bot, session and episodic scopes, each exposed through a small set of BASIC keywords.
 
@@ -48,7 +48,7 @@ Session memory is temporary state for the current conversation. `SET` and `GET` 
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

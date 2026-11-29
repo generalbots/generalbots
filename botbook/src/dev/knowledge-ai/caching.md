@@ -1,4 +1,4 @@
-# Caching 🟡 BETA
+# Caching
 
 The LLM cache in `botllm` reuses a stored answer when a new prompt matches an earlier one exactly or, when enabled, by configured semantic similarity.
 
@@ -49,7 +49,7 @@ TALK "What is the vacation policy?"
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

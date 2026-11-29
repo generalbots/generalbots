@@ -1,4 +1,4 @@
-# n8n Migration Guide 🟡 BETA
+# n8n Migration Guide
 
 This guide maps n8n workflows to BASIC scripts and scheduled jobs in General Bots.
 

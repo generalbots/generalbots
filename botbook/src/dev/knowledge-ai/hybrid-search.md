@@ -1,4 +1,4 @@
-# Retrieval and RAG 🟡 BETA
+# Retrieval and RAG
 
 Retrieval selects how an activated knowledge base or website answers a query before the result is injected into the chat system message.
 
@@ -47,7 +47,7 @@ The query embedding comes from `EmbeddingConfig::from_bot_config` (`embedding-ur
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

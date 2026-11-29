@@ -1,4 +1,4 @@
-# Knowledge Base Permissions Guide 🟡 BETA
+# Knowledge Base Permissions Guide
 
 Scope knowledge-base folders with the permission file the code parses, and prove that a restricted user cannot retrieve a hidden document.
 

@@ -1,4 +1,4 @@
-# AGGREGATE 🟡 BETA
+# AGGREGATE
 
 `AGGREGATE` reduces a list field to a single value.
 
@@ -31,5 +31,5 @@ AGGREGATE orders, "total", "sum"
 - [GROUP BY](./keyword-group-by.md)
 - [FILTER](./keyword-filter.md)
 - [MAP](./keyword-map.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

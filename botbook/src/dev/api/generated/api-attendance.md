@@ -55,4 +55,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/attendance/ws` | schema not modeled | no | `botserver/crates/botattendance/src/routes.rs` |
 | PUT | `/api/attendance/ws` | schema not modeled | no | `botserver/crates/botattendance/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

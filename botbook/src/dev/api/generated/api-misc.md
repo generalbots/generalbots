@@ -252,4 +252,4 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | POST | `/api/governance/incidents` | schema not modeled | no | `botserver/crates/botmonitoring/src/governance.rs` |
 | GET | `/api/governance/metrics` | registered in crates/botmonitoring/src/governance.rs | yes | `botserver/crates/botmonitoring/src/governance.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

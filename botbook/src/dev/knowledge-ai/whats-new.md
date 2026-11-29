@@ -1,4 +1,4 @@
-# What's New 🟡 BETA
+# What's New
 
 This page points to the authoritative records of what shipped; it does not invent dated release notes.
 
@@ -11,7 +11,7 @@ This page points to the authoritative records of what shipped; it does not inven
 | [What shipped](../../desktop/what-shipped.md) | Released version tags and shipped work |
 | [Generated app registry](../../desktop/interface/apps/generated/registry.md) | Apps and categories from the source registry |
 | [Suite Apps Status](../../desktop/interface/apps/suite-apps-status.md) | Per-application state |
-| [Changelog in the repository](../../desktop/getting-started/README.md) | First steps for a current build |
+| [Changelog in the repository](../../desktop/getting-started/index.md) | First steps for a current build |
 
 ## Reading a change claim
 
@@ -25,7 +25,7 @@ A change is documented only when a source file can be named: a registry entry fo
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

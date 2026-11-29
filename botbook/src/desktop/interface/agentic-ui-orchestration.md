@@ -72,4 +72,4 @@ The heading names the older single-file module. The current surface is `botui/ui
 
 - [App Action Model](./app-action-model.md)
 - [WebSocket Protocol](./ws-protocol.md)
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

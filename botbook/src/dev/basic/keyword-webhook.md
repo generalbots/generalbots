@@ -1,4 +1,4 @@
-# WEBHOOK 🟡 BETA
+# WEBHOOK
 
 `WEBHOOK` posts a payload to an external webhook URL.
 
@@ -36,5 +36,5 @@ To answer a specific recipient from a webhook handler, use the registered `TALK 
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [ON](./keyword-on.md)
 - [USE KB](./keyword-use-kb.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

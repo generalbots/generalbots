@@ -76,6 +76,6 @@ DNS resolves the hostname → Caddy selects the site block by host → the reque
 ## Related
 
 - [Admin guide](../index.md)
-- [Operations runbooks](./operations/README.md)
-- [Security chapter](../security/README.md)
+- [Operations runbooks](operations/index.md)
+- [Security chapter](../security/index.md)
 - [OtterIO storage](./otterio.md)

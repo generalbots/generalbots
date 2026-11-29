@@ -1,4 +1,4 @@
-# Hosting, DNS, and MDA Integration 🟡 BETA
+# Hosting, DNS, and MDA Integration
 
 Domain provisioning uses the `botdomains` registrar adapters, while the running stack is created as Incus instances with TLS terminated at the proxy.
 

@@ -1,4 +1,4 @@
-# Time-Series Database Module 🟡 BETA
+# Time-Series Database Module
 
 The `bottimeseries` crate writes `MetricPoint` values to a time-series backend and queries them back; its defaults and query types live in `botserver/crates/bottimeseries/src/timeseries/`.
 

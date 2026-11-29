@@ -1,4 +1,4 @@
-# Dashboards 🟡 PREVIEW
+# Dashboards
 
 > **Not a catalogue entry.** Dashboard content is reached through Analytics.
 <!-- botbook:not-an-app reason="not in the launcher catalogue; dashboard content is reached through Analytics" -->
@@ -36,7 +36,7 @@ Dashboards is the custom-visualization surface: charts over data sources, with a
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Analytics](./analytics.md)
 - [Compliance](./compliance.md)
 - [Research](./research.md)

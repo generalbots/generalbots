@@ -1,4 +1,4 @@
-# Media & Messaging Keywords 🟡 BETA
+# Media & Messaging Keywords
 
 Media keywords describe or transcribe uploaded files.
 
@@ -39,5 +39,5 @@ The catalog registers `DESCRIBE IMAGE`, `DESCRIBE VIDEO` and `SPEECH TO TEXT`, t
 - [SEND MAIL](./keyword-send-mail.md)
 - [TALK](./keyword-talk.md)
 - [File Operations](./keywords-file.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

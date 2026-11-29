@@ -1,4 +1,7 @@
-# Standard Guide — the full suite
+---
+title: Standard guide
+---
+# Standard guide
 
 The Desktop is the full General Bots suite: the assistant and files you know from [GB Lite](../index.md), plus office editors, scheduling, mail, meetings and business apps. This guide is organised by task: start with what you want to do, then open the app.
 
@@ -8,14 +11,14 @@ The Desktop is the full General Bots suite: the assistant and files you know fro
 
 | Job | Page |
 |---|---|
-| Open an app or find its page | [Find an app](./01-find-an-app.md) |
-| Ask the assistant, attach a file, manage a conversation | [Chat](./02-chat.md) |
-| Upload files, write a document, edit a sheet | [Files and office](./03-files-and-office.md) |
-| Track tasks, events, notes and goals | [Organize work](./04-organize-work.md) |
-| Send mail, join a meeting, post to social | [Communicate](./05-communicate.md) |
-| Work with customers, billing and inventory | [Business apps](./06-business-apps.md) |
-| Change appearance, language or connections | [Settings and integrations](./07-settings-and-integrations.md) |
-| Check what shipped or look up a term | [Help](./08-help.md) |
+| Open an app or find its page | [Find an app](find-an-app.md) |
+| Ask the assistant, attach a file, manage a conversation | [Chat](chat.md) |
+| Upload files, write a document, edit a sheet | [Files and office](files-and-office.md) |
+| Track tasks, events, notes and goals | [Organize work](organize-work.md) |
+| Send mail, join a meeting, post to social | [Communicate](communicate.md) |
+| Work with customers, billing and inventory | [Business apps](business-apps.md) |
+| Change appearance, language or connections | [Settings and integrations](settings-and-integrations.md) |
+| Check what shipped or look up a term | [Help](help.md) |
 
 ## Status markers
 
@@ -44,5 +47,5 @@ Each guide has one reader and one job. This one is for a person using the full s
 
 ## Related
 
-- [Find an app](./01-find-an-app.md)
-- [Help](./08-help.md)
+- [Find an app](find-an-app.md)
+- [Help](help.md)

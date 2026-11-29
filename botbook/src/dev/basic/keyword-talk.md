@@ -1,4 +1,4 @@
-# TALK 🟡 BETA
+# TALK
 
 `TALK` sends a message to the current conversation.
 
@@ -42,5 +42,5 @@ The first expression is the recipient id, the second is the message; both are ev
 - [PRINT](./keyword-print.md)
 - [Universal Messaging](./universal-messaging.md)
 - [WEBHOOK](./keyword-webhook.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

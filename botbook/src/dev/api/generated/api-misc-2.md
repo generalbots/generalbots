@@ -282,4 +282,4 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 | POST | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

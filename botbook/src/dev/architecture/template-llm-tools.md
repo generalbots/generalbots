@@ -1,4 +1,4 @@
-# LLM Tools Template (llm-tools.gbai) 🟡 BETA
+# LLM Tools Template (llm-tools.gbai)
 
 `llm-tools.gbai` shows how to register a tool that the LLM can call during a conversation.
 
@@ -30,7 +30,7 @@ A tool without a `PROMPT-{CHANNEL}.md` in the bot's `.gbot/` falls back to the g
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — keyword surface.
+- [BASIC Reference](../basic/index.md) — keyword surface.
 - [Sales CRM Template](./template-crm.md) — a larger tool set.
 - [LLM Server Template](./template-llm-server.md) — headless variant.
 - [Template Samples](./template-samples.md) — example conversations.

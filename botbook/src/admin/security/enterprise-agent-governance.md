@@ -1,4 +1,4 @@
-# Enterprise Agent Governance 🟡 BETA
+# Enterprise Agent Governance
 
 Verify the gates that decide when an agent may act in its VM, and that a refusal is recorded rather than silently bypassed.
 

@@ -1,4 +1,4 @@
-# Enterprise Platform Migration 🟡 BETA
+# Enterprise Platform Migration
 
 This page maps familiar Microsoft 365 capabilities to the General Bots apps and mechanisms that exist today; it is a orientation table, not a migration plan.
 
@@ -48,11 +48,11 @@ Each row above is backed by a compiled crate or a published app page. A feature 
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
-- [Getting started](../../desktop/getting-started/README.md) - First steps
-- [BASIC Reference](../basic/README.md) - Scripting
-- [REST API](../api/README.md) - API documentation
-- [Ecosystem Reference](../reference/README.md) - Integration details
+- [Getting started](../../desktop/getting-started/index.md) - First steps
+- [BASIC Reference](../basic/index.md) - Scripting
+- [REST API](../api/index.md) - API documentation
+- [Ecosystem Reference](../reference/index.md) - Integration details

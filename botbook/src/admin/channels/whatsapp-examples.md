@@ -1,4 +1,4 @@
-# Code Examples for WhatsApp Integration 🟡 BETA
+# Code Examples for WhatsApp Integration
 
 These examples show the two supported call surfaces: the BASIC `SEND TO` keyword from a bot script, and provider-side calls made by an external service with credentials read from the environment.
 

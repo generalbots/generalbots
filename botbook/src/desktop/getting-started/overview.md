@@ -1,4 +1,4 @@
-# Overview 🟡 BETA
+# Overview
 
 This page maps the parts of General Bots to the guide that explains each one, so a new user can pick the next step.
 
@@ -16,7 +16,7 @@ This page maps the parts of General Bots to the guide that explains each one, so
 
 ## Architecture Overview
 
-The server is a Rust workspace with a `botserver` binary and feature crates under `botserver/crates/`. See [Architecture — Dev guide](../../dev/01-architecture.md).
+The server is a Rust workspace with a `botserver` binary and feature crates under `botserver/crates/`. See [Architecture — Dev guide](../../dev/architecture.md).
 
 ### Storage Layer
 

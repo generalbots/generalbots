@@ -1,4 +1,4 @@
-# Platform Analytics Template (analytics.gbai) 🟡 BETA
+# Platform Analytics Template (analytics.gbai)
 
 `analytics.gbai` is a starter bot for platform metrics and conversational report generation.
 
@@ -27,7 +27,7 @@ ask for an overview → start.bas → platform-overview.bas / custom-report.bas 
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — the scripting surface.
+- [BASIC Reference](../basic/index.md) — the scripting surface.
 - [Business Intelligence Template](./template-bi.md) — scheduled reporting variant.
 - [Sales CRM Template](./template-crm.md) — business-domain example.
 - [Template Samples](./template-samples.md) — example conversations.

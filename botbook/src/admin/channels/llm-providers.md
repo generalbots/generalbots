@@ -1,4 +1,4 @@
-# LLM Providers 🟡 BETA
+# LLM Providers
 
 An LLM provider is selected by a URL or an `llm-provider` value; its credentials live in Vault, and the resolved profile supplies the wire client, operating caps and token ceiling.
 

@@ -1,4 +1,4 @@
-# INSTR 🟡 BETA
+# INSTR
 
 `INSTR` finds the position of a substring.
 
@@ -30,5 +30,5 @@ INSTR("hello world", "world")
 - [FORMAT](./keyword-format.md)
 - [SET](./keyword-set.md)
 - [IS NUMERIC](./keyword-is-numeric.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

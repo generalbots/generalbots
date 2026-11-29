@@ -1,4 +1,4 @@
-# Contributor Covenant Code of Conduct 🟡 BETA
+# Contributor Covenant Code of Conduct
 
 This code of conduct defines acceptable behaviour in project spaces and when contributors represent the project.
 
@@ -45,4 +45,4 @@ Adapted from the Contributor Covenant, version 1.4, and the ICAPS Code of Conduc
 - [Community Guidelines](./community.md)
 - [Instructions for Logging Issues](./contributing-guidelines.md)
 - [Código de Conduta (pt-BR)](./code-of-conduct-pt-br.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

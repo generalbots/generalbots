@@ -1,4 +1,4 @@
-# CARD 🟡 BETA
+# CARD
 
 `CARD` is not a registered BASIC keyword.
 
@@ -18,5 +18,5 @@ The local `card` module has not been migrated to the Rhai engine — `src/basic/
 - [UPLOAD](./keyword-upload.md)
 - [CREATE DRAFT](./keyword-create-draft.md)
 - [Social Media Keywords](./keywords-social-media.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

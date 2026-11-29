@@ -1,4 +1,4 @@
-# Sticky Notes 🟡 PREVIEW
+# Sticky Notes
 
 <img src="../../../assets/suite/notes-screen.svg" alt="Sticky Notes screen">
 
@@ -10,7 +10,7 @@ Sticky Notes keeps colorful notes that persist on the desktop (registry descript
 
 ## Open it
 
-The registry lists `notes` as always visible. Click **Start**, type **Sticky Notes** and select its tile. [Find an app](../../01-find-an-app.md) covers the general case.
+The registry lists `notes` as always visible. Click **Start**, type **Sticky Notes** and select its tile. [Find an app](../../find-an-app.md) covers the general case.
 
 ## Do this
 
@@ -33,4 +33,4 @@ The registry lists `notes` as always visible. Click **Start**, type **Sticky Not
 
 - [Paper](./paper.md) — rich notes and documents with AI writing assistance
 - [Workspace](./workspace.md) — collaborative pages and search
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

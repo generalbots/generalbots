@@ -1,4 +1,4 @@
-# Social Media Keywords 🟡 BETA
+# Social Media Keywords
 
 Social media keywords post and read content on configured channels.
 
@@ -30,5 +30,5 @@ The social module registers `POST TO`, `POST TO … AT`, `GET POSTS`, `GET METRI
 - [Template Variables](./template-variables.md)
 - [SEND TEMPLATE](./keywords.md)
 - [GET BOT MEMORY](./keyword-get-bot-memory.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -1,4 +1,4 @@
-# Production Readiness Gate 🟡 IN PROGRESS
+# Production Readiness Gate
 
 Run the readiness gate before a deployment takes traffic, and leave any check without live evidence marked open.
 
@@ -44,7 +44,7 @@ sudo incus snapshot create <container> pre-go-live-$(date +%Y%m%d%H%M%S)
 | Configuration | [config.csv](./config-csv.md), [environment](./environment-variables.md) |
 | Secrets | [secrets management](./secrets-management.md) |
 | Security | [security checklist](../security/security-checklist.md) |
-| Operations | [operations overview](./operations/README.md) |
+| Operations | [operations overview](operations/index.md) |
 | Deploy | [deploy runbook](./operations/runbook-deploy-rollback.md) |
 | Scale | [SLOs](../scale/slo.md) |
 
@@ -73,7 +73,7 @@ Re-run every row above after the last change. A row whose evidence is older than
 
 ## Related
 
-- [Admin deploy guide](../06-deploy.md)
-- [Operations runbooks](./operations/README.md)
+- [Admin deploy guide](../deploy.md)
+- [Operations runbooks](operations/index.md)
 - [Security checklist](../security/security-checklist.md)
 - [Production verification](../security/production-verification.md)

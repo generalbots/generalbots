@@ -1,4 +1,4 @@
-# Weather API Integration 🟡 BETA
+# Weather API Integration
 
 `WEATHER` and `FORECAST` are BASIC keywords in `botbasic_comms` that call the OpenWeatherMap HTTP API and return typed weather data to a script.
 

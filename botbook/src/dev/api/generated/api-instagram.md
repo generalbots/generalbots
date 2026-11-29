@@ -19,4 +19,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/instagram/webhook` | registered in crates/botinstagram/src/webhook.rs | yes | `botserver/crates/botinstagram/src/webhook.rs` |
 | POST | `/api/instagram/webhook` | schema not modeled | no | `botserver/crates/botinstagram/src/webhook.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

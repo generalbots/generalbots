@@ -1,4 +1,4 @@
-# SEND TEMPLATE Keywords 🟡 BETA
+# SEND TEMPLATE Keywords
 
 `SEND TEMPLATE` delivers a stored message template.
 
@@ -22,5 +22,5 @@ Templates are created and stored outside the keyword; the catalog exposes the se
 
 - [SEND MAIL](./keyword-send-mail.md)
 - [SEND SMS](./keyword-sms.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

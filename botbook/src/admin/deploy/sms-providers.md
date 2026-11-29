@@ -1,4 +1,4 @@
-# SMS Provider Configuration 🟡 BETA
+# SMS Provider Configuration
 
 Configure one of the four SMS providers the BASIC keyword actually supports, then send a test message and verify the provider recorded.
 

@@ -18,4 +18,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ops/status` | schema not modeled | no | `botserver/crates/botsettings/src/ops.rs` |
 | GET | `/api/ops/traces` | schema not modeled | no | `botserver/crates/botsettings/src/ops.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

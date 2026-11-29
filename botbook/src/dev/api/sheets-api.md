@@ -1,4 +1,4 @@
-# Sheets API 🟡 BETA
+# Sheets API
 
 The sheet family holds the routes mounted for spreadsheets, cells and ranges.
 

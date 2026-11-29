@@ -1,4 +1,4 @@
-# Webhook Configuration Guide 🟡 BETA
+# Webhook Configuration Guide
 
 The WhatsApp webhook is a single public route that answers Meta's subscription handshake and verifies every delivery with an HMAC over the raw request body before parsing it.
 
@@ -55,10 +55,10 @@ The Twilio SMS module in this repository is a payload parser with no inbound HTT
 2. Remove or rotate the verify token and app secret. The route must continue to refuse unsigned deliveries.
 3. Re-run the Verify table. Any provider-side change not made in the server must be reversed at the provider.
 
-The wider signing model, including why the gate fails closed, is in the [chapter security notes](./README.md#security-notes).
+The wider signing model, including why the gate fails closed, is in the [chapter security notes](index.md#security-notes).
 
 ## Related
 
 - [Inbound Webhook Signature Matrix](./signature-matrix.md) — gate and failure status by channel.
 - [WhatsApp Quick Start](./whatsapp-quick-start.md) — provider-side setup.
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

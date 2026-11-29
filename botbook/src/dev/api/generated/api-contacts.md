@@ -21,4 +21,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
 | POST | `/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

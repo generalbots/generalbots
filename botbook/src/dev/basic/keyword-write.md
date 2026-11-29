@@ -1,4 +1,4 @@
-# WRITE 🟡 BETA
+# WRITE
 
 `WRITE` writes content to a file.
 
@@ -33,5 +33,5 @@ WRITE "out/report.txt", content
 - [COPY](./keyword-copy.md)
 - [MOVE](./keyword-move.md)
 - [UPLOAD](./keyword-upload.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

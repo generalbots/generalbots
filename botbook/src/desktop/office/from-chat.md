@@ -79,5 +79,5 @@ The assistant may ask for clarification when the data or title is ambiguous. A c
 
 ## Related
 
-- [Office in the Suite](./README.md)
-- [Files and office — Desktop guide](../03-files-and-office.md)
+- [Office in the Suite](index.md)
+- [Files and office — Desktop guide](../files-and-office.md)

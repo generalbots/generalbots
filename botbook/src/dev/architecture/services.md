@@ -1,4 +1,4 @@
-# Service Layer 🟡 BETA
+# Service Layer
 
 Use this runbook when a mounted service fails to start or you need to confirm which in-process modules the binary wired at boot.
 

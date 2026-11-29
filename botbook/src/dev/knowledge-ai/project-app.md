@@ -1,4 +1,4 @@
-# Project App User Guide 🟡 BETA
+# Project App User Guide
 
 The Project app is the web surface over `botproject`, which stores projects, tasks, resources and dependencies in PostgreSQL and serves them through REST routes.
 
@@ -48,7 +48,7 @@ Project data is ordinary bot data: it can be queried from scripts and linked fro
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Related Topics
 

@@ -1,4 +1,4 @@
-# Attendance CRM Template (attendance-crm.gbai) 🟡 BETA
+# Attendance CRM Template (attendance-crm.gbai)
 
 `attendance-crm.gbai` combines attendant-queue monitoring with CRM automations in one bot.
 

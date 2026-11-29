@@ -1,4 +1,4 @@
-# KB STORAGE SIZE 🟡 BETA
+# KB STORAGE SIZE
 
 `KB STORAGE SIZE` reports the storage used by knowledge collections.
 
@@ -22,5 +22,5 @@
 - [KB COLLECTION STATS](./keyword-kb-collection-stats.md)
 - [KB LIST COLLECTIONS](./keyword-kb-list-collections.md)
 - [CLEAR KB](./keyword-clear-kb.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

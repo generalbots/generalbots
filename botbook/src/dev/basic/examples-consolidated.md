@@ -1,4 +1,4 @@
-# Webhook Integrations and Jobs Examples 🟡 BETA
+# Webhook Integrations and Jobs Examples
 
 Webhook examples run a tool when an external system calls into the bot.
 
@@ -37,5 +37,5 @@ WEBHOOK "https://hooks.example.com/order" WITH data
 - [Data Operations](./keywords-data.md)
 - [File Operations](./keywords-file.md)
 - [HTTP Operations](./keywords-http.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

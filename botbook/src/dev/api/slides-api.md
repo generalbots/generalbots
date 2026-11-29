@@ -1,4 +1,4 @@
-# Slides API 🟡 BETA
+# Slides API
 
 The slides family holds the routes mounted for presentations and media.
 

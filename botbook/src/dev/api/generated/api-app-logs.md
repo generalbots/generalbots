@@ -18,4 +18,4 @@ Base URL: `http://localhost:8080` — see
 | DELETE | `/api/app-logs/stats` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | GET | `/api/app-logs/stats` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

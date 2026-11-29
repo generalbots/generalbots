@@ -1,4 +1,4 @@
-# Tool Definition 🟡 BETA
+# Tool Definition
 
 Tool definition is a BASIC/MCP convention and exposes no route of its own.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [PARAM Declaration](./param-declaration.md)
 - [GET Keyword Integration](./get-integration.md)
 - [External APIs](./external-apis.md)

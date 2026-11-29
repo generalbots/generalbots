@@ -114,4 +114,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/docs/track-changes/accept-reject-all` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | POST | `/api/docs/track-changes/enable` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

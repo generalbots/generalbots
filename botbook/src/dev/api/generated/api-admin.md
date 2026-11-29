@@ -53,4 +53,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/admin/stats/users` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/users` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

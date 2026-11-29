@@ -1,4 +1,4 @@
-# SEND MAIL 🟡 BETA
+# SEND MAIL
 
 `SEND MAIL` sends an email message.
 
@@ -34,5 +34,5 @@ The runtime also recognises a block form for longer messages. Its exact syntax i
 
 - [USE ACCOUNT](./keyword-use-account.md)
 - [WAIT](./keyword-wait.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

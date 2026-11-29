@@ -1,4 +1,4 @@
-# DNS API 🟡 BETA
+# DNS API
 
 The DNS family holds the routes mounted for domain and certificate lookups.
 

@@ -1,4 +1,4 @@
-# Users API 🟡 BETA
+# Users API
 
 The users family holds the routes mounted for user accounts and activity.
 

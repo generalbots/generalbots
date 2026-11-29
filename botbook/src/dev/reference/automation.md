@@ -1,4 +1,4 @@
-# Automation Scripts 🟡 BETA
+# Automation Scripts
 
 Migration to General Bots Desktop is a manual export-and-verify workflow; the repository ships no automated converter for another vendor.
 

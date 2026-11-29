@@ -41,4 +41,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/meet/trunks` | schema not modeled | no | `botserver/crates/botmeet/src/trunks.rs` |
 | DELETE | `/api/meet/trunks/:param` | schema not modeled | no | `botserver/crates/botmeet/src/trunks.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# Compute Metering (Vibe) 🟡 PREVIEW
+# Compute Metering (Vibe)
 
 <img src="../../../assets/suite/vibe-metering-screen.svg" alt="Vibe compute metering screen">
 
@@ -19,12 +19,12 @@ Open **Vibe** from **Start** (with **Preview mode** on) and use the **Metering**
 | Open the Vibe workspace | [Vibe](./vibe.md) |
 | Read run and model telemetry | [Vibe Metrics](./vibe-metrics.md) — **Refresh** |
 | Check the deployment footprint | [Vibe Deploy](./vibe-deploy.md) |
-| Plan capacity | [Hardware and Scaling](../../../admin/scale/README.md) |
-| Suite overview | [Suite apps](./README.md) |
+| Plan capacity | [Hardware and Scaling](../../../admin/scale/index.md) |
+| Suite overview | [Suite apps](index.md) |
 
 1. Open [Vibe](./vibe.md) and select the **Metering** tool window.
 2. Use [Vibe Metrics](./vibe-metrics.md) for the telemetry view and [Vibe Deploy](./vibe-deploy.md) for the deployment footprint.
-3. Use [Hardware and Scaling](../../../admin/scale/README.md) for capacity planning.
+3. Use [Hardware and Scaling](../../../admin/scale/index.md) for capacity planning.
 
 ## Limits
 
@@ -35,5 +35,5 @@ Open **Vibe** from **Start** (with **Preview mode** on) and use the **Metering**
 
 - [Vibe](./vibe.md)
 - [Vibe Metrics](./vibe-metrics.md)
-- [Hardware and Scaling](../../../admin/scale/README.md)
-- [Suite apps](./README.md)
+- [Hardware and Scaling](../../../admin/scale/index.md)
+- [Suite apps](index.md)

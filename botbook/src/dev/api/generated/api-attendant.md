@@ -58,4 +58,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/attendant/tags` | registered in crates/botattendant/src/routes.rs | yes | `botserver/crates/botattendant/src/routes.rs` |
 | GET | `/api/attendant/wrap-up-codes` | registered in crates/botattendant/src/routes.rs | yes | `botserver/crates/botattendant/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

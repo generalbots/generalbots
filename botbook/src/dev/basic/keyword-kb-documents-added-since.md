@@ -1,4 +1,4 @@
-# KB DOCUMENTS ADDED SINCE 🟡 BETA
+# KB DOCUMENTS ADDED SINCE
 
 `KB DOCUMENTS ADDED SINCE` counts documents added after a given point.
 
@@ -21,5 +21,5 @@
 - [KB COLLECTION STATS](./keyword-kb-collection-stats.md)
 - [KB STORAGE SIZE](./keyword-kb-storage-size.md)
 - [KB LIST COLLECTIONS](./keyword-kb-list-collections.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

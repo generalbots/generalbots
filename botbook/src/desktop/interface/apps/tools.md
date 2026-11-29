@@ -1,4 +1,4 @@
-# Tools 🟡 PREVIEW - Security
+# Tools — Security
 
 <img src="../../../assets/suite/tools-screen.svg" alt="Security tools screen">
 
@@ -24,7 +24,7 @@ There is no `tools` id in `all_apps()`, so **Start** cannot launch it. The secur
 | Compliance scan and evidence | [Compliance](./compliance.md) |
 | Compliance endpoints | [Compliance API](./compliance-api.md) |
 | Role rules | [RBAC overview](../../../admin/security/rbac-overview.md) |
-| Suite overview | [Suite apps](./README.md) |
+| Suite overview | [Suite apps](index.md) |
 
 1. Open [Admin](./admin.md) for the shipped user and group controls.
 2. Open [Compliance](./compliance.md) for the shipped audit and evidence controls.
@@ -37,7 +37,7 @@ There is no `tools` id in `all_apps()`, so **Start** cannot launch it. The secur
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Admin](./admin.md)
 - [Compliance](./compliance.md)
 - [Compliance API](./compliance-api.md)

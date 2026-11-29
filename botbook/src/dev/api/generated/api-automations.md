@@ -25,4 +25,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/automations/schedules/:param/run` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | POST | `/api/automations/schedules/:param/run` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

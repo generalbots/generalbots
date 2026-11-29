@@ -1,4 +1,4 @@
-# Example: Creating a New gbapp Virtual Crate 🟡 BETA
+# Example: Creating a New gbapp Virtual Crate
 
 The old "gbapp virtual crate under `src/`" layout is not present in this tree; a new capability is added as a feature crate, a BASIC keyword module or a `.gbdialog` tool script.
 

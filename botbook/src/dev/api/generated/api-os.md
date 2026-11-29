@@ -47,4 +47,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/os/users` | schema not modeled | no | `botserver/crates/botsettings/src/os_appliance.rs` |
 | POST | `/api/os/users` | schema not modeled | no | `botserver/crates/botsettings/src/os_appliance.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# HR 🟡 PREVIEW - Human Resources
+# HR — Human Resources
 
 ## What it is
 

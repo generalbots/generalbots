@@ -1,4 +1,4 @@
-# ON EMAIL 🟡 BETA
+# ON EMAIL
 
 `ON EMAIL` registers a handler for an incoming email.
 
@@ -21,5 +21,5 @@
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [SEND MAIL](./keyword-send-mail.md)
 - [WEBHOOK](./keyword-webhook.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

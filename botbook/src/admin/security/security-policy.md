@@ -1,4 +1,4 @@
-# General Bots Security Policy 🟡 BETA
+# General Bots Security Policy
 
 State the security policy in terms of the controls that exist in code and the evidence an operator can collect; keep aspirational clauses out.
 

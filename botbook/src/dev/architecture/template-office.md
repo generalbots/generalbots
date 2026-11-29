@@ -1,4 +1,4 @@
-# Office Automation Template (office.gbai) 🟡 BETA
+# Office Automation Template (office.gbai)
 
 `office.gbai` is a role-aware office assistant template whose knowledge and suggestions follow the signed-in user's role.
 
@@ -27,7 +27,7 @@ role from session → start.bas selects KB/tools → document-processor.bas → 
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — scripting surface.
+- [BASIC Reference](../basic/index.md) — scripting surface.
 - [Platform Analytics Template](./template-analytics.md) — reporting variant.
 - [CRM Contacts Template](./template-crm-contacts.md) — contact variant.
 - [Sales CRM Template](./template-crm.md) — sales variant.

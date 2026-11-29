@@ -29,4 +29,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/events/:param/create-contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | POST | `/events/:param/find-contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

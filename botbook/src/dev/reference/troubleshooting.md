@@ -1,4 +1,4 @@
-# Troubleshooting 🟡 BETA
+# Troubleshooting
 
 Troubleshooting starts with one health check and one log read, then fixes the root cause rather than restarting services.
 
@@ -143,4 +143,4 @@ Authority: root `AGENTS.md` (Debugging Rules, Ports, Production Operations) and 
 - [Backup and Recovery](./backup-recovery.md)
 - [Security Auditing](./security-auditing.md)
 - [Updating Components](./updating-components.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

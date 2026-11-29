@@ -1,4 +1,4 @@
-# WhatsApp Admin Automation 🟡 BETA
+# WhatsApp Admin Automation
 
 WhatsApp automation in this server is the webhook, send, status and session routes in `botwhatsapp`; account creation at Meta is an external provider task and is not implemented here.
 

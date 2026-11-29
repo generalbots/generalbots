@@ -1,4 +1,4 @@
-# Scaling and Load Balancing 🟡 BETA
+# Scaling and Load Balancing
 
 Use this runbook to grow capacity on the supported single-host stack; the product ships resource controls, not an autoscaling controller.
 

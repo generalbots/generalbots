@@ -1,4 +1,4 @@
-# Transfer to Human 🟡 BETA
+# Transfer to Human
 
 Transfer to human moves a conversation into an attendant queue using the `bothandoff` and `botattendant` crates, with optional LLM assistance for the agent.
 
@@ -55,7 +55,7 @@ WhatsApp sessions use the same queue. Commands operate on the queue and on the a
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

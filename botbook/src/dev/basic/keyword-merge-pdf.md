@@ -1,4 +1,4 @@
-# MERGE PDF 🟡 BETA
+# MERGE PDF
 
 `MERGE PDF` combines PDF documents into one file.
 
@@ -21,5 +21,5 @@
 - [COPY](./keyword-copy.md)
 - [DELETE](./keyword-delete-file.md)
 - [LIST](./keyword-list.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

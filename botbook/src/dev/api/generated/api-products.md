@@ -47,4 +47,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/products/services/:param/tax` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/stats` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

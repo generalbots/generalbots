@@ -1,4 +1,4 @@
-# USE MODEL 🟡 BETA
+# USE MODEL
 
 `USE MODEL` selects the model used for generation.
 
@@ -25,5 +25,5 @@ The closed catalog lists `USE MODEL` only. Names such as `SET MODEL ROUTING`, `G
 - [LLM Configuration](../../admin/deploy/llm-config.md)
 - [Multi-Agent Orchestration](../knowledge-ai/multi-agent-orchestration.md)
 - [Metrics Collection](../architecture/observability.md#metrics-collection)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

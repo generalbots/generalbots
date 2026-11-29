@@ -1,4 +1,4 @@
-# Data Sync Tools 🟡 BETA
+# Data Sync Tools
 
 Data-sync tools are example scripts, not a registered `SYNCHRONIZE` keyword.
 
@@ -30,5 +30,5 @@ The scripts use catalogued keywords such as `GET HTTP`, `FIND`, `INSERT` and `UP
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [Generated BASIC reference](./generated/index.md)
 - [Consolidated Examples](./examples-consolidated.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

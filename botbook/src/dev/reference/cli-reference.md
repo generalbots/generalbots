@@ -1,4 +1,4 @@
-# CLI Reference 🟡 BETA
+# CLI Reference
 
 This page lists the botserver and advisory commands that exist in source, with their exact flags.
 
@@ -230,6 +230,6 @@ Command forms come from `botcorepkg/src/cli.rs`, `botcorepkg/src/cli_audit.rs` a
 
 ## Related
 
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)
 - [Updating Components](./updating-components.md) — pins and checksums
 - [Component Reference](./component-reference.md) — what each component does

@@ -1,4 +1,4 @@
-# Video AI 🟡 PREVIEW - AI Monitoring
+# Video AI — AI Monitoring
 
 <img src="../../../assets/suite/video-screen.svg" alt="Video AI monitoring screen">
 
@@ -10,7 +10,7 @@ Video AI is AI video editing, analytics and generation (registry description for
 
 ## Open it
 
-The registry lists `video` as preview-only. Turn on **Preview mode**, click **Start**, type **Video AI** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `video` as preview-only. Turn on **Preview mode**, click **Start**, type **Video AI** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

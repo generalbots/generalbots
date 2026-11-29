@@ -1,4 +1,4 @@
-# Meet 🟡 PREVIEW - Video Calls
+# Meet — Video Calls
 
 ## What it is
 

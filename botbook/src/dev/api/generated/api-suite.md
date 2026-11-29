@@ -234,4 +234,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/suite/video/detail/:param` | schema not modeled | no | `botserver/crates/botvideo/src/ui/routes.rs` |
 | GET | `/suite/video/upload` | schema not modeled | no | `botserver/crates/botvideo/src/ui/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

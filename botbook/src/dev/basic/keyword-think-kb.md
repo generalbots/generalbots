@@ -1,4 +1,4 @@
-# THINK KB 🟡 BETA
+# THINK KB
 
 `THINK KB` retrieves knowledge with access control applied.
 
@@ -19,5 +19,5 @@
 - [USE KB](./keyword-use-kb.md)
 - [CLEAR KB](./keyword-clear-kb.md)
 - [KB Statistics](./keyword-kb-statistics.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

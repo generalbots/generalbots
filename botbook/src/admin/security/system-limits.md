@@ -1,4 +1,4 @@
-# System Limits & Rate Limiting 🟡 BETA
+# System Limits & Rate Limiting
 
 Read the enforced limits from their source and observe a refusal in the running service before documenting a number.
 

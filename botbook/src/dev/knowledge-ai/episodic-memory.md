@@ -1,4 +1,4 @@
-# Episodic Memory 🟡 BETA
+# Episodic Memory
 
 Episodic memory summarises older turns into a stored episode when the conversation passes a configured message threshold, keeping recent history intact.
 
@@ -45,7 +45,7 @@ Caching and episodic memory are independent: the cache reuses answers, episodic 
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

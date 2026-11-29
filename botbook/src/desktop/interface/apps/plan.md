@@ -1,4 +1,4 @@
-# Plan 🟡 PREVIEW
+# Plan
 
 <img src="../../../assets/suite/plan-screen.svg" alt="Plan screen">
 
@@ -10,7 +10,7 @@ Plan supports strategic planning with OKRs and roadmap boards (registry descript
 
 ## Open it
 
-The registry lists `plan` as preview-only. Turn on **Preview mode**, click **Start**, type **Plan** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `plan` as preview-only. Turn on **Preview mode**, click **Start**, type **Plan** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -35,4 +35,4 @@ The registry lists `plan` as preview-only. Turn on **Preview mode**, click **Sta
 - [Goals](./goals.md) — objectives and key results
 - [Project](./project.md) — phases and deliverables
 - [Tasks](./tasks.md) — task execution
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

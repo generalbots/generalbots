@@ -1,4 +1,4 @@
-# CLEAR KB 🟡 BETA
+# CLEAR KB
 
 `CLEAR KB` detaches the knowledge base from the current session.
 
@@ -27,6 +27,6 @@ CLEAR KB
 ## Related
 
 - [USE KB](./keyword-use-kb.md)
-- [Knowledge Base System](../knowledge-ai/README.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Knowledge Base System](../knowledge-ai/index.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

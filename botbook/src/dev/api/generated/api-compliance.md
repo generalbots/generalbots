@@ -71,4 +71,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/compliance/training` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/training` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

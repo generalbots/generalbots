@@ -110,4 +110,4 @@ All colours, radii, shadows and motion come from `--id-*` tokens. Focus is a box
 
 - [First-Run Wizard (Desktop Edition)](./first-run-wizard.md)
 - [Agentic UI Orchestration](./agentic-ui-orchestration.md)
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

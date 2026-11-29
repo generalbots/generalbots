@@ -1,4 +1,4 @@
-# Migrating BotServer to Incus Instances 🟡 BETA
+# Migrating BotServer to Incus Instances
 
 This procedure attaches a fresh botserver to a stack whose services already run in Incus containers.
 

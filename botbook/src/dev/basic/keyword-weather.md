@@ -1,4 +1,4 @@
-# WEATHER / FORECAST Keywords 🟡 BETA
+# WEATHER / FORECAST Keywords
 
 `WEATHER` retrieves current conditions for a place.
 
@@ -20,5 +20,5 @@
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

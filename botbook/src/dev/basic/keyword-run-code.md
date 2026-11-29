@@ -1,4 +1,4 @@
-# RUN PYTHON / RUN JAVASCRIPT / RUN BASH 🟡 BETA
+# RUN PYTHON / RUN JAVASCRIPT / RUN BASH
 
 `RUN PYTHON`, `RUN JAVASCRIPT` and `RUN BASH` execute code in a sandbox.
 
@@ -22,5 +22,5 @@ Each form runs the supplied source in the corresponding runtime and returns its 
 - [Code Sandbox Architecture](../architecture/containers.md)
 - [Security Features](../../admin/security/security-features.md)
 - [Data Operations](./keywords-data.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

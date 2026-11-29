@@ -33,4 +33,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/ai-accounts/claude-code/code` | schema not modeled | no | `botserver/src/main_module/routes/ai_accounts.rs` |
 | POST | `/api/ai-accounts/codex-cli/code` | schema not modeled | no | `botserver/src/main_module/routes/ai_accounts.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -69,4 +69,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/banking/transactions` | registered in crates/botbanking/src/routes.rs | yes | `botserver/crates/botbanking/src/routes.rs` |
 | POST | `/api/banking/transactions` | schema not modeled | no | `botserver/crates/botbanking/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

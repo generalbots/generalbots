@@ -1,4 +1,4 @@
-# NVIDIA GPU Setup for Incus Containers 🟡 BETA
+# NVIDIA GPU Setup for Incus Containers
 
 GPU setup is a host configuration task and exposes no REST endpoint.
 
@@ -29,6 +29,6 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Installation Guide](../../desktop/getting-started/installation.md)
 - [Configuration Reference](../architecture/gbot.md)

@@ -1,4 +1,4 @@
-# Updating Components 🟡 BETA
+# Updating Components
 
 Component updates are pin changes in `botserver/3rdparty.toml` verified by SHA-256 before installation.
 
@@ -205,4 +205,4 @@ Authority: `botserver/3rdparty.toml`, root `AGENTS.md` (Offline Installation, De
 - [Backup and Recovery](./backup-recovery.md)
 - [Component Reference](./component-reference.md)
 - [Security Auditing](./security-auditing.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

@@ -1,4 +1,4 @@
-# Billing API 🟡 BETA
+# Billing API
 
 The billing family holds the routes mounted for plans, invoices and billing administration.
 

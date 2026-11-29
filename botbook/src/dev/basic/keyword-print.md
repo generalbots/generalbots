@@ -1,4 +1,4 @@
-# PRINT 🟡 BETA
+# PRINT
 
 `PRINT` writes a value to the script output stream.
 
@@ -28,5 +28,5 @@ PRINT total
 
 - [TALK](./keyword-talk.md)
 - [TALK TO](./keyword-talk.md#talk-to-specific-recipients)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

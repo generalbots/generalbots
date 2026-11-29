@@ -1,4 +1,4 @@
-# Analytics API 🟡 BETA
+# Analytics API
 
 The analytics family holds the routes mounted for counters, timeseries and dashboards.
 
@@ -55,4 +55,4 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-analytics reference](./generated/api-analytics.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

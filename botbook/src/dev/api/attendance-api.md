@@ -1,4 +1,4 @@
-# Attendance API 🟡 BETA
+# Attendance API
 
 The attendance family holds the routes mounted for the attendant queue and session workflow.
 

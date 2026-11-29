@@ -43,4 +43,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/player/playlists/:param/reorder` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | PUT | `/api/player/playlists/:param/reorder` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

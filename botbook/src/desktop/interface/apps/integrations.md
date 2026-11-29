@@ -1,4 +1,4 @@
-# Integrations 🟡 PREVIEW - Connector Platform
+# Integrations — Connector Platform
 
 ## What it is
 

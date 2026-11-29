@@ -1,4 +1,4 @@
-# Marketing Automation Template (marketing.gbai) 🟡 BETA
+# Marketing Automation Template (marketing.gbai)
 
 `marketing.gbai` is a starter bot for campaign ideation, visual creation and broadcast messaging.
 
@@ -26,7 +26,7 @@ campaign brief → idea / image script → broadcast script → delivery log
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — messaging keywords.
+- [BASIC Reference](../basic/index.md) — messaging keywords.
 - [Platform Analytics Template](./template-analytics.md) — measurement variant.
 - [CRM Contacts Template](./template-crm-contacts.md) — contact source.
 - [Sales CRM Template](./template-crm.md) — sales counterpart.

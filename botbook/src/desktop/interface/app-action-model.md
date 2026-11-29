@@ -1,4 +1,4 @@
-# App Action Model 🟢 GA
+# App Action Model
 
 **What it is.** A verb is the compact description of an operation an app exposes, with its method, path, parameters and returned JSON. The model has two call surfaces: chat and the web UI.
 
@@ -59,9 +59,9 @@ Do not document an endpoint as a verb until it is registered in the catalog.
 
 ## Related pages
 
-- [Generated REST reference](../../dev/api/generated/README.md)
+- [Generated REST reference](../../dev/api/generated/index.md)
 - [RBAC overview](../../admin/security/rbac-overview.md)
 - [Role-Based Tool Access](../../admin/security/role-based-tools.md)
-- [Suite apps](./apps/README.md)
+- [Suite apps](apps/index.md)
 - [Agentic UI Orchestration](./agentic-ui-orchestration.md)
 - [WebSocket Protocol](./ws-protocol.md)

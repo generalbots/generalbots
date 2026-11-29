@@ -1,4 +1,4 @@
-# Desktop & Workstation Hardware Guide 🟡 BETA
+# Desktop & Workstation Hardware Guide
 
 Size a workstation from the pinned model bundles and the installer's requirements, then verify the machine before promising local inference.
 

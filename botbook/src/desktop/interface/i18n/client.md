@@ -1,4 +1,4 @@
-# i18n Client Runtime 🟡 BETA
+# i18n Client Runtime
 
 **What it is.** The browser-side loaders that turn catalogue keys into visible text: `window.i18n` in the suite, a smaller copy on login and cloud pages.
 
@@ -113,10 +113,10 @@ Use `window.gbT(key, "English fallback")` so a missing entry still renders a sen
 
 ### Content that is not UI
 
-Prompts, template suggestions and skill instructions carry the language contract; the model translates at answer time. See [What is deliberately not localized](./README.md#what-is-deliberately-not-localized-yet).
+Prompts, template suggestions and skill instructions carry the language contract; the model translates at answer time. See [What is deliberately not localized](index.md#what-is-deliberately-not-localized-yet).
 
 ## See also
 
-- [Localization (i18n)](./README.md) — catalogue and tooling
+- [Localization (i18n)](index.md) — catalogue and tooling
 - [i18n Server Surface](./server.md) — the endpoints these loaders call
 - [i18n API](../../../dev/api/i18n-api.md) — the HTTP reference

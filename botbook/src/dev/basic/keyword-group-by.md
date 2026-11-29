@@ -1,4 +1,4 @@
-# GROUP BY 🟡 BETA
+# GROUP BY
 
 `GROUP BY` groups a list by a field.
 
@@ -30,5 +30,5 @@ GROUP BY orders, "customer"
 - [PIVOT](./keyword-pivot.md)
 - [FILTER](./keyword-filter.md)
 - [FIND](./keyword-find.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

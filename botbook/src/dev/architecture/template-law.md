@@ -1,4 +1,4 @@
-# Legal Document Processing Template (law.gbai) 🟡 BETA
+# Legal Document Processing Template (law.gbai)
 
 `law.gbai` is a starter bot for loading case documents and asking questions grounded in their content.
 
@@ -28,7 +28,7 @@ load PDF into .gbkb → USE KB in case.bas → question → grounded answer with
 
 ## Related
 
-- [Chapter 03: Knowledge Base](../knowledge-ai/README.md) — retrieval behaviour.
+- [Chapter 03: Knowledge Base](../knowledge-ai/index.md) — retrieval behaviour.
 - [Web Crawler Template](./template-crawler.md) — another ingestion path.
 - [Template Samples](./template-samples.md) — example conversations.
 - [Bot Templates](./templates.md) — full inventory.

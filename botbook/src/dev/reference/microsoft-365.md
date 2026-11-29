@@ -1,4 +1,4 @@
-# Microsoft 365 Migration Guide 🟡 BETA
+# Microsoft 365 Migration Guide
 
 This guide describes what can and cannot move from Microsoft 365 to a self-hosted General Bots deployment.
 

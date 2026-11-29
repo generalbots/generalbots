@@ -46,4 +46,4 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/learn/progress/:param` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/xp/:param` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

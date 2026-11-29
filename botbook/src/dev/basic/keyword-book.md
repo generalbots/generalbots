@@ -1,4 +1,4 @@
-# BOOK / BOOK_MEETING / CHECK_AVAILABILITY Keywords 🟡 BETA
+# BOOK / BOOK_MEETING / CHECK_AVAILABILITY Keywords
 
 `BOOK` creates a booking.
 
@@ -24,5 +24,5 @@
 - [WAIT](./keyword-wait.md)
 - [SEND MAIL](./keyword-send-mail.md)
 - [Calendar Integration](../../desktop/interface/apps/calendar.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

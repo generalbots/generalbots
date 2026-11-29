@@ -1,4 +1,4 @@
-# General Bots Suite - User Manual 🟡 BETA
+# General Bots Suite - User Manual
 
 **What it is.** A task map for the apps in the suite shell. Each app opens as a window inside the shell; the launcher lists the apps registered for the current product.
 
@@ -375,7 +375,7 @@ Attach a file with **Use in chat** instead of copying its contents into a messag
 
 ### Getting Help
 
-Check the troubleshooting appendix, then the botserver log. See also [How To... Tutorials](./how-to/README.md).
+Check the troubleshooting appendix, then the botserver log. See also [How To... Tutorials](how-to/index.md).
 
 ## Appendix A: Troubleshooting
 
@@ -403,7 +403,7 @@ Read the structured error text and its code. Do not guess a hidden setting from 
 
 ## Related
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [App Action Model](./app-action-model.md)
 - [Monitoring Dashboard](./monitoring.md)
-- [How To... Tutorials](./how-to/README.md)
+- [How To... Tutorials](how-to/index.md)

@@ -1,4 +1,4 @@
-# Products API 🟡 BETA
+# Products API
 
 The products family holds the routes mounted for catalogue items, stock and prices.
 

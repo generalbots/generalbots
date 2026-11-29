@@ -1,4 +1,4 @@
-# USE MCP 🟡 BETA
+# USE MCP
 
 `USE MCP` selects an MCP backend for tool discovery. This form is **not registered** at runtime; it is catalogued only.
 
@@ -24,5 +24,5 @@ Use the registered `USE TOOL` keyword with the name exposed by the selected MCP 
 - [keyword reference](./generated/index.md)
 - [USE TOOL](./keyword-use-tool.md)
 - [Generated BASIC reference](./generated/index.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

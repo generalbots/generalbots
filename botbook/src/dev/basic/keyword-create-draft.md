@@ -1,4 +1,4 @@
-# CREATE DRAFT Keyword 🟡 BETA
+# CREATE DRAFT Keyword
 
 `CREATE DRAFT` creates an email draft.
 
@@ -20,5 +20,5 @@
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

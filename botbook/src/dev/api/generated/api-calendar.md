@@ -37,4 +37,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/calendar/events/:param/rsvp` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | POST | `/api/calendar/events/:param/rsvp` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

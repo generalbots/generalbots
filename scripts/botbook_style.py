@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "botbook" / "src"
 MAP = ROOT / "botbook" / "ia-map.yml"
 GUIDES = ("lite", "desktop", "admin", "dev")
-PAGE_NAME = re.compile(r"^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+PAGE_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 EMOJI = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 BAD_TITLE = re.compile(r"\bChapter\s+\d|\b(?:GA|Preview|Deprecated|BETA|Supported)\b|\d+\.\d+")
 
@@ -46,12 +46,9 @@ def check_page(page: Path, base: Path, strict_related: bool = True) -> list[str]
     problems: list[str] = []
     rel = page.relative_to(base).as_posix()
     name = page.name
-    if name != "index.md":
-        if name == "README.md":
-            if len(rel.split("/")) < 3:
-                problems.append(f"{rel}: README.md is only allowed as a chapter index")
-        elif not PAGE_NAME.match(name):
-            problems.append(f"{rel}: filename must be NN-kebab-case.md")
+    if name not in {"index.md", "SUMMARY.md", "NAV.md"}:
+        if not PAGE_NAME.match(name):
+            problems.append(f"{rel}: filename must be kebab-case.md")
 
     try:
         text = page.read_text(encoding="utf-8")
@@ -91,7 +88,7 @@ def gated_pages(base: Path) -> list[Path]:
     deferred = {p.relative_to(base).as_posix() for p in legacy_pages(base)}
     return [p for p in guide_pages(base, GUIDES)
             if p.relative_to(base).as_posix() not in deferred
-            and '/_toc/' not in p.relative_to(base).as_posix()]
+            and '/contents/' not in p.relative_to(base).as_posix()]
 
 
 def main() -> int:
@@ -133,8 +130,8 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="botbook-style-") as tmp:
         base = Path(tmp)
         (base / "lite").mkdir()
-        good = base / "lite" / "01-start.md"
-        good.write_text("# Start using GB Lite\n\nBody.\n\n## Related\n\n- [Next](./02-next.md)\n", encoding="utf-8")
+        good = base / "lite" / "start.md"
+        good.write_text("# Start using GB Lite\n\nBody.\n\n## Related\n\n- [Next](./next.md)\n", encoding="utf-8")
         if check_page(good, base):
             print("SELFTEST clean page was rejected")
             return 1

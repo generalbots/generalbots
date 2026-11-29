@@ -32,4 +32,4 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/workspaces/:param/search` | schema not modeled | no | `botserver/crates/botworkspaces/src/lib.rs` |
 | GET | `/api/workspaces/commands` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/lib.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

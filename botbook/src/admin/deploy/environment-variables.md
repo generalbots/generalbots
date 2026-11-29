@@ -1,4 +1,4 @@
-# Environment Variables 🟡 BETA
+# Environment Variables
 
 Set only the environment variables the code reads, and keep every secret in Vault rather than in `.env`.
 

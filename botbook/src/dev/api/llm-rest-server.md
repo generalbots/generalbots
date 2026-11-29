@@ -1,4 +1,4 @@
-# Creating an LLM REST Server 🟡 BETA
+# Creating an LLM REST Server
 
 An LLM REST server is an external service that botserver calls; this server mounts no such route.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [PARAM Declaration](./param-declaration.md)
 - [Tool Definition](./tool-definition.md)
 - [MCP Format](./mcp-format.md)

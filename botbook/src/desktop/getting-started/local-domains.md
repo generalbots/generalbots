@@ -1,4 +1,4 @@
-# Configuring Local Development Access 🟡 BETA
+# Configuring Local Development Access
 
 This page reaches a local stack by IP address or, optionally, by `botserver.local` hostnames from the Admin guide.
 
@@ -240,6 +240,6 @@ Use IP access unless a task needs a hostname.
 
 ## Related
 
-- [Install — Admin guide](../../admin/01-install.md)
-- [Configure — Admin guide](../../admin/02-configure.md)
+- [Install — Admin guide](../../admin/install.md)
+- [Configure — Admin guide](../../admin/configure.md)
 - [Installation](./installation.md)

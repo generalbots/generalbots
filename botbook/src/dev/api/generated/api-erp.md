@@ -32,4 +32,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/erp/inventory/purchase-orders/:param` | registered in crates/botinventory/src/handlers.rs | yes | `botserver/crates/botinventory/src/handlers.rs` |
 | GET | `/api/erp/procurement` | registered in crates/boterp/src/routes.rs | yes | `botserver/crates/boterp/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

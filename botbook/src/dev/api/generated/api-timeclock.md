@@ -27,4 +27,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/timeclock/records` | schema not modeled | no | `botserver/crates/bottimeclock/src/routes.rs` |
 | GET | `/api/timeclock/reports` | schema not modeled | no | `botserver/crates/bottimeclock/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

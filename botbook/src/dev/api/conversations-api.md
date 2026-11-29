@@ -1,4 +1,4 @@
-# Conversations API 🟡 BETA
+# Conversations API
 
 The conversations family holds the routes mounted for conversation history and related tasks.
 

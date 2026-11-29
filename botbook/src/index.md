@@ -1,3 +1,6 @@
+---
+title: Lite guide
+---
 # Lite guide
 
 GB Lite is the small desktop edition of General Bots. It runs on your own computer. Only two apps are visible: **Chat** and **Drive**. Every other app is hidden. Settings is a core surface you open from the sidebar, not an app in the list. Sign-in is required: you sign in with the account created when the app was set up.
@@ -16,12 +19,12 @@ Nothing leaves this computer unless you choose an outside engine. The app shows 
 
 ## Start here
 
-1. [Start using GB Lite](./lite/01-start.md) — open the app and ask.
-2. [Talk to the assistant](./lite/02-assistant.md) — send, stop, retry.
-3. [Use Drive](./lite/03-drive.md) — add and find files.
-4. [Use a Drive file in chat](./lite/05-file-to-chat.md) — ask about a document.
-5. [Change Settings](./lite/04-settings.md) — engines and privacy.
-6. [If it goes wrong](./lite/06-if-it-goes-wrong.md) — stop, retry, help.
+1. [Start using GB Lite](lite/start.md) — open the app and ask.
+2. [Talk to the assistant](lite/assistant.md) — send, stop, retry.
+3. [Use Drive](lite/drive.md) — add and find files.
+4. [Use a Drive file in chat](lite/file-to-chat.md) — ask about a document.
+5. [Change Settings](lite/settings.md) — engines and privacy.
+6. [If it goes wrong](lite/if-it-goes-wrong.md) — stop, retry, help.
 
 The launcher switches between Chat and Drive. The sidebar shows earlier conversations. The taskbar search box is off in this edition.
 
@@ -33,5 +36,5 @@ The launcher switches between Chat and Drive. The sidebar shows earlier conversa
 
 ## Related
 
-- [Start using GB Lite](./lite/01-start.md)
-- [Choose where your words go](./lite/04-settings.md)
+- [Start using GB Lite](lite/start.md)
+- [Choose where your words go](lite/settings.md)

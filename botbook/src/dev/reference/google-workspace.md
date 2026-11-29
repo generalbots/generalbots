@@ -1,4 +1,4 @@
-# Google Workspace Migration Guide 🟡 BETA
+# Google Workspace Migration Guide
 
 This guide describes what can and cannot move from Google Workspace to a self-hosted General Bots deployment.
 
@@ -121,7 +121,7 @@ Update DNS and user instructions, then verify health and one chat turn.
 
 ## User Training
 
-Teach the four engines and the privacy line in Settings; see [Choose where your words go](../../lite/04-settings.md).
+Teach the four engines and the privacy line in Settings; see [Choose where your words go](../../lite/settings.md).
 
 ## Feature Gaps
 

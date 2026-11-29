@@ -1,4 +1,4 @@
-# Zapier and Make Migration Guide 🟡 BETA
+# Zapier and Make Migration Guide
 
 This guide maps Zapier and Make automations to BASIC scripts, scheduled jobs and API calls in General Bots.
 

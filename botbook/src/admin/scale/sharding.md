@@ -1,4 +1,4 @@
-# Sharding Architecture 🟡 BETA
+# Sharding Architecture
 
 Database sharding is not implemented in this tree; read the table below before planning capacity around it.
 
@@ -100,4 +100,4 @@ Not applicable. Monitor the database container instead.
 - [Multi-tenant isolation](../security/multi-tenant-isolation.md)
 - [Database optimization](./database-optimization.md)
 - [SLOs](./slo.md)
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

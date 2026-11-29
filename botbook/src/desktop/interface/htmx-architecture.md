@@ -1,4 +1,4 @@
-# HTMX Architecture 🟡 BETA
+# HTMX Architecture
 
 **What it is.** The suite loads app content as HTML fragments from botserver rather than as full page navigations. HTMX performs the request and swaps the returned fragment into a target element.
 
@@ -162,12 +162,12 @@ HTMX keeps state on the server and returns markup; React keeps state in the brow
 
 ## Further Reading
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [UI Structure](./ui-structure.md)
 - [CSS Customization](./css.md)
 
 ## Related
 
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [UI Structure](./ui-structure.md)
 - [WebSocket Protocol](./ws-protocol.md)

@@ -1,4 +1,4 @@
-# Lead Scoring Keywords 🟡 BETA
+# Lead Scoring Keywords
 
 Lead scoring keywords are available with the `people` feature.
 
@@ -30,5 +30,5 @@ The CRM registration exposes `SCORE LEAD`, `GET LEAD SCORE`, `QUALIFY LEAD`, `IS
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [ON Keyword](./keyword-on.md)
 - [GET / POST](./keywords-http.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

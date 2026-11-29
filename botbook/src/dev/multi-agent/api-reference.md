@@ -1,4 +1,4 @@
-# API Reference 🟡 BETA
+# API Reference
 
 This page lists the route groups that are registered in source; the generated REST reference is authoritative for full request and response schemas.
 
@@ -6,7 +6,7 @@ This page lists the route groups that are registered in source; the generated RE
 
 ## Base URL
 
-Routes are served by botserver under its API prefix and reached from the suite through the `/api/*` proxy. See the [generated REST reference](../api/generated/README.md).
+Routes are served by botserver under its API prefix and reached from the suite through the `/api/*` proxy. See the [generated REST reference](../api/generated/index.md).
 
 ## Intent Classification
 
@@ -64,7 +64,7 @@ Registered error sentinels include `unknown_action`, `action_not_available`, `co
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## Next Steps
 

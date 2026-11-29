@@ -1,4 +1,4 @@
-# KB Statistics Keywords 🟡 BETA
+# KB Statistics Keywords
 
 KB statistics keywords read collection metrics from the knowledge store.
 
@@ -30,5 +30,5 @@ All six forms are registered with `engine.register_fn` in `crates/botbasic_data/
 - [USE KB](./keyword-use-kb.md)
 - [CLEAR KB](./keyword-clear-kb.md)
 - [Vector Collections](../knowledge-ai/vector-collections.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

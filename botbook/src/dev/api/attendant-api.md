@@ -1,4 +1,4 @@
-# Attendant Console API 🟡 BETA
+# Attendant Console API
 
 The attendant family holds the routes mounted for the attendant console.
 

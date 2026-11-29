@@ -1,4 +1,4 @@
-# Tax 🟡 PREVIEW - Fiscal Management
+# Tax — Fiscal Management
 
 <img src="../../../assets/suite/tax-screen.svg" alt="Tax document screen">
 
@@ -10,7 +10,7 @@ Tax issues Brazilian tax documents: NF-e, NFS-e and CT-e (registry description f
 
 ## Open it
 
-The registry lists `tax` as preview-only. Turn on **Preview mode**, click **Start**, type **Tax** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `tax` as preview-only. Turn on **Preview mode**, click **Start**, type **Tax** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -36,4 +36,4 @@ The registry lists `tax` as preview-only. Turn on **Preview mode**, click **Star
 
 ## Related
 
-- [Find an app](../../01-find-an-app.md)
+- [Find an app](../../find-an-app.md)

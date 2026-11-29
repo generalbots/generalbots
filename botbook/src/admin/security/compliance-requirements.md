@@ -1,4 +1,4 @@
-# Compliance Requirements Checklist 🟡 BETA
+# Compliance Requirements Checklist
 
 Collect the evidence a compliance review asks for from the running deployment, and mark unverified controls as open rather than asserted.
 

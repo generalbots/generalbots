@@ -1,4 +1,4 @@
-# Monitoring Dashboard 🟡 BETA
+# Monitoring Dashboard
 
 **What it is.** The operations window of the suite. It reads botserver's monitoring endpoints and shows live sessions, messages, resource use and service health.
 

@@ -1,4 +1,4 @@
-# HTTP & API Operations 🟡 BETA
+# HTTP & API Operations
 
 HTTP keywords call external endpoints and are the only API surface available to a chat tool.
 
@@ -38,5 +38,5 @@ The catalog exposes the four verbs plus `GRAPHQL`, `SOAP` and `WEBHOOK`; `SET HE
 - [SET HEADER](./keyword-set-header.md)
 - [GRAPHQL](./keyword-graphql.md)
 - [SOAP](./keyword-soap.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

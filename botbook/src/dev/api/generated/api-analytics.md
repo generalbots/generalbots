@@ -33,4 +33,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/analytics/timeseries/messages` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/timeseries/response` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# Notifications API 🟡 BETA
+# Notifications API
 
 These routes are mounted outside a single named family and are listed in the grouped generated table.
 

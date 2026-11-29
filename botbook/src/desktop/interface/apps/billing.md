@@ -1,4 +1,4 @@
-# Billing 🟡 PREVIEW - Invoices, Payments & Quotes
+# Billing — Invoices, Payments & Quotes
 
 ## What it is
 

@@ -1,4 +1,4 @@
-# Calendar API 🟡 BETA
+# Calendar API
 
 The calendar family holds the routes mounted for calendars and events.
 

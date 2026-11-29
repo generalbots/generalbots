@@ -1,4 +1,4 @@
-# CREATE SITE Keyword 🟡 BETA
+# CREATE SITE Keyword
 
 `CREATE SITE` generates a static site from a template.
 
@@ -19,6 +19,6 @@
 - [Autonomous Task AI](../architecture/autonomous-tasks.md)
 - [HTMX Architecture](../../desktop/interface/htmx-architecture.md)
 - [.gbdrive Storage](../architecture/gbdrive.md)
-- [API Reference](../api/README.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [API Reference](../api/index.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

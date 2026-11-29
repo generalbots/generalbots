@@ -1,4 +1,4 @@
-# Vibe Metrics 🟡 PREVIEW
+# Vibe Metrics
 
 <img src="../../../assets/suite/vibe-metrics-screen.svg" alt="Vibe metrics screen">
 
@@ -35,4 +35,4 @@ Open **Vibe** from **Start** (with **Preview mode** on) and choose **Metrics** o
 - [Vibe](./vibe.md)
 - [Compute Metering](./vibe-metering.md)
 - [Knowledge Graph](./vibe-graph.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

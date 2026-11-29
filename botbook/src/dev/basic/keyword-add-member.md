@@ -1,4 +1,4 @@
-# ADD MEMBER Keywords 🟡 BETA
+# ADD MEMBER Keywords
 
 `ADD MEMBER` adds a person to the conversation.
 
@@ -21,5 +21,5 @@
 ## Related
 
 - [ADD BOT](./keyword-add-bot.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

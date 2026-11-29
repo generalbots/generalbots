@@ -49,4 +49,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/database/table/:param/rows/batch-delete` | Delete several rows by id in one call (destructive; confirm first) | yes | `botserver/crates/botdatabase/src/routes.rs` |
 | PUT | `/api/database/table/:param/rows/batch-delete` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

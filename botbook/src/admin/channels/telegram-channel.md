@@ -1,4 +1,4 @@
-# Telegram Channel 🟡 BETA
+# Telegram Channel
 
 The Telegram channel is the `bottelegram` crate: it calls the Bot API with a bot token and accepts deliveries only when the Bot API secret token matches the configured value.
 

@@ -1,4 +1,4 @@
-# Template for Creating Templates (template.gbai) 🟡 BETA
+# Template for Creating Templates (template.gbai)
 
 `template.gbai` is the minimal meta-template used as a starting point for a new bot template.
 
@@ -29,7 +29,7 @@ For git-owned bots the ALM repository is the source of truth; commit the new tem
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — keyword surface.
-- [Configuration overview](../../admin/deploy/README.md) — runtime settings.
+- [BASIC Reference](../basic/index.md) — keyword surface.
+- [Configuration overview](../../admin/deploy/index.md) — runtime settings.
 - [Template Samples](./template-samples.md) — example conversations.
 - [Bot Templates](./templates.md) — full inventory.

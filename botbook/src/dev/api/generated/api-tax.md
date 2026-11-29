@@ -23,4 +23,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/tax/sped` | schema not modeled | no | `botserver/crates/bottax/src/routes.rs` |
 | POST | `/api/tax/sped` | schema not modeled | no | `botserver/crates/bottax/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

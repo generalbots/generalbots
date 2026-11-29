@@ -1,4 +1,4 @@
-# Workspaces API 🟡 BETA
+# Workspaces API
 
 The workspaces family holds the routes mounted for workspaces, pages and members.
 

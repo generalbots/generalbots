@@ -1,4 +1,4 @@
-# GitHub Actions Workflows 🟡 BETA
+# GitHub Actions Workflows
 
 GitHub Actions mirrors the repository checks that the self-hosted Forgejo runner also executes.
 
@@ -59,4 +59,4 @@ Each job checks out the repository, uses the shared Cargo cache, and reports a s
 - [CI/CD Integration](./ci-cd.md)
 - [End-to-End Testing](./e2e-testing.md)
 - [Testing](./testing.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

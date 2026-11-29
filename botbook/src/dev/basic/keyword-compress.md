@@ -1,4 +1,4 @@
-# COMPRESS 🟡 BETA
+# COMPRESS
 
 `COMPRESS` reduces the size of a file.
 
@@ -20,5 +20,5 @@
 - [DOWNLOAD](./keyword-download.md)
 - [DELETE FILE](./keyword-delete-file.md)
 - [COPY](./keyword-copy.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

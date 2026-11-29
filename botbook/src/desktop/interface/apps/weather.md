@@ -1,4 +1,4 @@
-# Weather 🟢 GA
+# Weather
 
 <img src="../../../assets/suite/weather-screen.svg" alt="Weather screen">
 
@@ -10,7 +10,7 @@ Weather shows current conditions and a forecast for any city (registry descripti
 
 ## Open it
 
-The registry lists `weather` as always visible and `AppStatus::Supported`. Click **Start**, type **Weather** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `weather` as always visible and `AppStatus::Supported`. Click **Start**, type **Weather** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -35,4 +35,4 @@ The registry lists `weather` as always visible and `AppStatus::Supported`. Click
 - [Chat](./chat.md)
 - [Channels](../../../admin/channels/channels.md)
 - [Calendar](./calendar.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

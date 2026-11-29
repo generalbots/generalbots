@@ -1,4 +1,4 @@
-# generate-summary.bas Template 🟡 BETA
+# generate-summary.bas Template
 
 A summary tool asks the model for text with `LLM` and delivers it with `TALK`.
 
@@ -23,5 +23,5 @@ Both names are in the closed catalog; `LLM` has the exact call form `answer = LL
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

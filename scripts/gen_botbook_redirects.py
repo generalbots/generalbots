@@ -63,8 +63,8 @@ def redirects() -> dict[str, str]:
             continue
         result[old_url] = target_url
 
-    # The map also relocates a few already-new pages (lite/01-start.md ->
-    # lite/01-start/01-start.md). Collapse those hops: a reader must never
+    # The map also relocates a few already-new pages. Collapse hops so a
+    # reader must never
     # traverse a chain of two 301s.
     def final(url: str) -> str:
         seen = {url}

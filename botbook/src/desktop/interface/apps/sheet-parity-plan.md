@@ -1,4 +1,4 @@
-# Sheet — Desktop Spreadsheet Parity Plan 🟡 PREVIEW
+# Sheet — Desktop Spreadsheet Parity Plan
 
 <img src="../../../assets/guides/desktop-map.svg" alt="Where the Sheets app fits in the General Bots desktop">
 
@@ -24,7 +24,7 @@ There is no tile for a plan page. Open the shipped app [Sheets](./sheet.md) from
 | The API surface | [Sheets API](../../../dev/api/sheets-api.md) |
 | Cache behavior | [AI Sheet Cache](../../../dev/knowledge-ai/ai-sheet-cache.md) |
 | Format preservation | [Office fidelity contract](./office-fidelity.md) |
-| Suite overview | [Suite apps](./README.md) |
+| Suite overview | [Suite apps](index.md) |
 
 1. Open [Sheets](./sheet.md) and check the behavior you need against the app page.
 2. Follow the tracking issue for the current state of a gap; plans live in issues, not in the book.
@@ -37,7 +37,7 @@ There is no tile for a plan page. Open the shipped app [Sheets](./sheet.md) from
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Sheets](./sheet.md)
 - [Sheets API](../../../dev/api/sheets-api.md)
 - [AI Sheet Cache](../../../dev/knowledge-ai/ai-sheet-cache.md)

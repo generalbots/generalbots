@@ -1,4 +1,4 @@
-# KB COLLECTION STATS 🟡 BETA
+# KB COLLECTION STATS
 
 `KB COLLECTION STATS` returns statistics for one named collection.
 
@@ -20,5 +20,5 @@
 - [KB LIST COLLECTIONS](./keyword-kb-list-collections.md)
 - [KB DOCUMENTS COUNT](./keyword-kb-documents-count.md)
 - [KB STORAGE SIZE](./keyword-kb-storage-size.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

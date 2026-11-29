@@ -1,4 +1,4 @@
-# Automation 🟡 BETA
+# Automation
 
 Automation runs BASIC work on a schedule or in response to a system event, using the cron-backed `automation` feature and the `botautomation` / `botautotask` crates.
 
@@ -50,7 +50,7 @@ Automation runs with the bot's permissions. Scripts in a git-owned bot must be c
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

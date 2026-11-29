@@ -1,4 +1,4 @@
-# Workspace 🟡 PREVIEW - Pages & Blocks
+# Workspace — Pages & Blocks
 
 <img src="../../../assets/suite/workspace-screen.svg" alt="Workspace screen">
 
@@ -10,7 +10,7 @@ Workspace is a collaborative workspace with pages and search (registry descripti
 
 ## Open it
 
-The registry lists `workspace` as preview-only. Turn on **Preview mode**, click **Start**, type **Workspace** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `workspace` as preview-only. Turn on **Preview mode**, click **Start**, type **Workspace** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 

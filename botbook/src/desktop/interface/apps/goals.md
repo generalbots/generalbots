@@ -1,4 +1,4 @@
-# Goals 🟡 PREVIEW - OKR Management
+# Goals — OKR Management
 
 ## What it is
 

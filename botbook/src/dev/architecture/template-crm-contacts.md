@@ -1,4 +1,4 @@
-# CRM Contacts Template 🟡 BETA
+# CRM Contacts Template
 
 `contacts.gbai` is a small sales template for adding and finding contacts through conversation.
 

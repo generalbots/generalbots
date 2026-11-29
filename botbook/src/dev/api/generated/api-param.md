@@ -63,4 +63,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/:param/ui/:param` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/:param/ui/:param` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

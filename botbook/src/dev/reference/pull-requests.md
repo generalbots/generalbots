@@ -1,4 +1,4 @@
-# Pull Requests 🟡 BETA
+# Pull Requests
 
 A pull request is a reviewable unit of work with small commits, a measured description and green checks.
 
@@ -153,4 +153,4 @@ A pull request closes an issue only when the evidence shows the behaviour, not w
 - [Instructions for Logging Issues](./contributing-guidelines.md)
 - [Development Setup](./setup.md)
 - [CI/CD Integration](./ci-cd.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

@@ -1,4 +1,4 @@
-# AI and LLM 🟡 BETA
+# AI and LLM
 
 The LLM layer builds a provider from the bot's configuration, assembles a prompt with optional retrieved context and streams the answer back over WebSocket.
 
@@ -51,10 +51,10 @@ An LLM-based retrieval mode without a configured provider degrades to its heuris
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
 - [Retrieval and RAG](./hybrid-search.md) - How context is selected
 - [LLM Configuration](../../admin/deploy/llm-config.md) - Provider settings
-- [BASIC Reference](../basic/README.md) - Keyword reference
+- [BASIC Reference](../basic/index.md) - Keyword reference

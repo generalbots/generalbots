@@ -25,4 +25,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/handoff/transfer/:param` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | POST | `/api/handoff/transfer/:param` | registered in crates/bothandoff/src/routes.rs | yes | `botserver/crates/bothandoff/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

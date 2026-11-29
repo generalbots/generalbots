@@ -30,4 +30,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/approvals/sla-sweep` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
 | POST | `/api/approvals/sla-sweep` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# Concierge 🟡 PREVIEW
+# Concierge
 
 ## What it is
 
@@ -36,4 +36,4 @@ Concierge takes a goal in plain language and plans which apps to open to carry i
 
 - [Chat](./chat.md)
 - [Vibe](./vibe.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

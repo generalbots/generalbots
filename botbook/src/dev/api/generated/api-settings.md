@@ -69,4 +69,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/settings/rbac/users/:param/available-groups` | schema not modeled | no | `botserver/crates/botsettings/src/rbac/mod.rs` |
 | GET | `/settings/rbac/users/:param/available-roles` | schema not modeled | no | `botserver/crates/botsettings/src/rbac/mod.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

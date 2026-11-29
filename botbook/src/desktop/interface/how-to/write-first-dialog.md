@@ -1,4 +1,4 @@
-# How To: Write Your First Dialog 🟡 BETA
+# How To: Write Your First Dialog
 
 **What it is.** A dialog is a `.bas` file in the bot's `.gbdialog` package. It is compiled to `.ast` and called by name, either from `CALL` or from a tool execution.
 
@@ -176,7 +176,7 @@ Check whether `REMEMBER` is compiled and whether the session's user id is stable
 ## Next Steps
 
 - [Add Documents to Knowledge Base](./add-kb-documents.md)
-- [How To... Tutorials](./README.md)
+- [How To... Tutorials](index.md)
 - [Create Your First Bot](./create-first-bot.md)
 
 ## Best Practices

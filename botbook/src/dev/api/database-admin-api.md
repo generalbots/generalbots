@@ -1,4 +1,4 @@
-# Database Admin API 🟡 BETA
+# Database Admin API
 
 The database family holds the routes mounted for table and record operations.
 

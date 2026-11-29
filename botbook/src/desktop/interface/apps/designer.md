@@ -1,4 +1,4 @@
-# Designer 🟡 PREVIEW - Visual Builder
+# Designer — Visual Builder
 
 ## What it is
 

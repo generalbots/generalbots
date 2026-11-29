@@ -1,4 +1,4 @@
-# Multi-Channel Support 🟡 BETA
+# Multi-Channel Support
 
 Channels are adapters in `botchannels` and the per-channel crates that deliver messages into the same bot session and response pipeline.
 
@@ -62,10 +62,10 @@ Write channel code against the shared message model, not against a single provid
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
-- [Channels chapter](../../admin/channels/README.md) - Transport configuration
+- [Channels chapter](../../admin/channels/index.md) - Transport configuration
 - [Channel Setup Guide](./channel-setup.md) - Provider credentials
 - [Conversation Management](./conversation.md) - Session lifecycle

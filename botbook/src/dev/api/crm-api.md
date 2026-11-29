@@ -1,4 +1,4 @@
-# CRM / Contacts API 🟡 BETA
+# CRM / Contacts API
 
 The CRM family holds the routes mounted for contacts, companies, deals and tickets.
 

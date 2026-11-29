@@ -1,4 +1,4 @@
-# CI/CD Integration 🟡 BETA
+# CI/CD Integration
 
 CI runs on GitHub Actions and on a self-hosted Forgejo runner; the deployed binary comes from the pipeline, never from a local copy.
 
@@ -169,4 +169,4 @@ Restart botserver with `systemctl` after the binary swap, then check health and 
 - [GitHub Actions Workflows](./github-actions.md)
 - [End-to-End Testing](./e2e-testing.md)
 - [Testing](./testing.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

@@ -1,4 +1,4 @@
-# Auth 🟡 PREVIEW - Login
+# Auth — Login
 
 > **Authentication surface.** Served by the login UI on port 5000, not by an app window in the suite.
 <!-- botbook:not-an-app reason="login and authentication surface, served by the login UI on port 5000" -->
@@ -38,7 +38,7 @@ Auth is the sign-in and account surface: it verifies credentials and issues the 
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [Admin](./admin.md)
 - [RBAC overview](../../../admin/security/rbac-overview.md)
 - [Permissions matrix](../../../admin/security/permissions-matrix.md)

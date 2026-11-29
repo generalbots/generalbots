@@ -69,4 +69,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/user/workspace/tabs` | schema not modeled | no | `botserver/src/main_module/routes/workspace_tabs.rs` |
 | PUT | `/api/user/workspace/tabs` | schema not modeled | no | `botserver/src/main_module/routes/workspace_tabs.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

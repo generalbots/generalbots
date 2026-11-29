@@ -1,4 +1,4 @@
-# Security Auditing 🟡 BETA
+# Security Auditing
 
 Security auditing combines dependency gates, workflow jobs, secret hygiene and host-level checks.
 
@@ -102,4 +102,4 @@ Authority: root `AGENTS.md` (Security Directives), `deny.toml`, `.github/workflo
 - [Backup and Recovery](./backup-recovery.md)
 - [Troubleshooting](./troubleshooting.md)
 - [Updating Components](./updating-components.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

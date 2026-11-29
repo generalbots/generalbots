@@ -20,4 +20,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/itsm/requests` | registered in crates/botitsm/src/routes.rs | yes | `botserver/crates/botitsm/src/routes.rs` |
 | POST | `/api/itsm/requests` | registered in crates/botitsm/src/routes.rs | yes | `botserver/crates/botitsm/src/routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,6 +1,6 @@
-# Core Features 🟡 BETA
+# Core Features
 
-This page maps the platform's shipped capabilities to the crate or configuration key that implements each one; for the full feature matrix, see [Feature Reference](./README.md).
+This page maps the platform's shipped capabilities to the crate or configuration key that implements each one; for the full feature matrix, see [Feature Reference](index.md).
 
 ![Developer guide map](../../assets/guides/dev-map.svg)
 
@@ -17,7 +17,7 @@ This page maps the platform's shipped capabilities to the crate or configuration
 
 ## Multi-Channel Communication
 
-`botchannels`, `botwhatsapp`, `bottelegram`, `botinstagram` and `botmsteams` provide channel adapters. See [Multi-Channel Support](./channels.md) and the [channels chapter](../../admin/channels/README.md).
+`botchannels`, `botwhatsapp`, `bottelegram`, `botinstagram` and `botmsteams` provide channel adapters. See [Multi-Channel Support](./channels.md) and the [channels chapter](../../admin/channels/index.md).
 
 ## Authentication & Sessions
 
@@ -25,7 +25,7 @@ This page maps the platform's shipped capabilities to the crate or configuration
 
 ## BASIC Scripting
 
-`botbasic_core`, `botbasic_compiler`, `botbasic_ai`, `botbasic_data` and `botbasic_comms` implement the language; local keywords live in `botserver/src/basic/keywords/`. See the [BASIC Reference](../basic/README.md).
+`botbasic_core`, `botbasic_compiler`, `botbasic_ai`, `botbasic_data` and `botbasic_comms` implement the language; local keywords live in `botserver/src/basic/keywords/`. See the [BASIC Reference](../basic/index.md).
 
 ## LLM Integration
 
@@ -72,10 +72,10 @@ Feature gates in `botserver/Cargo.toml` decide which crates compile. See [Featur
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
-- [Feature Reference](./README.md) - Complete feature matrix
+- [Feature Reference](index.md) - Complete feature matrix
 - [AI and LLM](./ai-llm.md) - AI integration details
 - [Automation](./automation.md) - Scheduling and triggers

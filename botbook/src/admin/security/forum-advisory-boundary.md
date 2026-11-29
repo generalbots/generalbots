@@ -1,4 +1,4 @@
-# Forum vs. Authoritative Advisory Channel 🟡 BETA
+# Forum vs. Authoritative Advisory Channel
 
 Publish security facts only through the signed bulletin; treat forum posts as discussion, never as an authoritative advisory.
 

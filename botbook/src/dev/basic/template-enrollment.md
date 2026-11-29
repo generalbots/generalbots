@@ -1,4 +1,4 @@
-# Enrollment Tool Example 🟡 BETA
+# Enrollment Tool Example
 
 An enrollment tool gathers values with `HEAR` and stores them with a registered write keyword.
 
@@ -23,5 +23,5 @@ The verified vocabulary is limited to the catalog: `HEAR` for input, `SET` for v
 
 ## Related
 
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

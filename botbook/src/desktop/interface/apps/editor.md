@@ -1,4 +1,4 @@
-# Editor 🟡 PREVIEW
+# Editor
 
 ## What it is
 
@@ -40,4 +40,4 @@ Editor is the suite's code workspace: a file tree and a source editor with an AI
 - [Terminal](./terminal.md)
 - [Designer](./designer.md)
 - [Vibe](./vibe.md)
-- [Apps overview](./README.md)
+- [Apps overview](index.md)

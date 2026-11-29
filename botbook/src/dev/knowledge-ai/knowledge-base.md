@@ -1,4 +1,4 @@
-# Knowledge Base 🟡 BETA
+# Knowledge Base
 
 A knowledge base is a bot-scoped set of indexed folders that a session activates so retrieval can add grounded context to the system message.
 
@@ -55,7 +55,7 @@ Activate only the collections a conversation needs: each active collection is se
 
 ## Learn More
 
-- **[KB System Architecture](./README.md)** - Technical deep dive
+- **[KB System Architecture](index.md)** - Technical deep dive
 - **[Retrieval and RAG](./hybrid-search.md)** - How retrieval works
 - **[Document Indexing](./indexing.md)** - Processing pipeline
 - **[USE KB Keyword](../basic/keyword-use-kb.md)** - Complete reference
@@ -63,4 +63,4 @@ Activate only the collections a conversation needs: each active collection is se
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.

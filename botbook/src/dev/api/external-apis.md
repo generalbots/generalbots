@@ -1,4 +1,4 @@
-# External APIs 🟡 BETA
+# External APIs
 
 External APIs are reached from BASIC tools, not through a dedicated mounted route family.
 
@@ -29,5 +29,5 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Generated REST reference](generated/index.md) - Full verified route table.
+- [Chapter overview](index.md)

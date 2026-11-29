@@ -1,4 +1,4 @@
-# Reminder Template (reminder.gbai) 🟡 BETA
+# Reminder Template (reminder.gbai)
 
 `reminder.gbai` is a starter bot for creating, listing and snoozing reminders through conversation.
 
@@ -29,7 +29,7 @@ Reminders are stored in the template's CSV data file. A `config.csv` change relo
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — scheduling keywords.
+- [BASIC Reference](../basic/index.md) — scheduling keywords.
 - [CRM Contacts Template](./template-crm-contacts.md) — contact source.
 - [Sales CRM Template](./template-crm.md) — follow-up variant.
 - [Marketing Automation Template](./template-marketing.md) — broadcast variant.

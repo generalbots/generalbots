@@ -1,4 +1,4 @@
-# Script Execution Flow & Entry Points 🟡 BETA
+# Script Execution Flow & Entry Points
 
 A tool script is compiled from `.bas` source and invoked by `CALL` or a direct tool execution.
 
@@ -37,5 +37,5 @@ Source files come from the bot's `.gbdialog/` folder and are compiled before use
 - [WEBHOOK](./keyword-webhook.md)
 - [Tools System](./keyword-use-tool.md)
 - [BEGIN SYSTEM PROMPT](./prompt-blocks.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

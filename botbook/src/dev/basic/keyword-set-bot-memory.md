@@ -1,4 +1,4 @@
-# SET BOT MEMORY 🟡 BETA
+# SET BOT MEMORY
 
 `SET BOT MEMORY` writes a value to the bot-wide memory store.
 
@@ -30,5 +30,5 @@ SET BOT MEMORY "api_token" = token
 - [GET BOT MEMORY](./keyword-get-bot-memory.md)
 - [SET](./keyword-set.md)
 - [REMEMBER](./keyword-remember.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

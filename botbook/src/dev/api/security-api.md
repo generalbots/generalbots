@@ -1,4 +1,4 @@
-# Security API 🟡 BETA
+# Security API
 
 The security family holds the routes mounted for security inspection and configuration.
 
@@ -55,4 +55,4 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-security reference](./generated/api-security.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

@@ -1,4 +1,4 @@
-# Sources 🟡 PREVIEW
+# Sources
 
 <img src="../../../assets/suite/sources-flow.svg" alt="Source ingestion flow">
 
@@ -26,7 +26,7 @@ There is no `sources` id in `all_apps()` and no tile in **Start**. Configuration
 | MCP server configuration | [USE MCP keyword](../../../dev/basic/keyword-use-mcp.md) |
 | Autonomous work over sources | [Autonomous tasks](../../../dev/architecture/autonomous-tasks.md) |
 | Chat references | [Chat](./chat.md) |
-| Suite overview | [Suite apps](./README.md) |
+| Suite overview | [Suite apps](index.md) |
 
 1. Decide whether the need is repository context, MCP tools or autonomous work.
 2. Use [Tasks](./tasks.md) for repository-backed work and the [USE MCP keyword](../../../dev/basic/keyword-use-mcp.md) for MCP configuration.
@@ -39,7 +39,7 @@ There is no `sources` id in `all_apps()` and no tile in **Start**. Configuration
 
 ## Related
 
-- [Suite apps](./README.md)
+- [Suite apps](index.md)
 - [USE MCP keyword](../../../dev/basic/keyword-use-mcp.md)
 - [Tasks](./tasks.md)
 - [Chat](./chat.md)

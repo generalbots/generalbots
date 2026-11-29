@@ -75,4 +75,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/billing/webhook` | schema not modeled | no | `botserver/crates/botcloud/src/webhook/configure_webhook_routes.rs` |
 | POST | `/api/billing/webhook` | registered in crates/botcloud/src/webhook.rs | yes | `botserver/crates/botcloud/src/webhook/configure_webhook_routes.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

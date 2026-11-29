@@ -1,4 +1,4 @@
-# Legal / LGPD API 🟡 BETA
+# Legal / LGPD API
 
 The legal family holds the routes mounted for legal and data-protection records.
 

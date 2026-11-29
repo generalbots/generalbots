@@ -1,4 +1,4 @@
-# Backup and Recovery 🟡 BETA
+# Backup and Recovery
 
 Backup and recovery protect the database, the secret store, the bot buckets and the host configuration.
 
@@ -78,4 +78,4 @@ Component pins and checksums are in `botserver/3rdparty.toml`; host paths and se
 - [Security Auditing](./security-auditing.md)
 - [Troubleshooting](./troubleshooting.md)
 - [Updating Components](./updating-components.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

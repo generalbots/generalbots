@@ -1,4 +1,4 @@
-# Tickets API 🟡 BETA
+# Tickets API
 
 The tickets family holds the routes mounted for ticket queues and messages.
 

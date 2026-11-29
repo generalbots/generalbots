@@ -1,4 +1,4 @@
-# App Store 🟡 PREVIEW
+# App Store
 
 <img src="../../../assets/suite/store-screen.svg" alt="App Store screen">
 
@@ -10,7 +10,7 @@ App Store browses, installs and manages applications for the desktop (registry d
 
 ## Open it
 
-The registry lists `store` as preview-only. Turn on **Preview mode**, click **Start**, type **App Store** and select its tile; see [Find an app](../../01-find-an-app.md).
+The registry lists `store` as preview-only. Turn on **Preview mode**, click **Start**, type **App Store** and select its tile; see [Find an app](../../find-an-app.md).
 
 ## Do this
 
@@ -32,5 +32,5 @@ The registry lists `store` as preview-only. Turn on **Preview mode**, click **St
 ## Related
 
 - [Desktop](./desktop.md) — virtual desktop connection
-- [Preview apps](../../../dev/reference/README.md#preview_apps)
-- [Suite apps](./README.md)
+- [Preview apps](../../../dev/reference/index.md#preview_apps)
+- [Suite apps](index.md)

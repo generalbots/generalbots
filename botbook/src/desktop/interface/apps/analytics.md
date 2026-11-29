@@ -1,4 +1,4 @@
-# Analytics 🟡 PREVIEW - Dashboards
+# Analytics — Dashboards
 
 ## What it is
 

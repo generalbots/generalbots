@@ -1,4 +1,4 @@
-# Supported Matrix 🟢 GA
+# Supported Matrix
 
 **What it is.** A generated view of the app registry: which apps exist, their status, their owner and whether the launcher shows them. The registry, not this page, is the authority.
 
@@ -40,5 +40,5 @@ Each app has an owner in the registry. A `Deprecated` status means the ID still 
 ## Related
 
 - [Generated app registry](./apps/generated/registry.md)
-- [Suite apps](./apps/README.md)
-- [Chapter overview](./README.md)
+- [Suite apps](apps/index.md)
+- [Chapter overview](index.md)

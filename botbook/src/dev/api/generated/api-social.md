@@ -52,4 +52,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/social/trending` | schema not modeled | no | `botserver/crates/botsocial/src/handle_trending_topics.rs` |
 | POST | `/api/social/trending` | schema not modeled | no | `botserver/crates/botsocial/src/handle_trending_topics.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

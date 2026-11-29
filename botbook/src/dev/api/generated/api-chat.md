@@ -34,4 +34,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/chat/models` | schema not modeled | no | `botserver/src/main_module/routes/chat_handlers.rs` |
 | POST | `/api/chat/sessions/new` | registered in src/main_module/routes/chat_handlers.rs | yes | `botserver/src/main_module/routes/chat_handlers.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

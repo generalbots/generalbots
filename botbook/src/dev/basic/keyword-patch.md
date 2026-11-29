@@ -1,4 +1,4 @@
-# PATCH 🟡 BETA
+# PATCH
 
 `PATCH` issues an HTTP PATCH request.
 
@@ -25,5 +25,5 @@ PATCH "https://api.example.com/item/1" WITH data
 - [PUT](./keyword-put.md)
 - [DELETE HTTP](./keyword-delete-http.md)
 - [SET HEADER](./keyword-set-header.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

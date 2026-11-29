@@ -1,4 +1,4 @@
-# SWITCH 🟡 BETA
+# SWITCH
 
 `SWITCH` selects a branch from a value.
 
@@ -19,5 +19,5 @@
 - [SET CONTEXT](./keyword-set-context.md)
 - [USE KB](./keyword-use-kb.md)
 - [GET](./keyword-get.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

@@ -67,4 +67,4 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/tickets/stats` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/tags` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

@@ -1,4 +1,4 @@
-# User Authentication 🟡 BETA
+# User Authentication
 
 Verify that user identity comes from the directory service and that the token and TOTP formats match the code.
 

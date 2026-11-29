@@ -1,4 +1,4 @@
-# LLM Configuration 🟡 BETA
+# LLM Configuration
 
 Resolve the LLM provider from Vault first, verify the consumer in source, and prove a real completion after a change.
 

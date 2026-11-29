@@ -1,4 +1,4 @@
-# single.gbui - Simplified Chat Interface 🟡 BETA
+# single.gbui - Simplified Chat Interface
 
 **What it is.** A single-file HTML shell at `botui/ui/suite/default.gbui`. It contains its own header, apps dropdown, user avatar and main content area, and switches between sections including Chat, Drive, Tasks and Mail. It is not a separate chat product and not the default desktop shell.
 
@@ -72,7 +72,7 @@ Change the accent through the theme settings, which writes the `--id-accent-*` t
 
 ### Modify Welcome Message
 
-Welcome text belongs to the bot's prompt and dialog files, not to this shell; see the [BASIC scripting chapter](../../dev/basic/README.md).
+Welcome text belongs to the bot's prompt and dialog files, not to this shell; see the [BASIC scripting chapter](../../dev/basic/index.md).
 
 ### Add Logo
 

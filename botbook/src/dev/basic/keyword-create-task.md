@@ -1,4 +1,4 @@
-# CREATE TASK 🟡 BETA
+# CREATE TASK
 
 `CREATE TASK` creates a task record.
 
@@ -31,5 +31,5 @@ CREATE TASK "Review contract", "ana", "2026-12-01", project
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [SEND MAIL](./keyword-send-mail.md)
 - [ADD MEMBER](./keyword-add-member.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)

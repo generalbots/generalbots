@@ -1,4 +1,4 @@
-# Multi-Agent Office Suite — Design Document (vision and plan) 🟡 BETA
+# Multi-Agent Office Suite — Design Document (vision and plan)
 
 This page records the boundary between the multi-agent vision and what is shipped; plans themselves live as GitHub issues, not in the book.
 
@@ -6,7 +6,7 @@ This page records the boundary between the multi-agent vision and what is shippe
 
 ## Scope of this page
 
-Earlier revisions of this page contained a long design sketch: a banking template, editor designs, compatibility goals and UI mockups. Those are plans, not shipped behaviour, and have been removed. For what exists today, use [What shipped](../../desktop/what-shipped.md), which marks each item; for the shipped agent surface use [Multi-Agent Orchestration](./multi-agent-orchestration.md) and the [Chapter 5 guide](../multi-agent/README.md).
+Earlier revisions of this page contained a long design sketch: a banking template, editor designs, compatibility goals and UI mockups. Those are plans, not shipped behaviour, and have been removed. For what exists today, use [What shipped](../../desktop/what-shipped.md), which marks each item; for the shipped agent surface use [Multi-Agent Orchestration](./multi-agent-orchestration.md) and the [Chapter 5 guide](../multi-agent/index.md).
 
 ## What is implemented now
 
@@ -33,4 +33,4 @@ Planned features — such as full Graph API compatibility, a conversational bank
 
 - [What shipped](../../desktop/what-shipped.md) - Released work
 - [Multi-Agent Orchestration](./multi-agent-orchestration.md) - Shipped coordination
-- [Chapter 5: Multi-Agent Orchestration](../multi-agent/README.md) - Task workflow guide
+- [Chapter 5: Multi-Agent Orchestration](../multi-agent/index.md) - Task workflow guide

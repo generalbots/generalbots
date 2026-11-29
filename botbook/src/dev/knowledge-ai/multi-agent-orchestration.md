@@ -1,4 +1,4 @@
-# Multi-Agent Orchestration 🟡 BETA
+# Multi-Agent Orchestration
 
 Multi-agent orchestration lets one bot delegate work to other bots, route a turn to a chosen model and share memory across scoped sessions.
 
@@ -58,11 +58,11 @@ Each bot's retrieval is scoped to its own collections; `rag-mode` selects the st
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 
 - [ADD BOT Keyword](../basic/keyword-add-bot.md)
 - [DELEGATE TO BOT Keyword](../basic/keyword-delegate-to-bot.md)
 - [Memory Management](./memory-management.md)
-- [Chapter 5 guide](../multi-agent/README.md)
+- [Chapter 5 guide](../multi-agent/index.md)

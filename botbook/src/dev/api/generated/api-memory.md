@@ -21,4 +21,4 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/memory/items/:param` | schema not modeled | no | `botserver/crates/botmemory/src/api.rs` |
 | PUT | `/api/memory/items/:param` | schema not modeled | no | `botserver/crates/botmemory/src/api.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

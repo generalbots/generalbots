@@ -1,4 +1,4 @@
-# Vibe Deploy 🟡 PREVIEW
+# Vibe Deploy
 
 <img src="../../../assets/suite/vibe-deploy-screen.svg" alt="Vibe deploy view screen">
 
@@ -38,4 +38,4 @@ Open **Vibe** from **Start** (with **Preview mode** on) and use the **Deploy** v
 - [Vibe Members](./vibe-members.md)
 - [Compute Metering](./vibe-metering.md)
 - [CI/CD](../../../dev/reference/ci-cd.md)
-- [Suite apps](./README.md)
+- [Suite apps](index.md)

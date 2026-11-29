@@ -1,4 +1,4 @@
-# Chat 🟢 GA - AI Assistant
+# Chat — AI Assistant
 
 ## What it is
 

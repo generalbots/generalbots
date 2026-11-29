@@ -24,4 +24,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/external-drives/upload` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 | POST | `/api/external-drives/upload` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

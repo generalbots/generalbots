@@ -1,4 +1,4 @@
-# Conversation Management 🟡 BETA
+# Conversation Management
 
 A conversation is a WebSocket session whose history, active knowledge and tools are resolved server-side on every turn.
 
@@ -50,7 +50,7 @@ Retrieval fails closed without a verified bot scope and rechecks payload stamps 
 
 ## Related
 
-- [Chapter overview](./README.md) - Index of this chapter.
+- [Chapter overview](index.md) - Index of this chapter.
 
 ## See Also
 

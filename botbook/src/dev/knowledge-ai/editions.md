@@ -1,4 +1,4 @@
-# Feature Editions 🟡 BETA
+# Feature Editions
 
 Compilation profiles are Cargo feature sets in `botserver/Cargo.toml`; UI visibility is a separate decision made by the product profile.
 

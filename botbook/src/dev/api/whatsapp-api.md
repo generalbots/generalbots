@@ -1,4 +1,4 @@
-# WhatsApp API 🟡 BETA
+# WhatsApp API
 
 No route under a WhatsApp prefix is mounted here; webhooks are declared in the public allowlist.
 
@@ -29,7 +29,7 @@ No request/response example applies because no route is verified for this page.
 
 ## Related
 
-- [Generated REST reference](./generated/README.md) - Full verified route table.
+- [Generated REST reference](generated/index.md) - Full verified route table.
 - [Generated api-misc-2 reference](./generated/api-misc-2.md) - Routes that serve this topic.
 - [Conversations API](./conversations-api.md)
 - [Email API](./email-api.md)

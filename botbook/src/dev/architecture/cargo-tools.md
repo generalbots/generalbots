@@ -1,4 +1,4 @@
-# Cargo Tools Reference 🟡 BETA
+# Cargo Tools Reference
 
 Cargo extensions supply the lint, audit, coverage and dependency checks used around the botserver build.
 
@@ -38,4 +38,4 @@ Coverage tools do not replace the guards in `scripts/`; those read the book sour
 
 - [Building from Source](./building.md) — toolchain, feature bundles and test commands.
 - [Testing and Safety Tooling](./testing-safety.md) — safety-specific checks.
-- [Dev guide: Quality](../07-quality.md) — the documented guard workflow.
+- [Dev guide: Quality](../quality.md) — the documented guard workflow.

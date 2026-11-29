@@ -1,4 +1,4 @@
-# System Limits 🟡 BETA
+# System Limits
 
 Read limits from the constants that enforce them, and prove a refusal in the running service before quoting a number.
 
@@ -87,10 +87,10 @@ A constant with no configuration reader is not configurable. Record it as fixed 
 - [Parameters](./parameters.md)
 - [Security limits](../security/system-limits.md)
 - [Retrieval and RAG](../../dev/knowledge-ai/hybrid-search.md)
-- [Security chapter](../security/README.md)
+- [Security chapter](../security/index.md)
 
 ## Related
 
-- [Admin scale guide](../07-scale.md)
+- [Admin scale guide](../scale.md)
 - [Security matrix](../security/security-matrix.md)
-- [Operations overview](./operations/README.md)
+- [Operations overview](operations/index.md)

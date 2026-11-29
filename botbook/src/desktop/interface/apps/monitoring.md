@@ -1,4 +1,4 @@
-# Monitoring 🟡 PREVIEW - System Health
+# Monitoring — System Health
 
 ## What it is
 

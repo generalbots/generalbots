@@ -1,4 +1,4 @@
-# ML API 🟡 BETA
+# ML API
 
 The LLM family holds the routes mounted for chat, models and model accounts.
 
@@ -55,4 +55,4 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-llm reference](./generated/api-llm.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

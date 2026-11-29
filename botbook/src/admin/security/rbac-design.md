@@ -1,4 +1,4 @@
-# RBAC & Security Design 🟡 BETA
+# RBAC & Security Design
 
 Read where role checks happen in code and confirm the same rules apply to organizations, bots, apps and knowledge-base folders.
 
@@ -55,5 +55,5 @@ grep -RIn "permissions\|index_visibility" botserver/crates/botcore/src/kb --incl
 - [RBAC overview](./rbac-overview.md)
 - [RBAC configuration](./rbac-configuration.md)
 - [Security matrix](./security-matrix.md)
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)
 - [Billing](../../dev/reference/billing.md)

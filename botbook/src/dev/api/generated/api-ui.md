@@ -284,4 +284,4 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/workspaces/new` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | POST | `/api/ui/workspaces/new` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

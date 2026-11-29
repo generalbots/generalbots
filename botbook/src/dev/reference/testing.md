@@ -1,4 +1,4 @@
-# Testing 🟡 BETA
+# Testing
 
 Tests are split by the boundary they cross and run one crate at a time in the development container.
 
@@ -163,4 +163,4 @@ A test is evidence: it must reproduce the behaviour without paid calls, external
 - [GitHub Actions Workflows](./github-actions.md)
 - [Testing Architecture](./architecture.md)
 - [Unit test coverage by crate](./unit-coverage.md)
-- [Chapter 12: Ecosystem & Reference](./README.md)
+- [Chapter 12: Ecosystem & Reference](index.md)

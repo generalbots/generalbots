@@ -1,4 +1,4 @@
-# Business Intelligence Template (bi.gbai) 🟡 BETA
+# Business Intelligence Template (bi.gbai)
 
 `bi.gbai` is a starter bot for scheduled reports with charts and per-customer delivery.
 
@@ -26,7 +26,7 @@ schedule → bi-admin.bas generates report → bi-user.bas presents it → chat 
 
 ## Related
 
-- [BASIC Reference](../basic/README.md) — scheduling keywords.
+- [BASIC Reference](../basic/index.md) — scheduling keywords.
 - [Platform Analytics Template](./template-analytics.md) — conversational metrics.
 - [Sales CRM Template](./template-crm.md) — business-domain example.
 - [Template Samples](./template-samples.md) — example conversations.

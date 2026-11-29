@@ -1,4 +1,4 @@
-# Admin API 🟡 BETA
+# Admin API
 
 The admin family holds the routes mounted under the admin API prefix and registered in source.
 
@@ -63,5 +63,5 @@ HTTP/1.1 200 OK
 - [Billing API](./billing-api.md)
 - [API Endpoints](../../admin/security/api-endpoints.md) — operator-facing endpoint policy (Admin guide).
 - [Bot Authentication](../../admin/security/bot-auth.md) — how requests are identified (Admin guide).
-- [Settings and integrations](../../desktop/07-settings-and-integrations.md) — the user-facing surface (Standard guide).
-- [REST API & Tools](./README.md) — chapter overview.
+- [Settings and integrations](../../desktop/settings-and-integrations.md) — the user-facing surface (Standard guide).
+- [REST API & Tools](index.md) — chapter overview.

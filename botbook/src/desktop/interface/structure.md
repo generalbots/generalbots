@@ -1,4 +1,4 @@
-# Theme Structure 🟡 BETA
+# Theme Structure
 
 **What it is.** The layering that paints every suite surface: canonical `--id-*` tokens, a selectable theme stylesheet, and local fonts. The default theme adds no palette of its own.
 
@@ -101,11 +101,11 @@ Read [CSS Customization](./css.md) next, then the app markup under `botui/ui/sui
 
 ## See Also
 
-- [Chapter overview](./README.md)
-- [Chapter overview (parent)](./README.md)
+- [Chapter overview](index.md)
+- [Chapter overview (parent)](index.md)
 - [CSS Customization](./css.md)
 - [UI Structure](./ui-structure.md)
 
 ## Next Step
 
-Open [CSS Customization](./css.md) for component-level examples. A BASIC change does not alter the theme; see the [BASIC scripting chapter](../../dev/basic/README.md).
+Open [CSS Customization](./css.md) for component-level examples. A BASIC change does not alter the theme; see the [BASIC scripting chapter](../../dev/basic/index.md).

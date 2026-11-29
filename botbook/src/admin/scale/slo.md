@@ -1,4 +1,4 @@
-# Service Level Objectives (SLOs) 📊 STABLE
+# Service Level Objectives (SLOs)
 
 Read the objectives from `ops/slo.yaml`, validate a metrics snapshot with the gate script, and treat a breach as an escalation trigger.
 
@@ -114,4 +114,4 @@ No runtime evidence for this behaviour is recorded in this page. Treat it as a c
 - [Monitoring app](../../desktop/interface/monitoring.md)
 - [Database optimization](./database-optimization.md)
 - [Sharding architecture](./sharding.md)
-- [Operations runbooks](../deploy/operations/README.md)
+- [Operations runbooks](../deploy/operations/index.md)

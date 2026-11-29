@@ -1,4 +1,4 @@
-# Creating Custom Keywords 🟡 BETA
+# Creating Custom Keywords
 
 BASIC keywords are Rust registrations on the Rhai engine, split between local keywords in `botserver/src/basic/keywords/` and the `botbasic_*` crates under `botserver/crates/`.
 
@@ -44,5 +44,5 @@ A keyword that is only mentioned in a page, with no registration in a source fil
 ## Related
 
 - [Adding Dependencies](./dependencies.md) — sharing versions across the keyword crates.
-- [BASIC Reference](../basic/README.md) — the published keyword pages.
-- [Dev guide: BASIC](../02-basic.md) — the curated keyword workflow.
+- [BASIC Reference](../basic/index.md) — the published keyword pages.
+- [Dev guide: BASIC](../basic.md) — the curated keyword workflow.

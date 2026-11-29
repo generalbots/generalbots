@@ -1,4 +1,4 @@
-# Tasks API 🟡 BETA
+# Tasks API
 
 The tasks family holds the routes mounted for task creation, status and progress.
 

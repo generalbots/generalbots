@@ -75,4 +75,4 @@ Base URL: `http://localhost:8080` — see
 | ANY | `/api/files/write` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/files/write` | registered in src/main_module/routes/api_setup.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 
-[All families](./README.md)
+[All families](./index.md)

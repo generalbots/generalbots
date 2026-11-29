@@ -1,4 +1,4 @@
-# Minutes 🟡 PREVIEW - Meeting Minutes
+# Minutes — Meeting Minutes
 
 ## What it is
 

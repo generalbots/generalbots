@@ -1,4 +1,4 @@
-# Console Mode 🟡 BETA
+# Console Mode
 
 **What it is.** An older name for a terminal UI on botserver. The current tree has no console UI module: no console crate, no `gb-console` script and no `--console` flag in the suite. botserver is started as a service and observed through logs and the monitoring app.
 
@@ -90,4 +90,4 @@ Use logs for process diagnostics and the monitoring app for live state. The word
 
 - [Monitoring Dashboard](./monitoring.md)
 - [Suite User Manual](./suite-manual.md)
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

@@ -55,4 +55,4 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-collab reference](./generated/api-collab.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [Chapter overview](index.md)

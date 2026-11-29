@@ -1,4 +1,4 @@
-# BASIC vs Automation Tools: A Practical Comparison 🟡 BETA
+# BASIC vs Automation Tools: A Practical Comparison
 
 BASIC is the chat-native scripting surface; external automation tools are separate systems.
 
@@ -28,5 +28,5 @@ BASIC keywords run inside the bot session and can speak through `TALK`; automati
 - [SET SCHEDULE](./keyword-set-schedule.md)
 - [WEBHOOK](./keyword-webhook.md)
 - [Templates](./templates.md)
-- [Chapter 4: BASIC Scripting](./README.md)
+- [Chapter 4: BASIC Scripting](index.md)
 - [Generated BASIC Reference](./generated/index.md)
