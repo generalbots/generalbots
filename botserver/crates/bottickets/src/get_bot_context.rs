@@ -10,7 +10,7 @@ fn linked_contact_id(ticket: &SupportTicket) -> Option<Uuid> {
         .and_then(|raw| Uuid::parse_str(raw).ok())
 }
 
-fn record_contact_activity(
+pub(super) fn record_contact_activity(
     conn: &mut diesel::PgConnection,
     ticket: &SupportTicket,
     branch_id: Uuid,
