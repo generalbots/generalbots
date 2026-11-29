@@ -266,6 +266,20 @@ pub async fn update_deal(
 
 
 
+    // #3068 — the form sends `YYYY-MM-DD`, but the update handler ignored
+    // this field entirely, so an expected close date never persisted.
+    if let Some(date) = req.expected_close_date {
+        let parsed = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d").ok();
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::expected_close_date.eq(parsed))
+        .execute(&mut conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    }
+
     let after: CrmDeal = crm_deals::table
 
         .filter(crm_deals::id.eq(id))
