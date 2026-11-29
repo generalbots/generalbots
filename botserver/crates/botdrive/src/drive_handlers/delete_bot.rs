@@ -317,10 +317,15 @@ pub async fn list_shared(
             #[diesel(sql_type = Text)]
             created_at: String,
         }
+        // #3030 — canonical recipients are UUIDs, but shares created by the
+        // older picker were keyed by email. Match both so those legacy rows
+        // stay visible to their owner; an empty email matches nothing.
+        let email = user.email.as_deref().unwrap_or("");
         let rows = match diesel::sql_query(
-            "SELECT id::text, owner_id, recipient_id, bucket, path, permissions, created_at::text FROM drive_shares WHERE recipient_id = $1 ORDER BY created_at DESC"
+            "SELECT id::text, owner_id, recipient_id, bucket, path, permissions, created_at::text FROM drive_shares WHERE recipient_id = $1 OR lower(recipient_id) = lower($2) ORDER BY created_at DESC"
         )
         .bind::<Text, _>(uid)
+        .bind::<Text, _>(email)
         .load::<Row>(&mut conn)
         {
             Ok(rows) => rows,
