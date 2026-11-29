@@ -286,6 +286,19 @@ pub async fn send_campaign(
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
 
+    // #3074 — a campaign is sent at most once. The check happens before any
+    // recipient work so a retry cannot double-send or double-count.
+    let already_sent = campaign.sent_at.is_some()
+        || campaign
+            .metrics
+            .as_ref()
+            .and_then(|m| m.get("status"))
+            .and_then(|s| s.as_str())
+            == Some("sent");
+    if already_sent {
+        return Err((StatusCode::CONFLICT, "campaign already sent".to_string()));
+    }
+
     // #3073 — a draft must be explicitly approved before any send path runs.
     let approval_state = campaign
         .metrics
@@ -419,11 +432,27 @@ pub async fn send_campaign(
         }
     }
 
-    let metrics = serde_json::json!({ "sent": sent, "failed": failed, "status": "sent" });
-    if let Err(e) =
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(campaign_id)))
-            .set(marketing_campaigns::metrics.eq(Some(metrics)))
-            .execute(&mut conn)
+    // #3074 — keep the approval decision, segment and template metadata in
+    // the metrics jsonb; only the counters change when a send completes.
+    let mut metrics = campaign
+        .metrics
+        .clone()
+        .and_then(|m| m.as_object().cloned())
+        .unwrap_or_default();
+    metrics.insert("sent".to_string(), serde_json::json!(sent));
+    metrics.insert("failed".to_string(), serde_json::json!(failed));
+    metrics.insert("status".to_string(), serde_json::json!("sent"));
+    metrics.insert("sent_at".to_string(), serde_json::json!(Utc::now().to_rfc3339()));
+    if let Err(e) = diesel::update(
+        marketing_campaigns::table.filter(marketing_campaigns::id.eq(campaign_id)),
+    )
+    .set((
+        marketing_campaigns::metrics.eq(Some(serde_json::Value::Object(metrics))),
+        marketing_campaigns::status.eq(Some("sent".to_string())),
+        marketing_campaigns::sent_at.eq(Some(Utc::now())),
+        marketing_campaigns::updated_at.eq(Some(Utc::now())),
+    ))
+    .execute(&mut conn)
     {
         log::warn!("Failed to persist campaign metrics: {e}");
     }
