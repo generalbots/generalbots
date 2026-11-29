@@ -1,7 +1,7 @@
 /* Engine step — an overview of the app's four engines (Settings > Modelo),
  * same order, words, icons, consequence lines and meters. Nothing is chosen
- * here: setup always starts on the free engine, and the card that marks it
- * uses the app's active-card treatment. */
+ * here: setup always starts on the free engine, whose card is shown chosen
+ * and locked; the other three are dimmed and inert until Settings > Modelo. */
 (function () {
   "use strict";
   var W = window.GBWizard;
@@ -36,16 +36,19 @@
       h + '</span>';
   }
 
+  var LOCK = "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z";
+
   function engineCard(m, startId) {
     var start = m.id === startId;
-    return '<div class="wiz-engine' + (start ? " start" : "") + '" role="listitem"' +
-      ' tabindex="0" data-engine="' + esc(m.id) + '"' +
-      (start ? ' aria-current="true"' : "") + '>' +
+    return '<div class="wiz-engine' + (start ? " start" : "") + '" role="radio"' +
+      ' aria-checked="' + (start ? "true" : "false") + '" aria-disabled="true"' +
+      (start ? ' tabindex="0" aria-describedby="wizEngineLocked wizEngineHint"' : "") +
+      ' data-engine="' + esc(m.id) + '">' +
       '<span class="wiz-engine-top">' +
         '<span class="wiz-engine-ico">' + svg(m.icon, 15) + '</span>' +
         '<span class="wiz-engine-num">' + m.num + '</span>' +
         '<span class="wiz-engine-sp"></span>' +
-        (start ? '<span class="wiz-engine-tag">' + esc(t("model.at-start")) + '</span>' : "") +
+        (start ? '<span class="wiz-engine-tag">' + svg(LOCK, 10, 2.2) + esc(t("model.at-start")) + '</span>' : "") +
       '</span>' +
       '<span class="wiz-engine-txt">' +
         '<strong>' + esc(t(m.titleKey)) + '</strong>' +
@@ -56,7 +59,9 @@
           '<span class="wiz-engine-sq"></span>' + esc(t(m.consequenceKey)) +
         '</span>' +
         segs(m.privacy, m.tone) +
-      '</span></div>';
+      '</span>' +
+      (start ? '<span class="wz-sr" id="wizEngineLocked">' + esc(t("model.locked")) + '</span>' : "") +
+      '</div>';
   }
 
   function renderEngine(draft) {
@@ -67,10 +72,11 @@
       '<section class="wiz-engine-section" aria-labelledby="wizEngineLabel">' +
         '<div class="wiz-engine-head">' +
           '<span class="wiz-engine-label" id="wizEngineLabel">' + sl() + esc(t("model.overview-label")) + '</span>' +
-          '<span class="wiz-engine-hint">' + esc(t("model.overview-hint")) + '</span>' +
+          '<span class="wiz-engine-hint" id="wizEngineHint">' + esc(t("model.overview-hint")) + '</span>' +
         '</div>' +
         '<div class="wiz-engine-card">' +
-          '<div class="wiz-engine-grid" id="wizEngineGrid" role="list">' +
+          '<div class="wiz-engine-grid" id="wizEngineGrid" role="radiogroup" aria-labelledby="wizEngineLabel"' +
+            ' aria-describedby="wizEngineHint">' +
             W.MODELS.map(function (m) { return engineCard(m, startId); }).join("") +
           '</div>' +
           '<div class="wiz-engine-dhead">' +
@@ -90,44 +96,8 @@
       '</section>';
   }
 
-  function selectEngine(grid, card) {
-    grid.querySelectorAll(".wiz-engine").forEach(function (c) {
-      c.removeAttribute("aria-current");
-    });
-    card.setAttribute("aria-current", "true");
-    var id = card.getAttribute("data-engine");
-    var model = null;
-    for (var i = 0; i < W.MODELS.length; i += 1) {
-      if (W.MODELS[i].id === id) { model = W.MODELS[i]; break; }
-    }
-    if (!model) { return; }
-    var dname = document.querySelector(".wiz-engine-dname");
-    var dnow = document.querySelector(".wiz-engine-now");
-    if (dname) { dname.textContent = t(model.titleKey); }
-    var startId = "free";
-    var check = svg("M20 6 9 17l-5-5", 13, 2.2);
-    if (dnow) {
-      dnow.innerHTML = model.id === startId ? check + esc(t("model.at-start")) : "";
-    }
-  }
-
-  function bindEngineGrid() {
-    var grid = document.getElementById("wizEngineGrid");
-    if (!grid) { return; }
-    grid.querySelectorAll(".wiz-engine").forEach(function (card) {
-      card.addEventListener("click", function () { selectEngine(grid, card); });
-      card.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          selectEngine(grid, card);
-        }
-      });
-    });
-  }
-
   window.GBWizardEngine = {
     renderEngine: renderEngine,
-    bindEngineGrid: bindEngineGrid,
     svg: svg,
     sl: sl,
     segs: segs,

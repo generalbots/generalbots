@@ -18,6 +18,19 @@
 .wz-pointer { cursor: pointer !important; }
 .wz-va-n2 { vertical-align: -2px !important; }
 
+/* Text for assistive technology only */
+.wz-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Results panel of the wizard self-test page */
 .wz-selftest-results {
   position: fixed;

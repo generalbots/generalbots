@@ -85,9 +85,6 @@
       el.body.querySelectorAll("[data-open-url]").forEach(function (a) {
         a.addEventListener("click", function (e) { e.preventDefault(); B.openUrl(a.getAttribute("data-open-url")); });
       });
-      if (window.GBWizardEngine && window.GBWizardEngine.bindEngineGrid) {
-        window.GBWizardEngine.bindEngineGrid();
-      }
     }
 
     if (state.step === 3) {

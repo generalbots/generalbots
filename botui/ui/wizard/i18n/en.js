@@ -270,6 +270,7 @@ window.GBWizardLocales["en"] = {
   "model.overview-label": "ASSISTANT ENGINES",
   "model.overview-hint": "You change it in Settings › Model after setup.",
   "model.at-start": "AT START",
+  "model.locked": "Selected and locked during setup.",
   "model.free.confirm-first": "Nothing leaves before you confirm: the first time, the assistant asks before the first message leaves your computer.",
   "model.free.terms-link": "Terms of service",
   "model.free.privacy-link": "Privacy",

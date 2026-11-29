@@ -293,6 +293,7 @@ window.GBWizardLocales["pt-BR"] = {
   "model.overview-label": "MOTORES DO ASSISTENTE",
   "model.overview-hint": "Você troca em Configurações › Modelo, depois da instalação.",
   "model.at-start": "AO INICIAR",
+  "model.locked": "Selecionado e travado durante a instalação.",
   "model.free.confirm-first": "Nada sai antes da sua confirmação: na primeira vez, o assistente pergunta antes de a primeira mensagem sair do computador.",
   "model.free.terms-link": "Termos do serviço",
   "model.free.privacy-link": "Privacidade",
