@@ -7,6 +7,7 @@
 
 use axum::{
     extract::{Query, State},
+    http::HeaderMap,
     response::{Html, IntoResponse},
 };
 use chrono::{DateTime, Duration, Utc};
@@ -141,12 +142,17 @@ fn status_class(status: &str) -> &'static str {
 
 pub async fn handle_ui_tasks_list(
     State(state): State<Arc<TasksState>>,
+    headers: HeaderMap,
     Query(query): Query<UiListQuery>,
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
+    // #3035 — the shipped Tasks HTMX grid must be scoped to the signed-in
+    // user, not the global default bot branch, or it renders "No tasks yet"
+    // while the REST API has rows for the caller.
+    let caller_branch = botsecurity_core::scope::branch_from_jwt_pool(&headers, &pool);
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| e.to_string())?;
-        let branch_id = resolve_branch(&mut conn, None);
+        let branch_id = caller_branch.unwrap_or_else(|| resolve_branch(&mut conn, None));
 
         let filter = query.filter.as_deref().unwrap_or("all");
         let not_done = "status NOT IN ('done','complete','completed','resolved')";
@@ -312,11 +318,13 @@ pub async fn handle_ui_tasks_list(
 
 pub async fn handle_ui_tasks_stats(
     State(state): State<Arc<TasksState>>,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
+    let caller_branch = botsecurity_core::scope::branch_from_jwt_pool(&headers, &pool);
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| e.to_string())?;
-        let branch_id = resolve_branch(&mut conn, None);
+        let branch_id = caller_branch.unwrap_or_else(|| resolve_branch(&mut conn, None));
 
         let counts: Vec<StatusCountRow> = diesel::sql_query(
             "SELECT status AS s, count(*) AS n FROM tasks WHERE branch_id = $1 GROUP BY status",
