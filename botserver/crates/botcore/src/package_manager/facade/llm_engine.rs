@@ -16,6 +16,17 @@ pub fn pinned_engine_build() -> Option<String> {
     pinned_engine_url().as_deref().and_then(botcorepkg::installer::llama_build_tag)
 }
 
+/// The portable CPU engine of this platform, installed when the GPU build
+/// cannot be.
+pub fn cpu_engine_url() -> Option<String> {
+    botcorepkg::installer::cpu_engine_url()
+}
+
+/// The llama.cpp build of a release archive URL, such as `b12483`.
+pub fn engine_build_tag(url: &str) -> Option<String> {
+    botcorepkg::installer::llama_build_tag(url)
+}
+
 impl PackageManager {
     /// What the engine archive alone does not bring: the NVIDIA runtime
     /// libraries of a CUDA build, and the record of the build installed.

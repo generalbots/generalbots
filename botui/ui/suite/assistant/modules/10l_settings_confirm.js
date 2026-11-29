@@ -48,7 +48,7 @@ function inlineConfirm(text, onYes) {
 /* Server error code -> sentence. Unknown codes keep the code in brackets. */
 var ERR = { engine_too_old:"errEngineOld", not_enough_memory:"errMemory", runtime_start_failed:"errStart",
   vault_not_enabled:"errVault", vault_write_failed:"errVault", model_not_downloaded:"errNotDownloaded",
-  admin_required:"errAdmin" };
+  admin_required:"errAdmin", engine_install_failed:"errEngineInstall", engine_integrity_failed:"errEngineDamaged" };
 function errText(code) {
   var c = String(code || "");
   return ERR[c] ? t(ERR[c]) : t("errGeneric") + (c ? " (" + c + ")" : "");

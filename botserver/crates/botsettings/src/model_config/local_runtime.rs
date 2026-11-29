@@ -37,8 +37,11 @@ pub(super) struct RuntimeStatus {
     pub build: Option<String>,
     /// The build this version of the product installs.
     pub available_build: Option<String>,
-    /// An engine is installed and it is not `available_build`.
+    /// An engine is installed and it is not `available_build`, or it is
+    /// damaged.
     pub update_available: bool,
+    /// The last start found the engine files changed since the install.
+    pub engine_damaged: bool,
 }
 
 #[derive(Serialize)]
@@ -91,16 +94,17 @@ pub(super) async fn runtime_status() -> RuntimeStatus {
         build: engine_update::installed_build(),
         available_build: engine_update::available_build(),
         update_available: engine_update::update_available(),
+        engine_damaged: installed && crate::on_device_ai::engine_integrity::damaged(),
     }
 }
 
 // ── install job ──────────────────────────────────────────────────────────
 
-static INSTALL_JOB: LazyLock<Mutex<Option<Arc<InstallJob>>>> =
+pub(super) static INSTALL_JOB: LazyLock<Mutex<Option<Arc<InstallJob>>>> =
     LazyLock::new(|| Mutex::new(None));
 
-struct InstallJob {
-    id: String,
+pub(super) struct InstallJob {
+    pub(super) id: String,
     state: Mutex<&'static str>,
     started: Instant,
     message: Mutex<String>,
@@ -114,9 +118,9 @@ struct InstallJob {
     bytes_total: AtomicU64,
 }
 
-const STATE_RUNNING: &str = "running";
+pub(super) const STATE_RUNNING: &str = "running";
 const STATE_DONE: &str = "done";
-const STATE_FAILED: &str = "failed";
+pub(super) const STATE_FAILED: &str = "failed";
 
 #[derive(Debug, Clone, Serialize)]
 pub(super) struct JobSnapshot {
@@ -132,11 +136,11 @@ pub(super) struct JobSnapshot {
 }
 
 impl InstallJob {
-    fn state(&self) -> &'static str {
+    pub(super) fn state(&self) -> &'static str {
         self.state.lock().map(|g| *g).unwrap_or(STATE_FAILED)
     }
 
-    fn snapshot(&self) -> JobSnapshot {
+    pub(super) fn snapshot(&self) -> JobSnapshot {
         JobSnapshot {
             job_id: self.id.clone(),
             state: self.state(),
@@ -162,7 +166,7 @@ impl InstallJob {
         }
     }
 
-    fn finish(&self, state: &'static str, code: &'static str, message: &str) {
+    pub(super) fn finish(&self, state: &'static str, code: &'static str, message: &str) {
         if let Ok(mut guard) = self.message.lock() {
             *guard = message.to_string();
         }
@@ -212,18 +216,8 @@ pub(super) async fn handle_install(
         }
     }
 
-    let id = uuid::Uuid::new_v4().to_string();
-    let job = Arc::new(InstallJob {
-        id: id.clone(),
-        state: Mutex::new(STATE_RUNNING),
-        started: Instant::now(),
-        message: Mutex::new("Starting install".to_string()),
-        stage: Mutex::new(engine_update::STAGE_DOWNLOADING),
-        code: Mutex::new(""),
-        update,
-        bytes_done: AtomicU64::new(0),
-        bytes_total: AtomicU64::new(0),
-    });
+    let job = new_job(update);
+    let id = job.id.clone();
 
     {
         let mut guard = INSTALL_JOB.lock().map_err(|_| {
@@ -251,7 +245,21 @@ pub(super) async fn handle_install(
     Ok(Json(json!({ "job_id": id, "update": update })))
 }
 
-async fn run_install(job: Arc<InstallJob>, gpu_layers: String, ctx_size: String) {
+pub(super) fn new_job(update: bool) -> Arc<InstallJob> {
+    Arc::new(InstallJob {
+        id: uuid::Uuid::new_v4().to_string(),
+        state: Mutex::new(STATE_RUNNING),
+        started: Instant::now(),
+        message: Mutex::new("Starting install".to_string()),
+        stage: Mutex::new(engine_update::STAGE_DOWNLOADING),
+        code: Mutex::new(""),
+        update,
+        bytes_done: AtomicU64::new(0),
+        bytes_total: AtomicU64::new(0),
+    })
+}
+
+pub(super) async fn run_install(job: Arc<InstallJob>, gpu_layers: String, ctx_size: String) {
     if job.update {
         let reporter = Arc::clone(&job);
         let stage = move |stage: &'static str| reporter.set_stage(stage);
@@ -268,7 +276,11 @@ async fn run_install(job: Arc<InstallJob>, gpu_layers: String, ctx_size: String)
         }
         Err(e) => {
             log::error!("[model_config] llm install failed: {e}");
-            job.finish(STATE_FAILED, engine_update::CODE_DOWNLOAD_FAILED, &format!("Install failed: {e}"));
+            job.finish(
+                STATE_FAILED,
+                engine_update::CODE_INSTALL_FAILED,
+                "The local engine could not be installed; the server log has the cause",
+            );
         }
     }
 }

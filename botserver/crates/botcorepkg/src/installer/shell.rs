@@ -8,6 +8,21 @@ pub(super) fn safe_nvcc_version() -> Option<std::process::Output> {
         .and_then(|cmd| cmd.execute().ok())
 }
 
+/// `nvidia-smi`'s summary, which names the CUDA version the driver supports.
+/// The bare name may not resolve in the cleared environment, so the driver's
+/// copy in System32 is tried as well.
+#[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+pub(super) fn safe_nvidia_smi() -> Option<std::process::Output> {
+    let system_root = std::env::var("SYSTEMROOT").unwrap_or_else(|_| "C:\\Windows".to_string());
+    let full = format!("{system_root}\\System32\\nvidia-smi.exe");
+    ["nvidia-smi".to_string(), full].into_iter().find_map(|program| {
+        SafeCommand::new(&program)
+            .ok()
+            .and_then(|cmd| cmd.execute().ok())
+            .filter(|out| out.status.success())
+    })
+}
+
 pub fn safe_sh_command(script: &str) -> Option<std::process::Output> {
     safe_shell_command(script)
 }

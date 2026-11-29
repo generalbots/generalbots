@@ -38,7 +38,7 @@ mod setup_port_forwarding;
 mod collapse_single_subdirectory;
 mod llm_engine;
 
-pub use llm_engine::{pinned_engine_build, pinned_engine_url, ENGINE_BUILD_FILE};
+pub use llm_engine::{cpu_engine_url, engine_build_tag, pinned_engine_build, pinned_engine_url, ENGINE_BUILD_FILE};
 
 use safe_incus::*;
 use collapse_single_subdirectory::*;
