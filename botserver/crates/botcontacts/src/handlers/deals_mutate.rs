@@ -213,6 +213,37 @@ pub async fn update_deal(
 
 
 
+    // #3082 — a lead converted into a deal must be linkable to the CRM
+    // contact/account it came from. The request fields existed but were
+    // silently ignored, so converted deals never appeared on the timeline.
+    if let Some(contact_id) = req.contact_id {
+
+        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
+
+                .filter(crm_deals::branch_id.eq(branch_id)))
+
+            .set(crm_deals::contact_id.eq(Some(contact_id)))
+
+            .execute(&mut conn)
+
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+
+    }
+
+    if let Some(account_id) = req.account_id {
+
+        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
+
+                .filter(crm_deals::branch_id.eq(branch_id)))
+
+            .set(crm_deals::account_id.eq(Some(account_id)))
+
+            .execute(&mut conn)
+
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+
+    }
+
     if let Some(lost_reason) = req.lost_reason {
 
         diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
