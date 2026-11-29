@@ -342,7 +342,7 @@ function bindRow(el, a) {
   var installBtn = el.querySelector('[data-agent="' + a.id + '"] [data-agent-install]');
   if (installBtn) {
     installBtn.addEventListener("click", function () {
-      if (typeof A.openSettings === "function") { A.openSettings("agent_runtime"); }
+      if (typeof A.openSettings === "function") { A.openSettings("agent-runtime"); }
     });
   }
   var on = el.querySelector('[data-agent-on="' + a.id + '"]');

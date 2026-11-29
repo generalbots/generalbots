@@ -140,36 +140,11 @@
 .gb-block-stack .gb-block { position: relative; margin: 0; width: 100%; }
 .gb-block-stack .gb-block + .gb-block { margin-top: -1px; }
 
-/* == Hover actions toolbar == */
-.gb-msg-toolbar {
-    position: absolute; top: -4px; right: 0;
-    display: flex; align-items: center; gap: var(--id-space-1);
-    padding: 2px; background: var(--id-surface-solid);
-    border: 1px solid var(--id-line); border-radius: 6px;
-    box-shadow: var(--id-shadow-float); z-index: 5;
-}
-.gb-msg-assistant:hover .gb-msg-toolbar { display: flex; }
-.gb-msg-toolbar-btn {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 28px; height: 24px; border: 1px solid var(--id-line); border-radius: 4px;
-    background: var(--id-surface-solid); color: var(--id-text); cursor: pointer;
-    padding: 2px 8px; font-size: var(--id-text-xs);
-}
-.gb-msg-toolbar-btn:hover { background: var(--id-fill); }
-.gb-msg-toolbar-btn[title]::after {
-    content: attr(title); font-size: var(--id-text-sm); position: absolute;
-    top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px;
-    padding: 2px 6px; background: var(--id-ink); color: var(--id-surface-solid);
-    border-radius: 4px; white-space: nowrap; pointer-events: none;
-    opacity: 0; transition: opacity .15s;
-}
-.gb-msg-toolbar-btn:hover[title]::after { opacity: 1; }
-
 /* == Attachment cards (composer + bubbles) == */
 .gb-attach-card {
     display: flex; align-items: center; gap: 8px;
     padding: 6px 10px; background: var(--id-surface-solid);
-    border: 1px solid var(--id-line); border-radius: 0;
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-panel);
     font-size: 12px; position: relative;
 }
 .gb-attach-icon { flex-shrink: 0; color: var(--id-muted); }
