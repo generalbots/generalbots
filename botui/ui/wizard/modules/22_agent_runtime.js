@@ -206,6 +206,22 @@
     });
   }
 
+  /* Why an install stopped, from a status whose state is neither
+     "installing" nor "ready": the backend's detail, else the state's name. */
+  var STOPPED_KEYS = {
+    failed: "agent.state-failed",
+    paused: "agent.state-paused",
+    stalled: "agent.state-stalled",
+    unsupported: "agent.status-unsupported",
+    policy_blocked: "agent.status-policy-blocked"
+  };
+
+  function stoppedReason(s) {
+    var detail = s.last_error && s.last_error.detail;
+    if (detail) { return String(detail); }
+    return STOPPED_KEYS[s.state] ? t(STOPPED_KEYS[s.state]) : String(s.state);
+  }
+
   function startAgentPoll() {
     stopAgentPoll();
     agentState.pollTimer = setInterval(function () {
@@ -217,6 +233,10 @@
         if (s.state === "ready") {
           agentState.installing = false;
           agentState.installed = true;
+          stopAgentPoll();
+        } else if (s.state && s.state !== "installing") {
+          agentState.installing = false;
+          agentState.failed = stoppedReason(s);
           stopAgentPoll();
         }
         renderAgentSection();
