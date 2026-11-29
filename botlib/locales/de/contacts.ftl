@@ -325,6 +325,7 @@ people-empty-desc = Fügen Sie Ihren ersten Kontakt hinzu, um loszulegen
 
 # semantic i18n key (#2542)
 crm-status-prospect = Interessent
+crm-email-consent = E-Mail-Opt-in
 
 # semantic i18n key (#2542)
 crm-lost-reason = Verlustgrund

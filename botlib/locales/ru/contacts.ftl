@@ -325,6 +325,7 @@ people-empty-desc = Добавить первый контакт, чтобы н�
 
 # semantic i18n key (#2542)
 crm-status-prospect = Перспективы
+crm-email-consent = Согласие на e-mail
 
 # semantic i18n key (#2542)
 crm-lost-reason = Потерянная причина

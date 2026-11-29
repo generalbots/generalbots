@@ -37,6 +37,11 @@ pub struct UpdateContactRequest {
     pub notes: Option<String>,
     /// #1441 B — owner assignment from the CRM edit form.
     pub owner_id: Option<Uuid>,
+    /// #3079 — per-channel opt-ins stored in `custom_fields`; `false`
+    /// suppresses the address in segment previews and campaign sends.
+    pub consent_email: Option<bool>,
+    pub consent_sms: Option<bool>,
+    pub consent_whatsapp: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

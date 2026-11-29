@@ -325,6 +325,7 @@ people-empty-desc = 添加您的第一个联系人以开始使用
 
 # semantic i18n key (#2542)
 crm-status-prospect = 潜在客户
+crm-email-consent = 邮件订阅同意
 
 # semantic i18n key (#2542)
 crm-lost-reason = 丢失原因

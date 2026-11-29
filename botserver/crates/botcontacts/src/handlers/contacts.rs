@@ -223,6 +223,25 @@ pub async fn update_contact(
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Contact not found".to_string()))?;
 
+    // #3079 — merge channel consent flags into custom_fields. A `false`
+    // value is a real opt-out and must not be dropped by the optional fields
+    // pattern used for the other columns.
+    let mut custom_fields = before
+        .custom_fields
+        .as_ref()
+        .filter(|value| value.is_object())
+        .cloned()
+        .unwrap_or_else(|| serde_json::json!({}));
+    for (key, flag) in [
+        ("consent_email", req.consent_email),
+        ("consent_sms", req.consent_sms),
+        ("consent_whatsapp", req.consent_whatsapp),
+    ] {
+        if let Some(flag) = flag {
+            custom_fields[key] = serde_json::json!(flag);
+        }
+    }
+
     diesel::update(
         crm_contacts::table
             .filter(crm_contacts::id.eq(id))
@@ -240,6 +259,7 @@ pub async fn update_contact(
         req.tags.clone().map(|v| crm_contacts::tags.eq(v)),
         req.notes.clone().map(|v| crm_contacts::notes.eq(v)),
         req.owner_id.map(|v| crm_contacts::owner_id.eq(v)),
+        crm_contacts::custom_fields.eq(Some(custom_fields)),
         crm_contacts::updated_at.eq(Utc::now()),
     ))
     .execute(&mut conn)

@@ -170,6 +170,11 @@
         setField('crm-lost-reason', record.lost_reason);
         setField('crm-close-date', record.expected_close_date);
         setField('crm-status', record.status);
+        var consent = record.custom_fields || {};
+        var consentCheckbox = document.getElementById('crm-consent-email');
+        if (consentCheckbox && entity === 'contact') {
+            consentCheckbox.checked = consent.consent_email !== false;
+        }
         fillStageOptions(record.stage);
         if (record.contact_id) setField('crm-contact-select', record.contact_id);
         if (record.account_id) setField('crm-account-select', record.account_id);
@@ -215,11 +220,15 @@
     function formPayload(form) {
         var data = {};
         var numeric = ['value', 'employees_count', 'annual_revenue'];
+        var booleans = ['consent_email', 'consent_sms', 'consent_whatsapp'];
         form.querySelectorAll('input[name], select[name], textarea[name]').forEach(function(el) {
             if (!el.name || el.name === 'id') return;
+            if (el.type === 'checkbox' && !el.checked) return;
             var raw = (el.value || '').trim();
             if (raw === '') return;
-            data[el.name] = numeric.indexOf(el.name) >= 0 ? parseFloat(raw) : raw;
+            data[el.name] = numeric.indexOf(el.name) >= 0 ? parseFloat(raw)
+                : booleans.indexOf(el.name) >= 0 ? (raw === 'true' || raw === '1')
+                : raw;
         });
         return data;
     }
