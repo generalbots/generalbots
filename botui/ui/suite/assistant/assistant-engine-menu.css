@@ -1,0 +1,138 @@
+/* Engine menu ("// Motores") above the engine panel, and provider marks
+   wherever an engine is named. Drawn by 05h_model_menu_body.js. */
+
+/* ---- Provider mark ---- */
+.gb-elogo {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 16px; height: 16px; color: var(--id-ink);
+}
+.gb-elogo svg { width: 100%; height: 100%; display: block; }
+.gb-elogo:not(.is-brand) { color: var(--id-muted); }
+
+/* ---- Popover ---- */
+.gb-model-menu.gb-mm {
+    display: flex; flex-direction: column; overflow: hidden; padding: 0;
+    width: 340px; min-width: 0; max-width: calc(100vw - 32px);
+    max-height: min(calc((100vh - 190px) / var(--gb-zoom, 1)), 560px);
+    background: var(--id-surface-solid); color: var(--id-text);
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-panel);
+    box-shadow: var(--id-shadow-float); font-family: var(--id-font-sans);
+}
+.gb-motor .gb-model-menu.gb-mm { left: auto; right: 0; bottom: calc(100% + 33px); }
+.gb-motor .gb-model-menu.gb-mm.gb-mm-down { top: calc(100% + 4px); bottom: auto; }
+
+.gb-mm .gb-mm-head {
+    flex: none; display: flex; align-items: center; min-height: 36px; padding: 0 12px;
+    border-bottom: 1px solid var(--id-line); background: var(--id-paper);
+}
+.gb-mm .gb-mm-count { margin-inline-start: auto; color: var(--id-muted); letter-spacing: .08em; }
+.gb-mm .gb-mm-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+
+/* ---- Rows ---- */
+.gb-mm .gb-mm-row {
+    display: flex; flex-direction: row; align-items: center; gap: 10px;
+    width: 100%; min-height: 38px; padding: 8px 12px; margin: 0;
+    border: 0; border-bottom: 1px solid var(--id-line-soft); border-radius: 0;
+    background: transparent; color: var(--id-text); cursor: pointer; text-align: start;
+    font: 500 var(--id-text-sm)/1.3 var(--id-font-mono, monospace);
+}
+.gb-mm .gb-mm-row .gb-model-menu-name {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500;
+}
+.gb-mm .gb-mm-row .gb-model-menu-meta {
+    flex: none; color: var(--id-muted); font: 500 var(--id-text-xs)/1.3 var(--id-font-mono, monospace); letter-spacing: .02em;
+}
+.gb-mm .gb-mm-tag {
+    flex: none; color: var(--id-muted);
+    font: 600 var(--id-text-xs)/1 var(--id-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase;
+}
+.gb-mm .gb-mm-row:hover, .gb-mm .gb-model-group-head:hover, .gb-mm .gb-mm-foot:hover { background: var(--id-fill); }
+.gb-mm .gb-mm-row.active { background: var(--id-accent-soft); color: var(--id-ink); }
+.gb-mm .gb-mm-row.active .gb-mm-tag { color: var(--id-accent-text); }
+
+/* The engine in use: mark, name, where it answers from, "Em uso". */
+.gb-mm .gb-mm-current {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas: "mark name tag" "mark meta tag"; column-gap: 12px; row-gap: 2px;
+    padding: 10px 12px; min-height: 56px; border-bottom-color: var(--id-line);
+    box-shadow: inset 3px 0 0 var(--id-accent);
+}
+.gb-mm .gb-mm-current > .gb-elogo {
+    grid-area: mark; width: 32px; height: 32px; padding: 7px;
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-panel); background: var(--id-surface-solid);
+}
+.gb-mm .gb-mm-current .gb-model-menu-name { grid-area: name; align-self: end; color: var(--id-ink); font-weight: 600; font-size: 13px; }
+.gb-mm .gb-mm-current .gb-model-menu-meta {
+    grid-area: meta; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 400 var(--id-text-sm)/1.3 var(--id-font-sans); letter-spacing: 0;
+}
+.gb-mm .gb-mm-row.gb-mm-current .gb-mm-tag {
+    grid-area: tag; padding: 4px 7px; border-radius: var(--id-radius-sm);
+    background: var(--id-accent); color: var(--id-on-accent);
+}
+
+/* ---- Groups ---- */
+.gb-mm .gb-mm-group { margin: 0; border: 0; border-radius: 0; }
+.gb-mm .gb-model-group-head {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; margin: 0;
+    border: 0; border-bottom: 1px solid var(--id-line-soft); border-radius: 0; background: transparent;
+    color: var(--id-ink); cursor: pointer; text-align: start; font: 600 13px/1.3 var(--id-font-sans);
+}
+.gb-mm .gb-mm-mark {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border: 1px solid var(--id-line); border-radius: var(--id-radius-panel); color: var(--id-muted);
+}
+.gb-mm .gb-mm-mark > svg { width: 14px; height: 14px; }
+.gb-mm .gb-mm-mark > .gb-elogo { width: 15px; height: 15px; }
+.gb-mm .gb-model-group-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-mm .gb-model-group-count {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 18px; padding: 0 5px; border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
+    color: var(--id-text); font: 600 var(--id-text-xs)/1 var(--id-font-mono, monospace);
+}
+.gb-mm .gb-model-group-caret { flex: none; display: inline-flex; width: 12px; height: 12px; color: var(--id-muted); transition: transform var(--id-dur-fast) var(--id-ease); }
+.gb-mm .gb-model-group-caret svg { width: 12px; height: 12px; }
+.gb-mm .gb-mm-group.open > .gb-model-group-head > .gb-model-group-caret { transform: rotate(180deg); }
+.gb-mm .gb-model-group-list { display: none; padding: 0; }
+.gb-mm .gb-mm-group.open > .gb-model-group-list { display: block; }
+.gb-mm .gb-mm-group > .gb-model-group-list > .gb-mm-row { padding-inline-start: 24px; }
+
+/* Provider accounts sit one step in, on a guide line. */
+.gb-mm .gb-mm-sub { margin-inline-start: 24px; border-inline-start: 1px solid var(--id-line-soft); }
+.gb-mm .gb-mm-sub > .gb-model-group-head { min-height: 40px; font-weight: 500; }
+.gb-mm .gb-mm-sub > .gb-model-group-list > .gb-mm-row { padding-inline-start: 14px; }
+
+.gb-mm .gb-mm-note {
+    display: flex; width: 100%; padding: 8px 12px 8px 24px; border: 0; border-bottom: 1px solid var(--id-line-soft);
+    border-radius: 0; background: transparent; color: var(--id-accent-text); font: 500 var(--id-text-sm)/1.3 var(--id-font-sans); cursor: pointer;
+}
+
+/* ---- Footer: Settings > Modelo ---- */
+.gb-mm .gb-mm-foot {
+    flex: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; margin: 0;
+    border: 0; border-top: 1px solid var(--id-line); border-radius: 0; background: var(--id-surface-solid);
+    color: var(--id-text); cursor: pointer; font: 500 var(--id-text-sm)/1.3 var(--id-font-sans);
+}
+.gb-mm .gb-mm-foot-ico { display: inline-flex; width: 14px; height: 14px; color: var(--id-muted); }
+.gb-mm .gb-mm-foot-ico svg { width: 14px; height: 14px; }
+.gb-mm .gb-mm-foot-hint {
+    margin-inline-start: auto; color: var(--id-muted);
+    font: 600 var(--id-text-xs)/1 var(--id-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase;
+}
+.gb-mm button:focus-visible { outline: 2px solid var(--id-focus, var(--id-accent)); outline-offset: -2px; }
+
+/* ---- Marks next to engine names elsewhere ---- */
+.gb-model-btn-logo { display: inline-flex; flex: none; }
+.gb-model-btn-logo:empty { display: none; }
+.gb-model-btn-logo .gb-elogo { width: 14px; height: 14px; }
+.gb-model-tag .gb-elogo { width: 11px; height: 11px; }
+.gb-status-logo { display: inline-flex; vertical-align: -1px; margin-inline-end: 4px; }
+.gb-status-logo .gb-elogo { width: 11px; height: 11px; }
+
+@media (max-width: 620px) {
+    .gb-motor .gb-model-menu.gb-mm { bottom: 100%; left: 0; width: auto; }
+    .gb-motor .gb-model-menu.gb-mm.gb-mm-down { top: 100%; bottom: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .gb-mm .gb-model-group-caret { transition: none; }
+}

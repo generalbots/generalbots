@@ -183,7 +183,10 @@ function mount(box, ctx) {
         account = { id: ctx.id, has_key: true, enabled: req.enabled };
         all.forEach(function (m) { savedOn[m] = !!snapshot[m]; });
         say("gb-set-hint gb-set-ok", g("saved"));
-        if (A.loadModels) { return A.loadModels().then(function () { if (A.renderModelPickers) { A.renderModelPickers(); } }); }
+        if (A.loadModels) {
+          return Promise.all([A.loadModels(), A.refreshAccounts ? A.refreshAccounts() : null])
+            .then(function () { if (A.renderModelPickers) { A.renderModelPickers(); } });
+        }
       })
       .catch(function (e) {
         say("gb-set-warn", e && e.error ? failText("saveFail", e) : g("saveFail").replace("%e", String(e && e.message || e)));
