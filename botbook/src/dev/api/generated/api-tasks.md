@@ -2,33 +2,21 @@
 
 # API / tasks
 
-58 routes in the `tasks` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+46 routes in the `tasks` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../architecture/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/api/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| GET | `/api/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| POST | `/api/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| PUT | `/api/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| DELETE | `/api/tasks/:param/assign` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/tasks/:param/assign` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/tasks/:param/assign` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| PUT | `/api/tasks/:param/assign` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| DELETE | `/api/tasks/:param/assignments` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/tasks/:param/assignments` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/tasks/:param/assignments` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| PUT | `/api/tasks/:param/assignments` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| DELETE | `/api/tasks/:param/dependencies` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/tasks/:param/dependencies` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/tasks/:param/dependencies` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| PUT | `/api/tasks/:param/dependencies` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| DELETE | `/api/tasks/:param/dependencies/remove` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/tasks/:param/dependencies/remove` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/tasks/:param/dependencies/remove` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| PUT | `/api/tasks/:param/dependencies/remove` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/tasks/:param/progress` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/tasks/:param/progress` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | PUT | `/api/tasks/:param/progress` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |

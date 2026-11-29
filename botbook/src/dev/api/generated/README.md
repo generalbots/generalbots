@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4309**
+- method/path pairs parsed from route literals: **4298**
 - catalog entries: **800**
-- merged routes: **4342**
+- merged routes: **4331**
 - catalog-only (no route literal found): **33**
-- route-only (no catalog summary): **3542**
+- route-only (no catalog summary): **3531**
 - families: **191**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -136,12 +136,12 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `suite` | 224 | [api-suite](./api-suite.md) |
 | `sync` | 13 | [api-sync](./api-sync.md) |
 | `system` | 17 | [api-system](./api-system.md) |
-| `tasks` | 58 | [api-tasks](./api-tasks.md) |
+| `tasks` | 46 | [api-tasks](./api-tasks.md) |
 | `tax` | 13 | [api-tax](./api-tax.md) |
 | `terminal` | 10 | [api-terminal](./api-terminal.md) |
 | `tickets` | 57 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 17 | [api-timeclock](./api-timeclock.md) |
-| `ui` | 273 | [api-ui](./api-ui.md) |
+| `ui` | 274 | [api-ui](./api-ui.md) |
 | `user` | 59 | [api-user](./api-user.md) |
 | `users` | 59 | [api-users](./api-users.md) |
 | `vibe` | 195 | [api-vibe](./api-vibe.md) |

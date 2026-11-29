@@ -2,7 +2,7 @@
 
 # API / ui
 
-273 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+274 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../architecture/network-contract.md).
@@ -83,6 +83,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/ui/billing/subscription/upgrade` | registered in crates/botbilling/src/billing_ui.rs | yes | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | PUT | `/api/ui/billing/subscription/upgrade` | schema not modeled | no | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | GET | `/api/ui/calendar/calendars` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_views.rs` |
+| GET | `/api/ui/calendar/calendars/new` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_views.rs` |
 | GET | `/api/ui/calendar/day` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_views.rs` |
 | GET | `/api/ui/calendar/events` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_views.rs` |
 | GET | `/api/ui/calendar/events/:param` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_views.rs` |
