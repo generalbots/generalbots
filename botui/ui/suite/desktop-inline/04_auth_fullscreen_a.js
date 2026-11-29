@@ -409,11 +409,10 @@
                 if (window.VirtualDesktops) {
                     window.VirtualDesktops.init(document.getElementById("desktop-content"));
                 }
-                if (window.ControlCenter) {
-                    window.ControlCenter.init();
-                }
-                if (window.LockScreen) {
-                    window.LockScreen.init();
+                // #3061 — OS-only surfaces stay inert on the web build.
+                if (window.GBOSLock && window.GBOSLock.isOsEdition()) {
+                    if (window.ControlCenter) window.ControlCenter.init();
+                    if (window.LockScreen) window.LockScreen.init();
                 }
                 if (window.GBToasts) {
                     window.GBToasts.init();

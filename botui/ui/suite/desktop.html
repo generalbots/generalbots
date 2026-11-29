@@ -163,8 +163,9 @@
                                  Desktops are not part of the current desktop scope.
                                  Their modules stay loaded behind the keyboard
                                  shortcuts; only the tray buttons are removed. -->
-<button class="tray-btn" id="trayLock" title="Lock Screen" data-i18n-title="taskbar-lock" aria-label="Lock screen" data-i18n-aria-label="taskbar-lock" onclick="window.LockScreen && window.LockScreen.lock()"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-</button> </div>
+<!-- #3061 — the lock button is injected by 08c_os_lock.js only in the
+     desktop/ISO edition. Web relies on the server-side auth gate. -->
+</div>
 <div class="taskbar-clock" id="taskbarClock" title="Date &amp; time settings" data-i18n-title="taskbar-datetime" ondblclick="window.openDeepLink &amp;&amp; window.openDeepLink('settings', {})"> <div id="clock-time">00:00</div>
 <div id="clock-date">01/01/2026</div> </div>
 </div> </div><!-- /taskbar-shell -->
@@ -307,6 +308,6 @@
 <script src="/suite/js/ui-orchestrator/01_overlay.js?v=6"></script> <script src="/suite/js/ui-orchestrator/02_steps_a.js?v=9"></script> <script src="/suite/js/ui-orchestrator/02_steps_b.js?v=9"></script> <script src="/suite/js/ui-orchestrator/02b_steps_menu.js?v=1"></script>
 <script src="/suite/js/ui-orchestrator/99_execute.js?v=6"></script> <script src="/suite/js/external-save.js?v=1"></script>
 <script src="/suite/js/gb-search.js"></script>
-<script src="/suite/desktop-inline/06_taskbar_search.js"></script> <script src="/suite/desktop-inline/07_new_project_modal.js"></script> <script src="/suite/desktop-inline/08_os_tray.js?v=1"></script> <script src="/suite/desktop-inline/08b_os_tray_media.js?v=1"></script>
+<script src="/suite/desktop-inline/06_taskbar_search.js"></script> <script src="/suite/desktop-inline/07_new_project_modal.js"></script> <script src="/suite/desktop-inline/08_os_tray.js?v=1"></script> <script src="/suite/desktop-inline/08b_os_tray_media.js?v=1"></script> <script src="/suite/desktop-inline/08c_os_lock.js?v=1"></script>
 <script src="/suite/js/simple-context-menu.js?v=1"></script>
 </body> </html>
