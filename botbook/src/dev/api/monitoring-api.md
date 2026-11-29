@@ -57,4 +57,5 @@ HTTP/1.1 200 OK
 - [Generated api-monitoring reference](./generated/api-monitoring.md) - Full verified route table.
 - [Dashboards API](./dashboards-api.md)
 - [Compliance API](./compliance-api.md)
-- [Admin API](./admin-api-full.md)
+- [Admin API](./admin-api.md) — canonical admin route reference.
+- [Monitoring app](../../desktop/interface/apps/monitoring.md) — the user-facing surface (Standard guide).

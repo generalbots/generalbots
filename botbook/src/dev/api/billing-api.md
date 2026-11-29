@@ -55,6 +55,7 @@ HTTP/1.1 200 OK
 ## Related
 
 - [Generated api-billing reference](./generated/api-billing.md) - Full verified route table.
-- [Admin API](./admin-api-full.md)
+- [Admin API](./admin-api.md) — canonical admin route reference.
 - [Tasks API](./tasks-api.md)
 - [Reports API](./reports-api.md)
+- [Billing app](../../desktop/interface/apps/billing.md) — the user-facing surface (Standard guide).

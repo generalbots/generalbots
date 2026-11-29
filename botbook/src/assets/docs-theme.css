@@ -1,128 +1,12 @@
 /*
- * General Bots Documentation theme.
+ * General Bots Documentation theme — component layer.
  *
- * Respects DESIGN-SYSTEM.md. The --id-* values below mirror the canonical
- * identity tokens in botui/ui/suite/css/identity-tokens.css (the reference
- * orange for light, derived values for dark; local fonts only, no CDN).
- * Layout keeps the generalbots.org geometry — 56px header, 1200px inner width,
- * hairline borders, mono eyebrows — while every colour, spacing, radius,
- * shadow and focus ring is consumed through var(--id-*).
+ * Tokens live in assets/css/identity-tokens.css; MkDocs Material variables are
+ * aliased to them in assets/css/material-aliases.css. This file only consumes
+ * var(--id-*) and keeps the generalbots.org geometry: 56px header, 1200px
+ * inner width, hairline borders and mono eyebrows. Local fonts, no CDN.
+ * Focus rings and mobile navigation live in assets/css/a11y.css.
  */
-
-/* Local identity fonts — copied from botui/ui/suite/identity/fonts/. */
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('fonts/inter-latin-wght-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fira Sans';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('fonts/fira-sans-latin-400-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fira Sans';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('fonts/fira-sans-latin-500-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fira Sans';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('fonts/fira-sans-latin-600-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fira Sans';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('fonts/fira-sans-latin-700-normal.woff2') format('woff2');
-}
-
-/* == Mirrored identity tokens — light ==================================== */
-:root {
-  --id-accent: #F28C28;
-  --id-accent-hover: #D4751C;
-  --id-accent-text: #B45309;
-  --id-accent-soft: rgb(242 140 40 / .1);
-  --id-on-accent: #2C2C2C;
-  --id-paper: #FFF8F2;
-  --id-ink: #2C2C2C;
-  --id-text: #4B5563;
-  --id-muted: #5F6673;
-  --id-line: rgb(229 231 235 / .8);
-  --id-line-soft: rgb(243 244 246 / .9);
-  --id-fill: rgb(243 244 246 / .8);
-  --id-surface: rgb(255 255 255 / .9);
-  --id-surface-solid: #ffffff;
-  --id-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --id-font-heading: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --id-font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --id-text-xs: 0.75rem;
-  --id-text-sm: 0.75rem;
-  --id-text-base: 0.875rem;
-  --id-text-md: 0.9375rem;
-  --id-text-lg: 1rem;
-  --id-text-xl: 1.0625rem;
-  --id-text-2xl: 1.25rem;
-  --id-text-3xl: 1.5rem;
-  --id-text-4xl: 2rem;
-  --id-radius-control: 0.75rem;
-  --id-radius: var(--id-radius-control);
-  --id-radius-card: calc(var(--id-radius) + 8px);
-  --id-radius-sm: max(4px, calc(var(--id-radius) - 4px));
-  --id-space-1: 4px;
-  --id-space-2: 8px;
-  --id-space-3: 12px;
-  --id-space-4: 16px;
-  --id-space-6: 24px;
-  --id-shadow-card: 0 1px 2px rgb(0 0 0 / .05);
-  --id-shadow-card-hover: 0 8px 20px -10px rgb(0 0 0 / .12),
-                          0 1px 2px rgb(0 0 0 / .05);
-  --id-focus: 0 0 0 2px var(--id-accent-text);
-
-  /* Material aliases resolve through the tokens above — no parallel palette. */
-  --md-default-bg-color: var(--id-paper);
-  --md-default-fg-color: var(--id-text);
-  --md-default-fg-color--light: var(--id-muted);
-  --md-default-fg-color--lighter: var(--id-muted);
-  --md-default-fg-color--muted: var(--id-muted);
-  --md-primary-bg-color: var(--id-ink);
-  --md-primary-bg-color--light: var(--id-muted);
-  --md-primary-fg-color: var(--id-surface-solid);
-  --md-accent-fg-color: var(--id-accent-text);
-  --md-accent-fg-color--transparent: var(--id-accent-soft);
-  --md-typeset-a-color: var(--id-accent-text);
-  --md-code-bg-color: var(--id-fill);
-  --md-code-fg-color: var(--id-ink);
-  --md-footer-bg-color: var(--id-paper);
-  --md-footer-fg-color: var(--id-muted);
-}
-
-/* == Mirrored identity tokens — dark ===================================== */
-:root[data-md-color-scheme='slate'],
-:root[data-color-scheme='dark'] {
-  --id-accent: hsl(30 89% 55%);
-  --id-accent-text: hsl(32 96% 72%);
-  --id-accent-soft: color-mix(in srgb, hsl(30 89% 55%) 12%, transparent);
-  --id-on-accent: hsl(0 0% 17%);
-  --id-paper: hsl(34 11% 12%);
-  --id-ink: hsl(240 12% 91%);
-  --id-text: color-mix(in srgb, hsl(240 12% 91%) 82%, hsl(34 11% 12%));
-  --id-muted: hsl(226 11% 56%);
-  --id-line: color-mix(in srgb, hsl(240 12% 26%) 90%, transparent);
-  --id-line-soft: color-mix(in srgb, hsl(240 12% 26%) 55%, transparent);
-  --id-fill: color-mix(in srgb, hsl(240 15% 21%) 80%, transparent);
-  --id-surface: color-mix(in srgb, hsl(240 15% 17%) 90%, transparent);
-  --id-surface-solid: hsl(240 15% 17%);
-}
 
 /* == Canvas and base typography ========================================== */
 html,
@@ -132,6 +16,12 @@ body {
   font-family: var(--id-font-sans);
   font-size: var(--id-text-md);
   line-height: 1.5;
+  scrollbar-color: var(--id-scrollbar-thumb) transparent;
+}
+
+::selection {
+  background: var(--id-accent-soft);
+  color: var(--id-ink);
 }
 
 /* == Header — 56px sticky bar, solid surface, hairline border ============ */
@@ -157,7 +47,7 @@ body {
   width: auto;
   display: block;
 }
-/* The two-tone logo ships black and white artwork; keep it legible on paper. */
+/* The canonical two-tone logo keeps the dark mark on the light header. */
 [data-md-color-scheme='default'] .md-header__button.md-logo img {
   filter: invert(1);
 }
@@ -205,6 +95,7 @@ body {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--id-muted);
+  box-shadow: none;
 }
 .md-nav__link {
   font-size: var(--id-text-base);
@@ -218,6 +109,9 @@ body {
 }
 .md-nav__link--active::before {
   background: var(--id-accent);
+}
+.md-nav__list {
+  scrollbar-color: var(--id-scrollbar-thumb) transparent;
 }
 
 /* == Content ============================================================== */
@@ -238,6 +132,13 @@ body {
   letter-spacing: -0.02em;
   border-bottom: 1px solid var(--id-line);
   padding-bottom: var(--id-space-3);
+  color: var(--id-ink);
+}
+.md-typeset h1 {
+  font-size: var(--id-text-4xl);
+}
+.md-typeset h2 {
+  font-size: var(--id-text-3xl);
 }
 .md-typeset h3,
 .md-typeset h4,
@@ -248,6 +149,7 @@ body {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--id-muted);
+  font-weight: 500;
 }
 .md-typeset a {
   color: var(--id-accent-text);
@@ -263,6 +165,9 @@ body {
   background: var(--id-fill);
   color: var(--id-text);
 }
+.md-typeset hr {
+  border-color: var(--id-line);
+}
 
 /* == Tables, code and controls — hairlines and token radii only =========== */
 .md-typeset table:not([class]) {
@@ -276,6 +181,7 @@ body {
 .md-typeset table:not([class]) td {
   border: 1px solid var(--id-line);
   padding: var(--id-space-2) 10px;
+  vertical-align: top;
 }
 .md-typeset table:not([class]) th {
   background: var(--id-fill);
@@ -285,6 +191,9 @@ body {
   text-transform: uppercase;
   color: var(--id-muted);
   font-weight: 500;
+}
+.md-typeset table:not([class]) tbody tr:nth-child(2n) {
+  background: var(--id-line-soft);
 }
 .md-typeset__table {
   display: block;
@@ -303,28 +212,47 @@ body {
   border-radius: var(--id-radius-sm);
   box-shadow: none;
 }
+.md-typeset .codehilite,
+.md-typeset .highlight {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+}
 .md-typeset .admonition,
 .md-typeset details {
   border: 1px solid var(--id-line);
   border-left-width: 2px;
   border-radius: var(--id-radius-sm);
   box-shadow: none;
+  color: var(--id-text);
 }
-.md-typeset .button,
-.md-typeset btn,
-.md-search__button {
-  border: 1px solid var(--id-line);
-  border-radius: var(--id-radius-sm);
+.md-typeset .admonition.note,
+.md-typeset details.note {
+  border-left-color: var(--id-accent);
 }
-
-/* == Focus — token box-shadow only ======================================== */
-.md-header__button:focus-visible,
-.md-header__source a:focus-visible,
-.md-search__input:focus-visible,
-.md-nav__link:focus-visible,
-.md-typeset a:focus-visible,
-.md-typeset .button:focus-visible {
-  box-shadow: var(--id-focus);
+.md-typeset .admonition.warning,
+.md-typeset details.warning {
+  border-left-color: var(--id-warn);
+  background: var(--id-warn-soft);
+}
+.md-typeset .admonition.danger,
+.md-typeset details.danger {
+  border-left-color: var(--id-danger);
+  background: var(--id-danger-soft);
+}
+.md-typeset .admonition.tip,
+.md-typeset details.tip,
+.md-typeset .admonition.success,
+.md-typeset details.success {
+  border-left-color: var(--id-success);
+  background: var(--id-success-soft);
+}
+.md-typeset .admonition-title {
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--id-ink);
 }
 
 /* == Search and footer ==================================================== */
@@ -333,13 +261,24 @@ body {
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-sm);
 }
+.md-search__input {
+  color: var(--id-ink);
+}
+.md-search__input::placeholder {
+  color: var(--id-muted);
+}
 .md-search__output {
   background: var(--id-surface-solid);
   border-radius: var(--id-radius-card);
-  box-shadow: var(--id-shadow-card);
+  box-shadow: var(--id-shadow-float);
+  color: var(--id-text);
 }
 .md-search__result:hover {
+  background: var(--id-fill);
   box-shadow: var(--id-shadow-card-hover);
+}
+.md-search__result .md-search-result__title {
+  color: var(--id-accent-text);
 }
 .md-footer {
   border-top: 1px solid var(--id-line);
@@ -354,28 +293,12 @@ body {
   text-transform: uppercase;
 }
 
-/* == Example-chat screenshots use mdBook theme classes; map Material dark. */
-[data-md-color-scheme='slate'] .wa-chat,
-[data-md-color-scheme='slate'] .designer-panel {
-  filter: invert(1) hue-rotate(180deg);
-}
-
 /* == App screens stay legible on small viewports ========================== */
 .md-typeset img,
 .md-typeset svg {
   max-width: 100%;
   height: auto;
 }
-
-@media (max-width: 700px) {
-  .md-header__button.md-logo::after,
-  .md-header__source {
-    display: none;
-  }
-  .md-header__inner {
-    padding: 0 var(--id-space-4);
-  }
-  .md-typeset table:not([class]) {
-    font-size: var(--id-text-sm);
-  }
+.md-typeset pre {
+  overflow-x: auto;
 }

@@ -346,7 +346,6 @@
    - [The gbapp Philosophy: Let Machines Do Machine Work 🟡 BETA](./dev/architecture/philosophy.md)
    - [Scaling and Load Balancing 🟡 BETA](./dev/architecture/scaling.md)
    - [Service Layer 🟡 BETA](./dev/architecture/services.md)
-   - [Package Documentation Overview 🟡 BETA](./dev/architecture/summary.md)
    - [Platform Analytics Template (analytics.gbai) 🟡 BETA](./dev/architecture/template-analytics.md)
    - [API Client Template (api-client.gbai) 🟡 BETA](./dev/architecture/template-api-client.md)
    - [Attendance CRM Template (attendance-crm.gbai) 🟡 BETA](./dev/architecture/template-attendance-crm.md)
@@ -534,7 +533,6 @@
 
    - [REST API & Tools 🟡 BETA](./dev/api/README.md)
    - [Generated REST reference 🟡 BETA](./dev/api/generated/README.md)
-   - [Admin API (Full) 🟡 BETA](./dev/api/admin-api-full.md)
    - [Admin API 🟡 BETA](./dev/api/admin-api.md)
    - [AI API 🟡 BETA](./dev/api/ai-api.md)
    - [Analytics API 🟡 BETA](./dev/api/analytics-api.md)

@@ -41,4 +41,5 @@ Shipped starting points live in `bottemplates/bots/**/*.gbai` and are deployed d
 ## Related
 
 - [.gbdialog Dialogs](./gbdialog.md) — the script prefix.
-- [Package Documentation Overview](./summary.md) — the full prefix map.
+- [Bot content packages](./architecture.md#bot-content-packages) — the full prefix map (merged into Architecture Overview).
+- [Drive settings](../../admin/deploy/drive.md) — where buckets are configured (Admin guide).

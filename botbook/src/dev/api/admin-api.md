@@ -52,8 +52,16 @@ HTTP/1.1 200 OK
 - Routes require an authenticated session unless listed in the anonymous allowlist in `botsecurity-auth/src/auth_api/public_routes.rs`.
 - `/api/admin/**` is admin-only under the RBAC route permissions in `botsecurity-auth/src/rbac_middleware/routes_admin.rs`.
 - The generated table does not model request or response fields; consult the mounted handler for them.
+- This is the canonical page: the former "Admin API (Full)" page was merged here and its URLs redirect to this one.
 
 ## Related
 
 - [Generated api-admin reference](./generated/api-admin.md) - Full verified route table.
-- [Chapter overview](./README.md)
+- [User Security](./user-security.md)
+- [Compliance API](./compliance-api.md)
+- [Monitoring API](./monitoring-api.md)
+- [Billing API](./billing-api.md)
+- [API Endpoints](../../admin/security/api-endpoints.md) — operator-facing endpoint policy (Admin guide).
+- [Bot Authentication](../../admin/security/bot-auth.md) — how requests are identified (Admin guide).
+- [Settings and integrations](../../desktop/07-settings-and-integrations.md) — the user-facing surface (Standard guide).
+- [REST API & Tools](./README.md) — chapter overview.

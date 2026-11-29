@@ -1,0 +1,73 @@
+/*
+ * MkDocs Material palette aliases — every Material colour resolves through a
+ * --id-* identity token. This is the "accent-only theming" contract: the
+ * palette switch in mkdocs.yml only toggles the scheme; the hues themselves
+ * come from identity-tokens.css. Loaded by MkDocs after its own palette CSS,
+ * so these :root declarations win on equal specificity.
+ *
+ * Never add a literal colour here. Add the token in identity-tokens.css and
+ * reference it with var(--id-...).
+ */
+
+:root {
+  /* Canvas */
+  --md-default-bg-color: var(--id-paper);
+  --md-default-bg-color--light: var(--id-fill);
+  --md-default-bg-color--lighter: var(--id-line-soft);
+  --md-default-bg-color--lightest: var(--id-line);
+  --md-default-fg-color: var(--id-text);
+  --md-default-fg-color--light: var(--id-muted);
+  --md-default-fg-color--lighter: var(--id-muted);
+  --md-default-fg-color--lightest: var(--id-line);
+
+  /* Primary = surfaces and strong ink, not a second accent */
+  --md-primary-bg-color: var(--id-ink);
+  --md-primary-bg-color--light: var(--id-muted);
+  --md-primary-fg-color: var(--id-surface-solid);
+  --md-primary-fg-color--light: var(--id-fill);
+  --md-primary-fg-color--dark: var(--id-line);
+
+  /* Accent = the single identity hue family */
+  --md-accent-fg-color: var(--id-accent-text);
+  --md-accent-fg-color--light: var(--id-accent-hover);
+  --md-accent-fg-color--transparent: var(--id-accent-soft);
+  --md-accent-bg-color: var(--id-surface-solid);
+  --md-accent-bg-color--light: var(--id-fill);
+
+  /* Prose */
+  --md-typeset-color: var(--id-text);
+  --md-typeset-a-color: var(--id-accent-text);
+  --md-typeset-kbd-color: var(--id-surface-solid);
+  --md-typeset-kbd-border-color: var(--id-line);
+  --md-typeset-kbd-accent-color: var(--id-accent-text);
+  --md-typeset-mark-color: var(--id-accent-soft);
+  --md-typeset-table-color: var(--id-line);
+  --md-typeset-table-color--light: var(--id-line-soft);
+  --md-typeset-del-color: var(--id-danger-soft);
+  --md-typeset-ins-color: var(--id-success-soft);
+
+  /* Code and syntax — mapped to the identity --id-hl-* family */
+  --md-code-bg-color: var(--id-fill);
+  --md-code-fg-color: var(--id-ink);
+  --md-code-hl-color: var(--id-accent);
+  --md-code-hl-color--light: var(--id-accent-soft);
+  --md-code-hl-number-color: var(--id-hl-number);
+  --md-code-hl-special-color: var(--id-hl-attr);
+  --md-code-hl-function-color: var(--id-hl-function);
+  --md-code-hl-constant-color: var(--id-hl-keyword);
+  --md-code-hl-keyword-color: var(--id-hl-keyword);
+  --md-code-hl-string-color: var(--id-hl-string);
+  --md-code-hl-name-color: var(--id-fg);
+  --md-code-hl-operator-color: var(--id-muted);
+  --md-code-hl-punctuation-color: var(--id-muted);
+  --md-code-hl-comment-color: var(--id-hl-comment);
+  --md-code-hl-generic-color: var(--id-hl-tag);
+  --md-code-hl-variable-color: var(--id-hl-attr);
+
+  /* Footer */
+  --md-footer-bg-color: var(--id-paper);
+  --md-footer-bg-color--dark: var(--id-fill);
+  --md-footer-fg-color: var(--id-muted);
+  --md-footer-fg-color--light: var(--id-muted);
+  --md-footer-fg-color--lighter: var(--id-muted);
+}

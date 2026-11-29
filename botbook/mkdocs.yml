@@ -25,7 +25,11 @@ theme:
   name: material
   custom_dir: overrides
   logo: assets/gb-logo.svg
+  # Local Inter/Fira Sans woff2 only — Material's Google Fonts loader is off.
   font: false
+  # The named Material colours are neutralised by assets/css/material-aliases.css:
+  # every --md-* colour resolves through a --id-* identity token, so only the
+  # accent may vary. The toggle below switches the scheme, not a second palette.
   palette:
     - scheme: slate
       primary: orange
@@ -57,10 +61,16 @@ plugins:
   - literate-nav:
       nav_file: NAV.md
 
+# Cascade order matters: tokens → Material aliases → components → legacy
+# sample-dialog CSS → identity overrides for those samples → a11y/mobile.
 extra_css:
+  - assets/css/identity-tokens.css
+  - assets/css/material-aliases.css
   - assets/docs-theme.css
   - whatsapp-chat.css
   - designer-panel.css
+  - assets/css/demo-surfaces.css
+  - assets/css/a11y.css
 
 extra:
   generator_note: Reference pages are generated from source. Do not edit them by hand.

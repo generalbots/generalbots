@@ -36,4 +36,5 @@ Templates are deployed during bootstrap; see the template loader in the server s
 
 - [Template Samples & Conversations](./template-samples.md) — example dialogs.
 - [.gbai Architecture](./gbai.md) — the package layout.
-- [Package Documentation Overview](./summary.md) — the prefix map.
+- [Bot content packages](./architecture.md#bot-content-packages) — the prefix map (merged into Architecture Overview).
+- [Create your first bot](../../desktop/interface/how-to/create-first-bot.md) — deploy a shipped template (Standard guide).

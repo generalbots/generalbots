@@ -47,4 +47,4 @@ General Bots is one Rust workspace: a `botserver` binary plus feature libraries 
 
 - [Installation](../../desktop/getting-started/installation.md) — set up a local environment.
 - [BASIC Reference](../basic/README.md) — the scripting surface.
-- [Package Documentation Overview](./summary.md) — the `.gb*` package types.
+- [Bot content packages](./architecture.md#bot-content-packages) — the `.gb*` package types (merged into Architecture Overview).

@@ -387,13 +387,25 @@
   audience: developer
   guide: dev
   chapter: dev/architecture
-  new: dev/architecture/summary.md
-  action: keep
-  canonical: null
+  new: dev/architecture/architecture.md
+  action: merge
+  canonical: dev/architecture/architecture.md
+  merge_into: dev/architecture/architecture.md
+  owner: null
+  notes: 'Merged into dev/architecture/architecture.md (#3006): the prefix map and runtime source tables are now the "Bot content packages" section.'
+  style_scope: legacy
+- old: dev/architecture/summary.md
+  title: Package Documentation Overview 🟡 BETA
+  audience: developer
+  guide: dev
+  chapter: dev/architecture
+  new: dev/architecture/architecture.md
+  action: retire
+  canonical: dev/architecture/architecture.md
   merge_into: null
   owner: null
-  notes: ''
-  style_scope: legacy
+  notes: 'Published alias retired with a 301 to Architecture Overview (#3006).'
+  style_scope: new
 - old: 02-architecture-packages/template-analytics.md
   title: Platform Analytics Template (analytics.gbai) 🟡 BETA
   audience: developer
@@ -4863,13 +4875,25 @@
   audience: developer
   guide: dev
   chapter: dev/api
-  new: dev/api/admin-api-full.md
-  action: keep
-  canonical: null
+  new: dev/api/admin-api.md
+  action: merge
+  canonical: dev/api/admin-api.md
+  merge_into: dev/api/admin-api.md
+  owner: null
+  notes: 'Merged into dev/api/admin-api.md (#3006): identical endpoint table, richer Related links kept on the canonical page.'
+  style_scope: legacy
+- old: dev/api/admin-api-full.md
+  title: Admin API (Full) 🟡 BETA
+  audience: developer
+  guide: dev
+  chapter: dev/api
+  new: dev/api/admin-api.md
+  action: retire
+  canonical: dev/api/admin-api.md
   merge_into: null
   owner: null
-  notes: ''
-  style_scope: legacy
+  notes: 'Published alias retired with a 301 to the canonical Admin API page (#3006).'
+  style_scope: new
 - old: 08-rest-api-tools/admin-api.md
   title: Admin API 🟡 BETA
   audience: developer

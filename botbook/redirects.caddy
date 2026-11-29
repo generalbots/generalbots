@@ -33,7 +33,7 @@ redir /02-architecture-packages/observability.html /dev/architecture/observabili
 redir /02-architecture-packages/philosophy.html /dev/architecture/philosophy.html 301
 redir /02-architecture-packages/scaling.html /dev/architecture/scaling.html 301
 redir /02-architecture-packages/services.html /dev/architecture/services.html 301
-redir /02-architecture-packages/summary.html /dev/architecture/summary.html 301
+redir /02-architecture-packages/summary.html /dev/architecture/architecture.html 301
 redir /02-architecture-packages/template-analytics.html /dev/architecture/template-analytics.html 301
 redir /02-architecture-packages/template-api-client.html /dev/architecture/template-api-client.html 301
 redir /02-architecture-packages/template-attendance-crm.html /dev/architecture/template-attendance-crm.html 301
@@ -405,7 +405,7 @@ redir /07-user-interface/structure.html /desktop/interface/structure.html 301
 redir /07-user-interface/suite-manual.html /desktop/interface/suite-manual.html 301
 redir /07-user-interface/ui-structure.html /desktop/interface/ui-structure.html 301
 redir /07-user-interface/ws-protocol.html /desktop/interface/ws-protocol.html 301
-redir /08-rest-api-tools/admin-api-full.html /dev/api/admin-api-full.html 301
+redir /08-rest-api-tools/admin-api-full.html /dev/api/admin-api.html 301
 redir /08-rest-api-tools/admin-api.html /dev/api/admin-api.html 301
 redir /08-rest-api-tools/ai-api.html /dev/api/ai-api.html 301
 redir /08-rest-api-tools/analytics-api.html /dev/api/analytics-api.html 301
@@ -793,6 +793,8 @@ redir /4-dev/index.html /dev/index.html 301
 redir /VERIFICATION-CHECKLIST.html /desktop/verification-checklist.html 301
 redir /assets/roadmap-complete.html /desktop/roadmap-complete.html 301
 redir /contact/index.html /desktop/contact.html 301
+redir /dev/api/admin-api-full.html /dev/api/admin-api.html 301
+redir /dev/architecture/summary.html /dev/architecture/architecture.html 301
 redir /features.html /desktop/features.html 301
 redir /glossary.html /dev/reference/glossary.html 301
 redir /introduction.html /desktop/introduction.html 301

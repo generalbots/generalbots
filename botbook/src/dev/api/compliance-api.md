@@ -57,4 +57,5 @@ HTTP/1.1 200 OK
 - [Generated api-compliance reference](./generated/api-compliance.md) - Full verified route table.
 - [Legal / LGPD API](./legal-api.md)
 - [Security API](./security-api.md)
-- [Audit Logs](./admin-api-full.md)
+- [Admin API and audit](./admin-api.md) — canonical admin route reference.
+- [Compliance requirements](../../admin/security/compliance-requirements.md) — operator policy (Admin guide).
