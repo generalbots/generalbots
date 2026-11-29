@@ -61,6 +61,9 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ui/social/**", "GET", ""),
         RoutePermission::new("/api/ui/settings/**", "GET", ""),
         RoutePermission::new("/api/ui/autotask/**", "GET", ""),
+        // Task creation from the suite's quick-intent box POSTs here; without
+        // this rule default-deny returned 403 before the handler ran.
+        RoutePermission::new("/api/ui/autotask/**", "POST", ""),
         RoutePermission::new("/api/ui/email/**", "GET", ""),
         RoutePermission::new("/api/ui/email/**", "POST", ""),
 
