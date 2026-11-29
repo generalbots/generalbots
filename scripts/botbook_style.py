@@ -90,7 +90,8 @@ def legacy_pages(base: Path) -> list[Path]:
 def gated_pages(base: Path) -> list[Path]:
     deferred = {p.relative_to(base).as_posix() for p in legacy_pages(base)}
     return [p for p in guide_pages(base, GUIDES)
-            if p.relative_to(base).as_posix() not in deferred]
+            if p.relative_to(base).as_posix() not in deferred
+            and '/_toc/' not in p.relative_to(base).as_posix()]
 
 
 def main() -> int:

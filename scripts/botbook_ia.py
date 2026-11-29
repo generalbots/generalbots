@@ -46,7 +46,7 @@ def main():
         problems.append(f'duplicate old paths: {dupes[:10]}')
 
     actual = {p.relative_to(SRC).as_posix() for p in SRC.rglob('*.md')
-              if p.name not in SKIP}
+              if p.name not in SKIP and '/_toc/' not in p.relative_to(SRC).as_posix()}
     targets = [r['new'] for r in rows if r['action'] in ACTIVE]
     dup_targets = [k for k, v in Counter(targets).items() if v > 1]
     if dup_targets:

@@ -35,7 +35,7 @@ def main() -> int:
     args = parser.parse_args()
 
     pages = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.md")
-                   if p.name not in SKIP)
+                   if p.name not in SKIP and '/_toc/' not in p.relative_to(SRC).as_posix())
     legacy = [p for p in pages if LEGACY.match(p)]
     per_root = Counter(guide_of(p) or "other" for p in pages)
 

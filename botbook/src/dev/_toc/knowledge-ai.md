@@ -1,0 +1,41 @@
+# Contents — Knowledge & AI 🟡 BETA
+
+Articles in the **Dev** guide under **Knowledge & AI 🟡 BETA**. This is the table of contents for that sidebar section.
+
+- [Knowledge & AI 🟡 BETA](../knowledge-ai/README.md)
+- [AI and LLM 🟡 BETA](../knowledge-ai/ai-llm.md)
+- [AI Sheet Cache 🟡 BETA](../knowledge-ai/ai-sheet-cache.md)
+- [LLM-Assisted Attendant Features 🟡 BETA](../knowledge-ai/attendant-llm-assist.md)
+- [Automation 🟡 BETA](../knowledge-ai/automation.md)
+- [Caching 🟡 BETA](../knowledge-ai/caching.md)
+- [Channel Setup Guide 🟡 BETA](../knowledge-ai/channel-setup.md)
+- [Multi-Channel Support 🟡 BETA](../knowledge-ai/channels.md)
+- [Conversation Management 🟡 BETA](../knowledge-ai/conversation.md)
+- [Core Features 🟡 BETA](../knowledge-ai/core-features.md)
+- [Drive Monitor 🟡 BETA](../knowledge-ai/drive-monitor.md)
+- [Feature Editions 🟡 BETA](../knowledge-ai/editions.md)
+- [Email Integration 🟡 BETA](../knowledge-ai/email.md)
+- [Episodic Memory 🟡 BETA](../knowledge-ai/episodic-memory.md)
+- [Cargo Feature Map 🟡 BETA](../knowledge-ai/feature-map.md)
+- [Retrieval and RAG 🟡 BETA](../knowledge-ai/hybrid-search.md)
+- [Document Indexing 🟡 BETA](../knowledge-ai/indexing.md)
+- [Intelligent Email Triaging 🟡 BETA](../knowledge-ai/intelligent-email-triaging.md)
+- [KB and TOOL System Documentation 🟡 BETA](../knowledge-ai/kb-and-tools.md)
+- [Knowledge Base 🟡 BETA](../knowledge-ai/knowledge-base.md)
+- [Enterprise Platform Migration 🟡 BETA](../knowledge-ai/m365-comparison.md)
+- [Memory Management 🟡 BETA](../knowledge-ai/memory-management.md)
+- [Multi-Agent Office Suite — Design Document (vision and plan) 🟡 BETA](../knowledge-ai/multi-agent-design.md)
+- [Multi-Agent Orchestration 🟡 BETA](../knowledge-ai/multi-agent-orchestration.md)
+- [Platform Capabilities 🟡 BETA](../knowledge-ai/platform-comparison.md)
+- [Project App User Guide 🟡 BETA](../knowledge-ai/project-app.md)
+- [Projects 🟡 BETA](../knowledge-ai/projects.md)
+- [Storage and Data 🟡 BETA](../knowledge-ai/storage.md)
+- [Knowledge Base System Overview 🟡 BETA](../knowledge-ai/summary.md)
+- [Transfer to Human 🟡 BETA](../knowledge-ai/transfer-to-human.md)
+- [Vector Collections 🟡 BETA](../knowledge-ai/vector-collections.md)
+- [What's New 🟡 BETA](../knowledge-ai/whats-new.md)
+- [Meeting Whiteboard User Guide 🟡 BETA](../knowledge-ai/whiteboard.md)
+
+## Related
+
+- [Dev guide](../index.md)

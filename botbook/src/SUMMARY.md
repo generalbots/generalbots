@@ -2,6 +2,7 @@
 
 ## Start here
 
+   - [Table of contents](./lite/_toc/start-here.md)
    - [Lite guide](./index.md)
    - [Start using GB Lite](./lite/01-start.md)
    - [Talk to the assistant](./lite/02-assistant.md)
@@ -14,6 +15,7 @@
 
 ## Start here
 
+   - [Table of contents](./desktop/_toc/start-here.md)
    - [Standard Guide — the full suite](./desktop/index.md)
    - [Find an app](./desktop/01-find-an-app.md)
    - [Chat — ask and answer](./desktop/02-chat.md)
@@ -26,6 +28,7 @@
 
 ## Help and reference
 
+   - [Table of contents](./desktop/_toc/help-and-reference.md)
    - [Contact 🟡 BETA](./desktop/contact.md)
    - [Feature System 🟡 BETA](./desktop/features.md)
    - [Introduction to General Bots 🟡 BETA](./desktop/introduction.md)
@@ -35,6 +38,7 @@
 
 ## Run and Talk 🟡 BETA
 
+   - [Table of contents](./desktop/_toc/getting-started.md)
    - [Run and Talk 🟡 BETA](./desktop/getting-started/README.md)
    - [First Conversation 🟡 BETA](./desktop/getting-started/first-conversation.md)
    - [Installation 🟡 BETA](./desktop/getting-started/installation.md)
@@ -45,6 +49,7 @@
 
 ## User Interface 🟡 BETA
 
+   - [Table of contents](./desktop/_toc/interface.md)
    - [User Interface 🟡 BETA](./desktop/interface/README.md)
    - [How To... Tutorials](./desktop/interface/how-to/README.md)
    - [Localization (i18n) 🟡 BETA](./desktop/interface/i18n/README.md)
@@ -163,6 +168,7 @@
 
 ## Office in the Suite 🟡 PREVIEW — IN TEST
 
+   - [Table of contents](./desktop/_toc/office.md)
    - [Office in the Suite 🟡 PREVIEW — IN TEST](./desktop/office/README.md)
    - [Current limitations](./desktop/office/current-limitations.md)
    - [Working in the editors](./desktop/office/editors.md)
@@ -172,6 +178,7 @@
 
 ## Run the server
 
+   - [Table of contents](./admin/_toc/run-the-server.md)
    - [Admin](./admin/index.md)
    - [Install](./admin/01-install.md)
    - [Configure](./admin/02-configure.md)
@@ -183,6 +190,7 @@
 
 ## Channels & Connectivity 🟡 BETA
 
+   - [Table of contents](./admin/_toc/channels.md)
    - [Channels & Connectivity 🟡 BETA](./admin/channels/README.md)
    - [Connector Catalog](./admin/channels/connectors/index.md)
    - [Attendance Queue Module 🟡 BETA](./admin/channels/attendance-queue.md)
@@ -222,6 +230,7 @@
 
 ## Security 🟡 BETA
 
+   - [Table of contents](./admin/_toc/security.md)
    - [Security 🟡 BETA](./admin/security/README.md)
    - [OSV, VEX and NVD advisory sync](./admin/security/advisory-feeds-osv-nvd.md)
    - [Advisory subscriptions](./admin/security/advisory-subscriptions.md)
@@ -266,6 +275,7 @@
 
 ## Configuration & Deployment 🟡 BETA
 
+   - [Table of contents](./admin/_toc/deploy.md)
    - [Configuration & Deployment 🟡 BETA](./admin/deploy/README.md)
    - [Operations: on-call, SLOs and runbooks 🟡 BETA](./admin/deploy/operations/README.md)
    - [config.csv Format 🟡 BETA](./admin/deploy/config-csv.md)
@@ -294,6 +304,7 @@
 
 ## Hardware & Scaling 🟡 BETA
 
+   - [Table of contents](./admin/_toc/scale.md)
    - [Hardware & Scaling 🟡 BETA](./admin/scale/README.md)
    - [Beginner's Guide: Buying Your First SBC 🟡 BETA](./admin/scale/buying-guide.md)
    - [Database Optimization 🟡 BETA](./admin/scale/database-optimization.md)
@@ -308,6 +319,7 @@
 
 ## Developer path
 
+   - [Table of contents](./dev/_toc/developer-path.md)
    - [Dev](./dev/index.md)
    - [Architecture](./dev/01-architecture.md)
    - [BASIC](./dev/02-basic.md)
@@ -321,6 +333,7 @@
 
 ## Architecture & Packages 🟡 BETA
 
+   - [Table of contents](./dev/_toc/architecture.md)
    - [Architecture & Packages 🟡 BETA](./dev/architecture/README.md)
    - [Architecture Overview 🟡 BETA](./dev/architecture/architecture.md)
    - [Autonomous Task AI 🟡 BETA](./dev/architecture/autonomous-tasks.md)
@@ -367,6 +380,7 @@
 
 ## BASIC Scripting 🟡 BETA
 
+   - [Table of contents](./dev/_toc/basic.md)
    - [BASIC Scripting 🟡 BETA](./dev/basic/README.md)
    - [Generated BASIC Reference](./dev/basic/generated/index.md)
    - [BASIC keywords: agent](./dev/basic/generated/agent.md)
@@ -531,6 +545,7 @@
 
 ## REST API & Tools 🟡 BETA
 
+   - [Table of contents](./dev/_toc/api.md)
    - [REST API & Tools 🟡 BETA](./dev/api/README.md)
    - [Generated REST reference 🟡 BETA](./dev/api/generated/README.md)
    - [Admin API 🟡 BETA](./dev/api/admin-api.md)
@@ -705,6 +720,7 @@
 
 ## Multi-Agent Orchestration 🟡 BETA
 
+   - [Table of contents](./dev/_toc/multi-agent.md)
    - [Multi-Agent Orchestration 🟡 BETA](./dev/multi-agent/README.md)
    - [Agent Workspaces 🟡 BETA](./dev/multi-agent/agent-workspaces.md)
    - [API Reference 🟡 BETA](./dev/multi-agent/api-reference.md)
@@ -716,6 +732,7 @@
 
 ## Knowledge & AI 🟡 BETA
 
+   - [Table of contents](./dev/_toc/knowledge-ai.md)
    - [Knowledge & AI 🟡 BETA](./dev/knowledge-ai/README.md)
    - [AI and LLM 🟡 BETA](./dev/knowledge-ai/ai-llm.md)
    - [AI Sheet Cache 🟡 BETA](./dev/knowledge-ai/ai-sheet-cache.md)
@@ -752,6 +769,7 @@
 
 ## AI OS 🟡 BETA
 
+   - [Table of contents](./dev/_toc/ai-os.md)
    - [AI OS 🟡 BETA](./dev/ai-os/README.md)
    - [Agent Mode & Snapshots](./dev/ai-os/agent-mode.md)
    - [General Bots OS (laptop appliance)](./dev/ai-os/appliance.md)
@@ -768,6 +786,7 @@
 
 ## Ecosystem & Reference 🟡 BETA
 
+   - [Table of contents](./dev/_toc/reference.md)
    - [Ecosystem & Reference 🟡 BETA](./dev/reference/README.md)
    - [Generated Database Reference](./dev/reference/schema/index.md)
    - [Schema: agents](./dev/reference/schema/agents.md)
