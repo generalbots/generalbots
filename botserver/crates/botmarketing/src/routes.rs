@@ -102,6 +102,8 @@ pub async fn track_email_open_pixel(
             .execute(&mut conn)
             {
                 log::warn!("Failed to record email open pixel: {e}");
+            } else {
+                crate::campaign_activity::mirror_email_event(&mut conn, token_uuid, "opened");
             }
 
             log::info!(
@@ -173,6 +175,7 @@ fn record_click(conn: &mut PgConnection, tracking_id: uuid::Uuid) {
         log::error!("Email click not recorded for tracking_id={tracking_id}: {e}");
     } else {
         log::info!("Email click tracked: tracking_id={tracking_id}");
+        crate::campaign_activity::mirror_email_event(conn, tracking_id, "clicked");
     }
 }
 
