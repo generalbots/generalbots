@@ -322,6 +322,9 @@ pub async fn send_campaign(
     // CRM suppression are applied even if list membership is stale.
     let suppressed = crate::segment::suppressed_crm_emails(&mut conn, campaign.branch_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
+    // #3074 — `email_tracking.recipient_id` is an FK to marketing_contacts,
+    // not to crm_contacts. Keep the recipient row id separate from the CRM
+    // contact id so tracking inserts cannot violate that constraint.
     let contacts: Vec<(Uuid, String, String)> = if let Some(ids) = &req.contact_ids {
         let query = marketing_contacts::table
             .filter(marketing_contacts::id.eq_any(ids))
@@ -340,15 +343,15 @@ pub async fn send_campaign(
         let query = marketing_recipients::table
             .filter(marketing_recipients::campaign_id.eq(campaign_id))
             .select((
-                marketing_recipients::contact_id,
+                marketing_recipients::id,
                 marketing_recipients::email,
                 marketing_recipients::name,
             ))
-            .load::<(Option<Uuid>, Option<String>, Option<String>)>(&mut conn)
+            .load::<(Uuid, Option<String>, Option<String>)>(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
         let linked: Vec<(Uuid, String, String)> = query
             .into_iter()
-            .map(|(rcid, email, name)| (rcid.unwrap_or_else(Uuid::new_v4), email.unwrap_or_else(String::new), name.unwrap_or_else(String::new)))
+            .map(|(rid, email, name)| (rid, email.unwrap_or_else(String::new), name.unwrap_or_else(String::new)))
             .collect();
         crate::segment::drop_suppressed(linked, &suppressed)
     };
@@ -471,14 +474,14 @@ pub async fn send_campaign(
 fn set_recipient_status(
     conn: &mut diesel::PgConnection,
     campaign_id: Uuid,
-    contact_id: Uuid,
+    recipient_id: Uuid,
     status: &str,
     error_message: Option<String>,
 ) -> diesel::QueryResult<usize> {
     diesel::update(
         marketing_recipients::table
             .filter(marketing_recipients::campaign_id.eq(campaign_id))
-            .filter(marketing_recipients::contact_id.eq(contact_id)),
+            .filter(marketing_recipients::id.eq(recipient_id)),
     )
     .set((
         marketing_recipients::status.eq(status),
