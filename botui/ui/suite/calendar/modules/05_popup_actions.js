@@ -84,6 +84,42 @@
         if (window.confirm(message)) removeEvent(id);
     }
 
+    // The "Add calendar" button targets #calendar-modal-content, which the
+    // shell never creates. Fetch the fragment and host it in a real modal.
+    function showCalendarForm() {
+        var host = document.getElementById("calendar-modal-content");
+        if (!host) {
+            host = document.createElement("div");
+            host.className = "modal hidden";
+            host.id = "calendar-modal-content";
+            var inner = document.createElement("div");
+            inner.className = "modal-content";
+            host.appendChild(inner);
+            document.body.appendChild(host);
+        }
+        fetch("/api/ui/calendar/calendars/new")
+            .then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.text();
+            })
+            .then(function (html) {
+                var inner = host.querySelector(".modal-content");
+                if (!inner) return;
+                inner.innerHTML = html.replace(/closeModal\(\)/g, "window.GBCloseCalendarModal()");
+                host.classList.remove("hidden");
+            })
+            .catch(function (err) {
+                if (window.GBToasts && window.GBToasts.show) {
+                    window.GBToasts.show(t("nav-calendar", "Calendar"), "Load failed: " + err.message, "error");
+                }
+            });
+    }
+
+    window.GBCloseCalendarModal = function () {
+        var host = document.getElementById("calendar-modal-content");
+        if (host) host.classList.add("hidden");
+    };
+
     var baseShow = window.CalendarModule && window.CalendarModule.showEventPopup;
     if (baseShow && typeof baseShow === "function") {
         window.CalendarModule.showEventPopup = function (e, id) {
@@ -92,7 +128,26 @@
         };
     }
 
+    // Chips are wired to the module's private showEventPopup(), so the
+    // exported wrapper above is not enough. Capture the chip click and
+    // resolve its event from the shared calendar state by title.
     document.addEventListener("click", function (e) {
+        var chip = e.target.closest && e.target.closest(".event-chip-week");
+        if (chip) {
+            var label = (chip.textContent || "").trim();
+            var matches = (window.__calCS && Array.isArray(window.__calCS.events))
+                ? window.__calCS.events.filter(function (x) { return (x.title || "").trim() === label; }) : [];
+            if (matches.length === 1) currentId = matches[0].id;
+        }
+    }, true);
+
+    document.addEventListener("click", function (e) {
+        if (e.target.closest('[data-i18n-title="calendar-add-calendar"]')) {
+            e.preventDefault();
+            e.stopPropagation();
+            showCalendarForm();
+            return;
+        }
         if (!currentId) return;
         if (e.target.closest("#edit-event")) {
             var evt = eventById(currentId);
