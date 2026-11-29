@@ -624,3 +624,14 @@ tasks-intent-error = 出错了
 tasks-intent-failed = 处理响应失败
 
 docs-export-degraded = 导出时未包含表格/图表：源数据不可用（已跳过 {count} 项）
+
+# 3073 campaign approval gate
+campaigns-col-approval = 审批
+campaigns-col-recipients = 收件人
+campaigns-approval-request = 请求审核
+campaigns-approval-approve = 批准
+campaigns-approval-reject = 拒绝
+campaigns-approval-none = 未请求
+campaigns-approval-pending = 审核中
+campaigns-approval-approved = 已批准
+campaigns-approval-rejected = 已拒绝

@@ -844,3 +844,14 @@ artifact-drawing-not-started = The drawing has not started yet
 app-kit-api-error = API error
 app-kit-download-complete = Download complete
 app-kit-download-failed = Download failed
+
+# 3073 campaign approval gate
+campaigns-col-approval = Approval
+campaigns-col-recipients = Recipients
+campaigns-approval-request = Request review
+campaigns-approval-approve = Approve
+campaigns-approval-reject = Reject
+campaigns-approval-none = Not requested
+campaigns-approval-pending = Pending review
+campaigns-approval-approved = Approved
+campaigns-approval-rejected = Rejected

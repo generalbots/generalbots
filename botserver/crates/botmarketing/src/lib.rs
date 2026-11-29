@@ -2,6 +2,7 @@ pub mod advisor;
 pub mod ai;
 pub mod scope;
 pub mod campaign;
+pub mod campaign_approval;
 pub mod campaigns;
 pub mod click_sign;
 pub mod compliance;

@@ -819,3 +819,14 @@ tasks-status-complete = 완료
 tasks-status-paused = 일시 중지됨
 tasks-status-running = 실행 중
 templates-title = 메시지 템플릿
+
+# 3073 campaign approval gate
+campaigns-col-approval = 승인
+campaigns-col-recipients = 수신자
+campaigns-approval-request = 검토 요청
+campaigns-approval-approve = 승인
+campaigns-approval-reject = 거절
+campaigns-approval-none = 요청 없음
+campaigns-approval-pending = 검토 중
+campaigns-approval-approved = 승인됨
+campaigns-approval-rejected = 거절됨

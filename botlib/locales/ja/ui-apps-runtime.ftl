@@ -624,3 +624,14 @@ tasks-intent-error = 問題が発生しました
 tasks-intent-failed = 応答の処理に失敗しました
 
 docs-export-degraded = 表/グラフなしでエクスポート: 元データが利用できません ({count} 件をスキップ)
+
+# 3073 campaign approval gate
+campaigns-col-approval = 承認
+campaigns-col-recipients = 受信者
+campaigns-approval-request = レビュー依頼
+campaigns-approval-approve = 承認
+campaigns-approval-reject = 拒否
+campaigns-approval-none = 未依頼
+campaigns-approval-pending = レビュー待ち
+campaigns-approval-approved = 承認済み
+campaigns-approval-rejected = 拒否済み

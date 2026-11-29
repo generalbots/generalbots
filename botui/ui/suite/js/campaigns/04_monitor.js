@@ -2,6 +2,11 @@
 
 window.CampStudio = window.CampStudio || {};
 
+// #3073 — locale-aware labels with an English fallback.
+function label(key, fallback) {
+  return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+}
+
 window.CampStudio.monitor = {
 
   async load() {
@@ -38,7 +43,15 @@ window.CampStudio.monitor = {
     if (!tbody) return;
 
     var rows = st.campaigns.map(function (c) {
-      return { id: c.id, name: c.name, channel: c.campaign_type || c.channel || "email", status: c.status || "draft", metrics: c.metrics || {}, created_at: c.created_at };
+      return {
+        id: c.id,
+        name: c.name,
+        channel: c.campaign_type || c.channel || "email",
+        status: c.status || "draft",
+        metrics: c.metrics || {},
+        approval: (c.metrics && c.metrics.approval && c.metrics.approval.state) || "none",
+        created_at: c.created_at
+      };
     });
     st.igCampaigns.forEach(function (c) {
       rows.push({ id: c.id, name: c.title || c.name || "Instagram post", channel: "instagram", status: c.status || "draft", metrics: c.metrics || { sent: 1 }, created_at: c.created_at });
@@ -49,7 +62,7 @@ window.CampStudio.monitor = {
     var visible = filter === "all" ? rows : rows.filter(function (r) { return r.channel === filter; });
 
     if (visible.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="padding:40px;text-align:center;color:var(--text-secondary,#888);">No campaigns yet — click <strong>New Campaign</strong> to create your first one.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="11" style="padding:40px;text-align:center;color:var(--text-secondary,#888);">No campaigns yet — click <strong>New Campaign</strong> to create your first one.</td></tr>';
       if (totalsEl) totalsEl.textContent = "";
       return;
     }
@@ -65,12 +78,28 @@ window.CampStudio.monitor = {
         '<td>' + (m.opened || 0) + "</td>" +
         '<td>' + (m.clicked || 0) + "</td>" +
         '<td>' + (m.replied || 0) + "</td>" +
+        '<td><span class="campaign-approval ' + escapeHtml(r.approval) + '">' + escapeHtml(label("campaigns-approval-" + r.approval, r.approval)) + "</span></td>" +
+        '<td class="studio-m-recipients" data-campaign-id="' + encodeURIComponent(r.id) + '">…</td>' +
         '<td class="studio-m-actions">' +
+        (r.approval === "none" ? '<button class="campaign-action-btn" onclick="window.CampStudio.actions.requestApproval(\'' + encodeURIComponent(r.id) + '\')">' + escapeHtml(label("campaigns-approval-request", "Request review")) + '</button> ' : "") +
+        (r.approval === "pending" ? '<button class="campaign-action-btn" onclick="window.CampStudio.actions.decideApproval(\'' + encodeURIComponent(r.id) + '\',\'approve\')">' + escapeHtml(label("campaigns-approval-approve", "Approve")) + '</button> ' +
+          '<button class="campaign-action-btn" onclick="window.CampStudio.actions.decideApproval(\'' + encodeURIComponent(r.id) + '\',\'reject\')">' + escapeHtml(label("campaigns-approval-reject", "Reject")) + '</button> ' : "") +
         '<button class="campaign-action-btn primary" onclick="window.CampStudio.actions.openPublish(\'' + encodeURIComponent(r.id) + '\')">Publish 🚀</button> ' +
         '<button class="campaign-action-btn" onclick="window.CampStudio.actions.edit(\'' + encodeURIComponent(r.id) + '\')">Edit</button> ' +
         '<button class="campaign-action-btn" onclick="window.CampStudio.actions.remove(\'' + encodeURIComponent(r.id) + '\')" style="color:var(--danger,#ef4444);">Delete</button>' +
         "</td></tr>";
     }).join("");
+
+    // #3073 — fill the exact recipient count from the same pre-send endpoint
+    // the reviewer uses; never show a hardcoded or estimated number.
+    visible.forEach(function (r) {
+      var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + r.id + '"]');
+      if (!cell) return;
+      window.CampStudio.api.recipients(r.id).then(function (data) {
+        cell.textContent = data.recipients + " / " + (data.recipients + data.excluded);
+        cell.setAttribute("title", data.recipients + " eligible, " + data.excluded + " excluded by consent");
+      }).catch(function () { cell.textContent = "—"; });
+    });
 
     var t = this.totals(visible);
     if (totalsEl) {

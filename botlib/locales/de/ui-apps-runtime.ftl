@@ -624,3 +624,14 @@ tasks-intent-error = Etwas ist schiefgelaufen
 tasks-intent-failed = Antwort konnte nicht verarbeitet werden
 
 docs-export-degraded = Exportiert ohne Tabellen/Diagramme: Quelldaten nicht verfügbar ({count} übersprungen)
+
+# 3073 campaign approval gate
+campaigns-col-approval = Freigabe
+campaigns-col-recipients = Empfänger
+campaigns-approval-request = Prüfung anfordern
+campaigns-approval-approve = Genehmigen
+campaigns-approval-reject = Ablehnen
+campaigns-approval-none = Nicht angefordert
+campaigns-approval-pending = Prüfung ausstehend
+campaigns-approval-approved = Genehmigt
+campaigns-approval-rejected = Abgelehnt

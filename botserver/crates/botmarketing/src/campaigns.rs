@@ -286,6 +286,21 @@ pub async fn send_campaign(
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
 
+    // #3073 — a draft must be explicitly approved before any send path runs.
+    let approval_state = campaign
+        .metrics
+        .as_ref()
+        .and_then(|m| m.get("approval"))
+        .and_then(|a| a.get("state"))
+        .and_then(|s| s.as_str())
+        .unwrap_or("none");
+    if approval_state != "approved" {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "campaign approval required".to_string(),
+        ));
+    }
+
     let campaign_type = campaign.campaign_type.clone();
     let (_, _, bot_id) = state.get_scope();
 

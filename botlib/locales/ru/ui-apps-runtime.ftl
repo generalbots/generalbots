@@ -844,3 +844,14 @@ artifact-drawing-not-started = Рисунок еще не начался
 app-kit-api-error = Ошибка API
 app-kit-download-complete = Загрузка завершена
 app-kit-download-failed = Ошибка загрузки
+
+# 3073 campaign approval gate
+campaigns-col-approval = Одобрение
+campaigns-col-recipients = Получатели
+campaigns-approval-request = Запросить проверку
+campaigns-approval-approve = Одобрить
+campaigns-approval-reject = Отклонить
+campaigns-approval-none = Не запрошено
+campaigns-approval-pending = Ожидает проверки
+campaigns-approval-approved = Одобрено
+campaigns-approval-rejected = Отклонено

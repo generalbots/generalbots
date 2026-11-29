@@ -53,6 +53,23 @@ window.CampStudio.api = {
     if (!resp.ok) throw new Error("Failed to delete campaign: " + resp.status);
   },
 
+  // #3073 — approval workflow and the exact pre-send recipient count.
+  async approval(id, action) {
+    const resp = await fetch(this.baseUrl + "/" + id + "/approval", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: action }),
+    });
+    if (!resp.ok) throw new Error("Approval failed: " + resp.status);
+    return resp.json();
+  },
+
+  async recipients(id) {
+    const resp = await fetch(this.baseUrl + "/" + id + "/recipients");
+    if (!resp.ok) throw new Error("Recipient preview failed: " + resp.status);
+    return resp.json();
+  },
+
   async listInstagram() {
     try {
       const resp = await fetch(this.instagramUrl);

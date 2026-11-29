@@ -624,3 +624,14 @@ tasks-intent-error = Une erreur s'est produite
 tasks-intent-failed = Échec du traitement de la réponse
 
 docs-export-degraded = Exporté sans tableaux/graphiques : données source indisponibles ({count} ignorés)
+
+# 3073 campaign approval gate
+campaigns-col-approval = Approbation
+campaigns-col-recipients = Destinataires
+campaigns-approval-request = Demander une revue
+campaigns-approval-approve = Approuver
+campaigns-approval-reject = Refuser
+campaigns-approval-none = Non demandé
+campaigns-approval-pending = En attente de revue
+campaigns-approval-approved = Approuvé
+campaigns-approval-rejected = Refusé

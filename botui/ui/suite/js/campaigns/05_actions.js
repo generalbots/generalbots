@@ -181,6 +181,26 @@ window.CampStudio.actions = {
     }
   },
 
+  // #3073 — draft approval gate. A draft is requested by its author and
+  // decided by another user; the server refuses a send until it is approved.
+  async requestApproval(id) {
+    try {
+      await window.CampStudio.api.approval(decodeURIComponent(id), "request");
+      window.CampStudio.monitor.load();
+    } catch (err) {
+      GBModal.alert("Failed to request review: " + err.message);
+    }
+  },
+
+  async decideApproval(id, action) {
+    try {
+      await window.CampStudio.api.approval(decodeURIComponent(id), action);
+      window.CampStudio.monitor.load();
+    } catch (err) {
+      GBModal.alert("Failed to record approval: " + err.message);
+    }
+  },
+
   remove(id) {
     GBModal.confirm("Delete this campaign permanently?", function () { this.removeConfirmed(id); }.bind(this));
   },
