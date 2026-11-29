@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use crate::campaigns::CrmCampaign;
 use crate::schema::marketing_campaigns;
-use crate::segment::{preview_wire_segment, suppressed_crm_emails, WirePreviewRequest};
+use crate::segment::{preview_wire_segment, suppressed_crm_emails, WireSegment};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -138,13 +138,15 @@ pub async fn campaign_recipients(
     let campaign = load_campaign(&mut conn, &headers, id)?;
     let metrics = metrics_object(campaign.metrics.clone());
     let approval = metrics.get("approval").cloned().unwrap_or(json!({"state":"none"}));
-    let wire: Option<WirePreviewRequest> = metrics
+    // The wizard stores a bare WireSegment under `metrics.segment` (the same
+    // shape the list builder posts), not a wrapped preview request.
+    let wire: Option<WireSegment> = metrics
         .get("segment")
         .and_then(|value| serde_json::from_value(value.clone()).ok());
 
     let (recipients, excluded, items) = match wire {
-        Some(request) => {
-            let preview = preview_wire_segment(&mut conn, campaign.branch_id, &request.segment)
+        Some(segment) => {
+            let preview = preview_wire_segment(&mut conn, campaign.branch_id, &segment)
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Preview error: {e}")))?;
             (
                 preview.matched,
