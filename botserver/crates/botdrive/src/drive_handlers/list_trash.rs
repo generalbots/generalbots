@@ -1,4 +1,7 @@
 use super::*;
+use super::trash_folder::{
+    folder_marker, folder_objects, remove_folder_marker, restores_as_empty_folder,
+};
 
 pub async fn list_trash(
     State(state): State<Arc<AppState>>,
@@ -130,13 +133,13 @@ pub async fn trash_file(
     }
 
     let folder_prefix = format!("{}/", key.trim_end_matches('/'));
-    let keys = drive
+    let children = drive
         .list_objects(&bucket, Some(&folder_prefix))
         .await
         .map_err(|e| err(StatusCode::NOT_FOUND, &format!("File not found: {e}")))?;
-    if keys.is_empty() {
+    let Some(keys) = folder_objects(drive.as_ref(), &bucket, &key, children).await else {
         return Err(err(StatusCode::NOT_FOUND, "File not found"));
-    }
+    };
     let mut total = 0i64;
     for child in keys {
         if child.ends_with('/') {
@@ -164,6 +167,7 @@ pub async fn trash_file(
             }
         }
     }
+    remove_folder_marker(&state, drive.as_ref(), &bucket, &key).await?;
     diesel::sql_query(
         "INSERT INTO drive_trash (user_id, bucket, path, original_path, is_dir, size) \
          VALUES ($1, $2, $3, $4, true, $5)",
@@ -217,9 +221,11 @@ pub async fn restore_trash(
         original_path: String,
         #[diesel(sql_type = Bool)]
         is_dir: bool,
+        #[diesel(sql_type = BigInt)]
+        size: i64,
     }
     let rows = match diesel::sql_query(
-        "SELECT bucket, path, original_path, is_dir FROM drive_trash \
+        "SELECT bucket, path, original_path, is_dir, size FROM drive_trash \
          WHERE id::text = $1 AND user_id = $2",
     )
     .bind::<Text, _>(&req.id)
@@ -240,11 +246,11 @@ pub async fn restore_trash(
     let mut restored = 0usize;
     if row.is_dir {
         let prefix = format!("{}/", row.path.trim_end_matches('/'));
-        let keys = match drive.list_objects(&row.bucket, Some(&prefix)).await {
-            Ok(keys) => keys,
+        let (keys, listed) = match drive.list_objects(&row.bucket, Some(&prefix)).await {
+            Ok(keys) => (keys, true),
             Err(e) => {
                 log::warn!("Failed to list trashed folder objects: {:?}", e);
-                Vec::new()
+                (Vec::new(), false)
             }
         };
         for child in keys {
@@ -282,6 +288,20 @@ pub async fn restore_trash(
                 );
             }
             restored += 1;
+        }
+        if restores_as_empty_folder(listed, restored, row.size) {
+            let marker = folder_marker(&row.original_path);
+            revoke_links_for_key(&state, &row.bucket, &marker)?;
+            drive
+                .put_object(&row.bucket, &marker, Vec::new(), None)
+                .await
+                .map_err(|e| {
+                    err(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        &format!("Restore failed: {e}"),
+                    )
+                })?;
+            restored = 1;
         }
     } else if let Ok(data) = drive.get_object(&row.bucket, &row.path).await {
         // #2799 — the restored bytes land on `original_path`; a pre-existing

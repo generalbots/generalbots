@@ -90,6 +90,7 @@ mod share_email_send;
 mod share_recipients;
 mod transfer;
 mod trash_empty;
+mod trash_folder;
 mod upload_binary;
 mod version_list_body;
 
