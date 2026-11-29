@@ -94,6 +94,7 @@ pub async fn move_file(
                         &format!("Folder move write failed: {e}"),
                     )
                 })?;
+            sync_share_paths(&state, &src_bucket, &dest_bucket, &object.key, &destination);
         }
         for object in &objects {
             // #2799 — links bound to a moved-away source key must not survive.
@@ -128,6 +129,7 @@ pub async fn move_file(
     if let Err(e) = drive.delete_object(&src_bucket, &from_key).await {
         warn!("Move: failed to delete source {from_key}: {e}");
     }
+    sync_share_paths(&state, &src_bucket, &dest_bucket, &from_key, &to_key);
 
     botlog::safe_info!("Moved {from_key} -> {to_key}");
     Ok(Json(SuccessResponse { success: true }))

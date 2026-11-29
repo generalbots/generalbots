@@ -139,6 +139,7 @@ pub async fn delete_file(
             &format!("Delete failed: {e}"),
         )
     })?;
+    remove_shares_for_key(&state, &bucket, &key);
     invalidate_quota();
 
     botlog::safe_info!("File deleted: {key} from bucket {bucket}");

@@ -440,3 +440,49 @@ pub(super) fn revoke_links_for_key(
     })?;
     Ok(())
 }
+
+/// #3032 — a share is bound to the object's key, so a rename/move must carry
+/// the recipient's row with it. Best-effort: a bookkeeping failure must never
+/// roll back an already-completed file move.
+pub(super) fn sync_share_paths(
+    state: &Arc<AppState>,
+    from_bucket: &str,
+    to_bucket: &str,
+    from_key: &str,
+    to_key: &str,
+) {
+    match state.conn.get() {
+        Ok(mut conn) => {
+            if let Err(e) = diesel::sql_query(
+                "UPDATE drive_shares SET bucket = $1, path = $2 WHERE bucket = $3 AND path = $4",
+            )
+            .bind::<diesel::sql_types::Text, _>(to_bucket)
+            .bind::<diesel::sql_types::Text, _>(to_key)
+            .bind::<diesel::sql_types::Text, _>(from_bucket)
+            .bind::<diesel::sql_types::Text, _>(from_key)
+            .execute(&mut conn)
+            {
+                log::warn!("drive: share path sync failed for {from_bucket}/{from_key}: {e}");
+            }
+        }
+        Err(e) => log::warn!("drive: share path sync pool error: {e}"),
+    }
+}
+
+/// #3032 — deleting an object removes the shares pointing at it, so a
+/// recipient's Shared tab drops the row instead of offering a dead Open button.
+pub(super) fn remove_shares_for_key(state: &Arc<AppState>, bucket: &str, key: &str) {
+    match state.conn.get() {
+        Ok(mut conn) => {
+            if let Err(e) =
+                diesel::sql_query("DELETE FROM drive_shares WHERE bucket = $1 AND path = $2")
+                    .bind::<diesel::sql_types::Text, _>(bucket)
+                    .bind::<diesel::sql_types::Text, _>(key)
+                    .execute(&mut conn)
+            {
+                log::warn!("drive: share cleanup failed for {bucket}/{key}: {e}");
+            }
+        }
+        Err(e) => log::warn!("drive: share cleanup pool error: {e}"),
+    }
+}
