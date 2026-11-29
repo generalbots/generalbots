@@ -137,9 +137,10 @@ fn load_scoped_list(
 
 pub async fn list_lists(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<MarketingList>>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "list_lists_pool"))?;
-    let (_, branch_id, _) = state.get_scope();
+    let branch_id = caller_branch(&state, &headers, &mut conn);
 
     let lists: Vec<MarketingList> = marketing_lists::table
         .filter(marketing_lists::branch_id.eq(branch_id))
@@ -167,10 +168,13 @@ pub async fn get_list(
 
 pub async fn create_list(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<CreateListRequest>,
 ) -> Result<Json<MarketingList>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "create_list_pool"))?;
-    let (_, branch_id, _) = state.get_scope();
+    // #3074 — a list belongs to the caller's branch; the global default bot
+    // scope made lists invisible to their creator's own refresh endpoint.
+    let branch_id = caller_branch(&state, &headers, &mut conn);
 
     let has_segment = req.segment.is_some();
     let is_dynamic = has_segment || req.list_type == "dynamic";
