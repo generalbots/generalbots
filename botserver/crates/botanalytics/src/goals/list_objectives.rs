@@ -94,7 +94,7 @@ pub async fn list_objectives(
         let mut named = Vec::with_capacity(records.len());
         for record in records {
             let name = diesel::sql_query(
-                "SELECT COALESCE(username, email) FROM users WHERE id = $1",
+                "SELECT COALESCE(username, email) AS name FROM users WHERE id = $1",
             )
             .bind::<diesel::sql_types::Uuid, _>(record.owner_id)
             .load::<OwnerNameRow>(&mut conn)
