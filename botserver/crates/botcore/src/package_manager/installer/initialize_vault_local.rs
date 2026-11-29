@@ -170,12 +170,21 @@ impl PackageManager {
         self.unseal_vault(&vault_bin, &vault_addr)?;
 
         // A scoped token in the private credential store, never the root one.
-        let scoped = botcorepkg::installer_vault::secret_store::create_scoped_token(
-            &vault_addr, &root_token, &ca_cert, &vault_bin,
-        )?;
-        botcorepkg::installer_vault::secret_store::write(
-            botcorepkg::installer_vault::secret_store::VAULT_TOKEN_SECRET, &scoped,
-        )?;
+        // The root token exists only here, so the step waits for an active
+        // Vault and retries instead of losing it on a slow machine.
+        let token_step = super::first_token_cli::FirstTokenCli {
+            pm: self,
+            addr: &vault_addr,
+            root_token: &root_token,
+            ca_cert: &ca_cert,
+            bin: &vault_bin,
+            began: std::time::Instant::now(),
+        };
+        botcorepkg::installer_vault::first_token::issue_first_token(
+            &token_step,
+            botcorepkg::installer_vault::first_token::Budget::FIRST_RUN,
+        )
+        .map_err(|step| anyhow::anyhow!("The local vault could not finish its setup: {step}"))?;
         botcorepkg::installer_vault::secret_store::load_token_into_env()?;
 
         // `.env` references the scoped token; it never contains a token value.

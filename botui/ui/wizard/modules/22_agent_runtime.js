@@ -1,15 +1,15 @@
-/* First-run wizard — Agent Mode optional card in the install step. */
+/* First-run wizard — Agent Mode section in the install step.
+ * One bordered section: header with status chip, one description line,
+ * facts row, experimental notice, switch row, real status. */
 (function () {
   "use strict";
 
   var App = window.GBWizardApp;
   var B = App.B, esc = App.esc, t = App.t;
-  var state = App.state, draft = App.draft;
+  var draft = App.draft;
 
   function persistDraft() { return App.persistDraft(); }
   function say(text) { return App.say(text); }
-
-  /* -- formatting -- */
 
   function fmtBytes(bytes) {
     if (bytes == null || bytes <= 0) { return ""; }
@@ -41,7 +41,7 @@
 
   var agentState = {
     status: null,
-    choice: "later",
+    enabled: false,
     installing: false,
     installed: false,
     failed: null,
@@ -60,110 +60,114 @@
     return s && s.managed === false;
   }
 
+  /* -- status chip (in the section header row) -- */
+
+  function chipKind() {
+    if (isManual()) { return "ok"; }
+    if (agentState.installed || (agentState.status && agentState.status.state === "ready")) { return "ok"; }
+    if (agentState.installing) { return "run"; }
+    if (agentState.failed || isBlocked()) { return "err"; }
+    return "";
+  }
+
+  function chipText() {
+    if (isManual()) { return t("agent.status-managed"); }
+    if (agentState.installed || (agentState.status && agentState.status.state === "ready")) { return t("agent.status-installed"); }
+    if (agentState.installing) { return t("agent.status-installing"); }
+    if (agentState.failed) { return t("agent.status-failed", { reason: agentState.failed }); }
+    if (isBlocked()) {
+      return agentState.status.state === "unsupported"
+        ? t("agent.status-unsupported") : t("agent.status-policy-blocked");
+    }
+    return t("agent.status-not-installed");
+  }
+
+  function updateChip() {
+    var el = document.getElementById("agentStatusChip");
+    if (!el) { return; }
+    el.className = "agent-status-chip badge " + chipKind();
+    el.textContent = chipText();
+  }
+
   /* -- rendering -- */
 
-  function renderAgentCard() {
-    var el = document.getElementById("agentRuntimeCard");
+  function renderAgentSection() {
+    var el = document.getElementById("agentRuntimeSection");
     if (!el) { return; }
+    updateChip();
     var s = agentState.status;
+    var html = "";
 
-    if (!s) {
-      el.innerHTML = '<p class="note">' + esc(t("agent.card-desc")) + '</p>';
-      return;
+    /* Description (one line) */
+    html += '<p class="agent-desc">' + esc(t("agent.section-what")) + "</p>";
+
+    /* Switch row (always visible) */
+    var managedReady = isManual() && s && s.state === "ready";
+    var canToggle = !isBlocked() && !isManual() && !agentState.installed && !agentState.installing;
+    var checked = managedReady || agentState.enabled || agentState.installing || agentState.installed || (s && s.state === "ready");
+    html += '<div class="agent-switch-row">';
+    html += '<label class="service-switch" for="agentToggle">';
+    html += '<input type="checkbox" class="wiz-tg" id="agentToggle"';
+    if (checked) { html += " checked"; }
+    if (!canToggle) { html += " disabled"; }
+    html += " />";
+    html += '<span class="card-title">' + esc(t("agent.switch-label")) + "</span>";
+    html += "</label></div>";
+
+    /* Details disclosure (compact by default; opens on switch-on or click) */
+    var detailsOpen = agentState.enabled || agentState.installing || agentState.installed || managedReady;
+    html += '<details class="agent-details"' + (detailsOpen ? " open" : "") + '>';
+    html += '<summary class="agent-details-summary">' + esc(t("agent.section-optional")) + "</summary>";
+    var facts = [];
+    facts.push(t("agent.section-require"));
+    if (s && s.download_bytes) { facts.push(t("agent.download-size", { size: fmtBytes(s.download_bytes) })); }
+    if (s && s.disk_bytes) { facts.push(t("agent.disk-size", { size: fmtBytes(s.disk_bytes) })); }
+    html += '<p class="agent-facts">' + facts.map(function (f) { return '<span>' + esc(f) + "</span>"; }).join(' <span class="agent-dot">\xb7</span> ') + "</p>";
+    if (s && s.needs_admin) {
+      html += '<p class="agent-admin note">' + esc(t("agent.admin-note")) + "</p>";
     }
+    html += '<p class="agent-notice note">' + esc(t("agent.experimental")) + "</p>";
+    html += "</details>";
 
-    if (s.state === "ready") {
-      agentState.installed = true;
-      el.innerHTML = '<p class="note ok">' + esc(t("agent.installed")) + '</p>';
-      return;
-    }
-
-    if (isManual()) {
-      el.innerHTML = '<p class="note">' + esc(t("agent.managed")) + '</p>';
-      return;
-    }
-
-    if (isBlocked()) {
-      var reason = s.state === "unsupported"
-        ? t("agent.unsupported") : t("agent.policy-blocked");
-      el.innerHTML = '<p class="note err">' + esc(reason) + '</p>';
-      return;
-    }
-
+    /* Progress (only while installing) */
     if (agentState.installing) {
       var prog = agentState.progress;
       var pct = prog ? Math.round(prog.percent || 0) : 0;
       var stepLabel = prog ? stepName(prog.step) : "";
-      el.innerHTML =
-        '<p class="note">' + esc(t("agent.installing")) + '</p>' +
-        '<div class="install-bar" style="margin:8px 0"><div class="install-bar-fill" style="width:' + pct + '%"></div></div>' +
-        (stepLabel ? '<p class="note" style="font-size:12px">' + esc(stepLabel) +
-          ' &mdash; ' + pct + '%' +
-          (prog && prog.total_bytes > 0 ? ' (' + fmtBytes(prog.done_bytes) + ' / ' + fmtBytes(prog.total_bytes) + ')' : '') +
-          '</p>' : '');
-      return;
+      html += '<div class="agent-progress">';
+      html += '<div class="install-bar"><div class="install-bar-fill" style="width:' + pct + '%"></div></div>';
+      if (stepLabel) {
+        html += '<p class="note">' + esc(stepLabel) + " — " + pct + "%";
+        if (prog && prog.total_bytes > 0) {
+          html += " (" + fmtBytes(prog.done_bytes) + " / " + fmtBytes(prog.total_bytes) + ")";
+        }
+        html += "</p>";
+      }
+      html += "</div>";
     }
 
-    if (agentState.installed) {
-      el.innerHTML = '<p class="note ok">' + esc(t("agent.installed")) + '</p>';
-      return;
-    }
-
+    /* Failure with retry */
     if (agentState.failed) {
-      var expPt = "Instalação experimental nesta prévia: ainda não foi validada em todos os computadores. Seus arquivos e conversas não são afetados.";
-      var expEn = "Experimental install in this preview: it has not been validated on every computer yet. Your files and conversations are not affected.";
-      var expText = (document.documentElement.lang || "pt-BR").startsWith("pt") ? expPt : expEn;
-      el.innerHTML =
-        '<p class="note" style="margin-bottom:8px;font-size:12px">' + esc(expText) + '</p>' +
-        '<p class="note err">' + esc(t("agent.install-failed", { reason: agentState.failed })) + '</p>' +
-        '<div class="inline-row" style="margin-top:8px">' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="agentRetryBtn">' +
-        esc(t("nav.retry")) + '</button></div>';
-      var retry = document.getElementById("agentRetryBtn");
-      if (retry) { retry.addEventListener("click", startAgentInstall); }
-      return;
+      html += '<div class="agent-failure">';
+      html += '<p class="note err">' + esc(t("agent.status-failed", { reason: agentState.failed })) + "</p>";
+      html += '<button type="button" class="btn btn-secondary btn-sm" id="agentRetryBtn">' + esc(t("nav.retry")) + "</button>";
+      html += "</div>";
     }
 
-    /* Default: show choice */
-    var experimentalPt = "Instalação experimental nesta prévia: ainda não foi validada em todos os computadores. Seus arquivos e conversas não são afetados.";
-    var experimentalEn = "Experimental install in this preview: it has not been validated on every computer yet. Your files and conversations are not affected.";
-    var experimentalText = (document.documentElement.lang || "pt-BR").startsWith("pt") ? experimentalPt : experimentalEn;
+    el.innerHTML = html;
 
-    var sizeInfo = '';
-    if (s.download_bytes) {
-      sizeInfo += '<span class="note" style="margin-right:12px">' +
-        esc(t("agent.download-size", { size: fmtBytes(s.download_bytes) })) + '</span>';
-    }
-    if (s.disk_bytes) {
-      sizeInfo += '<span class="note">' +
-        esc(t("agent.disk-size", { size: fmtBytes(s.disk_bytes) })) + '</span>';
-    }
-
-    var checked = agentState.choice === "now" ? " checked" : "";
-    var checkedLater = agentState.choice === "later" ? " checked" : "";
-
-    el.innerHTML =
-      '<p class="note" style="margin-bottom:8px">' + esc(t("agent.card-desc")) + '</p>' +
-      '<p class="note" style="margin-bottom:8px;font-size:12px">' + esc(experimentalText) + '</p>' +
-      (sizeInfo ? '<div style="margin-bottom:8px">' + sizeInfo + '</div>' : '') +
-      (s.needs_admin ? '<p class="note" style="font-size:12px;margin-bottom:8px">' +
-        esc(t("agent.admin-note")) + '</p>' : '') +
-      '<div class="field" style="margin-bottom:0">' +
-        '<label class="radio-label" style="margin-bottom:4px">' +
-        '<input type="radio" name="agentChoice" value="later"' + checkedLater + ' /> ' +
-        esc(t("agent.install-later")) + '</label>' +
-        '<label class="radio-label">' +
-        '<input type="radio" name="agentChoice" value="now"' + checked + ' /> ' +
-        esc(t("agent.install-now")) + '</label>' +
-      '</div>';
-
-    el.querySelectorAll('input[name="agentChoice"]').forEach(function (radio) {
-      radio.addEventListener("change", function () {
-        agentState.choice = radio.value;
-        draft.agent_runtime_install = radio.value === "now";
+    var toggle = document.getElementById("agentToggle");
+    if (toggle && canToggle) {
+      toggle.addEventListener("change", function () {
+        agentState.enabled = toggle.checked;
+        draft.agent_runtime_install = toggle.checked;
         persistDraft();
+        renderAgentSection();
       });
-    });
+    }
+
+    var retry = document.getElementById("agentRetryBtn");
+    if (retry) { retry.addEventListener("click", startAgentInstall); }
   }
 
   /* -- install lifecycle -- */
@@ -172,7 +176,7 @@
     if (agentState.installing || agentState.installed) { return; }
     agentState.installing = true;
     agentState.failed = null;
-    renderAgentCard();
+    renderAgentSection();
 
     B.onAgentRuntimeProgress(function (ev) {
       agentState.progress = ev;
@@ -181,7 +185,7 @@
         agentState.installed = true;
         stopAgentPoll();
       }
-      renderAgentCard();
+      renderAgentSection();
     });
 
     startAgentPoll();
@@ -190,20 +194,20 @@
       agentState.installing = false;
       agentState.installed = true;
       stopAgentPoll();
-      renderAgentCard();
-      say(t("agent.installed"));
+      renderAgentSection();
+      say(t("agent.status-installed"));
     }).catch(function (e) {
       agentState.installing = false;
       agentState.failed = e && e.message ? e.message : String(e);
       stopAgentPoll();
-      renderAgentCard();
+      renderAgentSection();
     });
   }
 
   function startAgentPoll() {
     stopAgentPoll();
     agentState.pollTimer = setInterval(function () {
-      var el = document.getElementById("agentRuntimeCard");
+      var el = document.getElementById("agentRuntimeSection");
       if (!el || !document.body.contains(el)) { stopAgentPoll(); return; }
       B.agentRuntimeStatus().then(function (s) {
         if (!s) { return; }
@@ -213,7 +217,7 @@
           agentState.installed = true;
           stopAgentPoll();
         }
-        renderAgentCard();
+        renderAgentSection();
       }).catch(function () {});
     }, 1500);
   }
@@ -222,20 +226,19 @@
     if (agentState.pollTimer) { clearInterval(agentState.pollTimer); agentState.pollTimer = null; }
   }
 
-  /* -- public interface -- */
-
   App.bindAgentRuntime = function () {
     B.agentRuntimeStatus().then(function (s) {
       agentState.status = s;
-      if (draft.agent_runtime_install) { agentState.choice = "now"; }
-      renderAgentCard();
+      if (draft.agent_runtime_install) { agentState.enabled = true; }
+      if (s && s.state === "ready" && s.managed !== false) { agentState.installed = true; }
+      renderAgentSection();
     }).catch(function () {
-      renderAgentCard();
+      renderAgentSection();
     });
   };
 
   App.startAgentInstallIfChosen = function () {
-    if (agentState.choice === "now" && !agentState.installed && !agentState.installing && !isBlocked() && !isManual()) {
+    if (agentState.enabled && !agentState.installed && !agentState.installing && !isBlocked() && !isManual()) {
       startAgentInstall();
     }
   };

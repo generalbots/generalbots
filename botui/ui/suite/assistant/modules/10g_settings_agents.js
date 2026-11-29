@@ -33,7 +33,11 @@ var L = { "pt-BR": {
   vmStopped:"MÁQUINA DESLIGADA", vmStarting:"MÁQUINA INICIANDO", vmUnavailable:"MÁQUINA INDISPONÍVEL",
   vmStoppedMsg:"A máquina virtual está desligada. O login continua quando ela ligar.",
   vmStartingMsg:"A máquina virtual está iniciando. O login continua em instantes.",
-  vmUnavailableMsg:"A máquina virtual não está disponível agora. Tentaremos de novo em instantes." },
+  vmUnavailableMsg:"A máquina virtual não está disponível agora. Tentaremos de novo em instantes.",
+  notInstalled:"Modo Agente não instalado", installIt:"Instalar Modo Agente",
+  eIncusMissing:"O Modo Agente não está respondendo. Abra Configurações › Modo Agente para instalar.",
+  eIncusPerm:"O Modo Agente não consegue acessar seu serviço. Remova e reinstale em Configurações › Modo Agente.",
+  eImageFailed:"O Modo Agente não conseguiu preparar o espaço isolado: a imagem do sistema está faltando ou danificada. Remova e reinstale em Configurações › Modo Agente." },
 en: {
   title:"Subscription agents", tip:"The agent runs apart from the rest of the system, in an isolated virtual machine on this computer. Without it, agent mode stays off.",
   space:"ISOLATED SPACE", spaceOff:"UNAVAILABLE",
@@ -50,8 +54,16 @@ en: {
   vmStopped:"MACHINE OFF", vmStarting:"MACHINE STARTING", vmUnavailable:"MACHINE UNAVAILABLE",
   vmStoppedMsg:"The virtual machine is off. The sign-in continues when it starts.",
   vmStartingMsg:"The virtual machine is starting. The sign-in continues shortly.",
-  vmUnavailableMsg:"The virtual machine is not available right now. Trying again shortly." } };
+  vmUnavailableMsg:"The virtual machine is not available right now. Trying again shortly.",
+  notInstalled:"Agent Mode not installed", installIt:"Install Agent Mode",
+  eIncusMissing:"Agent Mode is not responding. Open Settings › Agent Mode to install it.",
+  eIncusPerm:"Agent Mode cannot reach its service. Remove and reinstall from Settings › Agent Mode.",
+  eImageFailed:"Agent Mode could not prepare the isolated space: the system image is missing or damaged. Remove and reinstall from Settings › Agent Mode." } };
 function g(k) { var l = A.locale && A.locale.startsWith("pt") ? L["pt-BR"] : L.en; return l[k] || L.en[k] || k; }
+/** Map stable server error codes to locale keys; unknown codes fall through. */
+var ERR_CODES = { incus_missing:"eIncusMissing", incus_permission:"eIncusPerm", instance_image_failed:"eImageFailed" };
+function localizeError(msg, code) { return ERR_CODES[code] ? g(ERR_CODES[code]) : msg; }
+function agentModeUnavailable() { return !!(A.productConfig && A.productConfig.agent_backend_unavailable); }
 
 function logo(id) {
   var svg = (A._providerLogos || {})[id];
@@ -70,7 +82,11 @@ function api(path, body, method) {
   return A.apiFetch(path, { method: method || "POST", body: JSON.stringify(body) })
     .then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) { throw new Error(d.message || d.error || ("HTTP " + r.status)); }
+        if (!r.ok) {
+          var e = new Error(d.message || d.error || ("HTTP " + r.status));
+          if (d.message && d.error) { e.code = d.error; }
+          throw e;
+        }
         return d;
       });
     });
@@ -113,10 +129,16 @@ function statusOf(a, st) {
 
 function rowHtml(a, st) {
   var status = statusOf(a, st);
-  var btn = status === "linked"
-    ? '<button type="button" class="gb-of-btn" data-agent-use="' + a.id + '">' + esc(g("useNow")) + '</button>' +
-      '<button type="button" class="gb-of-btn" data-agent-off="' + a.id + '">' + esc(g("disconnect")) + '</button>'
-    : '<button type="button" class="gb-of-btn" data-agent-on="' + a.id + '">' + esc(g("connect")) + '</button>';
+  var btn;
+  if (status === "linked") {
+    btn = '<button type="button" class="gb-of-btn" data-agent-use="' + a.id + '">' + esc(g("useNow")) + '</button>' +
+      '<button type="button" class="gb-of-btn" data-agent-off="' + a.id + '">' + esc(g("disconnect")) + '</button>';
+  } else if (agentModeUnavailable()) {
+    btn = '<span class="gb-of-mute">' + esc(g("notInstalled")) + '</span>' +
+      '<button type="button" class="gb-of-btn sm" data-agent-install>' + esc(g("installIt")) + '</button>';
+  } else {
+    btn = '<button type="button" class="gb-of-btn" data-agent-on="' + a.id + '">' + esc(g("connect")) + '</button>';
+  }
   return '<div class="gb-of-ag" data-agent="' + a.id + '" role="listitem"><div class="gb-of-ag-r">' + logo(a.logo) +
     '<div><b>' + esc(a.sub) + '</b><span class="tool">' + esc(a.name + " · " + a.co) + '</span></div>' + badge(status) + btn + '</div>' +
     '<div class="gb-prov-flow" data-flow="' + a.id + '"></div>' + (status === "linked" ? '<div data-agm="' + a.id + '"></div>' : '') + '</div>';
@@ -308,15 +330,22 @@ function redrawRow(el, a, d) {
   bindRow(el, a);
   var box = el.querySelector('[data-flow="' + a.id + '"]');
   if (d.status === "error" && box) {
-    box.innerHTML = '<p class="gb-set-warn">' + esc(g("failed") + (d.message ? " " + d.message : "")) + '</p>';
+    var errText = d.message ? localizeError(d.message, d.error_code || "") : "";
+    box.innerHTML = '<p class="gb-set-warn">' + esc(g("failed") + (errText ? " " + errText : "")) + '</p>';
   }
   if (d.status === "linked") { refreshPickers(); }
 }
 
 function bindRow(el, a) {
   mountModels(el, a);
+  /* "Install Agent Mode" button opens the agent-runtime settings section. */
+  var installBtn = el.querySelector('[data-agent="' + a.id + '"] [data-agent-install]');
+  if (installBtn) {
+    installBtn.addEventListener("click", function () {
+      if (typeof A.openSettings === "function") { A.openSettings("agent-runtime"); }
+    });
+  }
   var on = el.querySelector('[data-agent-on="' + a.id + '"]');
-  if (on && A.productConfig && A.productConfig.agent_backend_unavailable) { on.disabled = true; }
   if (on) {
     on.addEventListener("click", function () {
       on.disabled = true;
@@ -333,7 +362,8 @@ function bindRow(el, a) {
           markRow(el, a, false);
           on.disabled = false;
           var box = el.querySelector('[data-flow="' + a.id + '"]');
-          if (box) { box.innerHTML = '<p class="gb-set-warn">' + esc(g("failed") + " " + e.message) + '</p>'; }
+          var text = localizeError(e.message, e.code || "");
+          if (box) { box.innerHTML = '<p class="gb-set-warn">' + esc(g("failed") + " " + text) + '</p>'; }
         });
     });
   }
@@ -384,8 +414,7 @@ function renderAgents(el) {
   });
 }
 
-/* A sign-in finished elsewhere: one status call lets the server see the
- * credentials in the workspace and mark the account linked. */
+/* A sign-in finished elsewhere: one status call lets the server see the credentials. */
 function checkOnce(el, a, tries) {
   statusPoll(a).then(function (res) {
     if (res.skipped) {
@@ -406,12 +435,7 @@ function refreshPickers() {
 }
 
 /** Look up an agent's display metadata by provider id. */
-A._agentMeta = function (provider) {
-    for (var i = 0; i < AGENTS.length; i++) {
-        if (AGENTS[i].id === provider) { return AGENTS[i]; }
-    }
-    return null;
-};
+A._agentMeta = function (provider) { return AGENTS.filter(function (a) { return a.id === provider; })[0] || null; };
 if (A._modelProviders) { A._modelProviders.renderAcp = renderAgents; }
 else { A._acpRenderPending = renderAgents; }
 /* The chat's model menu lists the connected agents (05b_model_picker.js). */

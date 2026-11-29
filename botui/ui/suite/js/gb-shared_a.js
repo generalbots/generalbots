@@ -214,20 +214,31 @@
   // where `<a download>` and blob URLs are ignored by WebKitGTK. Route those
   // downloads through the native Save dialog; the web build keeps the plain
   // anchor fallback.
+  // js/tauri-api.js always defines `window.GBTAURI` (with `available: false`
+  // in a plain browser), so its presence alone does not mean the desktop app.
+  function tauriBridge() {
+    var tauri = window.GBTAURI;
+    if (tauri && tauri.core && typeof tauri.core.invoke === "function") {
+      return tauri.core;
+    }
+    if (tauri && tauri.available && typeof tauri.invoke === "function") {
+      return tauri;
+    }
+    var internals = window.__TAURI_INTERNALS__;
+    if (internals && typeof internals.invoke === "function") {
+      return internals;
+    }
+    return null;
+  }
+
   function isDesktop() {
-    return !!(window.GBTAURI || window.__TAURI_INTERNALS__);
+    return !!tauriBridge();
   }
 
   function tauriInvoke(command, args) {
-    var tauri = window.GBTAURI;
-    if (tauri && tauri.core && typeof tauri.core.invoke === "function") {
-      return tauri.core.invoke(command, args);
-    }
-    if (
-      window.__TAURI_INTERNALS__ &&
-      typeof window.__TAURI_INTERNALS__.invoke === "function"
-    ) {
-      return window.__TAURI_INTERNALS__.invoke(command, args);
+    var bridge = tauriBridge();
+    if (bridge) {
+      return bridge.invoke(command, args);
     }
     return Promise.reject(new Error("Tauri invoke is not available"));
   }

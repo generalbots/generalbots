@@ -47,12 +47,8 @@
             '<button type="button" class="btn btn-secondary btn-sm" id="browseFolderBtn">' + esc(t("workspace.browse")) + "</button>" +
           "</div>" +
           '<span class="hint" id="workspaceStatus" role="status">' + esc(t("workspace.checking")) + "</span></div>" +
-        '<div class="field"><label for="workspaceSize">' + esc(t("workspace.size")) + "</label>" +
-          '<select id="workspaceSize">' +
-            '<option value="standard"' + (draft.workspace.size === "standard" ? " selected" : "") + ">" + esc(t("workspace.size-standard")) + "</option>" +
-            '<option value="compact"' + (draft.workspace.size === "compact" ? " selected" : "") + ">" + esc(t("workspace.size-compact")) + "</option>" +
-          "</select>" +
-          '<span class="hint" id="workspaceFree">' + esc(t("workspace.free-hint")) + "</span></div>" +
+        '<p class="note">' + esc(t("workspace.local-model-note")) + "</p>" +
+        '<div class="field"><span class="hint" id="workspaceFree">' + esc(t("workspace.free-hint")) + "</span></div>" +
       "</div>";
   }
 
@@ -201,6 +197,7 @@
           "</div>" +
           '<div class="install-bar"><div class="install-bar-fill" id="installFill"></div></div>' +
           '<div class="component-board" id="componentList"></div>' +
+          '<p class="install-status" id="installStatus">' + esc(t("install.preparing", { count: planned.length })) + "</p>" +
         "</div>" +
         '<div class="install-col-output" id="installOutputCol">' +
           '<div class="log-header">' +
@@ -214,11 +211,14 @@
           "</div>" +
         "</div>" +
       "</div>" +
-      '<div class="card" style="margin-top:14px" id="agentRuntimeCardWrap">' +
-        '<div class="card-head"><span class="card-title">' + esc(t("agent.card-title")) + '</span></div>' +
-        '<div id="agentRuntimeCard"></div>' +
+      '<div class="agent-section" id="agentSectionWrap">' +
+        '<div class="agent-section-head">' +
+          '<span class="wiz-sl">//</span>' +
+          '<span class="agent-section-label">' + esc(t("agent.section-title")) + '</span>' +
+          '<span class="agent-status-chip" id="agentStatusChip"></span>' +
+        '</div>' +
+        '<div id="agentRuntimeSection"></div>' +
       '</div>' +
-      '<p class="install-status" id="installStatus" style="margin-top:4px">' + esc(t("install.preparing", { count: planned.length })) + "</p>" +
       '<div class="install-footer">' +
         '<div class="install-footer-left">' +
           '<button type="button" class="install-toggle-details" id="toggleInstallDetails">' +

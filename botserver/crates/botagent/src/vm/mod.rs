@@ -14,6 +14,7 @@ mod exec;
 mod identity;
 mod incus;
 mod incus_errors;
+pub use incus_errors::error_code as incus_error_code;
 mod incus_duplex;
 mod incus_ready;
 pub use incus_ready::{service_code, SERVICE_FAILED_CODE, SERVICE_RESTARTING_CODE};

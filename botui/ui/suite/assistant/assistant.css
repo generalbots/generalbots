@@ -14,10 +14,10 @@
 .gb-conv-group-label {
     font-size: var(--id-text-xs);
     font-weight: 600;
-    color: var(--id-gray-400);
+    color: var(--id-muted);
     text-transform: uppercase;
-    letter-spacing: .04em;
-    padding: var(--id-space-3) var(--id-space-1) var(--id-space-1);
+    letter-spacing: .06em;
+    padding: 9px 12px;
 }
 
 .gb-conv-item {
@@ -181,8 +181,8 @@ body:has(.gb-titlebar-toggle) .gb-expand-sidebar { display: none !important; }
 @media (max-width: 960px) {
     .gb-sidebar {
         position: fixed;
-        z-index: var(--z-sticky);
-        height: calc(100vh - 36px);
+        z-index: 100;
+        height: calc(100vh / var(--gb-zoom, 1) - 36px);
         top: 36px;
     }
     .gb-sidebar.collapsed {
@@ -223,7 +223,7 @@ body:has(.gb-titlebar-toggle) .gb-expand-sidebar { display: none !important; }
     background: transparent;
     color: var(--id-text);
     font-size: var(--id-text-sm);
-    font-family: var(--id-font-sans);
+    font-family: var(--id-font);
     cursor: pointer;
     text-align: left;
 }

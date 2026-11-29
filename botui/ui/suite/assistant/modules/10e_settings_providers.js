@@ -74,7 +74,7 @@ var L = { "pt-BR": {
   keyAgain:"Chave guardada no cofre deste computador. Deixe como está para manter, ou cole outra para trocar.", keyStoredPh:"•••••••••••• %k (guardada)", keyNeeded:"Cole a chave de API.",
   keyOpt:"Deixe em branco se o servidor não pede chave.", urlPh:"https://servidor.exemplo/v1/chat/completions",
   urlNeeded:"Informe o endereço do servidor.", modelNeeded:"Escolha o modelo.",
-  test:"Testar conexão", use:"Usar este provedor", testing:"Testando…",
+  test:"Testar conexão", retest:"Testar", use:"Usar este provedor", testing:"Testando…",
   ok:"Funcionou: o modelo respondeu em %ms ms.", fail:"Não funcionou (%e).",
   e401:"a chave foi recusada", e400:"o provedor recusou o pedido: confira a chave e o modelo",e404:"modelo ou endereço não encontrado", e429:"limite de uso atingido",
   eConn:"o servidor não respondeu", eTimeout:"o servidor demorou demais",
@@ -98,7 +98,7 @@ en: {
   keyAgain:"Key stored in this computer's vault. Leave it to keep it, or paste another to replace it.", keyStoredPh:"•••••••••••• %k (stored)", keyNeeded:"Paste the API key.",
   keyOpt:"Leave empty if the server needs no key.", urlPh:"https://server.example/v1/chat/completions",
   urlNeeded:"Enter the server address.", modelNeeded:"Choose the model.",
-  test:"Test connection", use:"Use this provider", testing:"Testing…",
+  test:"Test connection", retest:"Test", use:"Use this provider", testing:"Testing…",
   ok:"It worked: the model answered in %ms ms.", fail:"It did not work (%e).",
   e401:"the key was refused", e400:"the provider refused the request: check the key and the model",e404:"model or address not found", e429:"usage limit reached",
   eConn:"the server did not answer", eTimeout:"the server took too long",
@@ -229,8 +229,12 @@ function renderSetup(root, id) {
       '<div>' + (p ? '<select class="gb-of-in mono" id="gbProvModel" aria-label="' + esc(g("model")) + '">' + opts + '</select>' : '') +
       '<input class="gb-of-in mono" id="gbProvModelOther" placeholder="' + esc(g("otherPh")) + '" aria-label="' + esc(g("model")) + '"' + (p ? ' hidden' : ' value="' + esc(savedModel) + '"') + '/></div></div>' +
     '<div class="gb-of-consent">' + (G ? G.svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16h.01", 14, 1.8) : '') + '<span>' + esc(g("sent").replace("%h", dest)) + '</span></div>' +
-    '<div class="gb-of-acts"><button type="button" class="gb-of-btn" id="gbProvTest">' + esc(g("test")) + '</button>' +
-      '<button type="button" class="gb-of-btn pri" id="gbProvSave">' + esc(g("use")) + '</button><span id="gbProvMsg" role="status"></span></div>' +
+    (same && stored
+      ? '<div class="gb-of-acts"><span class="gb-of-res ok">' + esc(g("linkedUp")) + '</span><span class="gb-of-sp"></span>' +
+          '<button type="button" class="gb-of-btn sm" id="gbProvTest">' + esc(g("retest")) + '</button>' +
+          '<span id="gbProvMsg" role="status"></span></div>'
+      : '<div class="gb-of-acts"><button type="button" class="gb-of-btn" id="gbProvTest">' + esc(g("test")) + '</button>' +
+          '<button type="button" class="gb-of-btn pri" id="gbProvSave">' + esc(g("use")) + '</button><span id="gbProvMsg" role="status"></span></div>') +
     '<div id="gbProvKeyModels"></div>';
 
   var sel = el.querySelector("#gbProvModel"), other = el.querySelector("#gbProvModelOther");
@@ -257,33 +261,36 @@ function renderSetup(root, id) {
       .then(function (d) {
         if (d.reachable && d.model_responded) {
           say("ok", g("okShort").replace("%ms", String(d.latency_ms || "?")));
-          if (km) { km.refresh(); }
+          if (km && km.refresh) { km.refresh(); }
           return;
         }
         say("bad", failMsg(g("fail"), d.error) + (d.detail ? " " + g("said") + " “" + d.detail + "”" : ""));
       })
       .catch(function (e) { say("bad", g("fail").replace("%e", String(e && e.message || e))); });
   });
-  el.querySelector("#gbProvSave").addEventListener("click", function () {
-    var v = read(); if (!check(v)) { return; }
-    var btn = el.querySelector("#gbProvSave");
-    S().inlineConfirm(S().t("confirmExt").replace("%h", host(v.url) || v.url), function () {
-      var body = { mode: "own_key", endpoint: v.url, model: v.model }; if (v.key) { body.api_key = v.key; }
-      S().doSwitchMode(body, el.querySelector("#gbProvMsg"), btn);
-      el.querySelector("#gbProvKey").value = "";
+  var saveBtn = el.querySelector("#gbProvSave");
+  if (saveBtn) {
+    saveBtn.addEventListener("click", function () {
+      var v = read(); if (!check(v)) { return; }
+      S().inlineConfirm(S().t("confirmExt").replace("%h", host(v.url) || v.url), function () {
+        var body = { mode: "own_key", endpoint: v.url, model: v.model }; if (v.key) { body.api_key = v.key; }
+        S().doSwitchMode(body, el.querySelector("#gbProvMsg"), saveBtn);
+        el.querySelector("#gbProvKey").value = "";
+      });
     });
-  });
-  renderKeyModels(el.querySelector("#gbProvKeyModels"), {
+  }
+  var km = renderKeyModels(el.querySelector("#gbProvKeyModels"), {
     id: p ? p.id : "org", name: p ? p.name : g("orgT"), keyOptional: !p,
     url: function () { return read().url; }, key: function () { return read().key; }
   });
 }
 
-/** Mounts "Models for this key" (10h); a worded note when that module is absent. */
+/** Mounts "Models for this key" (10h) and returns its handle; a worded note when that module is absent. */
 function renderKeyModels(box, ctx) {
-  if (!box) { return; }
-  if (A._keyModels && A._keyModels.mount) { A._keyModels.mount(box, ctx); return; }
+  if (!box) { return null; }
+  if (A._keyModels && A._keyModels.mount) { return A._keyModels.mount(box, ctx); }
   box.innerHTML = '<p class="gb-set-hint">' + esc(g("soon")) + '</p>';
+  return null;
 }
 
 /** "Agente (ACP)" detail: 10g_settings_agents.js replaces this at load time. */
@@ -292,7 +299,7 @@ function renderAcp(el) {
 }
 
 A._modelProviders = { render: renderOwnKey, renderAcp: renderAcp, renderKeyModels: renderKeyModels,
-  list: P, t: g, reason: reason, esc: esc };
+  list: P, t: g, reason: reason, failMsg: failMsg, esc: esc };
 /* 10g may load before this module; honour its pending ACP renderer either way. */
 if (A._acpRenderPending) { A._modelProviders.renderAcp = A._acpRenderPending; }
 })();

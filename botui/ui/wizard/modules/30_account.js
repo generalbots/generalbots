@@ -90,7 +90,7 @@
     ensureAdmin();
     var nodes = finishAccountNodes();
     B.saveAdmin(draft.admin).catch(function (error) {
-      window.gbLogError ? gbLogError(error, "saveAdmin") : console.error("saveAdmin", error);
+      window.gbLogError ? window.gbLogError(error, "saveAdmin") : console.error("saveAdmin", error);
     }).then(function () {
       return B.aiStatus(provider, draft.admin);
     }).then(function (data) {
@@ -100,7 +100,7 @@
       if (status === "linked") { finishUseChat(provider); }
       if (status === "connecting") { pollFinishAccount(provider); }
     }).catch(function (error) {
-      window.gbLogError ? gbLogError(error, "aiStatus") : console.error("aiStatus", error);
+      window.gbLogError ? window.gbLogError(error, "aiStatus") : console.error("aiStatus", error);
     });
 
     if (nodes.connect) {

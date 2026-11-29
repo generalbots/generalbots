@@ -14,6 +14,7 @@ mod initialize_local;
 mod kv_mount;
 mod seed_defaults;
 mod seeds_exist;
+pub mod first_token;
 mod token_recovery;
 mod token_recovery_cli;
 mod unseal;

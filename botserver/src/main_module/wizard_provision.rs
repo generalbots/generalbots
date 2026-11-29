@@ -51,6 +51,8 @@ fn progress(id: &str, state: &str, message: &str, started: Instant) {
 
 mod component_plan;
 use component_plan::component_plan;
+mod stderr_log;
+mod vault_gate;
 
 /// Component ids this host's provision plan installs (#2479).
 ///
@@ -197,6 +199,14 @@ async fn provision_component(
     let deadline = Instant::now() + Duration::from_secs(component.timeout_secs);
     while Instant::now() < deadline {
         if pm.is_running(component.id) {
+            if component.id == "vault" {
+                let stack = std::path::PathBuf::from(botlib::security::get_stack_path());
+                let waiting = || progress(component.id, "starting", "Finishing local vault setup", started);
+                if let Err(reason) = vault_gate::confirm(&stack, waiting).await {
+                    progress(component.id, "failed", &reason, started);
+                    return Err(reason);
+                }
+            }
             progress(component.id, "ready", "Ready", started);
             return Ok(());
         }
@@ -351,6 +361,7 @@ async fn apply_llm_choice() {
 
 pub async fn run() -> std::io::Result<()> {
     let started = Instant::now();
+    stderr_log::install();
     // The vault check command reads `${VAULT_ADDR}`. On a first run the wizard
     // has not written `.env` yet, so point the local component checks at the
     // stack's own vault before probing it.

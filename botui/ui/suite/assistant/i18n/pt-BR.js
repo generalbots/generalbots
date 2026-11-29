@@ -260,6 +260,7 @@ window.GBAssistantLocales["pt-BR"] = {
     "settings.save":           "Salvar",
     "assistant.export":        "Exportar",
     "assistant.export-md":     "Exportar Markdown",
+    "assistant.export-error":  "Não foi possível exportar a conversa",
     "assistant.print":         "Imprimir / PDF",
     "feedback.good":           "Boa resposta",
     "feedback.bad":            "Resposta ruim",

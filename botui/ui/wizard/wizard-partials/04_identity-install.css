@@ -5,44 +5,6 @@
  * both filling the pane height. Host readiness collapses when ready.
  */
 
-/* == Install header =================================================== */
-
-.install-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--id-space-3);
-  margin-bottom: var(--id-space-1);
-}
-.install-kicker {
-  color: var(--id-accent-text);
-  font-size: var(--id-text-sm);
-  font-weight: 600;
-}
-.install-percent {
-  color: var(--id-ink);
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.install-bar {
-  height: 4px;
-  border-radius: var(--id-radius-pill);
-  background: var(--id-gray-200);
-  margin-bottom: var(--id-space-3);
-}
-.install-bar-fill {
-  background: var(--id-accent);
-  border-radius: var(--id-radius-pill);
-  transition: width 0.3s var(--id-ease);
-}
-.install-status {
-  font-size: var(--id-text-sm);
-  color: var(--id-muted);
-  margin: 0;
-}
-
 /* == Host readiness (collapsible) ===================================== */
 
 .install-host-details {
@@ -64,43 +26,38 @@
   margin-right: 6px;
   transition: transform var(--id-dur-fast);
 }
+@media (prefers-reduced-motion: reduce) {
+  .install-host-summary::before { transition: none; }
+}
 .install-host-details[open] > .install-host-summary::before {
   transform: rotate(90deg);
 }
 .install-host-body {
   padding: var(--id-space-3) var(--id-space-4);
-  border: 1px solid var(--id-line);
+  border: var(--id-stroke) solid var(--id-line);
   border-radius: var(--id-radius-control);
   background: var(--id-surface);
   box-shadow: var(--id-shadow-card);
   margin-top: var(--id-space-2);
 }
 
-/* == Two-column layout (fills the pane) =============================== */
+/* == Two-column layout (natural height, scrolls with the pane body) ==== */
 
 .install-columns {
   display: grid;
   grid-template-columns: 45% 1fr;
   gap: var(--id-space-6);
-  flex: 1;
-  min-height: 0;
 }
-/* The failure notice sits above the step list so it and its actions fit the
-   window; the step list keeps its height and the step body scrolls to it. */
-.install-failure:not(:empty) ~ .install-columns { flex: 1 0 auto; }
 .install-col-steps {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
 }
 .install-col-output {
   display: flex;
   flex-direction: column;
-  min-height: 0;
 }
 
-/* == Log panel (light, paper-toned) =================================== */
+/* == Log panel ========================================================= */
 
 .install-col-output .log-header {
   display: flex;
@@ -118,33 +75,15 @@
   color: var(--id-muted);
   font-variant-numeric: tabular-nums;
 }
-pre.log {
-  border-radius: var(--id-radius-sm);
-  background: var(--id-paper);
-  border: 1px solid var(--id-line);
-  color: var(--id-text);
-  font-size: 12px;
-  font-family: 'Consolas', 'SF Mono', 'Monaco', monospace;
-  line-height: 1.5;
-  padding: var(--id-space-3);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
 .install-col-output pre.log {
-  flex: 1;
   min-height: 80px;
-  max-height: none;
+  max-height: 220px;
   margin: 0;
   overflow-y: auto;
 }
 
 /* == Step list (calm, reference style) ================================ */
 
-.component-board {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
 .install-step-item {
   display: flex;
   align-items: center;
@@ -198,7 +137,7 @@ pre.log {
   gap: 4px;
   margin: 0 0 var(--id-space-3);
   padding: var(--id-space-3) var(--id-space-4);
-  border: 1px solid var(--id-danger-line);
+  border: var(--id-stroke) solid var(--id-danger-line);
   border-radius: var(--id-radius-sm);
   background: var(--id-danger-soft);
   color: var(--id-ink);
@@ -251,16 +190,76 @@ pre.log {
 }
 .install-toggle-details:hover { color: var(--id-ink); }
 
-/* == Legacy component styles (kept for compatibility) ================= */
-.component {
-  border-radius: var(--id-radius-control);
-  border-color: var(--id-line);
-  background: var(--id-surface);
-  box-shadow: var(--id-shadow-card);
+/* == Agent Mode section ================================================ */
+
+.agent-section {
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  padding: var(--id-space-3) var(--id-space-4);
+  margin-top: var(--id-space-4);
 }
-.dot { background: var(--id-gray-300); }
-.dot.run { background: var(--id-accent); }
-.dot.ok { background: var(--id-success); }
+.agent-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--id-space-2);
+}
+.agent-section-label {
+  font-family: var(--id-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--id-ink);
+}
+.agent-status-chip { margin-left: auto; }
+.agent-desc {
+  margin: 0 0 var(--id-space-1);
+  font-size: var(--id-text-base);
+  color: var(--id-text);
+}
+.agent-facts {
+  margin: 0 0 var(--id-space-1);
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+  line-height: 1.5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  align-items: baseline;
+}
+.agent-dot { color: var(--id-gray-400); }
+.agent-admin { margin: 0 0 var(--id-space-1); }
+.agent-notice { margin: 0; }
+.agent-switch-row { padding: var(--id-space-1) 0; }
+.agent-details { margin-top: var(--id-space-1); }
+.agent-details-summary {
+  cursor: pointer;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+  list-style: none;
+  padding: 2px 0;
+}
+.agent-details-summary::-webkit-details-marker { display: none; }
+.agent-details-summary::before {
+  content: "\25B6";
+  font-size: 8px;
+  margin-right: 6px;
+  display: inline-block;
+  transition: transform var(--id-dur-fast);
+}
+.agent-details[open] > .agent-details-summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) {
+  .agent-details-summary::before { transition: none; }
+}
+.agent-details .agent-facts { margin-top: var(--id-space-2); }
+.agent-progress { margin-top: var(--id-space-2); }
+.agent-failure {
+  margin-top: var(--id-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+}
 
 /* == Responsive ======================================================= */
 

@@ -85,16 +85,17 @@
       el.body.querySelectorAll("[data-open-url]").forEach(function (a) {
         a.addEventListener("click", function (e) { e.preventDefault(); B.openUrl(a.getAttribute("data-open-url")); });
       });
+      if (window.GBWizardEngine && window.GBWizardEngine.bindEngineGrid) {
+        window.GBWizardEngine.bindEngineGrid();
+      }
     }
 
     if (state.step === 3) {
       var path = document.getElementById("workspacePath");
-      var size = document.getElementById("workspaceSize");
       if (path) {
         path.addEventListener("change", function () { draft.workspace.path = path.value.trim(); checkWorkspace(); });
         path.addEventListener("input", function () { draft.workspace.path = path.value.trim(); });
       }
-      if (size) { size.addEventListener("change", function () { draft.workspace.size = size.value; persistDraft(); }); }
       var browse = document.getElementById("browseFolderBtn");
       if (browse) {
         browse.addEventListener("click", function () {

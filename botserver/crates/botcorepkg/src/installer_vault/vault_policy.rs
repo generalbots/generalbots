@@ -32,9 +32,36 @@ path "sys/capabilities-self" {
 }
 "#;
 
-/// The sidecar token is periodic: it has no maximum lifetime while it is
-/// renewed, and `token_recovery` re-issues it when it lapsed anyway.
-pub const SIDECAR_TOKEN_PERIOD: &str = "768h";
+/// The sidecar token is periodic and renewed at every start. Its period is
+/// ten years so that a desktop left closed for months keeps its Vault: the
+/// root token is gone after the first run and OpenBao 2.7 refuses an
+/// unauthenticated root generation, so a lapsed token cannot be replaced.
+/// A period only takes effect up to the server's `max_lease_ttl`, which the
+/// local config raises to the same value ([`lease_ttl_config_lines`]).
+pub const SIDECAR_TOKEN_PERIOD: &str = "87600h";
+
+/// Every other lease keeps OpenBao's own default lifetime.
+pub const SERVER_DEFAULT_LEASE_TTL: &str = "768h";
+
+/// The `config.hcl` lines that let the sidecar period apply in full.
+pub fn lease_ttl_config_lines() -> [String; 2] {
+    [
+        format!("default_lease_ttl = \"{SERVER_DEFAULT_LEASE_TTL}\""),
+        format!("max_lease_ttl = \"{SIDECAR_TOKEN_PERIOD}\""),
+    ]
+}
+
+/// Arguments of the scoped token creation: one policy, periodic, orphan.
+pub(super) fn scoped_token_args() -> Vec<String> {
+    vec![
+        "token".to_string(),
+        "create".to_string(),
+        "-orphan".to_string(),
+        format!("-policy={SIDECAR_POLICY}"),
+        format!("-period={SIDECAR_TOKEN_PERIOD}"),
+        "-format=json".to_string(),
+    ]
+}
 
 pub(super) fn vault_command(vault_bin: &Path) -> Result<SafeCommand> {
     let vault_bin_str = vault_bin.to_string_lossy().to_string();
@@ -100,14 +127,7 @@ pub fn create_scoped_token(
         ca_cert,
     )?;
     let output = command
-        .args(&[
-            "token",
-            "create",
-            "-orphan",
-            &format!("-policy={SIDECAR_POLICY}"),
-            &format!("-period={SIDECAR_TOKEN_PERIOD}"),
-            "-format=json",
-        ])?
+        .args(&scoped_token_args().iter().map(String::as_str).collect::<Vec<_>>())?
         .execute()?;
     if !output.status.success() {
         return Err(anyhow::anyhow!(
@@ -122,3 +142,7 @@ pub fn create_scoped_token(
         .context("No client_token in scoped token response")?;
     Ok(token.to_string())
 }
+
+#[cfg(test)]
+#[path = "vault_policy_tests.rs"]
+mod tests;

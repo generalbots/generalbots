@@ -132,17 +132,21 @@ function modeButtons(currentMode, modes) {
     '<div class="gb-of-card"><div class="gb-of-grid" id="gbGarModeGrid"' + (rec ? ' data-rec="' + rec + '"' : '') + '>' + MODES.map(function (mode, i) {
       var info = (modes || []).find(function (e) { return e.id === mode; });
       var off = !info || info.available === false;
-      // The server's mode list has no entry for subscription agents: they are
-      // available whenever the agent workspace is (product config says so).
+      // The server's mode list has no entry for subscription agents. Without
+      // the agent workspace the card still opens: its rows say Agent Mode is
+      // not installed and offer to install it (10g_settings_agents.js).
+      var missing = false;
       if (mode === "acp" && !info) {
         var pc = A.productConfig || {};
-        off = pc.agent_backend_unavailable !== null && pc.agent_backend_unavailable !== undefined;
+        off = false;
+        missing = pc.agent_backend_unavailable !== null && pc.agent_backend_unavailable !== undefined;
       }
       var f = INFO[mode];
       return '<button type="button" class="gb-of-mode" data-mode="' + mode + '" aria-controls="gbModeDetail" aria-pressed="false"' + (off ? " disabled" : "") + '>' +
         '<span class="gb-of-mode-top"><span class="gb-of-ico">' + svg(f[5], 15) + '</span><span class="gb-of-num">0' + (i + 1) + '</span><span class="gb-of-sp"></span>' +
         (currentMode === mode ? '<span class="gb-of-chip sm gb-of-inuse">' + tr("EM USO", "IN USE") + '</span>' : '') +
         (off ? '<span class="gb-of-chip sm mute">' + tr("INDISPONÍVEL", "UNAVAILABLE") + '</span>' : '') +
+        (missing ? '<span class="gb-of-chip sm mute">' + tr("NÃO INSTALADO", "NOT INSTALLED") + '</span>' : '') +
         '<span class="gb-of-chip sm line gb-of-rec">' + tr("RECOMENDADO", "RECOMMENDED") + '</span></span>' +
         '<span class="gb-of-mode-txt"><strong>' + esc(L2(f[0])) + '</strong><span>' + esc(L2(f[1])) + '</span></span>' +
         '<span class="gb-of-mode-foot"><span class="gb-of-dest" data-tone="' + f[3] + '"><span class="gb-of-sq"></span>' + esc(L2(f[2])) + '</span>' + segs(f[4], f[3], "sm") + '</span></button>';

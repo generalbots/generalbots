@@ -58,7 +58,7 @@
     assert(rail[0].getAttribute("aria-current") === "step", "rail marks the current step");
 
     var body = text("#stepBody");
-    assert(body.indexOf("runs locally") !== -1, "step 1 states the local contract");
+    assert(body.indexOf("runs on this computer") !== -1, "step 1 states the local contract");
     assert(!document.getElementById("accentCustom") && !document.querySelector('#stepBody input[type="color"]'),
       "accent picker offers presets only (no custom colour field)");
 
@@ -75,8 +75,8 @@
     assert(engines.length === 4, "four engine cards in step 2", String(engines.length));
     var engineIds = Array.prototype.map.call(engines, function (e) { return e.getAttribute("data-engine"); });
     assert(engineIds.join(",") === "local,own-key,free,acp", "engine order is local, own-key, free, acp", engineIds.join(","));
-    var controls = document.querySelectorAll("#stepBody button, #stepBody input, #stepBody select, #stepBody [tabindex]");
-    assert(controls.length === 0, "step 2 is an overview with no controls", String(controls.length));
+    var controls = document.querySelectorAll("#stepBody button, #stepBody input, #stepBody select");
+    assert(controls.length === 0, "step 2 is an overview with no form controls", String(controls.length));
     var start = document.querySelectorAll(".wiz-engine.start");
     assert(start.length === 1 && start[0].getAttribute("data-engine") === "free" &&
       /AT START/.test(start[0].textContent), "the free card is marked as the engine at start");
@@ -142,8 +142,8 @@
     assert(window.GBWizard.state.step === 6, "network mode step is reachable");
     assert(!!document.getElementById("networkModeP2P"), "P2P radio button is on screen");
     assert(!!document.getElementById("networkModeOffline"), "Offline radio button is on screen");
-    var p2pRadio = document.getElementById("networkModeP2P");
-    assert(!!p2pRadio && p2pRadio.checked, "P2P is selected by default");
+    var offlineRadio = document.getElementById("networkModeOffline");
+    assert(!!offlineRadio && offlineRadio.checked, "Offline is selected by default");
 
     var bridge = window.GBWizardBridge;
     var realProvision = bridge.provision;

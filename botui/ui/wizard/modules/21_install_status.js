@@ -13,7 +13,9 @@
     var key = "install.comp." + id;
     var translated = t(key);
     if (translated !== key) { return translated; }
-    return (component && component.label) || id;
+    if (component && component.label) { return component.label; }
+    /* Never show a raw internal id to the user; fall back to a neutral label. */
+    return t("install.comp.unknown");
   }
 
   /* What the row says, read from the provisioner's progress messages. It

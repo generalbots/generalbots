@@ -57,7 +57,7 @@
     safe.model.api_key = "";
     Object.keys(safe.services || {}).forEach(function (id) { safe.services[id].client_secret = ""; });
     B.saveDraft(safe).catch(function (error) {
-      window.gbLogError ? gbLogError(error, "persistDraft") : console.error("persistDraft", error);
+      window.gbLogError ? window.gbLogError(error, "persistDraft") : console.error("persistDraft", error);
     });
   }
 
