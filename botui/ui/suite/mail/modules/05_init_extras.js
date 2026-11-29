@@ -216,6 +216,7 @@
     var bodyEl = view.querySelector(".mail-body");
     var text = bodyEl ? (bodyEl.innerText || bodyEl.textContent || "") : "";
     var when = text.match(/When:\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?:\s*(?:-|to)\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}))?/i);
+    var eventId = text.match(/Event ID:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
     var actions = view.querySelector(".mail-actions");
     if (!when || !actions) return;
     var button = document.createElement("button");
@@ -226,6 +227,7 @@
     button.dataset.meetingTitle = subject.replace(/^meeting:\s*/i, "");
     button.dataset.meetingStart = when[1];
     button.dataset.meetingEnd = when[2] || "";
+    button.dataset.eventId = eventId ? eventId[1] : "";
     // The organizer's address is carried on the Reply action by the message
     // fragment; reuse it for the RSVP so accepting an invite answers the
     // sender, not an address parsed out of rendered prose.
@@ -236,20 +238,34 @@
       button.dataset.organizer = (addr ? addr[1] : raw).trim();
     }
     actions.appendChild(button);
+    var decline = document.createElement("button");
+    decline.type = "button";
+    decline.className = "decline-meeting";
+    decline.setAttribute("data-i18n", "action-decline");
+    decline.textContent = window.gbT ? window.gbT("action-decline", "Decline") : "Decline";
+    ["meetingTitle", "meetingStart", "meetingEnd", "organizer", "eventId"].forEach(function (field) {
+      decline.dataset[field] = button.dataset[field];
+    });
+    actions.appendChild(decline);
   }
 
   // RSVP back to the organizer so accepting an invite is a two-way calendar
   // transaction, as in a real collaboration suite. The calendar event is
   // already local; this answer goes to the address on the original message.
-  function sendMeetingRsvp(button, token) {
+  function sendMeetingRsvp(button, token, accepted) {
     var to = button.dataset.organizer || "";
     var accounts = window.MailAccounts || [];
     var account = accounts.filter(function (a) { return a.is_primary; })[0] || accounts[0];
     if (!to || !account) return Promise.resolve(false);
     var t = window.gbT || function (key, fallback) { return fallback; };
     var when = button.dataset.meetingStart || "";
-    var subject = t("mail-rsvp-subject", "Accepted meeting invitation: " + (button.dataset.meetingTitle || "Meeting"), { title: button.dataset.meetingTitle || "Meeting" });
-    var body = t("mail-rsvp-body", "I accept your meeting invitation. When: " + when, { when: when });
+    var title = button.dataset.meetingTitle || "Meeting";
+    var subject = accepted
+      ? t("mail-rsvp-subject", "Accepted meeting invitation: " + title, { title: title })
+      : t("mail-rsvp-declined-subject", "Declined meeting invitation: " + title, { title: title });
+    var body = accepted
+      ? t("mail-rsvp-body", "I accept your meeting invitation. When: " + when, { when: when })
+      : t("mail-rsvp-declined-body", "I decline your meeting invitation. When: " + when, { when: when });
     return fetch("/api/email/send", {
       method: "POST",
       headers: {
@@ -264,16 +280,59 @@
         is_html: false,
       }),
     })
-      .then(function (response) { return response.ok; })
+      .then(function (response) {
+        var ok = response.ok;
+        if (button.dataset.eventId && ok) {
+          fetch("/api/calendar/events/" + encodeURIComponent(button.dataset.eventId) + "/rsvp", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + token,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              email: account.email || "",
+              status: accepted ? "accepted" : "declined",
+              comment: "",
+            }),
+          }).catch(function (err) {
+            console.debug("[mail] attendee status sync skipped", err);
+          });
+        }
+        return ok;
+      })
       .catch(function (err) {
         console.warn("[mail] meeting RSVP failed", err);
         return false;
       });
   }
 
-  function acceptMeeting(button) {
+  function respondMeeting(button, accepted) {
     var token = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
     if (!token) return;
+    var t = window.gbT || function (key, fallback) { return fallback; };
+    var status = document.getElementById("meeting-accept-status");
+    if (!status) {
+      status = document.createElement("span");
+      status.id = "meeting-accept-status";
+      status.setAttribute("role", "status");
+      status.setAttribute("aria-live", "polite");
+      button.parentNode.appendChild(status);
+    }
+
+    function finish(saved) {
+      if (!saved) { status.textContent = ""; return; }
+      status.textContent = accepted
+        ? t("contacts-calendar-response-accepted", "Accepted")
+        : t("contacts-calendar-response-declined", "Declined");
+      button.disabled = true;
+      var other = button.parentNode.querySelector(accepted ? ".decline-meeting" : ".accept-meeting");
+      if (other) other.disabled = true;
+      sendMeetingRsvp(button, token, accepted).then(function (sent) {
+        if (!sent) status.setAttribute("data-rsvp", "failed");
+      });
+    }
+
+    if (!accepted) { finish(true); return; }
     var form = new URLSearchParams();
     form.append("title", button.dataset.meetingTitle || "Meeting");
     form.append("start", button.dataset.meetingStart);
@@ -286,26 +345,8 @@
       },
       body: form,
     })
-      .then(function (response) {
-        var status = document.getElementById("meeting-accept-status");
-        if (!status) {
-          status = document.createElement("span");
-          status.id = "meeting-accept-status";
-          status.setAttribute("role", "status");
-          status.setAttribute("aria-live", "polite");
-          button.parentNode.appendChild(status);
-        }
-        status.textContent = response.ok
-          ? window.gbT ? window.gbT("contacts-calendar-response-accepted", "Accepted") : "Accepted"
-          : "";
-        button.disabled = response.ok;
-        if (response.ok) {
-          sendMeetingRsvp(button, token).then(function (sent) {
-            if (!sent) status.setAttribute("data-rsvp", "failed");
-          });
-        }
-      })
-      .catch(function () { button.disabled = false; });
+      .then(function (response) { finish(response.ok); })
+      .catch(function () { status.textContent = ""; });
   }
 
   function initEmailExtras() {
@@ -322,9 +363,9 @@
 
   document.body.addEventListener("click", function (event) {
     var button = event.target && event.target.closest
-      ? event.target.closest("#mail-content button.accept-meeting")
+      ? event.target.closest("#mail-content button.accept-meeting, #mail-content button.decline-meeting")
       : null;
-    if (button) acceptMeeting(button);
+    if (button) respondMeeting(button, !button.classList.contains("decline-meeting"));
   });
 
   document.body.addEventListener("htmx:afterSwap", function (evt) {

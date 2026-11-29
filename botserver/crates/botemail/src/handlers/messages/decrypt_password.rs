@@ -24,6 +24,27 @@ pub(super) fn format_email_time(date_str: &str) -> String {
     }
     date_str.split_whitespace().take(4).collect::<Vec<_>>().join(" ")
 }
+// SMTP submission is occasionally transient (the mail server restarts or
+// rate-limits a burst). Retrying a bounded number of times keeps a single
+// hiccup from becoming an HTTP 500 the user has to notice and retype.
+#[cfg(feature = "mail")]
+async fn deliver_with_retry(mailer: &SmtpTransport, email: &Message) -> Result<(), String> {
+    let mut last_error = String::new();
+    for attempt in 0..3 {
+        match mailer.send(email) {
+            Ok(_) => return Ok(()),
+            Err(error) => {
+                last_error = error.to_string();
+                log::warn!("SMTP attempt {} failed: {last_error}", attempt + 1);
+                if attempt < 2 {
+                    tokio::time::sleep(std::time::Duration::from_millis(400 * (attempt as u64 + 1))).await;
+                }
+            }
+        }
+    }
+    Err(last_error)
+}
+
 /// Decodes a mail body, logging the parse error before falling back to an
 /// empty body so a decoding failure is visible in the server log (#2543).
 #[cfg(feature = "mail")]
@@ -276,7 +297,9 @@ pub async fn send_email(
     }
     let mailer = transport.build();
 
-    mailer.send(&email).map_err(|e| EmailError(format!("Failed to send email: {e}")))?;
+    deliver_with_retry(&mailer, &email)
+        .await
+        .map_err(|e| EmailError(format!("Failed to send email: {e}")))?;
 
     if pixel_enabled {
         let pool = state.pool.clone();

@@ -653,3 +653,11 @@ calendar-state-empty-upcoming-action = 予定を作成
 
 mail-rsvp-subject = 会議の招待を受け付けました: {$title}
 mail-rsvp-body = 会議の招待を受け付けました。日時: {$when}
+
+calendar-event-attendees-help = メールアドレスをカンマで区切ります。各招待者に招待状が送信されます。
+calendar-invite-subject = 会議: {$title}
+calendar-invite-body = {$title} に招待されました。日時: {$when}。場所: {$location}。この招待を受け付けるか拒否してください。 Event ID: {$id}.
+calendar-invites-sent = 送信した招待: {$sent}
+calendar-save-failed = イベントを保存できませんでした
+mail-rsvp-declined-subject = 会議の招待を拒否しました: {$title}
+mail-rsvp-declined-body = 会議の招待を拒否しました。日時: {$when}

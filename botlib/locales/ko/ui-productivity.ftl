@@ -663,3 +663,11 @@ tasks-terminal-log = 실시간 상담원 활동
 
 mail-rsvp-subject = 회의 초대를 수락했습니다: {$title}
 mail-rsvp-body = 회의 초대를 수락했습니다. 일시: {$when}
+
+calendar-event-attendees-help = 쉼표로 이메일 주소를 구분하세요. 각 초대받은 사람에게 초대장이 전송됩니다.
+calendar-invite-subject = 회의: {$title}
+calendar-invite-body = {$title}에 초대되었습니다. 일시: {$when}. 장소: {$location}. 이 초대를 수락하거나 거절하세요 Event ID: {$id}.
+calendar-invites-sent = 전송된 초대: {$sent}
+calendar-save-failed = 이벤트를 저장하지 못했습니다
+mail-rsvp-declined-subject = 회의 초대를 거절했습니다: {$title}
+mail-rsvp-declined-body = 회의 초대를 거절했습니다. 일시: {$when}

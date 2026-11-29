@@ -653,3 +653,11 @@ calendar-state-empty-upcoming-action = Programar un evento
 
 mail-rsvp-subject = Invitación a reunión aceptada: {$title}
 mail-rsvp-body = Acepto tu invitación a la reunión. Cuándo: {$when}
+
+calendar-event-attendees-help = Separe las direcciones de correo con comas; cada invitado recibe una invitación.
+calendar-invite-subject = Reunión: {$title}
+calendar-invite-body = Estás invitado a {$title}. Cuándo: {$when}. Lugar: {$location}. Acepta o rechaza esta invitación Event ID: {$id}.
+calendar-invites-sent = Invitaciones enviadas: {$sent}
+calendar-save-failed = No se pudo guardar el evento
+mail-rsvp-declined-subject = Invitación a reunión rechazada: {$title}
+mail-rsvp-declined-body = Rechazo tu invitación a la reunión. Cuándo: {$when}

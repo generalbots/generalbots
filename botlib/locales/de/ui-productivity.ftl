@@ -653,3 +653,11 @@ calendar-state-empty-upcoming-action = Termin planen
 
 mail-rsvp-subject = Besprechungseinladung angenommen: {$title}
 mail-rsvp-body = Ich nehme Ihre Besprechungseinladung an. Wann: {$when}
+
+calendar-event-attendees-help = E-Mail-Adressen durch Kommas trennen; jeder Gast erhält eine Einladung.
+calendar-invite-subject = Besprechung: {$title}
+calendar-invite-body = Sie sind eingeladen zu {$title}. Wann: {$when}. Ort: {$location}. Bitte nehmen Sie die Einladung an oder lehnen Sie sie ab Event ID: {$id}.
+calendar-invites-sent = Einladungen gesendet: {$sent}
+calendar-save-failed = Termin konnte nicht gespeichert werden
+mail-rsvp-declined-subject = Besprechungseinladung abgelehnt: {$title}
+mail-rsvp-declined-body = Ich lehne Ihre Besprechungseinladung ab. Wann: {$when}

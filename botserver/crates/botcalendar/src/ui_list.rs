@@ -261,5 +261,7 @@ pub fn configure_calendar_routes() -> Router<Arc<DbPool>> {
             get(get_event).put(update_event).delete(delete_event),
         )
         .route(API_CALENDAR_UPCOMING_JSON, get(upcoming_events_api))
+        .route("/api/calendar/events/:id/rsvp", post(rsvp_event))
+        .route("/api/calendar/events/:id/attendees", get(list_attendees))
         .route("/api/calendar/conflicts", post(check_conflicts_api))
 }

@@ -18,6 +18,13 @@ pub type GetDefaultBotFn = Arc<dyn Fn(&mut PgConnection) -> (Uuid, String) + Sen
 
 pub type SecretsProvider = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 
+/// Every reader that loads `EmailAccountBasicRow` must select all five
+/// columns. Dropping `last_error` made Diesel answer "Column `last_error` was
+/// not present in query" and turned search/threading into HTTP 500.
+pub const ACTIVE_ACCOUNT_SELECT: &str =
+    "SELECT id, email, display_name, is_primary, last_error \
+     FROM user_email_accounts WHERE user_id = $1 AND is_active = true";
+
 #[derive(Clone)]
 pub struct AppState {
     pub pool: Arc<DbPool>,

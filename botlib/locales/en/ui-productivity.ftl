@@ -667,3 +667,11 @@ calendar-state-empty-upcoming-action = Schedule an event
 
 mail-rsvp-subject = Accepted meeting invitation: {$title}
 mail-rsvp-body = I accept your meeting invitation. When: {$when}
+
+calendar-event-attendees-help = Separate email addresses with commas; each guest receives an invitation.
+calendar-invite-subject = Meeting: {$title}
+calendar-invite-body = You are invited to {$title}. When: {$when}. Location: {$location}. Please accept or decline this invitation. Event ID: {$id}
+calendar-invites-sent = Invitations sent: {$sent}
+calendar-save-failed = Failed to save event
+mail-rsvp-declined-subject = Declined meeting invitation: {$title}
+mail-rsvp-declined-body = I decline your meeting invitation. When: {$when}

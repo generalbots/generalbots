@@ -202,6 +202,8 @@ pub async fn create_event(
 
     result?;
 
+    crate::invitations::sync_attendees(&state, event_record.id, &input.attendees, false);
+
     let event = record_to_event(event_record);
     info!("Created calendar event: {} ({})", event.title, event.id);
     Ok(Json(event))
@@ -227,6 +229,11 @@ pub async fn update_event(
         _ => None,
     };
 
+    // Snapshot the attendee list before the blocking closure takes ownership
+    // of its other fields — the RSVP rows are tracked after the event write.
+    let attendees_json = serde_json::to_value(&input.attendees).unwrap_or(serde_json::json!([]));
+    let updated_attendees = input.attendees.clone();
+
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
 
@@ -246,7 +253,7 @@ pub async fn update_event(
         event.end_time = input.end_time;
         event.all_day = input.all_day;
         event.recurrence_rule = input.recurrence;
-        event.attendees = serde_json::to_value(&input.attendees).unwrap_or(serde_json::json!([]));
+        event.attendees = attendees_json;
         if let Some(minutes) = input.reminder_minutes {
             event.reminders =
                 serde_json::json!([{"minutes_before": minutes, "type": "notification"}]);
@@ -267,7 +274,10 @@ pub async fn update_event(
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let event = record_to_event(result?);
+    let updated = result?;
+    crate::invitations::sync_attendees(&state, id, &updated_attendees, true);
+
+    let event = record_to_event(updated);
     info!("Updated calendar event: {} ({})", event.title, event.id);
     Ok(Json(event))
 }

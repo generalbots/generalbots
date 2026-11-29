@@ -33,12 +33,14 @@ Mail is the email client: folders, labels, signatures, rules and templates, with
 | Set automatic replies | Settings dialog | **Automatic Replies**, **Send automatic replies**, **Start date**, **End date**, **Message** |
 | Send later | Compose dialog | **Schedule Send**, **Date**, **Time**, **Schedule** |
 | Restrict replies | Compose dialog | **Send only to people in my organization** |
+| Answer a meeting invitation | Message actions | **Accept**, **Decline** — save the event to your calendar (Accept) and reply to the organizer |
 
 ## Limits
 
 - Delivery needs the mail server (Stalwart). A fixed image without that component hides the app instead of showing an empty pane.
 - The rule condition shown is **Condition (Sender contains)**; the page documents no other condition type.
 - Schedule Send is a composer action; the page names no delivery guarantee for it.
+- Meeting invitations are plain messages with a `Meeting:` subject and a `When:` line in the body; the reply address comes from the message's reply action.
 
 ## Related
 

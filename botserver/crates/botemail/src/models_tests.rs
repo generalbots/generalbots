@@ -10,6 +10,25 @@ use sha2::Sha256;
 /// Secret the fixtures sign with; handed to `extract_user_with_secret` so the
 /// tests never depend on the process environment.
 const SECRET: &str = "unit-test-secret-for-mail-identity-0123456789";
+
+/// Search and threading load `EmailAccountBasicRow` by name; every field of
+/// that struct must appear in the shared SELECT or Diesel fails the whole
+/// request with a 500 (reproduced by UAT #3026).
+#[test]
+fn account_select_covers_every_basic_row_column() {
+    for column in ["id", "email", "display_name", "is_primary", "last_error"] {
+        assert!(
+            ACTIVE_ACCOUNT_SELECT.contains(column),
+            "missing column {column} in {ACTIVE_ACCOUNT_SELECT}"
+        );
+    }
+    let selected = ACTIVE_ACCOUNT_SELECT
+        .split(" FROM ")
+        .next()
+        .unwrap_or("")
+        .replace("SELECT ", "");
+    assert_eq!(selected.split(',').count(), 5, "{selected}");
+}
 const OTHER_SECRET: &str = "another-key-that-nobody-should-accept-9876";
 
 fn headers_with(name: &'static str, value: &str) -> HeaderMap {

@@ -653,3 +653,11 @@ calendar-state-empty-upcoming-action = 安排日程
 
 mail-rsvp-subject = 已接受会议邀请: {$title}
 mail-rsvp-body = 我接受您的会议邀请。时间：{$when}
+
+calendar-event-attendees-help = 用逗号分隔电子邮件地址；每位受邀者都会收到邀请。
+calendar-invite-subject = 会议: {$title}
+calendar-invite-body = 邀请您参加 {$title}。时间: {$when}。地点: {$location}。请接受或拒绝此邀请。 Event ID: {$id}.
+calendar-invites-sent = 已发送邀请: {$sent}
+calendar-save-failed = 保存事件失败
+mail-rsvp-declined-subject = 已拒绝会议邀请: {$title}
+mail-rsvp-declined-body = 我拒绝您的会议邀请。时间: {$when}

@@ -667,3 +667,11 @@ calendar-state-empty-upcoming-action = Расписание события
 
 mail-rsvp-subject = Приглашение на встречу принято: {$title}
 mail-rsvp-body = Я принимаю ваше приглашение на встречу. Когда: {$when}
+
+calendar-event-attendees-help = Разделите адреса электронной почты запятыми; каждый гость получит приглашение.
+calendar-invite-subject = Встреча: {$title}
+calendar-invite-body = Вас приглашают на {$title}. Когда: {$when}. Место: {$location}. Примите или отклоните приглашение Event ID: {$id}.
+calendar-invites-sent = Отправлено приглашений: {$sent}
+calendar-save-failed = Не удалось сохранить событие
+mail-rsvp-declined-subject = Приглашение на встречу отклонено: {$title}
+mail-rsvp-declined-body = Я отклоняю ваше приглашение на встречу. Когда: {$when}
