@@ -70,15 +70,15 @@
           statusBadge(state, kind) + "</div>" +
         '<p class="service-scope">' + esc(t(provider.scopeNoteKey)) + "</p>" +
         '<div class="service-body" id="serviceBody-' + provider.id + '"' + (on ? "" : " hidden") + ">" +
-        '<p class="note" style="margin:0 0 10px">' + esc(t(provider.stepsKey)) + "</p>" +
-        '<div class="field" style="margin-bottom:10px">' +
+        '<p class="note wz-m-0-0-10">' + esc(t(provider.stepsKey)) + "</p>" +
+        '<div class="field wz-mb-10">' +
           '<label>' + esc(t("services.redirect")) + "</label>" +
           '<div class="inline-row">' +
             '<input type="text" readonly value="' + esc(redirect) + '" />' +
             '<button type="button" class="btn btn-secondary btn-sm" data-copy="' + esc(redirect) + '">' + esc(t("services.copy")) + "</button>" +
           "</div>" +
         "</div>" +
-        '<div class="inline-row" style="margin-bottom:10px">' +
+        '<div class="inline-row wz-mb-10">' +
           '<button type="button" class="btn btn-secondary btn-sm" data-console="' + esc(provider.console) + '">' + esc(t(provider.consoleLabelKey)) + "</button>" +
         "</div>" +
         '<div class="field-grid">' +
@@ -132,7 +132,7 @@
       '<p class="lead">' + esc(t("privacy.lead")) + "</p>" +
       '<table class="datamap"><thead><tr><th>' + esc(t("privacy.data")) + "</th><th>" + esc(t("privacy.destination")) + "</th><th>" + esc(t("privacy.trigger")) + "</th></tr></thead><tbody>" +
       rows + "</tbody></table>" +
-      '<div class="inline-row" style="margin-top:12px">' +
+      '<div class="inline-row wz-mt-12">' +
         '<button type="button" class="btn btn-secondary btn-sm" id="revealVaultBtn">' + esc(t("privacy.reveal-vault")) + "</button>" +
         '<span class="note" id="vaultNote">' + esc(t("privacy.vault-note")) + "</span>" +
       "</div>" +
@@ -168,20 +168,20 @@
       return draft.model.mode === "local" || c.id !== "llm";
     });
     return '' +
-      '<p class="lead" style="margin-bottom:14px">' + esc(t("install.desc")) + "</p>" +
+      '<p class="lead wz-mb-14">' + esc(t("install.desc")) + "</p>" +
       '<details class="install-host-details" id="hostReadiness" aria-live="polite">' +
         '<summary class="install-host-summary" id="hostSummaryLine" data-kind="run">' +
           '<span class="install-host-ico" id="hostSummaryIcon" aria-hidden="true"></span>' +
           '<span id="hostSummaryText">' + esc(t("host.checking")) + "</span>" +
         "</summary>" +
         '<div class="install-host-body">' +
-          '<div id="hostRows" style="margin-top:8px"></div>' +
-          '<p class="note" id="hostNote" role="status" style="margin:8px 0 0"></p>' +
-          '<label class="inline-row" id="hostAgentToggleRow" hidden style="margin-top:10px;gap:8px;cursor:pointer">' +
+          '<div id="hostRows" class="wz-mt-8"></div>' +
+          '<p class="note wz-m-8-0-0" id="hostNote" role="status"></p>' +
+          '<label class="inline-row wz-mt-10 wz-gap-8 wz-pointer" id="hostAgentToggleRow" hidden>' +
             '<input type="checkbox" id="hostAgentToggle">' +
             '<span>' + esc(t("host.enable-agent")) + "</span>" +
           "</label>" +
-          '<div class="inline-row" style="margin-top:10px">' +
+          '<div class="inline-row wz-mt-10">' +
             '<button type="button" class="btn btn-secondary btn-sm" id="hostRecheckBtn">' + esc(t("host.recheck")) + "</button>" +
             '<button type="button" class="btn btn-primary btn-sm" id="hostContinueBtn" hidden>' + esc(t("host.continue")) + "</button>" +
             '<button type="button" class="btn btn-secondary btn-sm" id="hostSkipAgentBtn" hidden>' + esc(t("host.skip-agentic")) + "</button>" +
@@ -205,7 +205,7 @@
             '<span class="log-count" id="logLineCount">0 ' + esc(t("install.lines")) + "</span>" +
           "</div>" +
           '<pre class="log" id="provisionLog">' + esc(t("install.no-output")) + "</pre>" +
-          '<div class="inline-row" style="margin-top:8px">' +
+          '<div class="inline-row wz-mt-8">' +
             '<button type="button" class="btn btn-secondary btn-sm" id="openLogsBtn">' + esc(t("install.open-logs")) + "</button>" +
             '<button type="button" class="btn btn-text btn-sm btn-danger-text" id="resetStackBtn">' + esc(t("install.reset")) + "</button>" +
           "</div>" +
@@ -237,11 +237,11 @@
      reading is not offered, so the block is left out there. */
   function renderMediaCard(ctx) {
     if (ctx && ctx.desktop_local) { return ""; }
-    return '<div class="card" id="mediaCapabilitiesCard" style="margin-top:16px">' +
+    return '<div class="card wz-mt-16" id="mediaCapabilitiesCard">' +
         '<div class="card-head"><span class="card-title">' + esc(t("finish.media-title")) + "</span>" +
           '<span class="badge" id="mediaCapabilitiesBadge">' + esc(t("finish.media-checking")) + "</span></div>" +
-        '<div id="mediaCapabilitiesRows" style="margin-top:8px"></div>' +
-        '<p class="note" id="mediaCapabilitiesNote" role="status" style="margin:8px 0 0"></p>' +
+        '<div id="mediaCapabilitiesRows" class="wz-mt-8"></div>' +
+        '<p class="note wz-m-8-0-0" id="mediaCapabilitiesNote" role="status"></p>' +
       "</div>";
   }
 
@@ -256,7 +256,7 @@
       '<div class="card" id="adminCard">' +
         '<div class="card-head"><span class="card-title">' + esc(t("finish.admin")) + "</span>" +
           statusBadge(t("finish.admin-created"), "ok") + "</div>" +
-        '<p class="note" style="margin:8px 0">' + esc(t("finish.admin-note")) + "</p>" +
+        '<p class="note wz-m-8-0">' + esc(t("finish.admin-note")) + "</p>" +
         '<div class="field-grid">' +
           '<div class="field"><label for="adminEmail">' + esc(t("finish.email")) + "</label>" +
             '<input type="email" id="adminEmail" value="' + esc(draft.admin.email) + '" autocomplete="off" /></div>' +
@@ -270,7 +270,7 @@
             '<span class="hint">' + esc(t("finish.password-hint")) + "</span></div>" +
         "</div>" +
       "</div>" +
-      '<div class="summary" style="margin-top:16px">' +
+      '<div class="summary wz-mt-16">' +
         '<div class="summary-row"><span>' + esc(t("finish.workspace")) + "</span><span>" + esc(draft.workspace.path || ctx.workspace_path) + "</span></div>" +
         '<div class="summary-row"><span>' + esc(t("finish.model")) + "</span><span>" + esc(modelLabel) + "</span></div>" +
         '<div class="summary-row"><span>' + esc(t("finish.connected")) + "</span><span>" + esc(connected.length ? connected.join(", ") : t("finish.none")) + "</span></div>" +
@@ -278,8 +278,8 @@
         '<div class="summary-row"><span>' + esc(t("finish.crash")) + "</span><span>" + esc(t("finish.off")) + "</span></div>" +
       "</div>" +
       renderMediaCard(ctx) +
-      '<p class="note" style="margin-top:16px">' + esc(t("finish.change-later")) + "</p>" +
-      '<div id="finishStatus" class="note" role="status" style="margin-top:12px"></div>';
+      '<p class="note wz-mt-16">' + esc(t("finish.change-later")) + "</p>" +
+      '<div id="finishStatus" class="note wz-mt-12" role="status"></div>';
   }
 
   function render(step, draft, ctx) {

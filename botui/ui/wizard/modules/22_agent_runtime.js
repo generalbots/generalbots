@@ -135,7 +135,7 @@
       var pct = prog ? Math.round(prog.percent || 0) : 0;
       var stepLabel = prog ? stepName(prog.step) : "";
       html += '<div class="agent-progress">';
-      html += '<div class="install-bar"><div class="install-bar-fill" style="width:' + pct + '%"></div></div>';
+      html += '<div class="install-bar"><div class="install-bar-fill" data-pct="' + pct + '"></div></div>';
       if (stepLabel) {
         html += '<p class="note">' + esc(stepLabel) + " — " + pct + "%";
         if (prog && prog.total_bytes > 0) {
@@ -155,6 +155,8 @@
     }
 
     el.innerHTML = html;
+    var fill = el.querySelector(".install-bar-fill[data-pct]");
+    if (fill) { fill.style.width = fill.getAttribute("data-pct") + "%"; }
 
     var toggle = document.getElementById("agentToggle");
     if (toggle && canToggle) {
