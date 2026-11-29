@@ -69,17 +69,19 @@
         tag.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
             '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>' +
             '<span>' + esc(label(model)) + '</span>';
-        var thinking = el.querySelectorAll(".gb-block-stack .gb-block--done .gb-block-header");
+        /* Only the reasoning card: a run or step card is rebuilt by later
+           activity frames, and the tag would go with the old header. */
+        var thinking = el.querySelectorAll(".gb-block-stack .gb-block-kind--thinking.gb-block--done .gb-block-header");
         var hdr = thinking.length ? thinking[thinking.length - 1] : null;
         var chip = hdr ? hdr.querySelector(".gb-block-chip") : null;
         if (chip) { hdr.insertBefore(tag, chip); return; }
-        /* No thinking card: a line of its own above the toolbar, which only
-           shows on hover. */
+        /* No thinking card: first in the action row, before the buttons. */
+        var tb = el.querySelector(".gb-msg-toolbar");
+        if (tb) { tb.prepend(tag); return; }
         var line = document.createElement("div");
         line.className = "gb-model-line";
         line.appendChild(tag);
-        var tb = el.querySelector(".gb-msg-toolbar");
-        if (tb) { el.insertBefore(line, tb); } else { el.appendChild(line); }
+        el.appendChild(line);
     };
 
     /** A live answer just finished: record and show the model it came from. */
