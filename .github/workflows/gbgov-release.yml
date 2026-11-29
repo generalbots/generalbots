@@ -106,7 +106,7 @@ jobs:
             if (-not (Test-Path $dll)) { throw "PostgreSQL runtime DLL is missing: $name" }
             Copy-Item $dll $payload -Force
           }
-          choco install postgresql16 --no-progress -y --params '/Password:postgres'
+          ./scripts/gblite-ci-postgres.ps1
           $server = Get-ChildItem "C:\Program Files\PostgreSQL" -Directory | Sort-Object Name | Select-Object -Last 1
           if (-not $server) { throw "PostgreSQL server install directory not found" }
           "PQ_LIB_DIR=$pgsql\lib" >> $env:GITHUB_ENV
@@ -126,7 +126,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
+          $svc = Get-Service -Name 'postgresql-x64-16'
           if ($svc.Status -ne 'Running') { Start-Service $svc.Name; Start-Sleep -Seconds 5 }
           psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -c "CREATE ROLE gb LOGIN PASSWORD 'gb'"
           psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -c "CREATE DATABASE botserver OWNER gb"
