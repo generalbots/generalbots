@@ -64,16 +64,18 @@
         return (A.productConfig && A.productConfig.name) || "General Bots";
     }
 
+    /* GBShared.saveBlob uses the desktop shell's save_download (file name,
+       bytes, no url) when the shell is there and a browser download otherwise. */
     function triggerDownload(text, filename, mime) {
-        /* Try the Tauri save-download command first (desktop app). */
-        if (window.__TAURI_INTERNALS__ && typeof window.__TAURI_INTERNALS__.invoke === "function") {
-            var encoder = new TextEncoder();
-            var bytes = Array.from(encoder.encode(text));
-            window.__TAURI_INTERNALS__.invoke("save_download", {
-                filename: filename,
-                data: bytes,
-                mimeType: mime
-            }).catch(function () { fallbackDownload(text, filename, mime); });
+        if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
+            window.GBShared.saveBlob(new Blob([text], { type: mime }), filename).catch(function (e) {
+                var msg = A.t("assistant.export-error", "Could not export the conversation") + ": " + (e && e.message || e);
+                if (window.GBDrive && typeof window.GBDrive.showToast === "function") {
+                    window.GBDrive.showToast(msg, "error");
+                } else {
+                    console.warn("[export]", msg);
+                }
+            });
             return;
         }
         fallbackDownload(text, filename, mime);
