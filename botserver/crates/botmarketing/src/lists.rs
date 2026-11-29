@@ -398,10 +398,14 @@ pub async fn segment_fields() -> Json<Value> {
 /// membership row. Falls back to no data when the database pool is exhausted.
 pub async fn segment_preview(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(request): Json<WirePreviewRequest>,
 ) -> Result<Json<Value>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "segment_preview_pool"))?;
-    let (_, branch_id, _) = state.get_scope();
+    // #3072 — scope the preview to the caller's verified branch, not the
+    // global default bot scope. Otherwise a tenant's segment editor always
+    // previews zero contacts because it queries the wrong branch.
+    let branch_id = caller_branch(&state, &headers, &mut conn);
     let preview = segment::preview_wire_segment(&mut conn, branch_id, &request.segment)
         .map_err(|e| segment_error(&e))?;
     Ok(Json(json!({
