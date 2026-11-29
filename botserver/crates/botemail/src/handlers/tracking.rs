@@ -117,7 +117,9 @@ pub async fn serve_tracking_pixel(
             log::warn!("Tracking status update task failed for {tracking_id}: {e}");
         }
 
-        info!("Email read tracked: tracking_id={}, ip={:?}", tracking_id, client_ip);
+        // The reader's IP is stored with the receipt but never logged: logs
+        // must not contain internal addresses (AGENTS.md, Secrets & IPs).
+        info!("Email read tracked: tracking_id={tracking_id}");
     } else {
         warn!("Invalid tracking ID received: {}", tracking_id);
     }

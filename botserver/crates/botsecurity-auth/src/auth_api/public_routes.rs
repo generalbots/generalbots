@@ -149,6 +149,11 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.webhook(Method::POST, "/webhook/telegram/:bot_name");
 
     // ── Browser redirects authenticated by a signed state ───────────────────
+    // A read receipt is a 1x1 image fetched by the recipient's mail client,
+    // which has no session. The only identifier is an unguessable UUID and the
+    // response is a fixed GIF; no tenant data is returned. The handler records
+    // the read timestamp and address server-side.
+    routes.webhook(Method::GET, "/api/email/tracking/pixel/:tracking_id");
     routes.webhook(Method::GET, "/api/email/oauth/callback");
     routes.webhook(Method::GET, "/api/integrations/oauth/:provider/callback");
     routes.webhook(Method::GET, "/api/bots/:bot_id/integrations/oauth/:provider/callback");
