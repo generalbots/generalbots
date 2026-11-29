@@ -392,6 +392,7 @@ calendar-import-export = Importieren / Exportieren
 # semantic i18n key (#2542)
 calendar-popup-event-title = Veranstaltungstitel
 calendar-delete-confirm = Diesen Termin löschen?
+calendar-attendees-label = Gäste: 
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = Konferenzraum A

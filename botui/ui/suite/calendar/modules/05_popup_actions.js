@@ -124,7 +124,21 @@
     if (baseShow && typeof baseShow === "function") {
         window.CalendarModule.showEventPopup = function (e, id) {
             currentId = id;
-            return baseShow(e, id);
+            var result = baseShow(e, id);
+            // #3041 — show the invited guests in the popup instead of hiding
+            // the attendees array behind the API only.
+            var evt = eventById(id);
+            var popup = document.getElementById("event-popup");
+            var existing = popup && popup.querySelector(".attendee-badge");
+            if (existing) existing.remove();
+            if (evt && popup && Array.isArray(evt.attendees) && evt.attendees.length) {
+                var badge = document.createElement("div");
+                badge.className = "attendee-badge";
+                badge.setAttribute("role", "status");
+                badge.textContent = t("calendar-attendees-label", "Guests: ") + evt.attendees.join(", ");
+                popup.appendChild(badge);
+            }
+            return result;
         };
     }
 

@@ -392,6 +392,7 @@ calendar-import-export = Импорт/экспорт
 # semantic i18n key (#2542)
 calendar-popup-event-title = Название мероприятия
 calendar-delete-confirm = Удалить это событие?
+calendar-attendees-label = Гости: 
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = Зал заседаний A

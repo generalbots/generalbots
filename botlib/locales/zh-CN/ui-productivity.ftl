@@ -392,6 +392,7 @@ calendar-import-export = 导入 / 导出
 # semantic i18n key (#2542)
 calendar-popup-event-title = 活动标题
 calendar-delete-confirm = 删除此活动？
+calendar-attendees-label = 参与者：
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = 会议室 A
