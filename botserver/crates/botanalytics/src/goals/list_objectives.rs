@@ -12,7 +12,19 @@ pub async fn list_objectives(
     // #3037 — `private` objectives must stay visible only to their owner.
     // The list used to be org/branch scoped only, so any colleague could read
     // another user's private objective.
-    let viewer_id = user.user_id;
+    let mut viewer_ids = vec![user.user_id];
+    // The cloud JWT subject and the `users` primary key are different ids for
+    // directory-backed accounts. Include the row resolved from the verified
+    // email so an objective owned by that row still counts as "mine".
+    if let Some(email) = user.email.as_deref() {
+        if let Ok(mut conn) = pool.get() {
+            let ids = diesel::sql_query("SELECT id FROM users WHERE lower(email) = lower($1)")
+                .bind::<diesel::sql_types::Text, _>(email)
+                .load::<Uuid>(&mut conn)
+                .unwrap_or_default();
+            viewer_ids.extend(ids);
+        }
+    }
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
@@ -23,7 +35,7 @@ pub async fn list_objectives(
             .filter(
                 okr_objectives::visibility
                     .ne("private")
-                    .or(okr_objectives::owner_id.eq(viewer_id)),
+                    .or(okr_objectives::owner_id.eq_any(viewer_ids)),
             )
             .into_boxed();
 
