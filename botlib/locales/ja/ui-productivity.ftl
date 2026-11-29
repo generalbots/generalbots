@@ -391,6 +391,7 @@ calendar-import-export = インポート / エクスポート
 
 # semantic i18n key (#2542)
 calendar-popup-event-title = イベントタイトル
+calendar-delete-confirm = このイベントを削除しますか？
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = 会議室A

@@ -153,6 +153,9 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/calendar/**", "GET", ""),
         RoutePermission::new("/api/calendar/**", "POST", ""),
         RoutePermission::new("/api/calendar/**", "PUT", ""),
+        // The Calendar edit popup PATCHes the event; without this rule
+        // default-deny returned 403 for both owner and attendee (#3043).
+        RoutePermission::new("/api/calendar/**", "PATCH", ""),
         RoutePermission::new("/api/calendar/**", "DELETE", ""),
 
         // Tasks

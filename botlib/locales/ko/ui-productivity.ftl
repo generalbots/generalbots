@@ -387,6 +387,7 @@ calendar-import-export = 가져오기 / 내보내기
 
 # semantic i18n key (#2542)
 calendar-popup-event-title = 이벤트 제목
+calendar-delete-confirm = 이 이벤트를 삭제하시겠습니까?
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = 회의실 A
