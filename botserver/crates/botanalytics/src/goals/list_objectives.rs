@@ -4,10 +4,15 @@ use axum::http::{header, HeaderMap};
 
 pub async fn list_objectives(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Query(query): Query<ListObjectivesQuery>,
 ) -> Result<Json<Vec<Objective>>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
+    // #3037 — `private` objectives must stay visible only to their owner.
+    // The list used to be org/branch scoped only, so any colleague could read
+    // another user's private objective.
+    let viewer_id = user.user_id;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
@@ -15,6 +20,11 @@ pub async fn list_objectives(
         let mut db_query = okr_objectives::table
             .filter(okr_objectives::org_id.eq(org_id))
             .filter(okr_objectives::branch_id.eq(branch_id))
+            .filter(
+                okr_objectives::visibility
+                    .ne("private")
+                    .or(okr_objectives::owner_id.eq(viewer_id)),
+            )
             .into_boxed();
 
         if let Some(owner_id) = query.owner_id {
@@ -50,14 +60,35 @@ pub async fn list_objectives(
             db_query = db_query.offset(offset);
         }
 
-        db_query
+        let records = db_query
             .load::<ObjectiveRecord>(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
+        // #3037 — record_to_objective has no pool access, so every list row
+        // came back with owner_name None ("Unassigned"). Resolve it here.
+        let mut named = Vec::with_capacity(records.len());
+        for record in records {
+            let name = diesel::sql_query(
+                "SELECT COALESCE(username, email) FROM users WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(record.owner_id)
+            .load::<String>(&mut conn)
+            .ok()
+            .and_then(|rows| rows.into_iter().next());
+            named.push((record, name));
+        }
+        Ok(named)
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
-    let objectives: Vec<Objective> = result.into_iter().map(record_to_objective).collect();
+    let objectives: Vec<Objective> = result
+        .into_iter()
+        .map(|(record, owner_name)| {
+            let mut obj = record_to_objective(record);
+            obj.owner_name = owner_name;
+            obj
+        })
+        .collect();
     Ok(Json(objectives))
 }
 /// #2032 — `q2-2026` has a legacy twin (`Q2`) written before the year became
