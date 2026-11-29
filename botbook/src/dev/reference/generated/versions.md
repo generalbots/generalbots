@@ -19,4 +19,3 @@ Pins from `Cargo.toml` and `botserver/3rdparty.toml`. Legacy cache copies are in
 | `observability` | Vector Log Aggregator | 0.61.0 |
 | `tables` | PostgreSQL Database | 18.6.1 |
 | `timeseries_db` | InfluxDB Time Series Database | 2.7.10 |
-| `webmail` | Roundcube Webmail | 1.7.5 |

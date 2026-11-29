@@ -58,7 +58,6 @@ The manifest pins platform variants for Linux (CPU, Vulkan, s390x), macOS (ARM64
 | CoreDNS | DNS resolution |
 | Forgejo | Git server (ALM) on port 4747 |
 | LiveKit | Meeting/video service |
-| Roundcube | Webmail |
 
 ## Stalwart (Email Server)
 

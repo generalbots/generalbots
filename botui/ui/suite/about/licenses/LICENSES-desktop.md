@@ -336,7 +336,6 @@ Kept in the six-column form that `scripts/check_third_party_licenses.py` on
 | `llm_macos_arm64` | llama.cpp (macOS ARM64) | b7345 | MIT | https://github.com/ggml-org/llama.cpp | not used on Windows |
 | `llm_macos_x64` | llama.cpp (macOS x64) | b7345 | MIT | https://github.com/ggml-org/llama.cpp | not used on Windows |
 | `email` | Stalwart Mail Server | 1.0.3 | AGPL-3.0-only (README badge "AGPL v3"; exact form NOT VERIFIED) | https://github.com/stalwartlabs/stalwart | mail is not compiled into this edition |
-| `webmail` | Roundcube Webmail | 1.7.5 | GPL-3.0-or-later (NOT VERIFIED) | https://github.com/roundcube/roundcubemail | no Windows asset |
 | `meet` | LiveKit Media Server | 1.13.11 | Apache-2.0 | https://github.com/livekit/livekit | voice/meet not compiled into this edition |
 | `dns` | CoreDNS | 1.15.0 | Apache-2.0 | https://github.com/coredns/coredns | use by this edition NOT VERIFIED |
 | `timeseries_db` | InfluxDB | 2.7.10 | MIT | https://github.com/influxdata/influxdb | use by this edition NOT VERIFIED |

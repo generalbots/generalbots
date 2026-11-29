@@ -28,7 +28,6 @@ Compare the active pins in `botserver/3rdparty.toml` with the upstream release. 
 | Forgejo | 17.0.1 |
 | Forgejo runner | 13.2.1 |
 | CoreDNS | 1.15.0 |
-| Roundcube | 1.7.5 |
 | LiveKit | 1.13.11 |
 | Qdrant | 1.20.0 |
 | InfluxDB | 2.7.10 |

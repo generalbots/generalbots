@@ -23,7 +23,7 @@ Use this runbook for the reference single-host topology: Incus containers, host-
 
 ## Steps
 
-1. Create or inspect the instances with `incus list`. The platform names are `bot`/`system`, `vault`, `tables`, `cache`, `drive`, `directory`, `meet`, `vectordb`, `llm`, `email`, `alm`, `alm-ci`, `proxy`, `dns` and `webmail`.
+1. Create or inspect the instances with `incus list`. The platform names are `bot`/`system`, `vault`, `tables`, `cache`, `drive`, `directory`, `meet`, `vectordb`, `llm`, `email`, `alm`, `alm-ci`, `proxy` and `dns`.
 2. Keep each service inside its own container and keep data on host mounts so an instance can be replaced without losing data.
 3. Route external traffic through Caddy in the `proxy` container. Validate before reloading:
    ```bash

@@ -60,7 +60,6 @@ The host machine is accessed via `ssh user@<hostname>`, running Incus (an LXD fo
 | **host** | Forgejo Runner | host mode, `forgejo-runner.service` (user `gbuser`, sudo limited to `incus`) | `/opt/gbo/bin/forgejo-runner` | `journalctl -u forgejo-runner` | `/opt/gbo/data/ci/` | CI/CD runner — **restored 2026-11-03**. It no longer compiles: GitHub builds every push (`alm-release.yml`) and the runner downloads the release, verifies its sha256 and deploys botserver / botui / BotModels with rollback. |
 | **proxy** | Caddy | Caddy | `/opt/gbo/bin/caddy` | `/opt/gbo/logs/caddy/` | `/opt/gbo/conf/` | Reverse proxy |
 | **email** | Stalwart | Stalwart (Rust) | `/opt/gbo/bin/stalwart` | `/opt/gbo/logs/email/` | `/opt/gbo/data/email/` | Mail server — **moved to SRV1 on 2026-10-29** (container IP `<email-container-ip>`, outbound via the SRV1 public IP). SRV2 keeps the old container stopped as a rollback copy and now only DNATs mail ports to SRV1. See "Mail host migration" below. |
-| **webmail** | Roundcube (PHP built-in server) | PHP 8.3 | `/opt/gbo/data` (`public_html`) | journald | PostgreSQL `PROD-WEBMAIL` @ `<db-host-ip>` | Webmail frontend — served by `webmail.service` (`php -S 0.0.0.0:5252`) behind Caddy vhost `webmail.<domain>`; **IMAP/SMTP point at `<email-container-ip>`** (moved 2026-10-29), attachments up to **20 MB** (`upload_max_filesize=20M`, `post_max_size=25M`, Caddy `request_body max_size 25MB`) |
 | **dns** | CoreDNS | CoreDNS (Go) | `/opt/gbo/bin/coredns` | `/opt/gbo/logs/dns/` | `/opt/gbo/conf/Corefile` | DNS resolution |
 | **meet** | LiveKit | LiveKit (Go) | `/opt/gbo/bin/livekit-server` | `/opt/gbo/logs/meet/` | `/opt/gbo/data/meet/` | Video conferencing |
 
@@ -74,8 +73,6 @@ Externally, services are exposed via reverse proxy (Caddy). Internally, containe
 | BotUI | `https://<chat-domain>` | `http://<system-ip>:5859` |
 | Zitadel | `https://<login-domain>` | `http://<directory-ip>:8080` |
 | Forgejo | `https://<alm-domain>` | `http://<alm-ip>:4747` |
-| Webmail | `https://<webmail-domain>` | `http://<webmail-ip>:80` |
-| Roundcube | `https://<roundcube-domain>` | `http://<webmail-ip>:80` |
 
 **Note:** BotUI's `BOTSERVER_URL` must be `http://<system-ip>:5858` internally, NOT the external HTTPS URL.
 

@@ -18,7 +18,7 @@ Several components are copyleft and their licenses require the corresponding
 source to remain available:
 
     Stalwart                                    AGPL-3.0
-    Forgejo, Forgejo Actions Runner, Roundcube   GPL-3.0
+    Forgejo, Forgejo Actions Runner              GPL-3.0
     HashiCorp Vault                              BUSL-1.1 (not open source)
 
 OtterIO and OC are Apache-2.0; their upstream license and NOTICE texts ship

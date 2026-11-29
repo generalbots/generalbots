@@ -1113,7 +1113,6 @@ sshpass -p "$PASS" ssh root@<SRV1_HOST> "sudo incus exec bot -- systemctl stop b
 | alm-ci | Forgejo Runner | - | CI runner |
 | proxy | Caddy | 80/443 | Reverse proxy |
 | dns | CoreDNS | 53 | DNS resolution |
-| webmail | Roundcube | behind proxy | PHP-FPM webmail |
 
 **Important:** ALM (Forgejo) listens on port **4747**, not 3000. Runner token stored in `action_runner_token` table in `PROD-ALM` database.
 
@@ -1168,11 +1167,11 @@ sudo incus exec <container> -- ss -tlnp                         # listening port
 ### Quick Health Check
 ```bash
 sudo incus list --format csv
-for c in dns proxy tables system email webmail alm alm-ci drive; do
+for c in dns proxy tables system email alm alm-ci drive; do
   echo -n "$c: "
   sudo incus exec $c -- pgrep -a $(case $c in
     dns) echo "coredns";; proxy) echo "caddy";; tables) echo "postgres";;
-    system) echo "botserver";; email) echo "stalwart";; webmail) echo "php-fpm";;
+    system) echo "botserver";; email) echo "stalwart";;
     alm) echo "forgejo";; alm-ci) echo "runner";; drive) echo "otterio";;
     esac) >/dev/null && echo OK || echo FAIL
 done
@@ -1200,7 +1199,7 @@ nc -zv <container-ip> <port>                      # port connectivity
 |---------|--------|-----------|
 | **DNS (CoreDNS)** | `/opt/gbo/conf/Corefile` | Zones `/opt/gbo/data/<domain>.zone`; test `dig @<dns-container-ip> <domain>` |
 | **Database (PostgreSQL)** | `/opt/gbo/data` | Backup `pg_dump -U postgres -F c -f /tmp/backup.dump <dbname>`; Restore `pg_restore -U postgres -d <dbname> /tmp/backup.dump` |
-| **Email (Stalwart)** | `/opt/gbo/conf/config.toml` | DKIM: TXT records `selector._domainkey.<domain>`; webmail behind proxy |
+| **Email (Stalwart)** | `/opt/gbo/conf/config.toml` | DKIM: TXT records `selector._domainkey.<domain>` |
 | **Proxy (Caddy)** | `/opt/gbo/conf/config` | Backup before edit; `caddy validate --config`; `caddy reload --config` |
 | **Storage (OtterIO/Drive)** | `/opt/gbo/data` | Console behind proxy; internal API `http://127.0.0.1:9100` (dev stack); buckets `{botname}.gbai`; creds in Vault `secret/gbo/drive` |
 | **Bot System** | `/opt/gbo/bin/botserver` | BotServer + Valkey (port 6379) |
