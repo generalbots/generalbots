@@ -527,6 +527,34 @@ jobs:
           name: gblite-release-${{ github.ref_name }}
           path: dist
 
+      # The release text comes from release-notes/gblite/<version>.json (the
+      # same notes the website shows), in Portuguese and English. Without that
+      # file the release keeps only GitHub's generated notes.
+      - name: Check out the release notes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: notes-src
+          persist-credentials: false
+          sparse-checkout: |
+            release-notes/gblite
+            scripts/gblite_changelog.py
+          sparse-checkout-cone-mode: false
+
+      - name: Write the release text
+        env:
+          GBLITE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${GBLITE_TAG#gblite-v}"
+          notes="notes-src/release-notes/gblite/$version.json"
+          if [ -f "$notes" ]; then
+            python3 notes-src/scripts/gblite_changelog.py check "$notes" --version "$version"
+            python3 notes-src/scripts/gblite_changelog.py markdown "$notes" --langs pt,en > "$RUNNER_TEMP/gblite-notes.md"
+            echo "GBLITE_NOTES=$RUNNER_TEMP/gblite-notes.md" >> "$GITHUB_ENV"
+          else
+            echo "::warning::no $notes; the release gets GitHub's generated notes only"
+          fi
+
       - name: Create the GitHub release with the stable download alias
         env:
           GH_TOKEN: ${{ github.token }}
@@ -552,9 +580,29 @@ jobs:
           if gh release view "$GBLITE_TAG" >/dev/null 2>&1; then
             gh release upload "$GBLITE_TAG" "${assets[@]}" --clobber
           else
+            notes_args=()
+            if [ -n "${GBLITE_NOTES:-}" ]; then
+              notes_args=(--notes-file "$GBLITE_NOTES")
+            fi
             gh release create "$GBLITE_TAG" "${assets[@]}" \
               --title "General Bots Lite $version" \
+              "${notes_args[@]}" \
               --generate-notes \
               --verify-tag \
               --latest
           fi
+
+  # A release created with GITHUB_TOKEN does not start other workflows, so the
+  # website pull request (gblite-site-changelog.yml) is called from here once
+  # the release is published.
+  site-changelog:
+    name: Website changelog pull request
+    needs: publish
+    if: ${{ github.event_name == 'push' && startsWith(github.ref_name, 'gblite-v') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gblite-site-changelog.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets:
+      WEBSITE_PR_TOKEN: ${{ secrets.WEBSITE_PR_TOKEN }}

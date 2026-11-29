@@ -1,0 +1,167 @@
+name: gblite site changelog
+
+# When a General Bots Lite version is PUBLISHED, opens (or updates) a pull
+# request on generalbots/website that adds that version's notes to the
+# homepage "Novidades" card and changelog dialog (changelog/gblite.json).
+# It never pushes to the website's main branch: a person reviews and merges
+# the pull request, and the merge deploys the site.
+#
+# The notes come from release-notes/gblite/<X.Y.Z>.json in this repository,
+# at the released commit (see scripts/gblite_changelog.py for the shape).
+#
+# Triggers:
+# - `release: published` for a `gblite-v<X.Y.Z>` tag (a release published by
+#   a person, or by a token other than GITHUB_TOKEN);
+# - `workflow_call` from gblite-release.yml right after it publishes the
+#   release (a release created with GITHUB_TOKEN starts no other workflow);
+# - `workflow_dispatch` with a version, to re-run it by hand.
+#
+# Needs the repository secret WEBSITE_PR_TOKEN: a fine-grained personal access
+# token limited to generalbots/website with "Contents: read and write" and
+# "Pull requests: read and write".
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published Lite version, X.Y.Z (or gblite-vX.Y.Z)"
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: "Published Lite version, X.Y.Z (or gblite-vX.Y.Z)"
+        required: true
+        type: string
+    secrets:
+      WEBSITE_PR_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gblite-site-changelog-${{ inputs.version || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  WEBSITE_REPO: generalbots/website
+
+jobs:
+  pull-request:
+    name: Open the website changelog pull request
+    if: >-
+      github.event_name != 'release' ||
+      (startsWith(github.event.release.tag_name, 'gblite-v') && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Resolve the version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_DATE: ${{ github.event.release.published_at }}
+        run: |
+          set -euo pipefail
+          raw="${INPUT_VERSION:-$RELEASE_TAG}"
+          version="${raw#gblite-v}"
+          if ! printf '%s' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error::'$raw' is not a Lite version (expected X.Y.Z or gblite-vX.Y.Z)"
+            exit 1
+          fi
+          date="${RELEASE_DATE:0:10}"
+          if [ -z "$date" ]; then date="$(date -u +%Y-%m-%d)"; fi
+          {
+            echo "VERSION=$version"
+            echo "TAG=gblite-v$version"
+            echo "RELEASE_DATE=$date"
+            echo "BRANCH=changelog/gblite-v$version"
+          } >> "$GITHUB_ENV"
+          echo "Lite $version, release date $date"
+
+      - name: Check out the release notes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: product
+          persist-credentials: false
+          sparse-checkout: |
+            release-notes/gblite
+            scripts/gblite_changelog.py
+          sparse-checkout-cone-mode: false
+
+      - name: Require release-notes/gblite/${{ env.VERSION }}.json
+        working-directory: product
+        run: |
+          set -euo pipefail
+          notes="release-notes/gblite/$VERSION.json"
+          if [ ! -f "$notes" ]; then
+            echo "::error file=$notes::missing release notes for General Bots Lite $VERSION. Add $notes (same shape as release-notes/gblite/1.0.1.json, all ten languages) on the released commit, then re-run this workflow with version $VERSION."
+            exit 1
+          fi
+          python3 scripts/gblite_changelog.py check "$notes" --version "$VERSION"
+
+      - name: Require the website token
+        env:
+          HAS_TOKEN: ${{ secrets.WEBSITE_PR_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::error::secret WEBSITE_PR_TOKEN is not set. Create a fine-grained token for $WEBSITE_REPO with Contents and Pull requests read/write, save it as the WEBSITE_PR_TOKEN repository secret of ${{ github.repository }}, then re-run this workflow with version $VERSION."
+            exit 1
+          fi
+
+      - name: Check out the website
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.WEBSITE_REPO }}
+          ref: main
+          path: website
+          token: ${{ secrets.WEBSITE_PR_TOKEN }}
+
+      - name: Add the version to changelog/gblite.json
+        id: change
+        run: |
+          set -euo pipefail
+          cd website
+          if [ ! -f changelog/gblite.json ] || [ ! -f .github/scripts/validate_changelog.py ]; then
+            echo "::error::$WEBSITE_REPO main has no changelog/gblite.json or .github/scripts/validate_changelog.py yet; merge the data-driven changelog change there first."
+            exit 1
+          fi
+          git switch -c "$BRANCH"
+          result="$(python3 ../product/scripts/gblite_changelog.py insert "../product/release-notes/gblite/$VERSION.json" changelog/gblite.json --date "$RELEASE_DATE")"
+          echo "$result"
+          python3 .github/scripts/validate_changelog.py changelog/gblite.json
+          if [ "$result" = "unchanged" ]; then
+            echo "The website already shows $VERSION with these notes; nothing to propose."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          site="$(python3 ../product/scripts/gblite_changelog.py site-version VERSION.md "$VERSION" --date "$(date -u +%Y-%m-%d)")"
+          echo "website version $site"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push the branch and open or update the pull request
+        if: steps.change.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_PR_TOKEN }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ env.TAG }}
+        run: |
+          set -euo pipefail
+          title="Novidades: General Bots Lite $VERSION"
+          python3 product/scripts/gblite_changelog.py pr-body "product/release-notes/gblite/$VERSION.json" \
+            --release-url "$RELEASE_URL" > "$RUNNER_TEMP/pr-body.md"
+          cd website
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add changelog/gblite.json VERSION.md
+          git commit -q -m "site: show General Bots Lite $VERSION in the Novidades changelog"
+          # The branch is rebuilt from main on every run, so a re-run replaces it.
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          number="$(gh pr list --repo "$WEBSITE_REPO" --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --repo "$WEBSITE_REPO" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+            echo "Updated pull request #$number"
+          else
+            gh pr create --repo "$WEBSITE_REPO" --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+          fi
