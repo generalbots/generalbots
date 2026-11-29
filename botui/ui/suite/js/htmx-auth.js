@@ -8,7 +8,9 @@
     try {
       var detail = event.detail;
       var path = new URL(detail.path, window.location.href).pathname;
-      if (path.indexOf("/api/") !== 0) return;
+      // Server-rendered HTMX fragments (e.g. /suite/minutes/fragments/*)
+      // are branch-scoped too, so they need the same identity.
+      if (path.indexOf("/api/") !== 0 && path.indexOf("/suite/") !== 0) return;
       if (typeof window.getGBAccessToken !== "function") return;
       var token = window.getGBAccessToken();
       if (!token) return;

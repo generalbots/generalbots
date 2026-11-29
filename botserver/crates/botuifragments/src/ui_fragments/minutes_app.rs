@@ -23,8 +23,8 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/minutes/forms/document/:id", post(update_document))
 }
 
-async fn upcoming() -> Result<Html<String>, (StatusCode, String)> {
-    match minutes::list_meetings(HeaderMap::new()).await {
+async fn upcoming(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    match minutes::list_meetings(headers).await {
         Ok(Json(value)) => {
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             if let Some(arr) = items.as_array() {
@@ -170,8 +170,8 @@ async fn live() -> Result<Html<String>, (StatusCode, String)> {
 </section>"##.to_string()))
 }
 
-async fn transcripts() -> Result<Html<String>, (StatusCode, String)> {
-    match minutes::list_transcripts(HeaderMap::new()).await {
+async fn transcripts(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    match minutes::list_transcripts(headers).await {
         Ok(Json(value)) => {
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             let arr = items.as_array().cloned().unwrap_or_else(Vec::new);
@@ -210,8 +210,8 @@ async fn transcripts() -> Result<Html<String>, (StatusCode, String)> {
     }
 }
 
-async fn documents() -> Result<Html<String>, (StatusCode, String)> {
-    match minutes::list_documents(HeaderMap::new()).await {
+async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    match minutes::list_documents(headers).await {
         Ok(Json(value)) => {
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             let arr = items.as_array().cloned().unwrap_or_else(Vec::new);
