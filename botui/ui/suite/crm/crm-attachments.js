@@ -186,7 +186,7 @@
 
     function attach(deal, file) {
         var path = "crm/" + deal.id + "/" + Date.now() + "-" + safeName(file.name);
-        return fetch("/api/files/upload", {
+        return fetch("/api/files/write", {
             method: "POST",
             headers: headers(true),
             body: JSON.stringify({ scope: "bot", path: path, content: file.data }),
