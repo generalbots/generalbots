@@ -1,10 +1,5 @@
 # Maintaining BotBook
 
-Naming, titles, navigation depth, cross-links and the four page templates are
-defined in [STYLE.md](./STYLE.md); `python3 scripts/botbook_style.py --check`
-enforces them on the four new guide roots. The legacy `NN-topic/` tree is
-exempt until it is moved.
-
 This book documents software that changes every week. The job is not to write
 prose about General Bots; it is to make every sentence traceable to a file in
 this repository, and to remove what cannot be traced.
@@ -14,18 +9,16 @@ against the code is deleted, not softened.**
 
 ## The one mechanism to understand first
 
-MkDocs (through `mkdocs-literate-nav`) renders **only the pages listed in the
-generated `src/NAV.md`**, which `scripts/gen_botbook_nav.py` derives from
-`src/SUMMARY.md` and the four guide folders. A markdown file that exists in the
-repository but is absent from the table of contents is never converted to
-HTML, so:
+mdBook renders **only the pages listed in `src/SUMMARY.md`**. A markdown file
+that exists in the repository but is absent from the table of contents is never
+converted to HTML, so:
 
 - it does not appear in the sidebar, and
 - every link pointing at it returns the 404 fallback for real readers.
 
 Checking links against the filesystem therefore proves nothing. A previous
 review pass reported "0 dead links" while 497 links pointed at 209 pages that
-the nav never published. Always check against `SUMMARY.md`:
+mdBook never published. Always check against `SUMMARY.md`:
 
 ```bash
 python3 scripts/botbook_guards.py --check   # MISSING, UNPUBLISHED, BAD_ANCHOR, drift; exit 1
@@ -119,13 +112,11 @@ generated-reference scripts are listed with the pages they own.
 |---|---|---|
 | `scripts/botbook_guards.py --check` | SUMMARY chapters exist and have a body, every relative link resolves to a published page and a real anchor, product versions match `Cargo.toml`, port claims match `AGENTS.md` | 1 on a violation that is not in the allowlist |
 | `scripts/botbook_guards.py --self-test` | injects a bad link, a bad anchor, an empty chapter, a stale version and a wrong port; asserts each is reported | 1 when a guard stops catching its defect |
-| `scripts/gen_catalogs.py --check` | the connector catalog (`admin/channels/connectors/`) and the skills catalog (`dev/ai-os/skills-catalog.md`) match the seeds, the adapter registry and `botskills/**` | 1 when a page is stale |
+| `scripts/gen_catalogs.py --check` | the connector catalog (`06-channels/connectors/`) and the skills catalog (`13-ai-os/skills-catalog.md`) match the seeds, the adapter registry and `botskills/**` | 1 when a page is stale |
 | `scripts/gen_api_reference.py --check` | the generated REST/WebSocket reference matches the route and catalog sources | 1 when a page is stale |
 | `scripts/gen_schema_reference.py --check` | the schema reference matches `botschema` and the migrations | 1 when a page is stale |
 | `scripts/gen_basic_reference.py --check` | the BASIC reference matches the registered keywords | 1 when a page is stale |
-| `scripts/gen_botbook_nav.py --check` | `SUMMARY.md`/`NAV.md` match the four-book tree and contain no legacy chapters | 1 when navigation is stale or malformed |
-| `scripts/botbook_ia.py --check` | every published page is mapped exactly once to a target inside the four books | 1 on an unmapped, missing or legacy target |
-| `scripts/botbook_reindex.sh` | MkDocs builds, the search index exists, every `SUMMARY.md` link resolves and old URLs get redirect stubs | 1 when the build fails |
+| `scripts/botbook_reindex.sh` | mdBook builds and the search index exists; every `SUMMARY.md` link resolves | 1 when the build fails |
 
 `botbook/guards-allowlist.txt` records reviewed debt (`kind|path|detail|reason`);
 it may only shrink, and `python3 scripts/botbook_guards.py --prune` removes rows
@@ -167,28 +158,10 @@ loses real labels has regressed, even if it still parses.
 ## Build and read the result
 
 ```bash
-python3 -m venv /tmp/botbook-docs-venv
-/tmp/botbook-docs-venv/bin/pip install mkdocs-material mkdocs-literate-nav
-cd botbook && NO_MKDOCS_2_WARNING=1 /tmp/botbook-docs-venv/bin/mkdocs build   # output in botbook/book/ (git-ignored)
-find botbook/book -name '*.html' | wc -l
+cargo install mdbook          # or unpack a prebuilt release into /tmp
+cd botbook && mdbook build    # output in botbook/book/ (git-ignored)
+find book -name '*.html' | wc -l
 ```
-
-Or run `./scripts/build_botbook_docs.sh` from the repository root to regenerate
-every reference page, verify all guards and build in one step.
-
-`mkdocs.yml` uses MkDocs Material, `use_directory_urls: false` (so page URLs
-match mdBook's `page.html`), and `SUMMARY.md` as the navigation file. The
-theme mirrors the `--id-*` identity tokens from `DESIGN-SYSTEM.md` (light paper,
-white surfaces, derived dark scheme, accent-only theming, hairline borders); the
-header logo is the canonical
-`logo.svg` copied to `src/assets/gb-logo.svg` and the Inter/Fira Sans woff2 fonts
-are local copies from `botui/ui/suite/identity/fonts/`. Guide graphics live in
-`src/assets/guides/` as self-contained SVGs using the same `--id-*` values. The
-four guides are `lite/`, `desktop/`, `admin/` and `dev/`; old numbered addresses
-are served by redirect stubs generated from `ia-map.yml` after each build so
-existing links keep working. `SUMMARY.md` and `NAV.md` belong to
-`gen_botbook_nav.py`. Other reference pages are generated by the `gen_*.py`
-scripts and must not be edited by hand.
 
 Open the pages you changed. A rendered page with the wrong title, a duplicated
 heading or a broken screen tells you more than the markdown diff does.
@@ -196,18 +169,13 @@ heading or a broken screen tells you more than the markdown diff does.
 ## Publishing to docs.generalbots.org
 
 The site is static, served by Caddy inside the `proxy` container from
-`/opt/gbo/data/websites/docs.generalbots.org`. Pushes to `main` that change
-`botbook/` or its scripts trigger the `docs-publish` job in `.github/workflows/ci.yml`.
-It uses the repository secrets `DOCS_DEPLOY_HOST`, `DOCS_DEPLOY_USER` and
-`DOCS_DEPLOY_PASSWORD` as environment variables (never in files or logs), runs
-`scripts/deploy_botbook.py`, validates Caddy, swaps the site and verifies the
-deployed checksum. Pull requests and the mirrored Forgejo CI never publish.
-Manual publishing uses the same script with those variables exported.
+`/opt/gbo/data/websites/docs.generalbots.org`. There is no CI for the book; the
+build is produced locally and swapped in.
 
 ```bash
 # 1. build
-./scripts/build_botbook_docs.sh
-tar -czf /tmp/docs-book.tar.gz -C botbook/book .
+cd botbook && mdbook build
+tar -czf /tmp/docs-book.tar.gz -C book .
 
 # 2. upload and swap (SRV1_HOST/SRV1_PASS from ~/.prod)
 sshpass -p "$SRV1_PASS" ssh root@"$SRV1_HOST" "cat > /tmp/docs-book.tar.gz" < /tmp/docs-book.tar.gz
@@ -237,7 +205,7 @@ home page, or compare checksums.
 Keeping these in mind is cheaper than rediscovering them.
 
 1. **Pages written but never published** — 209 of them, because `SUMMARY.md` was
-   never extended. Old build: 441 HTML files. Current: 794+ (MkDocs).
+   never extended. Old build: 441 HTML files. Current: 546.
 2. **A link check that measured the filesystem** instead of the published book,
    so the breakage above looked like success.
 3. **Fabricated implementation detail** — BGE embeddings, 500-token chunks, HNSW

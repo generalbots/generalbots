@@ -1,0 +1,39 @@
+# Retail 🟡 PREVIEW
+
+> **Preview application.** Usable today, not yet part of the supported surface.
+
+
+<img src="../../assets/suite/retail-screen.svg" alt="Retail Interface Screen" style="max-width: 100%; height: auto;">
+
+Retail is the operations view for shops that hold stock in more than one place: branch performance, promotions, suppliers and stock alerts in one screen.
+
+## What it does
+
+| Capability | Detail |
+|---|---|
+| **Branches** | Store branches with their own identifiers (for example `BR-01`) and performance figures |
+| **Stock alerts** | Items that need attention, surfaced rather than searched for |
+| **Top products** | Best-performing items by branch |
+| **Promotions** | Active promotions and the pricing rules behind them |
+| **Suppliers** | Supplier records associated with the branch |
+| **Product search** | Find an item by SKU or product name |
+
+## Where the data comes from
+
+Retail reads the catalog and pricing configured in [Products](./products.md) and the sales recorded through [POS](./pos.md). It is a reporting and operations layer over those, not a separate inventory system — which means discrepancies here usually originate upstream.
+
+## Opening it
+
+Retail is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Retail** from the app menu.
+
+## Limits
+
+- Pricing rules are loaded from the backend; until they arrive the pricing view stays empty.
+- Branch-level reporting assumes products are associated with branches in the catalog.
+
+## See Also
+
+- [POS](./pos.md) - Point of sale
+- [Products](./products.md) - Catalog, services and price lists
+- [Sales](./sales.md) - Pipeline and forecasting
+- [Apps overview](./README.md) - Stability classification for the whole suite

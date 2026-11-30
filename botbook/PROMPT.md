@@ -59,7 +59,7 @@ DELETE_HTTP        ' WRONG!
 
 ```
 botbook/
-├── mkdocs.yml         # MkDocs Material configuration
+├── book.toml          # mdBook configuration
 ├── src/
 │   ├── SUMMARY.md     # Table of contents
 │   ├── README.md      # Introduction
@@ -188,15 +188,14 @@ cargo run
 ## BUILDING DOCUMENTATION
 
 ```bash
-# Install the docs toolchain (use a virtual environment)
-python3 -m venv /tmp/botbook-docs-venv
-/tmp/botbook-docs-venv/bin/pip install mkdocs-material mkdocs-literate-nav
+# Install mdBook
+cargo install mdbook
 
 # Build documentation
-cd botbook && mkdocs build
+cd botbook && mdbook build
 
 # Serve locally with hot reload
-mkdocs serve
+mdbook serve --open
 ```
 
 ---

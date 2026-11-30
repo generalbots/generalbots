@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Skills catalog generator (#2080): `botbook/src/dev/ai-os/skills-catalog.md`.
+"""Skills catalog generator (#2080): `botbook/src/13-ai-os/skills-catalog.md`.
 
 Sources:
 
@@ -143,6 +143,10 @@ def build_skills() -> tuple[str, list[dict], list[dict]]:
     skills = parse_skills()
     linked = parse_linked_only()
     return render_skills(skills, linked), skills, linked
+
+
+def summary_block() -> str:
+    return SKILL_BEGIN + "\n   - [Skills Catalog](./13-ai-os/skills-catalog.md)\n" + SKILL_END + "\n"
 
 
 def report() -> int:

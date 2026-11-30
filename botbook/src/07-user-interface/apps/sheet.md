@@ -1,0 +1,383 @@
+# Sheet 🟡 PREVIEW (advanced) - Spreadsheets
+
+> **AI spreadsheet with desktop-grade features**
+
+> **Preview — advanced.** Sheets is functional and close to stable, but is not yet part of the supported surface. It is the most advanced preview app, alongside [Mail](./mail.md).
+
+<img src="../../assets/suite/sheet-screen.svg" alt="Sheet Interface Screen" style="max-width: 100%; height: auto;">
+
+---
+
+## Overview
+
+Sheet is the spreadsheet application in General Bots Suite. It stores workbooks in Drive, imports and exports `.xlsx` and CSV, evaluates a large worksheet function library server-side, and renders a virtualised grid that scrolls over very large row counts.
+
+Sheet is in **beta**, and the gap between it and a desktop spreadsheet is currently wide. The tables below mark each capability honestly:
+
+- **Available** — implemented and usable today.
+- **Partial** — present but incomplete or unreliable; the note says how.
+- **Planned** — modelled, or exposed in the API, but not yet functional end to end.
+
+The work to close the gap is tracked in [Sheet Parity Plan](./sheet-parity-plan.md). Read that page before relying on Sheet for a workbook you cannot afford to lose.
+
+---
+
+## Features
+
+### Cells
+
+| Action | Status | Notes |
+|--------|--------|-------|
+| Edit a cell | Available | Double-click, `F2`, or type over the selection |
+| A1-style references | Available | `A1`, `A1:C10` |
+| Number, currency, date and percentage formats | Available | Format codes are read from `.xlsx` and applied server-side to the display value (`R$ 1.234,50` renders correctly) |
+| Merge cells | Available | The merge button merges the selected range; unmerge supported; merged regions render with the anchor spanning |
+| Resize rows and columns | Available | Imported widths and heights render; drag the column-header or row-gutter edge to resize, persisted via `/api/sheet/resize` |
+| Range selection | Available | Drag, Shift+click extend, `Ctrl+A`, row/column via header clicks; `Ctrl`+click / `Ctrl`+drag accumulate multi-ranges |
+| Multi-range selection (`Ctrl`+click) | Available | `Ctrl`+click toggles a cell, `Ctrl`+drag sweeps a block, `Ctrl`+click on a row/column header adds the whole row/column; `Esc` clears |
+| Freeze panes | Available | Freeze top row / first column / both via the toolbar; sticky render |
+| Cell comments and notes | Partial | Notes add/edit/clear via right-click; orange marker on noted cells; threaded comments via the sidebar panel |
+| Protect / unprotect worksheet | Available | Sidebar protection panel; a protected worksheet rejects cell writes until unprotected |
+| Pivot table | Available | Toolbar Pivot modal: source range, rows/cols, value field and aggregation; result is read-only |
+| Print and reports | Local preview | The **Print and reports** button opens a workspace covering print areas, page setup, a paginated preview, dashboards and scheduled reports. Print areas can be added or cleared per sheet; page setup controls orientation, paper size, margins, scale and header/footer text, and deterministic pagination honours manual row breaks. The page-by-page preview shows repeated title rows and header/footer fields and states plainly that it is a browser preview, not a real PDF export with engine parity. Dashboards compose existing ranges into a locally rendered canvas with widget placement. Scheduled reports are a local policy preview with name, source range, format (PDF/XLSX/CSV), frequency (daily/weekly/monthly), recipients and a next-run preview. State is workbook-scoped browser storage under `gb-sheet-reporting:<sheetId>` and labelled local-only: real PDF export, cron/email delivery, server persistence, audit entries and workbook writes are not implemented |
+| Enterprise controls | Local preview | The **Enterprise controls** toolbar button opens a tabbed policy-preview workspace (protection, input ranges, range access, classification, external links, audit trail, snapshot). Protection can target a workbook, sheet or named range with password and granular allowances that gate toolbar actions locally; unlocked input ranges are highlighted and validated. A range-access editor maps ranges to roles with a visibility preview; classification labels (public/internal/confidential/restricted) drive a banner, a watermark preview and an export gate; an external-link host allowlist fails closed; a local cell-change audit trail supports retention, filtering and clearing; and a non-cryptographic snapshot hash badge is shown. State is workbook-scoped browser storage under `gb-sheet-controls:<sheetId>` and every surface is labelled "Local only — policy preview in this browser; no server enforcement, signing or persistence". Real ACL/read-write enforcement, export watermarking, reconstructable audit retention, signed snapshots and Vault credential handling are not implemented |
+| Sparklines, slicer, Goal Seek and scenarios | Local only | Four toolbar tools kept in this browser and **not saved to the workbook**. Sparklines draw inline line/bar/win-loss trends from a source range with alt text. A slicer binds a column header and a filter value to show a subset of rows ("Showing N of M rows"), with All and Clear. Goal Seek takes a set cell, target value and changing cell and solves iteratively with a local formula evaluator (compound linear forms such as `=B1*2+10` are supported), reporting convergence, iteration count and residual before writing the result with undo available. Scenarios save, recall and compare named sets of changing-cell values. Dialogs are focus-trapped with Esc and a polite status region. Real Excel Table objects, structured references surviving row insertion, server-side slicers/query steps and XLSX round-trip are not implemented |
+| Import workbook | Available | Toolbar Import accepts `.xlsx`, `.xls` and `.ods` and opens the imported workbook |
+| Functions and calculation (local) | Local preview | The **Function wizard and calculation settings** workspace adds a local formula engine. Financial (PMT, IPMT, PPMT, FV, PV, RATE, NPER, NPV, IRR, MIRR, XIRR, XNPV, SLN, SYD, DB, DDB, EFFECT, NOMINAL), date (NETWORKDAYS/INTL, WORKDAY/INTL, EOMONTH, EDATE, YEARFRAC, WEEKNUM, ISOWEEKNUM, DATEDIF), statistical (CORREL, SLOPE, INTERCEPT, FORECAST.LINEAR, STDEV.S/P, VAR.S/P, MODE.SNGL, NORM.DIST/INV) and text (TEXTJOIN, CONCAT, NUMBERVALUE) families evaluate with Excel-style error values (#DIV/0!, #VALUE!, #REF!, #NAME?, #N/A, #NUM!, #NULL!) propagated through nested calls (no text-to-zero coercion) and correct IF/IFERROR/IFNA/ISERROR/ISNA semantics. Locale aliases (e.g. pt-BR SOMA, MÉDIA, CONT.SE) and separators are supported. Calculation settings cover automatic/manual, iterative recalculation with max iterations and tolerance (converging on circular references, or #REF! when iterative is off), precision-as-displayed and the 1900/1904 date system. A wizard provides category browse, search, signature autocomplete, argument inputs with live preview, insert-into-cell and help/compatibility badges, and an in-app self-test runs known vectors and reports PASS/FAIL. State is workbook-scoped browser storage under `gb-sheet-functions:<sheetId>` and labelled local-only: the Rust engine, differential corpus, XLSX round-trip and server locale persistence are not implemented |
+| Data connectivity and refresh | Local preview | The **Data connectivity and refresh** workspace models reproducible workbook feeds over a deterministic local simulation. A connector gallery covers CSV/TSV URL, REST/JSON with pagination, PostgreSQL/MySQL (stored as a `vault://` credential reference, never a value), Drive file and Google Sheets import, with a host allowlist that blocks unapproved REST hosts. A query editor defines ordered, editable steps (select columns, filter, rename, change type, unpivot, group) with a per-step preview and a stored reproducible definition; parameters (date range, region) with prompts and defaults feed that definition. Scheduled refresh shows timezone and last/next status, a refresh audit surfaces failures as first-class state, cached snapshots are marked STALE when opened offline, and each output cell's lineage points to a query step and source field. A self-check confirms no credential value appears in the workbook or a mock export. State is workbook-scoped browser storage under `gb-sheet-connect:<sheetId>` and labelled local-only: real network fetches, cron scheduling, Vault resolution, notification delivery and server persistence are not implemented |
+| Ingest review | Local preview | The **ingest review** workspace turns an unstructured source into a reviewable grid over a deterministic in-browser parse fixture. It previews the parsed grid with table-structure tags (repeated headers, subtotals, merged cells), maps columns to text/number/date/currency and offers a bank-statement profile (date/description/amount/balance, debit/credit and a running-balance mismatch check). Each cell carries provenance — source page, region and confidence — shown in a side panel; low-confidence cells are highlighted and kept empty and **blocked** until confirmed, so no formula can use an unreadable or invented value. Corrections are recorded as `{original, corrected, author, timestamp}` overrides in a log rather than silently applied. A batch panel tracks per-file status with isolated failures and a summary, and a retention/OCR-text policy editor previews local removal. State is workbook-scoped browser storage under `gb-sheet-ingest:<sheetId>` and labelled local-only: real OCR/PDF/image parsing, in-tenant processing, deletion enforcement, server persistence and CRM capture are not implemented |
+| Delete a chart | Available | Charts panel shows a delete button per chart, addressed by worksheet and chart id |
+| Edit a chart | Available | Double-click a chart to change its type (bar/line/pie), title or source range in place; the edit rewrites the stored chart, re-resolves the range and keeps its position |
+| Move / resize a chart | Available | Drag the chart body to move it or the bottom-right handle to resize; the position is persisted per chart |
+
+### Guardrail refusals and viewport reads
+
+When the server refuses a cell edit (for example at the 1,000-cell recalculation cap), the previous value is restored in the grid and the formula bar, the server's message is shown as a toast and announced through a connected `role="status" aria-live="polite"` region, and the refused edit never becomes an undo step.
+
+Viewport reads use `GET /api/sheet/:id/window?range=<A1:RANGE>&sheet=<index>` with `If-None-Match`/ETag caching: an unchanged window answers `304` and reuses the cached cells. The cache is bounded (40 ranges, at most 1,000 rows × 256 columns per request); any miss, error or over-sized range falls back to `POST /api/sheet/range`, so the grid keeps its previous behaviour.
+
+### Formulas
+
+Around 170 worksheet functions are implemented server-side, including the Microsoft 365 dynamic-array family. A representative sample:
+
+| Function | Syntax | Description |
+|----------|--------|-------------|
+| SUM | `=SUM(A1:A10)` | Sum of a range |
+| AVERAGE | `=AVERAGE(B1:B5)` | Mean of a range |
+| COUNT / COUNTA / COUNTBLANK | `=COUNTA(C1:C20)` | Counting variants |
+| IF / IFERROR | `=IF(A1>10,"Yes","No")` | Conditional logic |
+| VLOOKUP / HLOOKUP / XLOOKUP / MATCH / INDEX | `=XLOOKUP(A1,D:D,E:E)` | Lookups |
+| SUMIF / SUMIFS / COUNTIF / COUNTIFS / AVERAGEIFS / MAXIFS / MINIFS | `=SUMIFS(C:C,A:A,"Jan")` | Criteria aggregation |
+| MAX / MIN / MEDIAN / STDEV / PERCENTILE / QUARTILE / RANK | `=MEDIAN(A1:A10)` | Statistics |
+| FILTER / SORT / SORTBY / UNIQUE / SEQUENCE / RANDARRAY | `=UNIQUE(A1:A100)` | Dynamic arrays |
+| HSTACK / VSTACK / TOCOL / TOROW / TAKE / DROP / EXPAND | `=VSTACK(A1:A5,C1:C5)` | Array shaping |
+| LET / LAMBDA / MAP / REDUCE / BYROW / BYCOL / MAKEARRAY | `=LET(x,A1,x*2)` | Lambda family |
+| TEXTSPLIT / TEXTBEFORE / TEXTAFTER / VALUETOTEXT | `=TEXTSPLIT(A1,",")` | Text 365 |
+| GROUPBY / PIVOTBY / SUBTOTAL / AGGREGATE / PERCENTOF | `=GROUPBY(A:A,B:B,SUM)` | Grouping |
+| DATE / YEAR / MONTH / DAY / DATEDIF / HOUR / MINUTE / SECOND | `=DATEDIF(A1,B1,"d")` | Dates |
+| BOT_AI_PROMPT | `=BOT_AI_PROMPT("Analyze ", A1)` | AI-powered cell evaluation with caching — see [AI Sheet Cache](../../03-knowledge-ai/ai-sheet-cache.md) |
+
+#### Current formula limitations
+
+These are real and will bite immediately. Each is tracked in [Sheet Parity Plan](./sheet-parity-plan.md).
+
+| Limitation | Example | Result today |
+|---|---|---|
+| Legacy dispatcher upper-cases string literals | `=CONCATENATE("Total: ",A1)` | `TOTAL: 7` — use `="Total: "&A1`, which preserves case |
+| Cross-sheet refs not satisfied by the single-worksheet evaluator | `=Sheet2!A1` | `#REF!` (parsed and rendered, but not resolved) |
+| Recalculation capped at 1000 dependent cells | a large model | cycles logged and skipped; the cap still applies |
+
+### Formula auditing
+
+The toolbar's formula-auditing button opens a local-only panel with seven tabs: **Trace**, **Evaluate**, **Watch**, **Errors**, **Circular refs**, **Formula text** and **Dependency map**. It builds a precedent/dependent graph over in-memory cells with cycle detection, and a bounded local evaluator that handles nested calls such as `IF(SUMIF(...))` with a step-by-step trace of sub-expressions and their source offsets. Watch pins cells for refresh; Errors reports cached error values with a local likely cause and suggested fix; Formula text swaps displayed values for their formulas in place; Dependency map lists precedents and dependents. All analysis is labelled local-only: it reads the browser's in-memory cells and makes no server call, so it does not guarantee parity with the server's function evaluator. Server-side graph exposure, evaluator parity and live cross-sheet recalculation are not implemented.
+
+### Charts
+
+| Type | Status |
+|------|--------|
+| Bar, Line, Pie, Scatter, Area | Partial — charts render as SVG overlays anchored to grid coordinates; data is snapshotted rather than bound to a range |
+
+The toolbar's **Advanced charts** button opens a local-only type picker with a live preview. It adds twelve further locally rendered SVG types — waterfall, histogram, Pareto, box and whisker, heatmap, treemap, sunburst, combo (bar with a secondary-axis line), and stacked and clustered column and bar variants — bound to a cell range with minimum/maximum clamping. Trendlines (linear, exponential, moving average), error bars, reference lines, target bands and variance callouts can be overlaid. Colour choices include a colour-blind-safe and a high-contrast palette with contrast checks. Every chart carries alt text and a data-table fallback, and the picker is keyboard accessible with a focus trap and a polite status region. The rendering is explicitly labelled local-only: it draws the chart definition in the browser and makes no server call, so it does not guarantee XLSX chart-part round-trip, PDF/PNG export, server dynamic named ranges or print parity.
+
+### Filters
+
+| Filter | Status |
+|--------|--------|
+| Text contains / equals, number range, date range, empty/non-empty, custom formula | Partial — column-header filter menu with distinct-value checkboxes; matching rows survive, others are hidden client-side |
+
+### Sort
+
+| Option | Status |
+|--------|--------|
+| Ascending / descending on a range | Available — column-header sort menu (A→Z / Z→A) sorts a multi-cell selection or the populated region; formulas referencing moved cells are not rewritten |
+| Multi-column, custom order | Planned |
+
+### Import / Export
+
+| Format | Import | Export | Notes |
+|--------|--------|--------|-------|
+| CSV | Available | Available | Exported values are unformatted |
+| TSV | Available | Available | — |
+| JSON | Available | Available | Internal document shape |
+| `.xlsx` | Partial | Partial | Values, formulas, number format codes, cell styles, merged cells, column widths, row heights, frozen panes, hidden rows/columns, defined names, per-sheet protection, tables, autofilter, hyperlinks, images, data validation, conditional formatting (with font/fill fidelity), rich-text runs, comments/notes, print setup, print areas/titles and external links are read. **Pivot tables are still dropped from the model** — charts and rich text are re-extracted from the raw package, and pivot tables are preserved byte-for-byte on save but not modelled. |
+| `.xls` / `.xlsb` | Partial | — | Cell values, typed cells and formulas are read via calamine; styles, merges, charts and layout are not (BIFF reader exposes values/formulas only). |
+| Markdown | — | Available | — |
+| PDF | — | Available | Real PDF 1.4 export — one page set per worksheet, repeated header row, `application/pdf` content type |
+| ODS | — | Available | Complete ODF package (stored `mimetype`, `content.xml`, manifest); the Export menu offers CSV, XLSX, Markdown, ODS, PDF, HTML and JSON |
+
+> **Warning — opening an `.xlsx` from Drive.** The save-back is non-destructive: the original package is preserved and only edited cells are rewritten (issue 8). Features Sheet cannot model are not altered by an edit round-trip.
+
+---
+
+## Keyboard Shortcuts
+
+Implemented today:
+
+| Shortcut | Action |
+|----------|--------|
+| `Enter` | Commit and move down |
+| `Tab` | Commit and move right |
+| `F2` | Edit the active cell |
+| `Arrow` keys | Move the selection |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+C` / `Ctrl+V` / `Ctrl+X` | Copy / paste / cut |
+| `Ctrl+D` / `Ctrl+R` | Fill down / fill right |
+| `Delete` / `Backspace` | Clear the selected range |
+| `Ctrl+A` | Select all |
+| `Ctrl+Arrow` | Jump to the edge of the data |
+| `Ctrl+Home` / `Ctrl+End` | First / last used cell |
+| `Ctrl+PageUp` / `Ctrl+PageDown` | Page the viewport |
+| `Esc` | Abandon an edit / clear the selection |
+
+Documented but **not yet implemented** — tracked in [Sheet Parity Plan](./sheet-parity-plan.md):
+
+| Shortcut | Action |
+|----------|--------|
+| `Ctrl+Alt+V` | Paste Special |
+| `Alt+Enter` | Newline inside a cell |
+| `F4` | Cycle `$` anchors in a reference |
+| `Ctrl+Space` / `Shift+Space` | Select column / row |
+| `Ctrl+click` / `Ctrl+drag` | Multi-range selection (available — see Cells table) |
+
+---
+
+## Sheet via Chat
+
+The examples below show the intended conversational flow. Chat-driven sheet creation depends on the parity work in [Sheet Parity Plan](./sheet-parity-plan.md); treat them as the target experience rather than a description of current behaviour.
+
+### Creating a Sales Report
+
+<div class="wa-chat">
+  <div class="wa-message user">
+    <div class="wa-bubble">
+      <p>Create a sales report</p>
+      <div class="wa-time">09:00</div>
+    </div>
+  </div>
+  <div class="wa-message bot">
+    <div class="wa-bubble">
+      <p>📊 I've created a new spreadsheet: <strong>Sales Report</strong></p>
+      <p>Here's the structure:</p>
+      <p>| Month | Revenue | Orders | Avg Order |</p>
+      <p>| Jan | $12,400 | 156 | $79.49 |</p>
+      <p>| Feb | $15,200 | 189 | $80.42 |</p>
+      <p>| Mar | $18,900 | 234 | $80.77 |</p>
+      <p>[Open in Sheet] [Edit via Chat]</p>
+      <div class="wa-time">09:00</div>
+    </div>
+  </div>
+</div>
+
+### Calculating Totals
+
+<div class="wa-chat">
+  <div class="wa-message user">
+    <div class="wa-bubble">
+      <p>Calculate the total revenue</p>
+      <div class="wa-time">10:30</div>
+    </div>
+  </div>
+  <div class="wa-message bot">
+    <div class="wa-bubble">
+      <p>🔢 I've added a <strong>SUM</strong> formula to cell B16:</p>
+      <p>=SUM(B2:B15)</p>
+      <p>Result: <strong>$246,500</strong></p>
+      <p>I've also added averages for Orders and Avg Order columns.</p>
+      <div class="wa-time">10:30</div>
+    </div>
+  </div>
+</div>
+
+### Generating a Chart
+
+<div class="wa-chat">
+  <div class="wa-message user">
+    <div class="wa-bubble">
+      <p>Create a chart showing revenue by month</p>
+      <div class="wa-time">11:00</div>
+    </div>
+  </div>
+  <div class="wa-message bot">
+    <div class="wa-bubble">
+      <p>📈 Chart created: <strong>Monthly Revenue</strong></p>
+      <p>Type: Bar chart</p>
+      <p>Data range: A1:B15</p>
+      <p>[View Chart] [Edit Chart] [Export as PNG]</p>
+      <div class="wa-time">11:00</div>
+    </div>
+  </div>
+</div>
+
+---
+
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/sheet/list` | GET | List all spreadsheets |
+| `/api/sheet/search` | GET | Search spreadsheets |
+| `/api/sheet/load` | GET | Load spreadsheet by ID |
+| `/api/sheet/save` | POST | Save spreadsheet |
+| `/api/sheet/delete` | POST | Delete spreadsheet |
+| `/api/sheet/cell` | POST | Update cell value |
+| `/api/sheet/format` | POST | Format cells |
+| `/api/sheet/formula` | POST | Evaluate spreadsheet formula |
+| `/api/sheet/range` | POST | Get range values |
+| `/api/sheet/worksheet-meta` | POST | Update worksheet metadata |
+| `/api/sheet/pivot` | POST | Create pivot table |
+| `/api/sheet/export` | POST | Export spreadsheet |
+| `/api/sheet/share` | POST | Share spreadsheet |
+| `/api/sheet/new` | GET | Create new blank spreadsheet |
+| `/api/sheet/merge` | POST | Merge cells |
+| `/api/sheet/unmerge` | POST | Unmerge cells |
+| `/api/sheet/freeze` | POST | Freeze panes |
+| `/api/sheet/sort` | POST | Sort range |
+| `/api/sheet/filter` | POST | Filter data |
+| `/api/sheet/chart` | POST | Create chart |
+| `/api/sheet/chart/update` | POST | Edit a chart in place (type, title, source range) |
+| `/api/sheet/chart/position` | POST | Persist a chart move/resize |
+| `/api/sheet/conditional-format` | POST | Apply conditional formatting |
+| `/api/sheet/data-validation` | POST | Apply data validation rules |
+| `/api/sheet/ai` | POST | Query spreadsheet AI assistant |
+| `/api/sheet/:id` | GET | Get spreadsheet by ID |
+| `/api/sheet/:id/window?range=&sheet=` | GET | Viewport cell window with `If-None-Match`/ETag caching (`304` reuses the cached cells) |
+| `/api/sheet/:id/ops?since=N` | GET | Replay oplog entries after sequence `N` (collab reconnect recovery) |
+| `/ws/sheet/:sheet_id` | GET | WebSocket for collaborative editing |
+
+### Create Spreadsheet Request
+
+```json
+{
+    "title": "Sales Report",
+    "sheets": [
+        {
+            "name": "Revenue",
+            "rows": 20,
+            "columns": 10,
+            "data": {
+                "A1": "Month",
+                "B1": "Revenue",
+                "A2": "Jan",
+                "B2": 12400
+            }
+        }
+    ]
+}
+```
+
+### Cell Update Request
+
+```json
+{
+    "cells": {
+        "B16": "=SUM(B2:B15)",
+        "C16": "=AVERAGE(C2:C15)"
+    }
+}
+```
+
+### Spreadsheet Response
+
+```json
+{
+    "id": "sheet-789",
+    "title": "Sales Report",
+    "sheets": [
+        {
+            "name": "Revenue",
+            "data": [
+                ["Month", "Revenue", "Orders"],
+                ["Jan", 12400, 156],
+                ["Feb", 15200, 189]
+            ],
+            "charts": [
+                {
+                    "id": "chart-001",
+                    "type": "bar",
+                    "title": "Monthly Revenue",
+                    "data_range": "A1:B15"
+                }
+            ]
+        }
+    ],
+    "created_at": "2025-05-15T09:00:00Z",
+    "updated_at": "2025-05-15T11:00:00Z"
+}
+```
+
+---
+
+## Configuration
+
+Current grid limits are compiled in, not configurable:
+
+| Limit | Current value | Desktop spreadsheets |
+|-------|---------------|---------------------|
+| Column limit | 16,384 (`XFD`) — virtualised headers, cells and scroll; only the visible column window is rendered | 16,384 (`XFD`) |
+| Rows | 1,048,576 (aligned with the desktop standard) | 1,048,576 |
+| Recalculated cells per edit | 1,000 (logs and skips cycle members instead of silently truncating) | unlimited |
+
+Canvas rendering of the grid remains the open part of [Sheet Parity Plan](./sheet-parity-plan.md) issue 6.
+
+---
+
+## Troubleshooting
+
+### A formula returns `#ERROR!`
+
+Check it against the limitations table above first — `=SUM(A1:A3)+1`, `=A1&B1`, `=A1^2` and any nested call return `#ERROR!` by design of the current evaluator, not because of anything wrong with your sheet. Otherwise:
+
+1. Confirm the formula starts with `=`.
+2. Confirm the function name is in the implemented set.
+3. Check for a circular reference.
+
+### A number is treated as text
+
+Values typed with thousands separators or currency symbols are stored as text; type the bare number or use a formula to coerce. Formatted display of stored numbers follows the cell's format code.
+
+### Cell formatting is not shown
+
+If a workbook opened from Drive loses its currency/date display, the cell may predate the format engine; re-applying the format from the toolbar refreshes it. Number format codes are applied server-side on load.
+
+### A worksheet cannot be reached
+
+All worksheets are reachable through the tab bar (add/switch/delete/rename). If the tab bar does not render, reload the page; old cached pages predate it.
+
+### Import lost part of the file
+
+See the import table above for exactly what is dropped. Pivot tables are still not modelled on import (they survive an edit round-trip byte-for-byte but do not render); rich-text runs now import but are not yet rendered in the grid.
+
+### Chart is not displayed
+
+Charts are not rendered in the grid yet. The definition is stored and returned by the API.
+
+---
+
+## See Also
+
+- [Sheet Parity Plan](./sheet-parity-plan.md) — current gaps and the plan to close them
+- [Office fidelity contract](./office-fidelity.md) — what a save preserves, and when a workbook is regenerated
+- [Sheets API](../../08-rest-api-tools/sheets-api.md) — endpoint reference
+- [Suite Manual](../suite-manual.md) — complete user guide
+- [Drive](./drive.md) — file storage for imports
+- [Chat App](./chat.md) — create sheets via chat
