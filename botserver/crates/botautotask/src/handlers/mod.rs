@@ -79,9 +79,11 @@ mod classifier_for;
 mod load_plan;
 mod create_response;
 mod into_json;
+mod pending_info;
 
 pub(crate) use resolve_bot_info::*;
 pub use classifier_for::*;
 pub use load_plan::*;
 pub(crate) use create_response::*;
 pub use into_json::*;
+pub use pending_info::*;
