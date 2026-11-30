@@ -35,7 +35,7 @@
     var last = state.step === state.totalSteps;
     el.back.disabled = state.step === 1 || state.provisioning.running;
     el.next.innerHTML = esc(last ? t("wizard.open-assistant") : t("wizard.next")) +
-      (last ? "" : ' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
+      (last ? "" : ' <svg class="wz-va-n2" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
     el.next.disabled = !canAdvance();
     el.progress.style.width = Math.round((state.step / state.totalSteps) * 100) + "%";
     el.footLabel.textContent = t("wizard.foot-step", { current: state.step, total: state.totalSteps });
@@ -85,9 +85,6 @@
       el.body.querySelectorAll("[data-open-url]").forEach(function (a) {
         a.addEventListener("click", function (e) { e.preventDefault(); B.openUrl(a.getAttribute("data-open-url")); });
       });
-      if (window.GBWizardEngine && window.GBWizardEngine.bindEngineGrid) {
-        window.GBWizardEngine.bindEngineGrid();
-      }
     }
 
     if (state.step === 3) {

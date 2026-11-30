@@ -1,0 +1,949 @@
+{
+  "version": "1.0.0",
+  "date": "2026-11-27",
+  "title": {
+    "pt": "Primeira versão da edição Lite",
+    "en": "First version of the Lite edition",
+    "es": "Primera versión de la edición Lite",
+    "fr": "Première version de l'édition Lite",
+    "de": "Erste Version der Lite-Edition",
+    "ja": "Lite版の最初のバージョン",
+    "zh-cn": "精简版第一版",
+    "it": "Prima versione dell'edizione Lite",
+    "ko": "Lite 에디션의 첫 번째 버전",
+    "ru": "Первая версия Lite-издания"
+  },
+  "summary": {
+    "pt": "Assistente e Drive num app de Windows que roda no seu computador. Motor local, gratuito, chaves próprias ou assinaturas; agentes que pedem permissão antes de agir.",
+    "en": "An assistant and Drive in a Windows app that runs on your computer. Use a local or free model, your own API keys, or a subscription. Agents ask your permission before acting.",
+    "es": "Assistant y Drive en una aplicación de Windows que se ejecuta en su computadora. Motor local, gratuito, claves propias o suscripciones; Agentes que piden permiso antes de actuar.",
+    "fr": "Assistant et Drive sont des applications Windows exécutées sur votre ordinateur. Moteur local gratuit, clés personnalisées ou abonnements ; agents demandant l’autorisation avant d’agir.",
+    "de": "Assistant und Drive sind eine Windows-App, die auf Ihrem Computer läuft. Lokale, kostenlose Engine, benutzerdefinierte Schlüssel oder Abonnements; Agenten, die vor dem Ausführen eine Berechtigung anfordern.",
+    "ja": "アシスタントとドライブは、お使いのコンピューター上で動作するWindowsアプリです。ローカルの無料エンジン、カスタムキーまたはサブスクリプション、アクションを実行する前に許可を求めるエージェントなどが含まれます。",
+    "zh-cn": "在您的计算机上运行的 Windows 应用程序中的助手和驱动程序。本地免费引擎、自定义密钥或订阅；代理会在执行操作前请求权限。",
+    "it": "Assistant e Drive in un'app Windows eseguita sul tuo computer. Motore locale, gratuito, chiavi proprie o abbonamenti; agenti che chiedono il permesso prima di agire.",
+    "ko": "컴퓨터에서 실행되는 Windows 앱의 어시스턴트 및 드라이브. 로컬 엔진, 무료, 자체 키 또는 구독 행동하기 전에 허락을 구하는 대리인.",
+    "ru": "Ассистент и Диск в приложении Windows, которое работает на вашем компьютере. Локальный движок, бесплатно, собственные ключи или подписки; агенты, которые спрашивают разрешения, прежде чем действовать."
+  },
+  "headline": {
+    "pt": "General Bots Lite 1.0.0: a primeira versão",
+    "en": "General Bots Lite 1.0.0: the first version",
+    "es": "General Bots Lite 1.0.0: la primera versión",
+    "fr": "General Bots Lite 1.0.0 : la première version",
+    "de": "General Bots Lite 1.0.0: die erste Version",
+    "ja": "General Bots Lite 1.0.0: 初版",
+    "zh-cn": "General Bots Lite 1.0.0：第一个版本",
+    "it": "General Bots Lite 1.0.0: la prima versione",
+    "ko": "General Bots Lite 1.0.0: 첫 번째 버전",
+    "ru": "General Bots Lite 1.0.0: первая версия"
+  },
+  "intro": {
+    "pt": "A primeira versão da edição Lite traz a plataforma General Bots para um app de Windows com duas coisas: um assistente e um Drive. Tudo roda no seu computador, e seus dados ficam com você.",
+    "en": "The first version of the Lite edition brings the General Bots platform to a Windows app with two things: an assistant and a Drive. Everything runs on your computer, and your data stays with you.",
+    "es": "La primera versión de la edición Lite lleva la plataforma General Bots a una aplicación de Windows con dos cosas: un asistente y un Drive. Todo se ejecuta en su computadora y sus datos permanecen con usted.",
+    "fr": "La première version de l'édition Lite propose la plateforme General Bots sous forme d'application Windows avec deux fonctionnalités : un assistant et un Drive. Tout s'exécute sur votre ordinateur et vos données restent en votre possession.",
+    "de": "Die erste Version der Lite-Edition bringt die General Bots-Plattform als Windows-App mit zwei Funktionen auf den Markt: einem Assistenten und einem Laufwerk. Alles läuft auf Ihrem Computer, und Ihre Daten bleiben bei Ihnen.",
+    "ja": "Lite版の最初のバージョンでは、General BotsプラットフォームをWindowsアプリとして提供し、アシスタント機能とドライブ機能という2つの機能を搭載しています。すべての機能はあなたのコンピューター上で動作し、データはあなたの手元に残ります。",
+    "zh-cn": "Lite 版的首个版本将 General Bots 平台移植到 Windows 平台，包含两项功能：助手和云端硬盘。所有功能都在您的电脑上运行，您的数据也始终由您掌控。",
+    "it": "La prima versione dell'edizione Lite porta la piattaforma General Bots su un'app Windows con due cose: un assistente e un Drive. Tutto funziona sul tuo computer e i tuoi dati rimangono con te.",
+    "ko": "Lite 에디션의 첫 번째 버전은 General Bots 플랫폼을 보조자와 드라이브라는 두 가지 기능을 갖춘 Windows 앱에 제공합니다. 모든 것이 귀하의 컴퓨터에서 실행되며 귀하의 데이터는 귀하와 함께 유지됩니다.",
+    "ru": "Первая версия Lite Edition переносит платформу General Bots в приложение для Windows с двумя вещами: помощником и диском. Все работает на вашем компьютере, а ваши данные остаются с вами."
+  },
+  "sections": [
+    {
+      "title": {
+        "pt": "DESTAQUES",
+        "en": "HIGHLIGHTS",
+        "es": "DESTACADOS",
+        "fr": "POINTS FORTS",
+        "de": "HIGHLIGHTS",
+        "ja": "ハイライト",
+        "zh-cn": "亮点",
+        "it": "IN EVIDENZA",
+        "ko": "주요 내용",
+        "ru": "ГЛАВНОЕ"
+      },
+      "groups": [
+        {
+          "items": [
+            {
+              "b": {
+                "pt": "Um app, uma janela.",
+                "en": "One app, one window.",
+                "es": "Una aplicación, una ventana.",
+                "fr": "Une app, une fenêtre.",
+                "de": "Eine App, ein Fenster.",
+                "ja": "アプリひとつ、ウィンドウひとつ。",
+                "zh-cn": "一个应用，一个窗口。",
+                "it": "Un'app, una finestra.",
+                "ko": "하나의 앱, 하나의 창.",
+                "ru": "Одно приложение, одно окно."
+              },
+              "t": {
+                "pt": "Chat, Drive e Configurações juntos num aplicativo para Windows. Instale e use, sem servidor para cuidar.",
+                "en": "Chat, Drive and Settings together in one Windows app. Install it and use it, with no server to look after.",
+                "es": "Chat, Drive y Configuración juntos en una aplicación para Windows. Instálala y úsala, sin servidor que mantener.",
+                "fr": "Chat, Drive et Paramètres réunis dans une application Windows. Installez-la et utilisez-la, sans serveur à gérer.",
+                "de": "Chat, Drive und Einstellungen zusammen in einer Windows-App. Installieren und loslegen, ohne Server, um den Sie sich kümmern müssen.",
+                "ja": "チャット、Drive、設定をひとつの Windows アプリにまとめました。インストールすればすぐに使え、管理するサーバーは不要です。",
+                "zh-cn": "聊天、Drive 和设置集中在一个 Windows 应用中。安装即用，无需维护服务器。",
+                "it": "Chat, Drive e Impostazioni insieme in un'app per Windows. Installala e usala, senza server da gestire.",
+                "ko": "채팅, Drive, 설정을 하나의 Windows 앱에 담았습니다. 설치하고 바로 사용하며, 관리할 서버가 없습니다.",
+                "ru": "Чат, Drive и настройки вместе в одном приложении для Windows. Установите и пользуйтесь — никакого сервера, за которым нужно следить."
+              }
+            },
+            {
+              "b": {
+                "pt": "Você escolhe o motor.",
+                "en": "You choose the engine.",
+                "es": "Tú eliges el motor.",
+                "fr": "Vous choisissez le moteur.",
+                "de": "Sie wählen die Engine.",
+                "ja": "エンジンは自由に選べます。",
+                "zh-cn": "引擎由你选择。",
+                "it": "Il motore lo scegli tu.",
+                "ko": "엔진은 직접 고릅니다.",
+                "ru": "Движок выбираете вы."
+              },
+              "t": {
+                "pt": "Um modelo local na sua placa de vídeo, um modelo gratuito, suas próprias chaves de API ou sua assinatura do Claude Code, Codex ou Antigravity, tudo no mesmo menu.",
+                "en": "A local model on your graphics card, a free model, your own API keys or your Claude Code, Codex or Antigravity subscription, all in the same menu.",
+                "es": "Un modelo local en tu tarjeta gráfica, un modelo gratuito, tus propias claves de API o tu suscripción de Claude Code, Codex o Antigravity, todo en el mismo menú.",
+                "fr": "Un modèle local sur votre carte graphique, un modèle gratuit, vos propres clés d'API ou votre abonnement Claude Code, Codex ou Antigravity, le tout dans le même menu.",
+                "de": "Ein lokales Modell auf Ihrer Grafikkarte, ein kostenloses Modell, eigene API-Schlüssel oder Ihr Abo für Claude Code, Codex oder Antigravity – alles im selben Menü.",
+                "ja": "グラフィックカード上のローカルモデル、無料モデル、自分の API キー、Claude Code・Codex・Antigravity のサブスクリプションを、同じメニューから選べます。",
+                "zh-cn": "显卡上的本地模型、免费模型、你自己的 API 密钥，或你的 Claude Code、Codex、Antigravity 订阅，全都在同一个菜单里。",
+                "it": "Un modello locale sulla tua scheda video, un modello gratuito, le tue chiavi API o il tuo abbonamento a Claude Code, Codex o Antigravity, tutto nello stesso menu.",
+                "ko": "그래픽카드에서 돌아가는 로컬 모델, 무료 모델, 본인의 API 키, Claude Code·Codex·Antigravity 구독까지 모두 같은 메뉴에서 고릅니다.",
+                "ru": "Локальная модель на вашей видеокарте, бесплатная модель, ваши собственные ключи API или подписка на Claude Code, Codex или Antigravity — всё в одном меню."
+              }
+            },
+            {
+              "b": {
+                "pt": "Agentes que pedem antes.",
+                "en": "Agents that ask first.",
+                "es": "Agentes que preguntan antes.",
+                "fr": "Des agents qui demandent d'abord.",
+                "de": "Agenten, die zuerst fragen.",
+                "ja": "エージェントは先に確認します。",
+                "zh-cn": "智能体先询问再行动。",
+                "it": "Agenti che chiedono prima.",
+                "ko": "먼저 묻는 에이전트.",
+                "ru": "Агенты, которые сначала спрашивают."
+              },
+              "t": {
+                "pt": "Toda ação de um agente aparece num cartão de permissão antes de acontecer.",
+                "en": "Every action an agent takes appears on a permission card before it happens.",
+                "es": "Cada acción de un agente aparece en una tarjeta de permiso antes de ocurrir.",
+                "fr": "Chaque action d'un agent apparaît sur une carte d'autorisation avant d'avoir lieu.",
+                "de": "Jede Aktion eines Agenten erscheint vorher auf einer Berechtigungskarte.",
+                "ja": "エージェントの操作はすべて、実行前に許可カードに表示されます。",
+                "zh-cn": "智能体的每个操作在执行前都会显示在权限卡片上。",
+                "it": "Ogni azione di un agente compare su una scheda di autorizzazione prima che avvenga.",
+                "ko": "에이전트의 모든 작업은 실행되기 전에 권한 카드에 표시됩니다.",
+                "ru": "Каждое действие агента появляется на карточке разрешения до того, как произойдёт."
+              }
+            },
+            {
+              "b": {
+                "pt": "Privado por padrão.",
+                "en": "Private by default.",
+                "es": "Privado por defecto.",
+                "fr": "Privé par défaut.",
+                "de": "Standardmäßig privat.",
+                "ja": "標準でプライベート。",
+                "zh-cn": "默认私密。",
+                "it": "Privato per impostazione predefinita.",
+                "ko": "기본적으로 비공개.",
+                "ru": "Приватность по умолчанию."
+              },
+              "t": {
+                "pt": "Tudo roda só no seu computador, suas senhas ficam protegidas pela sua conta do Windows e não há rastreamento de uso.",
+                "en": "Everything runs only on your computer, your passwords are protected by your Windows account and there is no usage tracking.",
+                "es": "Todo se ejecuta solo en tu equipo, tus contraseñas están protegidas por tu cuenta de Windows y no hay seguimiento de uso.",
+                "fr": "Tout fonctionne uniquement sur votre ordinateur, vos mots de passe sont protégés par votre compte Windows et il n'y a aucun suivi d'utilisation.",
+                "de": "Alles läuft nur auf Ihrem Computer, Ihre Passwörter sind durch Ihr Windows-Konto geschützt, und es gibt kein Nutzungs-Tracking.",
+                "ja": "すべてはお使いのパソコンだけで動作し、パスワードは Windows アカウントで保護され、利用状況の追跡もありません。",
+                "zh-cn": "一切只在你的电脑上运行，密码由你的 Windows 账户保护，也不追踪使用情况。",
+                "it": "Tutto funziona solo sul tuo computer, le tue password sono protette dal tuo account Windows e non c'è alcun tracciamento dell'uso.",
+                "ko": "모든 것이 내 컴퓨터에서만 실행되고, 비밀번호는 Windows 계정으로 보호되며, 사용 추적이 없습니다.",
+                "ru": "Всё работает только на вашем компьютере, пароли защищены вашей учётной записью Windows, а отслеживания использования нет."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "NOVIDADES",
+        "en": "WHAT'S NEW",
+        "es": "NOVEDADES",
+        "fr": "NOUVEAUTÉS",
+        "de": "NEUHEITEN",
+        "ja": "新機能",
+        "zh-cn": "新功能",
+        "it": "NOVITÀ",
+        "ko": "새 기능",
+        "ru": "ЧТО НОВОГО"
+      },
+      "groups": [
+        {
+          "title": {
+            "pt": "ASSISTENTE",
+            "en": "ASSISTANT",
+            "es": "ASISTENTE",
+            "fr": "ASSISTANT",
+            "de": "ASSISTENT",
+            "ja": "アシスタント",
+            "zh-cn": "助手",
+            "it": "ASSISTENTE",
+            "ko": "어시스턴트",
+            "ru": "АССИСТЕНТ"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "Respostas em tempo real",
+                "en": "Real-time answers",
+                "es": "Respuestas en tiempo real",
+                "fr": "Réponses en temps réel",
+                "de": "Antworten in Echtzeit",
+                "ja": "リアルタイムの回答：",
+                "zh-cn": "实时回答：",
+                "it": "Risposte in tempo reale",
+                "ko": "실시간 답변:",
+                "ru": "Ответы в реальном времени"
+              },
+              "t": {
+                "pt": "com o raciocínio do modelo visível, código destacado e fórmulas matemáticas. Copie, edite a última mensagem e avalie cada resposta.",
+                "en": "with the model's reasoning visible, highlighted code and math formulas. Copy, edit the last message and rate each answer.",
+                "es": "con el razonamiento del modelo visible, código resaltado y fórmulas matemáticas. Copia, edita el último mensaje y valora cada respuesta.",
+                "fr": "avec le raisonnement du modèle visible, du code mis en évidence et des formules mathématiques. Copiez, modifiez le dernier message et évaluez chaque réponse.",
+                "de": "mit sichtbarem Denkprozess des Modells, hervorgehobenem Code und mathematischen Formeln. Kopieren, die letzte Nachricht bearbeiten und jede Antwort bewerten.",
+                "ja": "モデルの推論を表示し、コードを強調表示し、数式も表示します。コピー、最後のメッセージの編集、回答ごとの評価ができます。",
+                "zh-cn": "可查看模型的推理过程，代码高亮，支持数学公式。可复制、编辑最后一条消息，并为每个回答评分。",
+                "it": "con il ragionamento del modello visibile, codice evidenziato e formule matematiche. Copia, modifica l'ultimo messaggio e valuta ogni risposta.",
+                "ko": "모델의 추론 과정, 강조 표시된 코드, 수식을 보여 줍니다. 복사하고, 마지막 메시지를 수정하고, 답변마다 평가할 수 있습니다.",
+                "ru": "с видимыми рассуждениями модели, подсветкой кода и математическими формулами. Копируйте, редактируйте последнее сообщение и оценивайте каждый ответ."
+              }
+            },
+            {
+              "b": {
+                "pt": "Pesquisa na web",
+                "en": "Web search",
+                "es": "Búsqueda web",
+                "fr": "Recherche sur le web",
+                "de": "Websuche",
+                "ja": "Web 検索：",
+                "zh-cn": "网页搜索：",
+                "it": "Ricerca sul web",
+                "ko": "웹 검색:",
+                "ru": "Поиск в интернете"
+              },
+              "t": {
+                "pt": "em qualquer motor, com as fontes logo abaixo da resposta.",
+                "en": "with any engine, with the sources right below the answer.",
+                "es": "con cualquier motor, con las fuentes justo debajo de la respuesta.",
+                "fr": "avec n'importe quel moteur, sources affichées juste sous la réponse.",
+                "de": "mit jeder Engine, die Quellen direkt unter der Antwort.",
+                "ja": "どのエンジンでも使え、回答のすぐ下に出典が表示されます。",
+                "zh-cn": "适用于任何引擎，来源显示在回答正下方。",
+                "it": "con qualsiasi motore, con le fonti subito sotto la risposta.",
+                "ko": "어떤 엔진에서든 쓸 수 있고, 출처가 답변 바로 아래에 표시됩니다.",
+                "ru": "с любым движком, источники — прямо под ответом."
+              }
+            },
+            {
+              "b": {
+                "pt": "Anexos sem esforço:",
+                "en": "Effortless attachments:",
+                "es": "Adjuntos sin esfuerzo:",
+                "fr": "Pièces jointes sans effort :",
+                "de": "Anhänge ganz einfach:",
+                "ja": "かんたん添付：",
+                "zh-cn": "轻松添加附件：",
+                "it": "Allegati senza fatica:",
+                "ko": "간편한 첨부:",
+                "ru": "Вложения без усилий:"
+              },
+              "t": {
+                "pt": "arraste qualquer arquivo para a janela. Imagens e PDFs de até 50 MB são lidos pelo modelo, inclusive textos em fotos e documentos escaneados.",
+                "en": "drag any file into the window. Images and PDFs up to 50 MB are read by the model, including text in photos and scanned documents.",
+                "es": "arrastra cualquier archivo a la ventana. El modelo lee imágenes y PDF de hasta 50 MB, incluido el texto de fotos y documentos escaneados.",
+                "fr": "faites glisser n'importe quel fichier dans la fenêtre. Le modèle lit les images et les PDF jusqu'à 50 Mo, y compris le texte des photos et des documents numérisés.",
+                "de": "Ziehen Sie eine beliebige Datei ins Fenster. Bilder und PDFs bis 50 MB liest das Modell, auch Text in Fotos und gescannten Dokumenten.",
+                "ja": "ファイルをウィンドウにドラッグするだけ。50 MB までの画像や PDF をモデルが読み取り、写真やスキャンした文書内の文字も認識します。",
+                "zh-cn": "把任意文件拖进窗口即可。模型可读取最大 50 MB 的图片和 PDF，包括照片和扫描文档中的文字。",
+                "it": "trascina qualsiasi file nella finestra. Il modello legge immagini e PDF fino a 50 MB, compreso il testo di foto e documenti scansionati.",
+                "ko": "아무 파일이나 창으로 끌어다 놓으세요. 50MB까지의 이미지와 PDF를 모델이 읽으며, 사진과 스캔한 문서 속 글자도 인식합니다.",
+                "ru": "перетащите любой файл в окно. Модель читает изображения и PDF до 50 МБ, включая текст на фотографиях и в отсканированных документах."
+              }
+            },
+            {
+              "b": {
+                "pt": "Memória entre conversas,",
+                "en": "Memory across conversations,",
+                "es": "Memoria entre conversaciones,",
+                "fr": "Mémoire d'une conversation à l'autre,",
+                "de": "Gedächtnis über Unterhaltungen hinweg,",
+                "ja": "会話をまたぐメモリー：",
+                "zh-cn": "跨对话记忆：",
+                "it": "Memoria tra le conversazioni,",
+                "ko": "대화 간 메모리:",
+                "ru": "Память между разговорами"
+              },
+              "t": {
+                "pt": "separada para cada pessoa, e uma página de Persona para você dizer como o assistente deve agir.",
+                "en": "kept separately for each person, and a Persona page where you tell the assistant how to behave.",
+                "es": "separada para cada persona, y una página de Persona para indicar cómo debe actuar el asistente.",
+                "fr": "séparée pour chaque personne, et une page Persona pour indiquer comment l'assistant doit se comporter.",
+                "de": "getrennt für jede Person, und eine Persona-Seite, auf der Sie festlegen, wie sich der Assistent verhalten soll.",
+                "ja": "利用者ごとに分けて保存されます。ペルソナページで、アシスタントの振る舞いを指定できます。",
+                "zh-cn": "每个人的记忆彼此独立；还有“角色”页面，可设定助手的行为方式。",
+                "it": "separata per ogni persona, e una pagina Persona per dire all'assistente come comportarsi.",
+                "ko": "사람마다 따로 저장되며, 페르소나 페이지에서 어시스턴트가 어떻게 행동할지 정할 수 있습니다.",
+                "ru": "— отдельно для каждого человека, и страница «Персона», где вы задаёте, как должен вести себя ассистент."
+              }
+            },
+            {
+              "b": {
+                "pt": "Exporte conversas",
+                "en": "Export conversations",
+                "es": "Exporta conversaciones",
+                "fr": "Exportez vos conversations",
+                "de": "Unterhaltungen exportieren",
+                "ja": "会話のエクスポート：",
+                "zh-cn": "导出对话：",
+                "it": "Esporta le conversazioni",
+                "ko": "대화 내보내기:",
+                "ru": "Экспорт разговоров"
+              },
+              "t": {
+                "pt": "em Markdown ou PDF.",
+                "en": "to Markdown or PDF.",
+                "es": "en Markdown o PDF.",
+                "fr": "en Markdown ou PDF.",
+                "de": "als Markdown oder PDF.",
+                "ja": "Markdown または PDF 形式で保存できます。",
+                "zh-cn": "支持 Markdown 或 PDF 格式。",
+                "it": "in Markdown o PDF.",
+                "ko": "Markdown 또는 PDF로 저장합니다.",
+                "ru": "в Markdown или PDF."
+              }
+            },
+            {
+              "b": {
+                "pt": "Avisos claros",
+                "en": "Clear notices",
+                "es": "Avisos claros",
+                "fr": "Des messages clairs",
+                "de": "Klare Hinweise",
+                "ja": "わかりやすい通知：",
+                "zh-cn": "清晰的提示：",
+                "it": "Avvisi chiari",
+                "ko": "명확한 안내:",
+                "ru": "Понятные уведомления"
+              },
+              "t": {
+                "pt": "quando um modelo recusa um pedido ou o plano acaba, com o próximo passo indicado.",
+                "en": "when a model refuses a request or your plan runs out, with the next step shown.",
+                "es": "cuando un modelo rechaza una petición o se agota tu plan, con el siguiente paso indicado.",
+                "fr": "lorsqu'un modèle refuse une demande ou que votre forfait est épuisé, avec l'étape suivante indiquée.",
+                "de": "wenn ein Modell eine Anfrage ablehnt oder Ihr Kontingent aufgebraucht ist, samt nächstem Schritt.",
+                "ja": "モデルがリクエストを拒否したときやプランの上限に達したときに、次に取るべき手順とともに表示されます。",
+                "zh-cn": "当模型拒绝请求或套餐额度用完时，会告诉你下一步该怎么做。",
+                "it": "quando un modello rifiuta una richiesta o il piano si esaurisce, con il passo successivo indicato.",
+                "ko": "모델이 요청을 거절하거나 요금제 한도가 끝나면 다음에 할 일을 함께 알려 줍니다.",
+                "ru": "когда модель отказывает в запросе или заканчивается ваш тариф, с подсказкой следующего шага."
+              }
+            }
+          ]
+        },
+        {
+          "title": {
+            "pt": "MOTORES",
+            "en": "ENGINES",
+            "es": "MOTORES",
+            "fr": "MOTEURS",
+            "de": "ENGINES",
+            "ja": "エンジン",
+            "zh-cn": "引擎",
+            "it": "MOTORI",
+            "ko": "엔진",
+            "ru": "ДВИЖКИ"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "Modelos locais com um clique.",
+                "en": "Local models in one click.",
+                "es": "Modelos locales con un clic.",
+                "fr": "Des modèles locaux en un clic.",
+                "de": "Lokale Modelle mit einem Klick.",
+                "ja": "ワンクリックでローカルモデル。",
+                "zh-cn": "一键使用本地模型。",
+                "it": "Modelli locali con un clic.",
+                "ko": "클릭 한 번으로 로컬 모델.",
+                "ru": "Локальные модели в один клик."
+              },
+              "t": {
+                "pt": "O app reconhece sua placa de vídeo, mostra quais modelos cabem na sua máquina e troca de modelo sem reiniciar. Catálogo com Qwen3.5-9B, DeepSeek-R1 7B e GLM-4-9B.",
+                "en": "The app recognizes your graphics card, shows which models fit your machine and switches models without restarting. Catalog with Qwen3.5-9B, DeepSeek-R1 7B and GLM-4-9B.",
+                "es": "La aplicación reconoce tu tarjeta gráfica, muestra qué modelos caben en tu equipo y cambia de modelo sin reiniciar. Catálogo con Qwen3.5-9B, DeepSeek-R1 7B y GLM-4-9B.",
+                "fr": "L'application reconnaît votre carte graphique, indique quels modèles tiennent sur votre machine et change de modèle sans redémarrer. Catalogue avec Qwen3.5-9B, DeepSeek-R1 7B et GLM-4-9B.",
+                "de": "Die App erkennt Ihre Grafikkarte, zeigt, welche Modelle auf Ihren Rechner passen, und wechselt das Modell ohne Neustart. Katalog mit Qwen3.5-9B, DeepSeek-R1 7B und GLM-4-9B.",
+                "ja": "アプリがグラフィックカードを認識し、お使いのマシンで動くモデルを表示し、再起動せずにモデルを切り替えます。カタログには Qwen3.5-9B、DeepSeek-R1 7B、GLM-4-9B があります。",
+                "zh-cn": "应用会识别你的显卡，显示哪些模型适合你的电脑，并且无需重启即可切换模型。目录包含 Qwen3.5-9B、DeepSeek-R1 7B 和 GLM-4-9B。",
+                "it": "L'app riconosce la tua scheda video, mostra quali modelli entrano nella tua macchina e cambia modello senza riavviare. Catalogo con Qwen3.5-9B, DeepSeek-R1 7B e GLM-4-9B.",
+                "ko": "앱이 그래픽카드를 인식해 내 컴퓨터에 맞는 모델을 보여 주고, 재시작 없이 모델을 바꿉니다. 카탈로그에는 Qwen3.5-9B, DeepSeek-R1 7B, GLM-4-9B가 있습니다.",
+                "ru": "Приложение распознаёт видеокарту, показывает, какие модели подходят вашему компьютеру, и переключает модели без перезапуска. В каталоге — Qwen3.5-9B, DeepSeek-R1 7B и GLM-4-9B."
+              }
+            },
+            {
+              "b": {
+                "pt": "Um modelo gratuito de fábrica,",
+                "en": "A free model out of the box,",
+                "es": "Un modelo gratuito de serie,",
+                "fr": "Un modèle gratuit prêt à l'emploi,",
+                "de": "Ein kostenloses Modell ab Werk,",
+                "ja": "最初から使える無料モデル：",
+                "zh-cn": "开箱即用的免费模型：",
+                "it": "Un modello gratuito già pronto,",
+                "ko": "기본 제공 무료 모델:",
+                "ru": "Бесплатная модель из коробки"
+              },
+              "t": {
+                "pt": "escolhido pelo tempo de resposta e substituído automaticamente se deixar de funcionar.",
+                "en": "chosen for its response time and replaced automatically if it stops working.",
+                "es": "elegido por su tiempo de respuesta y sustituido automáticamente si deja de funcionar.",
+                "fr": "choisi pour son temps de réponse et remplacé automatiquement s'il cesse de fonctionner.",
+                "de": "nach Antwortzeit ausgewählt und automatisch ersetzt, wenn es nicht mehr funktioniert.",
+                "ja": "応答時間で選ばれ、動かなくなると自動的に置き換えられます。",
+                "zh-cn": "按响应速度挑选，失效时会自动替换。",
+                "it": "scelto in base al tempo di risposta e sostituito automaticamente se smette di funzionare.",
+                "ko": "응답 속도를 기준으로 고르며, 작동하지 않으면 자동으로 교체됩니다.",
+                "ru": "— выбрана по скорости ответа и автоматически заменяется, если перестаёт работать."
+              }
+            },
+            {
+              "b": {
+                "pt": "Suas contas de IA:",
+                "en": "Your AI accounts:",
+                "es": "Tus cuentas de IA:",
+                "fr": "Vos comptes d'IA :",
+                "de": "Ihre KI-Konten:",
+                "ja": "AI アカウント：",
+                "zh-cn": "你的 AI 账户：",
+                "it": "I tuoi account di IA:",
+                "ko": "내 AI 계정:",
+                "ru": "Ваши аккаунты ИИ:"
+              },
+              "t": {
+                "pt": "Anthropic, Google, Z.ai e compatíveis com OpenAI. As chaves ficam protegidas e aparecem mascaradas.",
+                "en": "Anthropic, Google, Z.ai and OpenAI-compatible providers. Keys are protected and shown masked.",
+                "es": "Anthropic, Google, Z.ai y compatibles con OpenAI. Las claves están protegidas y se muestran enmascaradas.",
+                "fr": "Anthropic, Google, Z.ai et les fournisseurs compatibles OpenAI. Les clés sont protégées et affichées masquées.",
+                "de": "Anthropic, Google, Z.ai und OpenAI-kompatible Anbieter. Die Schlüssel sind geschützt und werden maskiert angezeigt.",
+                "ja": "Anthropic、Google、Z.ai、OpenAI 互換のプロバイダー。キーは保護され、伏せ字で表示されます。",
+                "zh-cn": "Anthropic、Google、Z.ai 以及兼容 OpenAI 的服务。密钥受保护，并以遮盖形式显示。",
+                "it": "Anthropic, Google, Z.ai e provider compatibili con OpenAI. Le chiavi sono protette e mostrate mascherate.",
+                "ko": "Anthropic, Google, Z.ai와 OpenAI 호환 제공자. 키는 보호되며 가려진 상태로 표시됩니다.",
+                "ru": "Anthropic, Google, Z.ai и совместимые с OpenAI. Ключи защищены и отображаются скрытыми."
+              }
+            },
+            {
+              "b": {
+                "pt": "Sua assinatura funciona aqui.",
+                "en": "Your subscription works here.",
+                "es": "Tu suscripción funciona aquí.",
+                "fr": "Votre abonnement fonctionne ici.",
+                "de": "Ihr Abo funktioniert hier.",
+                "ja": "サブスクリプションがそのまま使えます。",
+                "zh-cn": "你的订阅在这里也能用。",
+                "it": "Il tuo abbonamento funziona qui.",
+                "ko": "내 구독을 여기서 그대로 씁니다.",
+                "ru": "Ваша подписка работает здесь."
+              },
+              "t": {
+                "pt": "Claude Code, Codex e Antigravity rodam num ambiente isolado só seu, com login direto nas Configurações.",
+                "en": "Claude Code, Codex and Antigravity run in an isolated environment of your own, with sign-in straight from Settings.",
+                "es": "Claude Code, Codex y Antigravity se ejecutan en un entorno aislado solo tuyo, con inicio de sesión directo desde Configuración.",
+                "fr": "Claude Code, Codex et Antigravity tournent dans un environnement isolé rien qu'à vous, avec connexion directe depuis les Paramètres.",
+                "de": "Claude Code, Codex und Antigravity laufen in einer eigenen isolierten Umgebung, mit Anmeldung direkt in den Einstellungen.",
+                "ja": "Claude Code、Codex、Antigravity は自分専用の隔離された環境で動作し、設定から直接サインインできます。",
+                "zh-cn": "Claude Code、Codex 和 Antigravity 在只属于你的隔离环境中运行，可直接在设置中登录。",
+                "it": "Claude Code, Codex e Antigravity girano in un ambiente isolato tutto tuo, con accesso diretto dalle Impostazioni.",
+                "ko": "Claude Code, Codex, Antigravity가 나만의 격리된 환경에서 실행되며, 설정에서 바로 로그인합니다.",
+                "ru": "Claude Code, Codex и Antigravity работают в вашей собственной изолированной среде, вход — прямо из настроек."
+              }
+            },
+            {
+              "b": {
+                "pt": "Página de Limites",
+                "en": "A Limits page",
+                "es": "Una página de Límites",
+                "fr": "Une page Limites",
+                "de": "Eine Limits-Seite",
+                "ja": "制限ページ：",
+                "zh-cn": "“限额”页面：",
+                "it": "Una pagina Limiti",
+                "ko": "한도 페이지:",
+                "ru": "Страница лимитов"
+              },
+              "t": {
+                "pt": "com o uso real de cada motor e provedor.",
+                "en": "with the real usage of each engine and provider.",
+                "es": "con el uso real de cada motor y proveedor.",
+                "fr": "avec l'utilisation réelle de chaque moteur et fournisseur.",
+                "de": "mit der tatsächlichen Nutzung jeder Engine und jedes Anbieters.",
+                "ja": "エンジンとプロバイダーごとの実際の使用量を表示します。",
+                "zh-cn": "显示每个引擎和提供商的实际用量。",
+                "it": "con l'uso reale di ogni motore e provider.",
+                "ko": "엔진과 제공자별 실제 사용량을 보여 줍니다.",
+                "ru": "с реальным расходом по каждому движку и провайдеру."
+              }
+            }
+          ]
+        },
+        {
+          "title": {
+            "pt": "DRIVE",
+            "en": "DRIVE",
+            "es": "DRIVE",
+            "fr": "DRIVE",
+            "de": "DRIVE",
+            "ja": "DRIVE",
+            "zh-cn": "DRIVE",
+            "it": "DRIVE",
+            "ko": "DRIVE",
+            "ru": "DRIVE"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "Seus arquivos dentro do app,",
+                "en": "Your files inside the app,",
+                "es": "Tus archivos dentro de la aplicación,",
+                "fr": "Vos fichiers dans l'application,",
+                "de": "Ihre Dateien in der App,",
+                "ja": "ファイルはアプリの中に：",
+                "zh-cn": "文件就在应用里：",
+                "it": "I tuoi file dentro l'app,",
+                "ko": "앱 안의 내 파일:",
+                "ru": "Ваши файлы прямо в приложении"
+              },
+              "t": {
+                "pt": "organizados em Meus arquivos, Anexos e Arquivos das conversas.",
+                "en": "organized into My files, Attachments and Conversation files.",
+                "es": "organizados en Mis archivos, Adjuntos y Archivos de las conversaciones.",
+                "fr": "organisés en Mes fichiers, Pièces jointes et Fichiers des conversations.",
+                "de": "geordnet in Meine Dateien, Anhänge und Dateien der Unterhaltungen.",
+                "ja": "「マイファイル」「添付ファイル」「会話のファイル」に整理されます。",
+                "zh-cn": "分为“我的文件”“附件”和“对话文件”。",
+                "it": "organizzati in I miei file, Allegati e File delle conversazioni.",
+                "ko": "'내 파일', '첨부 파일', '대화 파일'로 정리됩니다.",
+                "ru": "— разложены по разделам «Мои файлы», «Вложения» и «Файлы разговоров»."
+              }
+            },
+            {
+              "b": {
+                "pt": "Use qualquer arquivo numa conversa",
+                "en": "Use any file in a conversation",
+                "es": "Usa cualquier archivo en una conversación",
+                "fr": "Utilisez n'importe quel fichier dans une conversation",
+                "de": "Jede Datei in einer Unterhaltung nutzen,",
+                "ja": "どのファイルも会話で使えます：",
+                "zh-cn": "在对话中使用任意文件：",
+                "it": "Usa qualsiasi file in una conversazione",
+                "ko": "어떤 파일이든 대화에서 사용:",
+                "ru": "Любой файл — в разговор"
+              },
+              "t": {
+                "pt": "com um clique. O que o assistente gera fica salvo na pasta da conversa.",
+                "en": "with one click. What the assistant creates is saved in the conversation's folder.",
+                "es": "con un clic. Lo que genera el asistente se guarda en la carpeta de la conversación.",
+                "fr": "en un clic. Ce que l'assistant crée est enregistré dans le dossier de la conversation.",
+                "de": "mit einem Klick. Was der Assistent erstellt, wird im Ordner der Unterhaltung gespeichert.",
+                "ja": "ワンクリックで使えます。アシスタントが作成したものは会話のフォルダーに保存されます。",
+                "zh-cn": "只需一键。助手生成的内容会保存在该对话的文件夹中。",
+                "it": "con un clic. Ciò che l'assistente crea viene salvato nella cartella della conversazione.",
+                "ko": "클릭 한 번이면 됩니다. 어시스턴트가 만든 결과물은 대화 폴더에 저장됩니다.",
+                "ru": "одним щелчком. Всё, что создаёт ассистент, сохраняется в папке разговора."
+              }
+            }
+          ]
+        },
+        {
+          "title": {
+            "pt": "PRIMEIROS PASSOS",
+            "en": "GETTING STARTED",
+            "es": "PRIMEROS PASOS",
+            "fr": "PREMIERS PAS",
+            "de": "ERSTE SCHRITTE",
+            "ja": "はじめに",
+            "zh-cn": "入门",
+            "it": "PRIMI PASSI",
+            "ko": "시작하기",
+            "ru": "ПЕРВЫЕ ШАГИ"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "Instalação guiada",
+                "en": "Guided setup",
+                "es": "Instalación guiada",
+                "fr": "Installation guidée",
+                "de": "Geführte Einrichtung,",
+                "ja": "ガイド付きセットアップ：",
+                "zh-cn": "引导式安装：",
+                "it": "Installazione guidata",
+                "ko": "안내형 설치:",
+                "ru": "Пошаговая установка"
+              },
+              "t": {
+                "pt": "que verifica seu computador, ajuda a escolher o motor e prepara tudo.",
+                "en": "that checks your computer, helps you choose the engine and sets everything up.",
+                "es": "que revisa tu equipo, te ayuda a elegir el motor y lo prepara todo.",
+                "fr": "qui vérifie votre ordinateur, vous aide à choisir le moteur et prépare tout.",
+                "de": "die Ihren Computer prüft, bei der Wahl der Engine hilft und alles vorbereitet.",
+                "ja": "パソコンを確認し、エンジン選びを手伝い、すべてを準備します。",
+                "zh-cn": "会检查你的电脑，帮你选择引擎，并把一切准备好。",
+                "it": "che controlla il tuo computer, ti aiuta a scegliere il motore e prepara tutto.",
+                "ko": "컴퓨터를 점검하고, 엔진 선택을 돕고, 모든 것을 준비합니다.",
+                "ru": "— проверяет компьютер, помогает выбрать движок и всё подготавливает."
+              }
+            },
+            {
+              "b": {
+                "pt": "Uma senha de administrador,",
+                "en": "One administrator password,",
+                "es": "Una contraseña de administrador,",
+                "fr": "Un mot de passe administrateur,",
+                "de": "Ein Administratorpasswort,",
+                "ja": "管理者パスワードはひとつ：",
+                "zh-cn": "一个管理员密码：",
+                "it": "Una password di amministratore,",
+                "ko": "관리자 비밀번호 하나:",
+                "ru": "Один пароль администратора"
+              },
+              "t": {
+                "pt": "com troca e recuperação local.",
+                "en": "that you can change and recover locally.",
+                "es": "que puedes cambiar y recuperar localmente.",
+                "fr": "modifiable et récupérable localement.",
+                "de": "das Sie lokal ändern und wiederherstellen können.",
+                "ja": "ローカルで変更・復旧できます。",
+                "zh-cn": "可在本地修改和找回。",
+                "it": "che puoi cambiare e recuperare in locale.",
+                "ko": "로컬에서 변경하고 복구할 수 있습니다.",
+                "ru": "— его можно сменить и восстановить локально."
+              }
+            },
+            {
+              "b": {
+                "pt": "Do seu jeito:",
+                "en": "Your way:",
+                "es": "A tu manera:",
+                "fr": "À votre façon :",
+                "de": "Ganz nach Ihrem Geschmack:",
+                "ja": "好みに合わせて：",
+                "zh-cn": "随心设置：",
+                "it": "A modo tuo:",
+                "ko": "내 방식대로:",
+                "ru": "По-своему:"
+              },
+              "t": {
+                "pt": "tema claro e escuro, cor de destaque, tamanho do texto, zoom e fundos para o chat.",
+                "en": "light and dark theme, accent color, text size, zoom and chat backgrounds.",
+                "es": "tema claro y oscuro, color de acento, tamaño del texto, zoom y fondos para el chat.",
+                "fr": "thème clair et sombre, couleur d'accent, taille du texte, zoom et arrière-plans pour le chat.",
+                "de": "helles und dunkles Design, Akzentfarbe, Textgröße, Zoom und Hintergründe für den Chat.",
+                "ja": "ライト／ダークテーマ、アクセントカラー、文字サイズ、ズーム、チャットの背景。",
+                "zh-cn": "浅色和深色主题、强调色、文字大小、缩放和聊天背景。",
+                "it": "tema chiaro e scuro, colore di accento, dimensione del testo, zoom e sfondi per la chat.",
+                "ko": "라이트·다크 테마, 강조 색상, 글자 크기, 확대, 채팅 배경.",
+                "ru": "светлая и тёмная темы, акцентный цвет, размер текста, масштаб и фоны для чата."
+              }
+            },
+            {
+              "b": {
+                "pt": "Português e inglês",
+                "en": "Portuguese and English",
+                "es": "Portugués e inglés",
+                "fr": "Portugais et anglais",
+                "de": "Portugiesisch und Englisch",
+                "ja": "ポルトガル語と英語：",
+                "zh-cn": "葡萄牙语和英语：",
+                "it": "Portoghese e inglese",
+                "ko": "포르투갈어와 영어:",
+                "ru": "Португальский и английский"
+              },
+              "t": {
+                "pt": "em todo o app, com navegação completa pelo teclado.",
+                "en": "throughout the app, with full keyboard navigation.",
+                "es": "en toda la aplicación, con navegación completa por teclado.",
+                "fr": "dans toute l'application, avec navigation complète au clavier.",
+                "de": "in der ganzen App, mit vollständiger Tastaturnavigation.",
+                "ja": "アプリ全体で対応し、キーボードだけで操作できます。",
+                "zh-cn": "覆盖整个应用，并支持完整的键盘导航。",
+                "it": "in tutta l'app, con navigazione completa da tastiera.",
+                "ko": "앱 전체에서 지원하며, 키보드만으로 모두 조작할 수 있습니다.",
+                "ru": "во всём приложении, с полной навигацией с клавиатуры."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "POR BAIXO DO CAPÔ",
+        "en": "UNDER THE HOOD",
+        "es": "BAJO EL CAPÓ",
+        "fr": "SOUS LE CAPOT",
+        "de": "UNTER DER HAUBE",
+        "ja": "内部の改善",
+        "zh-cn": "底层改进",
+        "it": "SOTTO IL COFANO",
+        "ko": "내부 개선",
+        "ru": "ПОД КАПОТОМ"
+      },
+      "groups": [
+        {
+          "items": [
+            {
+              "b": {
+                "pt": "Começa mais rápido:",
+                "en": "Starts faster:",
+                "es": "Arranca más rápido:",
+                "fr": "Démarre plus vite :",
+                "de": "Startet schneller:",
+                "ja": "起動が高速に：",
+                "zh-cn": "启动更快：",
+                "it": "Parte più in fretta:",
+                "ko": "더 빠른 시작:",
+                "ru": "Быстрее запускается:"
+              },
+              "t": {
+                "pt": "a primeira abertura caiu de 90–113 s para cerca de 40–50 s, e os agentes respondem mais cedo.",
+                "en": "first start dropped from 90–113 s to about 40–50 s, and agents respond sooner.",
+                "es": "la primera apertura bajó de 90–113 s a unos 40–50 s, y los agentes responden antes.",
+                "fr": "le premier démarrage est passé de 90–113 s à environ 40–50 s, et les agents répondent plus tôt.",
+                "de": "Der erste Start sank von 90–113 s auf etwa 40–50 s, und Agenten antworten früher.",
+                "ja": "初回起動は 90〜113 秒から約 40〜50 秒に短縮され、エージェントの応答も早くなりました。",
+                "zh-cn": "首次启动从 90–113 秒缩短到约 40–50 秒，智能体也更快响应。",
+                "it": "il primo avvio è sceso da 90–113 s a circa 40–50 s, e gli agenti rispondono prima.",
+                "ko": "첫 실행이 90~113초에서 약 40~50초로 줄었고, 에이전트도 더 빨리 응답합니다.",
+                "ru": "первый запуск сократился с 90–113 с примерно до 40–50 с, а агенты отвечают раньше."
+              }
+            },
+            {
+              "b": {
+                "pt": "Cofre de senhas aberto:",
+                "en": "Open-source password vault:",
+                "es": "Bóveda de contraseñas de código abierto:",
+                "fr": "Coffre-fort de mots de passe open source :",
+                "de": "Open-Source-Passworttresor:",
+                "ja": "オープンソースのパスワード保管庫：",
+                "zh-cn": "开源密码保险库：",
+                "it": "Cassaforte delle password open source:",
+                "ko": "오픈 소스 비밀번호 금고:",
+                "ru": "Хранилище паролей с открытым кодом:"
+              },
+              "t": {
+                "pt": "trocamos o HashiCorp Vault pelo OpenBao 2.7.3, de código aberto. Instalações existentes migram sozinhas, com volta automática se algo falhar.",
+                "en": "we replaced HashiCorp Vault with the open-source OpenBao 2.7.3. Existing installs migrate on their own, rolling back automatically if something fails.",
+                "es": "sustituimos HashiCorp Vault por OpenBao 2.7.3, de código abierto. Las instalaciones existentes migran solas, con vuelta atrás automática si algo falla.",
+                "fr": "nous avons remplacé HashiCorp Vault par OpenBao 2.7.3, open source. Les installations existantes migrent d'elles-mêmes, avec retour automatique en arrière en cas d'échec.",
+                "de": "Wir haben HashiCorp Vault durch das quelloffene OpenBao 2.7.3 ersetzt. Bestehende Installationen migrieren selbst, mit automatischem Rückweg, falls etwas schiefgeht.",
+                "ja": "HashiCorp Vault をオープンソースの OpenBao 2.7.3 に置き換えました。既存の環境は自動で移行し、失敗した場合は自動的に元に戻ります。",
+                "zh-cn": "我们用开源的 OpenBao 2.7.3 取代了 HashiCorp Vault。现有安装会自动迁移，出错时会自动回退。",
+                "it": "abbiamo sostituito HashiCorp Vault con OpenBao 2.7.3, open source. Le installazioni esistenti migrano da sole, con ritorno automatico se qualcosa va storto.",
+                "ko": "HashiCorp Vault를 오픈 소스 OpenBao 2.7.3으로 교체했습니다. 기존 설치는 자동으로 이전되며, 문제가 생기면 자동으로 되돌립니다.",
+                "ru": "мы заменили HashiCorp Vault на OpenBao 2.7.3 с открытым кодом. Существующие установки переходят сами, с автоматическим откатом при сбое."
+              }
+            },
+            {
+              "b": {
+                "pt": "Tudo fica no seu computador:",
+                "en": "Everything stays on your computer:",
+                "es": "Todo se queda en tu equipo:",
+                "fr": "Tout reste sur votre ordinateur :",
+                "de": "Alles bleibt auf Ihrem Computer:",
+                "ja": "すべてがお使いのパソコンの中に：",
+                "zh-cn": "一切都留在你的电脑上：",
+                "it": "Tutto resta sul tuo computer:",
+                "ko": "모든 것이 내 컴퓨터에:",
+                "ru": "Всё остаётся на вашем компьютере:"
+              },
+              "t": {
+                "pt": "cada serviço atende apenas o próprio computador, as senhas ficam seladas pelo Windows e tudo é encerrado quando você fecha a janela.",
+                "en": "each service answers only this computer, passwords are sealed by Windows and everything shuts down when you close the window.",
+                "es": "cada servicio atiende solo a este equipo, las contraseñas quedan selladas por Windows y todo se cierra al cerrar la ventana.",
+                "fr": "chaque service ne répond qu'à cet ordinateur, les mots de passe sont scellés par Windows et tout s'arrête quand vous fermez la fenêtre.",
+                "de": "Jeder Dienst antwortet nur diesem Computer, Passwörter sind von Windows versiegelt, und alles wird beendet, wenn Sie das Fenster schließen.",
+                "ja": "各サービスはこのパソコンからの接続にだけ応答し、パスワードは Windows で封印され、ウィンドウを閉じるとすべて終了します。",
+                "zh-cn": "每个服务只响应本机，密码由 Windows 加密封存，关闭窗口时一切都会停止。",
+                "it": "ogni servizio risponde solo a questo computer, le password sono sigillate da Windows e tutto si chiude quando chiudi la finestra.",
+                "ko": "각 서비스는 이 컴퓨터에만 응답하고, 비밀번호는 Windows로 봉인되며, 창을 닫으면 모두 종료됩니다.",
+                "ru": "каждая служба отвечает только этому компьютеру, пароли запечатаны средствами Windows, и всё завершается, когда вы закрываете окно."
+              }
+            },
+            {
+              "b": {
+                "pt": "Instaladores verificáveis",
+                "en": "Verifiable installers",
+                "es": "Instaladores verificables",
+                "fr": "Des installateurs vérifiables",
+                "de": "Überprüfbare Installer",
+                "ja": "検証可能なインストーラー",
+                "zh-cn": "可验证的安装程序",
+                "it": "Programmi di installazione verificabili",
+                "ko": "검증 가능한 설치 프로그램",
+                "ru": "Проверяемые установщики"
+              },
+              "t": {
+                "pt": "(NSIS e MSI) que funcionam offline, com lista de componentes (SBOM), somas SHA-256 e canal de atualização próprio.",
+                "en": "(NSIS and MSI) that work offline, with a component list (SBOM), SHA-256 checksums and their own update channel.",
+                "es": "(NSIS y MSI) que funcionan sin conexión, con lista de componentes (SBOM), sumas SHA-256 y canal de actualización propio.",
+                "fr": "(NSIS et MSI) qui fonctionnent hors ligne, avec liste des composants (SBOM), sommes SHA-256 et canal de mise à jour dédié.",
+                "de": "(NSIS und MSI), die offline funktionieren, mit Komponentenliste (SBOM), SHA-256-Prüfsummen und eigenem Update-Kanal.",
+                "ja": "（NSIS と MSI）。オフラインで動作し、コンポーネント一覧（SBOM）、SHA-256 チェックサム、専用の更新チャネルを備えています。",
+                "zh-cn": "（NSIS 和 MSI），可离线使用，附带组件清单（SBOM）、SHA-256 校验和以及独立的更新渠道。",
+                "it": "(NSIS e MSI) che funzionano offline, con elenco dei componenti (SBOM), checksum SHA-256 e un canale di aggiornamento dedicato.",
+                "ko": "(NSIS 및 MSI). 오프라인에서 작동하며 구성 요소 목록(SBOM), SHA-256 체크섬, 전용 업데이트 채널을 제공합니다.",
+                "ru": "(NSIS и MSI), которые работают офлайн, со списком компонентов (SBOM), контрольными суммами SHA-256 и собственным каналом обновлений."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "LIMITAÇÕES CONHECIDAS",
+        "en": "KNOWN LIMITATIONS",
+        "es": "LIMITACIONES CONOCIDAS",
+        "fr": "LIMITATIONS CONNUES",
+        "de": "BEKANNTE EINSCHRÄNKUNGEN",
+        "ja": "既知の制限事項",
+        "zh-cn": "已知限制",
+        "it": "LIMITAZIONI NOTE",
+        "ko": "알려진 제한 사항",
+        "ru": "ИЗВЕСТНЫЕ ОГРАНИЧЕНИЯ"
+      },
+      "groups": [
+        {
+          "items": [
+            {
+              "t": {
+                "pt": "O instalador ainda não tem assinatura digital, então o Windows pode exibir um aviso na instalação.",
+                "en": "The installer is not digitally signed yet, so Windows may show a warning during installation.",
+                "es": "El instalador aún no tiene firma digital, así que Windows puede mostrar un aviso durante la instalación.",
+                "fr": "Le programme d'installation n'a pas encore de signature numérique : Windows peut donc afficher un avertissement pendant l'installation.",
+                "de": "Das Installationsprogramm ist noch nicht digital signiert, daher kann Windows bei der Installation eine Warnung anzeigen.",
+                "ja": "インストーラーにはまだデジタル署名がないため、インストール時に Windows が警告を表示することがあります。",
+                "zh-cn": "安装程序尚未进行数字签名，因此 Windows 可能会在安装时显示警告。",
+                "it": "Il programma di installazione non ha ancora una firma digitale, quindi Windows può mostrare un avviso durante l'installazione.",
+                "ko": "설치 프로그램에 아직 디지털 서명이 없어 설치 중에 Windows 경고가 표시될 수 있습니다.",
+                "ru": "Установщик пока не имеет цифровой подписи, поэтому Windows может показать предупреждение при установке."
+              }
+            },
+            {
+              "t": {
+                "pt": "A primeira execução baixa cerca de 737 MB de componentes.",
+                "en": "The first run downloads about 737 MB of components.",
+                "es": "La primera ejecución descarga unos 737 MB de componentes.",
+                "fr": "Le premier lancement télécharge environ 737 Mo de composants.",
+                "de": "Beim ersten Start werden rund 737 MB an Komponenten heruntergeladen.",
+                "ja": "初回起動時に約 737 MB のコンポーネントをダウンロードします。",
+                "zh-cn": "首次运行会下载约 737 MB 的组件。",
+                "it": "Il primo avvio scarica circa 737 MB di componenti.",
+                "ko": "처음 실행할 때 약 737MB의 구성 요소를 내려받습니다.",
+                "ru": "При первом запуске загружается около 737 МБ компонентов."
+              }
+            },
+            {
+              "t": {
+                "pt": "O serviço de identidade (Zitadel) ainda aceita conexões de toda a rede local. Vamos restringir na próxima versão.",
+                "en": "The identity service (Zitadel) still accepts connections from the whole local network. We will restrict it in the next version.",
+                "es": "El servicio de identidad (Zitadel) todavía acepta conexiones de toda la red local. Lo restringiremos en la próxima versión.",
+                "fr": "Le service d'identité (Zitadel) accepte encore les connexions de tout le réseau local. Nous le restreindrons dans la prochaine version.",
+                "de": "Der Identitätsdienst (Zitadel) nimmt noch Verbindungen aus dem gesamten lokalen Netzwerk an. Das schränken wir in der nächsten Version ein.",
+                "ja": "ID サービス（Zitadel）は、まだローカルネットワーク全体からの接続を受け付けます。次のバージョンで制限します。",
+                "zh-cn": "身份服务（Zitadel）目前仍接受来自整个局域网的连接。我们将在下一版本中加以限制。",
+                "it": "Il servizio di identità (Zitadel) accetta ancora connessioni da tutta la rete locale. Lo limiteremo nella prossima versione.",
+                "ko": "ID 서비스(Zitadel)는 아직 로컬 네트워크 전체의 연결을 허용합니다. 다음 버전에서 제한할 예정입니다.",
+                "ru": "Служба идентификации (Zitadel) пока принимает подключения из всей локальной сети. Мы ограничим это в следующей версии."
+              }
+            },
+            {
+              "t": {
+                "pt": "Ainda não há política de segurança de conteúdo (CSP) definida.",
+                "en": "No content security policy (CSP) is defined yet.",
+                "es": "Todavía no hay una política de seguridad de contenido (CSP) definida.",
+                "fr": "Aucune politique de sécurité du contenu (CSP) n'est encore définie.",
+                "de": "Es ist noch keine Content Security Policy (CSP) festgelegt.",
+                "ja": "コンテンツ セキュリティ ポリシー（CSP）はまだ設定されていません。",
+                "zh-cn": "目前尚未定义内容安全策略（CSP）。",
+                "it": "Non è ancora definita una politica di sicurezza dei contenuti (CSP).",
+                "ko": "아직 콘텐츠 보안 정책(CSP)이 정의되어 있지 않습니다.",
+                "ru": "Политика безопасности контента (CSP) пока не задана."
+              }
+            },
+            {
+              "t": {
+                "pt": "Dois componentes serão substituídos: o Redis para Windows, de 2016, e o MinIO (armazenamento do Drive), que tem licença AGPL e foi arquivado.",
+                "en": "Two components will be replaced: Redis for Windows, from 2016, and MinIO (Drive storage), which is AGPL-licensed and has been archived.",
+                "es": "Se sustituirán dos componentes: Redis para Windows, de 2016, y MinIO (almacenamiento de Drive), que tiene licencia AGPL y fue archivado.",
+                "fr": "Deux composants seront remplacés : Redis pour Windows, datant de 2016, et MinIO (stockage de Drive), sous licence AGPL et archivé.",
+                "de": "Zwei Komponenten werden ersetzt: Redis für Windows aus dem Jahr 2016 und MinIO (Speicher für Drive), das unter AGPL steht und archiviert wurde.",
+                "ja": "2 つのコンポーネントを置き換える予定です。2016 年の Redis for Windows と、AGPL ライセンスでアーカイブ済みの MinIO（Drive のストレージ）です。",
+                "zh-cn": "两个组件将被替换：2016 年的 Redis for Windows，以及采用 AGPL 许可且已归档的 MinIO（Drive 存储）。",
+                "it": "Due componenti saranno sostituiti: Redis per Windows, del 2016, e MinIO (archiviazione di Drive), con licenza AGPL e ormai archiviato.",
+                "ko": "두 구성 요소가 교체될 예정입니다. 2016년의 Redis for Windows와, AGPL 라이선스이며 보관 처리된 MinIO(Drive 스토리지)입니다.",
+                "ru": "Два компонента будут заменены: Redis для Windows 2016 года и MinIO (хранилище Drive) с лицензией AGPL, который переведён в архив."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "AGRADECIMENTOS",
+        "en": "THANKS",
+        "es": "AGRADECIMIENTOS",
+        "fr": "REMERCIEMENTS",
+        "de": "DANKSAGUNG",
+        "ja": "謝辞",
+        "zh-cn": "致谢",
+        "it": "RINGRAZIAMENTI",
+        "ko": "감사의 말",
+        "ru": "БЛАГОДАРНОСТИ"
+      },
+      "counted": false,
+      "groups": [
+        {
+          "items": [
+            {
+              "t": {
+                "pt": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe e todas as pessoas que colaboram com GeneralBots/generalbots.",
+                "en": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe and everyone who contributes to GeneralBots/generalbots.",
+                "es": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe y todas las personas que colaboran con GeneralBots/generalbots.",
+                "fr": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe et toutes les personnes qui contribuent à GeneralBots/generalbots.",
+                "de": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe und alle, die zu GeneralBots/generalbots beitragen.",
+                "ja": "rodrigorodriguez、thipatriota、jramos-br、ChristopherCastilho、danielolima96、ZuilhoSe、そして GeneralBots/generalbots に協力してくださるすべての皆さんに感謝します。",
+                "zh-cn": "感谢 rodrigorodriguez、thipatriota、jramos-br、ChristopherCastilho、danielolima96、ZuilhoSe，以及所有为 GeneralBots/generalbots 做出贡献的人。",
+                "it": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe e tutte le persone che contribuiscono a GeneralBots/generalbots.",
+                "ko": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe, 그리고 GeneralBots/generalbots에 기여한 모든 분께 감사드립니다.",
+                "ru": "rodrigorodriguez, thipatriota, jramos-br, ChristopherCastilho, danielolima96, ZuilhoSe и все, кто участвует в GeneralBots/generalbots."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,8 @@ mod manifest;
 pub(crate) mod provision;
 mod removal;
 pub(crate) mod state;
+#[cfg(any(test, all(target_os = "windows", feature = "gblite")))]
+mod watchdog;
 
 pub(crate) use commands::AgentRuntimeManager;
 pub(crate) use removal::{remove as remove_runtime, RemovalResult};

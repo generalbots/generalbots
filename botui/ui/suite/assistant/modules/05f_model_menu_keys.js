@@ -20,10 +20,8 @@
             var el = all[i];
             if (el.disabled) { continue; }
             if (el.classList.contains("gb-model-menu-disabled")) { continue; }
-            /* Items inside a collapsed group are hidden. */
-            var group = el.closest(".gb-model-group");
-            if (group && !group.classList.contains("open") &&
-                !el.classList.contains("gb-model-group-head")) { continue; }
+            /* Anything inside a collapsed group (at any depth) is hidden. */
+            if (el.closest(".gb-model-group:not(.open) > .gb-model-group-list")) { continue; }
             out.push(el);
         }
         return out;
@@ -125,6 +123,16 @@
         }
         if (handled) { e.preventDefault(); e.stopPropagation(); }
     }
+
+    /** Called by 05h_model_menu_body.js after it draws the menu again:
+     *  roles on the new entries, focus back on `selector` (or the entry in use). */
+    A.modelMenuRefresh = function (menu, selector) {
+        applyAria(menu);
+        var hadFocus = menu.contains(document.activeElement) || document.activeElement === document.body;
+        var target = (selector && menu.querySelector(selector)) ||
+            menu.querySelector(".gb-model-menu-item.active") || visibleItems(menu)[0] || null;
+        if (hadFocus) { rove(menu, target); }
+    };
 
     /** Called by 05b_model_picker.js each time a menu opens. */
     A.onModelMenuOpen = function (menu, anchor) {

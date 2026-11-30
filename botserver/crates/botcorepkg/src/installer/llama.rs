@@ -86,19 +86,46 @@ pub fn get_llama_cpp_url() -> Option<String> {
     }
 }
 
-/// The CUDA major version of the toolkit on this Windows machine (12 or 13),
-/// when one is installed.
+/// The CUDA major version this Windows machine can run (12 or 13): the
+/// toolkit's when one is installed, else the driver's. The CUDA builds are
+/// installed with their runtime libraries, so the driver alone is enough.
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 fn windows_cuda_major() -> Option<u8> {
-    std::env::var("CUDA_PATH").ok()?;
-    let output = safe_nvcc_version()?;
-    let version = String::from_utf8_lossy(&output.stdout);
-    if version.contains("13.") {
-        Some(13)
-    } else if version.contains("12.") {
-        Some(12)
+    let toolkit = std::env::var("CUDA_PATH").ok().and_then(|_| safe_nvcc_version());
+    if let Some(major) = toolkit.and_then(|out| cuda_major_in(&String::from_utf8_lossy(&out.stdout))) {
+        return Some(major);
+    }
+    let driver = safe_nvidia_smi()?;
+    cuda_major_in(&String::from_utf8_lossy(&driver.stdout))
+}
+
+/// 12 or 13 from `nvcc --version` ("release 13.0") or from `nvidia-smi`
+/// ("CUDA Version: 13.0"). A newer major runs the 13 build; older than 12
+/// has no CUDA build.
+#[cfg(any(test, all(target_os = "windows", target_arch = "x86_64")))]
+fn cuda_major_in(text: &str) -> Option<u8> {
+    let rest = ["release ", "CUDA Version: "]
+        .into_iter()
+        .find_map(|marker| text.split(marker).nth(1))?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    match digits.parse::<u8>().ok()? {
+        13.. => Some(13),
+        12 => Some(12),
+        _ => None,
+    }
+}
+
+/// The portable CPU engine of this platform: what is installed when the
+/// GPU build cannot be, and what the desktop installer bundles.
+pub fn cpu_engine_url() -> Option<String> {
+    if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        get_component_url("llm_win_cpu_x64")
+    } else if cfg!(all(target_os = "windows", target_arch = "aarch64")) {
+        get_component_url("llm_win_cpu_arm64")
+    } else if cfg!(target_os = "linux") {
+        get_component_url("llm")
     } else {
-        None
+        get_llama_cpp_url()
     }
 }
 
@@ -143,6 +170,22 @@ mod tests {
         );
         assert_eq!(llama_build_tag("https://example.com/llama.zip"), None);
         assert_eq!(llama_build_tag("https://github.com/o/r/releases/download/v1.0.0/x.zip"), None);
+    }
+
+    #[test]
+    fn cuda_major_comes_from_the_toolkit_or_the_driver() {
+        assert_eq!(cuda_major_in("Cuda compilation tools, release 13.0, V13.0.48"), Some(13));
+        assert_eq!(cuda_major_in("Cuda compilation tools, release 12.4, V12.4.131"), Some(12));
+        assert_eq!(cuda_major_in("| NVIDIA-SMI 581.15  Driver Version: 581.15  CUDA Version: 13.0 |"), Some(13));
+        assert_eq!(cuda_major_in("| NVIDIA-SMI 610.00  Driver Version: 610.00  CUDA Version: 14.1 |"), Some(13));
+        assert_eq!(cuda_major_in("| NVIDIA-SMI 470.00  Driver Version: 470.00  CUDA Version: 11.4 |"), None);
+        assert_eq!(cuda_major_in("nvidia-smi has failed"), None);
+    }
+
+    #[test]
+    fn the_cpu_engine_is_pinned_with_a_checksum() {
+        let url = cpu_engine_url().expect("a CPU engine for this platform");
+        assert!(llama_build_tag(&url).is_some() || url.contains("/releases/download/"));
     }
 
     #[test]

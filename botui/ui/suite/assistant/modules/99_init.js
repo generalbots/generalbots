@@ -125,8 +125,8 @@
         A.onSuggestions(A.suggestions);
 
         /* 15. Focus the input */
-        var inputEmpty = document.getElementById("gbInputEmpty");
-        if (inputEmpty) { inputEmpty.focus(); }
+        var input = document.getElementById("gbInputDock");
+        if (input) { input.focus(); }
 
         /* 16. Tauri boot-ready signal */
         if (window.__TAURI_INTERNALS__ || window.GBTAURI) {

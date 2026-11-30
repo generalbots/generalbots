@@ -36,7 +36,8 @@ function renderLocalDetail(el) {
 var ENGINE_FAIL = {
   engine_in_use: ["O motor em uso não pôde ser parado para a troca. Feche outros programas que usem o modelo local e tente de novo.", "The engine in use could not be stopped for the swap. Close other programs that use the local model and try again."],
   engine_download_failed: ["O download do motor novo falhou. O motor anterior continua instalado.", "The download of the new engine failed. The previous engine is still installed."],
-  engine_new_failed: ["O motor novo não conseguiu iniciar o modelo que estava em uso. O motor anterior foi restaurado.", "The new engine could not start the model that was in use. The previous engine was restored."]
+  engine_new_failed: ["O motor novo não conseguiu iniciar o modelo que estava em uso. O motor anterior foi restaurado.", "The new engine could not start the model that was in use. The previous engine was restored."],
+  engine_install_failed: ["O motor local não pôde ser instalado. Verifique a conexão com a internet e tente de novo.", "The local engine could not be installed. Check the internet connection and try again."]
 };
 function engineStageText(job) {
   if (!job || !job.update) return tr("Baixando e instalando o motor...", "Downloading and installing the engine...");
@@ -77,13 +78,13 @@ function engineSection(lr) {
         "Starts when you choose a model on this computer.")) + '</p>';
     }
     if (lr.update_available) {
-      body += '<p class="gb-of-hint">' + esc(tr(
+      body += '<p class="gb-of-hint">' + esc(lr.engine_damaged ? tr("Os arquivos do motor mudaram desde a instalação. Reinstale-o para usar modelos locais.", "The engine files changed since the install. Reinstall it to use local models.") : tr(
           "Há uma versão mais nova do motor (%n). Modelos recentes, como o Qwen3.5, só abrem com ela. Download de cerca de %s de %h.",
           "A newer version of the engine is available (%n). Recent models, such as Qwen3.5, only open with it. A download of about %s from %h.")
           .replace("%n", lr.available_build || "").replace("%s", size).replace("%h", host)) + '</p>' +
         '<div class="gb-of-row"><button class="gb-of-btn pri" id="gbInstallRuntime" data-update="1"' +
         ' data-size="' + esc(size) + '" data-host="' + esc(host) + '">' +
-        esc(tr("Atualizar o motor local", "Update the local engine")) + '</button></div>';
+        esc(lr.engine_damaged ? tr("Reinstalar o motor local", "Reinstall the local engine") : tr("Atualizar o motor local", "Update the local engine")) + '</button></div>';
     } else if (lr.build) {
       body += '<p class="gb-of-hint">' + esc(tr("Versão do motor: %n", "Engine version: %n").replace("%n", lr.build)) + '</p>';
     }

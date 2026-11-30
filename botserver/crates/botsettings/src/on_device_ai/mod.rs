@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 pub(crate) mod catalog;
+pub mod engine_integrity;
 pub(crate) mod hardware;
 mod jobs;
 pub mod launch_plan;
@@ -196,7 +197,10 @@ async fn start_download(
         }
     }
     match jobs::start(spec, &dir) {
-        Ok(job_id) => Ok(Json(json!({ "job_id": job_id }))),
+        Ok(job_id) => {
+            crate::model_config::prepare_engine();
+            Ok(Json(json!({ "job_id": job_id })))
+        }
         Err(reason) => {
             log::error!("[on_device_ai] cannot start download for {id}: {reason}");
             Err(error(StatusCode::INTERNAL_SERVER_ERROR, "download_unavailable"))
@@ -291,6 +295,10 @@ async fn activate(
             String::new()
         });
 
+    if let Err(code) = crate::model_config::ensure_engine().await {
+        log::error!("[on_device_ai] local engine not available: {code}");
+        return Err(error(StatusCode::INTERNAL_SERVER_ERROR, code));
+    }
     let runtime_result =
         match runtime_ctl::desired_from_config(spec.file, &gpu_layers, &ctx_size) {
             Some(desired) => runtime_ctl::ensure_or_restore(&desired).await,

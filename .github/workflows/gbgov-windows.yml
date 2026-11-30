@@ -38,7 +38,7 @@ jobs:
       - name: Install PostgreSQL (libpq for the build, a server for the smoke test)
         shell: pwsh
         run: |
-          choco install postgresql16 --no-progress -y --params '/Password:postgres'
+          ./scripts/gblite-ci-postgres.ps1
           $pg = Get-ChildItem "C:\Program Files\PostgreSQL" -Directory |
             Sort-Object Name | Select-Object -Last 1
           if (-not $pg) { throw "PostgreSQL install directory not found" }
@@ -57,7 +57,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
+          $svc = Get-Service -Name 'postgresql-x64-16'
           if ($svc.Status -ne 'Running') { Start-Service $svc.Name; Start-Sleep -Seconds 5 }
           psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -c "CREATE ROLE gb LOGIN PASSWORD 'gb'"
           psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -c "CREATE DATABASE botserver OWNER gb"

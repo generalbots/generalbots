@@ -135,7 +135,7 @@
       var pct = prog ? Math.round(prog.percent || 0) : 0;
       var stepLabel = prog ? stepName(prog.step) : "";
       html += '<div class="agent-progress">';
-      html += '<div class="install-bar"><div class="install-bar-fill" style="width:' + pct + '%"></div></div>';
+      html += '<div class="install-bar"><div class="install-bar-fill" data-pct="' + pct + '"></div></div>';
       if (stepLabel) {
         html += '<p class="note">' + esc(stepLabel) + " — " + pct + "%";
         if (prog && prog.total_bytes > 0) {
@@ -155,6 +155,8 @@
     }
 
     el.innerHTML = html;
+    var fill = el.querySelector(".install-bar-fill[data-pct]");
+    if (fill) { fill.style.width = fill.getAttribute("data-pct") + "%"; }
 
     var toggle = document.getElementById("agentToggle");
     if (toggle && canToggle) {
@@ -204,6 +206,22 @@
     });
   }
 
+  /* Why an install stopped, from a status whose state is neither
+     "installing" nor "ready": the backend's detail, else the state's name. */
+  var STOPPED_KEYS = {
+    failed: "agent.state-failed",
+    paused: "agent.state-paused",
+    stalled: "agent.state-stalled",
+    unsupported: "agent.status-unsupported",
+    policy_blocked: "agent.status-policy-blocked"
+  };
+
+  function stoppedReason(s) {
+    var detail = s.last_error && s.last_error.detail;
+    if (detail) { return String(detail); }
+    return STOPPED_KEYS[s.state] ? t(STOPPED_KEYS[s.state]) : String(s.state);
+  }
+
   function startAgentPoll() {
     stopAgentPoll();
     agentState.pollTimer = setInterval(function () {
@@ -215,6 +233,10 @@
         if (s.state === "ready") {
           agentState.installing = false;
           agentState.installed = true;
+          stopAgentPoll();
+        } else if (s.state && s.state !== "installing") {
+          agentState.installing = false;
+          agentState.failed = stoppedReason(s);
           stopAgentPoll();
         }
         renderAgentSection();

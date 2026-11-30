@@ -21,6 +21,7 @@
             return {
                 id: id,
                 name: a.name || id,
+                host: a.host || "",
                 logo: a.logo || id,
                 models: raw.map(function (m) {
                     var name = typeof m === "string" ? m : (m.model || m.id || m.name || "");
@@ -31,16 +32,22 @@
         }).filter(function (a) { return a.id && a.models.length; });
     }
 
+    /* The list is admin-only: after a 401/403 the shell stops asking, so a
+       normal user's console stays clean. */
+    var refused = false;
     A.refreshAccounts = async function () {
+        if (refused) { return A.accounts; }
         try {
             var r = await A.apiFetch("/api/llm/accounts");
             if (!r.ok) {
+                refused = r.status === 401 || r.status === 403;
                 console.debug("[assistant] /api/llm/accounts unavailable:", r.status);
                 return A.accounts;
             }
             var data = await r.json();
-            var grouped = normalize(data.accounts);
-            if (grouped.length) { A.accounts = grouped; }
+            /* Settings > Modelo is where the models are switched on; what it
+               saved is the whole truth, also when it switched them all off. */
+            A.accounts = normalize(data.accounts);
             return A.accounts;
         } catch (e) {
             console.debug("[assistant] accounts fetch failed:", e);

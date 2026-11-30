@@ -193,7 +193,8 @@
         }
       }
       note.textContent = message;
-      note.className = "note " + kind;
+      note.classList.remove("ok", "warn", "err");
+      if (kind) { note.classList.add(kind); }
     }
     if (recheck) { recheck.disabled = host.checking || state.provisioning.running; }
     if (agentToggleRow) { agentToggleRow.hidden = !withToggle; }

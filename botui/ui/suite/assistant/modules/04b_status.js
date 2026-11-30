@@ -48,6 +48,8 @@
 
         var isExternal = false;
         var label = "";
+        var logo = typeof A.engineLogo === "function" ? A.engineLogo(active, "", "") : "";
+        var mark = logo ? '<span class="gb-status-logo">' + logo + '</span>' : "";
 
         if (/^sub:/.test(active)) {
             isExternal = true;
@@ -78,7 +80,7 @@
                 dest = { scope: "external" };
             }
             if (!dest || !dest.scope || dest.scope === "unknown") {
-                textEl.textContent = short;
+                textEl.innerHTML = mark + escText(short);
                 textEl.className = "gb-status-text";
                 return;
             }
@@ -106,11 +108,11 @@
         }
 
         if (isExternal) {
-            textEl.innerHTML =
+            textEl.innerHTML = mark +
                 '<svg class="gb-status-external-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
                 '<span class="gb-status-external">' + escText(label) + '</span>';
         } else {
-            textEl.textContent = label;
+            textEl.innerHTML = mark + escText(label);
             textEl.className = "gb-status-text";
         }
     }

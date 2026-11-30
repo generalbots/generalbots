@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use botcore::package_manager::facade::{pinned_engine_build, pinned_engine_url, ENGINE_BUILD_FILE};
-use botcore::package_manager::{InstallMode, PackageManager};
 
 use crate::on_device_ai::{runtime_ctl, runtime_spawn, runtime_stop};
 
@@ -19,6 +18,8 @@ pub(super) const CODE_ENGINE_IN_USE: &str = "engine_in_use";
 pub(super) const CODE_DOWNLOAD_FAILED: &str = "engine_download_failed";
 /// The new engine could not start the model that was running; put back.
 pub(super) const CODE_NEW_ENGINE_FAILED: &str = "engine_new_failed";
+/// The first install of the engine failed; there is no engine on disk.
+pub(super) const CODE_INSTALL_FAILED: &str = "engine_install_failed";
 
 pub(super) const STAGE_STOPPING: &str = "stopping";
 pub(super) const STAGE_DOWNLOADING: &str = "downloading";
@@ -57,9 +58,12 @@ pub(super) fn available_build() -> Option<String> {
     pinned_engine_build()
 }
 
-/// An engine is installed and it is not the pinned build.
+/// An engine is installed and it is not the pinned build, or its files
+/// changed since the install (a reinstall replaces it).
 pub(super) fn update_available() -> bool {
-    needs_update(server_binary().is_some(), installed_build().as_deref(), available_build().as_deref())
+    let installed = server_binary().is_some();
+    needs_update(installed, installed_build().as_deref(), available_build().as_deref())
+        || (installed && crate::on_device_ai::engine_integrity::damaged())
 }
 
 pub(super) fn needs_update(installed: bool, build: Option<&str>, pinned: Option<&str>) -> bool {
@@ -147,14 +151,9 @@ pub(super) async fn update(
     Ok(())
 }
 
-/// Install the pinned engine into an empty engine folder.
+/// Install an engine into an empty engine folder (see `engine_install`).
 pub(super) async fn install() -> Result<(), String> {
-    let pm = PackageManager::new(InstallMode::Local, None).map_err(|e| e.to_string())?;
-    pm.install("llm").await.map_err(|e| e.to_string())?;
-    if server_binary().is_none() {
-        return Err("the archive was unpacked but llama-server is not in it".to_string());
-    }
-    Ok(())
+    super::engine_install::install().await
 }
 
 fn bare(model: &str) -> String {

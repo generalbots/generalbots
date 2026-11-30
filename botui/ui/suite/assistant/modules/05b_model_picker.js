@@ -85,6 +85,8 @@
             label.textContent = shortModelName(raw) || tr("Selecionar motor", "Select an engine");
             btn.title = A.fullModelName(raw);
         }
+        var mark = btn.querySelector(".gb-model-btn-logo");
+        if (mark && A.engineLogo) { mark.innerHTML = A.engineLogo(A.selectedModel || A.defaultModel || ""); }
     }
 
     function replaceWithButton(select) {
@@ -95,7 +97,7 @@
         btn.type = "button";
         var short = shortModelName(A.selectedModel || A.defaultModel || "");
         btn.setAttribute("aria-expanded", "false");
-        btn.innerHTML = '<span class="gb-model-btn-label">' + esc(short || A.t("settings.model", "Model")) + '</span>' +
+        btn.innerHTML = '<span class="gb-model-btn-logo"></span><span class="gb-model-btn-label">' + esc(short || A.t("settings.model", "Model")) + '</span>' +
             '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
         btn.addEventListener("click", function (e) { e.stopPropagation(); toggleModelMenu(btn); });
         select.style.display = "none";
@@ -115,74 +117,16 @@
         menu.className = "gb-model-menu";
         anchor.setAttribute("aria-expanded", "true");
         activeModelMenu = menu;
-        var heading = document.createElement("div");
-        heading.className = "gb-engine-label gb-model-menu-title";
-        heading.textContent = tr("Motores", "Engines");
-        menu.appendChild(heading);
-
-        var dest = A.destination || {};
-        var scopeLabel = "";
-        if (dest.scope === "machine") { scopeLabel = A.t("assistant.on-this-computer", "on this computer"); }
-        else if (dest.scope === "network") { scopeLabel = A.t("assistant.on-your-network", "on your network") + (dest.host ? " (" + dest.host + ")" : ""); }
-        else if (dest.scope === "external") { scopeLabel = A.t("assistant.external", "external") + (dest.host ? ": " + dest.host : ""); }
-
-        var currentShort = shortModelName(A.defaultModel || "");
-        var isSelected = !A.selectedModel || A.selectedModel === A.defaultModel;
-        var item0 = document.createElement("button");
-        item0.className = "gb-model-menu-item" + (isSelected ? " active" : "");
-        item0.innerHTML = '<span class="gb-model-menu-name">' + esc(currentShort) + '</span>' +
-            (scopeLabel ? '<span class="gb-model-menu-meta">' + esc(scopeLabel) + '</span>' : '');
-        item0.className += " gb-model-menu-current";
-        item0.addEventListener("click", function () { selectModel(A.defaultModel); });
-        if (currentShort) { menu.appendChild(item0); }
-
-        var distinctModels = [];
-        var seen = {};
-        if (A.defaultModel) { seen[A.defaultModel] = true; }
-        for (var i = 0; i < A.tiers.length; i++) {
-            var m = A.tiers[i].model;
-            if (!seen[m] && !A.tiers[i].inherits_default) { seen[m] = true; distinctModels.push(A.tiers[i]); }
-        }
-        for (var j = 0; j < distinctModels.length; j++) {
-            var tier = distinctModels[j];
-            var isAct = A.selectedModel === tier.model;
-            var item = document.createElement("button");
-            item.className = "gb-model-menu-item" + (isAct ? " active" : "");
-            item.innerHTML = '<span class="gb-model-menu-name">' + esc(shortModelName(tier.model)) + '</span>';
-            (function (model) { item.addEventListener("click", function () { selectModel(model); }); })(tier.model);
-            menu.appendChild(item);
-        }
-
-        addAgentGroup(menu);
-        addAccountGroups(menu);
-        /* Agents linked since the page opened appear without a reload. */
-        if (A.loadLinkedAgents) {
-            A.loadLinkedAgents().then(function () {
-                if (activeModelMenu === menu && !menu.querySelector('[data-group="agents"]')) { addAgentGroup(menu); }
-            });
-        }
-        addSwitchEntries(menu, dest);
-
-        var div = document.createElement("div");
-        div.className = "gb-model-menu-divider";
-        menu.appendChild(div);
-        var action = document.createElement("button");
-        action.className = "gb-model-menu-action";
-        action.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09"/></svg>' +
-            '<span>' + esc(A.t("settings.model-switch", "Trocar modelo...")) + '</span>';
-        action.addEventListener("click", function () {
-            closeModelMenu();
-            A.switchView("settings");
-            setTimeout(function () {
-                var tab = document.querySelector('.gb-set-tab[data-section="model"]');
-                if (tab) { tab.click(); }
-            }, 80);
+        A.buildEngineMenu(menu, {
+            pick: selectModel,
+            switchTo: switchTo,
+            close: closeModelMenu,
+            isOpen: function () { return activeModelMenu === menu; }
         });
-        menu.appendChild(action);
-
         var wrap = anchor.parentElement;
         wrap.classList.add("gb-model-anchor");
         anchor.after(menu);
+        A.fitEngineMenu(menu);
         /* Keyboard-navigation hook (05f_model_menu_keys.js). Must fire
            after the menu is in the DOM so focus() works. */
         if (typeof A.onModelMenuOpen === "function") { A.onModelMenuOpen(menu, anchor); }
@@ -190,140 +134,7 @@
         document.addEventListener("keydown", closeModelMenuOnEscape);
     }
 
-    /* ---- Switch entries: the models installed on this computer and the
-       free hosted model. Picking one does the same switch as Settings >
-       Modelo; the menu never changes the model silently. ---- */
     function tr(ptT, enT) { return A.locale && A.locale.startsWith("pt") ? ptT : enT; }
-
-    function menuEntry(menu, name, meta, onPick) {
-        var item = document.createElement("button");
-        item.className = "gb-model-menu-item gb-model-menu-free";
-        item.innerHTML = '<span class="gb-model-menu-name">' + esc(name) + '</span>' +
-            '<span class="gb-model-menu-meta">' + esc(meta) + '</span>';
-        item.addEventListener("click", function (e) { e.stopPropagation(); onPick(); });
-        var divider = menu.querySelector(".gb-model-menu-divider");
-        if (divider) { menu.insertBefore(item, divider); } else { menu.appendChild(item); }
-    }
-
-    function addSwitchEntries(menu, dest) {
-        if (dest.scope === "machine" || dest.scope === "network") {
-            menuEntry(menu, A.engineName("free", "group"),
-                tr("serviço Kilo (NVIDIA), nos EUA", "Kilo service (NVIDIA), in the US"),
-                function () { switchTo({ mode: "free" }); });
-        }
-        A.apiFetch("/api/llm/local/models").then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
-            if (!data || activeModelMenu !== menu) { return; }
-            addLocalGroup(menu, data);
-        }).catch(function () { /* the menu keeps what it has */ });
-    }
-
-    function addLocalGroup(menu, data) {
-        var current = A.fullModelName(A.defaultModel || "");
-        var inUse = !A.selectedModel || A.selectedModel === A.defaultModel;
-        var items = [];
-        (data.tiers || []).forEach(function (tier) {
-            (tier.models || []).forEach(function (m) {
-                if (!m.downloaded) { return; }
-                var isCurrent = m.file === current;
-                items.push({ model: m.name, value: isCurrent ? "" : m.id, active: isCurrent && inUse, current: isCurrent });
-            });
-        });
-        if (!items.length) { return; }
-        if (items.some(function (x) { return x.current; })) {
-            var top = menu.querySelector(".gb-model-menu-current");
-            if (top) { top.remove(); }
-        }
-        addGroup(menu, { id: "local", name: A.engineName("local", "group") }, items, function (id) {
-            if (id) { switchTo({ local: id }); } else { selectModel(A.defaultModel); }
-        });
-    }
-
-    /* ---- Connected subscription agents (Settings > AI accounts): picking
-       one answers through its own agent VM; the bot's default is untouched. ---- */
-    function addAgentGroup(menu) {
-        var agents = A.linkedAgents || [];
-        if (!agents.length) { return; }
-        addGroup(menu, { id: "agents", name: A.t("chat-model-agents", "Agents"), logo: "" },
-            agents.map(function (x) { return { model: x.name, value: "sub:" + x.id }; }),
-            function (value) {
-                if (typeof A.setAgentEnabled === "function") { A.setAgentEnabled(true); }
-                selectModel(value);
-            });
-    }
-
-    /* ---- Provider accounts: one collapsible group per key, listing the
-       models switched on in Settings > Modelo. The group holding the chosen
-       model starts open. Accounts are loaded by 10i_accounts.js. ---- */
-    function addAccountGroups(menu) {
-        var accounts = (A.accounts || []).filter(function (acc) { return (acc.models || []).length; });
-        if (!accounts.length) { return; }
-        var group = addGroup(menu, { id: "accounts", name: A.engineName("own_key", "group") }, [], selectModel,
-            accounts.some(function (acc) { return acc.models.some(function (m) { return m.value === A.selectedModel; }); }),
-            accounts.length);
-        accounts.forEach(function (acc) { addGroup(group, acc, acc.models, selectModel); });
-    }
-
-    function addGroup(menu, acc, models, onPick, expanded, count) {
-        function isActive(m) { return m.active !== undefined ? m.active : A.selectedModel === m.value; }
-        var open = expanded === undefined ? models.some(isActive) : expanded;
-        var group = document.createElement("div");
-        group.className = "gb-model-group" + (open ? " open" : "");
-        group.setAttribute("data-group", acc.id);
-        var head = document.createElement("button");
-        head.type = "button";
-        head.className = "gb-model-group-head";
-        head.setAttribute("aria-expanded", String(open));
-        var svg = acc.icon || (A._providerLogos || {})[acc.logo || acc.id] || "";
-        head.innerHTML = (svg ? '<span class="gb-model-group-logo">' + svg + '</span>' : '') +
-            '<span class="gb-model-group-name">' + esc(acc.name || acc.id) + '</span>' +
-            '<span class="gb-model-group-count">' + (count === undefined ? models.length : count) + '</span>' +
-            '<svg class="gb-model-group-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
-        head.addEventListener("click", function (e) {
-            e.stopPropagation();
-            var isOpen = group.classList.toggle("open");
-            head.setAttribute("aria-expanded", String(isOpen));
-        });
-        var list = document.createElement("div");
-        list.className = "gb-model-group-list";
-        var runtimeOff = typeof A.agentRuntimeReady === "function" && !A.agentRuntimeReady();
-        var backendReason = runtimeOff
-            ? A.t("assistant-requires-agent-mode", "Requires Agent Mode")
-            : (A.productConfig && A.productConfig.agent_backend_unavailable);
-        models.forEach(function (m) {
-            var item = document.createElement("button");
-            item.className = "gb-model-menu-item" + (isActive(m) ? " active" : "");
-            item.innerHTML = '<span class="gb-model-menu-name">' + esc(m.model) + '</span>';
-            if (m.disabled) {
-                item.disabled = true;
-                item.title = backendReason || A.t("assistant-agent-backend-off", "Subscription agents unavailable on this computer");
-                item.classList.add("gb-model-menu-disabled");
-                if (runtimeOff) {
-                    var chip = document.createElement("span");
-                    chip.className = "gb-model-menu-meta";
-                    chip.textContent = tr("Requer Modo Agente", "Requires Agent Mode");
-                    item.appendChild(chip);
-                }
-            } else {
-                item.addEventListener("click", function () { onPick(m.value); });
-            }
-            list.appendChild(item);
-        });
-        if (runtimeOff && typeof A.openAgentRuntimeSettings === "function") {
-            var link = document.createElement("button");
-            link.className = "gb-model-menu-action";
-            link.innerHTML = '<span>' + esc(A.t("assistant-requires-agent-mode", "Requires Agent Mode")) + '</span>';
-            link.addEventListener("click", function () { closeModelMenu(); A.openAgentRuntimeSettings(); });
-            list.appendChild(link);
-        }
-        group.appendChild(head);
-        group.appendChild(list);
-        var before = acc.id === "agents"
-            ? (menu.querySelector('[data-group="accounts"]') || menu.querySelector(".gb-model-menu-free"))
-            : null;
-        var divider = before || menu.querySelector(".gb-model-menu-divider");
-        if (divider) { menu.insertBefore(group, divider); } else { menu.appendChild(group); }
-        return list;
-    }
 
     function setPickersBusy(on) {
         var btns = document.querySelectorAll(".gb-model-btn");

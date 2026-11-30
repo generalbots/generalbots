@@ -79,7 +79,7 @@
       el.next.disabled = false;
       el.next.textContent = t("wizard.open-assistant");
       var status = document.getElementById("finishStatus");
-      if (status) { status.textContent = String(e && e.message ? e.message : e); status.className = "note err"; }
+      if (status) { status.textContent = String(e && e.message ? e.message : e); status.classList.add("err"); }
     });
   }
 

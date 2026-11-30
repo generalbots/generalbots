@@ -66,8 +66,10 @@
         var tag = document.createElement("span");
         tag.className = "gb-model-tag";
         tag.title = tr("Resposta gerada por ", "Answer written by ") + model;
-        tag.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
-            '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>' +
+        /* The provider's mark when one is known (05g), else the chip icon. */
+        var mark = typeof A.engineLogo === "function" ? A.engineLogo(model) : "";
+        tag.innerHTML = (mark || '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">' +
+            '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>') +
             '<span>' + esc(label(model)) + '</span>';
         /* Only the reasoning card: a run or step card is rebuilt by later
            activity frames, and the tag would go with the old header. */
