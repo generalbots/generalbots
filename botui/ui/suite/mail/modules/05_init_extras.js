@@ -415,11 +415,17 @@
       var forward = button.hasAttribute("data-forward-from");
       var from = button.getAttribute(forward ? "data-forward-from" : "data-reply-from") || "";
       var subject = button.getAttribute(forward ? "data-forward-subject" : "data-reply-subject") || "";
+      var replyAll = button.getAttribute("data-reply-to") || "";
+      var inReplyTo = button.getAttribute("data-in-reply-to") || "";
       window.openCompose();
       if (typeof window.loadMailAccounts === "function") window.loadMailAccounts(true);
       var to = document.getElementById("compose-to");
       var sub = document.getElementById("compose-subject");
-      if (to) to.value = forward ? "" : senderAddress(from);
+      if (to) to.value = forward ? "" : (replyAll || senderAddress(from));
       if (sub) sub.value = subject;
+      // #3075 — the reply keeps the original Message-ID so the recipient's
+      // client files it in the same conversation.
+      var thread = document.getElementById("compose-in-reply-to");
+      if (thread) thread.value = forward ? "" : inReplyTo;
     }, true);
   })();

@@ -1,4 +1,5 @@
 use super::*;
+use lettre::message::{header::ContentType, Attachment, MultiPart, SinglePart};
 
 pub(super) fn decrypt_password(encrypted: &str) -> Result<String, String> {
     general_purpose::STANDARD
@@ -275,8 +276,53 @@ pub async fn send_email(
     if let Some(ref bcc) = request.bcc {
         email_builder = email_builder.bcc(bcc.parse().map_err(|e| EmailError(format!("Invalid bcc address: {e}")))?);
     }
+    // #3075 — reply headers keep the reply in the original conversation.
+    if let Some(reply_to) = request
+        .in_reply_to
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        email_builder = email_builder.in_reply_to(reply_to.trim().to_string());
+    }
+    if let Some(references) = request
+        .references
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        email_builder = email_builder.references(references.trim().to_string());
+    }
 
-    let email = email_builder.body(final_body).map_err(|e| EmailError(format!("Failed to build email: {e}")))?;
+    let email = if request.attachments.is_empty() {
+        email_builder.body(final_body).map_err(|e| EmailError(format!("Failed to build email: {e}")))?
+    } else {
+        let body_part = if request.is_html {
+            SinglePart::html(final_body.clone())
+        } else {
+            SinglePart::plain(final_body.clone())
+        };
+        let mut mixed = MultiPart::mixed().singlepart(body_part);
+        for attachment in &request.attachments {
+            let bytes = general_purpose::STANDARD
+                .decode(attachment.content_base64.trim())
+                .map_err(|e| {
+                    EmailError(format!(
+                        "Invalid attachment '{}': {e}",
+                        attachment.filename
+                    ))
+                })?;
+            let mime = attachment
+                .mime
+                .as_deref()
+                .unwrap_or("application/octet-stream");
+            let content_type = ContentType::parse(mime).unwrap_or(ContentType::TEXT_PLAIN);
+            mixed = mixed.singlepart(
+                Attachment::new(attachment.filename.clone()).body(bytes, content_type),
+            );
+        }
+        email_builder
+            .multipart(mixed)
+            .map_err(|e| EmailError(format!("Failed to build email: {e}")))?
+    };
 
     // SmtpTransport::relay is implicit TLS (SMTPS/465). Using it for a
     // submission port (587) makes rustls speak TLS to a plaintext socket and

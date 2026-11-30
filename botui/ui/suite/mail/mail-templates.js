@@ -148,6 +148,7 @@
     '  <div id="compose-body" class="compose-body" contenteditable="true"',
     '       data-placeholder="Write your message…"></div>',
     '  <input type="hidden" name="body" id="compose-body-hidden" />',
+    '  <input type="hidden" name="in_reply_to" id="compose-in-reply-to" />',
     '  <div id="compose-attachments" class="compose-attachments"></div>',
     '  <div id="compose-status" class="compose-status" role="status" aria-live="polite"></div>',
     '  <div class="compose-actions">',

@@ -139,25 +139,43 @@
     openTemplates();
   }
 
+  // #3075 — the chips are backed by the selected File objects, so the send
+  // path can actually attach them; removing a chip drops the file too.
+  function pendingAttachments() {
+    if (!Array.isArray(window.__mailPendingAttachments)) {
+      window.__mailPendingAttachments = [];
+    }
+    return window.__mailPendingAttachments;
+  }
+
   function attachFile() {
     var input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
     input.onchange = function (e) {
-      var files = e.target.files;
+      var files = Array.from(e.target.files || []);
       var container = document.getElementById("compose-attachments");
-      if (container) {
-        Array.from(files).forEach(function (file) {
-          var chip = document.createElement("div");
-          chip.className = "attachment-chip";
-          chip.innerHTML =
-            "<span>" +
-            mailEscapeHtml(file.name) +
-            "</span>" +
-            '<button type="button" onclick="this.parentElement.remove()">×</button>';
-          container.appendChild(chip);
-        });
-      }
+      var pending = pendingAttachments();
+      files.forEach(function (file) {
+        pending.push(file);
+        if (!container) return;
+        var chip = document.createElement("div");
+        chip.className = "attachment-chip";
+        var name = document.createElement("span");
+        name.textContent = file.name;
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "\u00d7";
+        remove.setAttribute("aria-label", "Remove attachment");
+        remove.onclick = function () {
+          var index = pending.indexOf(file);
+          if (index >= 0) pending.splice(index, 1);
+          chip.remove();
+        };
+        chip.appendChild(name);
+        chip.appendChild(remove);
+        container.appendChild(chip);
+      });
     };
     input.click();
   }

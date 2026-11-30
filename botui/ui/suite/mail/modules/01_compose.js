@@ -320,6 +320,34 @@
     );
   }
 
+  // #3075 — attachments travel as standard base64 in the send payload.
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var result = String(reader.result || "");
+        resolve(result.indexOf(",") >= 0 ? result.split(",")[1] : "");
+      };
+      reader.onerror = function () { reject(reader.error); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function pendingAttachmentPayload() {
+    var files = Array.isArray(window.__mailPendingAttachments)
+      ? window.__mailPendingAttachments.slice()
+      : [];
+    return Promise.all(files.map(function (file) {
+      return fileToBase64(file).then(function (content) {
+        return {
+          filename: file.name,
+          mime: file.type || "application/octet-stream",
+          content_base64: content,
+        };
+      });
+    }));
+  }
+
   function onComposeSubmit(event) {
     var form = event.target;
     if (!form || form.id !== "compose-form") return;
@@ -348,12 +376,19 @@
     if (cc.trim()) payload.cc = cc.trim();
     if (bcc.trim()) payload.bcc = bcc.trim();
     if (scheduled && scheduled.value) payload.scheduled_at = scheduled.value;
+    var thread = document.getElementById("compose-in-reply-to");
+    if (thread && thread.value.trim()) payload.in_reply_to = thread.value.trim();
     // The JWT is reserved for the same-origin OAuth exchange; the opaque suite
     // token authenticates the account list and send calls.
     var oauthToken = mailAccessToken();
     var suiteToken = mailSuiteToken();
 
-    connectAccountOAuth(accountId, oauthToken)
+    pendingAttachmentPayload()
+      .catch(function () { return []; })
+      .then(function (attachments) {
+        if (attachments.length) payload.attachments = attachments;
+        return connectAccountOAuth(accountId, oauthToken);
+      })
       .then(function (connected) {
         if (!connected) return false;
         return fetch("/api/email/send", {
@@ -367,6 +402,7 @@
           notifySendFailure();
           return;
         }
+        window.__mailPendingAttachments = [];
         mailStatus(mailT("mail-sent", "Email sent"), "success");
         closeCompose();
         if (typeof refreshMailList === "function") refreshMailList();

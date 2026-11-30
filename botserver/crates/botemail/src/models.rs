@@ -277,6 +277,9 @@ pub struct EmailContent {
     pub body: String,
     pub date: String,
     pub read: bool,
+    /// RFC 5322 Message-ID of this message; a reply carries it in
+    /// `In-Reply-To` so the answer stays in the same conversation (#3075).
+    pub message_id: Option<String>,
 }
 
 /// Maps a raw identity subject to the stable database UUID used for mail

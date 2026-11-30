@@ -175,10 +175,13 @@ pub async fn get_email_content_htmx(
             received_at: chrono::DateTime<chrono::Utc>,
             #[diesel(sql_type = diesel::sql_types::Bool)]
             is_read: bool,
+            #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+            message_id_header: Option<String>,
         }
         let row = sql_query(
             "SELECT m.subject, m.from_address, m.to_addresses, \
-                    m.body_text, m.body_html, m.received_at, m.is_read \
+                    m.body_text, m.body_html, m.received_at, m.is_read, \
+                    m.message_id_header \
              FROM email_messages m \
              JOIN user_email_accounts a ON a.id = m.account_id \
              WHERE m.id = $1 AND a.user_id = $2 LIMIT 1",
@@ -203,6 +206,7 @@ pub async fn get_email_content_htmx(
             body,
             date: row.received_at.format("%b %d, %Y %H:%M").to_string(),
             read: row.is_read,
+            message_id: row.message_id_header,
         })
     })
     .await
@@ -214,7 +218,18 @@ pub async fn get_email_content_htmx(
     // Carry the already-sanitized original sender/subject as data attributes.
     let reply_from = botsecurity_core::validation::sanitize_html(&content.from_email);
     let reply_subject = botsecurity_core::validation::sanitize_html(&content.subject);
-    let html = format!(r##"<div class="mail-content-view"><div id="nudges-banner-{msg_id}" class="nudges-banner" data-email-id="{msg_id}"></div><div class="mail-actions"><button type="button" data-reply-from="{reply_from}" data-reply-subject="{reply_subject}">Reply</button><button type="button" data-forward-from="{reply_from}" data-forward-subject="{reply_subject}">Forward</button><details class="snooze-menu"><summary class="mail-action-btn">Snooze</summary><div class="snooze-presets"><button onclick="snoozeEmail('{msg_id}','later-today')">Later today</button><button onclick="snoozeEmail('{msg_id}','tomorrow')">Tomorrow</button><button onclick="snoozeEmail('{msg_id}','this-weekend')">This weekend</button><button onclick="snoozeEmail('{msg_id}','next-week')">Next week</button></div></details><button hx-delete="/api/ui/email/{msg_id}/delete" hx-target="#mail-list" hx-swap="innerHTML" hx-confirm="Delete this email?">Delete</button></div><h2>{subject}</h2><div style="display: flex; align-items: center; gap: 1rem; margin: 1rem 0;"><div><div style="font-weight: 600;">{from_name}</div><div class="text-sm text-gray">to: {to}</div></div><div style="margin-left: auto;" class="text-sm text-gray">{date}</div></div><div class="mail-body">{body}</div><div id="smart-reply-{msg_id}" class="smart-reply-chips" data-email-id="{msg_id}"></div></div>"##,
+    // #3075 — "Reply all" answers the sender and every original recipient in
+    // one go; both buttons carry the Message-ID so the answer threads.
+    let reply_to = botsecurity_core::validation::sanitize_html(&format!(
+        "{}, {}",
+        content.from_email, content.to
+    ));
+    let in_reply_to = content
+        .message_id
+        .as_deref()
+        .map(botsecurity_core::validation::sanitize_html)
+        .unwrap_or_default();
+    let html = format!(r##"<div class="mail-content-view"><div id="nudges-banner-{msg_id}" class="nudges-banner" data-email-id="{msg_id}"></div><div class="mail-actions"><button type="button" data-reply-from="{reply_from}" data-reply-subject="{reply_subject}" data-in-reply-to="{in_reply_to}">Reply</button><button type="button" data-i18n="email-reply-all" data-reply-from="{reply_from}" data-reply-to="{reply_to}" data-reply-subject="{reply_subject}" data-in-reply-to="{in_reply_to}">Reply all</button><button type="button" data-forward-from="{reply_from}" data-forward-subject="{reply_subject}">Forward</button><details class="snooze-menu"><summary class="mail-action-btn">Snooze</summary><div class="snooze-presets"><button onclick="snoozeEmail('{msg_id}','later-today')">Later today</button><button onclick="snoozeEmail('{msg_id}','tomorrow')">Tomorrow</button><button onclick="snoozeEmail('{msg_id}','this-weekend')">This weekend</button><button onclick="snoozeEmail('{msg_id}','next-week')">Next week</button></div></details><button hx-delete="/api/ui/email/{msg_id}/delete" hx-target="#mail-list" hx-swap="innerHTML" hx-confirm="Delete this email?">Delete</button></div><h2>{subject}</h2><div style="display: flex; align-items: center; gap: 1rem; margin: 1rem 0;"><div><div style="font-weight: 600;">{from_name}</div><div class="text-sm text-gray">to: {to}</div></div><div style="margin-left: auto;" class="text-sm text-gray">{date}</div></div><div class="mail-body">{body}</div><div id="smart-reply-{msg_id}" class="smart-reply-chips" data-email-id="{msg_id}"></div></div>"##,
     msg_id = msg_id,
     subject = botsecurity_core::validation::sanitize_html(&content.subject),
     from_name = botsecurity_core::validation::sanitize_html(&content.from_name),

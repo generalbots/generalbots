@@ -176,6 +176,24 @@ pub struct SendEmailRequest {
     pub subject: String,
     pub body: String,
     pub is_html: bool,
+    /// Reply threading (#3075): the Message-ID being answered and the chain it
+    /// belongs to. Without them a reply starts a new thread in the recipient's
+    /// client instead of joining the conversation.
+    #[serde(default)]
+    pub in_reply_to: Option<String>,
+    #[serde(default)]
+    pub references: Option<String>,
+    #[serde(default)]
+    pub attachments: Vec<EmailAttachment>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct EmailAttachment {
+    pub filename: String,
+    #[serde(default)]
+    pub mime: Option<String>,
+    /// Standard base64 of the file bytes.
+    pub content_base64: String,
 }
 
 #[derive(Debug, Serialize)]

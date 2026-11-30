@@ -30,6 +30,8 @@ Mail is the email client: folders, labels, signatures, rules and templates, with
 | Add a rule | Settings dialog | **New Email Rule**, **Rule Name**, **Condition (Sender contains)**, **Action** |
 | Add a template | Settings dialog | **New Email Template**, **Template Name**, **Subject**, **Body HTML** |
 | Act on a message | Message actions | **Archive**, **Star**, **Delete** |
+| Attach a file | Compose dialog | **Attach** — the selected files are sent with the message; removing a chip drops the file |
+| Answer a thread | Message actions | **Reply**, **Reply all** — the answer carries the original Message-ID, so it stays in the same conversation |
 | Set automatic replies | Settings dialog | **Automatic Replies**, **Send automatic replies**, **Start date**, **End date**, **Message** |
 | Send later | Compose dialog | **Schedule Send**, **Date**, **Time**, **Schedule** |
 | Restrict replies | Compose dialog | **Send only to people in my organization** |
