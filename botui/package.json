@@ -10,7 +10,7 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "monaco-editor": "^0.45.0",
+    "monaco-editor": "^0.58.0",
     "playwright": "^1.64.1"
   }
 }
