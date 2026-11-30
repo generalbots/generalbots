@@ -41,7 +41,6 @@ pub mod whiteboard_export;
 pub mod trunks;
 
 use room_persistence::ScheduleMeetingRequest;
-use service::{DefaultTranscriptionService, MeetingService};
 use signaling::SignalingRooms;
 
 #[derive(Debug, Deserialize)]

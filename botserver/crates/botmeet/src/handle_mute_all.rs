@@ -18,8 +18,7 @@ pub async fn start_transcription(
     State(state): State<Arc<AppState>>,
     Path(room_id): Path<String>,
 ) -> impl IntoResponse {
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
+    let meeting_service = service::shared_meeting_service(&state);
 
     match meeting_service.start_transcription(&room_id).await {
         Ok(()) => {
@@ -286,14 +285,6 @@ pub async fn list_meetings_htmx(
         }
         Err(e) => Html(format!("<div class='error'>Error: {e}</div>")),
     }
-}
-pub async fn all_participants(State(_state): State<Arc<AppState>>) -> Html<String> {
-    Html(
-        r##"<div class="empty-state">
-        <p>No participants</p>
-    </div>"##
-            .to_string(),
-    )
 }
 pub async fn recent_meetings(State(_state): State<Arc<AppState>>) -> Html<String> {
     Html(

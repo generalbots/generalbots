@@ -8,7 +8,6 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 use crate::room_persistence;
-use crate::{service::DefaultTranscriptionService, service::MeetingService};
 use botcore::shared::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -115,8 +114,9 @@ pub async fn create_room_htmx(
         .unwrap_or_else(|| format!("Meeting {}", chrono::Utc::now().format("%H:%M")));
     let created_by = payload.created_by.unwrap_or_else(|| "user".into());
 
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
+    // The room must outlive this request: the rooms list and the join call
+    // read it back from the same process-wide service (#3045).
+    let meeting_service = crate::service::shared_meeting_service(&state);
 
     match meeting_service.create_room(name, created_by, None).await {
         Ok(room) => {
