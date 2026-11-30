@@ -3,7 +3,7 @@ use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use diesel::RunQueryDsl;
+use diesel::{OptionalExtension, RunQueryDsl};
 
 use crate::db;
 use crate::storage::ensure_schema_sync;
@@ -311,6 +311,96 @@ pub async fn list_certificates(headers: HeaderMap) -> Result<Json<Vec<Certificat
         id: r.id, subject: r.subject, issuer: r.issuer, serial: r.serial,
         valid_from: r.valid_from, valid_until: r.valid_until, status: r.status,
     }).collect()))
+}
+
+/// `POST /api/kyc/verifications/:id/verify` — the row-level verb the KYC app
+/// calls. It goes through the same state machine and audit as the PUT.
+pub async fn verify_user(
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Verification>, (StatusCode, String)> {
+    update_verification(
+        headers,
+        Path(id),
+        Json(UpdateVerification {
+            status: "approved".to_string(),
+            documents: None,
+        }),
+    )
+    .await
+}
+
+/// `POST /api/kyc/verifications/:id/reject`.
+pub async fn reject_user(
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Verification>, (StatusCode, String)> {
+    update_verification(
+        headers,
+        Path(id),
+        Json(UpdateVerification {
+            status: "rejected".to_string(),
+            documents: None,
+        }),
+    )
+    .await
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RenewCertificate {
+    #[serde(default)]
+    pub validity_days: Option<i64>,
+}
+
+/// `POST /api/kyc/certificates/:id/renew` — extends one certificate of the
+/// caller branch. The validity is clamped so a client cannot mint a
+/// century-long certificate.
+pub async fn renew_certificate(
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(req): Json<RenewCertificate>,
+) -> Result<Json<Certificate>, (StatusCode, String)> {
+    let parsed = Uuid::parse_str(&id)
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
+    let days = req.validity_days.unwrap_or(365).clamp(1, 3650);
+    ensure_schema_sync()?;
+    let branch = resolve_branch(&headers)?;
+    let pool = db::pool()?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)] subject: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] issuer: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] serial: String,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] valid_from: chrono::DateTime<Utc>,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] valid_until: chrono::DateTime<Utc>,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+    }
+    let row = diesel::sql_query(
+        "UPDATE identity_certificates \
+         SET valid_from = NOW(), valid_until = NOW() + ($1 || ' days')::interval, status = 'valid' \
+         WHERE id = $2 AND branch_id = $3 \
+         RETURNING id, subject, issuer, serial, valid_from, valid_until, status",
+    )
+    .bind::<diesel::sql_types::Text, _>(days.to_string())
+    .bind::<diesel::sql_types::Uuid, _>(parsed)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .get_result::<Row>(&mut conn)
+    .optional()
+    .map_err(db::map_diesel_err)?
+    .ok_or_else(|| (StatusCode::NOT_FOUND, format!("Certificate {id} not found")))?;
+    Ok(Json(Certificate {
+        id: row.id,
+        subject: row.subject,
+        issuer: row.issuer,
+        serial: row.serial,
+        valid_from: row.valid_from,
+        valid_until: row.valid_until,
+        status: row.status,
+    }))
 }
 
 #[cfg(test)]

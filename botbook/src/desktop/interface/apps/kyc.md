@@ -25,6 +25,7 @@ KYC is the identity-verification console: verifications, signatures and certific
 | Read the summary | Header cards | **Pending**, **Verified**, **Failed** |
 | Inspect verifications | Verifications tab | **Fetching verification data**, **Document**, **Type**, **Requested**, **Refresh** |
 | Sign a document | Signatures tab | **Documents Awaiting Signature**, **Signature Pad**, **Signer**, **Clear**, **Submit Signature** |
+| Approve or reject a case | Verification card | **Verify**, **Reject** — the decision goes through the KYC state machine and the biometric audit trail |
 | Inspect certificates | Certificates tab | **Fetching certificate data**, **Certificate ID**, **Validity Period (days)** |
 | Renew a certificate | Certificate action | **Renew Certificate**, **Renew**, **Cancel** |
 
