@@ -66,12 +66,9 @@ fn split_recipients(to: &str) -> Vec<String> {
         .collect()
 }
 
-fn actor_admin(conn: &mut PgConnection, user_id: &str) -> bool {
-    let Ok(id) = Uuid::parse_str(user_id) else {
-        return false;
-    };
+fn actor_admin(conn: &mut PgConnection, user_id: Uuid) -> bool {
     diesel::sql_query("SELECT is_admin FROM users WHERE id = $1 AND is_active = true")
-        .bind::<diesel::sql_types::Uuid, _>(id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
         .get_result::<ActorRow>(conn)
         .map(|row| row.is_admin)
         .unwrap_or(false)
@@ -108,8 +105,8 @@ pub(super) fn record_outbound(
         return;
     }
 
-    let viewer_admin = actor_admin(&mut conn, &user.user_id);
-    let viewer_id = Uuid::parse_str(&user.user_id).ok();
+    let viewer_admin = actor_admin(&mut conn, user.user_id);
+    let viewer_id = Some(user.user_id);
     let subject = subject.chars().take(500).collect::<String>();
 
     for recipient in split_recipients(to) {
