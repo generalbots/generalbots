@@ -153,7 +153,7 @@ pub async fn list_notes(
     let mut conn = state.conn.get().map_err(db_error)?;
     let rows = diesel::sql_query(
         "SELECT n.id::text AS id, n.owner_id, n.body, n.color, n.pos_x, n.pos_y, \
-                extract(epoch FROM n.created_at) * 1000 AS ts, \
+                (extract(epoch FROM n.created_at) * 1000)::double precision AS ts, \
                 (lower(n.owner_id) = lower($1) OR lower(n.owner_id) = lower($2)) AS mine, \
                 g.role AS role \
          FROM app_notes n \
@@ -218,7 +218,7 @@ pub async fn create_note(
     let created = diesel::sql_query(
         "INSERT INTO app_notes (owner_id, owner_name, body, color, pos_x, pos_y) \
          VALUES ($1, $2, $3, $4, $5, $6) \
-         RETURNING id::text AS id, extract(epoch FROM created_at) * 1000 AS ts",
+         RETURNING id::text AS id, (extract(epoch FROM created_at) * 1000)::double precision AS ts",
     )
     .bind::<Text, _>(&who.key)
     .bind::<Text, _>(who.email.clone())
