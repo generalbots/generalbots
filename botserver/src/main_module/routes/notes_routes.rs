@@ -22,6 +22,7 @@ use diesel::sql_types::{Bool, Double, Integer, Nullable, Text};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
+use uuid::Uuid;
 
 use crate::security::auth::AuthenticatedUser;
 use botcore::shared::state::AppState;
@@ -144,6 +145,17 @@ fn is_owner(note_owner: &str, who: &Caller) -> bool {
         || (!who.uuid.is_empty() && note_owner.eq_ignore_ascii_case(&who.uuid))
 }
 
+/// `app_notes.id` is a uuid column: every path-parameter lookup must bind a
+/// real uuid or PostgreSQL answers "operator does not exist: uuid = text".
+fn note_uuid(note_id: &str) -> Result<Uuid, NoteError> {
+    Uuid::parse_str(note_id).map_err(|_| {
+        (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Note not found", "code": "notes_not_found" })),
+        )
+    })
+}
+
 /// `GET /api/notes` — the caller's notes plus every note shared with them.
 pub async fn list_notes(
     State(state): State<Arc<AppState>>,
@@ -257,8 +269,9 @@ pub async fn update_note(
 ) -> Result<Json<Value>, NoteError> {
     let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
+    let note_pk = note_uuid(&note_id)?;
     let owner = diesel::sql_query("SELECT owner_id FROM app_notes WHERE id = $1")
-        .bind::<Text, _>(&note_id)
+        .bind::<diesel::sql_types::Uuid, _>(note_pk)
         .load::<OwnerRow>(&mut conn)
         .map_err(db_error)?
         .pop()
@@ -281,7 +294,7 @@ pub async fn update_note(
            updated_at = NOW() \
          WHERE id = $1",
     )
-    .bind::<Text, _>(&note_id)
+    .bind::<diesel::sql_types::Uuid, _>(note_pk)
     .bind::<Nullable<Text>, _>(body.text)
     .bind::<Nullable<Text>, _>(body.color)
     .bind::<Nullable<Integer>, _>(body.x)
@@ -300,8 +313,9 @@ pub async fn delete_note(
 ) -> Result<Json<Value>, NoteError> {
     let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
+    let note_pk = note_uuid(&note_id)?;
     let owner = diesel::sql_query("SELECT owner_id FROM app_notes WHERE id = $1")
-        .bind::<Text, _>(&note_id)
+        .bind::<diesel::sql_types::Uuid, _>(note_pk)
         .load::<OwnerRow>(&mut conn)
         .map_err(db_error)?
         .pop()
@@ -315,7 +329,7 @@ pub async fn delete_note(
         return Err(forbidden());
     }
     diesel::sql_query("DELETE FROM app_notes WHERE id = $1")
-        .bind::<Text, _>(&note_id)
+        .bind::<diesel::sql_types::Uuid, _>(note_pk)
         .execute(&mut conn)
         .map_err(db_error)?;
     Ok(Json(json!({ "ok": true })))
