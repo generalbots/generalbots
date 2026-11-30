@@ -193,7 +193,7 @@
 
         if (A.engineMode && A.engineMode !== "free") {
             box.appendChild(row({ key: "free", name: A.engineName("free", "group"), meta: tr("Kilo (NVIDIA) · EUA", "Kilo (NVIDIA) · US"),
-                logo: '<span class="gb-elogo" aria-hidden="true">' + icon("free") + '</span>',
+                logo: A.engineLogo("nvidia", "", "free"),
                 pick: function (c) { c.switchTo({ mode: "free" }); } }, ctx));
             count++;
         }
@@ -248,32 +248,24 @@
         });
     };
 
-    /** Keeps the open menu inside the window: when it does not fit above the
-     *  engine panel (the composer in the middle of an empty chat) it scrolls
-     *  inside, and opens below only when the room above is cramped. */
+    /** Keeps the open menu inside the window. It always opens upward, above
+     *  the engine panel; when the room above is short its height is capped
+     *  and the list scrolls inside. */
     A.fitEngineMenu = function (menu) {
         var anchor = menu.previousElementSibling;
         if (!anchor || !menu.isConnected) { return; }
-        menu.classList.remove("gb-mm-down");
         menu.style.maxHeight = "";
         var zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gb-zoom")) || 1;
-        var top = 8, bottom = window.innerHeight - 8;
+        var top = 8;
         for (var p = menu.parentElement; p && p !== document.body; p = p.parentElement) {
             var style = getComputedStyle(p);
             if (style.overflowY !== "visible" || style.overflowX !== "visible") {
-                var clip = p.getBoundingClientRect();
-                top = Math.max(top, clip.top + 8);
-                bottom = Math.min(bottom, clip.bottom - 8);
+                top = Math.max(top, p.getBoundingClientRect().top + 8);
             }
         }
         var box = menu.getBoundingClientRect();
         if (box.top >= top) { return; }
-        var above = box.bottom - top;
-        var below = bottom - anchor.getBoundingClientRect().bottom - 4;
-        /* Above the panel reads best; below only when above is cramped. */
-        var down = above < 300 && below > above;
-        if (down) { menu.classList.add("gb-mm-down"); }
-        menu.style.maxHeight = Math.floor((down ? below : above) / zoom) + "px";
+        menu.style.maxHeight = Math.max(120, Math.floor((box.bottom - top) / zoom)) + "px";
     };
 
     /** Settings > Modelo, from the menu footer. */

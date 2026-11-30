@@ -268,7 +268,7 @@
         var msgs = document.getElementById("gbMessages");
         if (empty) { empty.style.display = ""; }
         if (conv) { conv.style.display = "none"; }
-        if (dock) { dock.style.display = "none"; }
+        if (dock) { dock.style.display = ""; }
         if (above) { above.style.display = "none"; }
         if (msgs) { msgs.innerHTML = ""; }
         if (A.syncPermissionDock) { A.syncPermissionDock(); }

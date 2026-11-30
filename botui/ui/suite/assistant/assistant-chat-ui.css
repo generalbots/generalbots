@@ -199,8 +199,7 @@
 }
 @media (max-width: 600px) {
     .gb-greeting { font-size: var(--id-text-2xl); }
-    .gb-composer-card { padding: var(--id-space-3); }
-    .gb-empty-state { padding: var(--id-space-4); }
+    .gb-empty-state { padding: var(--id-space-4) var(--id-space-3) var(--id-space-2); }
     .gb-msg-user, .gb-msg-assistant { max-width: 95%; }
 }
 /* Reconnect banner */

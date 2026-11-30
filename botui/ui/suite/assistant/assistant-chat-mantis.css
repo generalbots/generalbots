@@ -75,17 +75,16 @@
 /* Activity blocks: assistant-blocks-mantis.css */
 
 .gb-composer-dock { padding: 0; }
-.gb-chat-view .gb-composer-inner, .gb-chat-view .gb-composer-card {
+.gb-chat-view .gb-composer-inner {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(215px, 260px);
     max-width: none; padding: 0; background: var(--id-surface-solid); box-shadow: none; border-radius: 0;
 }
 .gb-chat-view .gb-composer-inner { border-width: 1px 0 0; }
-.gb-chat-view .gb-composer-card { max-width: 732px; }
-.gb-chat-view .gb-composer-inner:focus-within, .gb-chat-view .gb-composer-card:focus-within {
+.gb-chat-view .gb-composer-inner:focus-within {
     border-color: var(--id-line); box-shadow: none;
 }
 /* Typing focus: the message box gets the focus ring (the textarea has none). */
-.gb-chat-view :is(.gb-composer-inner, .gb-composer-card):has(textarea:focus-visible) {
+.gb-chat-view .gb-composer-inner:has(textarea:focus-visible) {
     position: relative; z-index: 1; border-color: var(--id-accent); box-shadow: var(--id-focus);
 }
 .gb-composer-fields { display: flex; flex-direction: column; min-width: 0; }
@@ -95,7 +94,7 @@
 }
 .gb-composer-fields .gb-file-chips { padding: 8px 12px 0; }
 .gb-composer-fields .gb-file-chips:empty { padding: 0; }
-.gb-composer-fields :is(.gb-composer-row, .gb-composer-card-footer) {
+.gb-composer-fields .gb-composer-row {
     display: flex; align-items: stretch; gap: 0; min-height: 40px; padding: 0; margin: 0;
     border-top: 1px solid var(--id-line);
 }
@@ -250,7 +249,7 @@
 .gb-perm-dock .gb-consent-deny { background: var(--id-surface-solid); }
 
 @media (max-width: 620px) {
-    .gb-chat-view .gb-composer-inner, .gb-chat-view .gb-composer-card { grid-template-columns: minmax(0, 1fr); }
+    .gb-chat-view .gb-composer-inner { grid-template-columns: minmax(0, 1fr); }
     .gb-motor { border-left: 0; }
     .gb-motor > .gb-engine-label { display: none; }
     .gb-composer-keyhint { font-size: 0; }

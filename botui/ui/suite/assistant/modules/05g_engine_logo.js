@@ -33,7 +33,7 @@
         [/gemini|gemma|antigravity/i, "gemini"], [/grok|xai/i, "xai"], [/llama|meta/i, "meta"],
         [/mistral|mixtral|codestral|magistral|devstral|ministral/i, "mistral"], [/deepseek/i, "deepseek"],
         [/qwen|qwq/i, "qwen"], [/kimi|moonshot/i, "kimi"], [/glm|zhipu|z\.ai/i, "zhipu"],
-        [/hunyuan/i, "hunyuan"], [/minimax/i, "minimax"], [/openrouter/i, "openrouter"], [/groq/i, "groq"]
+        [/hunyuan/i, "hunyuan"], [/minimax/i, "minimax"], [/nemotron|nvidia/i, "nvidia"], [/openrouter/i, "openrouter"], [/groq/i, "groq"]
     ];
     function logos() { return A._providerLogos || {}; }
 

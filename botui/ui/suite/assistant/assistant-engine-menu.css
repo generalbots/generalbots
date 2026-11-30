@@ -19,7 +19,6 @@
     box-shadow: var(--id-shadow-float); font-family: var(--id-font-sans);
 }
 .gb-motor .gb-model-menu.gb-mm { left: auto; right: 0; bottom: calc(100% + 33px); }
-.gb-motor .gb-model-menu.gb-mm.gb-mm-down { top: calc(100% + 4px); bottom: auto; }
 
 .gb-mm .gb-mm-head {
     flex: none; display: flex; align-items: center; min-height: 36px; padding: 0 12px;
@@ -131,7 +130,6 @@
 
 @media (max-width: 620px) {
     .gb-motor .gb-model-menu.gb-mm { bottom: 100%; left: 0; width: auto; }
-    .gb-motor .gb-model-menu.gb-mm.gb-mm-down { top: 100%; bottom: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
     .gb-mm .gb-model-group-caret { transition: none; }
