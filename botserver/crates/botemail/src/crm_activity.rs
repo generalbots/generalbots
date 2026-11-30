@@ -75,7 +75,10 @@ fn is_group_admin(conn: &mut PgConnection, user_id: Uuid) -> bool {
 }
 
 fn tenant(conn: &mut PgConnection, branch_id: Uuid) -> Option<TenantRow> {
-    diesel::sql_query("SELECT org_id, id FROM bots WHERE branch_id = $1 LIMIT 1")
+    // QueryableByName maps result columns by field name — the struct field is
+    // `bot_id`, so the bots.id column must be aliased to match it. Without the
+    // alias every tenant lookup silently failed and no activity was written.
+    diesel::sql_query("SELECT org_id, id AS bot_id FROM bots WHERE branch_id = $1 LIMIT 1")
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
         .get_result::<TenantRow>(conn)
         .ok()

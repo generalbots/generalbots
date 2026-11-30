@@ -83,7 +83,8 @@ pub(super) fn record_outbound(
     // The session is bound to a bot; that bot's branch is the trusted scope
     // for the activity, never a client-supplied value.
     let tenant = match diesel::sql_query(
-        "SELECT branch_id, org_id, id FROM bots WHERE id = $1 LIMIT 1",
+        // QueryableByName binds by field name: alias bots.id as bot_id.
+        "SELECT branch_id, org_id, id AS bot_id FROM bots WHERE id = $1 LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(user.bot_id)
     .get_result::<TenantRow>(&mut conn)
