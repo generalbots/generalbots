@@ -20,7 +20,7 @@ def report(inv: dict) -> None:
     print(f"Rhai engine keywords: {len(inv['builtins'])}")
     print(f"documented pages that claim an unregistered name: {len(inv['doc_claims'])}")
     for claim in inv["doc_claims"]:
-        print(f"  {claim['name']} -> botbook/src/dev/basic/{claim['page']}")
+        print(f"  {claim['name']} -> botbook/src/04-basic-scripting/{claim['page']}")
     print(f"names advertised by get_all_keywords(): {len(inv['advertised'])}")
     print(f"advertised but NOT registered: {len(inv['documented_only'])}")
     for name in inv["documented_only"]:

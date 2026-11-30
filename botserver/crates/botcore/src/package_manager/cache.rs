@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod component;
+mod download_dir;
 pub use component::ComponentDownload;
 
 const DEFAULT_CACHE_DIR: &str = "./botserver-installers";
@@ -46,6 +47,10 @@ pub struct DownloadCache {
 
     cache_dir: PathBuf,
 
+    /// Where downloads are written: `cache_dir`, or a folder under the stack
+    /// when `cache_dir` is read-only (bundled installers in a program folder).
+    download_dir: PathBuf,
+
     config: ThirdPartyConfig,
 }
 
@@ -67,16 +72,29 @@ impl DownloadCache {
             base_path.join(&config.cache_settings.cache_dir)
         };
 
-        if !cache_dir.exists() {
-            fs::create_dir_all(&cache_dir).with_context(|| {
-                format!("Failed to create cache directory: {}", cache_dir.display())
+        let download_dir = download_dir::choose(
+            &cache_dir,
+            download_dir::is_writable(&cache_dir),
+            download_dir::stack_download_dir(),
+        );
+        if download_dir != cache_dir {
+            info!(
+                "Installers at {} are read-only; downloads go to {}",
+                cache_dir.display(),
+                download_dir.display()
+            );
+        }
+        if !download_dir.exists() {
+            fs::create_dir_all(&download_dir).with_context(|| {
+                format!("Failed to create cache directory: {}", download_dir.display())
             })?;
-            info!("Created cache directory: {}", cache_dir.display());
+            info!("Created cache directory: {}", download_dir.display());
         }
 
         Ok(Self {
             base_path,
             cache_dir,
+            download_dir,
             config,
         })
     }
@@ -121,26 +139,20 @@ impl DownloadCache {
     }
 
     pub fn is_cached(&self, filename: &str) -> bool {
-        let cached_path = self.cache_dir.join(filename);
-        if cached_path.exists() {
-            if let Ok(metadata) = fs::metadata(&cached_path) {
-                return metadata.len() > 0;
-            }
-        }
-        false
+        self.get_cached_path(filename).is_some()
     }
 
+    /// `filename` in the installers directory, else in the download folder,
+    /// when it is there and not empty.
     pub fn get_cached_path(&self, filename: &str) -> Option<PathBuf> {
-        let cached_path = self.cache_dir.join(filename);
-        if self.is_cached(filename) {
-            Some(cached_path)
-        } else {
-            None
-        }
+        [&self.cache_dir, &self.download_dir]
+            .into_iter()
+            .map(|dir| dir.join(filename))
+            .find(|path| fs::metadata(path).map(|m| m.is_file() && m.len() > 0).unwrap_or(false))
     }
 
     pub fn get_cache_path(&self, filename: &str) -> PathBuf {
-        self.cache_dir.join(filename)
+        self.download_dir.join(filename)
     }
 
     /// Checksum pinned in 3rdparty.toml for a download URL. The component id
@@ -213,12 +225,7 @@ impl DownloadCache {
                 .filename_for_url(url)
                 .map(str::to_string)
                 .unwrap_or_else(|| Self::extract_filename(url));
-            let cached_path = self.cache_dir.join(&filename);
-            if cached_path.exists()
-                && fs::metadata(&cached_path)
-                    .map(|m| m.len() > 0)
-                    .unwrap_or(false)
-            {
+            if let Some(cached_path) = self.get_cached_path(&filename) {
                 info!("Using cached {} from: {}", comp.name, cached_path.display());
                 return CacheResult::Cached(cached_path);
             }
@@ -226,12 +233,7 @@ impl DownloadCache {
             // Older caches stored the upstream asset basename.
             let url_filename = Self::extract_filename(url);
             if url_filename != filename {
-                let alternate = self.cache_dir.join(&url_filename);
-                if alternate.exists()
-                    && fs::metadata(&alternate)
-                        .map(|m| m.len() > 0)
-                        .unwrap_or(false)
-                {
+                if let Some(alternate) = self.get_cached_path(&url_filename) {
                     info!(
                         "Using cached {} from: {}",
                         comp.name,
@@ -244,7 +246,7 @@ impl DownloadCache {
             trace!("Will download {} from config URL: {}", comp.name, url);
             return CacheResult::Download {
                 url: url.to_string(),
-                cache_path: self.cache_dir.join(filename),
+                cache_path: self.get_cache_path(&filename),
             };
         }
 
@@ -252,7 +254,7 @@ impl DownloadCache {
     }
 
     pub fn save_to_cache(&self, source: &Path, filename: &str) -> Result<PathBuf> {
-        let cache_path = self.cache_dir.join(filename);
+        let cache_path = self.get_cache_path(filename);
 
         if source == cache_path {
             return Ok(cache_path);
@@ -288,10 +290,9 @@ impl DownloadCache {
             ));
         }
 
-        let cached_path = self.cache_dir.join(filename);
-        if !cached_path.exists() {
+        let Some(cached_path) = self.get_cached_path(filename) else {
             return Ok(false);
-        }
+        };
 
         let content = fs::read(&cached_path)?;
         let computed = sha256_hex(&content);

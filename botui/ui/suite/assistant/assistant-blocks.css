@@ -340,7 +340,6 @@
 .gb-model-menu-item.active { background: var(--id-accent-soft); color: var(--id-accent-text); }
 .gb-model-menu-name { font-weight: 500; }
 .gb-model-menu-meta { font-size: var(--id-text-xs); color: var(--id-muted); }
-.gb-model-menu-divider { height: 1px; background: var(--id-line-soft); margin: 2px 0; }
 .gb-model-menu-action {
     display: flex; align-items: center; gap: 6px;
     width: 100%; padding: 6px 10px;

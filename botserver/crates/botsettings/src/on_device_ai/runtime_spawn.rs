@@ -36,6 +36,7 @@ pub(super) fn spawn_server(server_dir: &str, args: &[String], log_name: &str) ->
     if !std::path::Path::new(&binary).exists() {
         return Err(format!("llama-server binary not found at {binary}"));
     }
+    super::engine_integrity::verify_before_start(std::path::Path::new(server_dir))?;
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut command = SafeCommand::new(&binary).map_err(|e| e.to_string())?;
     command = command.args(&arg_refs).map_err(|e| e.to_string())?;

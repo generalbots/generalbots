@@ -281,3 +281,16 @@
 .gb-parity-vm-confirm-head { font-weight: 600; }
 .gb-parity-vm-confirm-text { margin: 6px 0 10px; line-height: 1.4; }
 .gb-parity-vm-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* == 12. Engine-menu parity: current row, nested groups, provider marks ===== */
+.gb-parity-model-dock { display: inline-flex; align-items: center; position: relative; }
+.gb-parity-provider-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 14px; height: 14px; }
+.gb-parity-provider-mark svg { width: 100%; height: 100%; }
+.gb-parity-model-menu-item.is-current { border: 1px solid var(--gbp-accent); background: var(--gbp-accent-soft); }
+.gb-parity-model-menu-tag { margin-left: auto; padding: 1px 6px; border-radius: var(--gbp-radius-pill); background: var(--gbp-fill); color: var(--gbp-muted); font-size: var(--id-text-xs, .75rem); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.gb-parity-model-group-sub { border-top: 0; }
+.gb-parity-model-group-sub > .gb-parity-model-group-head { padding: 6px 10px; font-size: var(--id-text-xs, .75rem); font-weight: 500; color: var(--gbp-text); }
+.gb-parity-model-group-sub .gb-parity-model-group-list { padding-left: 8px; }
+.gb-parity-model-menu-foot { margin-top: 4px; border-top: 1px solid var(--gbp-line-soft); }
+.gb-chat-model-tag .gb-parity-provider-mark, .gb-chat-es-logo .gb-parity-provider-mark { width: 12px; height: 12px; }
+.gb-chat-es-logo { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 14px; height: 14px; }

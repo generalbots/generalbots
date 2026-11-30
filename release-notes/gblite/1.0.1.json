@@ -1,0 +1,853 @@
+{
+  "version": "1.0.1",
+  "title": {
+    "pt": "Correções para quem instalou a 1.0.0",
+    "en": "Fixes for everyone who installed 1.0.0",
+    "es": "Correcciones para quienes instalaron la 1.0.0",
+    "fr": "Corrections pour ceux qui ont installé la 1.0.0",
+    "de": "Korrekturen für alle, die 1.0.0 installiert haben",
+    "ja": "1.0.0 をインストールした方への修正",
+    "zh-cn": "为已安装 1.0.0 的用户带来修复",
+    "it": "Correzioni per chi ha installato la 1.0.0",
+    "ko": "1.0.0 설치 사용자를 위한 수정",
+    "ru": "Исправления для тех, кто установил 1.0.0"
+  },
+  "summary": {
+    "pt": "Instalação nova mais confiável, Drive e Configurações funcionando de novo e o visual original do assistente e da instalação guiada.",
+    "en": "A more reliable fresh install, Drive and Settings working again, and the original look of the assistant and the setup wizard.",
+    "es": "Una instalación nueva más fiable, Drive y Configuración funcionando de nuevo y el aspecto original del asistente y de la instalación guiada.",
+    "fr": "Une nouvelle installation plus fiable, Drive et les Paramètres de nouveau opérationnels, et l'apparence d'origine de l'assistant et de l'installation guidée.",
+    "de": "Zuverlässigere Neuinstallation, Drive und Einstellungen funktionieren wieder, und Assistent und geführte Einrichtung haben wieder ihr ursprüngliches Aussehen.",
+    "ja": "新規インストールの信頼性が向上し、Drive と設定が再び動作し、アシスタントとセットアップウィザードが元のデザインに戻りました。",
+    "zh-cn": "全新安装更可靠，Drive 和设置恢复正常，助手和安装向导恢复原有外观。",
+    "it": "Nuova installazione più affidabile, Drive e Impostazioni di nuovo funzionanti e l'aspetto originale dell'assistente e dell'installazione guidata.",
+    "ko": "더 안정적인 새 설치, 다시 작동하는 Drive와 설정, 그리고 원래 모습으로 돌아온 어시스턴트와 설치 마법사.",
+    "ru": "Более надёжная новая установка, снова работающие Drive и настройки, прежний вид ассистента и мастера установки."
+  },
+  "headline": {
+    "pt": "General Bots Lite 1.0.1: correções da primeira versão",
+    "en": "General Bots Lite 1.0.1: fixes for the first version",
+    "es": "General Bots Lite 1.0.1: correcciones de la primera versión",
+    "fr": "General Bots Lite 1.0.1 : corrections de la première version",
+    "de": "General Bots Lite 1.0.1: Korrekturen für die erste Version",
+    "ja": "General Bots Lite 1.0.1: 初版の修正",
+    "zh-cn": "General Bots Lite 1.0.1：首个版本的修复",
+    "it": "General Bots Lite 1.0.1: correzioni della prima versione",
+    "ko": "General Bots Lite 1.0.1: 첫 번째 버전 수정",
+    "ru": "General Bots Lite 1.0.1: исправления первой версии"
+  },
+  "intro": {
+    "pt": "Esta versão corrige os problemas encontrados por quem instalou a 1.0.0. Aplicativo para Windows 10 e 11 (64 bits).",
+    "en": "This version fixes the problems people hit after installing 1.0.0. Desktop app for Windows 10 and 11 (64-bit).",
+    "es": "Esta versión corrige los problemas que encontraron quienes instalaron la 1.0.0. Aplicación para Windows 10 y 11 (64 bits).",
+    "fr": "Cette version corrige les problèmes rencontrés après l'installation de la 1.0.0. Application pour Windows 10 et 11 (64 bits).",
+    "de": "Diese Version behebt die Probleme, die nach der Installation von 1.0.0 aufgetreten sind. App für Windows 10 und 11 (64 Bit).",
+    "ja": "このバージョンでは、1.0.0 をインストールした方が遭遇した問題を修正しました。Windows 10 / 11（64 ビット）用アプリです。",
+    "zh-cn": "此版本修复了安装 1.0.0 后遇到的问题。适用于 Windows 10 和 11（64 位）的应用。",
+    "it": "Questa versione corregge i problemi riscontrati da chi ha installato la 1.0.0. App per Windows 10 e 11 (64 bit).",
+    "ko": "이 버전은 1.0.0 설치 후 발생한 문제를 해결합니다. Windows 10 및 11(64비트)용 앱입니다.",
+    "ru": "Эта версия исправляет проблемы, с которыми столкнулись после установки 1.0.0. Приложение для Windows 10 и 11 (64 бит)."
+  },
+  "sections": [
+    {
+      "title": {
+        "pt": "CORREÇÕES",
+        "en": "FIXES",
+        "es": "CORRECCIONES",
+        "fr": "CORRECTIONS",
+        "de": "KORREKTUREN",
+        "ja": "修正",
+        "zh-cn": "修复",
+        "it": "CORREZIONI",
+        "ko": "수정 사항",
+        "ru": "ИСПРАВЛЕНИЯ"
+      },
+      "groups": [
+        {
+          "title": {
+            "pt": "INSTALAÇÃO NOVA",
+            "en": "FRESH INSTALL",
+            "es": "INSTALACIÓN NUEVA",
+            "fr": "NOUVELLE INSTALLATION",
+            "de": "NEUINSTALLATION",
+            "ja": "新規インストール",
+            "zh-cn": "全新安装",
+            "it": "NUOVA INSTALLAZIONE",
+            "ko": "새 설치",
+            "ru": "НОВАЯ УСТАНОВКА"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "Primeira abertura sem erro:",
+                "en": "First start without errors:",
+                "es": "Primer inicio sin errores:",
+                "fr": "Premier démarrage sans erreur :",
+                "de": "Erster Start ohne Fehler:",
+                "ja": "初回起動時のエラーを解消：",
+                "zh-cn": "首次启动不再出错：",
+                "it": "Primo avvio senza errori:",
+                "ko": "첫 실행 오류 해결:",
+                "ru": "Первый запуск без ошибок:"
+              },
+              "t": {
+                "pt": "o app não para mais com erro de segurança, e a janela não fica mais em branco.",
+                "en": "the app no longer stops with a security error, and the window no longer stays blank.",
+                "es": "la aplicación ya no se detiene con un error de seguridad y la ventana ya no queda en blanco.",
+                "fr": "l'application ne s'arrête plus sur une erreur de sécurité et la fenêtre ne reste plus vide.",
+                "de": "Die App bricht nicht mehr mit einem Sicherheitsfehler ab, und das Fenster bleibt nicht mehr leer.",
+                "ja": "セキュリティエラーで停止することも、ウィンドウが空白のままになることもなくなりました。",
+                "zh-cn": "应用不再因安全错误而停止，窗口也不再一片空白。",
+                "it": "l'app non si blocca più con un errore di sicurezza e la finestra non resta più vuota.",
+                "ko": "보안 오류로 멈추거나 창이 빈 화면으로 남는 문제가 해결되었습니다.",
+                "ru": "приложение больше не останавливается с ошибкой безопасности, а окно не остаётся пустым."
+              }
+            },
+            {
+              "b": {
+                "pt": "Entrada automática",
+                "en": "Automatic sign-in",
+                "es": "El inicio de sesión automático",
+                "fr": "La connexion automatique",
+                "de": "Die automatische Anmeldung",
+                "ja": "自動サインイン：",
+                "zh-cn": "自动登录：",
+                "it": "L'accesso automatico",
+                "ko": "자동 로그인:",
+                "ru": "Автоматический вход"
+              },
+              "t": {
+                "pt": "depois da configuração volta a funcionar.",
+                "en": "after setup works again.",
+                "es": "después de la configuración vuelve a funcionar.",
+                "fr": "après la configuration fonctionne de nouveau.",
+                "de": "nach der Einrichtung funktioniert wieder.",
+                "ja": "セットアップ後に再び機能するようになりました。",
+                "zh-cn": "设置完成后恢复正常。",
+                "it": "dopo la configurazione funziona di nuovo.",
+                "ko": "설정 후 다시 작동합니다.",
+                "ru": "после настройки снова работает."
+              }
+            },
+            {
+              "b": {
+                "pt": "Sem espera longa:",
+                "en": "No long wait:",
+                "es": "Sin esperas largas:",
+                "fr": "Fini la longue attente :",
+                "de": "Keine lange Wartezeit:",
+                "ja": "長い待ち時間を解消：",
+                "zh-cn": "不再长时间等待：",
+                "it": "Niente più lunghe attese:",
+                "ko": "긴 대기 시간 해결:",
+                "ru": "Без долгого ожидания:"
+              },
+              "t": {
+                "pt": "a instalação não fica mais parada cerca de quatro minutos esperando o banco de dados.",
+                "en": "setup no longer waits about four minutes for the database.",
+                "es": "la instalación ya no se queda unos cuatro minutos esperando a la base de datos.",
+                "fr": "l'installation n'attend plus environ quatre minutes la base de données.",
+                "de": "Die Einrichtung wartet nicht mehr etwa vier Minuten auf die Datenbank.",
+                "ja": "セットアップがデータベースを約 4 分間待ち続けることはなくなりました。",
+                "zh-cn": "安装过程不再为等待数据库停顿约四分钟。",
+                "it": "l'installazione non resta più ferma circa quattro minuti in attesa del database.",
+                "ko": "설치 중 데이터베이스를 약 4분간 기다리던 문제가 해결되었습니다.",
+                "ru": "установка больше не ждёт базу данных около четырёх минут."
+              }
+            },
+            {
+              "b": {
+                "pt": "Barra de título:",
+                "en": "Title bar:",
+                "es": "Barra de título:",
+                "fr": "Barre de titre :",
+                "de": "Titelleiste:",
+                "ja": "タイトルバー：",
+                "zh-cn": "标题栏：",
+                "it": "Barra del titolo:",
+                "ko": "제목 표시줄:",
+                "ru": "Заголовок окна:"
+              },
+              "t": {
+                "pt": "os botões minimizar, maximizar e fechar funcionam.",
+                "en": "the minimise, maximise and close buttons work.",
+                "es": "los botones de minimizar, maximizar y cerrar funcionan.",
+                "fr": "les boutons réduire, agrandir et fermer fonctionnent.",
+                "de": "Die Schaltflächen Minimieren, Maximieren und Schließen funktionieren.",
+                "ja": "最小化・最大化・閉じるボタンが機能します。",
+                "zh-cn": "最小化、最大化和关闭按钮可正常使用。",
+                "it": "i pulsanti riduci a icona, ingrandisci e chiudi funzionano.",
+                "ko": "최소화, 최대화, 닫기 버튼이 작동합니다.",
+                "ru": "кнопки «Свернуть», «Развернуть» и «Закрыть» работают."
+              }
+            },
+            {
+              "b": {
+                "pt": "Instalação guiada com o visual original.",
+                "en": "The setup wizard has its original look again.",
+                "es": "La instalación guiada recupera su aspecto original.",
+                "fr": "L'installation guidée retrouve son apparence d'origine.",
+                "de": "Die geführte Einrichtung sieht wieder aus wie ursprünglich.",
+                "ja": "セットアップウィザードが元のデザインに戻りました。",
+                "zh-cn": "安装向导恢复原有外观。",
+                "it": "L'installazione guidata torna all'aspetto originale.",
+                "ko": "설치 마법사가 원래 모습으로 돌아왔습니다.",
+                "ru": "Мастер установки снова выглядит как раньше."
+              },
+              "t": {
+                "pt": "A etapa Modo de rede começa em Offline. A etapa Instalar mostra o andamento real e o motivo de uma falha acima da lista, e \"Tentar novamente\" mantém o que já foi concluído.",
+                "en": "The Network mode step starts on Offline. The Install step shows real progress and the reason for a failure above the list, and \"Try again\" keeps what already finished.",
+                "es": "El paso «Network mode» empieza en «Offline». El paso «Install» muestra el progreso real y el motivo de un fallo encima de la lista, y «Try again» conserva lo que ya se completó.",
+                "fr": "L'étape « Network mode » démarre sur « Offline ». L'étape « Install » affiche la progression réelle et la cause d'un échec au-dessus de la liste, et « Try again » conserve ce qui est déjà terminé.",
+                "de": "Der Schritt „Network mode“ beginnt mit „Offline“. Der Schritt „Install“ zeigt den echten Fortschritt und den Grund eines Fehlers über der Liste, und „Try again“ behält, was bereits erledigt ist.",
+                "ja": "「Network mode」ステップは「Offline」から始まります。「Install」ステップでは実際の進行状況と失敗の理由が一覧の上に表示され、「Try again」は完了済みの作業を保持します。",
+                "zh-cn": "“Network mode”步骤默认选择“Offline”。“Install”步骤显示真实进度，并在列表上方显示失败原因；“Try again”会保留已完成的部分。",
+                "it": "Il passaggio «Network mode» parte da «Offline». Il passaggio «Install» mostra l'avanzamento reale e il motivo di un errore sopra l'elenco, e «Try again» mantiene ciò che è già stato completato.",
+                "ko": "'Network mode' 단계는 'Offline'에서 시작합니다. 'Install' 단계는 실제 진행 상황과 실패 이유를 목록 위에 보여 주며, 'Try again'은 이미 완료된 작업을 유지합니다.",
+                "ru": "Шаг «Network mode» начинается с варианта «Offline». Шаг «Install» показывает реальный ход установки и причину сбоя над списком, а «Try again» сохраняет уже выполненное."
+              }
+            },
+            {
+              "b": {
+                "pt": "Computadores lentos:",
+                "en": "Slow computers:",
+                "es": "Equipos lentos:",
+                "fr": "Ordinateurs lents :",
+                "de": "Langsame Computer:",
+                "ja": "低速なパソコン：",
+                "zh-cn": "较慢的电脑：",
+                "it": "Computer lenti:",
+                "ko": "느린 컴퓨터:",
+                "ru": "Медленные компьютеры:"
+              },
+              "t": {
+                "pt": "a configuração espera a área onde o app guarda suas chaves ficar pronta. Se isso não acontecer, ela para e diz o motivo, em vez de deixar o app quebrado.",
+                "en": "setup waits until the place where the app keeps your keys is ready. If it does not become ready, setup stops and says why, instead of leaving the app broken.",
+                "es": "la configuración espera a que esté lista el área donde la aplicación guarda tus claves. Si no lo está, se detiene y explica el motivo, en lugar de dejar la aplicación rota.",
+                "fr": "la configuration attend que l'espace où l'application conserve vos clés soit prêt. S'il ne l'est pas, elle s'arrête et en donne la raison, au lieu de laisser l'application cassée.",
+                "de": "Die Einrichtung wartet, bis der Bereich bereit ist, in dem die App Ihre Schlüssel aufbewahrt. Wird er nicht bereit, stoppt sie und nennt den Grund, statt die App defekt zurückzulassen.",
+                "ja": "アプリがキーを保管する領域の準備が整うまで、セットアップが待機します。準備が整わない場合は、アプリを壊れた状態にせず、停止して理由を表示します。",
+                "zh-cn": "设置会等待应用存放密钥的区域准备就绪。如果未能就绪，设置会停止并说明原因，而不是让应用处于损坏状态。",
+                "it": "la configurazione attende che l'area in cui l'app conserva le tue chiavi sia pronta. Se non lo diventa, si ferma e ne spiega il motivo, invece di lasciare l'app non funzionante.",
+                "ko": "앱이 키를 보관하는 영역이 준비될 때까지 설정이 기다립니다. 준비되지 않으면 앱을 망가진 상태로 두지 않고 멈춘 뒤 이유를 알려 줍니다.",
+                "ru": "настройка ждёт, пока будет готово место, где приложение хранит ваши ключи. Если оно не готово, настройка останавливается и объясняет причину, а не оставляет приложение неработающим."
+              }
+            },
+            {
+              "b": {
+                "pt": "Abre mesmo depois de semanas fechado.",
+                "en": "Opens even after weeks closed.",
+                "es": "Abre incluso tras semanas cerrada.",
+                "fr": "S'ouvre même après des semaines fermée.",
+                "de": "Startet auch nach Wochen ohne Nutzung.",
+                "ja": "何週間も閉じていても起動します。",
+                "zh-cn": "即使关闭数周也能正常打开。",
+                "it": "Si apre anche dopo settimane di inattività.",
+                "ko": "몇 주 동안 닫혀 있어도 열립니다.",
+                "ru": "Открывается даже после недель простоя."
+              },
+              "t": {
+                "pt": "Em instalações novas, a credencial interna do serviço passa a valer por anos e é renovada a cada vez que o app abre.",
+                "en": "On new installs, the service's internal credential now lasts for years and is renewed every time the app opens.",
+                "es": "En instalaciones nuevas, la credencial interna del servicio ahora dura años y se renueva cada vez que se abre la aplicación.",
+                "fr": "Sur les nouvelles installations, l'identifiant interne du service est désormais valable des années et renouvelé à chaque ouverture de l'application.",
+                "de": "Bei Neuinstallationen gilt die interne Zugangsberechtigung des Dienstes jetzt jahrelang und wird bei jedem Start der App erneuert.",
+                "ja": "新規インストールでは、サービスの内部認証情報の有効期間が数年になり、アプリを開くたびに更新されます。",
+                "zh-cn": "在全新安装中，服务的内部凭据有效期延长至数年，并在每次打开应用时续期。",
+                "it": "Nelle nuove installazioni, la credenziale interna del servizio ora vale per anni e si rinnova a ogni apertura dell'app.",
+                "ko": "새로 설치한 경우 서비스 내부 자격 증명이 수년간 유효하며 앱을 열 때마다 갱신됩니다.",
+                "ru": "В новых установках внутренние учётные данные сервиса теперь действуют годами и обновляются при каждом запуске приложения."
+              }
+            }
+          ]
+        },
+        {
+          "title": {
+            "pt": "DRIVE",
+            "en": "DRIVE",
+            "es": "DRIVE",
+            "fr": "DRIVE",
+            "de": "DRIVE",
+            "ja": "DRIVE",
+            "zh-cn": "DRIVE",
+            "it": "DRIVE",
+            "ko": "DRIVE",
+            "ru": "DRIVE"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "O Drive volta a abrir,",
+                "en": "Drive opens again,",
+                "es": "Drive vuelve a abrirse",
+                "fr": "Drive s'ouvre de nouveau",
+                "de": "Drive öffnet sich wieder,",
+                "ja": "Drive が再び開けるようになりました。",
+                "zh-cn": "Drive 可以正常打开了。",
+                "it": "Drive si apre di nuovo",
+                "ko": "Drive가 다시 열립니다.",
+                "ru": "Drive снова открывается,"
+              },
+              "t": {
+                "pt": "e o envio de arquivos não é mais recusado em computadores sem antivírus de linha de comando.",
+                "en": "and uploads are no longer refused on computers without a command-line antivirus.",
+                "es": "y la subida de archivos ya no se rechaza en equipos sin antivirus de línea de comandos.",
+                "fr": "et l'envoi de fichiers n'est plus refusé sur les ordinateurs sans antivirus en ligne de commande.",
+                "de": "und Uploads werden auf Computern ohne Befehlszeilen-Virenscanner nicht mehr abgelehnt.",
+                "ja": "コマンドライン版のウイルス対策ソフトがないパソコンでも、ファイルのアップロードが拒否されなくなりました。",
+                "zh-cn": "在没有命令行杀毒软件的电脑上，上传文件也不再被拒绝。",
+                "it": "e il caricamento dei file non viene più rifiutato sui computer senza antivirus da riga di comando.",
+                "ko": "명령줄 백신이 없는 컴퓨터에서도 파일 업로드가 거부되지 않습니다.",
+                "ru": "а загрузка файлов больше не отклоняется на компьютерах без антивируса командной строки."
+              }
+            },
+            {
+              "b": {
+                "pt": "Falhas de envio explicadas:",
+                "en": "Upload failures explained:",
+                "es": "Fallos de subida explicados:",
+                "fr": "Échecs d'envoi expliqués :",
+                "de": "Upload-Fehler erklärt:",
+                "ja": "アップロード失敗の理由を表示：",
+                "zh-cn": "上传失败有说明：",
+                "it": "Errori di caricamento spiegati:",
+                "ko": "업로드 실패 안내:",
+                "ru": "Понятные ошибки загрузки:"
+              },
+              "t": {
+                "pt": "a mensagem mostra o motivo completo, no seu idioma, e quais arquivos não foram enviados.",
+                "en": "the message gives the whole reason, in your language, and lists the files that were not sent.",
+                "es": "el mensaje muestra el motivo completo, en tu idioma, y qué archivos no se enviaron.",
+                "fr": "le message indique la raison complète, dans votre langue, et les fichiers qui n'ont pas été envoyés.",
+                "de": "Die Meldung nennt den vollständigen Grund in Ihrer Sprache und listet die nicht hochgeladenen Dateien auf.",
+                "ja": "メッセージに理由の全文がお使いの言語で表示され、送信されなかったファイルも一覧表示されます。",
+                "zh-cn": "提示信息会用你的语言给出完整原因，并列出未上传的文件。",
+                "it": "il messaggio mostra il motivo completo, nella tua lingua, e quali file non sono stati inviati.",
+                "ko": "메시지에 전체 이유가 사용 언어로 표시되고, 전송되지 않은 파일 목록도 보여 줍니다.",
+                "ru": "сообщение показывает полную причину на вашем языке и список неотправленных файлов."
+              }
+            },
+            {
+              "b": {
+                "pt": "\"Baixar\"",
+                "en": "\"Download\"",
+                "es": "«Download»",
+                "fr": "« Download »",
+                "de": "„Download“",
+                "ja": "「Download」：",
+                "zh-cn": "“Download”：",
+                "it": "«Download»",
+                "ko": "'Download':",
+                "ru": "«Download»"
+              },
+              "t": {
+                "pt": "salva o arquivo no lugar que você escolher.",
+                "en": "saves the file where you choose.",
+                "es": "guarda el archivo donde elijas.",
+                "fr": "enregistre le fichier à l'endroit de votre choix.",
+                "de": "speichert die Datei dort, wo Sie möchten.",
+                "ja": "選んだ場所にファイルを保存します。",
+                "zh-cn": "将文件保存到你选择的位置。",
+                "it": "salva il file dove scegli.",
+                "ko": "선택한 위치에 파일을 저장합니다.",
+                "ru": "сохраняет файл туда, куда вы выберете."
+              }
+            },
+            {
+              "b": {
+                "pt": "Pastas vazias",
+                "en": "Empty folders",
+                "es": "Las carpetas vacías",
+                "fr": "Les dossiers vides",
+                "de": "Leere Ordner",
+                "ja": "空のフォルダー：",
+                "zh-cn": "空文件夹：",
+                "it": "Le cartelle vuote",
+                "ko": "빈 폴더:",
+                "ru": "Пустые папки"
+              },
+              "t": {
+                "pt": "podem ser excluídas e restauradas.",
+                "en": "can be deleted and restored.",
+                "es": "se pueden eliminar y restaurar.",
+                "fr": "peuvent être supprimés et restaurés.",
+                "de": "lassen sich löschen und wiederherstellen.",
+                "ja": "削除と復元ができます。",
+                "zh-cn": "可以删除和恢复。",
+                "it": "possono essere eliminate e ripristinate.",
+                "ko": "삭제하고 복원할 수 있습니다.",
+                "ru": "можно удалять и восстанавливать."
+              }
+            },
+            {
+              "b": {
+                "pt": "Espaço usado correto:",
+                "en": "Accurate space used:",
+                "es": "Espacio usado correcto:",
+                "fr": "Espace utilisé exact :",
+                "de": "Korrekter Speicherplatz:",
+                "ja": "使用容量を正しく表示：",
+                "zh-cn": "已用空间准确：",
+                "it": "Spazio usato corretto:",
+                "ko": "정확한 사용 공간:",
+                "ru": "Точный объём занятого места:"
+              },
+              "t": {
+                "pt": "não conta mais os arquivos na lixeira e é atualizado depois de enviar, excluir ou restaurar.",
+                "en": "files in the trash no longer count, and the total updates after an upload, a delete or a restore.",
+                "es": "ya no cuenta los archivos de la papelera y se actualiza al subir, eliminar o restaurar.",
+                "fr": "les fichiers de la corbeille ne sont plus comptés, et le total se met à jour après un envoi, une suppression ou une restauration.",
+                "de": "Dateien im Papierkorb zählen nicht mehr mit, und die Anzeige aktualisiert sich nach Hochladen, Löschen oder Wiederherstellen.",
+                "ja": "ごみ箱のファイルは含まれなくなり、アップロード・削除・復元のたびに更新されます。",
+                "zh-cn": "不再计入回收站中的文件，并会在上传、删除或恢复后更新。",
+                "it": "non conta più i file nel cestino e si aggiorna dopo un caricamento, un'eliminazione o un ripristino.",
+                "ko": "휴지통의 파일은 더 이상 포함되지 않으며, 업로드·삭제·복원 후 바로 갱신됩니다.",
+                "ru": "файлы в корзине больше не учитываются, а значение обновляется после загрузки, удаления или восстановления."
+              }
+            }
+          ]
+        },
+        {
+          "title": {
+            "pt": "CONFIGURAÇÕES",
+            "en": "SETTINGS",
+            "es": "CONFIGURACIÓN",
+            "fr": "PARAMÈTRES",
+            "de": "EINSTELLUNGEN",
+            "ja": "設定",
+            "zh-cn": "设置",
+            "it": "IMPOSTAZIONI",
+            "ko": "설정",
+            "ru": "НАСТРОЙКИ"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "Todas as seções",
+                "en": "Every section",
+                "es": "Todas las secciones",
+                "fr": "Toutes les sections",
+                "de": "Alle Bereiche",
+                "ja": "すべてのセクション：",
+                "zh-cn": "所有部分：",
+                "it": "Tutte le sezioni",
+                "ko": "모든 섹션:",
+                "ru": "Все разделы"
+              },
+              "t": {
+                "pt": "voltam a aparecer.",
+                "en": "shows again.",
+                "es": "vuelven a aparecer.",
+                "fr": "s'affichent de nouveau.",
+                "de": "werden wieder angezeigt.",
+                "ja": "再び表示されるようになりました。",
+                "zh-cn": "重新显示。",
+                "it": "sono di nuovo visibili.",
+                "ko": "다시 표시됩니다.",
+                "ru": "снова отображаются."
+              }
+            },
+            {
+              "b": {
+                "pt": "Testar um provedor",
+                "en": "Testing a provider",
+                "es": "Probar un proveedor",
+                "fr": "Tester un fournisseur",
+                "de": "Einen Anbieter testen",
+                "ja": "プロバイダーのテスト：",
+                "zh-cn": "测试提供商：",
+                "it": "Testare un provider",
+                "ko": "제공자 테스트:",
+                "ru": "Проверка провайдера"
+              },
+              "t": {
+                "pt": "com a sua chave, em Modelo, mostra a lista de modelos, e um provedor ligado mostra um botão \"Testar\" curto. Os textos dessa lista voltam ao português.",
+                "en": "with your key, in Model, shows its model list, and a connected provider shows a short \"Test\" button. That list's Portuguese texts are back.",
+                "es": "con tu clave, en «Model», muestra su lista de modelos, y un proveedor conectado muestra un botón «Test» corto. Los textos en portugués de esa lista se han restablecido.",
+                "fr": "avec votre clé, dans « Model », affiche sa liste de modèles, et un fournisseur connecté affiche un bouton « Test » court. Les textes portugais de cette liste sont rétablis.",
+                "de": "mit Ihrem Schlüssel unter „Model“ zeigt seine Modellliste, und ein verbundener Anbieter zeigt eine kurze Schaltfläche „Test“. Die portugiesischen Texte dieser Liste sind zurück.",
+                "ja": "「Model」でキーを使ってプロバイダーをテストすると、モデルの一覧が表示されます。接続済みのプロバイダーには短い「Test」ボタンが表示されます。この一覧のポルトガル語の表示も元に戻りました。",
+                "zh-cn": "在“Model”中用你的密钥测试提供商时会显示其模型列表，已连接的提供商会显示简短的“Test”按钮。该列表的葡萄牙语文字也已恢复。",
+                "it": "con la tua chiave, in «Model», mostra l'elenco dei modelli, e un provider collegato mostra un pulsante «Test» breve. I testi in portoghese di quell'elenco sono tornati.",
+                "ko": "'Model'에서 본인 키로 제공자를 테스트하면 모델 목록이 표시되고, 연결된 제공자에는 짧은 'Test' 버튼이 나타납니다. 이 목록의 포르투갈어 문구도 복원되었습니다.",
+                "ru": "с вашим ключом в разделе «Model» показывает список его моделей, а у подключённого провайдера появляется короткая кнопка «Test». Тексты этого списка на португальском восстановлены."
+              }
+            },
+            {
+              "b": {
+                "pt": "\"Agente por assinatura\"",
+                "en": "\"Subscription agent\"",
+                "es": "«Subscription agent»",
+                "fr": "« Subscription agent »",
+                "de": "„Subscription agent“",
+                "ja": "「Subscription agent」：",
+                "zh-cn": "“Subscription agent”：",
+                "it": "«Subscription agent»",
+                "ko": "'Subscription agent':",
+                "ru": "«Subscription agent»"
+              },
+              "t": {
+                "pt": "abre mesmo sem o Modo Agente instalado e oferece \"Instalar Modo Agente\".",
+                "en": "opens even when Agent Mode is not installed and offers \"Install Agent Mode\".",
+                "es": "se abre aunque Agent Mode no esté instalado y ofrece «Install Agent Mode».",
+                "fr": "s'ouvre même sans Agent Mode installé et propose « Install Agent Mode ».",
+                "de": "öffnet sich auch ohne installierten Agent Mode und bietet „Install Agent Mode“ an.",
+                "ja": "Agent Mode がインストールされていなくても開き、「Install Agent Mode」を表示します。",
+                "zh-cn": "即使未安装 Agent Mode 也能打开，并提供“Install Agent Mode”。",
+                "it": "si apre anche senza Agent Mode installato e propone «Install Agent Mode».",
+                "ko": "Agent Mode가 설치되어 있지 않아도 열리며 'Install Agent Mode'를 제안합니다.",
+                "ru": "открывается, даже если Agent Mode не установлен, и предлагает «Install Agent Mode»."
+              }
+            }
+          ]
+        },
+        {
+          "title": {
+            "pt": "CONVERSA",
+            "en": "CHAT",
+            "es": "CHAT",
+            "fr": "CONVERSATION",
+            "de": "CHAT",
+            "ja": "チャット",
+            "zh-cn": "对话",
+            "it": "CHAT",
+            "ko": "대화",
+            "ru": "ЧАТ"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "O visual original do assistente volta:",
+                "en": "The assistant's original look is back:",
+                "es": "Vuelve el aspecto original del asistente:",
+                "fr": "L'assistant retrouve son apparence d'origine :",
+                "de": "Der Assistent sieht wieder aus wie ursprünglich:",
+                "ja": "アシスタントが元のデザインに戻りました：",
+                "zh-cn": "助手恢复原有外观：",
+                "it": "Torna l'aspetto originale dell'assistente:",
+                "ko": "어시스턴트의 원래 모습이 돌아왔습니다:",
+                "ru": "Ассистент снова выглядит как раньше:"
+              },
+              "t": {
+                "pt": "tamanhos de texto, espaçamentos e a caixa de mensagem.",
+                "en": "text sizes, spacing and the message box.",
+                "es": "tamaños de texto, espaciados y el cuadro de mensaje.",
+                "fr": "tailles de texte, espacements et zone de message.",
+                "de": "Schriftgrößen, Abstände und das Nachrichtenfeld.",
+                "ja": "文字サイズ、余白、メッセージ入力欄。",
+                "zh-cn": "文字大小、间距和消息输入框。",
+                "it": "dimensioni del testo, spaziature e casella dei messaggi.",
+                "ko": "글자 크기, 간격, 메시지 입력창.",
+                "ru": "размеры текста, отступы и поле сообщения."
+              }
+            },
+            {
+              "b": {
+                "pt": "Cartão de raciocínio",
+                "en": "The reasoning card",
+                "es": "La tarjeta de razonamiento",
+                "fr": "La carte de raisonnement",
+                "de": "Die Denkprozess-Karte",
+                "ja": "推論カード：",
+                "zh-cn": "推理卡片：",
+                "it": "La scheda del ragionamento",
+                "ko": "추론 카드:",
+                "ru": "Карточка рассуждений"
+              },
+              "t": {
+                "pt": "mostra de novo quanto tempo o modelo pensou, separado da resposta. As ações de cada resposta ficam abaixo dela, e a etiqueta do modelo volta ao seu lugar.",
+                "en": "again shows how long the model thought, apart from the answer. Each answer's actions sit below it, and the model tag is back in its place.",
+                "es": "vuelve a mostrar cuánto tiempo pensó el modelo, separada de la respuesta. Las acciones de cada respuesta quedan debajo de ella y la etiqueta del modelo vuelve a su lugar.",
+                "fr": "indique de nouveau combien de temps le modèle a réfléchi, séparément de la réponse. Les actions de chaque réponse se trouvent en dessous, et l'étiquette du modèle retrouve sa place.",
+                "de": "zeigt wieder, wie lange das Modell nachgedacht hat, getrennt von der Antwort. Die Aktionen jeder Antwort stehen darunter, und die Modellbezeichnung ist wieder an ihrem Platz.",
+                "ja": "モデルが考えた時間を回答とは分けて再び表示します。各回答の操作ボタンは回答の下に配置され、モデルのラベルも元の位置に戻りました。",
+                "zh-cn": "再次显示模型思考了多长时间，并与回答分开。每条回答的操作按钮位于其下方，模型标签也回到原位。",
+                "it": "mostra di nuovo per quanto tempo il modello ha ragionato, separata dalla risposta. Le azioni di ogni risposta stanno sotto di essa e l'etichetta del modello torna al suo posto.",
+                "ko": "모델이 생각한 시간을 답변과 분리해 다시 보여 줍니다. 각 답변의 작업 버튼은 답변 아래에 있고, 모델 태그도 제자리로 돌아왔습니다.",
+                "ru": "снова показывает, сколько времени думала модель, отдельно от ответа. Действия для каждого ответа находятся под ним, а метка модели вернулась на место."
+              }
+            },
+            {
+              "b": {
+                "pt": "Exportar a conversa",
+                "en": "Exporting a conversation",
+                "es": "Exportar la conversación",
+                "fr": "Exporter la conversation",
+                "de": "Das Exportieren einer Unterhaltung",
+                "ja": "会話のエクスポート：",
+                "zh-cn": "导出对话：",
+                "it": "Esportare la conversazione",
+                "ko": "대화 내보내기:",
+                "ru": "Экспорт разговора"
+              },
+              "t": {
+                "pt": "salva o arquivo; se não conseguir salvar, o app avisa.",
+                "en": "saves the file; if it cannot, the app tells you.",
+                "es": "guarda el archivo; si no puede, la aplicación te avisa.",
+                "fr": "enregistre le fichier ; en cas d'échec, l'application vous prévient.",
+                "de": "speichert die Datei; wenn das nicht klappt, sagt die App Bescheid.",
+                "ja": "ファイルが保存されます。保存できない場合はアプリが知らせます。",
+                "zh-cn": "会保存文件；如果无法保存，应用会提示你。",
+                "it": "salva il file; se non ci riesce, l'app ti avvisa.",
+                "ko": "파일이 저장되며, 저장할 수 없으면 앱이 알려 줍니다.",
+                "ru": "сохраняет файл, а если это не удалось, приложение сообщит об этом."
+              }
+            },
+            {
+              "b": {
+                "pt": "O tamanho de um anexo",
+                "en": "An attachment's size",
+                "es": "El tamaño de los adjuntos",
+                "fr": "La taille des pièces jointes",
+                "de": "Die Größe von Anhängen",
+                "ja": "添付ファイルのサイズ：",
+                "zh-cn": "附件大小：",
+                "it": "La dimensione degli allegati",
+                "ko": "첨부 파일 크기:",
+                "ru": "Размер вложений"
+              },
+              "t": {
+                "pt": "é calculado corretamente.",
+                "en": "is counted correctly.",
+                "es": "se calcula correctamente.",
+                "fr": "est calculée correctement.",
+                "de": "wird korrekt berechnet.",
+                "ja": "正しく計算されるようになりました。",
+                "zh-cn": "现在计算正确。",
+                "it": "viene calcolata correttamente.",
+                "ko": "올바르게 계산됩니다.",
+                "ru": "теперь рассчитывается правильно."
+              }
+            },
+            {
+              "b": {
+                "pt": "Aviso do Modelo gratuito:",
+                "en": "Free model notice:",
+                "es": "Aviso del modelo gratuito:",
+                "fr": "Avertissement du modèle gratuit :",
+                "de": "Hinweis zum kostenlosen Modell:",
+                "ja": "無料モデルの注意表示：",
+                "zh-cn": "免费模型提示：",
+                "it": "Avviso del modello gratuito:",
+                "ko": "무료 모델 안내:",
+                "ru": "Предупреждение о бесплатной модели:"
+              },
+              "t": {
+                "pt": "sempre que ele é o motor escolhido, o app avisa que ele roda fora deste computador.",
+                "en": "whenever it is the chosen engine, the app tells you that it runs outside this computer.",
+                "es": "siempre que es el motor elegido, la aplicación avisa de que se ejecuta fuera de este equipo.",
+                "fr": "chaque fois qu'il est le moteur choisi, l'application indique qu'il fonctionne en dehors de cet ordinateur.",
+                "de": "Immer wenn es als Engine gewählt ist, weist die App darauf hin, dass es außerhalb dieses Computers läuft.",
+                "ja": "無料モデルを選択しているときは、このパソコンの外で動作することを常に表示します。",
+                "zh-cn": "只要选择了免费模型，应用都会提示它在这台电脑之外运行。",
+                "it": "ogni volta che è il motore scelto, l'app avvisa che funziona fuori da questo computer.",
+                "ko": "무료 모델을 선택하면 이 컴퓨터 밖에서 실행된다는 안내가 항상 표시됩니다.",
+                "ru": "всякий раз, когда выбран этот движок, приложение предупреждает, что он работает вне этого компьютера."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "MELHORIAS",
+        "en": "IMPROVEMENTS",
+        "es": "MEJORAS",
+        "fr": "AMÉLIORATIONS",
+        "de": "VERBESSERUNGEN",
+        "ja": "改善",
+        "zh-cn": "改进",
+        "it": "MIGLIORAMENTI",
+        "ko": "개선 사항",
+        "ru": "УЛУЧШЕНИЯ"
+      },
+      "groups": [
+        {
+          "items": [
+            {
+              "b": {
+                "pt": "Nova tela de abertura,",
+                "en": "New start screen,",
+                "es": "Nueva pantalla de inicio,",
+                "fr": "Nouvel écran de démarrage,",
+                "de": "Neuer Startbildschirm",
+                "ja": "新しい起動画面：",
+                "zh-cn": "全新启动画面：",
+                "it": "Nuova schermata di avvio,",
+                "ko": "새 시작 화면:",
+                "ru": "Новый экран запуска"
+              },
+              "t": {
+                "pt": "com a versão e o andamento da inicialização.",
+                "en": "with the version and the start-up progress.",
+                "es": "con la versión y el progreso del arranque.",
+                "fr": "avec la version et la progression du démarrage.",
+                "de": "mit Version und Startfortschritt.",
+                "ja": "バージョンと起動の進行状況を表示します。",
+                "zh-cn": "显示版本号和启动进度。",
+                "it": "con la versione e l'avanzamento dell'avvio.",
+                "ko": "버전과 시작 진행 상황을 보여 줍니다.",
+                "ru": "с версией и ходом запуска."
+              }
+            },
+            {
+              "b": {
+                "pt": "Sessão protegida:",
+                "en": "Protected session:",
+                "es": "Sesión protegida:",
+                "fr": "Session protégée :",
+                "de": "Geschützte Sitzung:",
+                "ja": "セッションの保護：",
+                "zh-cn": "会话受保护：",
+                "it": "Sessione protetta:",
+                "ko": "세션 보호:",
+                "ru": "Защищённая сессия:"
+              },
+              "t": {
+                "pt": "o acesso da sua sessão passa do app para o assistente sem aparecer no endereço da página.",
+                "en": "your session is handed from the app to the assistant without appearing in the page address.",
+                "es": "el acceso de tu sesión pasa de la aplicación al asistente sin aparecer en la dirección de la página.",
+                "fr": "l'accès de votre session passe de l'application à l'assistant sans apparaître dans l'adresse de la page.",
+                "de": "Ihre Sitzung wird von der App an den Assistenten übergeben, ohne in der Seitenadresse zu erscheinen.",
+                "ja": "セッションのアクセス情報は、ページのアドレスに表示されることなくアプリからアシスタントに引き渡されます。",
+                "zh-cn": "会话凭据从应用传递给助手时，不会出现在页面地址中。",
+                "it": "l'accesso della tua sessione passa dall'app all'assistente senza comparire nell'indirizzo della pagina.",
+                "ko": "세션 접근 정보가 페이지 주소에 나타나지 않고 앱에서 어시스턴트로 전달됩니다.",
+                "ru": "доступ вашей сессии передаётся из приложения ассистенту, не появляясь в адресе страницы."
+              }
+            },
+            {
+              "b": {
+                "pt": "Erros do Modo Agente",
+                "en": "Agent Mode error messages",
+                "es": "Los mensajes de error de Agent Mode",
+                "fr": "Les messages d'erreur d'Agent Mode",
+                "de": "Fehlermeldungen von Agent Mode",
+                "ja": "Agent Mode のエラーメッセージ：",
+                "zh-cn": "Agent Mode 错误信息：",
+                "it": "I messaggi di errore di Agent Mode",
+                "ko": "Agent Mode 오류 메시지:",
+                "ru": "Сообщения об ошибках Agent Mode"
+              },
+              "t": {
+                "pt": "em linguagem simples e adequados ao Windows.",
+                "en": "use plain words that fit Windows.",
+                "es": "usan un lenguaje sencillo y adaptado a Windows.",
+                "fr": "sont rédigés simplement et adaptés à Windows.",
+                "de": "sind verständlich formuliert und auf Windows abgestimmt.",
+                "ja": "わかりやすい言葉で、Windows に合った内容になりました。",
+                "zh-cn": "改用通俗易懂、贴合 Windows 的表述。",
+                "it": "usano un linguaggio semplice e adatto a Windows.",
+                "ko": "쉬운 말로 Windows 환경에 맞게 안내합니다.",
+                "ru": "написаны простым языком и учитывают особенности Windows."
+              }
+            },
+            {
+              "b": {
+                "pt": "Tamanhos de arquivo",
+                "en": "File sizes",
+                "es": "Los tamaños de archivo",
+                "fr": "Les tailles de fichier",
+                "de": "Dateigrößen",
+                "ja": "ファイルサイズ：",
+                "zh-cn": "文件大小：",
+                "it": "Le dimensioni dei file",
+                "ko": "파일 크기:",
+                "ru": "Размеры файлов"
+              },
+              "t": {
+                "pt": "aparecem no formato do seu idioma.",
+                "en": "follow your language's format.",
+                "es": "se muestran en el formato de tu idioma.",
+                "fr": "s'affichent au format de votre langue.",
+                "de": "erscheinen im Format Ihrer Sprache.",
+                "ja": "お使いの言語の形式で表示されます。",
+                "zh-cn": "按你所用语言的格式显示。",
+                "it": "seguono il formato della tua lingua.",
+                "ko": "사용 언어의 형식으로 표시됩니다.",
+                "ru": "отображаются в формате вашего языка."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "LIMITAÇÕES CONHECIDAS",
+        "en": "KNOWN LIMITATIONS",
+        "es": "LIMITACIONES CONOCIDAS",
+        "fr": "LIMITATIONS CONNUES",
+        "de": "BEKANNTE EINSCHRÄNKUNGEN",
+        "ja": "既知の制限事項",
+        "zh-cn": "已知限制",
+        "it": "LIMITAZIONI NOTE",
+        "ko": "알려진 제한 사항",
+        "ru": "ИЗВЕСТНЫЕ ОГРАНИЧЕНИЯ"
+      },
+      "groups": [
+        {
+          "items": [
+            {
+              "t": {
+                "pt": "O instalador ainda não tem assinatura digital. O Windows SmartScreen pode avisar ao abrir: clique em \"Mais informações\" e depois em \"Executar assim mesmo\".",
+                "en": "The installer is not digitally signed yet. Windows SmartScreen may warn when you open it: click \"More info\", then \"Run anyway\".",
+                "es": "El instalador aún no tiene firma digital. Windows SmartScreen puede mostrar un aviso al abrirlo: haz clic en «Más información» y luego en «Ejecutar de todas formas».",
+                "fr": "Le programme d'installation n'a pas encore de signature numérique. Windows SmartScreen peut afficher un avertissement à l'ouverture : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
+                "de": "Das Installationsprogramm ist noch nicht digital signiert. Windows SmartScreen kann beim Öffnen warnen: Klicken Sie auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.",
+                "ja": "インストーラーにはまだデジタル署名がありません。開くときに Windows SmartScreen が警告を表示することがあります。「詳細情報」をクリックし、「実行」をクリックしてください。",
+                "zh-cn": "安装程序尚未进行数字签名。打开时 Windows SmartScreen 可能会发出警告：请点击“更多信息”，然后点击“仍要运行”。",
+                "it": "Il programma di installazione non ha ancora una firma digitale. Windows SmartScreen potrebbe mostrare un avviso all'apertura: fai clic su «Ulteriori informazioni» e poi su «Esegui comunque».",
+                "ko": "설치 프로그램에는 아직 디지털 서명이 없습니다. 실행할 때 Windows SmartScreen 경고가 표시될 수 있습니다. '추가 정보'를 클릭한 다음 '실행'을 클릭하세요.",
+                "ru": "Установщик пока не имеет цифровой подписи. При запуске Windows SmartScreen может показать предупреждение: нажмите «Подробнее», затем «Выполнить в любом случае»."
+              }
+            },
+            {
+              "t": {
+                "pt": "O Modo Agente é experimental e precisa do WSL (Subsistema Windows para Linux).",
+                "en": "Agent Mode is experimental and needs WSL (Windows Subsystem for Linux).",
+                "es": "Agent Mode es experimental y necesita WSL (Subsistema de Windows para Linux).",
+                "fr": "Agent Mode est expérimental et nécessite WSL (Sous-système Windows pour Linux).",
+                "de": "Agent Mode ist experimentell und benötigt WSL (Windows-Subsystem für Linux).",
+                "ja": "Agent Mode は試験的な機能で、WSL（Windows Subsystem for Linux）が必要です。",
+                "zh-cn": "Agent Mode 目前为实验性功能，需要 WSL（适用于 Linux 的 Windows 子系统）。",
+                "it": "Agent Mode è sperimentale e richiede WSL (Sottosistema Windows per Linux).",
+                "ko": "Agent Mode는 실험적 기능이며 WSL(Linux용 Windows 하위 시스템)이 필요합니다.",
+                "ru": "Agent Mode пока экспериментальный и требует WSL (подсистема Windows для Linux)."
+              }
+            },
+            {
+              "t": {
+                "pt": "Pastas excluídas vão para a lixeira, mas ainda não há uma tela para ver a lixeira.",
+                "en": "Deleted folders go to the trash, but there is no screen to view the trash yet.",
+                "es": "Las carpetas eliminadas van a la papelera, pero aún no hay una pantalla para verla.",
+                "fr": "Les dossiers supprimés vont dans la corbeille, mais il n'existe pas encore d'écran pour la consulter.",
+                "de": "Gelöschte Ordner landen im Papierkorb, aber es gibt noch keine Ansicht dafür.",
+                "ja": "削除したフォルダーはごみ箱に移動しますが、ごみ箱を表示する画面はまだありません。",
+                "zh-cn": "已删除的文件夹会进入回收站，但目前还没有查看回收站的界面。",
+                "it": "Le cartelle eliminate finiscono nel cestino, ma non c'è ancora una schermata per vederlo.",
+                "ko": "삭제한 폴더는 휴지통으로 이동하지만, 아직 휴지통을 볼 수 있는 화면은 없습니다.",
+                "ru": "Удалённые папки попадают в корзину, но экрана для просмотра корзины пока нет."
+              }
+            },
+            {
+              "t": {
+                "pt": "Quem já tem a 1.0.0 instalada mantém a credencial interna antiga, de 32 dias, renovada a cada vez que o app abre. Se o app ficar mais de 32 dias sem ser aberto, essa credencial vence e não é reemitida: será preciso instalar de novo. Recomendamos instalação limpa da 1.0.1.",
+                "en": "Existing 1.0.0 installs keep the old 32-day internal credential, renewed every time the app opens. If the app stays closed for more than 32 days, that credential expires and is not re-issued: a reinstall is needed. A clean install of 1.0.1 is recommended.",
+                "es": "Las instalaciones existentes de la 1.0.0 conservan la credencial interna anterior, de 32 días, que se renueva cada vez que se abre la aplicación. Si la aplicación pasa más de 32 días sin abrirse, esa credencial caduca y no se vuelve a emitir: será necesario reinstalar. Recomendamos una instalación limpia de la 1.0.1.",
+                "fr": "Les installations 1.0.0 existantes conservent l'ancien identifiant interne de 32 jours, renouvelé à chaque ouverture de l'application. Si l'application reste fermée plus de 32 jours, cet identifiant expire et n'est pas réémis : il faut réinstaller. Nous recommandons une installation propre de la 1.0.1.",
+                "de": "Bestehende 1.0.0-Installationen behalten die alte interne Zugangsberechtigung mit 32 Tagen Gültigkeit, die bei jedem Start der App erneuert wird. Bleibt die App länger als 32 Tage geschlossen, läuft sie ab und wird nicht neu ausgestellt: Dann ist eine Neuinstallation nötig. Wir empfehlen eine saubere Neuinstallation von 1.0.1.",
+                "ja": "1.0.0 をインストール済みの環境では、有効期間 32 日の以前の内部認証情報がそのまま使われ、アプリを開くたびに更新されます。32 日を超えてアプリを開かないと期限が切れ、再発行されないため、再インストールが必要になります。1.0.1 のクリーンインストールをおすすめします。",
+                "zh-cn": "已安装 1.0.0 的用户会保留原有的 32 天内部凭据，每次打开应用时续期。如果超过 32 天未打开应用，该凭据会过期且不会重新签发，需要重新安装。建议全新安装 1.0.1。",
+                "it": "Le installazioni 1.0.0 esistenti mantengono la vecchia credenziale interna da 32 giorni, rinnovata a ogni apertura dell'app. Se l'app resta chiusa per più di 32 giorni, la credenziale scade e non viene riemessa: sarà necessario reinstallare. Consigliamo un'installazione pulita della 1.0.1.",
+                "ko": "이미 1.0.0을 설치한 경우 기존의 32일짜리 내부 자격 증명이 유지되며 앱을 열 때마다 갱신됩니다. 앱을 32일 넘게 열지 않으면 자격 증명이 만료되고 재발급되지 않으므로 다시 설치해야 합니다. 1.0.1을 새로 설치하는 것을 권장합니다.",
+                "ru": "В уже установленной 1.0.0 остаются прежние внутренние учётные данные сроком на 32 дня, которые обновляются при каждом запуске приложения. Если приложение не открывать больше 32 дней, они истекут и не будут выданы заново: потребуется переустановка. Рекомендуем чистую установку 1.0.1."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

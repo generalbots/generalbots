@@ -89,3 +89,7 @@ drive-shared-empty-title = Keine freigegebenen Dateien
 drive-shared-empty-desc = Mit Ihnen geteilte Dateien erscheinen hier. Teilen Sie eine eigene, um eine Prüfung zu starten.
 drive-list-error-title = Diese Liste konnte nicht geladen werden
 drive-list-error-desc = Drive hat nicht rechtzeitig geantwortet. Prüfen Sie die Verbindung und versuchen Sie es erneut.
+drive-file-too-big = exceeds the 75 MB per-file Drive limit
+drive-upload-summary-failed = {done} uploaded, {failed} failed
+drive-upload-not-completed = Upload not completed
+drive-close = Close

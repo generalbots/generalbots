@@ -51,6 +51,9 @@ function reconcile() {
         A.engineMode = cfg && cfg.mode ? cfg.mode : "";
         var live = cfg && typeof cfg.model === "string" ? cfg.model.trim() : "";
         A.engineModel = live;
+        /* Where the engine answers from, for surfaces that name it when the
+           bot's model list (and its destination) could not be read. */
+        A.engineEndpoint = cfg && cfg.endpoint_scope ? { scope: cfg.endpoint_scope, host: cfg.endpoint_host || "" } : null;
         var stale = A.defaultModel || "";
         if (!live || live === stale) { return; }
         A.staleModel = stale;

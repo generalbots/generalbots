@@ -45,7 +45,8 @@
     }
     if (note) {
       note.textContent = t(live ? "finish.media-live-note" : "finish.media-host-note");
-      note.className = "note " + (allAvailable ? "ok" : "warn");
+      note.classList.remove("ok", "warn");
+      note.classList.add(allAvailable ? "ok" : "warn");
     }
   }
 

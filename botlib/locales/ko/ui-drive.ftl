@@ -88,3 +88,7 @@ drive-shared-empty-title = 공유된 파일이 없습니다
 drive-shared-empty-desc = 공유받은 파일이 여기에 표시됩니다. 내 파일을 공유해 검토를 시작하세요.
 drive-list-error-title = 이 목록을 불러오지 못했습니다
 drive-list-error-desc = Drive가 제시간에 응답하지 않았습니다. 연결을 확인한 후 다시 시도하세요.
+drive-file-too-big = exceeds the 75 MB per-file Drive limit
+drive-upload-summary-failed = {done} uploaded, {failed} failed
+drive-upload-not-completed = Upload not completed
+drive-close = Close

@@ -75,17 +75,16 @@
 /* Activity blocks: assistant-blocks-mantis.css */
 
 .gb-composer-dock { padding: 0; }
-.gb-chat-view .gb-composer-inner, .gb-chat-view .gb-composer-card {
+.gb-chat-view .gb-composer-inner {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(215px, 260px);
     max-width: none; padding: 0; background: var(--id-surface-solid); box-shadow: none; border-radius: 0;
 }
 .gb-chat-view .gb-composer-inner { border-width: 1px 0 0; }
-.gb-chat-view .gb-composer-card { max-width: 732px; }
-.gb-chat-view .gb-composer-inner:focus-within, .gb-chat-view .gb-composer-card:focus-within {
+.gb-chat-view .gb-composer-inner:focus-within {
     border-color: var(--id-line); box-shadow: none;
 }
 /* Typing focus: the message box gets the focus ring (the textarea has none). */
-.gb-chat-view :is(.gb-composer-inner, .gb-composer-card):has(textarea:focus-visible) {
+.gb-chat-view .gb-composer-inner:has(textarea:focus-visible) {
     position: relative; z-index: 1; border-color: var(--id-accent); box-shadow: var(--id-focus);
 }
 .gb-composer-fields { display: flex; flex-direction: column; min-width: 0; }
@@ -95,7 +94,7 @@
 }
 .gb-composer-fields .gb-file-chips { padding: 8px 12px 0; }
 .gb-composer-fields .gb-file-chips:empty { padding: 0; }
-.gb-composer-fields :is(.gb-composer-row, .gb-composer-card-footer) {
+.gb-composer-fields .gb-composer-row {
     display: flex; align-items: stretch; gap: 0; min-height: 40px; padding: 0; margin: 0;
     border-top: 1px solid var(--id-line);
 }
@@ -131,13 +130,6 @@
 }
 .gb-motor .gb-model-btn-label { flex: 1; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .gb-motor .gb-model-btn:hover, .gb-usage-trigger:hover { background: var(--id-fill); }
-.gb-motor .gb-model-menu {
-    left: 0; right: 0; bottom: calc(100% + 33px); max-width: none; min-width: 0;
-    max-height: min(calc(50vh / var(--gb-zoom, 1)), 400px); overflow: auto; padding: 0;
-}
-.gb-motor .gb-model-menu-item, .gb-motor .gb-model-group-head, .gb-motor .gb-model-menu-action { border-radius: 0; }
-.gb-motor .gb-model-group { margin: 0; border-width: 0 0 1px; border-radius: 0; }
-.gb-motor .gb-model-group .gb-model-group { border: 0; }
 .gb-engine-toggles { min-height: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 5px 10px; }
 .gb-chat-view .gb-engine-toggle {
     display: inline-flex; align-items: center; gap: 6px; padding: 3px 0;
@@ -257,10 +249,9 @@
 .gb-perm-dock .gb-consent-deny { background: var(--id-surface-solid); }
 
 @media (max-width: 620px) {
-    .gb-chat-view .gb-composer-inner, .gb-chat-view .gb-composer-card { grid-template-columns: minmax(0, 1fr); }
+    .gb-chat-view .gb-composer-inner { grid-template-columns: minmax(0, 1fr); }
     .gb-motor { border-left: 0; }
     .gb-motor > .gb-engine-label { display: none; }
-    .gb-motor .gb-model-menu { bottom: 100%; }
     .gb-composer-keyhint { font-size: 0; }
     .gb-conversation { padding: 16px 12px; }
     .gb-msg-user { max-width: 88%; }
@@ -273,8 +264,3 @@
 .gb-chat-view .gb-msg-error { display: flex; flex-wrap: wrap; width: auto; }
 .gb-msg-error .gb-error-card { margin: 0; }
 .gb-msg-error .gb-error-actions { margin: 0; }
-.gb-motor .gb-model-group > .gb-model-group-list { display: none; }
-.gb-motor .gb-model-group.open > .gb-model-group-list { display: block; }
-.gb-motor .gb-model-group:not(.open) > .gb-model-group-head > .gb-model-group-caret { transform: none; }
-.gb-motor .gb-model-group > .gb-model-group-head { border-bottom: 1px solid var(--id-line); }
-.gb-motor .gb-model-menu-title { position: sticky; top: 0; z-index: 1; }

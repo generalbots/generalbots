@@ -26,6 +26,10 @@ struct ProgressSnapshot {
     percent: Option<u8>,
     done_bytes: u64,
     total_bytes: u64,
+    /// When the attempt last reported anything.
+    last_event: Option<std::time::Instant>,
+    /// The running attempt stopped reporting and was asked to stop.
+    stalled: bool,
 }
 
 impl AgentRuntimeManager {
@@ -93,12 +97,36 @@ pub fn agent_runtime_status(
 
         if _mgr.running.load(Ordering::Relaxed) {
             status.state = "installing";
-            if let Ok(snap) = _mgr.progress.lock() {
+            status.paused = false;
+            if let Ok(mut snap) = _mgr.progress.lock() {
                 status.step = snap.step.clone();
                 status.percent = snap.percent;
                 status.done_bytes = snap.done_bytes;
                 status.total_bytes = snap.total_bytes;
+                let quiet_for = snap.last_event.map(|at| at.elapsed()).unwrap_or_default();
+                if snap.stalled || super::watchdog::is_stalled(snap.step.as_deref(), quiet_for) {
+                    if !snap.stalled {
+                        log::warn!("agent_runtime: step {:?} silent for {quiet_for:?}; stopping it", snap.step);
+                        _mgr.cancel.store(true, Ordering::SeqCst);
+                        snap.stalled = true;
+                    }
+                    // A silent step is a stall, not a generic broken install:
+                    // both shells surface `stalled` with its reason + Retry.
+                    status.state = "stalled";
+                    status.last_error = Some(super::watchdog::stalled_error(snap.step.as_deref()));
+                }
             }
+        } else if status.state == "installing" {
+            // A partial state.json with no attempt running. Keep a recorded
+            // stall distinct from a generic failed attempt so both shells show
+            // "Installation stalled" with the reason and a Retry action.
+            let (state, paused) = super::watchdog::idle_partial(status.last_error.is_some());
+            let stalled = status
+                .last_error
+                .as_ref()
+                .map_or(false, |e| e.code == super::watchdog::CODE_STALLED);
+            status.state = if stalled { "stalled" } else { state };
+            status.paused = paused;
         }
         use super::host::RuntimeHost;
         Ok(status)
@@ -117,7 +145,15 @@ pub fn agent_runtime_install(
     #[cfg(all(target_os = "windows", feature = "gblite"))]
     {
         if _mgr.running.swap(true, Ordering::SeqCst) {
-            return Ok(());
+            let stalled = _mgr.progress.lock().map(|snap| snap.stalled).unwrap_or(false);
+            return if stalled {
+                Err("the previous attempt is still stopping; try again in a moment".into())
+            } else {
+                Ok(())
+            };
+        }
+        if let Ok(mut snap) = _mgr.progress.lock() {
+            *snap = ProgressSnapshot { last_event: Some(std::time::Instant::now()), ..Default::default() };
         }
         _mgr.cancel.store(false, Ordering::SeqCst);
 
@@ -133,10 +169,16 @@ pub fn agent_runtime_install(
                 progress,
             };
             let result = super::provision::run(&host, &stack, &events, &cancel);
-            running.store(false, Ordering::SeqCst);
             if let Err(code) = result {
                 log::info!("agent_runtime: provisioning ended: {code}");
+                let (step, stalled) = events.progress.lock()
+                    .map(|snap| (snap.step.clone(), snap.stalled))
+                    .unwrap_or_default();
+                let code = if stalled { super::watchdog::CODE_STALLED } else { code };
+                let state_path = stack.join("agent-runtime").join("state.json");
+                super::watchdog::record_unreported(&host, &state_path, step.as_deref(), code);
             }
+            running.store(false, Ordering::SeqCst);
         });
         Ok(())
     }
@@ -230,6 +272,7 @@ impl super::provision::ProvisionEvents for TauriEvents {
             snap.percent = Some(event.percent);
             snap.done_bytes = event.done_bytes;
             snap.total_bytes = event.total_bytes;
+            snap.last_event = Some(std::time::Instant::now());
         }
         use tauri::Emitter;
         let _ = self.app.emit("agent-runtime://progress", &event);

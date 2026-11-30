@@ -89,3 +89,7 @@ drive-shared-empty-title = No shared files
 drive-shared-empty-desc = Files shared with you appear here. Share one of yours to start a review.
 drive-list-error-title = This list could not be loaded
 drive-list-error-desc = Drive did not answer in time. Check your connection and try again.
+drive-file-too-big = exceeds the 75 MB per-file Drive limit
+drive-upload-summary-failed = {done} uploaded, {failed} failed
+drive-upload-not-completed = Upload not completed
+drive-close = Close

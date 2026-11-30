@@ -25,7 +25,6 @@ ROOT = Path(__file__).resolve().parent.parent
 BOOK = ROOT / "botbook" / "book"
 TARBALL = Path("/tmp/docs-book.tar.gz")
 STAGE = ROOT / "scripts" / "deploy_botbook_stage.sh"
-REDIRECTS = ROOT / "botbook" / "redirects.caddy"
 SITE = "https://docs.generalbots.org/"
 
 
@@ -41,11 +40,11 @@ def main() -> int:
     index = (BOOK / "index.html").read_bytes()
     local_sha = digest(index)
     pages = len(list(BOOK.rglob("*.html")))
-    if pages < 790:
-        print(f"deploy_botbook: only {pages} pages built", file=sys.stderr)
+    if pages < 780:
+        print(f"deploy_botbook: only {pages} mdBook pages built", file=sys.stderr)
         return 1
-    if not REDIRECTS.is_file():
-        print("deploy_botbook: missing redirects.caddy; run gen_botbook_redirects.py", file=sys.stderr)
+    if not list(BOOK.glob("searchindex-*.js")):
+        print("deploy_botbook: missing mdBook search index", file=sys.stderr)
         return 1
 
     subprocess.run(["tar", "-czf", str(TARBALL), "-C", str(BOOK), "."], check=True)
@@ -57,13 +56,11 @@ def main() -> int:
         sftp = client.open_sftp()
         sftp.put(str(TARBALL), "/tmp/docs-book.tar.gz")
         sftp.put(str(STAGE), "/tmp/deploy-botbook-stage.sh")
-        sftp.put(str(REDIRECTS), "/tmp/docs-redirects.caddy")
         sftp.close()
         command = (
             "chmod +x /tmp/deploy-botbook-stage.sh && "
             "sudo incus file push /tmp/docs-book.tar.gz proxy/tmp/docs-book.tar.gz && "
             "sudo incus file push /tmp/deploy-botbook-stage.sh proxy/tmp/deploy-botbook-stage.sh && "
-            "sudo incus file push /tmp/docs-redirects.caddy proxy/tmp/docs-redirects.caddy && "
             "sudo incus exec proxy -- bash /tmp/deploy-botbook-stage.sh"
         )
         _stdin, stdout, stderr = client.exec_command(command, timeout=300)

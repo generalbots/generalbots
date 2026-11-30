@@ -6,12 +6,16 @@
     flex: 1; display: none; flex-direction: column; overflow: hidden; }
 .gb-view-active { display: flex !important; }
 
-/* == Empty state ================================================== */
+/* == Empty state ==================================================
+   The composer stays docked at the bottom (same place as in a conversation);
+   the greeting is centred in the room above and the suggestions sit right
+   on top of the composer. */
 .gb-empty-state {
-    flex: 1; display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    padding: var(--id-space-6); gap: var(--id-space-5);
-    position: relative; z-index: 1; }
+    flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center;
+    padding: var(--id-space-6) var(--id-space-4) var(--id-space-3); gap: var(--id-space-5);
+    overflow-y: auto; position: relative; z-index: 1; }
+.gb-empty-state > .gb-greeting { margin-top: auto; }
+.gb-empty-state > .gb-suggestions { margin-top: auto; }
 .gb-greeting {
     font-family: var(--id-font); font-size: var(--id-text-4xl);
     font-weight: 600; color: var(--id-ink); text-align: center; line-height: 1.2; max-width: 480px; }
@@ -20,35 +24,15 @@
     text-align: center; max-width: 480px; }
 .gb-greeting-sub:empty { display: none; }
 
-/* ================================================================
-   Composer card (empty state, centred)
-   ================================================================ */
-.gb-composer-card {
-    width: 100%; max-width: 680px;
-    background: var(--id-surface); border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-panel); box-shadow: var(--id-shadow-card);
-    padding: var(--id-space-4);
-    transition: box-shadow var(--id-dur-normal) var(--id-ease);
-}
-.gb-composer-card:focus-within {
-    box-shadow: var(--id-shadow-card-hover); border-color: var(--id-accent);
-}
-.gb-input-empty, .gb-input-dock {
+.gb-input-dock {
     border: none; outline: none; resize: none;
     font-family: var(--id-font); font-size: var(--id-text-md);
     color: var(--id-ink); background: transparent; line-height: 1.6;
 }
-.gb-input-empty { width: 100%; }
-.gb-input-empty:focus-visible, .gb-input-dock:focus-visible {
+.gb-input-dock:focus-visible {
     box-shadow: none; border-radius: 0;
 }
-.gb-input-empty::placeholder, .gb-input-dock::placeholder { color: var(--id-gray-400); }
-.gb-composer-card-footer {
-    display: flex; align-items: center; gap: var(--id-space-2);
-    padding-top: var(--id-space-3); border-top: 1px solid var(--id-line-soft);
-    margin-top: var(--id-space-2);
-}
-.gb-composer-card-footer .gb-send-btn { margin-left: auto; }
+.gb-input-dock::placeholder { color: var(--id-gray-400); }
 
 /* ================================================================
    Suggestions (chips)

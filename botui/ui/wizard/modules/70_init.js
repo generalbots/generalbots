@@ -11,7 +11,7 @@
     var banner = document.createElement("div");
     banner.className = "card";
     banner.style.marginBottom = "14px";
-    banner.innerHTML = '<p class="note warn" style="margin:0">' + esc(t("nav.resume", { step: state.context.resume_step })) + '</p>';
+    banner.innerHTML = '<p class="note warn wz-m-0">' + esc(t("nav.resume", { step: state.context.resume_step })) + '</p>';
     el.body.insertBefore(banner, el.body.firstChild);
   }
 

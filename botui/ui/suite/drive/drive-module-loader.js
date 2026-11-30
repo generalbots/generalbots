@@ -13,7 +13,7 @@
         '/suite/drive/modules/03_utils.js',
         '/suite/drive/modules/04_bots.js',
         '/suite/drive/modules/04_discover.js',
-        '/suite/drive/modules/05_files.js',
+        '/suite/drive/modules/05_files.js?v=2',
         '/suite/drive/modules/05_files_lists.js',
         '/suite/drive/modules/05_files_tabs.js',
         '/suite/drive/modules/05b_photo_compress.js',

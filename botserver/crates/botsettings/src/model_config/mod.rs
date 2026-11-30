@@ -279,6 +279,10 @@ async fn handle_put_config(
         let ctx_size = config_value(&config_mgr, "llm-server-ctx-size");
         let model_file = new_central.get("model").cloned().unwrap_or_else(String::new);
 
+        if let Err(code) = ensure_engine().await {
+            log::error!("[model_config] local engine not available: {code}");
+            return Err(api_error(StatusCode::INTERNAL_SERVER_ERROR, code));
+        }
         use super::on_device_ai::runtime_ctl;
         let result =
             match runtime_ctl::desired_from_config(&model_file, &gpu_layers, &ctx_size) {
@@ -342,8 +346,11 @@ async fn handle_put_config(
 
 mod test_endpoint;
 pub mod accounts;
+mod engine_install;
+mod engine_ready;
 mod engine_update;
 mod local_runtime;
+pub(crate) use engine_ready::{ensure_engine, prepare_engine};
 pub(crate) mod write_sets;
 
 // ── GET /api/llm/config/modes — available modes for the edition ──────────

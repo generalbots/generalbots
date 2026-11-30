@@ -1,0 +1,48 @@
+/* == Spacing helpers =====================================================
+   The desktop shell serves the wizard under a Content-Security-Policy whose
+   style-src does not allow style="" attributes, so markup built by the
+   wizard scripts uses these classes instead. They are !important because
+   they stand in for inline declarations, which outrank every other rule. */
+
+.wz-m-0 { margin: 0 !important; }
+.wz-m-0-0-10 { margin: 0 0 10px !important; }
+.wz-m-8-0 { margin: 8px 0 !important; }
+.wz-m-8-0-0 { margin: 8px 0 0 !important; }
+.wz-mt-8 { margin-top: 8px !important; }
+.wz-mt-10 { margin-top: 10px !important; }
+.wz-mt-12 { margin-top: 12px !important; }
+.wz-mt-16 { margin-top: 16px !important; }
+.wz-mb-10 { margin-bottom: 10px !important; }
+.wz-mb-14 { margin-bottom: 14px !important; }
+.wz-gap-8 { gap: 8px !important; }
+.wz-pointer { cursor: pointer !important; }
+.wz-va-n2 { vertical-align: -2px !important; }
+
+/* Text for assistive technology only */
+.wz-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Results panel of the wizard self-test page */
+.wz-selftest-results {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99;
+  max-height: 45vh;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  background: #08090c;
+  border-top: 1px solid #2c313c;
+  font-size: 12px;
+}

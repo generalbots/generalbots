@@ -51,7 +51,6 @@
     .gb-sidebar,
     .gb-titlebar,
     .gb-composer-dock,
-    .gb-composer-card,
     .gb-status-bar,
     .gb-msg-toolbar,
     .gb-feedback-comment,
@@ -61,7 +60,6 @@
     .gb-nav,
     .gb-export-actions,
     #gbSettingsContainer,
-    #gbComposerCardEmpty,
     .gb-side-panel,
     [data-tauri-drag-region] {
         display: none !important;

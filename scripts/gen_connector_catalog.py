@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Connector catalog generator (#2080): `botbook/src/admin/channels/connectors/`.
+"""Connector catalog generator (#2080): `botbook/src/06-channels/connectors/`.
 
 Sources, all read directly:
 
@@ -338,6 +338,20 @@ def render_provider_section(provider: dict) -> list[str]:
         lines.append("- Actions: none declared")
     lines.append("")
     return lines
+
+
+def summary_block(pages: dict[str, str]) -> str:
+    lines = [CONN_BEGIN + "\n", "   - [Connector Catalog](./06-channels/connectors/index.md)\n"]
+    for category in CATEGORY_ORDER:
+        names = [name for name in pages if name.split("-")[0].removesuffix(".md") == category]
+        names.sort(key=lambda name: int(name.removesuffix(".md").split("-")[1]) if "-" in name else 1)
+        for name in names:
+            title = f"Connectors — {CATEGORY_TITLES[category]}"
+            if name != f"{category}.md":
+                title += " (continued)"
+            lines.append(f"   - [{title}](./06-channels/connectors/{name})\n")
+    lines.append(CONN_END + "\n")
+    return "".join(lines)
 
 
 def report() -> int:

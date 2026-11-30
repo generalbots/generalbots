@@ -23,6 +23,7 @@
     if (!Identity) { return; }
     var swatches = document.querySelectorAll(".accent-swatch");
     Array.prototype.forEach.call(swatches, function (swatch) {
+      swatch.style.setProperty("--swatch-color", swatch.getAttribute("data-accent"));
       swatch.addEventListener("click", function () {
         var hex = swatch.getAttribute("data-accent");
         applyAccent(hex);
@@ -51,8 +52,7 @@
       return '<button type="button" class="accent-swatch" data-accent="' + esc(p.hex) + '"' +
         ' aria-pressed="' + (pressed ? "true" : "false") + '"' +
         ' aria-label="' + esc(label) + '"' +
-        ' title="' + esc(label) + '"' +
-        ' style="--swatch-color:' + esc(p.hex) + '"></button>';
+        ' title="' + esc(label) + '"></button>';
     }).join("");
     return '' +
       '<div class="field">' +

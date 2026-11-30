@@ -289,6 +289,12 @@ pub const CODE_ENGINE_TOO_OLD: &str = "engine_too_old";
 pub const CODE_NOT_ENOUGH_MEMORY: &str = "not_enough_memory";
 /// Any other start failure.
 pub const CODE_START_FAILED: &str = "runtime_start_failed";
+/// The engine files changed since the install (checked before each start).
+pub use super::engine_integrity::CODE_ENGINE_INTEGRITY;
+
+fn integrity_code(reason: &str) -> Option<&'static str> {
+    reason.starts_with(CODE_ENGINE_INTEGRITY).then_some(CODE_ENGINE_INTEGRITY)
+}
 
 /// Why the engine stopped, from what it wrote to its log during the start.
 pub fn classify_failure(log_text: &str) -> &'static str {
@@ -308,14 +314,14 @@ pub fn classify_failure(log_text: &str) -> &'static str {
 /// Classify a start failure from the engine log, record it and return the
 /// formatted message. Used by both [`ensure_inner`] and the restart endpoint.
 pub fn handle_start_failure(model_file: &str, log_mark: u64, reason: &str) -> String {
-    let code = classify_failure(&llm_log_since(log_mark));
+    let code = integrity_code(reason).unwrap_or_else(|| classify_failure(&llm_log_since(log_mark)));
     record_failure(Some((model_file.to_string(), code)));
     format!("{code}: {reason}")
 }
 
 /// The code at the start of a [`EnsureOutcome::Failed`] message.
 pub fn failure_code(reason: &str) -> &'static str {
-    [CODE_ENGINE_TOO_OLD, CODE_NOT_ENOUGH_MEMORY]
+    [CODE_ENGINE_TOO_OLD, CODE_NOT_ENOUGH_MEMORY, CODE_ENGINE_INTEGRITY]
         .into_iter()
         .find(|code| reason.starts_with(code))
         .unwrap_or(CODE_START_FAILED)

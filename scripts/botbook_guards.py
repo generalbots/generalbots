@@ -81,7 +81,7 @@ VERSION_RE = re.compile(
 )
 PORT_RE = re.compile(r"\bport\s+(\d{2,5})\b|:(\d{4,5})\b")
 PRODUCT_MAJORS = {"6", "7"}
-ALLOWED_ORPHANS = {"README.md", "index.md", "SUMMARY.md"}
+ALLOWED_ORPHANS = {"README.md", "SUMMARY.md"}
 
 
 @dataclass(frozen=True)
@@ -108,9 +108,7 @@ def read(path: Path) -> str:
 def slugify(heading: str) -> str:
     text = heading.strip().lower().replace("`", "")
     text = re.sub(r"[^\w\s-]", "", text)
-    text = re.sub(r"\s+", "-", text)
-    # MkDocs/Python-Markdown collapses runs of separators; match its anchors.
-    return re.sub(r"-+", "-", text)
+    return re.sub(r"\s+", "-", text)
 
 
 def pages(book: Path) -> list[Path]:

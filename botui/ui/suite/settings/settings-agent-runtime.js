@@ -3,7 +3,9 @@
  *
  * Reads the existing /api/product status (no new endpoint) and, in the desktop
  * application only, drives the Tauri bridge for install/cancel/remove/update.
- * Polls every 1.5 s ONLY while installing, and stops when the card is removed.
+ * Polls every 1.5 s ONLY while installing; a failed, paused or stalled state
+ * ends the poll and shows why it stopped, with a retry action. The card is
+ * also stopped when the panel is removed from the document.
  */
 (function () {
   var T = window.GBSettingsAgentRuntimeText || {};
@@ -17,6 +19,7 @@
     ready: "ready", unsupported: "unsupported", wsl_missing: "needs_wsl",
     distro_missing: "not_installed", runtime_not_installed: "not_installed",
     installing: "installing", paused: "paused", broken: "broken",
+    failed: "failed", stalled: "stalled",
     needs_reboot: "needs_reboot", policy_blocked: "policy_blocked",
     needs_virtualization: "needs_virtualization"
   };
@@ -41,7 +44,9 @@
       progress_percent: status.progress_percent != null ? status.progress_percent : status.percent,
       progress_done_bytes: status.progress_done_bytes || status.done_bytes || 0,
       progress_total_bytes: status.progress_total_bytes || status.total_bytes || 0,
-      last_error: status.last_error || null,
+      last_error: status.last_error || (status.last_error_detail
+        ? { code: status.last_error_code || "", detail: status.last_error_detail }
+        : null),
       last_error_code: status.last_error_code || "",
       paused: !!status.paused
     };
@@ -92,6 +97,20 @@
     return localPaused && state !== "installing" && state !== "ready" ? "paused" : state;
   }
 
+  /* An attempt that is no longer running: show why it stopped and how to retry. */
+  var STOPPED = { broken: true, failed: true, paused: true, stalled: true };
+
+  /* Backend detail first, then a localized clause, then the mapped error.
+     Never show a raw state or a bare error code to the user. */
+  function stoppedReason(state, err) {
+    if (err && err.detail) return String(err.detail);
+    if (typeof T.reason === "function") {
+      var reason = T.reason(state);
+      if (reason) return reason;
+    }
+    return err ? T.error(err.code || "") : "";
+  }
+
   function card(panel, status) {
     var state = stateOf(status);
     var html = '<div class="setting-card gb-art-card">';
@@ -131,11 +150,10 @@
     }
     var err = status.last_error || (status.last_error_code
       ? { code: status.last_error_code } : null);
-    if (state === "broken" && err) {
-      html += '<p class="setting-desc">' + esc(T.error(err.code)) + "</p>";
-      if (err.detail) {
-        html += "<details class=\"gb-art-tech\"><summary>" + esc(T.text.details()) +
-          "</summary><p class=\"setting-desc\">" + esc(err.detail) + "</p></details>";
+    if (STOPPED[state]) {
+      var reason = stoppedReason(state, err);
+      if (reason) {
+        html += '<p class="setting-desc">' + esc(T.text.failed(reason)) + "</p>";
       }
     }
     if (state === "policy_blocked") {
@@ -145,7 +163,8 @@
         '<button type="button" class="btn-secondary btn-sm" data-gb-art="copy" id="gbArtCopyIt">' +
         esc(T.text.copy()) + "</button></div>";
     }
-    if (state === "not_installed" || state === "needs_wsl" || state === "paused" || state === "broken") {
+    if (state === "not_installed" || state === "needs_wsl" || state === "paused" ||
+        state === "broken" || state === "failed" || state === "stalled") {
       html += '<p class="setting-desc">' + esc(T.text.experimental()) + "</p>";
     }
     html += '<div class="gb-art-actions" role="group">';
@@ -179,6 +198,8 @@
         return '<button type="button" class="btn-primary btn-sm" data-gb-art="continue">' +
           esc(t("settings-agent-runtime-continue", "Continue")) + "</button>";
       case "broken":
+      case "failed":
+      case "stalled":
         return '<button type="button" class="btn-primary btn-sm" data-gb-art="retry">' +
           esc(T.text.retry()) + "</button>";
       case "ready":
