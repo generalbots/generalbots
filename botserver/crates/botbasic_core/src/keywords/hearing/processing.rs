@@ -210,26 +210,65 @@ pub async fn process_qrcode(
     }
 }
 
+/// Resolves the BotModels base URL the same way the bot configuration and the
+/// process environment define it (`botmodels-host`/`BOTMODELS_HOST`,
+/// `botmodels-port`/`BOTMODELS_PORT`), defaulting to the local port.
+///
+/// Reading only `BOTMODELS_URL` left the URL empty in deployments that
+/// provision `BOTMODELS_HOST`, so the request went to a relative path and
+/// speech-to-text could never answer.
+fn botmodels_base_url(state: &Arc<dyn BasicRuntime>) -> Option<String> {
+    let host = state.config_value("botmodels-host")?;
+    let host = host.trim().trim_end_matches('/').to_string();
+    if host.is_empty() {
+        return None;
+    }
+    if host.starts_with("http://") || host.starts_with("https://") {
+        return Some(host);
+    }
+    let host = if host == "0.0.0.0" {
+        "127.0.0.1".to_string()
+    } else {
+        host
+    };
+    let port = state
+        .config_value("botmodels-port")
+        .filter(|port| !port.trim().is_empty())
+        .unwrap_or_else(|| "8085".to_string());
+    Some(format!("http://{host}:{port}"))
+}
+
+fn botmodels_api_key(state: &Arc<dyn BasicRuntime>) -> Result<String, String> {
+    state
+        .config_value("botmodels-api-key")
+        .map(|key| key.trim().to_string())
+        .filter(|key| !key.is_empty())
+        .ok_or_else(|| "BotModels API key is not configured".to_string())
+}
+
 pub async fn process_audio_to_text(
-    _state: &Arc<dyn BasicRuntime>,
+    state: &Arc<dyn BasicRuntime>,
     audio_url: &str,
 ) -> Result<(String, Option<serde_json::Value>), String> {
-    let botmodels_url =
-        std::env::var("BOTMODELS_URL").unwrap_or_else(|_| "".to_string());
+    let botmodels_url = botmodels_base_url(state)
+        .ok_or_else(|| "BotModels host is not configured".to_string())?;
+    let api_key = botmodels_api_key(state)?;
 
     let client = reqwest::Client::new();
 
     let audio_data = download_attachment(audio_url).await?;
 
-    // botmodels exposes /api/speech/totext (no hyphen) and expects multipart.
+    // botmodels exposes /api/speech/totext (no hyphen), expects multipart and
+    // requires the same key the other botmodels routes use (X-API-Key).
     let part = reqwest::multipart::Part::bytes(audio_data.to_vec())
-        .file_name("audio")
-        .mime_str("application/octet-stream")
+        .file_name("audio.webm")
+        .mime_str("audio/webm")
         .map_err(|e| format!("Failed to build multipart body: {e}"))?;
     let form = reqwest::multipart::Form::new().part("file", part);
 
     let response = client
         .post(format!("{botmodels_url}{}", Urls::BOTMODELS_SPEECH_TO_TEXT))
+        .header("X-API-Key", api_key)
         .multipart(form)
         .send()
         .await
