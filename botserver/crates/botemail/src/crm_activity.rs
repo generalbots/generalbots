@@ -52,12 +52,6 @@ struct ContactRow {
     id: Uuid,
 }
 
-#[derive(Debug, QueryableByName)]
-struct DealRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
-}
-
 fn actor(conn: &mut PgConnection, headers: &HeaderMap) -> Option<ActorRow> {
     let email = email_from_jwt(headers).or_else(|| email_from_session(headers))?;
     diesel::sql_query(
@@ -115,19 +109,6 @@ fn matching_contacts(
     .into_iter()
     .map(|row| row.id)
     .collect()
-}
-
-fn latest_deal(conn: &mut PgConnection, contact_id: Uuid, branch_id: Uuid) -> Option<Uuid> {
-    diesel::sql_query(
-        "SELECT d.id FROM crm_deals d \
-         WHERE d.contact_id = $1 AND d.branch_id = $2 \
-         ORDER BY d.created_at DESC NULLS LAST LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(contact_id)
-    .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .get_result::<DealRow>(conn)
-    .ok()
-    .map(|row| row.id)
 }
 
 fn already_recorded(
@@ -244,7 +225,6 @@ pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &Outbou
             if already_recorded(&mut conn, branch_id, contact_id, &description) {
                 continue;
             }
-            let deal_id = latest_deal(&mut conn, contact_id, branch_id);
             let now = Utc::now();
             let insert = diesel::insert_into(crm_activities::table)
                 .values((
@@ -256,7 +236,10 @@ pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &Outbou
                     crm_activities::activity_type.eq("email"),
                     crm_activities::subject.eq(Some(subject.clone())),
                     crm_activities::description.eq(Some(description)),
-                    crm_activities::opportunity_id.eq(deal_id),
+                    // crm_activities.opportunity_id references crm_opportunities,
+                    // not crm_deals. A deal id here violates that FK and drops
+                    // the whole activity; the deal is named in the description.
+                    crm_activities::opportunity_id.eq(None::<Uuid>),
                     crm_activities::created_at.eq(now),
                 ))
                 .execute(&mut conn);

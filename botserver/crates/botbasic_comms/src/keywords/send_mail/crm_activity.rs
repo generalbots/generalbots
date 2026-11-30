@@ -38,12 +38,6 @@ struct ContactRow {
 }
 
 #[derive(Debug, QueryableByName)]
-struct DealRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
-}
-
-#[derive(Debug, QueryableByName)]
 struct ActorRow {
     #[diesel(sql_type = diesel::sql_types::Bool)]
     is_admin: bool,
@@ -149,17 +143,6 @@ pub(super) fn record_outbound(
                 continue;
             }
 
-            let deal_id = diesel::sql_query(
-                "SELECT d.id FROM crm_deals d \
-                 WHERE d.contact_id = $1 AND d.branch_id = $2 \
-                 ORDER BY d.created_at DESC NULLS LAST LIMIT 1",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(contact.id)
-            .bind::<diesel::sql_types::Uuid, _>(tenant.branch_id)
-            .get_result::<DealRow>(&mut conn)
-            .ok()
-            .map(|row| row.id);
-
             let insert = diesel::insert_into(crm_activities::table)
                 .values((
                     crm_activities::id.eq(Uuid::new_v4()),
@@ -170,7 +153,9 @@ pub(super) fn record_outbound(
                     crm_activities::activity_type.eq("email"),
                     crm_activities::subject.eq(Some(subject.clone())),
                     crm_activities::description.eq(Some(description)),
-                    crm_activities::opportunity_id.eq(deal_id),
+                    // crm_activities.opportunity_id references crm_opportunities,
+                    // not crm_deals; a deal id violates the FK and drops the row.
+                    crm_activities::opportunity_id.eq(None::<Uuid>),
                     crm_activities::created_at.eq(Utc::now()),
                 ))
                 .execute(&mut conn);
