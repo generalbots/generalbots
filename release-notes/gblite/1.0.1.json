@@ -209,6 +209,58 @@
             },
             {
               "b": {
+                "pt": "Cores de destaque:",
+                "en": "Accent colours:",
+                "es": "Colores de acento:",
+                "fr": "Couleurs d'accentuation :",
+                "de": "Akzentfarben:",
+                "ja": "アクセントカラー：",
+                "zh-cn": "强调色：",
+                "it": "Colori di evidenziazione:",
+                "ko": "강조 색상:",
+                "ru": "Цвета акцента:"
+              },
+              "t": {
+                "pt": "na etapa Boas-vindas, as amostras de cor aparecem de novo, e a barra de andamento do Modo Agente avança na etapa Instalar.",
+                "en": "on the Welcome step, the colour swatches show again, and the Agent Mode progress bar moves on the Install step.",
+                "es": "en el paso «Welcome», las muestras de color vuelven a verse, y la barra de progreso de Agent Mode avanza en el paso «Install».",
+                "fr": "à l'étape « Welcome », les pastilles de couleur s'affichent de nouveau, et la barre de progression d'Agent Mode avance à l'étape « Install ».",
+                "de": "Im Schritt „Welcome“ sind die Farbfelder wieder zu sehen, und der Fortschrittsbalken von Agent Mode bewegt sich im Schritt „Install“.",
+                "ja": "「Welcome」ステップで色の見本が再び表示され、「Install」ステップで Agent Mode の進行状況バーが進むようになりました。",
+                "zh-cn": "“Welcome”步骤中的颜色色块重新显示，“Install”步骤中 Agent Mode 的进度条也会正常前进。",
+                "it": "nel passaggio «Welcome» i campioni di colore sono di nuovo visibili, e la barra di avanzamento di Agent Mode avanza nel passaggio «Install».",
+                "ko": "'Welcome' 단계에서 색상 견본이 다시 표시되고, 'Install' 단계에서 Agent Mode 진행 막대가 움직입니다.",
+                "ru": "на шаге «Welcome» снова видны образцы цветов, а на шаге «Install» движется индикатор установки Agent Mode."
+              }
+            },
+            {
+              "b": {
+                "pt": "Instalação do Modo Agente:",
+                "en": "Agent Mode install:",
+                "es": "Instalación de Agent Mode:",
+                "fr": "Installation d'Agent Mode :",
+                "de": "Installation von Agent Mode:",
+                "ja": "Agent Mode のインストール：",
+                "zh-cn": "Agent Mode 安装：",
+                "it": "Installazione di Agent Mode:",
+                "ko": "Agent Mode 설치:",
+                "ru": "Установка Agent Mode:"
+              },
+              "t": {
+                "pt": "se ela para com erro ou deixa de avançar, a etapa Instalar mostra o motivo e \"Tentar novamente\", em vez de ficar em \"Instalando\".",
+                "en": "if it stops with an error or makes no progress, the Install step shows the reason and \"Try again\" instead of staying on \"Installing\".",
+                "es": "si se detiene con un error o deja de avanzar, el paso «Install» muestra el motivo y «Try again», en lugar de quedarse en «Installing».",
+                "fr": "si elle s'arrête sur une erreur ou n'avance plus, l'étape « Install » en affiche la raison et « Try again », au lieu de rester sur « Installing ».",
+                "de": "Bricht sie mit einem Fehler ab oder kommt sie nicht mehr voran, zeigt der Schritt „Install“ den Grund und „Try again“, statt auf „Installing“ stehen zu bleiben.",
+                "ja": "エラーで止まったり進まなくなったりした場合、「Install」ステップは「Installing」のままにならず、理由と「Try again」を表示します。",
+                "zh-cn": "如果安装出错停止或不再推进，“Install”步骤会显示原因和“Try again”，而不是一直停在“Installing”。",
+                "it": "se si ferma con un errore o non avanza più, il passaggio «Install» mostra il motivo e «Try again», invece di restare su «Installing».",
+                "ko": "오류로 멈추거나 더 이상 진행되지 않으면 'Install' 단계가 'Installing'에 머무르지 않고 이유와 'Try again'을 보여 줍니다.",
+                "ru": "если она останавливается с ошибкой или перестаёт продвигаться, шаг «Install» показывает причину и «Try again», а не остаётся на «Installing»."
+              }
+            },
+            {
+              "b": {
                 "pt": "Computadores lentos:",
                 "en": "Slow computers:",
                 "es": "Equipos lentos:",
@@ -498,6 +550,32 @@
                 "ko": "Agent Mode가 설치되어 있지 않아도 열리며 'Install Agent Mode'를 제안합니다.",
                 "ru": "открывается, даже если Agent Mode не установлен, и предлагает «Install Agent Mode»."
               }
+            },
+            {
+              "b": {
+                "pt": "Motor local:",
+                "en": "Local engine:",
+                "es": "Motor local:",
+                "fr": "Moteur local :",
+                "de": "Lokale Engine:",
+                "ja": "ローカルエンジン：",
+                "zh-cn": "本地引擎：",
+                "it": "Motore locale:",
+                "ko": "로컬 엔진:",
+                "ru": "Локальный движок:"
+              },
+              "t": {
+                "pt": "baixar ou usar um modelo deste computador instala o motor de que ele precisa; se a instalação falhar, o app avisa. Antes de iniciar, o motor é conferido: se os arquivos dele mudaram desde a instalação, ele não inicia e Configurações oferece \"Reinstalar o motor local\".",
+                "en": "downloading or using a model on this computer installs the engine it needs; if the install fails, the app tells you. The engine is checked before it starts: if its files changed since the install, it does not start and Settings offers \"Reinstall the local engine\".",
+                "es": "descargar o usar un modelo en este equipo instala el motor que necesita; si la instalación falla, la aplicación te avisa. El motor se comprueba antes de iniciarse: si sus archivos cambiaron desde la instalación, no se inicia y la configuración ofrece «Reinstall the local engine».",
+                "fr": "télécharger ou utiliser un modèle sur cet ordinateur installe le moteur dont il a besoin ; si l'installation échoue, l'application vous prévient. Le moteur est vérifié avant de démarrer : si ses fichiers ont changé depuis l'installation, il ne démarre pas et les Paramètres proposent « Reinstall the local engine ».",
+                "de": "Wenn Sie ein Modell auf diesem Computer herunterladen oder verwenden, wird die dafür nötige Engine installiert; schlägt die Installation fehl, sagt die App Bescheid. Vor dem Start wird die Engine geprüft: Haben sich ihre Dateien seit der Installation geändert, startet sie nicht, und die Einstellungen bieten „Reinstall the local engine“ an.",
+                "ja": "このパソコンでモデルをダウンロードまたは使用すると、必要なエンジンがインストールされます。インストールに失敗した場合はアプリが知らせます。エンジンは起動前に確認され、インストール後にファイルが変更されていると起動せず、設定に「Reinstall the local engine」が表示されます。",
+                "zh-cn": "在本机下载或使用模型时，会安装它所需的引擎；如果安装失败，应用会提示你。引擎启动前会进行检查：如果其文件在安装后被更改，引擎不会启动，设置中会提供“Reinstall the local engine”。",
+                "it": "scaricare o usare un modello su questo computer installa il motore di cui ha bisogno; se l'installazione non riesce, l'app ti avvisa. Il motore viene verificato prima dell'avvio: se i suoi file sono cambiati dall'installazione, non si avvia e le Impostazioni propongono «Reinstall the local engine».",
+                "ko": "이 컴퓨터에서 모델을 내려받거나 사용하면 필요한 엔진이 설치되며, 설치에 실패하면 앱이 알려 줍니다. 엔진은 시작 전에 확인되며, 설치 후 파일이 바뀌었으면 시작하지 않고 설정에서 'Reinstall the local engine'을 제안합니다.",
+                "ru": "при загрузке или использовании модели на этом компьютере устанавливается нужный ей движок; если установка не удалась, приложение сообщит об этом. Перед запуском движок проверяется: если его файлы изменились после установки, он не запускается, а в настройках появляется «Reinstall the local engine»."
+              }
             }
           ]
         },
@@ -644,6 +722,32 @@
                 "ko": "무료 모델을 선택하면 이 컴퓨터 밖에서 실행된다는 안내가 항상 표시됩니다.",
                 "ru": "всякий раз, когда выбран этот движок, приложение предупреждает, что он работает вне этого компьютера."
               }
+            },
+            {
+              "b": {
+                "pt": "Menu de motores:",
+                "en": "Engine menu:",
+                "es": "Menú de motores:",
+                "fr": "Menu des moteurs :",
+                "de": "Engine-Menü:",
+                "ja": "エンジンメニュー：",
+                "zh-cn": "引擎菜单：",
+                "it": "Menu dei motori:",
+                "ko": "엔진 메뉴:",
+                "ru": "Меню движков:"
+              },
+              "t": {
+                "pt": "na caixa de mensagem, ele lista todos os motores disponíveis, e não só o que está em uso: assinaturas, os modelos das suas chaves de provedor (um grupo por provedor) e os modelos deste computador, cada um com o logotipo do seu provedor. Ele sempre abre para cima e rola por dentro quando a janela é baixa.",
+                "en": "in the message box, it lists every engine available, not only the one in use: subscriptions, the models of your own provider keys (one group per provider) and the models on this computer, each with its provider's logo. It always opens upward and scrolls inside when the window is short.",
+                "es": "en el cuadro de mensaje, muestra todos los motores disponibles, no solo el que está en uso: suscripciones, los modelos de tus propias claves de proveedor (un grupo por proveedor) y los modelos de este equipo, cada uno con el logotipo de su proveedor. Siempre se abre hacia arriba y se desplaza por dentro cuando la ventana es baja.",
+                "fr": "dans la zone de message, il liste tous les moteurs disponibles, pas seulement celui en cours d'utilisation : abonnements, modèles de vos propres clés de fournisseur (un groupe par fournisseur) et modèles de cet ordinateur, chacun avec le logo de son fournisseur. Il s'ouvre toujours vers le haut et défile à l'intérieur quand la fenêtre est basse.",
+                "de": "Im Nachrichtenfeld listet es alle verfügbaren Engines auf, nicht nur die aktive: Abonnements, die Modelle Ihrer eigenen Anbieterschlüssel (eine Gruppe pro Anbieter) und die Modelle auf diesem Computer, jeweils mit dem Logo des Anbieters. Es öffnet sich immer nach oben und scrollt in sich, wenn das Fenster niedrig ist.",
+                "ja": "メッセージ入力欄のメニューに、使用中のエンジンだけでなく、利用できるすべてのエンジンが表示されます。サブスクリプション、ご自身のプロバイダーキーのモデル（プロバイダーごとのグループ）、このパソコンのモデルが、それぞれプロバイダーのロゴ付きで並びます。メニューは常に上向きに開き、ウィンドウの高さが低いときは中でスクロールします。",
+                "zh-cn": "消息输入框中的菜单会列出所有可用引擎，而不只是正在使用的那个：订阅、你自己的提供商密钥对应的模型（每个提供商一组）以及本机模型，并各自带有提供商的标志。菜单总是向上展开，窗口较矮时可在菜单内滚动。",
+                "it": "nella casella dei messaggi, elenca tutti i motori disponibili, non solo quello in uso: abbonamenti, i modelli delle tue chiavi di provider (un gruppo per provider) e i modelli di questo computer, ciascuno con il logo del suo provider. Si apre sempre verso l'alto e scorre al suo interno quando la finestra è bassa.",
+                "ko": "메시지 입력창의 메뉴에 사용 중인 엔진뿐 아니라 사용할 수 있는 모든 엔진이 표시됩니다. 구독, 본인 제공자 키의 모델(제공자별 그룹), 이 컴퓨터의 모델이 각각 제공자 로고와 함께 나옵니다. 메뉴는 항상 위쪽으로 열리고, 창이 낮으면 메뉴 안에서 스크롤됩니다.",
+                "ru": "в поле сообщения оно показывает все доступные движки, а не только используемый: подписки, модели ваших собственных ключей провайдеров (по группе на провайдера) и модели на этом компьютере, каждый с логотипом своего провайдера. Меню всегда открывается вверх и прокручивается внутри, если окно невысокое."
+              }
             }
           ]
         }
@@ -767,6 +871,58 @@
                 "it": "seguono il formato della tua lingua.",
                 "ko": "사용 언어의 형식으로 표시됩니다.",
                 "ru": "отображаются в формате вашего языка."
+              }
+            },
+            {
+              "b": {
+                "pt": "Na instalação guiada,",
+                "en": "In the setup wizard,",
+                "es": "En la instalación guiada,",
+                "fr": "Dans l'installation guidée,",
+                "de": "In der geführten Einrichtung",
+                "ja": "セットアップウィザード：",
+                "zh-cn": "安装向导：",
+                "it": "Nell'installazione guidata,",
+                "ko": "설치 마법사:",
+                "ru": "В мастере установки"
+              },
+              "t": {
+                "pt": "a etapa Modelo do assistente mostra o Modelo gratuito já escolhido e travado; os outros motores aparecem esmaecidos e podem ser escolhidos depois, em Configurações › Modelo.",
+                "en": "the engine step shows the Free model already chosen and locked; the other engines are dimmed and can be chosen later in Settings › Model.",
+                "es": "el paso del motor muestra el modelo gratuito ya elegido y bloqueado; los demás motores aparecen atenuados y se pueden elegir después en «Settings › Model».",
+                "fr": "l'étape du moteur affiche le modèle gratuit déjà choisi et verrouillé ; les autres moteurs sont grisés et peuvent être choisis plus tard dans « Settings › Model ».",
+                "de": "zeigt der Engine-Schritt das kostenlose Modell bereits ausgewählt und gesperrt; die anderen Engines sind abgeblendet und lassen sich später unter „Settings › Model“ wählen.",
+                "ja": "エンジンのステップでは無料モデルが選択済み・固定で表示され、ほかのエンジンは淡色表示になります。ほかのエンジンはあとで「Settings › Model」で選べます。",
+                "zh-cn": "引擎步骤中，免费模型已预先选中并锁定；其他引擎显示为灰色，可稍后在“Settings › Model”中选择。",
+                "it": "il passaggio del motore mostra il modello gratuito già scelto e bloccato; gli altri motori appaiono attenuati e si possono scegliere più tardi in «Settings › Model».",
+                "ko": "엔진 단계에서 무료 모델이 미리 선택되어 잠긴 상태로 표시되고, 다른 엔진은 흐리게 표시됩니다. 다른 엔진은 나중에 'Settings › Model'에서 선택할 수 있습니다.",
+                "ru": "на шаге выбора движка бесплатная модель уже выбрана и закреплена; остальные движки затемнены, их можно выбрать позже в разделе «Settings › Model»."
+              }
+            },
+            {
+              "b": {
+                "pt": "Conversa vazia:",
+                "en": "Empty conversation:",
+                "es": "Conversación vacía:",
+                "fr": "Conversation vide :",
+                "de": "Leere Unterhaltung:",
+                "ja": "空の会話：",
+                "zh-cn": "空白对话：",
+                "it": "Conversazione vuota:",
+                "ko": "빈 대화:",
+                "ru": "Пустой разговор:"
+              },
+              "t": {
+                "pt": "a caixa de mensagem fica embaixo, no mesmo lugar e tamanho de uma conversa em andamento, com as sugestões logo acima dela.",
+                "en": "the message box sits at the bottom, in the same place and size as in an ongoing conversation, with the suggestions right above it.",
+                "es": "el cuadro de mensaje queda abajo, en el mismo lugar y con el mismo tamaño que en una conversación en curso, con las sugerencias justo encima.",
+                "fr": "la zone de message reste en bas, au même endroit et à la même taille que dans une conversation en cours, avec les suggestions juste au-dessus.",
+                "de": "Das Nachrichtenfeld steht unten, an derselben Stelle und in derselben Größe wie in einer laufenden Unterhaltung, mit den Vorschlägen direkt darüber.",
+                "ja": "メッセージ入力欄は、会話中と同じ位置・同じ大きさで下部に表示され、そのすぐ上に提案が並びます。",
+                "zh-cn": "消息输入框位于底部，位置和大小与进行中的对话相同，建议就显示在它的正上方。",
+                "it": "la casella dei messaggi resta in basso, nella stessa posizione e con le stesse dimensioni di una conversazione in corso, con i suggerimenti subito sopra.",
+                "ko": "메시지 입력창이 진행 중인 대화와 같은 위치, 같은 크기로 아래쪽에 있고, 바로 위에 추천 항목이 표시됩니다.",
+                "ru": "поле сообщения находится внизу, на том же месте и того же размера, что и в идущем разговоре, а подсказки — прямо над ним."
               }
             }
           ]
