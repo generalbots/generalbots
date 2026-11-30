@@ -21,11 +21,14 @@
     return (window.ChatState && window.ChatState.currentSessionId) || "";
   }
 
-  function currentModel() {
+  function currentModelInfo() {
     var picker = document.getElementById("modelPicker");
-    if (!picker) return "";
+    if (!picker) return { label: "", value: "" };
     var opt = picker.options[picker.selectedIndex];
-    return (opt && (opt.textContent || opt.value)) || picker.value || "";
+    return {
+      label: (opt && (opt.textContent || opt.value)) || picker.value || "",
+      value: (opt && opt.value) || picker.value || ""
+    };
   }
 
   function connectionInfo() {
@@ -89,7 +92,9 @@
         '<button type="button" id="chatStatusCopySession" class="gb-chat-es-copy" aria-label="' + t("chat-status-copy-session", "Copy session id") + '" title="' + t("chat-status-copy-session", "Copy session id") + '">⧉</button>' +
       '</span>' +
       '<span class="gb-chat-es-sep" aria-hidden="true">·</span>' +
-      '<span class="gb-chat-es-item"><span class="gb-chat-es-label" data-i18n="chat-status-model">Model</span> <span id="chatStatusModel" class="gb-chat-es-value"></span></span>' +
+      '<span class="gb-chat-es-item gb-chat-es-model"><span class="gb-chat-es-label" data-i18n="chat-status-model">Model</span> ' +
+        '<span id="chatStatusModelLogo" class="gb-chat-es-logo" aria-hidden="true"></span>' +
+        '<span id="chatStatusModel" class="gb-chat-es-value"></span></span>' +
       '<span class="gb-chat-es-sep" aria-hidden="true">·</span>' +
       '<span class="gb-chat-es-item"><span class="gb-chat-es-label" data-i18n="chat-status-state">State</span> <span id="chatStatusTurn" class="gb-chat-es-value"></span></span>';
 
@@ -109,7 +114,8 @@
     var bot = currentBot();
     var sid = currentSession();
     var shortSid = sid ? (sid.length > 12 ? sid.slice(0, 8) + "…" + sid.slice(-4) : sid) : t("chat-status-no-session", "—");
-    var model = currentModel() || "—";
+    var modelInfo = currentModelInfo();
+    var model = modelInfo.label || "—";
     var turn = turnInfo();
     // Write phase: no layout reads below.
     if (connItem) connItem.dataset.state = conn.key;
@@ -120,6 +126,12 @@
     if (sessEl) sessEl.title = sid || "";
     var copyBtn = document.getElementById("chatStatusCopySession");
     if (copyBtn) copyBtn.disabled = !sid;
+    var logo = document.getElementById("chatStatusModelLogo");
+    if (logo) {
+      var P = window.GBChatAssistantParity;
+      logo.innerHTML = P && typeof P.engineLogo === "function"
+        ? P.engineLogo(modelInfo.value, modelInfo.label, "", "") : "";
+    }
     text(document.getElementById("chatStatusModel"), model);
     text(document.getElementById("chatStatusTurn"), turn);
   }
