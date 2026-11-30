@@ -16,6 +16,7 @@ use botcore::urls::ApiUrls;
 use botcore::shared::state::AppState;
 
 pub mod transcription;
+pub mod stt;
 pub mod minutes;
 pub mod conversations;
 pub mod conversation_types;

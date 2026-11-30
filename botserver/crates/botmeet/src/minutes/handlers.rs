@@ -18,6 +18,7 @@ use crate::minutes::signature::SignatureService;
 use crate::minutes::storage::MinuteStorage;
 use crate::minutes::transcriber::RealSttTranscriber;
 use crate::minutes::types::*;
+use crate::stt::{upload_name_for, SttEndpoint};
 
 #[derive(Deserialize)]
 pub struct PaginationParams {
@@ -145,21 +146,48 @@ pub async fn handle_transcribe_recording(
     .map_err(|e| internal_error(e, "botmeet::minutes::spawn"))?
     .map_err(db_error)?;
 
-    let api_base = std::env::var("BOTMODELS_HOST").unwrap_or_else(|_| String::new());
-    let api_key = std::env::var("BOTMODELS_API_KEY").unwrap_or_else(|_| String::new());
-
-    let transcription = if api_base.is_empty() || api_key.is_empty() {
-        RealSttTranscriber::transcribe_fallback(&recording.recording_path).await
-    } else {
-        RealSttTranscriber::transcribe(
-            &recording.recording_path,
-            &recording.language,
-            &api_base,
-            &api_key,
+    // The recording row stores a Drive key (`meet/<id>.webm`), not a path on
+    // the server and not a URL BotModels could fetch, so the audio is read
+    // here and uploaded as the multipart part the route expects.
+    let endpoint = SttEndpoint::resolve(&state, recording.bot_id).ok_or_else(|| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Speech-to-text is disabled for this bot".to_string(),
         )
-        .await
-    }
-    .map_err(|e| internal_error(e, "botmeet::minutes::transcribe"))?;
+    })?;
+    let drive = state.drive.as_ref().ok_or_else(|| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Drive is unavailable, so the recording cannot be read".to_string(),
+        )
+    })?;
+    let bucket = state.bucket_name.clone();
+    let key = recording.recording_path.clone();
+    let audio = drive.get_object(&bucket, &key).await.map_err(|e| {
+        log::error!(
+            "Could not read recording {recording_id} from drive for transcription: {e}"
+        );
+        (
+            StatusCode::NOT_FOUND,
+            "Recording audio not found in Drive".to_string(),
+        )
+    })?;
+
+    let transcription = RealSttTranscriber::transcribe(
+        &audio,
+        &upload_name_for(&key),
+        Some(recording.language.as_str()),
+        recording.duration_seconds.map(f64::from),
+        &endpoint,
+    )
+    .await
+    .map_err(|e| {
+        log::error!("Transcription of recording {recording_id} failed: {e}");
+        (
+            StatusCode::BAD_GATEWAY,
+            "Speech-to-text could not transcribe this recording".to_string(),
+        )
+    })?;
 
     let mut transcription = transcription;
     transcription.recording_id = recording.id;

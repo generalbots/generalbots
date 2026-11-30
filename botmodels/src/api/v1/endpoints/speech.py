@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from ....core.config import settings
 from ....schemas.generation import (
@@ -119,6 +119,7 @@ async def generate_speech(
 @router.post("/totext", response_model=SpeechToTextResponse)
 async def speech_to_text(
     file: UploadFile = File(...),
+    language: str | None = Form(None),
     api_key: str = Depends(verify_api_key),
     service=Depends(get_speech_service),
 ):
@@ -128,11 +129,15 @@ async def speech_to_text(
     route passed bytes to a method that never existed, so every call raised
     ``AttributeError``. The upload is materialized to a temporary file and
     removed in ``finally``.
+
+    ``language`` is an optional hint (``pt-BR``, ``en``): Meet sends the
+    recording's language so the decoder does not have to auto-detect it.
     """
     data = await _read_audio(file)
     path = _write_temp(data, _suffix_from_filename(file.filename))
+    hint = (language or "").strip() or None
     try:
-        result = await service.transcribe_audio(str(path))
+        result = await service.transcribe_audio(str(path), language=hint)
     except BotModelsError as exc:
         raise HTTPException(
             status_code=503,
@@ -144,6 +149,7 @@ async def speech_to_text(
     return SpeechToTextResponse(
         text=result.get("text", ""),
         language=result.get("language"),
+        confidence=result.get("confidence"),
     )
 
 
