@@ -173,7 +173,36 @@ async fn load_room_scope(
     }))
 }
 
+/// The user who created the room, used to grant the host role to the person
+/// who scheduled the meeting even before any participant row exists (#3049).
+async fn room_creator(state: &Arc<AppState>, target_room: Uuid) -> Result<Option<Uuid>, RouteError> {
+    use botschema::meeting_rooms::dsl::{created_by, id, meeting_rooms};
+    use diesel::prelude::*;
+
+    let pool = state.conn.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|e| format!("Failed to acquire connection: {e}"))?;
+        meeting_rooms
+            .filter(id.eq(target_room))
+            .select(created_by)
+            .first::<Uuid>(&mut conn)
+            .optional()
+            .map_err(|e| format!("Failed to query room creator: {e}"))
+    })
+    .await;
+
+    match result {
+        Ok(Ok(creator)) => Ok(creator),
+        Ok(Err(e)) => Err(server_error(&e)),
+        Err(e) => Err(server_error(&e.to_string())),
+    }
+}
+
 /// Verifies the caller is a host/co-host of the room; returns 403 otherwise.
+/// Joining a room only touches the in-memory service, so a participant row may
+/// not exist yet: the room's creator is the host in that case.
 async fn require_host(
     state: &Arc<AppState>,
     room_id: Uuid,
@@ -182,7 +211,11 @@ async fn require_host(
     match participant_role(state, room_id, user_id).await? {
         Some(role) if is_host_role(Some(role.as_str())) => Ok(()),
         Some(_) => Err(forbidden("Only the host or co-host can control recording")),
-        None => Err(forbidden("Not a participant of this meeting")),
+        None => match room_creator(state, room_id).await? {
+            Some(creator) if !creator.is_nil() && creator == user_id => Ok(()),
+            Some(_) => Err(forbidden("Only the host or co-host can control recording")),
+            None => Err(not_found("Meeting room not found")),
+        },
     }
 }
 

@@ -25,7 +25,8 @@ Minutes is the meeting-record workspace: upcoming meetings, transcripts, written
 | Read upcoming meetings | Upcoming list | **Loading upcoming meetings…**, **No meetings scheduled**, **Date**, **Location**, **Deadline**, **Participant** |
 | Record attendance | Participant row | **Confirmed**, **Declined**, **Maybe**, **Register** |
 | Write the record | Minutes editor | **Minutes editor**, **Summary**, **Save** |
-| Sign a record | Signature panel | **Signature**, **Digital signature**, **Document ID**, **Signer**, **Sign** |
+| Sign a record | Signature panel | **Signature**, **Digital signature**, **Document ID**, **Signer**, **Sign** — the panel lists the branch's recorded signatures, not samples |
+| Read the live meeting | Live tab | The in-progress meeting of your branch, its start time and its participants; an empty state when no meeting is running |
 
 A meeting with no entry shows **No meetings scheduled**; the transcript, summary and actions appear once one is scheduled.
 

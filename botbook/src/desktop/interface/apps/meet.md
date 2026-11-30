@@ -29,7 +29,7 @@ Meet is the meeting surface: rooms, invitations, in-call controls, recordings an
 | Control devices | Call toolbar | **Mute**, **Camera On**, **Camera Off**, **Share Screen**, **End Call** |
 | Manage the room | Call toolbar | **Waiting Room**, **Admit**, **Remove**, **Meeting Chat**, **Raise Hand**, **Lower Hand** |
 | See who is in the room | Participants panel | participant names with **Muted** / **Unmuted** |
-| Record | Call toolbar | **Recording**, **Start Recording**, **Stop Recording**, **Recordings**, **No recordings yet** |
+| Record | Call toolbar | **Recording**, **Start Recording**, **Stop Recording**, **Recordings**, **No recordings yet** — only the room's host, co-host or the person who scheduled it can start or stop a recording |
 | Configure | Room panel | **Meeting settings**, **Meeting Title**, **Meeting Code** |
 | Run a voice session | Voice panel | **🎙️ Voice Session**, **▶ Start session**, **■ Stop session**, **Idle** |
 | Provision telephony | Voice panel | **📞 Provision Telephony Trunk**, **Provision**, **Carrier** |

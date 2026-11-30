@@ -97,6 +97,73 @@ pub async fn list_documents(headers: HeaderMap) -> Result<Json<serde_json::Value
     Ok(Json(serde_json::json!({"items": items})))
 }
 
+/// `GET /api/minutes/signatures` — the caller branch's real signature rows
+/// (#3049). The fragment used to render a fixed Alice/Bruno sample list.
+pub async fn list_signatures(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    ensure_schema_sync()?;
+    let branch = resolve_branch(&headers);
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)] document_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)] document_title: Option<String>,
+        #[diesel(sql_type = diesel::sql_types::Text)] signer: String,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] signed_at: chrono::DateTime<Utc>,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT s.id, s.document_id, d.title AS document_title, s.signer, s.signed_at \
+         FROM minutes_signatures s \
+         LEFT JOIN minutes_documents d ON d.id = s.document_id \
+         WHERE s.branch_id = $1 ORDER BY s.signed_at DESC LIMIT 500",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.id, "document_id": r.document_id, "document_title": r.document_title,
+                "signer": r.signer, "signed_at": r.signed_at,
+            })
+        })
+        .collect();
+    Ok(Json(serde_json::json!({ "items": items })))
+}
+
+/// `GET /api/minutes/attendance/:meeting_id` — real attendance of one
+/// meeting in the caller's branch (#3049).
+pub async fn list_attendance(
+    headers: HeaderMap,
+    meeting_id: Uuid,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    ensure_schema_sync()?;
+    let branch = resolve_branch(&headers);
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)] attendee: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT id, attendee, status FROM minutes_attendance \
+         WHERE meeting_id = $1 AND branch_id = $2 ORDER BY attendee",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(meeting_id)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|r| serde_json::json!({ "id": r.id, "attendee": r.attendee, "status": r.status }))
+        .collect();
+    Ok(Json(serde_json::json!({ "items": items })))
+}
+
 pub async fn update_document(headers: HeaderMap, Path(id): Path<String>, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let parsed = Uuid::parse_str(&id).map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
     ensure_schema_sync()?;
