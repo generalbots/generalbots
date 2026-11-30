@@ -360,6 +360,8 @@ pub fn add_base_api_routes(mut api_router: Router<Arc<AppState>>) -> Router<Arc<
 
     // Cross-app collaboration layer (threaded comments, reactions, presence).
     api_router = api_router.merge(super::collab_routes::configure_collab_routes());
+    // #3038 — server-backed sticky notes shared through collab grants.
+    api_router = api_router.merge(super::notes_routes::configure_notes_routes());
 
     #[cfg(feature = "directory")]
     {

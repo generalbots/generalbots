@@ -34,6 +34,7 @@ pub mod feature_routers;
 pub mod goal_runs;
 pub mod group_budgets;
 pub mod misc_handlers;
+pub mod notes_routes;
 pub mod org_handlers;
 pub mod peer_network;
 pub mod product_handlers;
