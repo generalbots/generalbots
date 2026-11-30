@@ -946,9 +946,9 @@ jobs:
   docs-publish:
     name: Publish BotBook to docs.generalbots.org
     needs: [changes, reindex]
-    # Push to main only: PRs never publish, and the mirrored Forgejo CI has no
-    # docs credentials.
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.server_url == 'https://github.com' && needs.changes.outputs.botbook == 'true' }}
+    # Push or manual dispatch on main only: PRs never publish, and the mirrored
+    # Forgejo CI has no docs credentials.
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.server_url == 'https://github.com' && needs.changes.outputs.botbook == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
