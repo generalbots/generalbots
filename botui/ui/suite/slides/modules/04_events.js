@@ -357,6 +357,15 @@ function initCollab() {
               el.dataset.rotation = update.rotation;
               el.style.transform = "rotate(" + update.rotation + "deg)";
             }
+            // #3056 — text edits must reach the peer too. The server already
+            // persisted them, so a peer that ignored this payload showed stale
+            // copy until it reloaded. Only the text container is replaced so
+            // the element's inline geometry and children stay intact.
+            if (typeof update.text === "string") {
+              var textHost = el.querySelector(".sl-text, p, span");
+              if (textHost) textHost.textContent = update.text;
+              else el.textContent = update.text;
+            }
           }
         }
       } catch (_) { window.gbLogError ? gbLogError(_, "onEdit") : console.error("onEdit", _); }
