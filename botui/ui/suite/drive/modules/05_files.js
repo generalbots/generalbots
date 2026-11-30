@@ -100,15 +100,47 @@ function uploadFailureReason(err) {
     return err.status ? "HTTP " + err.status + ": " + detail : detail;
 }
 
+// The Drive write endpoint caps the JSON body at 100 MB. Base64 inflates the
+// bytes by ~4/3, so anything above ~75 MB of raw file cannot be sent at all.
+// Name that reason up front instead of reporting an opaque network failure.
+var DRIVE_UPLOAD_BODY_MAX = 100 * 1024 * 1024;
+
+function overDriveUploadLimit(file, filePath) {
+    if (!file) return false;
+    var path = filePath || ((currentPath ? currentPath + "/" : "") + (file.name || ""));
+    return Math.ceil(file.size / 3) * 4 + path.length * 4 + 1024 > DRIVE_UPLOAD_BODY_MAX;
+}
+
+// The failure panel needs its own scoped sheet. components.css is never loaded
+// by drive.html, so inject this one on demand instead of touching loader files.
+function ensureUploadFailureStyles() {
+    if (document.getElementById("gb-drive-upload-failures-css")) return;
+    var link = document.createElement("link");
+    link.id = "gb-drive-upload-failures-css";
+    link.rel = "stylesheet";
+    link.href = "/suite/drive/styles/upload-failures.css";
+    (document.head || document.documentElement).appendChild(link);
+}
+
 async function uploadFiles(files) {
     var total = files.length;
     var uploaded = 0;
     var failed = 0;
     var failedFiles = [];
-    var failures = [];
+    var failures = []; // { name, reason } — one failure line per file
     var progressEl = showUploadProgress(total);
     for (var fi = 0; fi < files.length; fi++) {
         var originalFile = files[fi];
+        var fileName = (originalFile && originalFile.name) || "file";
+        // A file too big for the request body gets an explicit size reason.
+        if (overDriveUploadLimit(originalFile)) {
+            failed++;
+            failedFiles.push(originalFile);
+            failures.push({ name: fileName, reason: formatFileSize(originalFile.size) + " " +
+                gbT("drive-file-too-big", "exceeds the 75 MB per-file Drive limit") });
+            updateUploadProgress(progressEl, fi, total, fileName);
+            continue;
+        }
         var file = originalFile;
         try {
             if (typeof window.compressImageForUpload === "function") {
@@ -138,36 +170,68 @@ async function uploadFiles(files) {
             console.error("Upload error for " + (file && file.name ? file.name : originalFile.name) + ":", err);
             failed++;
             failedFiles.push(originalFile);
-            failures.push((originalFile && originalFile.name ? originalFile.name : "file") + " (" + uploadFailureReason(err) + ")");
+            failures.push({ name: fileName, reason: uploadFailureReason(err) });
         }
     }
     if (failed === 0) {
         hideUploadProgress(progressEl);
         showNotification("Uploaded " + uploaded + " file(s)", "success");
     } else {
-        // #1550: failed uploads are retryable instead of being lost.
-        // #1840: the reason (HTTP status + server message) must be visible.
-        var reason = failures.slice(0, 2).join("; ");
-        if (failures.length > 2) reason += " +" + (failures.length - 2) + " more";
-        var label = document.getElementById("gb-upload-label");
-        var detail = document.getElementById("gb-upload-detail");
-        if (label) label.textContent = failed + " upload(s) failed";
-        if (detail) detail.textContent = uploaded + " uploaded: " + reason;
-        var retry = document.createElement("button");
-        retry.type = "button";
-        retry.textContent = gbT("drive-retry-failed", "Retry failed");
-        retry.style.cssText = "margin-top:10px;padding:6px 10px;border:0;border-radius:6px;background:var(--palette-3b82f6);color:var(--id-surface-solid);font-size:12px;cursor:pointer;";
-        retry.addEventListener("click", function () {
-            if (progressEl && progressEl.parentNode) progressEl.remove();
-            uploadFiles(failedFiles.slice());
-        });
-        if (progressEl) progressEl.appendChild(retry);
-        setTimeout(function () {
-            if (progressEl && progressEl.parentNode) progressEl.remove();
-        }, 15000);
-        showNotification("Uploaded " + uploaded + ", " + failed + " failed: " + reason, "warning");
+        // #1550: failed uploads stay retryable. #1840: every failure keeps its
+        // own line with the server's reason, and an over-limit file says so.
+        showUploadFailures(progressEl, uploaded, total, failures, failedFiles);
+        showNotification(gbT("drive-upload-summary-failed", "{done} uploaded, {failed} failed",
+            { done: uploaded, failed: failed }), "warning");
     }
     loadFiles(currentPath, currentBucket);
+}
+
+// Mirrors the assistant Drive shell: one wrapped line per failed file (name +
+// server reason), an explicit over-limit reason, a close button and Retry.
+function showUploadFailures(progressEl, uploaded, total, failures, failedFiles) {
+    if (!progressEl) return;
+    ensureUploadFailureStyles();
+    progressEl.classList.add("is-error");
+    progressEl.setAttribute("role", "alert");
+    progressEl.setAttribute("aria-live", "assertive");
+
+    var label = document.getElementById("gb-upload-label");
+    if (label) {
+        label.removeAttribute("data-i18n");
+        label.textContent = gbT("drive-upload-not-completed", "Upload not completed");
+    }
+    var detail = document.getElementById("gb-upload-detail");
+    if (detail) detail.textContent = uploaded + " / " + total;
+
+    // Every failed file gets its own wrapped line; the sheet scrolls if there
+    // are many, so no reason is collapsed into an opaque summary.
+    var lines = failures.map(function (f) {
+        return '<div class="gb-upload-reason"><span class="gb-upload-reason-name">' +
+            escapeHtml(f.name || "file") + "</span>" + escapeHtml(f.reason || "") + "</div>";
+    }).join("");
+    if (lines && label) label.insertAdjacentHTML("afterend", '<div class="gb-upload-reasons">' + lines + "</div>");
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "gb-upload-close";
+    close.setAttribute("aria-label", gbT("drive-close", "Close"));
+    close.textContent = "\u00d7";
+    close.addEventListener("click", function () {
+        if (progressEl && progressEl.parentNode) progressEl.remove();
+    });
+    progressEl.appendChild(close);
+    var retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "gb-upload-retry";
+    retry.textContent = gbT("drive-retry-failed", "Retry failed");
+    retry.addEventListener("click", function () {
+        if (progressEl && progressEl.parentNode) progressEl.remove();
+        uploadFiles(failedFiles.slice());
+    });
+    progressEl.appendChild(retry);
+
+    setTimeout(function () {
+        if (progressEl && progressEl.parentNode) progressEl.remove();
+    }, 15000);
 }
 
 function showUploadProgress(total) {
