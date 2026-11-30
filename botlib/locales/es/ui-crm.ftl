@@ -234,3 +234,8 @@ crm-attachments = Adjuntos
 crm-attachment-add = Añadir archivo
 crm-attachment-empty = Aún no hay adjuntos
 crm-attachment-delete = Eliminar adjunto
+
+# #3077 — quote raised from a deal.
+crm-quote-new = Nuevo presupuesto
+crm-quote-from-deal = Negocio
+crm-quote-no-deal = Sin negocio

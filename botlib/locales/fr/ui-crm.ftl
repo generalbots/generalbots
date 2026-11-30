@@ -230,3 +230,8 @@ crm-attachments = Pièces jointes
 crm-attachment-add = Ajouter un fichier
 crm-attachment-empty = Aucune pièce jointe
 crm-attachment-delete = Supprimer la pièce jointe
+
+# #3077 — quote raised from a deal.
+crm-quote-new = Nouveau devis
+crm-quote-from-deal = Affaire
+crm-quote-no-deal = Aucune affaire

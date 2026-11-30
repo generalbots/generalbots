@@ -230,3 +230,8 @@ crm-attachments = 添付ファイル
 crm-attachment-add = ファイルを追加
 crm-attachment-empty = 添付ファイルはまだありません
 crm-attachment-delete = 添付ファイルを削除
+
+# #3077 — quote raised from a deal.
+crm-quote-new = 新しい見積
+crm-quote-from-deal = 商談
+crm-quote-no-deal = 商談なし

@@ -153,6 +153,9 @@ pub struct Quote {
     pub amount: String,
     pub valid_until: Option<chrono::NaiveDate>,
     pub status: String,
+    pub deal_id: Option<Uuid>,
+    pub contact_id: Option<Uuid>,
+    pub account_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -169,6 +172,12 @@ pub struct NewQuote {
     pub valid_until: Option<chrono::NaiveDate>,
     #[serde(default)]
     pub status: String,
+    #[serde(default)]
+    pub deal_id: Option<Uuid>,
+    #[serde(default)]
+    pub contact_id: Option<Uuid>,
+    #[serde(default)]
+    pub account_id: Option<Uuid>,
 }
 
 pub async fn list_quotes(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -185,9 +194,13 @@ pub async fn list_quotes(headers: HeaderMap) -> Result<Json<serde_json::Value>, 
         #[diesel(sql_type = diesel::sql_types::Numeric)] amount: Decimal,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Date>)] valid_until: Option<chrono::NaiveDate>,
         #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] deal_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] contact_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] account_id: Option<Uuid>,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, quote_number, title, customer, amount, valid_until, status
+        "SELECT id, quote_number, title, customer, amount, valid_until, status, \
+                deal_id, contact_id, account_id
          FROM sales_quotes WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -196,6 +209,7 @@ pub async fn list_quotes(headers: HeaderMap) -> Result<Json<serde_json::Value>, 
     let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
         "id": r.id, "quote_number": r.quote_number, "title": r.title, "customer": r.customer,
         "amount": r.amount.to_string(), "valid_until": r.valid_until, "status": r.status,
+        "deal_id": r.deal_id, "contact_id": r.contact_id, "account_id": r.account_id,
     })).collect();
     Ok(Json(serde_json::json!({ "items": items })))
 }
@@ -212,8 +226,9 @@ pub async fn create_quote(
     let id = Uuid::new_v4();
     let qnum = document_number("Q", &req.quote_number, Utc::now().timestamp());
     diesel::sql_query(
-        "INSERT INTO sales_quotes (id, quote_number, title, customer, amount, valid_until, status, created_at, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8)",
+        "INSERT INTO sales_quotes (id, quote_number, title, customer, amount, valid_until, status, \
+                deal_id, contact_id, account_id, created_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&qnum)
@@ -222,6 +237,9 @@ pub async fn create_quote(
     .bind::<diesel::sql_types::Numeric, _>(amount)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Date>, _>(req.valid_until)
     .bind::<diesel::sql_types::Text, _>(status_or_default(&req.status, "draft"))
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(req.deal_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(req.contact_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(req.account_id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
@@ -241,6 +259,9 @@ pub struct Order {
     pub total: String,
     pub status: String,
     pub delivery: String,
+    pub deal_id: Option<Uuid>,
+    pub contact_id: Option<Uuid>,
+    pub account_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -257,6 +278,12 @@ pub struct NewOrder {
     pub status: String,
     #[serde(default)]
     pub delivery: String,
+    #[serde(default)]
+    pub deal_id: Option<Uuid>,
+    #[serde(default)]
+    pub contact_id: Option<Uuid>,
+    #[serde(default)]
+    pub account_id: Option<Uuid>,
 }
 
 pub async fn list_orders(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -273,9 +300,13 @@ pub async fn list_orders(headers: HeaderMap) -> Result<Json<serde_json::Value>, 
         #[diesel(sql_type = diesel::sql_types::Numeric)] total: Decimal,
         #[diesel(sql_type = diesel::sql_types::Text)] status: String,
         #[diesel(sql_type = diesel::sql_types::Text)] delivery: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] deal_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] contact_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] account_id: Option<Uuid>,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, order_number, customer, items, total, status, delivery
+        "SELECT id, order_number, customer, items, total, status, delivery, \
+                deal_id, contact_id, account_id
          FROM sales_orders WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -284,6 +315,7 @@ pub async fn list_orders(headers: HeaderMap) -> Result<Json<serde_json::Value>, 
     let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
         "id": r.id, "order_number": r.order_number, "customer": r.customer, "items": r.items,
         "total": r.total.to_string(), "status": r.status, "delivery": r.delivery,
+        "deal_id": r.deal_id, "contact_id": r.contact_id, "account_id": r.account_id,
     })).collect();
     Ok(Json(serde_json::json!({ "items": items })))
 }
@@ -300,8 +332,9 @@ pub async fn create_order(
     let id = Uuid::new_v4();
     let onum = document_number("O", &req.order_number, Utc::now().timestamp());
     diesel::sql_query(
-        "INSERT INTO sales_orders (id, order_number, customer, items, total, status, delivery, created_at, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8)",
+        "INSERT INTO sales_orders (id, order_number, customer, items, total, status, delivery, \
+                deal_id, contact_id, account_id, created_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&onum)
@@ -310,6 +343,9 @@ pub async fn create_order(
     .bind::<diesel::sql_types::Numeric, _>(total)
     .bind::<diesel::sql_types::Text, _>(status_or_default(&req.status, "pending"))
     .bind::<diesel::sql_types::Text, _>(&req.delivery)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(req.deal_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(req.contact_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(req.account_id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;

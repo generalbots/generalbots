@@ -230,3 +230,8 @@ crm-attachments = 첨부 파일
 crm-attachment-add = 파일 추가
 crm-attachment-empty = 아직 첨부 파일이 없습니다
 crm-attachment-delete = 첨부 파일 삭제
+
+# #3077 — quote raised from a deal.
+crm-quote-new = 새 견적
+crm-quote-from-deal = 거래
+crm-quote-no-deal = 거래 없음

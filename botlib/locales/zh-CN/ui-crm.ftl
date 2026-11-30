@@ -230,3 +230,8 @@ crm-attachments = 附件
 crm-attachment-add = 添加文件
 crm-attachment-empty = 暂无附件
 crm-attachment-delete = 删除附件
+
+# #3077 — quote raised from a deal.
+crm-quote-new = 新报价
+crm-quote-from-deal = 交易
+crm-quote-no-deal = 无交易

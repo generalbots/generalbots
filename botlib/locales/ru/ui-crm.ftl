@@ -234,3 +234,8 @@ crm-attachments = Вложения
 crm-attachment-add = Добавить файл
 crm-attachment-empty = Вложений пока нет
 crm-attachment-delete = Удалить вложение
+
+# #3077 — quote raised from a deal.
+crm-quote-new = Новое предложение
+crm-quote-from-deal = Сделка
+crm-quote-no-deal = Без сделки
