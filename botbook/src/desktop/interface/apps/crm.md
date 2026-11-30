@@ -25,6 +25,7 @@ CRM is the sales workspace: a pipeline of deals plus leads, opportunities, accou
 | Move through the pipeline | Stage columns | **Lead**, **Qualified**, **Proposal**, **Negotiation**, **Won**, **Lost** |
 | Read pipeline totals | Summary cards | **Total Pipeline Value**, **Conversion Rate**, **Avg Deal Size**, **Won This Month** |
 | Add a deal | Deals tab | **New Deal**, **Title**, **Contact**, **Account**, **Value**, **Stage**, **Probability**, **Expected Close** |
+| Attach a document to a deal | Deal detail drawer | **Attachments**, **Add file** — the file is stored in the bot Drive and listed for every collaborator of the branch |
 | Add a lead or opportunity | Pipeline / Opportunities | **Add Lead**, **New Opportunity** |
 | Add an account or contact | Accounts / Contacts | **New Account**, **New Contact**, **Industry**, **Phone**, **City**, **Annual Revenue** |
 | Filter deals | Status filter | **All**, **New**, **Qualified**, **Proposal**, **Negotiation**, **Won**, **Lost** |

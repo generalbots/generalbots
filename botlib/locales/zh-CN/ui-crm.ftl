@@ -224,3 +224,9 @@ crm-revenue-note-unknown = Some events use an unrecognised type.
 crm-revenue-note-incomplete-money = Revenue is omitted because deal values are incomplete or mixed.
 crm-revenue-note-no-cohort = Conversion rate is unavailable without a deal cohort.
 crm-revenue-note-roi = ROI is not reported because campaign budget is not reconciled.
+
+# #3071 — deal attachments.
+crm-attachments = 附件
+crm-attachment-add = 添加文件
+crm-attachment-empty = 暂无附件
+crm-attachment-delete = 删除附件

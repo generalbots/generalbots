@@ -228,3 +228,9 @@ crm-revenue-note-unknown = В некоторых случаях использу
 crm-revenue-note-incomplete-money = Поступления опущены, поскольку стоимость сделок является неполной или смешанной.
 crm-revenue-note-no-cohort = Коэффициент пересчета невозможен без когорты сделок.
 crm-revenue-note-roi = ОИП не сообщается, поскольку бюджет кампании не согласован.
+
+# #3071 — deal attachments.
+crm-attachments = Вложения
+crm-attachment-add = Добавить файл
+crm-attachment-empty = Вложений пока нет
+crm-attachment-delete = Удалить вложение
