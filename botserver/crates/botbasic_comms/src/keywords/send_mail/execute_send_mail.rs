@@ -20,7 +20,11 @@ pub(super) async fn execute_send_mail(
             .await
             .map_err(|e| format!("Failed to get account credentials: {}", e))?;
 
-        return send_via_connected_account(state, &creds, to, subject, body, attachments).await;
+        let result = send_via_connected_account(state, &creds, to, subject, body, attachments).await;
+        if result.is_ok() {
+            super::crm_activity::record_outbound(state, user, &message_id, to, subject);
+        }
+        return result;
     }
 
     #[cfg(feature = "mail")]
@@ -43,6 +47,8 @@ pub(super) async fn execute_send_mail(
             ) {
             Ok(msg_id) => {
                 info!("Email sent successfully: {} to {}", msg_id, to);
+                // #3083 — the chat send also lands on the CRM timeline.
+                super::crm_activity::record_outbound(state, user, &message_id, to, subject);
                 return Ok(format!("Email sent: {}", message_id));
             }
             Err(e) => {

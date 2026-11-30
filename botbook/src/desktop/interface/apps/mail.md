@@ -36,6 +36,8 @@ Mail is the email client: folders, labels, signatures, rules and templates, with
 | Send later | Compose dialog | **Schedule Send**, **Date**, **Time**, **Schedule** |
 | Restrict replies | Compose dialog | **Send only to people in my organization** |
 | Answer a meeting invitation | Message actions | **Accept**, **Decline** — save the event to your calendar (Accept) and reply to the organizer |
+| Address a message from CRM | Compose dialog, **To** / **Cc** / **Bcc** | Typing a name or part of an address suggests the CRM contacts you may work with; selecting one fills the canonical address and keeps the existing recipients |
+| Read a send on the customer record | CRM record detail | Every sent message is logged on the matching contact timeline as an **email** activity (who sent it, subject, message id), whatever surface sent it |
 
 ## Limits
 
@@ -44,6 +46,8 @@ Mail is the email client: folders, labels, signatures, rules and templates, with
 - Schedule Send is a composer action; the page names no delivery guarantee for it.
 - Meeting invitations are plain messages with a `Meeting:` subject and a `When:` line in the body; the reply address comes from the message's reply action.
 - Read receipts on HTML mail use a first-party 1x1 pixel. Set `EMAIL_READ_PIXEL=false` to opt out and `GB_PUBLIC_URL` to change the host that serves the pixel.
+- Recipient suggestions and automatic CRM logging stay inside your branch and your record visibility: an administrator sees every contact of the branch, a plain user sees the contacts they own, the ones assigned to them and the unowned ones. A recipient with no matching contact is sent normally but leaves no activity.
+- One send writes at most one activity per contact; the message id is the idempotency key, so a retry or a duplicate delivery cannot add a second row.
 
 ## Related
 

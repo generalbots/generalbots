@@ -2286,6 +2286,7 @@ dependencies = [
  "botlib",
  "botlog",
  "botschema",
+ "botsecurity-auth",
  "botsecurity-core",
  "chrono",
  "diesel",

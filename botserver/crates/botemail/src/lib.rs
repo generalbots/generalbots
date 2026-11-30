@@ -1,3 +1,4 @@
+pub mod crm_activity;
 pub mod email_triage;
 pub mod schema;
 pub mod models;

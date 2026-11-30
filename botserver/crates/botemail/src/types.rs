@@ -187,7 +187,7 @@ pub struct SendEmailRequest {
     pub attachments: Vec<EmailAttachment>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EmailAttachment {
     pub filename: String,
     #[serde(default)]

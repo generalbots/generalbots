@@ -213,3 +213,5 @@ mail-signatures-empty-action = Signatur erstellen
 mail-rules-empty-title = Noch keine Regeln
 mail-rules-empty-desc = Eine Regel sortiert, markiert oder löscht eingehende Mail automatisch, etwa alles von einem Absender.
 mail-rules-empty-action = Regel erstellen
+
+mail-recipient-suggestions = Recipient suggestions

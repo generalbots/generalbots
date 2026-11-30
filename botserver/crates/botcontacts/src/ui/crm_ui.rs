@@ -12,6 +12,8 @@ pub use super::fragments::search::{
     handle_crm_accounts_search, handle_crm_contacts_search, handle_crm_opportunities_search,
     handle_crm_search,
 };
+// #3083 — visibility-scoped recipient suggestions for the Mail composer.
+pub use super::fragments::recipient_suggestions::handle_crm_recipient_suggestions;
 pub use super::fragments::stats::{
     handle_crm_count, handle_crm_pipeline, handle_crm_stats_avg_deal,
     handle_crm_stats_conversion_rate, handle_crm_stats_funnel, handle_crm_stats_forecast,

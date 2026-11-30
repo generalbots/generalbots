@@ -11,6 +11,8 @@ pub fn configure_crm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/crm/contacts", get(handlers::contacts::list_contacts).post(handlers::contacts::create_contact))
         .route("/api/crm/contacts/:id", get(handlers::contacts::get_contact).put(handlers::contacts::update_contact).delete(handlers::contacts::delete_contact))
         .route("/api/crm/contacts/search", get(ui::crm_ui::handle_crm_contacts_search))
+        // #3083 — JSON recipient suggestions, branch- and visibility-scoped.
+        .route("/api/crm/contacts/suggestions", get(ui::crm_ui::handle_crm_recipient_suggestions))
         .route("/api/crm/accounts", get(handlers::accounts::list_accounts).post(handlers::accounts::create_account))
         .route("/api/crm/accounts/:id", get(handlers::accounts::get_account).put(handlers::accounts::update_account).delete(handlers::accounts::delete_account))
         .route("/api/crm/leads", get(handlers::deals::list_leads).post(handlers::deals::create_lead_form))

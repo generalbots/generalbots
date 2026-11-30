@@ -20,8 +20,10 @@ use crate::CrateState;
 const MAX_ATTACHMENT_BYTES: i64 = 100 * 1024 * 1024;
 const MAX_NAME_CHARS: usize = 200;
 
+/// Row shape returned by the attachment routes; public because the handlers
+/// expose it in their response type.
 #[derive(Debug, QueryableByName, Serialize)]
-struct AttachmentRow {
+pub struct AttachmentRow {
     #[diesel(sql_type = SqlUuid)]
     id: Uuid,
     #[diesel(sql_type = SqlUuid)]

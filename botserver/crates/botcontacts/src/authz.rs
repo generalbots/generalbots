@@ -62,6 +62,33 @@ fn is_group_admin(conn: &mut diesel::PgConnection, user_id: Uuid) -> bool {
     .any(|g| is_admin_group_name(&g.name))
 }
 
+/// Who the caller is for record-visibility filters (#3083).
+///
+/// The same rule as [`ensure_can_modify`], expressed as data so a suggestion
+/// query can apply it in SQL instead of post-filtering a page of rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Visibility {
+    /// Admin (group membership or `users.is_admin`) sees every record of the
+    /// branch.
+    pub is_admin: bool,
+    /// `None` when no identity resolves; only unowned records may match then.
+    pub user_id: Option<Uuid>,
+}
+
+/// Visibility of the verified caller, never of client-supplied input.
+pub fn caller_visibility(conn: &mut PgConnection, headers: &HeaderMap) -> Visibility {
+    let Some(row) = actor(conn, headers) else {
+        return Visibility {
+            is_admin: false,
+            user_id: None,
+        };
+    };
+    Visibility {
+        is_admin: row.is_admin || is_group_admin(conn, row.id),
+        user_id: Some(row.id),
+    }
+}
+
 /// `Ok(())` when the caller may modify `record_owner`; `403` otherwise.
 ///
 /// `record_owner = None` means the record is unowned: any authenticated member

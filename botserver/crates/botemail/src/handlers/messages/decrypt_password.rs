@@ -28,7 +28,8 @@ pub(super) fn format_email_time(date_str: &str) -> String {
 // SMTP submission is occasionally transient (the mail server restarts or
 // rate-limits a burst). Retrying a bounded number of times keeps a single
 // hiccup from becoming an HTTP 500 the user has to notice and retype.
-#[cfg(feature = "mail")]
+// NOTE: not gated on `mail` — `send_email` itself is always compiled and
+// calls this helper, so gating it broke the default-feature build.
 async fn deliver_with_retry(mailer: &SmtpTransport, email: &Message) -> Result<(), String> {
     let mut last_error = String::new();
     for attempt in 0..3 {
@@ -201,6 +202,7 @@ pub async fn list_emails(
 }
 pub async fn send_email(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
     Json(request): Json<SendEmailRequest>,
 ) -> Result<Json<ApiResponse<()>>, EmailError> {
     let account_uuid = Uuid::parse_str(&request.account_id)
@@ -368,6 +370,36 @@ pub async fn send_email(
         .await
         {
             log::warn!("Email tracking record task failed for {tracking_id}: {e}");
+        }
+    }
+
+    // #3083 — record the outbound send on the CRM timeline (best-effort).
+    {
+        let pool = state.pool.clone();
+        let headers = headers.clone();
+        let recipients = crate::crm_activity::recipient_addresses(
+            &request.to,
+            request.cc.as_deref(),
+            request.bcc.as_deref(),
+        );
+        let subject = request.subject.clone();
+        let from_email = from_email.clone();
+        let message_id = tracking_id.to_string();
+        if let Err(error) = tokio::task::spawn_blocking(move || {
+            crate::crm_activity::record_outbound(
+                &pool,
+                &headers,
+                &crate::crm_activity::OutboundEmail {
+                    from_email: &from_email,
+                    recipients: &recipients,
+                    subject: &subject,
+                    message_id: &message_id,
+                },
+            );
+        })
+        .await
+        {
+            log::warn!("CRM activity task failed for message {tracking_id}: {error}");
         }
     }
 
