@@ -64,7 +64,45 @@ pub async fn upload_file_to_drive(
     }
     let drive = get_drive(&state)?;
     let scope = req.scope.unwrap_or_else(FileScope::default);
-    let uid = effective_uid(&state, &user, req.user_id.as_deref());
+    let mut uid = effective_uid(&state, &user, req.user_id.as_deref());
+    // #3033 — drop-box: the write handler must honour `drive_shares` like the
+    // move/trash handlers do. A caller naming another owner's tree needs an
+    // explicit `write` grant covering the path; with one, the file lands in
+    // the owner's bucket instead of silently falling back to the caller's own
+    // tree. Without the grant the request is refused, fail closed.
+    if let Some(requested) = req.user_id.as_deref() {
+        if !requested.eq_ignore_ascii_case(&get_user_id(&user))
+            && !is_platform_admin(&state, &user)
+        {
+            let owner_bucket = resolve_bucket(
+                &state,
+                req.bucket.as_deref(),
+                &scope,
+                Some(requested),
+                None,
+                &user,
+            )?;
+            let mut conn = state.conn.get().map_err(|e| {
+                err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("db pool: {e}"),
+                )
+            })?;
+            if !share_guard::caller_may_write_shared(
+                &mut conn,
+                requested,
+                &user,
+                &owner_bucket,
+                &normalize_path(&req.path),
+            ) {
+                return Err(err(
+                    StatusCode::FORBIDDEN,
+                    "This share does not allow editing",
+                ));
+            }
+            uid = requested.to_string();
+        }
+    }
     let bucket = resolve_bucket(
         &state,
         req.bucket.as_deref(),
