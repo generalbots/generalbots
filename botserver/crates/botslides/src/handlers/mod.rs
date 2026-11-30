@@ -18,7 +18,7 @@ pub use media::{handle_add_media, handle_delete_media, handle_list_media, handle
 pub use presentations::{
     handle_create_presentation, handle_delete_presentation, handle_get_presentation_by_id,
     handle_list_presentations, handle_load_presentation, handle_new_presentation,
-    handle_save_presentation, handle_search_presentations,
+    handle_rename_presentation, handle_save_presentation, handle_search_presentations,
 };
 pub use presenter::{
     handle_end_presenter, handle_get_presenter_notes, handle_start_presenter,

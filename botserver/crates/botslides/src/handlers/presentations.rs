@@ -148,6 +148,39 @@ fn sibling_pptx_path(path: &str) -> String {
     format!("{dir}{stem}.gbslides.pptx")
 }
 
+/// `POST /api/slides/rename` — the title editor and the AI fill both post
+/// `{presentation_id, title}` here. It is the save path with only the name
+/// changed, so the same owner/editor gate and the same persistence apply.
+#[derive(Debug, serde::Deserialize)]
+pub struct RenamePresentationRequest {
+    pub presentation_id: String,
+    pub title: String,
+}
+
+pub async fn handle_rename_presentation<D: DriveOps>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Json(req): Json<RenamePresentationRequest>,
+) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+    if req.presentation_id.trim().is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "presentation_id is required" })),
+        ));
+    }
+    handle_save_presentation(
+        State(state),
+        user,
+        Json(SavePresentationRequest {
+            id: Some(req.presentation_id),
+            name: Some(req.title),
+            slides: None,
+            theme: None,
+        }),
+    )
+    .await
+}
+
 pub async fn handle_save_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,

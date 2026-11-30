@@ -11,7 +11,8 @@ use crate::handlers::{
     handle_get_presenter_notes, handle_import_presentation, handle_list_cursors, handle_list_media,
     handle_list_presentations, handle_list_selections, handle_load_presentation,
     handle_new_presentation, handle_remove_transition, handle_reorder_slides,
-    handle_save_presentation, handle_search_presentations, handle_set_transition, handle_slides_ai,
+    handle_rename_presentation, handle_save_presentation, handle_search_presentations,
+    handle_set_transition, handle_slides_ai,
     handle_start_presenter, handle_update_cursor, handle_update_element, handle_update_media,
     handle_update_presenter, handle_update_selection, handle_update_slide_notes,
 };
@@ -35,6 +36,7 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
                 upload_policy::UploadClass::PresentationImport,
             )),
         )
+        .route("/api/slides/rename", post(handle_rename_presentation::<D>))
         .route("/api/slides/delete", post(handle_delete_presentation::<D>))
         .route(
             "/api/slides/new",

@@ -17,6 +17,7 @@ The registry lists `slides` as always visible. Click **Start**, type **Slides** 
 | Task | Label you will see |
 |---|---|
 | Build a deck | **Slides**, **Insert**, **Table & Media**, **Objects**, **Background**, **Theme** |
+| Rename a deck | Title field | Type the new title and leave the field — the deck keeps its slides and owner |
 | Organize slides | **Slide sorter**, **Undo**, **Redo** |
 | Add notes | **Notes**, **Add note** |
 | Review | **Version history**, **Comments**, **Share**, **Activity Log** |
