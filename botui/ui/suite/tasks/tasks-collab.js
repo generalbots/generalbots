@@ -37,6 +37,28 @@
       });
     });
     panel.insertBefore(btn, panel.firstChild);
+
+    // #3036 — grant a colleague access from the same panel. Without this the
+    // collab comment gate could only be satisfied through a raw API call.
+    if (window.GBCollabShare) {
+      var share = document.createElement("button");
+      share.type = "button";
+      share.className = "task-share-btn";
+      share.textContent = "\uD83D\uDD17 Share task";
+      share.style.cssText =
+        "display:block;width:calc(100% - 24px);margin:0 12px 12px;background:var(--id-surface-solid);color:var(--id-ink);" +
+        "border:1px solid var(--id-border);border-radius:6px;padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;";
+      share.addEventListener("click", function () {
+        var taskId = window.TasksState && window.TasksState.selectedTaskId;
+        if (!taskId) return;
+        window.GBCollabShare.open({
+          resourceType: "task",
+          resourceId: String(taskId),
+          title: "Share task #" + taskId,
+        });
+      });
+      panel.insertBefore(share, btn.nextSibling);
+    }
   }
 
   // The detail panel may be present at init, or arrive later via HTMX.
