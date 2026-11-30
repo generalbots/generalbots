@@ -110,14 +110,22 @@ pub fn agent_runtime_status(
                         _mgr.cancel.store(true, Ordering::SeqCst);
                         snap.stalled = true;
                     }
-                    status.state = "broken";
+                    // A silent step is a stall, not a generic broken install:
+                    // both shells surface `stalled` with its reason + Retry.
+                    status.state = "stalled";
                     status.last_error = Some(super::watchdog::stalled_error(snap.step.as_deref()));
                 }
             }
         } else if status.state == "installing" {
-            // A partial state.json with no attempt running.
+            // A partial state.json with no attempt running. Keep a recorded
+            // stall distinct from a generic failed attempt so both shells show
+            // "Installation stalled" with the reason and a Retry action.
             let (state, paused) = super::watchdog::idle_partial(status.last_error.is_some());
-            status.state = state;
+            let stalled = status
+                .last_error
+                .as_ref()
+                .map_or(false, |e| e.code == super::watchdog::CODE_STALLED);
+            status.state = if stalled { "stalled" } else { state };
             status.paused = paused;
         }
         use super::host::RuntimeHost;

@@ -32,7 +32,9 @@
       case "not_installed":
       case "needs_wsl": return t("settings-agent-runtime-state-not-installed", "Not installed");
       case "paused": return t("settings-agent-runtime-state-paused", "Installation paused");
-      case "broken": return t("settings-agent-runtime-state-broken", "Install problem");
+      case "stalled": return t("settings-agent-runtime-state-stalled", "Installation stalled");
+      case "broken":
+      case "failed": return t("settings-agent-runtime-state-broken", "Install problem");
       case "needs_reboot": return t("settings-agent-runtime-state-reboot", "Restart needed");
       case "unsupported":
       case "policy_blocked":
@@ -50,7 +52,10 @@
       case "installing": return ""; /* progress region replaces the description */
       case "paused": return t("settings-agent-runtime-desc-paused",
         "Installation was paused. Downloaded files are kept.");
-      case "broken": return t("settings-agent-runtime-desc-broken",
+      case "stalled": return t("settings-agent-runtime-desc-stalled",
+        "The installation stopped making progress. Your files are safe; try again from here.");
+      case "broken":
+      case "failed": return t("settings-agent-runtime-desc-broken",
         "The installation needs attention. Try again; if the problem repeats, remove and reinstall.");
       case "needs_reboot": return t("settings-agent-runtime-desc-reboot",
         "Restart the computer, then open General Bots and return here. Installation resumes where it stopped.");
@@ -77,6 +82,28 @@
     }
   }
 
+  /* Localized clause for a stopped install when the backend sent no detail.
+     Mirrors the wizard's STOPPED_KEYS; never a raw machine state. */
+  function reason(state) {
+    switch (state) {
+      case "failed": return t("settings-agent-runtime-reason-failed",
+        "the installation stopped with an error");
+      case "paused": return t("settings-agent-runtime-reason-paused",
+        "the installation was paused");
+      case "stalled": return t("settings-agent-runtime-reason-stalled",
+        "the installation stopped making progress");
+      default: return "";
+    }
+  }
+
+  /* Failure line for a stopped install; the caller escapes the whole string. */
+  function failed(reasonText) {
+    return t("settings-agent-runtime-status-failed", "Failed: {reason}")
+      .replace("{reason}", function () {
+        return String(reasonText == null ? "" : reasonText);
+      });
+  }
+
   /* role=status + aria-live=polite is set by the caller; text is always a key. */
   function progress(status) {
     var state = status || {};
@@ -101,6 +128,7 @@
   T.label = label;
   T.desc = desc;
   T.error = error;
+  T.reason = reason;
   T.progress = progress;
   T.text = {
     title: function () { return t("settings-agent-runtime-title", "Agent Mode"); },
@@ -122,6 +150,7 @@
     cancel: function () { return t("settings-agent-runtime-cancel", "Cancel"); },
     recheck: function () { return t("settings-agent-runtime-recheck", "Check again"); },
     retry: function () { return t("settings-agent-runtime-retry", "Try again"); },
+    failed: failed,
     update: function () { return t("settings-agent-runtime-update", "Check for update"); },
     noUpdate: function () { return t("settings-agent-runtime-no-update", "No update available"); },
     remove: function () { return t("settings-agent-runtime-remove", "Remove"); },
