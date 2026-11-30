@@ -183,7 +183,12 @@ pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &Outbou
     let branch_id = match branch_from_jwt_pool(headers, pool) {
         Some(id) => id,
         None => {
-            log::warn!("CRM activity skipped for message {}: caller branch could not be resolved", email.message_id);
+            log::warn!(
+                "CRM activity skipped for message {}: caller branch unresolved (auth={}, claim={:?})",
+                email.message_id,
+                headers.contains_key("authorization"),
+                botsecurity_core::scope::branch_from_claim(headers)
+            );
             return 0;
         }
     };
