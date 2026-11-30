@@ -1,0 +1,201 @@
+//! Deck collaborator resolution (#3059).
+//!
+//! A shared deck lives in the storage prefix of the user who owns it, while
+//! every write handler used to read and write only the caller's own prefix.
+//! A collaborator therefore saw a blank deck (load created nothing) or saved a
+//! private copy, and the chosen role was never consulted.
+//!
+//! [`resolve_deck_scope`] reads the collab grants for the deck and returns
+//!   * the prefix the deck actually lives in, and
+//!   * the caller's role (`owner`, `editor`, `commenter`, `viewer`, `none`).
+//!
+//! Grants are keyed by email (the collab layer stores `collab_user_id`), while
+//! the Slides storage prefix is the user UUID, so the owner's grant is mapped
+//! through the `users` table. Any failure resolves to the caller's own scope:
+//! a lookup error must never widen access.
+
+use crate::auth::SlidesUser;
+use crate::storage::DriveOps;
+use crate::SlidesState;
+use diesel::prelude::*;
+use diesel::sql_types::Text as SqlText;
+
+#[derive(QueryableByName)]
+struct GrantRow {
+    #[diesel(sql_type = SqlText)]
+    grantee_id: String,
+    #[diesel(sql_type = SqlText)]
+    role: String,
+}
+
+#[derive(QueryableByName)]
+struct IdRow {
+    #[diesel(sql_type = SqlText)]
+    id: String,
+}
+
+/// What the caller may do with a deck, and where it is stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeckScope {
+    pub storage_owner: String,
+    pub role: String,
+}
+
+impl DeckScope {
+    fn own(user: &SlidesUser) -> Self {
+        Self {
+            storage_owner: user.id.clone(),
+            role: "owner".to_string(),
+        }
+    }
+
+    pub fn can_read(&self) -> bool {
+        matches!(
+            self.role.as_str(),
+            "owner" | "editor" | "commenter" | "viewer"
+        )
+    }
+
+    pub fn can_write(&self) -> bool {
+        matches!(self.role.as_str(), "owner" | "editor")
+    }
+}
+
+fn same_identity(grant: &str, user: &SlidesUser) -> bool {
+    !grant.is_empty()
+        && (grant.eq_ignore_ascii_case(&user.id) || grant.eq_ignore_ascii_case(&user.name))
+}
+
+fn owner_storage_id(conn: &mut PgConnection, grantee_id: &str) -> Option<String> {
+    diesel::sql_query("SELECT id::text AS id FROM users WHERE lower(email) = lower($1) LIMIT 1")
+        .bind::<SqlText, _>(grantee_id)
+        .load::<IdRow>(conn)
+        .ok()
+        .and_then(|mut rows| rows.pop())
+        .map(|row| row.id)
+}
+
+/// Resolves the storage owner and the caller's role for `deck_id`.
+pub fn resolve_deck_scope<D: DriveOps>(
+    state: &SlidesState<D>,
+    deck_id: &str,
+    user: &SlidesUser,
+) -> DeckScope {
+    let own = DeckScope::own(user);
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(_) => return own,
+    };
+    let grants = diesel::sql_query(
+        "SELECT grantee_id, role FROM resource_permissions \
+         WHERE resource_type = 'slides' AND resource_id = $1",
+    )
+    .bind::<SqlText, _>(deck_id)
+    .load::<GrantRow>(&mut conn);
+    let grants = match grants {
+        Ok(grants) => grants,
+        Err(_) => return own,
+    };
+    let Some(owner_grant) = grants.iter().find(|grant| grant.role == "owner") else {
+        // Never shared: the deck belongs to the caller.
+        return own;
+    };
+    if same_identity(&owner_grant.grantee_id, user) {
+        return own;
+    }
+    let storage_owner = owner_storage_id(&mut conn, &owner_grant.grantee_id)
+        .unwrap_or_else(|| owner_grant.grantee_id.clone());
+    match grants
+        .iter()
+        .find(|grant| grant.role != "owner" && same_identity(&grant.grantee_id, user))
+    {
+        Some(grant) => DeckScope {
+            storage_owner,
+            role: grant.role.clone(),
+        },
+        None => DeckScope {
+            storage_owner,
+            role: "none".to_string(),
+        },
+    }
+}
+
+/// Records `user` as the deck owner if no owner grant exists yet.
+///
+/// The collab share dialog bootstraps ownership on first share, but only when
+/// the deck already has a grant row; creating it at save time means a deck is
+/// shareable straight from a fresh save.
+pub fn ensure_deck_owner<D: DriveOps>(state: &SlidesState<D>, deck_id: &str, user: &SlidesUser) {
+    let identity = if user.name.contains('@') {
+        user.name.clone()
+    } else {
+        user.id.clone()
+    };
+    let Ok(mut conn) = state.conn.get() else {
+        return;
+    };
+    if let Err(e) = diesel::sql_query(
+        "INSERT INTO resource_permissions (resource_type, resource_id, grantee_type, grantee_id, role) \
+         VALUES ('slides', $1, 'user', $2, 'owner') ON CONFLICT DO NOTHING",
+    )
+    .bind::<SqlText, _>(deck_id)
+    .bind::<SqlText, _>(&identity)
+    .execute(&mut conn)
+    {
+        log::debug!("slides owner bootstrap skipped for {deck_id}: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn user() -> SlidesUser {
+        SlidesUser::new("uuid-alice", "alice@example.com")
+    }
+
+    #[test]
+    fn own_scope_reads_and_writes() {
+        let scope = DeckScope::own(&user());
+        assert!(scope.can_read());
+        assert!(scope.can_write());
+        assert_eq!(scope.storage_owner, "uuid-alice");
+    }
+
+    #[test]
+    fn only_owner_and_editor_can_write() {
+        for (role, expected) in [
+            ("owner", true),
+            ("editor", true),
+            ("commenter", false),
+            ("viewer", false),
+            ("none", false),
+        ] {
+            let scope = DeckScope {
+                storage_owner: "uuid-alice".to_string(),
+                role: role.to_string(),
+            };
+            assert_eq!(scope.can_write(), expected, "role {role}");
+        }
+    }
+
+    #[test]
+    fn viewer_and_commenter_can_read_but_not_write() {
+        for role in ["viewer", "commenter"] {
+            let scope = DeckScope {
+                storage_owner: "uuid-alice".to_string(),
+                role: role.to_string(),
+            };
+            assert!(scope.can_read(), "role {role} must read");
+            assert!(!scope.can_write(), "role {role} must not write");
+        }
+    }
+
+    #[test]
+    fn grants_match_both_id_and_email() {
+        assert!(same_identity("uuid-alice", &user()));
+        assert!(same_identity("ALICE@example.com", &user()));
+        assert!(!same_identity("", &user()));
+        assert!(!same_identity("mallory@example.com", &user()));
+    }
+}
