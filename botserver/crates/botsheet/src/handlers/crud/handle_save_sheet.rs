@@ -8,6 +8,10 @@ pub async fn handle_save_sheet(
     Json(req): Json<SaveRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let user_name = user
+        .as_deref()
+        .map(|value| value.name.clone())
+        .unwrap_or_default();
     // #2530 — every JSON save is gated as `OfficeJsonSave`: a full snapshot
     // carries the whole worksheet set, a rename/flush almost nothing. The
     // typed refusal (413/507/429) is returned verbatim, so no save is silently
@@ -46,6 +50,9 @@ pub async fn handle_save_sheet(
             })?;
         {
             let mut sheet = session.sheet.write().await;
+            if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name) {
+                return Err(acl_denied());
+            }
             sheet.name = name.to_string();
             sheet.updated_at = Utc::now();
         }
@@ -79,6 +86,9 @@ pub async fn handle_save_sheet(
                 })?;
             {
                 let mut sheet = session.sheet.write().await;
+                if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name) {
+                    return Err(acl_denied());
+                }
                 if let Some(name) = req.name.as_deref() {
                     sheet.name = name.to_string();
                 }
@@ -126,7 +136,14 @@ pub async fn handle_save_sheet(
     // source bucket/path/bytes are what lets the save-back patch the opened
     // workbook instead of regenerating one.
     let mut sheet = match load_sheet_from_drive(&state, &user_id, &Some(sheet_id.clone())).await {
-        Ok(existing) => existing,
+        Ok(existing) => {
+            // A view-only or comment-only grant must not become a write just
+            // because the save body is a full snapshot (#3053).
+            if !crate::auth::acl_allows_edit(&existing.owner_id, &existing.acl, &user_id, &user_name) {
+                return Err(acl_denied());
+            }
+            existing
+        }
         Err(_) => crate::storage::create_new_spreadsheet(&user_id),
     };
     sheet.id = sheet_id.clone();
@@ -243,6 +260,18 @@ pub async fn handle_sheet_ops(
         "version": version,
         "ops": session.ops_since(q.since),
     })))
+}
+
+/// Typed refusal for a caller whose grant does not allow editing (#3053).
+fn acl_denied() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::FORBIDDEN,
+        Json(serde_json::json!({
+            "error": "This share does not allow editing",
+            "code": "sheet_acl_denied",
+            "reason": "insufficient-role",
+        })),
+    )
 }
 
 #[derive(serde::Deserialize, Default)]

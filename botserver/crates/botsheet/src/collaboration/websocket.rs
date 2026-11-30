@@ -268,6 +268,25 @@ pub async fn handle_sheet_connection(
                                             continue;
                                         }
                                     };
+                                    // A live edit is a write: a view-only
+                                    // grant must not be able to mutate cells
+                                    // over the socket (#3053).
+                                    let allowed = {
+                                        let sheet = session.sheet.read().await;
+                                        crate::auth::acl_allows_edit(
+                                            &sheet.owner_id,
+                                            &sheet.acl,
+                                            &user_id_clone,
+                                            &user_name_clone,
+                                        )
+                                    };
+                                    if !allowed {
+                                        log::warn!(
+                                            "refusing sheet edit {row},{col} from {}: grant does not allow editing",
+                                            user_id_clone
+                                        );
+                                        continue;
+                                    }
                                     let ws_idx = {
                                         let sheet = session.sheet.read().await;
                                         let max = sheet.worksheets.len().saturating_sub(1);
