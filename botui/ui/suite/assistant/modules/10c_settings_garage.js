@@ -71,7 +71,8 @@ function runCard(cfg) {
   var list = E ? E.caps(info) : [];
   return '<section class="gb-of-card gb-of-run" data-engine="' + esc(info.value || "") + '"><div class="gb-of-run-h"><div>' + sl() + '<span>' + tr("MOTOR EM USO", "ENGINE IN USE") + '</span></div>' +
     (state ? '<div class="gb-of-state ' + state[0] + '"><span class="gb-of-sq"></span>' + state[1] + '</div>' : '') + '</div>' +
-    '<div class="gb-of-run-cells"><div><span class="gb-of-engine">' + esc(info.name) + '</span><div class="gb-of-row">' +
+    '<div class="gb-of-run-cells"><div><div class="gb-of-engine-line">' + A.engineLogo(info.value || info.name, "", "") +
+    '<span class="gb-of-engine">' + esc(info.name) + '</span></div><div class="gb-of-row">' +
     (mode ? '<span class="gb-of-chip">' + esc(modeLabel(mode)) + '</span>' : '') + (meta ? '<span class="gb-of-meta">' + esc(meta) + '</span>' : '') + '</div></div>' +
     '<div><div class="gb-of-row sb"><span class="gb-of-lab">' + tr("PRIVACIDADE", "PRIVACY") + '</span>' + (mode ? segs(info.level, tone(info.level)) : '') + '</div>' +
     (priv ? '<p class="gb-of-priv">' + priv + '</p>' : '') +
@@ -143,7 +144,7 @@ function modeButtons(currentMode, modes) {
       }
       var f = INFO[mode];
       return '<button type="button" class="gb-of-mode" data-mode="' + mode + '" aria-controls="gbModeDetail" aria-pressed="false"' + (off ? " disabled" : "") + '>' +
-        '<span class="gb-of-mode-top"><span class="gb-of-ico">' + svg(f[5], 15) + '</span><span class="gb-of-num">0' + (i + 1) + '</span><span class="gb-of-sp"></span>' +
+        '<span class="gb-of-mode-top"><span class="gb-of-ico">' + (mode === "free" ? A.engineLogo("nvidia", "", "free") : svg(f[5], 15)) + '</span><span class="gb-of-num">0' + (i + 1) + '</span><span class="gb-of-sp"></span>' +
         (currentMode === mode ? '<span class="gb-of-chip sm gb-of-inuse">' + tr("EM USO", "IN USE") + '</span>' : '') +
         (off ? '<span class="gb-of-chip sm mute">' + tr("INDISPONÍVEL", "UNAVAILABLE") + '</span>' : '') +
         (missing ? '<span class="gb-of-chip sm mute">' + tr("NÃO INSTALADO", "NOT INSTALLED") + '</span>' : '') +

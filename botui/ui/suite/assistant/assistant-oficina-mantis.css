@@ -47,6 +47,9 @@
 .gb-of-run-cells > div:first-child { flex: 1 1 280px; }
 .gb-of-run-cells > div:last-child { flex: 2 1 420px; }
 .gb-of-engine { font: 600 19px/normal var(--id-font-mono); letter-spacing: -.3px; word-break: break-all; }
+.gb-of-engine-line { display: flex; align-items: center; gap: var(--id-space-2); min-width: 0; }
+.gb-of-engine-line > .gb-elogo { width: 18px; height: 18px; }
+.gb-of-ico > .gb-elogo { width: 15px; height: 15px; }
 .gb-of-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gb-of-row.sb { justify-content: space-between; flex-wrap: nowrap; }
 .gb-of-chip { font: 600 10.5px/1.4 var(--id-font-mono); letter-spacing: .04em; padding: 2px 6px; background: var(--id-accent); color: var(--id-on-accent); text-transform: uppercase; white-space: nowrap; }
