@@ -211,7 +211,20 @@ pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &Outbou
     };
 
     let Some(tenant) = tenant(&mut conn, branch_id) else {
-        log::warn!("CRM activity skipped for message {}: no bot scoped to branch", email.message_id);
+        let bot_count: i64 = diesel::sql_query(
+            "SELECT COUNT(*) AS cnt FROM bots WHERE branch_id = $1",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result::<CountRow>(&mut conn)
+        .map(|row| row.cnt)
+        .unwrap_or(-1);
+        log::warn!(
+            "CRM activity skipped for message {}: no bot scoped to branch {} (matching bots={}, auth={})",
+            email.message_id,
+            branch_id,
+            bot_count,
+            headers.contains_key("authorization")
+        );
         return 0;
     };
 
