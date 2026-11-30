@@ -31,6 +31,12 @@ The registry lists `slides` as always visible. Click **Start**, type **Slides** 
 
 Use **Presenter console** to present and **Delivery tools** for the delivery helpers. **Audience console** and **Audience and analytics** show the audience view; the aria labels mark the masters, objects and charts helpers as local.
 
+## Collaboration
+
+- **Share** grants a colleague **Viewer**, **Commenter** or **Editor** on the deck. A collaborator opens the owner's copy; the caller's role is checked on every load and save.
+- **Editor** may change and save the deck; **Viewer** and **Commenter** are refused with `slides_acl_denied`. Only the owner deletes a deck.
+- While two people are in the same deck, element geometry and inline text edits both reach the peer without a reload; presence, follow, comments, versions and the activity log are shared.
+
 ## Limits
 
 - The master, object-model and chart helpers are labelled **local only** / **(local)** in the shipped markup; they are not server-backed collaboration surfaces.

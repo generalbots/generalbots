@@ -28,6 +28,12 @@ The registry lists `sheet` as always visible. Click **Start**, type **Sheets** a
 2. Format with **Merge Cells** and **Conditional Formatting**; use **Insert Chart** or **Advanced charts** for a chart.
 3. Choose **Save**. Use **Check accessibility** and **Open formula auditing** before sharing.
 
+## Collaboration
+
+- **Share** records the recipient's email with one permission: **View**, **Comment** or **Edit**.
+- A **View** or **Comment** grant is read-only on the server: a save or a live cell edit from that recipient is refused with `sheet_acl_denied` / `insufficient-role`.
+- An **Edit** grant can save and type into cells; the owner always can. Workbooks with no grants stay editable by their owner, as before sharing.
+
 ## Limits
 
 - **Save or open a sheet before exporting** and **Save or open a sheet before merging cells** are the app's own guards; nothing is written when no sheet is open (**Nothing was opened and nothing can be saved. The Drive file is unchanged.**).

@@ -18,16 +18,24 @@ The registry lists `notes` as always visible. Click **Start**, type **Sticky Not
 |---|---|
 | Open the board | **Notes board** |
 | Add a note | **+ New Note** |
+| Share a note | **Share note** (share dialog) |
 | Remove a note | **Delete this note?** (confirmation) |
 
 1. Open the **Notes board**.
 2. Choose **+ New Note** and write the note.
-3. To remove a note, answer the **Delete this note?** confirmation.
+3. To share it, open **Share note**, enter a colleague's email and pick **Can view**, **Can comment** or **Can edit**.
+4. To remove a note, answer the **Delete this note?** confirmation.
+
+## Collaboration
+
+- Notes are stored by the server and listed for the owner and for every colleague holding a grant.
+- A **Can edit** grant can change the note; **Can view** and **Can comment** open it read-only; only the owner deletes it.
+- The browser keeps a local copy as an offline cache; while the API is unreachable the board stays editable locally and syncs when it reconnects.
 
 ## Limits
 
 - The empty state reads **No notes yet**.
-- The shipped `botui/ui/suite/notes/` markup offers only the board, the add action and the delete confirmation; no other action is present.
+- Sharing needs the note to have been saved once, so it has an id the grant can reference.
 
 ## Related
 

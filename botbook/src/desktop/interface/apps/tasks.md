@@ -30,6 +30,11 @@ The registry lists `tasks` as always visible and gives it a launcher default. Cl
 2. Pick **Automatic**, **Supervised** or **Manual Approval** under **Execution Mode**.
 3. When the list shows **Awaiting Decision**, open **Make Decision** and choose **Confirm Decision** or **Skip for Now**.
 
+## Collaboration
+
+- The task detail panel carries **💬 Comments** and **🔗 Share task**.
+- The task owner shares first; until a colleague holds a grant, posting a comment is refused with `error-collab-owner-only`. After the grant both sides see the same thread with replies, reactions and resolve.
+
 ## Limits
 
 - **Select a task** / **Select a task to view details** and **No actions yet** / **Missing information** are the app's own empty states.

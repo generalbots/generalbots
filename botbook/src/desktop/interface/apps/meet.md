@@ -28,13 +28,20 @@ Meet is the meeting surface: rooms, invitations, in-call controls, recordings an
 | Invite people | Room panel | **Invite**, **Copy link**, **Meeting Link**, **Send Invite** |
 | Control devices | Call toolbar | **Mute**, **Camera On**, **Camera Off**, **Share Screen**, **End Call** |
 | Manage the room | Call toolbar | **Waiting Room**, **Admit**, **Remove**, **Meeting Chat**, **Raise Hand**, **Lower Hand** |
+| See who is in the room | Participants panel | participant names with **Muted** / **Unmuted** |
 | Record | Call toolbar | **Recording**, **Start Recording**, **Stop Recording**, **Recordings**, **No recordings yet** |
 | Configure | Room panel | **Meeting settings**, **Meeting Title**, **Meeting Code** |
 | Run a voice session | Voice panel | **🎙️ Voice Session**, **▶ Start session**, **■ Stop session**, **Idle** |
 | Provision telephony | Voice panel | **📞 Provision Telephony Trunk**, **Provision**, **Carrier** |
 
+## Collaboration
+
+- A room created from **New Meeting** is kept by the server and appears in every workspace member's **Active Rooms** list until the server restarts; any member can join it.
+- The participants panel reads the live room and shows each participant's mute state. Chat messages sent in a room are broadcast to that room.
+
 ## Limits
 
+- Rooms are held in memory: a botserver restart clears the active-room list.
 - Meetings need the meeting server (LiveKit). A fixed image without it hides the app instead of opening a pane that cannot load.
 - The voice-session panel is separate from a video meeting; it does not replace it.
 
