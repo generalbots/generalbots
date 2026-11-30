@@ -91,6 +91,21 @@ pub async fn trash_file(
         .get()
         .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
 
+    // Trashing is a write on a shared path: an explicit `write` grant is
+    // required when the caller acts on another owner's tree (#3031).
+    let caller_id = get_user_id(&user);
+    if let Some(requested_owner) = req.user_id.as_deref() {
+        if !requested_owner.eq_ignore_ascii_case(&caller_id)
+            && !is_platform_admin(&state, &user)
+            && !caller_may_write_shared(&mut conn, &uid, &user, &bucket, &req.path)
+        {
+            return Err(err(
+                StatusCode::FORBIDDEN,
+                "This share does not allow editing",
+            ));
+        }
+    }
+
     // A file is trashed as one object; a folder is trashed recursively and
     // recorded as a single row so restoring it brings the tree back together.
     if let Ok(data) = drive.get_object(&bucket, &key).await {

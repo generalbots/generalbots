@@ -34,7 +34,7 @@ Drive is the file explorer: Bots, My Files, Shared and Public, with upload, fold
 ## Sharing
 
 - **Share folder** records a grant for the recipient's email at one of two levels: **Can view** or **Can edit**. The recipient finds the item under **Shared** with a permission badge.
-- A **Can edit** grant is required for a recipient to rename or move a shared item on the owner's behalf; a **Can view** grant is refused.
+- A **Can edit** grant is required for a recipient to rename, move, trash or permanently delete a shared item on the owner's behalf; a **Can view** grant is refused.
 - Re-sharing the same folder to the same person updates the existing grant instead of creating a second one (a later **Can edit** replaces an earlier **Can view**).
 
 ## Limits
