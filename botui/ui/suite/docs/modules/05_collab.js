@@ -118,6 +118,16 @@ function initCollab() {
     if (!id || id === currentDocId) return;
     var hadConnection = !!currentDocId;
     currentDocId = id;
+    // #3014 — the comments badge must follow the document actually rendered.
+    // At boot a blank editor mints a provisional id, so a badge bound on
+    // DOMContentLoaded stayed on that phantom document and never showed a
+    // comment arriving before the first document switch. Rebind here, on the
+    // same signal that retargets the collab socket.
+    if (typeof bindDocsBadge === "function") {
+      try { bindDocsBadge(); } catch (e) {
+        window.gbLogError ? gbLogError(e, "bindDocsBadge") : console.error("bindDocsBadge", e);
+      }
+    }
     if (!hadConnection) {
       opts.docId = id;
       gb.connect(opts);
