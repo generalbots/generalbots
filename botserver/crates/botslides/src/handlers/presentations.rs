@@ -15,6 +15,8 @@ use axum::{
     Json,
 };
 use chrono::Utc;
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -49,24 +51,64 @@ pub async fn handle_create_presentation<D: DriveOps>(
     Ok(Json(deck))
 }
 
+/// Decks visible to `user`: their own namespace plus every deck explicitly
+/// shared with them, read from the owner's namespace (#3059).
+///
+/// Grants are resolved in `access.rs`; a deck with no grant is never added.
+/// Listing the owner's prefix still applies the storage-level owner check, so
+/// a forged object in the wrong prefix cannot leak into a collaborator's
+/// library.
+pub(crate) async fn list_visible_presentations<D: DriveOps>(
+    state: &SlidesState<D>,
+    user: &SlidesUser,
+) -> Vec<PresentationMetadata> {
+    let Some(drive) = state.drive.as_ref() else {
+        return Vec::new();
+    };
+
+    let mut presentations = match list_presentations_from_drive(drive, user.owner_id()).await {
+        Ok(items) => items,
+        Err(e) => {
+            log::error!("Failed to list presentations: {e}");
+            Vec::new()
+        }
+    };
+    let mut seen: HashSet<String> = presentations.iter().map(|item| item.id.clone()).collect();
+
+    let mut shared_by_owner: HashMap<String, Vec<String>> = HashMap::new();
+    for (owner, deck_id) in crate::access::shared_deck_namespaces(state, user) {
+        if seen.contains(&deck_id) {
+            continue;
+        }
+        shared_by_owner
+            .entry(owner)
+            .or_default()
+            .push(deck_id);
+    }
+
+    for (owner, deck_ids) in shared_by_owner {
+        let wanted: HashSet<String> = deck_ids.into_iter().collect();
+        match list_presentations_from_drive(drive, &owner).await {
+            Ok(shared) => {
+                for deck in shared {
+                    if wanted.contains(&deck.id) && seen.insert(deck.id.clone()) {
+                        presentations.push(deck);
+                    }
+                }
+            }
+            Err(e) => log::warn!("Failed to list shared presentations in {owner}: {e}"),
+        }
+    }
+
+    presentations.sort_by_key(|item| Reverse(item.updated_at));
+    presentations
+}
+
 pub async fn handle_list_presentations<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
 ) -> Result<Json<Vec<PresentationMetadata>>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
-
-    let presentations = match &state.drive {
-        Some(drive) => match list_presentations_from_drive(drive, &user_id).await {
-            Ok(p) => p,
-            Err(e) => {
-                log::error!("Failed to list presentations: {e}");
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
-    };
-
-    Ok(Json(presentations))
+    Ok(Json(list_visible_presentations(&state, &user).await))
 }
 
 pub async fn handle_search_presentations<D: DriveOps>(
@@ -74,18 +116,7 @@ pub async fn handle_search_presentations<D: DriveOps>(
     user: SlidesUser,
     Query(query): Query<SearchQuery>,
 ) -> Result<Json<Vec<PresentationMetadata>>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
-
-    let presentations = match &state.drive {
-        Some(drive) => match list_presentations_from_drive(drive, &user_id).await {
-            Ok(p) => p,
-            Err(e) => {
-                log::warn!("Failed to search presentations: {e}");
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
-    };
+    let presentations = list_visible_presentations(&state, &user).await;
 
     let filtered = if let Some(q) = query.q {
         let q_lower = q.to_lowercase();

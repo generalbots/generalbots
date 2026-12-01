@@ -136,7 +136,7 @@ pub async fn handle_slide_sorter<D: crate::storage::DriveOps>(
         }
     };
     if slides.is_empty() {
-        match super::get_bridge::load_or_blank(&state, user.owner_id(), pid, false).await {
+        match super::get_bridge::load_or_blank(&state, &user, pid, false).await {
             Ok(pres) => slides = pres.slides,
             Err(_) => slides = Vec::new(),
         }

@@ -124,7 +124,7 @@ pub async fn handle_presentation_view_post<D: crate::storage::DriveOps>(
             })
         })
         .unwrap_or(false);
-    match super::get_bridge::load_or_blank(&state, user.owner_id(), &id, transient_new).await {
+    match super::get_bridge::load_or_blank(&state, &user, &id, transient_new).await {
         Ok(pres) => Ok(Html(render_presentation_view(&pres, requested_slide))),
         Err(message) => Ok(Html(super::err_fragment(&message))),
     }

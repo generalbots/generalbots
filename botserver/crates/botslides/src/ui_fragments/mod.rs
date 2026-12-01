@@ -86,18 +86,9 @@ pub fn empty_fragment(text: &str) -> String {
 /// with Content-Type: application/json" (#1715/#1707).
 async fn sidebar_presentations<D: DriveOps + Send + Sync + 'static>(
     state: &Arc<crate::SlidesState<D>>,
-    user_id: &str,
+    user: &SlidesUser,
 ) -> Vec<PresentationMetadata> {
-    match state.drive.as_ref() {
-        Some(drive) => match crate::storage::list_presentations_from_drive(drive, user_id).await {
-            Ok(items) => items,
-            Err(e) => {
-                log::warn!("slides sidebar: failed to list presentations: {e}");
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
-    }
+    crate::handlers::presentations::list_visible_presentations(state, user).await
 }
 
 #[derive(Deserialize)]
@@ -111,7 +102,7 @@ async fn get_presentation_list<D: DriveOps + Send + Sync + 'static>(
 ) -> Result<Html<String>, SlidesUnauthorized> {
     Ok(
         handle_presentation_list_sidebar(Json(
-            sidebar_presentations(&state, user.owner_id()).await,
+            sidebar_presentations(&state, &user).await,
         ))
         .await,
     )
@@ -126,7 +117,7 @@ async fn get_search_sidebar<D: DriveOps + Send + Sync + 'static>(
         Some(q) => q.to_lowercase(),
         None => String::new(),
     };
-    let items: Vec<PresentationMetadata> = sidebar_presentations(&state, user.owner_id())
+    let items: Vec<PresentationMetadata> = sidebar_presentations(&state, &user)
         .await
         .into_iter()
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
@@ -138,7 +129,7 @@ async fn get_recent_sidebar<D: DriveOps + Send + Sync + 'static>(
     State(state): State<Arc<crate::SlidesState<D>>>,
     user: SlidesUser,
 ) -> Result<Html<String>, SlidesUnauthorized> {
-    Ok(handle_recent_sidebar(Json(sidebar_presentations(&state, user.owner_id()).await)).await)
+    Ok(handle_recent_sidebar(Json(sidebar_presentations(&state, &user).await)).await)
 }
 
 pub fn configure<D: crate::storage::DriveOps + Send + Sync + 'static>(

@@ -37,6 +37,19 @@ macro_rules! load_pres {
     }};
 }
 
+/// Resolve the storage owner for a mutation and enforce the collaborator role
+/// before the deck is loaded. A viewer/commenter never reaches the save path;
+/// a caller with no grant keeps the old caller-namespace behaviour (#3059).
+macro_rules! write_scope {
+    ($state:expr, $deck_id:expr, $user:expr) => {{
+        let scope = $crate::access::resolve_deck_scope($state, $deck_id, $user);
+        if !scope.can_write() {
+            return Err($crate::handlers::slides_acl_denied());
+        }
+        scope.storage_owner
+    }};
+}
+
 macro_rules! save_pres {
     ($state:expr, $user_id:expr, $presentation:expr) => {
         if let Some(drive) = &$state.drive {

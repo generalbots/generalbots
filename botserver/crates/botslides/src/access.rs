@@ -120,6 +120,55 @@ pub fn resolve_deck_scope<D: DriveOps>(
     }
 }
 
+#[derive(QueryableByName)]
+struct SharedGrantRow {
+    #[diesel(sql_type = SqlText)]
+    id: String,
+    #[diesel(sql_type = SqlText)]
+    grantee_id: String,
+}
+
+/// Decks explicitly shared with `user`, paired with the storage prefix that
+/// holds them.
+///
+/// This is the list counterpart of [`resolve_deck_scope`]: it uses the same
+/// `resource_permissions` rows and the same owner-id mapping, and only returns
+/// read roles. A caller with no grant — or with an unknown role — sees none of
+/// another user's decks, so a store/ACL failure cannot widen the library.
+pub fn shared_deck_namespaces<D: DriveOps>(
+    state: &SlidesState<D>,
+    user: &SlidesUser,
+) -> Vec<(String, String)> {
+    let Ok(mut conn) = state.conn.get() else {
+        return Vec::new();
+    };
+    let grants = diesel::sql_query(
+        "SELECT m.resource_id AS id, o.grantee_id AS grantee_id \
+         FROM resource_permissions m \
+         JOIN resource_permissions o \
+           ON o.resource_type = m.resource_type \
+          AND o.resource_id = m.resource_id \
+          AND o.role = 'owner' \
+         WHERE m.resource_type = 'slides' \
+           AND m.role IN ('editor', 'commenter', 'viewer') \
+           AND (lower(m.grantee_id) = lower($1) OR lower(m.grantee_id) = lower($2))",
+    )
+    .bind::<SqlText, _>(&user.id)
+    .bind::<SqlText, _>(&user.name)
+    .load::<SharedGrantRow>(&mut conn);
+    let Ok(grants) = grants else {
+        return Vec::new();
+    };
+    grants
+        .into_iter()
+        .map(|grant| {
+            let owner = owner_storage_id(&mut conn, &grant.grantee_id)
+                .unwrap_or_else(|| grant.grantee_id.clone());
+            (owner, grant.id)
+        })
+        .collect()
+}
+
 /// Records `user` as the deck owner if no owner grant exists yet.
 ///
 /// The collab share dialog bootstraps ownership on first share, but only when
