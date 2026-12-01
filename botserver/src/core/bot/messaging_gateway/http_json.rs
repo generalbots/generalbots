@@ -102,7 +102,7 @@ impl HttpJsonAdapter {
         let mut request = self.client.request(method_of(&self.contract.method), url);
 
         for (name, template) in self.contract.const_headers {
-            request = request.header(name, resolve_literal(template, &literals));
+            request = request.header(*name, resolve_literal(template, &literals));
         }
 
         match self.contract.auth {
