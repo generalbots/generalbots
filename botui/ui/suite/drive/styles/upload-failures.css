@@ -44,8 +44,8 @@
     position: absolute;
     top: var(--id-space-2);
     right: var(--id-space-2);
-    width: 28px;
-    height: 28px;
+    width: 44px;
+    height: 44px;
     border: 0;
     border-radius: var(--id-radius-sm);
     background: transparent;
