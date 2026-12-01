@@ -13,7 +13,7 @@
  * (`window.renderPipelineStages` / `window.loadCrmStages` /
  * `crm:stage-changed`). Record CRUD lives in crm-records.js. */
 "use strict";
-window.__CRM_PIPELINE_BUILD = "20261201-window-capture";
+window.__CRM_PIPELINE_BUILD = "20261201-unconditional-capture";
 (function() {
     // Offline fallback: the six default stages, used when the stage API is
     // unreachable (#1455). Matches DEFAULT_STAGES in botcontacts/src/stages.rs.
@@ -222,20 +222,19 @@ window.__CRM_PIPELINE_BUILD = "20261201-window-capture";
     });
 
     // ── Board interactions ─────────────────────────────────────────────────
+    var pipelineDragged = false;
     var root = pipelineRoot();
     if (root) {
-        var dragged = false;
-
         root.addEventListener('dragstart', function(e) {
             var card = e.target.closest('.deal-card, .pipeline-card');
             if (!card) return;
-            dragged = true;
+            pipelineDragged = true;
             e.dataTransfer.setData('text/plain', card.getAttribute('data-deal-id') || card.getAttribute('data-id') || '');
             e.dataTransfer.effectAllowed = 'move';
             card.classList.add('dragging');
         });
         root.addEventListener('dragend', function() {
-            dragged = false;
+            pipelineDragged = false;
             root.querySelectorAll('.pipeline-card.dragging').forEach(function(c) {
                 c.classList.remove('dragging');
             });
@@ -276,15 +275,21 @@ window.__CRM_PIPELINE_BUILD = "20261201-window-capture";
 
         // A card click opens the record panel (amount, stage and contact live
         // in the fragment). Buttons inside the card keep their own handlers.
-        window.addEventListener('click', function(e) {
-            if (dragged) { dragged = false; return; }
-            if (e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')) return;
-            var card = e.target.closest('.deal-card, .pipeline-card');
-            if (!card) return;
-            var id = card.getAttribute('data-deal-id') || card.getAttribute('data-id');
-            if (id && window.openCrmRecordDetail) window.openCrmRecordDetail('lead', id);
-        }, true);
+        // The listener is attached unconditionally below: the shell can create
+        // the pipeline root after this module runs, and a root-only listener
+        // would be bound to a pane that no longer exists.
     }
+
+    document.addEventListener('dragend', function() { pipelineDragged = false; }, true);
+
+    window.addEventListener('click', function(e) {
+        if (pipelineDragged) { pipelineDragged = false; return; }
+        if (e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')) return;
+        var card = e.target.closest('.deal-card, .pipeline-card');
+        if (!card) return;
+        var id = card.getAttribute('data-deal-id') || card.getAttribute('data-id');
+        if (id && window.openCrmRecordDetail) window.openCrmRecordDetail('lead', id);
+    }, true);
 
     // Any successful stage write (kanban card button, or a drag that already
     // dispatched the event itself) refreshes the column counts and the cards.
