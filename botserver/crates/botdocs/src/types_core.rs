@@ -160,6 +160,16 @@ pub struct CollabMessage {
     pub length: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// #3013 — how many characters a deletion delta removes. The browser
+    /// sends `removeLength`; without this field serde dropped it and the
+    /// re-broadcast frame carried only `position`, so every remote Backspace
+    /// was a silent no-op on the peer.
+    #[serde(
+        default,
+        rename = "removeLength",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remove_length: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
     /// #3012 — the suite (`collab.js::send`) sends epoch millis; an RFC 3339

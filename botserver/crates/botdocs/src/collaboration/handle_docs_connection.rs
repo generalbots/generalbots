@@ -45,6 +45,7 @@ pub(super) async fn handle_docs_connection(
         position: None,
         length: None,
         content: None,
+        remove_length: None,
         format: None,
         timestamp: Utc::now(),
     };
@@ -82,6 +83,7 @@ pub(super) async fn handle_docs_connection(
             position: member.cursor_position,
             length: None,
             content: None,
+            remove_length: None,
             format: None,
             timestamp: Utc::now(),
         };
@@ -236,6 +238,7 @@ pub(super) async fn handle_docs_connection(
         position: None,
         length: None,
         content: None,
+        remove_length: None,
         format: None,
         timestamp: Utc::now(),
     };
@@ -288,6 +291,7 @@ pub async fn broadcast_doc_change(
             position,
             length: None,
             content: content.map(|s| s.to_string()),
+            remove_length: None,
             format: None,
             timestamp: Utc::now(),
         };
