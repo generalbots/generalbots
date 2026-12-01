@@ -298,17 +298,24 @@ pub async fn handle_ws(
                             .as_ref()
                             .and_then(|v| v.get("client_id").and_then(|c| c.as_str()).map(String::from))
                             .map_or_else(Default::default, |v| v);
-                        let user_frame = serde_json::json!({
-                            "content": msg_text,
-                            "message_type": 1,
-                            "is_complete": true,
-                            "session_id": session_id.to_string(),
-                            "user_id": user_id.to_string(),
-                            "sender_id": user_id.to_string(),
-                            "sender_client_id": client_id,
-                        });
-                        let delivered = bus::bus().publish(&thread_id, user_frame);
-                        botlog::safe_info!("Published user message to bus: thread={} delivered={}", thread_id, delivered);
+                        // Control frames (`run_resume`, `run_cancel`,
+                        // `run_takeover`) are addressed to the run bus, never
+                        // conversation content. Publishing them made the raw
+                        // JSON of a reconnect resume appear as a user message
+                        // in every subscriber of the session.
+                        if !is_control {
+                            let user_frame = serde_json::json!({
+                                "content": msg_text,
+                                "message_type": 1,
+                                "is_complete": true,
+                                "session_id": session_id.to_string(),
+                                "user_id": user_id.to_string(),
+                                "sender_id": user_id.to_string(),
+                                "sender_client_id": client_id,
+                            });
+                            let delivered = bus::bus().publish(&thread_id, user_frame);
+                            botlog::safe_info!("Published user message to bus: thread={} delivered={}", thread_id, delivered);
+                        }
 
                         inbound::handle(inbound::Inbound {
                             ws_sender: &ws_sender,
