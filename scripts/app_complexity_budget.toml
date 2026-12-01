@@ -66,7 +66,7 @@ loc = 3953
 [apps."campaigns"]
 routes = 2
 js_modules = 1
-loc = 1116
+loc = 1107
 
 [apps."canvas"]
 routes = 14
@@ -100,8 +100,8 @@ loc = 238
 
 [apps."crm"]
 routes = 54
-js_modules = 9
-loc = 4407
+js_modules = 10
+loc = 4669
 
 [apps."database"]
 routes = 11
@@ -120,8 +120,8 @@ loc = 28141
 
 [apps."docs"]
 routes = 0
-js_modules = 109
-loc = 20844
+js_modules = 110
+loc = 21231
 
 [apps."drive"]
 routes = 26
@@ -290,8 +290,8 @@ loc = 561
 
 [apps."settings"]
 routes = 52
-js_modules = 43
-loc = 15534
+js_modules = 44
+loc = 15715
 
 [apps."sheet"]
 routes = 0
@@ -300,8 +300,8 @@ loc = 28453
 
 [apps."slides"]
 routes = 0
-js_modules = 97
-loc = 21783
+js_modules = 98
+loc = 21946
 
 [apps."social"]
 routes = 6
@@ -316,7 +316,7 @@ loc = 425
 [apps."tasks"]
 routes = 0
 js_modules = 26
-loc = 11792
+loc = 11816
 
 [apps."tax"]
 routes = 5
@@ -355,8 +355,8 @@ loc = 14603
 
 [apps."video"]
 routes = 34
-js_modules = 1
-loc = 667
+js_modules = 2
+loc = 886
 
 [apps."vision"]
 routes = 6
