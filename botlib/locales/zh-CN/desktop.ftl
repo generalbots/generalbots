@@ -373,3 +373,5 @@ collab-typing-many = { $name } 和其他 { $count } 人正在输入…
 collab-presence-viewing = 正在查看: { $names }
 collab-presence-typing = 正在输入: { $names }
 share-email-placeholder = name@example.com
+
+docs-export-denied = 您没有权限导出此文档。

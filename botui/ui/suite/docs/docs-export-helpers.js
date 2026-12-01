@@ -160,6 +160,15 @@ function GBDocsExport(format, id, opts) {
     if (typeof options.onStart === "function") options.onStart();
     fetch("/api/docs/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), fetchOptions)
         .then(function (response) {
+            // #3018 — a role denial is not an offline document: refuse it
+            // visibly instead of falling back to printing or saving the live
+            // editor HTML (which showed a viewer a print preview and a file
+            // the server had just refused).
+            if (response.status === 401 || response.status === 403) {
+                var denial = new Error("denied");
+                denial.denied = true;
+                throw denial;
+            }
             if (!response.ok) throw new Error("HTTP " + response.status);
             return response.blob();
         })
@@ -172,6 +181,17 @@ function GBDocsExport(format, id, opts) {
         })
         .catch(function (error) {
             if (options.signal && options.signal.aborted) { settle("cancelled"); return; }
+            if (error && error.denied) {
+                if (window.GBToasts) {
+                    GBToasts.show(
+                        docsT("action-export", "Export"),
+                        docsT("docs-export-denied", "You do not have permission to export this document."),
+                        "error",
+                    );
+                }
+                settle("error");
+                return;
+            }
             var article = document.querySelector("[id^=window-body-docs] #doc-content") ||
                 document.querySelector("#doc-content");
             var html = article ? article.innerHTML : "";

@@ -373,3 +373,5 @@ collab-typing-many = { $name }님 외 { $count }명이 입력 중…
 collab-presence-viewing = 열람 중: { $names }
 collab-presence-typing = 입력 중: { $names }
 share-email-placeholder = name@example.com
+
+docs-export-denied = 이 문서를 내보낼 권한이 없습니다.

@@ -377,3 +377,5 @@ collab-typing-many = { $name } and { $count } others are typing…
 collab-presence-viewing = viewing: { $names }
 collab-presence-typing = typing: { $names }
 share-email-placeholder = name@example.com
+
+docs-export-denied = You do not have permission to export this document.
