@@ -85,6 +85,7 @@ pub(super) fn spawn(spec: RunSpec) {
                         "is_complete": true,
                         "is_error": true,
                         "error": true,
+                        "error_code": "turn_failed",
                         "retryable": true,
                         "status": "failed",
                         "turn_status": "failed",

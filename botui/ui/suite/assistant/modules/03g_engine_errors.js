@@ -122,6 +122,10 @@
             en: "The free model is unavailable right now. Try again later or choose another engine in Settings › Model.",
             action: "settings_model"
         },
+        turn_failed: {
+            pt: "Algo deu errado ao processar sua mensagem. Tente de novo.",
+            en: "Something went wrong while processing your message. Please try again."
+        },
         agent_limit_reached: {
             build: agentLimitBody,
             actions: ["pick_model", "limits_view"], noRetry: true, limits: true
