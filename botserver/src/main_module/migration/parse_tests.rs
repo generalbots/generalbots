@@ -3,7 +3,7 @@
 //! The fixtures are built with `zip` itself, so the archive is a real archive:
 //! a defect in the reader cannot be hidden by a hand-written container.
 
-use super::bundle::{BUNDLE_FORMAT, BUNDLE_VERSION};
+use super::super::bundle::{BUNDLE_FORMAT, BUNDLE_VERSION};
 use super::{is_safe_path, parse_bundle};
 use std::io::Write;
 
@@ -97,14 +97,18 @@ fn one_broken_item_becomes_a_defect_and_the_rest_survives() {
         2,
         "the broken conversation and the empty memory"
     );
-    assert!(parsed
-        .defects
-        .iter()
-        .any(|defect| defect.kind == super::bundle::ItemKind::Conversation));
-    assert!(parsed
-        .defects
-        .iter()
-        .any(|defect| defect.kind == super::bundle::ItemKind::Memory));
+    assert!(
+        parsed
+            .defects
+            .iter()
+            .any(|defect| defect.kind == super::super::bundle::ItemKind::Conversation)
+    );
+    assert!(
+        parsed
+            .defects
+            .iter()
+            .any(|defect| defect.kind == super::super::bundle::ItemKind::Memory)
+    );
     assert_eq!(parsed.bundle.conversations.len(), 1);
     assert_eq!(parsed.bundle.memories.len(), 1);
 }
@@ -209,10 +213,12 @@ fn a_tool_name_that_is_not_a_single_segment_is_refused() {
         return;
     };
     assert_eq!(parsed.bundle.skills.len(), 0);
-    assert!(parsed
-        .defects
-        .iter()
-        .any(|defect| defect.reason.contains("tool name")));
+    assert!(
+        parsed
+            .defects
+            .iter()
+            .any(|defect| defect.reason.contains("tool name"))
+    );
 }
 
 #[test]
@@ -231,11 +237,13 @@ fn a_traversal_file_path_is_refused_as_an_item_not_as_the_bundle() {
         log::warn!("a traversal entry must be an item defect");
         return;
     };
-    assert!(parsed
-        .defects
-        .iter()
-        .any(|defect| defect.kind == super::bundle::ItemKind::File
-            && defect.reason.contains("escapes")));
+    assert!(
+        parsed
+            .defects
+            .iter()
+            .any(|defect| defect.kind == super::super::bundle::ItemKind::File
+                && defect.reason.contains("escapes"))
+    );
     assert!(!is_safe_path("../../etc/passwd"));
     assert!(!is_safe_path("/etc/passwd"));
     assert!(!is_safe_path("a//b"));

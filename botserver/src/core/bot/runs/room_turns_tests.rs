@@ -13,7 +13,7 @@ fn bot() -> Uuid {
 fn stored(name: &str, title: &str) -> NamedAgent {
     let registry = RosterRegistry::new();
     registry
-        .upsert(&bot(), &NamedAgent::new(name, title))
+        .upsert(bot(), &NamedAgent::new(name, title))
         .expect("stored")
 }
 

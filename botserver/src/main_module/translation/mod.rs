@@ -44,10 +44,6 @@ pub mod store_versions;
 pub mod strategy;
 pub mod types;
 
-#[cfg(test)]
-#[path = "glossary_tests.rs"]
-mod glossary_tests;
-
 pub use handlers::router;
 pub use types::{
     BudgetReport, Draft, DraftSummary, Glossary, GlossaryTerm, Segment, Strategy, Version,

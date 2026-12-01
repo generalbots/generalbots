@@ -270,10 +270,10 @@ mod tests {
         let registry = RosterRegistry::new();
         let bot = Uuid::new_v4();
         let ana = registry
-            .upsert(&bot, &NamedAgent::new("ana", "Writer"))
+            .upsert(bot, &NamedAgent::new("ana", "Writer"))
             .expect("stored");
         let bruno = registry
-            .upsert(&bot, &NamedAgent::new("bruno", "Reviewer"))
+            .upsert(bot, &NamedAgent::new("bruno", "Reviewer"))
             .expect("stored");
         let mut room = open(bot, "launch", "Launch", &[ana, bruno], 1_000).expect("room");
         let agent_id = room.members[0].agent_id.clone();

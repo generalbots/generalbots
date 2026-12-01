@@ -167,7 +167,7 @@ mod tests {
     fn stored(name: &str, title: &str) -> NamedAgent {
         let registry = RosterRegistry::new();
         registry
-            .upsert(&Uuid::nil(), &NamedAgent::new(name, title))
+            .upsert(Uuid::nil(), &NamedAgent::new(name, title))
             .expect("stored")
     }
 

@@ -59,6 +59,16 @@ impl CostLedger {
     pub fn cap_micro(&self) -> i64 {
         self.cap_micro
     }
+
+    /// What is left of the cap. A zero cap is unlimited, so it answers zero
+    /// remaining rather than a negative number.
+    #[must_use]
+    pub fn remaining_micro(&self) -> i64 {
+        if self.cap_micro <= 0 {
+            return 0;
+        }
+        (self.cap_micro - self.spent_micro).max(0)
+    }
 }
 
 /// Per-1k-token rates in micro-USD, read from the deployment environment.

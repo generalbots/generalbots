@@ -13,7 +13,7 @@ fn bot() -> Uuid {
 fn stored(name: &str, title: &str) -> NamedAgent {
     let registry = RosterRegistry::new();
     registry
-        .upsert(&bot(), &NamedAgent::new(name, title))
+        .upsert(bot(), &NamedAgent::new(name, title))
         .expect("stored")
 }
 
@@ -54,10 +54,10 @@ fn a_room_rejects_unusable_ids_and_names() {
 fn a_room_opens_from_the_roster_and_refuses_an_unknown_agent() {
     let registry = RosterRegistry::new();
     let ana = registry
-        .upsert(&bot(), &NamedAgent::new("ana", "Writer"))
+        .upsert(bot(), &NamedAgent::new("ana", "Writer"))
         .expect("stored");
     let bruno = registry
-        .upsert(&bot(), &NamedAgent::new("bruno", "Reviewer"))
+        .upsert(bot(), &NamedAgent::new("bruno", "Reviewer"))
         .expect("stored");
     let ids: Vec<&str> = vec![bruno.id.as_str(), ana.id.as_str()];
     let opened = open_from_roster(&registry, bot(), "launch", "Launch", &ids, 1_000).expect("room");

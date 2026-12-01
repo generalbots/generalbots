@@ -239,7 +239,7 @@ fn paired_count(
 mod tests {
     use super::*;
 
-    fn item(kind: ItemKind, status: super::bundle::ItemStatus, bytes: u64) -> ItemReport {
+    fn item(kind: ItemKind, status: super::super::bundle::ItemStatus, bytes: u64) -> ItemReport {
         ItemReport {
             kind,
             source_key: format!("{}-a", kind.as_str()),
@@ -257,15 +257,15 @@ mod tests {
         let items = vec![
             item(
                 ItemKind::Conversation,
-                super::bundle::ItemStatus::Imported,
+                super::super::bundle::ItemStatus::Imported,
                 10,
             ),
             item(
                 ItemKind::Conversation,
-                super::bundle::ItemStatus::Skipped,
+                super::super::bundle::ItemStatus::Skipped,
                 20,
             ),
-            item(ItemKind::Memory, super::bundle::ItemStatus::Failed, 5),
+            item(ItemKind::Memory, super::super::bundle::ItemStatus::Failed, 5),
         ];
         let totals = totals(&items);
         assert_eq!(totals.total, 3);

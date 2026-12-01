@@ -168,6 +168,7 @@ impl SandboxBackend for ServerlessBackend {
 
 #[cfg(test)]
 mod tests {
+    use super::backend::SandboxBackend;
     use super::{ExecRequestBody, ServerlessBackend, ENDPOINT_ROOT};
     use crate::core::sandbox::command::SandboxCommand;
     use crate::core::sandbox::guard::{evaluate, GuardDecision};

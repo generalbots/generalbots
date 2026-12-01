@@ -52,7 +52,7 @@ fn a_missing_language_defaults_and_an_unknown_one_is_refused() {
 #[test]
 fn bounds_are_enforced_before_anything_runs() {
     let mut payload = envelope();
-    payload["items"] = json!((0..=MAX_ITEMS).collect::<Vec<i32>>());
+    payload["items"] = json!((0..=MAX_ITEMS as i32).collect::<Vec<i32>>());
     assert_eq!(
         parse(&payload).expect_err("too many items"),
         ProgramError::TooManyItems(MAX_ITEMS + 1)

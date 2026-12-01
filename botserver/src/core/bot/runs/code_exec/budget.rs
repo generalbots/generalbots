@@ -118,7 +118,7 @@ impl CodeBudget {
 #[cfg(test)]
 mod tests {
     use super::CodeBudget;
-    use crate::core::bot::runs::caps::{CapBreach, RunBudget, RunCaps};
+    use crate::core::bot::runs::caps::{CapBreach, CapKind, RunBudget, RunCaps};
 
     #[test]
     fn an_unlimited_run_never_stops() {

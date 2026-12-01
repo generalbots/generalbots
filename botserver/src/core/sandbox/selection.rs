@@ -26,6 +26,12 @@ pub enum SelectionError {
     UnknownBackend { value: String, scope: &'static str },
 }
 
+impl std::fmt::Display for SelectionError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message())
+    }
+}
+
 impl SelectionError {
     /// The refusal text: it names the value and the layer, never a backend.
     pub fn message(&self) -> String {
@@ -111,8 +117,8 @@ impl SandboxSelection {
 #[cfg(test)]
 mod tests {
     use super::{
-        SandboxBackendKind, SandboxSelection, SCOPE_AGENT, SCOPE_CONFIGURED, SCOPE_RUN,
-        SCOPE_SESSION,
+        SCOPE_AGENT, SCOPE_CONFIGURED, SCOPE_RUN, SCOPE_SESSION, SandboxBackendKind,
+        SandboxSelection,
     };
 
     fn selection(

@@ -10,16 +10,16 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::backend::{finish, SandboxBackend};
+use super::backend::{SandboxBackend, finish};
 use super::command::SandboxCommand;
 use super::config::SandboxConfig;
 use super::container::ContainerBackend;
 use super::exec::ExecFailure;
-use super::guard::{evaluate, GuardDecision};
+use super::guard::{GuardDecision, evaluate};
 use super::kind::SandboxBackendKind;
 use super::local::LocalBackend;
 use super::outcome::SandboxOutcome;
-use super::selection::{SandboxSelection, SelectionError, SCOPE_CONFIGURED};
+use super::selection::{SCOPE_CONFIGURED, SandboxSelection, SelectionError};
 use super::serverless::ServerlessBackend;
 use super::ssh::SshBackend;
 
@@ -224,6 +224,16 @@ mod tests {
         }
     }
 
+    /// A per-run override: the most specific layer, used by the tests that
+    /// pin a backend for a single step.
+    fn run_override(name: &str) -> SandboxSelection {
+        SandboxSelection {
+            agent: None,
+            session: None,
+            run: Some(name.to_string()),
+        }
+    }
+
     #[tokio::test]
     async fn a_down_backend_fails_the_run_instead_of_falling_back() {
         let config = config();
@@ -301,11 +311,9 @@ mod tests {
     async fn the_same_command_is_refused_identically_on_two_backends() {
         let registry = SandboxRegistry::new(&config(), SandboxBackendKind::Local);
         let command = SandboxCommand::new("nc").arg("-l");
-        let local = registry
-            .execute(&selection(None, Some("local")), &command)
-            .await;
+        let local = registry.execute(&run_override("local"), &command).await;
         let remote = registry
-            .execute(&selection(None, Some("serverless")), &command)
+            .execute(&run_override("serverless"), &command)
             .await;
         // The guard runs before the backend is even looked up, so the refusal
         // text is the same whether the selected backend could have run it.
@@ -318,16 +326,10 @@ mod tests {
     async fn switching_backend_between_steps_records_each_step() {
         let registry = SandboxRegistry::new(&config(), SandboxBackendKind::Local);
         let first = registry
-            .execute(
-                &selection(None, Some("local")),
-                &SandboxCommand::new("true"),
-            )
+            .execute(&selection(Some("local")), &SandboxCommand::new("true"))
             .await;
         let second = registry
-            .execute(
-                &selection(None, Some("serverless")),
-                &SandboxCommand::new("true"),
-            )
+            .execute(&selection(Some("serverless")), &SandboxCommand::new("true"))
             .await;
         assert_eq!(first.backend, SandboxBackendKind::Local);
         assert_eq!(first.selection_scope, "session");
@@ -341,12 +343,16 @@ mod tests {
     #[test]
     fn the_registry_knows_its_isolation_contract() {
         let registry = SandboxRegistry::new(&config(), SandboxBackendKind::Local);
-        assert!(registry
-            .isolation(SandboxBackendKind::Local)
-            .contains("same host"));
-        assert!(registry
-            .isolation(SandboxBackendKind::Container)
-            .contains("images:ubuntu/24.04"));
+        assert!(
+            registry
+                .isolation(SandboxBackendKind::Local)
+                .contains("same host")
+        );
+        assert!(
+            registry
+                .isolation(SandboxBackendKind::Container)
+                .contains("images:ubuntu/24.04")
+        );
         assert_eq!(
             registry.kinds(),
             vec![SandboxBackendKind::Local, SandboxBackendKind::Ssh]

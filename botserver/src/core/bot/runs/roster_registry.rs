@@ -185,13 +185,13 @@ mod tests {
         let bot = Uuid::new_v4();
         let other = Uuid::new_v4();
         let first = registry
-            .upsert(&bot, &agent("Ana", "Writer"))
+            .upsert(bot, &agent("Ana", "Writer"))
             .expect("stored");
         assert_eq!(first.name, "Ana");
         assert!(!first.id.is_empty());
-        assert!(registry.upsert(&bot, &agent("ana", "Editor")).is_err());
-        assert!(registry.upsert(&other, &agent("ana", "Editor")).is_ok());
-        assert_eq!(registry.len(&bot), 1);
+        assert!(registry.upsert(bot, &agent("ana", "Editor")).is_err());
+        assert!(registry.upsert(other, &agent("ana", "Editor")).is_ok());
+        assert_eq!(registry.len(bot), 1);
         assert_eq!(registry.len(&other), 1);
     }
 
@@ -200,20 +200,20 @@ mod tests {
         let registry = RosterRegistry::new();
         let bot = Uuid::new_v4();
         let created = registry
-            .upsert(&bot, &agent("ana", "Writer"))
+            .upsert(bot, &agent("ana", "Writer"))
             .expect("stored");
         let updated = registry
-            .upsert(&bot, &created.clone().with_memory("prefers short answers"))
+            .upsert(bot, &created.clone().with_memory("prefers short answers"))
             .expect("updated");
         assert_eq!(updated.id, created.id);
         assert_eq!(updated.created_ms, created.created_ms);
         assert_eq!(updated.memory, "prefers short answers");
-        assert_eq!(registry.len(&bot), 1);
+        assert_eq!(registry.len(bot), 1);
         assert_eq!(
-            registry.find_by_name(&bot, "ANA").map(|entry| entry.id),
+            registry.find_by_name(bot, "ANA").map(|entry| entry.id),
             Some(created.id)
         );
-        let found = registry.get(&bot, &created.id).map(|entry| entry.title);
+        let found = registry.get(bot, &created.id).map(|entry| entry.title);
         assert_eq!(found, Some("Writer".to_string()));
     }
 
@@ -222,13 +222,13 @@ mod tests {
         let registry = RosterRegistry::new();
         let bot = Uuid::new_v4();
         let stored = registry
-            .upsert(&bot, &agent("ana", "Writer"))
+            .upsert(bot, &agent("ana", "Writer"))
             .expect("stored");
-        assert!(registry.remove(&bot, &stored.id).is_some());
-        assert!(registry.remove(&bot, &stored.id).is_none());
-        assert!(registry.get(&bot, &stored.id).is_none());
-        assert!(registry.list(&bot).is_empty());
-        assert_eq!(registry.len(&bot), 0);
+        assert!(registry.remove(bot, &stored.id).is_some());
+        assert!(registry.remove(bot, &stored.id).is_none());
+        assert!(registry.get(bot, &stored.id).is_none());
+        assert!(registry.list(bot).is_empty());
+        assert_eq!(registry.len(bot), 0);
     }
 
     #[test]
@@ -236,13 +236,13 @@ mod tests {
         let registry = RosterRegistry::new();
         let bot = Uuid::new_v4();
         let ana = registry
-            .upsert(&bot, &agent("ana", "Writer"))
+            .upsert(bot, &agent("ana", "Writer"))
             .expect("stored");
         let bruno = registry
-            .upsert(&bot, &agent("bruno", "Reviewer"))
+            .upsert(bot, &agent("bruno", "Reviewer"))
             .expect("stored");
         let ids: Vec<&str> = vec![bruno.id.as_str(), ana.id.as_str()];
-        let picked = registry.by_ids(&bot, &ids);
+        let picked = registry.by_ids(bot, &ids);
         assert_eq!(
             picked
                 .iter()
@@ -257,12 +257,12 @@ mod tests {
         let registry = RosterRegistry::new();
         let bot = Uuid::new_v4();
         let stored = registry
-            .upsert(&bot, &agent("ana", "Writer"))
+            .upsert(bot, &agent("ana", "Writer"))
             .expect("stored");
         registry.hydrate(bot, vec![stored.clone()]);
-        assert_eq!(registry.list(&bot), vec![stored]);
+        assert_eq!(registry.list(bot), vec![stored]);
         registry.hydrate(bot, Vec::new());
-        assert!(registry.list(&bot).is_empty());
+        assert!(registry.list(bot).is_empty());
     }
 
     #[test]
@@ -271,8 +271,8 @@ mod tests {
         let bot = Uuid::new_v4();
         for index in 0..roster::MAX_AGENTS {
             let agent = agent(&format!("agent{index}"), "Writer");
-            assert!(registry.upsert(&bot, &agent).is_ok());
+            assert!(registry.upsert(bot, &agent).is_ok());
         }
-        assert!(registry.upsert(&bot, &agent("overflow", "Writer")).is_err());
+        assert!(registry.upsert(bot, &agent("overflow", "Writer")).is_err());
     }
 }

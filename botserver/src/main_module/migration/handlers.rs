@@ -353,11 +353,11 @@ mod tests {
 
     #[test]
     fn an_unparseable_bot_id_never_falls_back() {
-        assert_eq!(requested_bot(&None), None);
-        assert_eq!(requested_bot(&Some(String::new())), None);
-        assert_eq!(requested_bot(&Some("not-a-uuid".to_string())), None);
+        assert_eq!(requested_bot(None), None);
+        assert_eq!(requested_bot(Some(&String::new())), None);
+        assert_eq!(requested_bot(Some(&"not-a-uuid".to_string())), None);
         let id = Uuid::new_v4();
-        assert_eq!(requested_bot(&Some(id.to_string())), Some(id));
+        assert_eq!(requested_bot(Some(&id.to_string())), Some(id));
     }
 
     #[test]

@@ -121,6 +121,7 @@ impl SandboxBackend for LocalBackend {
 
 #[cfg(test)]
 mod tests {
+    use super::backend::SandboxBackend;
     use super::LocalBackend;
     use crate::core::sandbox::command::{SandboxCommand, SandboxPlan};
     use crate::core::sandbox::guard::{evaluate, GuardDecision};

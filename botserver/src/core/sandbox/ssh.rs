@@ -135,7 +135,7 @@ impl SandboxBackend for SshBackend {
 
 #[cfg(test)]
 mod tests {
-    use super::{quote_all, SshBackend};
+    use super::{quote_all, SshBackend, SSH_ROOT};
     use crate::core::sandbox::command::SandboxCommand;
     use crate::core::sandbox::guard::{evaluate, GuardDecision};
 
