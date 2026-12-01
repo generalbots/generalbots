@@ -834,3 +834,21 @@ campaigns-approval-rejected = 거절됨
 # Campaign review actions (#3100)
 campaigns-failed-request-review = 검토를 요청하지 못했습니다: { $message }
 campaigns-failed-record-approval = 승인을 기록하지 못했습니다: { $message }
+
+slides-deck-prompt-label = 덱 설명
+slides-deck-prompt-placeholder = 예: 항만 물류, 6장 슬라이드
+slides-deck-page-count-placeholder = 장 수
+slides-deck-audience-placeholder = 예: 이사회
+slides-deck-generate = 생성
+slides-deck-prompt-needed = 먼저 덱을 설명하세요.
+slides-deck-generating = 덱과 포스터 생성 중…
+slides-deck-generated = {count}장 슬라이드 생성됨.
+slides-deck-generated-poster = 포스터도 생성되었습니다.
+slides-deck-error = 덱을 생성할 수 없습니다.
+slides-deck-refine-label = 슬라이드 하나 수정
+slides-deck-refine-placeholder = 예: 3번 슬라이드를 차트로
+slides-deck-refine-apply = 적용
+slides-deck-refine-needed = 먼저 수정 명령을 입력하세요.
+slides-deck-refining = 수정 적용 중…
+slides-deck-refined = 수정 적용됨: {action}
+slides-deck-refine-error = 수정이 거부되었습니다.

@@ -52,3 +52,15 @@ settings-agent-runtime-status-failed = Failed: {reason}
 settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
+
+settings-sandbox-title = 명령 샌드박스
+settings-sandbox-intro = 명령을 실행할 백엔드를 선택하고 이 세션에 고정하세요.
+settings-sandbox-unavailable = 백엔드 목록을 사용할 수 없습니다.
+settings-sandbox-default = 기본 백엔드: {backend}
+settings-sandbox-configured = 준비됨
+settings-sandbox-not-configured = 구성되지 않음
+settings-sandbox-session = 이 세션의 백엔드
+settings-sandbox-auto = 에이전트 설정 따르기
+settings-sandbox-saved = 세션 백엔드 저장됨.
+settings-sandbox-save-error = 세션 백엔드를 저장할 수 없습니다.
+settings-sandbox-resolved = 이 세션은 {backend}에서 실행됩니다.

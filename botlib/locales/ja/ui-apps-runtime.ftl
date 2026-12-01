@@ -639,3 +639,21 @@ campaigns-approval-rejected = 拒否済み
 # Campaign review actions (#3100)
 campaigns-failed-request-review = レビューをリクエストできませんでした: { $message }
 campaigns-failed-record-approval = 承認を記録できませんでした: { $message }
+
+slides-deck-prompt-label = デッキを説明
+slides-deck-prompt-placeholder = 例 港湾物流、6枚のスライド
+slides-deck-page-count-placeholder = 枚数
+slides-deck-audience-placeholder = 例 取締役会
+slides-deck-generate = 生成
+slides-deck-prompt-needed = まずデッキを説明してください。
+slides-deck-generating = デッキとポスターを生成しています…
+slides-deck-generated = {count} 枚のスライドを生成しました。
+slides-deck-generated-poster = ポスターも作成されました。
+slides-deck-error = デッキを生成できませんでした。
+slides-deck-refine-label = 1枚のスライドを修正
+slides-deck-refine-placeholder = 例 3枚目のスライドをグラフに
+slides-deck-refine-apply = 適用
+slides-deck-refine-needed = まず修正コマンドを入力してください。
+slides-deck-refining = 修正を適用しています…
+slides-deck-refined = 修正を適用しました: {action}
+slides-deck-refine-error = 修正は拒否されました。

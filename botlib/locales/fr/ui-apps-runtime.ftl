@@ -639,3 +639,21 @@ campaigns-approval-rejected = Refusé
 # Campaign review actions (#3100)
 campaigns-failed-request-review = Échec de la demande de révision: { $message }
 campaigns-failed-record-approval = Échec de l'enregistrement de l'approbation: { $message }
+
+slides-deck-prompt-label = Décrivez un diaporama
+slides-deck-prompt-placeholder = ex. logistique portuaire, 6 diapositives
+slides-deck-page-count-placeholder = Diapositives
+slides-deck-audience-placeholder = ex. le conseil
+slides-deck-generate = Générer
+slides-deck-prompt-needed = Décrivez d'abord le diaporama.
+slides-deck-generating = Génération du diaporama et de l'affiche…
+slides-deck-generated = {count} diapositives générées.
+slides-deck-generated-poster = Une affiche a aussi été créée.
+slides-deck-error = Le diaporama n'a pas pu être généré.
+slides-deck-refine-label = Modifier une diapositive
+slides-deck-refine-placeholder = ex. transforme la diapositive 3 en graphique
+slides-deck-refine-apply = Appliquer
+slides-deck-refine-needed = Écrivez d'abord la commande de modification.
+slides-deck-refining = Application de la modification…
+slides-deck-refined = Modification appliquée : {action}
+slides-deck-refine-error = La modification a été refusée.

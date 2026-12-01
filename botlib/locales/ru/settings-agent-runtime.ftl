@@ -52,3 +52,15 @@ settings-agent-runtime-status-failed = Failed: {reason}
 settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
+
+settings-sandbox-title = Песочница команд
+settings-sandbox-intro = Выберите бэкенд, который выполняет команду, и закрепите его для этой сессии.
+settings-sandbox-unavailable = Список бэкендов недоступен.
+settings-sandbox-default = Бэкенд по умолчанию: {backend}
+settings-sandbox-configured = готов
+settings-sandbox-not-configured = не настроен
+settings-sandbox-session = Бэкенд для этой сессии
+settings-sandbox-auto = Следовать настройке агента
+settings-sandbox-saved = Бэкенд сессии сохранён.
+settings-sandbox-save-error = Не удалось сохранить бэкенд сессии.
+settings-sandbox-resolved = Эта сессия выполняется на {backend}.

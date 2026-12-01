@@ -52,3 +52,15 @@ settings-agent-runtime-status-failed = Failed: {reason}
 settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
+
+settings-sandbox-title = コマンドサンドボックス
+settings-sandbox-intro = コマンドを実行するバックエンドを選び、このセッションに固定します。
+settings-sandbox-unavailable = バックエンド一覧を利用できません。
+settings-sandbox-default = 既定のバックエンド: {backend}
+settings-sandbox-configured = 準備完了
+settings-sandbox-not-configured = 未設定
+settings-sandbox-session = このセッションのバックエンド
+settings-sandbox-auto = エージェントの設定に従う
+settings-sandbox-saved = セッションのバックエンドを保存しました。
+settings-sandbox-save-error = セッションのバックエンドを保存できませんでした。
+settings-sandbox-resolved = このセッションは {backend} で実行されます。

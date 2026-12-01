@@ -52,3 +52,15 @@ settings-agent-runtime-status-failed = Failed: {reason}
 settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
+
+settings-sandbox-title = 命令沙盒
+settings-sandbox-intro = 选择执行命令的后端，并为本会话固定。
+settings-sandbox-unavailable = 后端列表不可用。
+settings-sandbox-default = 默认后端：{backend}
+settings-sandbox-configured = 就绪
+settings-sandbox-not-configured = 未配置
+settings-sandbox-session = 本会话的后端
+settings-sandbox-auto = 遵循代理设置
+settings-sandbox-saved = 会话后端已保存。
+settings-sandbox-save-error = 无法保存会话后端。
+settings-sandbox-resolved = 本会话运行于 {backend}。

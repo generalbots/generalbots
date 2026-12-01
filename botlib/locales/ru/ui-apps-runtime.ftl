@@ -859,3 +859,21 @@ campaigns-approval-rejected = Отклонено
 # Campaign review actions (#3100)
 campaigns-failed-request-review = Не удалось запросить проверку: { $message }
 campaigns-failed-record-approval = Не удалось записать согласование: { $message }
+
+slides-deck-prompt-label = Опишите дек
+slides-deck-prompt-placeholder = напр. портовая логистика, 6 слайдов
+slides-deck-page-count-placeholder = Слайды
+slides-deck-audience-placeholder = напр. совет директоров
+slides-deck-generate = Создать
+slides-deck-prompt-needed = Сначала опишите дек.
+slides-deck-generating = Создание дека и постера…
+slides-deck-generated = Создано слайдов: {count}.
+slides-deck-generated-poster = Постер тоже создан.
+slides-deck-error = Не удалось создать дек.
+slides-deck-refine-label = Изменить один слайд
+slides-deck-refine-placeholder = напр. сделай слайд 3 графиком
+slides-deck-refine-apply = Применить
+slides-deck-refine-needed = Сначала напишите команду изменения.
+slides-deck-refining = Применение изменения…
+slides-deck-refined = Изменение применено: {action}
+slides-deck-refine-error = Изменение отклонено.

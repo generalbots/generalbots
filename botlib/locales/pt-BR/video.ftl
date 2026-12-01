@@ -38,3 +38,22 @@ video-placeholder-location = ex.: Prédio A - Térreo
 # Chat header / app chrome (#2542)
 label-location = Local
 video-add-camera-dialog = Adicionar câmera
+
+video-image-to-video-title = Imagem para vídeo
+video-image-to-video-hint = Escolha um modelo de movimento, anexe uma imagem parada e descreva o clipe.
+video-image-to-video-loading-templates = Carregando modelos de movimento…
+video-image-to-video-no-templates = Nenhum modelo de movimento foi publicado ainda.
+video-image-to-video-templates-error = Não foi possível carregar os modelos de movimento.
+video-image-to-video-prompt = Prompt do clipe
+video-image-to-video-prompt-placeholder = ex. zoom lento sobre o porto ao anoitecer
+video-image-to-video-image = Imagem parada
+video-image-to-video-duration = Duração do clipe (segundos)
+video-image-to-video-submit = Gerar clipe
+video-image-to-video-selected = Modelo selecionado: {name}
+video-image-to-video-need-template = Escolha primeiro um modelo de movimento.
+video-image-to-video-need-image = Anexe uma imagem parada.
+video-image-to-video-running = Gerando o clipe…
+video-image-to-video-done = Clipe pronto: {name}
+video-image-to-video-failed = Não foi possível gerar o clipe.
+video-image-to-video-error = A solicitação do clipe foi recusada.
+video-image-to-video-download = Baixar clipe

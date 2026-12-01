@@ -157,6 +157,16 @@
                 </svg>
                 <span data-i18n="settings-agent-runtime-title">Agent Mode</span>
             </a>
+            <!-- #3093/#3100 — sandbox backend selector: what each backend
+                 isolates, which layer decides and the session override. -->
+            <a href="#sandbox" class="nav-item"
+                onclick="showSection('sandbox', this)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                    <path d="M7 7h10v10H7z"></path>
+                </svg>
+                <span data-i18n="settings-sandbox-title">Command sandbox</span>
+            </a>
             <!-- Usage & limits: one vocabulary for the four engine types and the
                  quota reported by /api/llm/limits, with a Refresh control. -->
             <a href="#limits" class="nav-item"
@@ -419,6 +429,7 @@
         <!-- gbgov parity sections: additive, no existing settings page is replaced. -->
         <div hx-get="/suite/settings/partials/18_agent_runtime.html" hx-trigger="load" hx-swap="outerHTML"></div>
         <div hx-get="/suite/settings/partials/19_licenses.html" hx-trigger="load" hx-swap="outerHTML"></div>
+        <div hx-get="/suite/settings/partials/20_sandbox.html" hx-trigger="load" hx-swap="outerHTML"></div>
     </main>
 </div>
 
@@ -433,6 +444,7 @@
      settings-model.js keep their own sections unchanged. -->
 <script src="/suite/settings/settings-agent-runtime-text.js?v=2"></script>
 <script src="/suite/settings/settings-agent-runtime.js?v=2"></script>
+<script src="/suite/settings/settings-sandbox-backends.js?v=1"></script>
 <script src="/suite/settings/settings-licenses.js?v=1"></script>
 <script src="/suite/js/free-model-disclosure.js?v=1"></script> <script src="/suite/settings/settings-free-disclosure.js?v=1"></script>
 

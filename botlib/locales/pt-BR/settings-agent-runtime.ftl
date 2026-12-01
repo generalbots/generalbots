@@ -52,3 +52,15 @@ settings-agent-runtime-status-failed = Failed: {reason}
 settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
+
+settings-sandbox-title = Sandbox de comandos
+settings-sandbox-intro = Escolha o back-end que executa um comando e fixe-o para esta sessão.
+settings-sandbox-unavailable = A lista de back-ends não está disponível.
+settings-sandbox-default = Back-end padrão: {backend}
+settings-sandbox-configured = pronto
+settings-sandbox-not-configured = não configurado
+settings-sandbox-session = Back-end para esta sessão
+settings-sandbox-auto = Seguir a configuração do agente
+settings-sandbox-saved = Back-end de sessão salvo.
+settings-sandbox-save-error = Não foi possível salvar o back-end de sessão.
+settings-sandbox-resolved = Esta sessão usa {backend}.

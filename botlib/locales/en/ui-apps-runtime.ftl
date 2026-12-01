@@ -859,3 +859,21 @@ campaigns-approval-rejected = Rejected
 # Campaign review actions (#3100)
 campaigns-failed-request-review = Failed to request review: { $message }
 campaigns-failed-record-approval = Failed to record approval: { $message }
+
+slides-deck-prompt-label = Describe a deck
+slides-deck-prompt-placeholder = e.g. harbour logistics, 6 slides
+slides-deck-page-count-placeholder = Slides
+slides-deck-audience-placeholder = e.g. the board
+slides-deck-generate = Generate
+slides-deck-prompt-needed = Describe the deck first.
+slides-deck-generating = Generating the deck and the poster…
+slides-deck-generated = Generated {count} slides.
+slides-deck-generated-poster = A poster was created too.
+slides-deck-error = The deck could not be generated.
+slides-deck-refine-label = Refine one slide
+slides-deck-refine-placeholder = e.g. make slide 3 a chart
+slides-deck-refine-apply = Apply
+slides-deck-refine-needed = Write the refinement command first.
+slides-deck-refining = Applying the refinement…
+slides-deck-refined = Refinement applied: {action}
+slides-deck-refine-error = The refinement was refused.

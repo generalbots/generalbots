@@ -639,3 +639,21 @@ campaigns-approval-rejected = Abgelehnt
 # Campaign review actions (#3100)
 campaigns-failed-request-review = Überprüfung konnte nicht angefordert werden: { $message }
 campaigns-failed-record-approval = Genehmigung konnte nicht gespeichert werden: { $message }
+
+slides-deck-prompt-label = Deck beschreiben
+slides-deck-prompt-placeholder = z. B. Hafenlogistik, 6 Folien
+slides-deck-page-count-placeholder = Folien
+slides-deck-audience-placeholder = z. B. der Vorstand
+slides-deck-generate = Erzeugen
+slides-deck-prompt-needed = Zuerst den Deck beschreiben.
+slides-deck-generating = Deck und Poster werden erzeugt…
+slides-deck-generated = {count} Folien erzeugt.
+slides-deck-generated-poster = Ein Poster wurde ebenfalls erzeugt.
+slides-deck-error = Der Deck konnte nicht erzeugt werden.
+slides-deck-refine-label = Eine Folie bearbeiten
+slides-deck-refine-placeholder = z. B. mach aus Folie 3 ein Diagramm
+slides-deck-refine-apply = Anwenden
+slides-deck-refine-needed = Zuerst den Bearbeitungsbefehl schreiben.
+slides-deck-refining = Bearbeitung wird angewendet…
+slides-deck-refined = Bearbeitung angewendet: {action}
+slides-deck-refine-error = Die Bearbeitung wurde abgelehnt.

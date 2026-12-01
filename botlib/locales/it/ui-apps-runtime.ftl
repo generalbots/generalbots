@@ -859,3 +859,21 @@ campaigns-approval-rejected = Rifiutato
 # Campaign review actions (#3100)
 campaigns-failed-request-review = Richiesta di revisione non riuscita: { $message }
 campaigns-failed-record-approval = Approvazione non registrata: { $message }
+
+slides-deck-prompt-label = Descrivi un deck
+slides-deck-prompt-placeholder = es. logistica portuale, 6 slide
+slides-deck-page-count-placeholder = Slide
+slides-deck-audience-placeholder = es. il consiglio
+slides-deck-generate = Genera
+slides-deck-prompt-needed = Descrivi prima il deck.
+slides-deck-generating = Generazione del deck e del poster…
+slides-deck-generated = Generate {count} slide.
+slides-deck-generated-poster = È stato creato anche un poster.
+slides-deck-error = Non è stato possibile generare il deck.
+slides-deck-refine-label = Modifica una slide
+slides-deck-refine-placeholder = es. rendi la slide 3 un grafico
+slides-deck-refine-apply = Applica
+slides-deck-refine-needed = Scrivi prima il comando di modifica.
+slides-deck-refining = Applicazione della modifica…
+slides-deck-refined = Modifica applicata: {action}
+slides-deck-refine-error = La modifica è stata rifiutata.

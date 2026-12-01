@@ -639,3 +639,21 @@ campaigns-approval-rejected = 已拒绝
 # Campaign review actions (#3100)
 campaigns-failed-request-review = 请求审核失败：{ $message }
 campaigns-failed-record-approval = 记录审批失败：{ $message }
+
+slides-deck-prompt-label = 描述幻灯片
+slides-deck-prompt-placeholder = 例如：港口物流，6 页幻灯片
+slides-deck-page-count-placeholder = 页数
+slides-deck-audience-placeholder = 例如：董事会
+slides-deck-generate = 生成
+slides-deck-prompt-needed = 请先描述幻灯片。
+slides-deck-generating = 正在生成幻灯片和海报…
+slides-deck-generated = 已生成 {count} 页幻灯片。
+slides-deck-generated-poster = 海报也已创建。
+slides-deck-error = 无法生成幻灯片。
+slides-deck-refine-label = 修改一页幻灯片
+slides-deck-refine-placeholder = 例如：把第 3 页改成图表
+slides-deck-refine-apply = 应用
+slides-deck-refine-needed = 请先输入修改命令。
+slides-deck-refining = 正在应用修改…
+slides-deck-refined = 已应用修改：{action}
+slides-deck-refine-error = 修改被拒绝。

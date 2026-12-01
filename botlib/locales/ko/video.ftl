@@ -38,3 +38,22 @@ video-placeholder-location = 예: A동 1층
 # ── Completed translations (issue #2970) ──
 label-location = 위치
 video-add-camera-dialog = 카메라 추가
+
+video-image-to-video-title = 이미지 to 비디오
+video-image-to-video-hint = 모션 템플릿을 선택하고 정지 이미지를 첨부하여 클립을 설명하세요.
+video-image-to-video-loading-templates = 모션 템플릿 불러오는 중…
+video-image-to-video-no-templates = 아직 게시된 모션 템플릿이 없습니다.
+video-image-to-video-templates-error = 모션 템플릿을 불러올 수 없습니다.
+video-image-to-video-prompt = 클립 프롬프트
+video-image-to-video-prompt-placeholder = 예: 황혼의 항구를 천천히 줌
+video-image-to-video-image = 정지 이미지
+video-image-to-video-duration = 클립 길이(초)
+video-image-to-video-submit = 클립 생성
+video-image-to-video-selected = 선택한 템플릿: {name}
+video-image-to-video-need-template = 먼저 모션 템플릿을 선택하세요.
+video-image-to-video-need-image = 정지 이미지를 첨부하세요.
+video-image-to-video-running = 클립 생성 중…
+video-image-to-video-done = 클립 준비됨: {name}
+video-image-to-video-failed = 클립을 생성할 수 없습니다.
+video-image-to-video-error = 클립 요청이 거부되었습니다.
+video-image-to-video-download = 클립 다운로드
