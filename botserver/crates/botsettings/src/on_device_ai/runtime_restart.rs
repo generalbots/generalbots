@@ -124,7 +124,7 @@ mod runtime_restart_tests {
     fn restart_is_available_only_for_local_models() {
         assert!(can_restart("Qwen3.5-9B-Q4_K_M.gguf"));
         assert!(can_restart("DeepSeek-R1-Distill-Qwen-1.5B-Q3_K_M.gguf"));
-        assert!(!can_restart("nvidia/nemotron-3-ultra-550b-a55b:free"));
+        assert!(!can_restart("nvidia/nemotron-3.5-lightning:free"));
         assert!(!can_restart("gpt-4o"));
         assert!(!can_restart(""));
         assert!(!can_restart("   "));

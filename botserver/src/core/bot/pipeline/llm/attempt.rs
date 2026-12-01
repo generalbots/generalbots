@@ -104,7 +104,11 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
     let spawn_model = model.to_string();
     let spawn_key = key.to_string();
     let spawn_tools = tools.clone();
-    let _abort_guard = AbortOnDrop(tokio::spawn(async move {
+    // Tells the deadline below when the HTTP response really started and
+    // when a delta arrived, even one forwarded only at the end of the stream.
+    let progress = Arc::new(botllm::stream_progress::StreamProgress::new());
+    let spawn_progress = progress.clone();
+    let _abort_guard = AbortOnDrop(tokio::spawn(botllm::stream_progress::observe(spawn_progress, async move {
         if let Err(e) = spawn_llm
             .generate_stream(
                 &spawn_prompt,
@@ -125,7 +129,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                 log::warn!("attempt: LLM error sentinel not queued: {e}");
             }
         }
-    }));
+    })));
 
     if attempt == 0 {
         let mut init_msg = serde_json::json!({
@@ -155,6 +159,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
     // #1700 — first content chunk latency for this attempt.
     let llm_started_at = std::time::Instant::now();
     let mut ttft_logged = false;
+    let mut response_started_at: Option<std::time::Instant> = None;
     let mut keepalive = tokio::time::interval(Duration::from_millis(800));
     keepalive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
@@ -380,8 +385,13 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                 }
             }
             _ = keepalive.tick() => {
-                if super::free_stall::first_output_overdue(llm_started_at.elapsed(), got_output, is_free) {
-                    log::warn!("free model {model}: no output within {}s, abandoning the stream",
+                if response_started_at.is_none() && progress.response_started() {
+                    response_started_at = Some(std::time::Instant::now());
+                }
+                let since_response = response_started_at.map(|at| at.elapsed());
+                let any_output = got_output || progress.delta_seen();
+                if super::free_stall::first_output_overdue(since_response, any_output, is_free) {
+                    log::warn!("free model {model}: no output within {}s of the response start, abandoning the stream",
                         super::free_stall::FREE_FIRST_OUTPUT_DEADLINE.as_secs());
                     return AttemptOutcome::Failed {
                         code: super::error_classify::LlmErrorCode::Timeout,

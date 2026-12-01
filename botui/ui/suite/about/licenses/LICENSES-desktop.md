@@ -456,7 +456,7 @@ From the earlier draft; not re-read on 2026-11-26.
 first-run wizard and of Settings > Model sends the conversation to the Kilo AI
 Gateway, with no key. `botserver/crates/botsettings/src/model_config/mod.rs`
 sets the address `https://api.kilo.ai/api/gateway/chat/completions`, the
-model `nvidia/nemotron-3-ultra-550b-a55b:free` and the provider name `kilo`.
+model `nvidia/nemotron-3.5-lightning:free` and the provider name `kilo`.
 The gateway's public model list (https://api.kilo.ai/api/gateway/models) gives
 `nvidia` as the company that runs that model. When the gateway answers that
 the model no longer exists, the app picks another model whose name ends in

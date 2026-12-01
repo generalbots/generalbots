@@ -112,7 +112,7 @@ $ClearedPattern = '^(BOTSERVER_|BOTUI_|BOT_|BOOTSTRAP_|GB_|GBO_|VAULT_|CSRF|JWT|
 $Wizard = @{
     GB_WIZARD_WORKSPACE = "$Stack\workspace"; GB_WIZARD_MODEL_MODE = 'free'; GB_WIZARD_LLM_PROVIDER = 'kilo'
     GB_WIZARD_LLM_URL = 'https://api.kilo.ai/api/gateway/chat/completions'
-    GB_WIZARD_LLM_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free'; GB_WIZARD_LLM_KEY = $null
+    GB_WIZARD_LLM_MODEL = 'nvidia/nemotron-3.5-lightning:free'; GB_WIZARD_LLM_KEY = $null
     GB_WIZARD_SKIP_AGENTIC_WORK = '0'
 }
 # A file name that belongs to another system (the cache has no Windows build:

@@ -25,6 +25,7 @@ pub mod pinned_http;
 pub mod openai_stream;
 pub(crate) mod openai_stream_generate;
 pub(crate) mod openai_stream_sse;
+pub mod stream_progress;
 pub mod breaker;
 pub mod dynamic_provider;
 pub mod council;

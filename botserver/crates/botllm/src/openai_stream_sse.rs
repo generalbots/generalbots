@@ -72,6 +72,7 @@ pub(crate) async fn consume_sse_stream(
                     continue;
                 }
                 if let Ok(data) = serde_json::from_str::<Value>(&line[6..]) {
+                        crate::stream_progress::note_data_line(&data);
                         // Log only when finish_reason or function/tool calls present
                         let fr = &data["choices"][0]["finish_reason"];
                         let has_fr = !fr.is_null();

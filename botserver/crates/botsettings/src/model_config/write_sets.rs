@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use super::{ModelMode, FREE_ENDPOINT, FREE_MODEL, FREE_PROVIDER};
+use super::{ModelMode, FREE_ENDPOINT, FREE_PROVIDER};
 
 /// Local chat-completions endpoint bound by the on-device engine.
 const LOCAL_ENGINE_URL: &str = "http://localhost:8081/v1/chat/completions";
@@ -76,7 +76,7 @@ pub fn compute(
     match target {
         Target::Free => {
             central.insert("url".into(), FREE_ENDPOINT.into());
-            central.insert("model".into(), FREE_MODEL.into());
+            central.insert("model".into(), crate::free_model_health::default_free_model().into());
             central.insert("provider".into(), FREE_PROVIDER.into());
             central.remove("openai_key");
         }

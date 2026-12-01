@@ -5,7 +5,7 @@ fn choices(pairs: &[(&str, &str)]) -> HashMap<String, String> {
 }
 
 const HOSTED: &[(&str, &str)] = &[
-    ("llm-model", "nvidia/nemotron-3-ultra-550b-a55b:free"),
+    ("llm-model", "nvidia/nemotron-3.5-lightning:free"),
     ("llm-url", "https://api.example.com/api/gateway/chat"),
     ("llm-model-fast", ""),
     ("llm-model-balanced", ""),

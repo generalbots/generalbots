@@ -203,6 +203,7 @@ impl LLMProvider for OpenAIClient {
                 return Err(format!("LLM request failed with status: {}: {}", status, error_text).into());
             }
 
+            crate::stream_progress::mark_response_started();
             response_ok = Some(response);
             break;
         }

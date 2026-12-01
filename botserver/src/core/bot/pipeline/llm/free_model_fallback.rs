@@ -1,16 +1,18 @@
 //! Self-healing fallback for the free model tier.
 //!
 //! When the free-tier gateway returns a 404 / "requested model not found",
-//! this module fetches the gateway's public model list, picks a replacement
-//! and updates the Vault config so the next attempt (and all future turns)
-//! use the new model.
+//! or a free model stalls, this module fetches the gateway's public model
+//! list, picks a replacement from the same company as the default model and
+//! updates the Vault config so the next attempt (and all future turns) use
+//! the new model.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use botcore::shared::state::AppState;
 
-use botsettings::model_config::{FREE_ENDPOINT, FREE_PROVIDER};
+use botsettings::free_model_health::{mark_bad, recently_bad, FREE_MODEL_PREFERRED};
+use botsettings::model_config::{FREE_ENDPOINT, FREE_MODEL, FREE_PROVIDER};
 
 /// Returns `true` when the error detail looks like a free-model 404.
 pub fn is_free_model_404(detail: &str) -> bool {
@@ -26,7 +28,9 @@ pub fn is_free_model_stall(detail: &str) -> bool {
 
 /// Outcome of a free-model fallback attempt.
 pub enum FallbackResult {
-    /// A replacement model was found and persisted; the caller should retry.
+    /// The configured model now differs from the one that failed (a
+    /// replacement was persisted, here or by another turn); the caller
+    /// should retry, which reads the configured model again.
     Replaced,
     /// No replacement found; the caller should send the refusal.
     Unavailable,
@@ -39,8 +43,29 @@ pub enum FallbackResult {
 static LAST_REPLACEMENT: std::sync::Mutex<Option<std::time::Instant>> =
     std::sync::Mutex::new(None);
 
+/// Sessions that retried with the configured model recently: one such retry
+/// per session within the cooldown, so a turn whose own choice keeps
+/// stalling cannot loop.
+static CONFIGURED_RETRIES: std::sync::Mutex<Vec<(String, std::time::Instant)>> =
+    std::sync::Mutex::new(Vec::new());
+
 /// Minimum interval between two replacements (seconds).
 const REPLACEMENT_COOLDOWN_SECS: u64 = 60;
+
+/// Vault path of the central LLM configuration.
+const CENTRAL_LLM_PATH: &str = "gbo/llm";
+
+/// The company part of a model id (`nvidia` in `nvidia/model:free`).
+pub fn vendor_of(id: &str) -> &str {
+    id.split_once('/').map_or("", |(vendor, _)| vendor)
+}
+
+/// True when `id` comes from the same company as the default free model,
+/// which the free-model notice names.
+pub fn same_vendor_as_default(id: &str) -> bool {
+    let vendor = vendor_of(id);
+    !vendor.is_empty() && vendor.eq_ignore_ascii_case(vendor_of(FREE_MODEL))
+}
 
 /// Pure decision: should we attempt a replacement?
 /// Returns `false` when the picked model equals the one that just failed,
@@ -60,6 +85,27 @@ pub fn should_replace(
     }
 }
 
+/// Pure decision: retry with the model configured now instead of picking
+/// one? Only when it differs from the model that failed, has not failed
+/// recently, comes from the default company, and this session has not
+/// already retried this way within the cooldown.
+pub fn retry_configured(
+    current_model: &str,
+    configured: Option<&str>,
+    excluded: &[String],
+    session_retried_recently: bool,
+) -> bool {
+    match configured.map(str::trim) {
+        Some(c) if !c.is_empty() => {
+            c != current_model
+                && !excluded.iter().any(|bad| bad.as_str() == c)
+                && same_vendor_as_default(c)
+                && !session_retried_recently
+        }
+        _ => false,
+    }
+}
+
 /// Top-level entry point called from the stream loop on any error.
 /// Checks whether this is a free-model 404 or stall and, if so, tries to heal
 /// it with a model that has not failed recently.
@@ -68,14 +114,26 @@ pub async fn try_replace_if_free(
     engine_type: Option<&str>,
     detail: &str,
     current_model: &str,
+    session_id: &str,
 ) -> FallbackResult {
     if engine_type != Some(botsettings::usage_engine::ENGINE_FREE)
         || !(is_free_model_404(detail) || is_free_model_stall(detail))
     {
         return FallbackResult::NotApplicable;
     }
-    super::free_model_bad::mark_bad(current_model);
-    let excluded = super::free_model_bad::recently_bad();
+    mark_bad(current_model);
+    let excluded = recently_bad();
+    let configured = configured_model().await;
+    if retry_configured(
+        current_model,
+        configured.as_deref(),
+        &excluded,
+        session_retried_recently(session_id),
+    ) {
+        log::info!("[free_fallback] retrying with the configured model");
+        note_configured_retry(session_id);
+        return FallbackResult::Replaced;
+    }
     // Cooldown: prevent replacement loops.
     let secs_since = LAST_REPLACEMENT
         .lock()
@@ -95,6 +153,40 @@ pub async fn try_replace_if_free(
             FallbackResult::Replaced
         }
         None => FallbackResult::Unavailable,
+    }
+}
+
+/// The model stored in the central Vault configuration now.
+async fn configured_model() -> Option<String> {
+    let secrets = botcoresecrets::SecretsManager::get_clone().ok()?;
+    let central: std::collections::HashMap<String, String> =
+        match secrets.get_secret(CENTRAL_LLM_PATH).await {
+            Ok(map) => map,
+            Err(e) => {
+                log::debug!("[free_fallback] configured model not readable: {e}");
+                return None;
+            }
+        };
+    central.get("model").cloned()
+}
+
+fn session_retried_recently(session_id: &str) -> bool {
+    match CONFIGURED_RETRIES.lock() {
+        Ok(mut list) => {
+            list.retain(|(_, at)| at.elapsed().as_secs() < REPLACEMENT_COOLDOWN_SECS);
+            list.iter().any(|(id, _)| id.as_str() == session_id)
+        }
+        Err(e) => {
+            log::warn!("[free_fallback] retry record unavailable: {e}");
+            true
+        }
+    }
+}
+
+fn note_configured_retry(session_id: &str) {
+    match CONFIGURED_RETRIES.lock() {
+        Ok(mut list) => list.push((session_id.to_string(), std::time::Instant::now())),
+        Err(e) => log::warn!("[free_fallback] retry record unavailable: {e}"),
     }
 }
 
@@ -124,18 +216,20 @@ pub async fn pick_free_model(excluded: &[String]) -> Option<String> {
 /// Pure picker: given the `data` array from the gateway, return the best
 /// free general-purpose model id.
 ///
-/// Selection rules (measured 2024-11):
+/// Selection rules:
 /// 1. `isFree` is true (or the id ends in `:free`).
-/// 2. Exclude reasoning-only, code-only, vision-only and preview ids.
+/// 2. Same company as the default free model (the notice names it).
 /// 3. Skip auto-routers (may rotate through unavailable models).
-/// 4. Among remaining candidates, prefer the measured-best ids by TTFT
-///    and streaming behaviour; fall back to larger `context_length`.
-/// 5. Never pick an id in `excluded` (models that failed recently).
+/// 4. Exclude reasoning-only, code-only, vision-only and preview ids while
+///    another candidate exists.
+/// 5. Prefer `FREE_MODEL_PREFERRED` in order; fall back to the largest
+///    `context_length`.
+/// 6. Never pick an id in `excluded` (models that failed recently).
 pub fn pick_from_list(data: &[serde_json::Value], excluded: &[String]) -> Option<String> {
     let mut candidates: Vec<(&str, i64)> = Vec::new();
     for entry in data {
         let id = entry.get("id")?.as_str()?;
-        if excluded.iter().any(|bad| bad.as_str() == id) {
+        if excluded.iter().any(|bad| bad.as_str() == id) || !same_vendor_as_default(id) {
             continue;
         }
         let is_free = entry
@@ -171,31 +265,18 @@ pub fn pick_from_list(data: &[serde_json::Value], excluded: &[String]) -> Option
             || lower.contains("nano")
     };
     let good: Vec<_> = candidates.iter().filter(|(id, _)| !dominated(id)).collect();
-    let pool: &[(&str, i64)] = if good.is_empty() {
-        &candidates
-    } else {
-        // Measured-good ids. The NVIDIA models come first: the free model
-        // notice shown to the person names NVIDIA as the company operating
-        // the model, so a replacement stays with it while one is available.
-        // If any of these appear in the candidate set, pick the first match.
-        const PREFERRED: &[&str] = &[
-            "nvidia/nemotron-3-ultra-550b-a55b:free",
-            "nvidia/nemotron-3.5-lightning:free",
-            "particle-ai/particle-1:free",
-            "liquid/lfm-3-1.7b:free",
-        ];
-        for pref in PREFERRED {
-            if good.iter().any(|(id, _)| *id == *pref) {
-                return Some(pref.to_string());
-            }
-        }
-        // No preferred model available; fall back to largest context.
-        return good
-            .into_iter()
+    if good.is_empty() {
+        return candidates
+            .iter()
             .max_by_key(|(_, ctx)| *ctx)
             .map(|(id, _)| id.to_string());
-    };
-    pool.iter()
+    }
+    for pref in FREE_MODEL_PREFERRED {
+        if good.iter().any(|(id, _)| *id == *pref) {
+            return Some(pref.to_string());
+        }
+    }
+    good.into_iter()
         .max_by_key(|(_, ctx)| *ctx)
         .map(|(id, _)| id.to_string())
 }
@@ -207,14 +288,13 @@ pub async fn apply_replacement(_state: &Arc<AppState>, new_model: &str) {
     let Ok(secrets) = SecretsManager::get_clone() else { return };
 
     // Central map (`gbo/llm`).
-    let central_path = "gbo/llm";
     let mut central: std::collections::HashMap<String, String> = secrets
-        .get_secret(central_path)
+        .get_secret(CENTRAL_LLM_PATH)
         .await
         .unwrap_or_else(|e| { log::debug!("using default for central vault secret: {e}"); Default::default() });
     central.insert("model".into(), new_model.to_string());
     central.insert("provider".into(), FREE_PROVIDER.into());
-    if let Err(e) = secrets.put_secret(central_path, central).await {
+    if let Err(e) = secrets.put_secret(CENTRAL_LLM_PATH, central).await {
         log::error!("[free_fallback] vault write failed: {e}");
         return;
     }
@@ -236,179 +316,5 @@ pub async fn apply_replacement(_state: &Arc<AppState>, new_model: &str) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn sample_list() -> Vec<serde_json::Value> {
-        vec![
-            json!({
-                "id": "kilo-auto/free",
-                "isFree": true,
-                "context_length": 256000,
-            }),
-            json!({
-                "id": "inclusionai/ling-3.2-flash:free",
-                "isFree": true,
-                "context_length": 1048576,
-            }),
-            json!({
-                "id": "nvidia/nemotron-3.5-lightning:free",
-                "isFree": true,
-                "context_length": 1000000,
-            }),
-            json!({
-                "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
-                "isFree": true,
-                "context_length": 1000000,
-            }),
-            json!({
-                "id": "baidu/ernie-5.5-flash-preview:free",
-                "isFree": true,
-                "context_length": 1024000,
-            }),
-            json!({
-                "id": "liquid/lfm-3-1.7b:free",
-                "isFree": true,
-                "context_length": 262144,
-            }),
-            json!({
-                "id": "particle-ai/particle-1:free",
-                "isFree": true,
-                "context_length": 1048576,
-            }),
-            json!({
-                "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-                "isFree": true,
-                "context_length": 256000,
-            }),
-            json!({
-                "id": "openai/gpt-4o",
-                "isFree": false,
-                "context_length": 128000,
-            }),
-        ]
-    }
-
-    #[test]
-    fn picks_preferred_model_by_measured_ttft() {
-        let list = sample_list();
-        let picked = pick_from_list(&list, &[]).unwrap();
-        // Preferred by measured TTFT: nemotron-3-ultra (0.91s median).
-        assert_eq!(picked, "nvidia/nemotron-3-ultra-550b-a55b:free");
-    }
-
-    #[test]
-    fn falls_back_to_next_preferred_when_first_absent() {
-        let list = vec![
-            json!({"id": "inclusionai/ling-3.2-flash:free", "isFree": true, "context_length": 1048576}),
-            json!({"id": "particle-ai/particle-1:free", "isFree": true, "context_length": 1048576}),
-        ];
-        let picked = pick_from_list(&list, &[]).unwrap();
-        assert_eq!(picked, "particle-ai/particle-1:free");
-    }
-
-    #[test]
-    fn falls_back_to_largest_ctx_when_no_preferred() {
-        let list = vec![
-            json!({"id": "inclusionai/ling-3.2-flash:free", "isFree": true, "context_length": 1048576}),
-            json!({"id": "some-other/model:free", "isFree": true, "context_length": 500000}),
-        ];
-        let picked = pick_from_list(&list, &[]).unwrap();
-        assert_eq!(picked, "inclusionai/ling-3.2-flash:free");
-    }
-
-    #[test]
-    fn skips_auto_router() {
-        let list = sample_list();
-        let picked = pick_from_list(&list, &[]).unwrap();
-        assert!(!picked.contains("auto"));
-    }
-
-    #[test]
-    fn skips_non_free_models() {
-        let list = vec![json!({"id": "openai/gpt-4o", "isFree": false, "context_length": 128000})];
-        assert!(pick_from_list(&list, &[]).is_none());
-    }
-
-    #[test]
-    fn falls_back_to_dominated_when_no_good_candidate() {
-        let list = vec![
-            json!({"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "isFree": true, "context_length": 256000}),
-        ];
-        let picked = pick_from_list(&list, &[]).unwrap();
-        assert_eq!(picked, "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free");
-    }
-
-    #[test]
-    fn detects_free_model_404() {
-        assert!(is_free_model_404(
-            r#"LLM request failed with status: 404 Not Found: {"error":"The requested model 'dots-studio/dots-3-note-preview:free' does not exist"}"#
-        ));
-        assert!(!is_free_model_404("connection refused"));
-        assert!(!is_free_model_404("404 not found")); // no :free
-    }
-
-    #[test]
-    fn should_replace_blocks_same_model() {
-        assert!(!should_replace("model-a:free", "model-a:free", None, 60));
-    }
-
-    #[test]
-    fn should_replace_blocks_during_cooldown() {
-        assert!(!should_replace("model-a:free", "model-b:free", Some(10), 60));
-    }
-
-    #[test]
-    fn should_replace_allows_after_cooldown() {
-        assert!(should_replace("model-a:free", "model-b:free", Some(61), 60));
-    }
-
-    #[test]
-    fn should_replace_allows_first_time() {
-        assert!(should_replace("model-a:free", "model-b:free", None, 60));
-    }
-
-    #[test]
-    fn detects_free_model_stall_apart_from_404() {
-        let stall = super::super::free_stall::stall_detail("nvidia/nemotron-3-ultra-550b-a55b:free");
-        assert!(is_free_model_stall(&stall));
-        assert!(!is_free_model_404(&stall));
-        assert!(!is_free_model_stall("Turn timed out after 300s"));
-        assert!(!is_free_model_stall("LLM request failed with status: 404 Not Found: model x:free"));
-    }
-
-    #[test]
-    fn picker_skips_excluded_and_takes_next_preferred() {
-        let ultra = "nvidia/nemotron-3-ultra-550b-a55b:free".to_string();
-        let picked = pick_from_list(&sample_list(), &[ultra.clone()]).unwrap();
-        assert_eq!(picked, "nvidia/nemotron-3.5-lightning:free");
-        let lightning = "nvidia/nemotron-3.5-lightning:free".to_string();
-        let picked = pick_from_list(&sample_list(), &[ultra, lightning]).unwrap();
-        assert_eq!(picked, "particle-ai/particle-1:free");
-    }
-
-    #[test]
-    fn picker_gives_none_when_all_excluded() {
-        let list = vec![
-            json!({"id": "particle-ai/particle-1:free", "isFree": true, "context_length": 1048576}),
-            json!({"id": "liquid/lfm-3-1.7b:free", "isFree": true, "context_length": 262144}),
-        ];
-        let all = vec!["particle-ai/particle-1:free".to_string(), "liquid/lfm-3-1.7b:free".to_string()];
-        assert!(pick_from_list(&list, &all).is_none());
-    }
-
-    #[test]
-    fn loop_guard_first_stall_moves_on_second_within_cooldown_stops() {
-        let ultra = "nvidia/nemotron-3-ultra-550b-a55b:free";
-        let particle = "particle-ai/particle-1:free";
-        assert!(should_replace(ultra, particle, None, REPLACEMENT_COOLDOWN_SECS));
-        assert!(!should_replace(particle, "liquid/lfm-3-1.7b:free", Some(46), REPLACEMENT_COOLDOWN_SECS));
-    }
-
-    #[test]
-    fn free_turn_detection() {
-        assert!(botsettings::model_config::is_free_endpoint("https://api.kilo.ai/api/gateway/chat/completions"));
-        assert!(!botsettings::model_config::is_free_endpoint("https://api.openai.com/v1/chat/completions"));
-    }
-}
+#[path = "free_model_fallback_tests.rs"]
+mod tests;
