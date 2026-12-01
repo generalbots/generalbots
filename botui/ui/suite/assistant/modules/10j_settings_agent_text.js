@@ -70,8 +70,8 @@ function stateDesc(state, status) {
     case "needs_wsl": case "not_installed":
         return installDesc(status);
     case "needs_reboot":
-        return tr("Reinicie o computador. Depois abra o General Bots Lite e volte a esta tela: a instalação continua de onde parou.",
-                  "Restart the computer. Then open General Bots Lite and come back to this screen: the installation will continue where it left off.");
+        return tr("Reinicie o computador (use Reiniciar, não Desligar). Depois abra o General Bots Lite e volte a esta tela: a instalação continua de onde parou.",
+                  "Restart the computer (use Restart, not Shut down). Then open General Bots Lite and come back to this screen: the installation will continue where it left off.");
     case "installing":
         return tr("A instalação está em andamento.",
                   "Installation is in progress.");
@@ -135,8 +135,8 @@ function errorText(code, status) {
                                "Environment import failed. Try again. If the problem repeats, remove and reinstall."),
         first_boot_failed: tr("A primeira inicialização do ambiente falhou. Tente de novo. Se o problema repetir, remova e instale de novo.",
                                "First boot of the environment failed. Try again. If the problem repeats, remove and reinstall."),
-        needs_reboot:      tr("Reinicie o computador e tente de novo.",
-                               "Restart the computer and try again."),
+        needs_reboot:      tr("Reinicie o computador (use Reiniciar, não Desligar) e tente de novo.",
+                               "Restart the computer (use Restart, not Shut down) and try again."),
         needs_wsl:         tr("O suporte a Linux do Windows (WSL) não está funcionando neste computador. Tente de novo: o Windows vai pedir permissão de administrador para instalá-lo e depois pedir para reiniciar.",
                                "The Windows Linux support (WSL) is not working on this computer. Try again: Windows will ask for administrator permission to install it and then ask for a restart."),
         needs_virtualization: tr("A virtualização está desligada neste computador. Ative-a nas configurações de firmware (BIOS/UEFI) e tente de novo. Se precisar, peça ajuda ao time de TI.",
