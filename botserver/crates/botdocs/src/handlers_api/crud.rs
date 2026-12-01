@@ -229,10 +229,24 @@ pub async fn handle_get_document(
             super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content).await;
             Ok(Json(doc))
         }
-        Ok(None) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Document not found" })),
-        )),
+        Ok(None) => {
+            // #3010 — a granted collaborator reads the document from the
+            // owner's namespace, never from a widened path of their own. The
+            // ACL resolver answers only with an explicit grant; without one
+            // this stays the historical 404.
+            if let Some(owner_id) = super::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+            {
+                if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
+                    super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
+                        .await;
+                    return Ok(Json(doc));
+                }
+            }
+            Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Document not found" })),
+            ))
+        }
         Err(e) => Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(

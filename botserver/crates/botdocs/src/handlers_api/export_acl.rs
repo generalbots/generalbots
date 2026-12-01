@@ -126,6 +126,45 @@ pub(super) fn export_decision(state: &DocState, user: &DocUser, doc_id: &str) ->
     decide_export(&acl, user.id(), &state.bucket_name, Utc::now())
 }
 
+/// #3010 — the owner namespace a granted collaborator may read a shared
+/// document from. Only answers for documents that live in somebody else's
+/// folder: the load path tries the caller's own namespace first, so the
+/// caller's own id would be meaningless here. Requires an explicit grant
+/// (viewer or better) plus an explicit owner row to locate the folder; a
+/// missing grant or an unreadable store is `None` and the load 404s, closed.
+pub(super) fn shared_owner_namespace(
+    state: &DocState,
+    user: &DocUser,
+    doc_id: &str,
+) -> Option<String> {
+    let acl = load_acl(state, doc_id, user)?;
+    let principal =
+        Principal::member(user.id().to_string(), state.bucket_name.clone(), Vec::new());
+    if !decide(&principal, Action::View, &acl, Utc::now()).is_allowed() {
+        return None;
+    }
+    // Collab stores the owner under the verified email; the storage namespace
+    // is the directory user id. A grantee id that is already a uuid is used
+    // as-is.
+    if uuid::Uuid::parse_str(&acl.owner).is_ok() {
+        return Some(acl.owner);
+    }
+    #[derive(QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = Text)]
+        id: String,
+    }
+    let mut conn = state.pool.get().ok()?;
+    diesel::sql_query(
+        "SELECT id::text AS id FROM users WHERE lower(email) = lower($1) AND is_active = true LIMIT 1",
+    )
+    .bind::<Text, _>(&acl.owner)
+    .load::<IdRow>(&mut conn)
+    .ok()?
+    .pop()
+    .map(|row| row.id)
+}
+
 /// Stable, non-sensitive code for a policy denial (mirrors `ast.rs`). The
 /// document id, owner, tenant and raw error text are never in the response.
 fn reason_code(reason: &Reason) -> &'static str {
