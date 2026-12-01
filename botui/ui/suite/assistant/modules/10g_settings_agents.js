@@ -428,24 +428,9 @@ function checkOnce(el, a, tries) {
   });
 }
 /* The chat's model menu lists linked agents: read them again after a change. */
-function refreshPickers() {
-  if (!A.loadLinkedAgents) { return; }
-  Promise.all([A.loadLinkedAgents(), A.loadModels ? A.loadModels() : null])
-    .then(function () { if (A.renderModelPickers) { A.renderModelPickers(); } });
-}
-
-/** Look up an agent's display metadata by provider id. */
-A._agentMeta = function (provider) { return AGENTS.filter(function (a) { return a.id === provider; })[0] || null; };
-if (A._modelProviders) { A._modelProviders.renderAcp = renderAgents; }
-else { A._acpRenderPending = renderAgents; }
-/* The chat's model menu lists the connected agents (05b_model_picker.js). */
-A.loadLinkedAgents = function () {
-  return api("/api/ai-accounts").then(function (data) {
-    A.linkedAgents = (data.accounts || []).filter(function (x) { return x.status === "linked"; })
-      .map(function (x) {
-        var meta = AGENTS.filter(function (a) { return a.id === x.provider; })[0] || {};
-        return { id: x.provider, name: meta.name || x.provider, logo: meta.logo || "" };
-      });
-  }).catch(function () { A.linkedAgents = []; });
-};
+  // The metadata/loader trio (A._agentMeta, A.loadLinkedAgents, refreshPickers)
+  // moved to 10h_settings_key_models.js so this module stays under the 450-line
+  // ceiling. Assistant.html loads 10h before 10g, so nothing observes the move.
+  A._agentCatalog = AGENTS;
+  A._agentApi = api;
 })();

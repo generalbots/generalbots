@@ -60,7 +60,7 @@
     grid-area: mark; width: 44px; height: 44px; padding: 10px;
     border: 1px solid var(--id-line); border-radius: var(--id-radius-panel); background: var(--id-surface-solid);
 }
-.gb-mm .gb-mm-current .gb-model-menu-name { grid-area: name; align-self: end; color: var(--id-ink); font-weight: 600; font-size: 13px; }
+.gb-mm .gb-mm-current .gb-model-menu-name { grid-area: name; align-self: end; color: var(--id-ink); font-weight: 600; font-size: --text-xs; }
 .gb-mm .gb-mm-current .gb-model-menu-meta {
     grid-area: meta; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font: 400 var(--id-text-sm)/1.3 var(--id-font-sans); letter-spacing: 0;

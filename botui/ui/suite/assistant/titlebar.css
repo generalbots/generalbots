@@ -4,7 +4,7 @@
 
 .gb-titlebar {
     position: relative;
-    z-index: var(--id-z-header, 200);
+    z-index: var(--id-z-header);
     display: flex;
     align-items: center;
     height: 34px;
@@ -15,7 +15,7 @@
     user-select: none;
     -webkit-user-select: none;
     font-family: var(--id-font-sans, Inter, system-ui, -apple-system, sans-serif);
-    font-size: 12px;
+    font-size: var(--text-2xs);
     color: var(--id-muted, #5f6673);
 }
 
@@ -40,16 +40,16 @@
     padding: 0;
     flex-shrink: 0;
 }
-.gb-titlebar-toggle:hover { background: var(--id-fill, rgba(243, 244, 246, .8)); }
+.gb-titlebar-toggle:hover,
+.gb-titlebar-btn:hover { background: var(--id-fill, rgba(243, 244, 246, .8)); }
 .gb-titlebar-toggle:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px var(--id-accent-text, #b45309);
-    border-radius: 6px;
 }
 .gb-titlebar-wordmark {
     font-family: var(--id-font-logo, 'Fira Sans', sans-serif);
     font-weight: 500;
-    font-size: 14px;
+    font-size: var(--text-sm);
     color: var(--id-muted, #5f6673);
     white-space: nowrap;
     cursor: default;
@@ -64,7 +64,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--id-gray-400, #9ca3af);
-    font-size: 12px;
+    font-size: var(--text-2xs);
     pointer-events: none;
     padding: 0 8px;
 }
@@ -90,7 +90,6 @@
     padding: 0;
     transition: background 120ms ease;
 }
-.gb-titlebar-btn:hover { background: var(--id-fill, rgba(243, 244, 246, .8)); }
 .gb-titlebar-btn:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px var(--id-accent-text, #b45309);
@@ -119,7 +118,7 @@
 .gb-titlebar--dark .gb-titlebar-wordmark { color: rgba(232, 232, 238, .5); }
 .gb-titlebar--dark .gb-titlebar-btn { color: rgba(232, 232, 238, .7); }
 .gb-titlebar--dark .gb-titlebar-btn:hover { background: rgba(255, 255, 255, .08); }
-.gb-titlebar--dark .gb-titlebar-btn--close:hover { background: #e81123; color: #fff; }
+.gb-titlebar--dark .gb-titlebar-btn--close:hover { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

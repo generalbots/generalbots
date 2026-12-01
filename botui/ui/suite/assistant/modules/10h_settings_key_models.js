@@ -228,4 +228,35 @@ function mount(box, ctx) {
 }
 
 A._keyModels = { mount: mount };
+/**
+ * Linked-agent metadata and the "load again after a change" hook, moved here
+ * from 10g_settings_agents.js (#2926 450-line ceiling). Assistant.html loads
+ * this file before 10g, so every caller sees them earlier, never later.
+ */
+(function () {
+  var A = window.GBAssistant;
+  function catalog() { return A._agentCatalog || []; }
+  var api = A._agentApi || function (p) { return A.fetchJSON(p, null, 15000).then(function (r) { return r.data || {}; }); };
+
+function refreshPickers() {
+  if (!A.loadLinkedAgents) { return; }
+  Promise.all([A.loadLinkedAgents(), A.loadModels ? A.loadModels() : null])
+    .then(function () { if (A.renderModelPickers) { A.renderModelPickers(); } });
+}
+
+/** Look up an agent's display metadata by provider id. */
+A._agentMeta = function (provider) { return catalog().filter(function (a) { return a.id === provider; })[0] || null; };
+if (A._modelProviders) { A._modelProviders.renderAcp = renderAgents; }
+else { A._acpRenderPending = renderAgents; }
+/* The chat's model menu lists the connected agents (05b_model_picker.js). */
+A.loadLinkedAgents = function () {
+  return api("/api/ai-accounts").then(function (data) {
+    A.linkedAgents = (data.accounts || []).filter(function (x) { return x.status === "linked"; })
+      .map(function (x) {
+        var meta = catalog().filter(function (a) { return a.id === x.provider; })[0] || {};
+        return { id: x.provider, name: meta.name || x.provider, logo: meta.logo || "" };
+      });
+  }).catch(function () { A.linkedAgents = []; });
+};
+})();
 })();

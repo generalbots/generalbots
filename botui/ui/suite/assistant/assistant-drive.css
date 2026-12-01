@@ -36,7 +36,7 @@
 .gb-drv-back:hover { background: var(--id-accent-soft); }
 
 .gb-drv-title {
-    font-size: 28px; font-weight: 600; color: var(--id-ink);
+    font-size: --text-2xl; font-weight: 600; color: var(--id-ink);
     white-space: normal;
 }
 
@@ -132,7 +132,7 @@
 }
 .gb-drv-col-btn:hover { color: var(--id-ink); }
 .gb-drv-col-active { color: var(--id-accent-text); }
-.gb-drv-sort-arrow { font-size: 10px; }
+.gb-drv-sort-arrow { font-size: --text-2xs; }
 
 /* == File list ======================================================= */
 .gb-drv-list {
@@ -289,7 +289,7 @@
 .gb-drv-upload-close {
     position: absolute; top: 8px; right: 8px; width: 28px; height: 28px;
     border: 0; border-radius: var(--id-radius-sm); background: transparent;
-    color: var(--id-muted); font-size: 18px; line-height: 1; cursor: pointer;
+    color: var(--id-muted); font-size: --text-lg; line-height: 1; cursor: pointer;
 }
 .gb-drv-upload-close:hover { background: var(--id-line); color: var(--id-ink); }
 .gb-drv-upload-close:focus-visible { outline: 2px solid var(--id-accent); outline-offset: 1px; }
@@ -318,7 +318,7 @@
 }
 .gb-drv-drop-overlay.active { display: flex; }
 .gb-drv-drop-text {
-    font-size: 16px; font-weight: 600;
+    font-size: --text-md; font-weight: 600;
     color: var(--id-ink); padding: 0;
 }
 
