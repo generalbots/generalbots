@@ -44,7 +44,12 @@
 
   function canAdvance() {
     if (state.provisioning.running) { return false; }
-    if (state.step === 7) { return state.provisioning.ready || state.skipped; }
+    if (state.step === 7) {
+      /* The Agent Mode install leaves this step itself when it ends. */
+      var agent = App.agentRuntimeState;
+      if (agent && agent.installing) { return false; }
+      return state.provisioning.ready || state.skipped;
+    }
     if (state.step === 8) { return state.provisioning.ready || state.skipped || !state.context.first_run; }
     return S.validate(state.step, draft).ok;
   }

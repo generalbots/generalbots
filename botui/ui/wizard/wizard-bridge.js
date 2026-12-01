@@ -42,7 +42,14 @@
   /* ?slow=1 makes the in-memory bridge pause between install steps so the
      headless harness can capture the install screen mid-progress. */
   var slowParam = false;
-  try { slowParam = new URLSearchParams(location.search).get("slow") === "1"; } catch (e) {}
+  /* ?agentfail=<code> (needs_reboot, wsl_failed, ...) makes the in-memory
+     Agent Mode install stop with that code after its first step. */
+  var agentFailParam = "";
+  try {
+    var query = new URLSearchParams(location.search);
+    slowParam = query.get("slow") === "1";
+    agentFailParam = query.get("agentfail") || "";
+  } catch (e) {}
 
   var mock = {
     startedAt: 0,
@@ -224,15 +231,8 @@
     saveAdmin: function () { return Promise.resolve(); },
     aiAccounts: function () {
       var accounts = ["claude-code", "chatgpt-plan"].map(function (provider) {
-        return {
-          provider: provider,
-          status: mock.ai[provider] || "unlinked",
-          account_email: null,
-          plan: null,
-          vm_name: null,
-          vault_path: null,
-          last_verified_at: null
-        };
+        return { provider: provider, status: mock.ai[provider] || "unlinked", account_email: null,
+          plan: null, vm_name: null, vault_path: null, last_verified_at: null };
       });
       return Promise.resolve({ accounts: accounts, providers: [] });
     },
@@ -248,12 +248,7 @@
     },
     aiStatus: function (provider) {
       return Promise.resolve({
-        account: {
-          provider: provider,
-          status: mock.ai[provider] || "unlinked",
-          account_email: null,
-          plan: null
-        },
+        account: { provider: provider, status: mock.ai[provider] || "unlinked", account_email: null, plan: null },
         checked_at: new Date().toISOString()
       });
     },
@@ -264,33 +259,44 @@
     aiCode: function (provider, code) {
       provider = provider || "claude-code";
       mock.ai[provider] = "linked";
-      return Promise.resolve({
-        provider: provider,
-        state: "linked",
-        status: "linked",
-        message: provider + " is connected inside your workspace."
-      });
+      return Promise.resolve({ provider: provider, state: "linked", status: "linked",
+        message: provider + " is connected inside your workspace." });
     },
     aiUseChat: function (provider) {
       return Promise.resolve({ success: true, provider: provider });
     },
 
     /* -- agent runtime mock -- */
+    agent: { state: "not_installed", step: null, percent: 0, code: null },
     agentRuntimeStatus: function () {
+      var a = mock.agent;
       return Promise.resolve({
-        state: "not_installed",
-        managed: true,
-        download_bytes: 420 * 1024 * 1024,
-        disk_bytes: 850 * 1024 * 1024,
-        needs_admin: true,
-        needs_reboot: false,
-        runtime_version: null,
-        available_version: null
+        state: a.state, step: a.step, percent: a.percent, managed: true,
+        last_error: a.code ? { step: "wsl", code: a.code, detail: "" } : null,
+        download_bytes: 420 * 1024 * 1024, disk_bytes: 850 * 1024 * 1024,
+        needs_admin: true, needs_reboot: a.state === "needs_reboot",
+        runtime_version: null, available_version: null
       });
     },
     agentRuntimeInstall: function () {
-      emitLocal("agent-runtime://progress",
-        { step: "finish", percent: 100, done_bytes: 0, total_bytes: 0, state: "ready" });
+      var a = mock.agent, steps = ["wsl", "rootfs_download", "distro_import", "finish"], i = 0;
+      a.state = "installing"; a.code = null;
+      /* Like the shell's command: it answers as soon as the install has
+         STARTED; progress events and the status say how it goes and ends. */
+      setTimeout(function tick() {
+        a.step = steps[i]; a.percent = Math.round((100 * i) / (steps.length - 1));
+        if (agentFailParam && i === 1) {
+          var reboot = agentFailParam === "needs_reboot";
+          a.state = reboot ? "needs_reboot" : "broken"; a.code = reboot ? null : agentFailParam;
+          return;
+        }
+        var last = i === steps.length - 1;
+        if (last) { a.state = "ready"; }
+        emitLocal("agent-runtime://progress", { step: a.step, percent: a.percent,
+          done_bytes: 0, total_bytes: 0, state: last ? "ready" : "installing" });
+        if (last) { return; }
+        i += 1; setTimeout(tick, mock.slow ? 1800 : 500);
+      }, 0);
       return Promise.resolve();
     },
     agentRuntimeCancel: function () { return Promise.resolve(); }

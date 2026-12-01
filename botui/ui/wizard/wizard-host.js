@@ -18,7 +18,11 @@
     return (window.GBWizardApp && window.GBWizardApp.state && window.GBWizardApp.state.draft) || {};
   }
 
+  // The desktop edition installs Agent Mode from its own section of the
+  // install step, so the host check never waits on the agent there.
   function skipAgentic() {
+    var app = window.GBWizardApp;
+    if (app && app.state && liteDesktop(app.state)) { return true; }
     return draft().skip_all_agentic_work === true;
   }
 
@@ -66,7 +70,7 @@
     }
     if (windowsAgentBlocked(result)) { return { text: t("host.summary-agent"), kind: "err" }; }
     if (result.status === "limited") {
-      var gaps = missingItems(result, "media").concat(missingItems(result, "agent"));
+      var gaps = missingItems(result, "media").concat(liteDesktop(state) ? [] : missingItems(result, "agent"));
       return { text: t("host.summary-limited", { items: gaps.join(", ") || "—" }), kind: "warn" };
     }
     return { text: t("host.summary-no-check"), kind: "warn" };
@@ -132,10 +136,9 @@
     return platform.indexOf("win") === 0;
   }
 
-  // #1961 — a desktop-local install is a Chat/Drive product; agent mode is an
-  // explicit opt-in there, so the toggle (not a blocking WSL2 error) is the
-  // control the user sees first.
-  function showAgentToggle(state) {
+  // #1961 — a desktop-local install on Windows is a Chat/Drive product whose
+  // Agent Mode is installed from its own section, not from the host check.
+  function liteDesktop(state) {
     return !!(state.context && state.context.desktop_local) && isWindowsHost(state);
   }
 
@@ -145,18 +148,16 @@
     var recheck = document.getElementById("hostRecheckBtn");
     var proceed = document.getElementById("hostContinueBtn");
     var skipAgent = document.getElementById("hostSkipAgentBtn");
-    var agentToggleRow = document.getElementById("hostAgentToggleRow");
-    var agentToggle = document.getElementById("hostAgentToggle");
     var host = state.host;
     var result = host.result;
     var agentBlocked = windowsAgentBlocked(result);
-    var withToggle = showAgentToggle(state);
+    var lite = liteDesktop(state);
     renderSummary(state);
     if (rows) {
       if (!result) { rows.innerHTML = ""; }
       else {
-        var checks = [["host.desktop", "desktop", result.desktop_ready],
-          ["host.agent", "agent", skipAgentic() ? true : result.agent_ready]];
+        var checks = [["host.desktop", "desktop", result.desktop_ready]];
+        if (!lite) { checks.push(["host.agent", "agent", skipAgentic() ? true : result.agent_ready]); }
         if (mediaRequired()) { checks.push(["host.media", "media", result.media_ready]); }
         rows.innerHTML = checks.map(function (row) {
           var missing = missingItems(result, row[1]);
@@ -182,7 +183,7 @@
           message = t("host.agent-wsl-required");
           if (result.remediation) { message += " " + t("host.remediation") + ": " + result.remediation; }
           kind = "err";
-        } else if (skipAgentic() && !result.agent_ready) {
+        } else if (skipAgentic() && !result.agent_ready && !lite) {
           message = t("host.agent-skip-note");
           kind = "";
         } else if (hostReady(result)) {
@@ -197,15 +198,10 @@
       if (kind) { note.classList.add(kind); }
     }
     if (recheck) { recheck.disabled = host.checking || state.provisioning.running; }
-    if (agentToggleRow) { agentToggleRow.hidden = !withToggle; }
-    if (agentToggle) {
-      agentToggle.checked = !skipAgentic();
-      agentToggle.disabled = host.checking || state.provisioning.running || state.provisioning.ready;
-    }
     if (skipAgent) {
-      // With the opt-in toggle present, the standalone skip button would be a
-      // second, contradictory control for the same draft flag.
-      skipAgent.hidden = withToggle ||
+      // The desktop edition has its own Agent Mode section; a skip button
+      // here would be a second, contradictory control.
+      skipAgent.hidden = lite ||
         !(agentBlocked && !state.provisioning.running && !state.provisioning.ready);
     }
     if (proceed) {

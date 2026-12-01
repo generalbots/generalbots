@@ -59,14 +59,6 @@
         }
       });
     }
-    var agentToggle = document.getElementById("hostAgentToggle");
-    if (agentToggle) {
-      agentToggle.addEventListener("change", function () {
-        draft.skip_all_agentic_work = !agentToggle.checked;
-        persistDraft();
-        renderHostCheck();
-      });
-    }
     if (state.provisioning.running) {
       setProvisionUi(true);
       renderComponents();
@@ -329,10 +321,11 @@
     updateInstallProgress();
     renderHostCheck();
     renderFooter();
-    if (typeof App.startAgentInstallIfChosen === "function") {
+    /* With Agent Mode chosen, the person stays here to watch its install;
+       the Agent Mode section moves on to the summary when it ends. */
+    var agentStarted = typeof App.startAgentInstallIfChosen === "function" &&
       App.startAgentInstallIfChosen();
-    }
-    if (state.step === 7) { goTo(8); }
+    if (state.step === 7 && !agentStarted) { goTo(8); }
   }
 
   /* Until the shell reports this run as started, its status is the previous

@@ -177,10 +177,6 @@
         '<div class="install-host-body">' +
           '<div id="hostRows" class="wz-mt-8"></div>' +
           '<p class="note wz-m-8-0-0" id="hostNote" role="status"></p>' +
-          '<label class="inline-row wz-mt-10 wz-gap-8 wz-pointer" id="hostAgentToggleRow" hidden>' +
-            '<input type="checkbox" id="hostAgentToggle">' +
-            '<span>' + esc(t("host.enable-agent")) + "</span>" +
-          "</label>" +
           '<div class="inline-row wz-mt-10">' +
             '<button type="button" class="btn btn-secondary btn-sm" id="hostRecheckBtn">' + esc(t("host.recheck")) + "</button>" +
             '<button type="button" class="btn btn-primary btn-sm" id="hostContinueBtn" hidden>' + esc(t("host.continue")) + "</button>" +
