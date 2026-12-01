@@ -223,7 +223,7 @@ async fn load_export_document(
         // this fallback the export answered a generic 404 for the collaborator
         // even though the gate had just allowed it.
         Ok(None) => {
-            if let Some(owner_id) = export_acl::shared_owner_namespace(state, user, &query.id).await {
+            if let Some(owner_id) = export_acl::shared_owner_namespace(state, user, &query.id) {
                 if let Ok(Some(mut d)) = load_document_from_drive(state, &owner_id, &query.id).await {
                     let dlp_user = uuid::Uuid::parse_str(user_id).ok();
                     d.content = botsecurity_core::dlp::redact_text(

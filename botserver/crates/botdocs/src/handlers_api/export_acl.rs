@@ -140,7 +140,7 @@ pub(super) fn export_decision(state: &DocState, user: &DocUser, doc_id: &str) ->
 /// The id list alone grants nothing: every read still resolves through
 /// [`shared_owner_namespace`], so a document the caller may not read never
 /// reaches the list.
-pub(crate) async fn shared_document_ids(state: &DocState, caller_email: &str) -> Vec<String> {
+pub(crate) fn shared_document_ids(state: &DocState, caller_email: &str) -> Vec<String> {
     #[derive(QueryableByName)]
     struct IdRow {
         #[diesel(sql_type = Text)]
@@ -170,7 +170,7 @@ pub(crate) async fn shared_document_ids(state: &DocState, caller_email: &str) ->
 /// reports the caller's role, so the save and delete handlers can refuse a
 /// commenter or a viewer instead of rewriting the owner's body on their
 /// behalf. `None` when the caller has no grant at all.
-pub(crate) async fn shared_write_role(
+pub(crate) fn shared_write_role(
     state: &DocState,
     user: &DocUser,
     doc_id: &str,

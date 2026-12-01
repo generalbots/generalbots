@@ -56,7 +56,7 @@ async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Optio
     {
         return Some(user_id);
     }
-    let role = super::export::export_acl::shared_write_role(state, user, doc_id).await?;
+    let role = super::export::export_acl::shared_write_role(state, user, doc_id)?;
     if role.satisfies(crate::access_control::Action::Edit) {
         super::export::export_acl::shared_owner_namespace(state, user, doc_id)
     } else {
@@ -116,7 +116,6 @@ pub async fn handle_docs_save(
     let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
         return Err(super::export::export_acl::write_denied(
             super::export::export_acl::shared_write_role(&state, &user, &doc_id)
-                .await
                 .unwrap_or(crate::access_control::Role::Viewer),
         ));
     };
@@ -240,7 +239,7 @@ pub async fn handle_list_documents(
     // uses, so an unreadable document never reaches the sidebar. The
     // resolutions run concurrently: every one costs a Drive read, and a
     // sequential loop made the sidebar wait once per shared document.
-    let doc_ids = super::export::export_acl::shared_document_ids(&state, user.display_name()).await;
+    let doc_ids = super::export::export_acl::shared_document_ids(&state, user.display_name());
     let mut handles = Vec::with_capacity(doc_ids.len());
     for doc_id in doc_ids {
         let state = Arc::clone(&state);
@@ -368,7 +367,6 @@ pub async fn handle_save_document(
     let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
         return Err(super::export::export_acl::write_denied(
             super::export::export_acl::shared_write_role(&state, &user, &doc_id)
-                .await
                 .unwrap_or(crate::access_control::Role::Viewer),
         ));
     };
@@ -427,7 +425,6 @@ pub async fn handle_delete_document(
     let Some(namespace) = namespace else {
         return Err(super::export::export_acl::write_denied(
             super::export::export_acl::shared_write_role(&state, &user, &doc_id)
-                .await
                 .unwrap_or(crate::access_control::Role::Viewer),
         ));
     };
