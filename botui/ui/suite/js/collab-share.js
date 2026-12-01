@@ -191,7 +191,7 @@
           '<div class="gbs-warning" id="gbs-config-warning" role="status"></div>' +
           '<div class="gbs-section">' + esc(T("share-invite-people", "Invite people")) + '</div>' +
           '<div class="gbs-row">' +
-            '<input id="gbs-email" type="email" placeholder="name@example.com" />' +
+            '<input id="gbs-email" type="email" placeholder="' + esc(T("share-email-placeholder", "name@example.com")) + '" />' +
             '<select id="gbs-role">' +
               '<option value="editor">' + esc(roleLabel("editor")) + '</option>' +
               '<option value="commenter">' + esc(roleLabel("commenter")) + '</option>' +

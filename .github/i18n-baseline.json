@@ -726,7 +726,6 @@
   "HARDCODED|Select a range of more than one cell to merge|botui/ui/suite/sheet/js/modules-sheet-advanced/13_merge.js",
   "HARDCODED|Select a table from the schema list.|botui/ui/suite/vibe/dialog-db/02_ui.js",
   "HARDCODED|Select a target agent|botui/ui/suite/handoff/modules/02_queue_agents.js",
-  "HARDCODED|Select a task first to comment on it.|botui/ui/suite/tasks/tasks-collab.js",
   "HARDCODED|Select agent...|botui/ui/suite/handoff/modules/02_queue_agents.js",
   "HARDCODED|Select an agent first|botui/ui/suite/handoff/modules/02_queue_agents.js",
   "HARDCODED|Select one item from each side|botui/ui/suite/banking/modules/03_platforms_reconcile.js",

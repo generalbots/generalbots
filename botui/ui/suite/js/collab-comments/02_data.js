@@ -62,7 +62,9 @@
         if (!items || !items.length) { S.presenceEl.style.display = "none"; S.presenceEl.textContent = ""; return; }
         var typing = items.filter(function (p) { return p.typing; });
         var names = items.map(function (p) { return p.user_name; });
-        S.presenceEl.textContent = typing.length ? "typing: " + names.join(", ") : "viewing: " + names.join(", ");
+        S.presenceEl.textContent = typing.length
+          ? T("collab-presence-typing", "typing: { $names }", { names: names.join(", ") })
+          : T("collab-presence-viewing", "viewing: { $names }", { names: names.join(", ") });
         S.presenceEl.style.display = "inline-block";
       })
       .catch(function (err) {
