@@ -170,6 +170,7 @@ pub fn handoff(app: &tauri::AppHandle, request: &FinishRequest) -> Result<(), St
     let raw =
         serde_json::to_string_pretty(&marker).map_err(|e| format!("serialize marker: {e}"))?;
     std::fs::write(marker_path(), raw).map_err(|e| format!("write marker: {e}"))?;
+    super::draft_secrets::remove_draft();
 
     // Mark first-run as done BEFORE closing the wizard, so the window-close
     // handler in main.rs sees this and does not trigger the abort path.

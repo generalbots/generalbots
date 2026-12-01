@@ -36,7 +36,9 @@ pub(super) fn save_draft(request: &ProvisionRequest) -> std::io::Result<()> {
     let existing = std::fs::read_to_string(&path)
         .ok()
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok());
-    let raw = serde_json::to_string_pretty(&merge_draft(existing, draft))
+    let mut merged = merge_draft(existing, draft);
+    super::super::draft_secrets::strip_secrets(&mut merged);
+    let raw = serde_json::to_string_pretty(&merged)
         .map_err(|e| std::io::Error::other(format!("serialize draft: {e}")))?;
     let stack = stack_path();
     std::fs::create_dir_all(&stack)?;

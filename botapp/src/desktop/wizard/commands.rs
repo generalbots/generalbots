@@ -45,7 +45,8 @@ pub fn wizard_context() -> WizardContext {
 }
 
 #[tauri::command]
-pub fn wizard_save_draft(draft: serde_json::Value) -> Result<(), String> {
+pub fn wizard_save_draft(mut draft: serde_json::Value) -> Result<(), String> {
+    super::draft_secrets::strip_secrets(&mut draft);
     let stack = super::stack_path();
     std::fs::create_dir_all(&stack).map_err(|e| format!("create stack folder: {e}"))?;
     let raw = serde_json::to_string_pretty(&draft).map_err(|e| format!("serialize draft: {e}"))?;

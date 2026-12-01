@@ -13,6 +13,7 @@
 
 mod appearance;
 mod commands;
+mod draft_secrets;
 mod handoff;
 mod hostcheck;
 mod media;
