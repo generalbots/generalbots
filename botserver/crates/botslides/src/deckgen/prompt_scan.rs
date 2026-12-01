@@ -5,7 +5,6 @@
 //! a regular expression, so the topic keeps its capitalisation and the deck size
 //! never lands in a heading.
 
-use super::parse::erase_page_count;
 use super::spec::{MAX_POINTS, MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES, sanitize_text};
 
 /// Lead-ins that introduce a request and carry no topic of their own.
