@@ -854,3 +854,5 @@ campaigns-approval-none = Não solicitado
 campaigns-approval-pending = Aguardando revisão
 campaigns-approval-approved = Aprovado
 campaigns-approval-rejected = Rejeitado
+campaigns-request-review-failed = Falha ao solicitar revisão: {$error}
+campaigns-record-approval-failed = Falha ao registrar aprovação: {$error}

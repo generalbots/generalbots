@@ -188,7 +188,10 @@ window.CampStudio.actions = {
       await window.CampStudio.api.approval(decodeURIComponent(id), "request");
       window.CampStudio.monitor.load();
     } catch (err) {
-      GBModal.alert("Failed to request review: " + err.message);
+      var reviewError = window.gbT
+        ? window.gbT("campaigns-request-review-failed", "Failed to request review: " + err.message, { error: err.message })
+        : "Failed to request review: " + err.message;
+      GBModal.alert(reviewError);
     }
   },
 
@@ -197,7 +200,10 @@ window.CampStudio.actions = {
       await window.CampStudio.api.approval(decodeURIComponent(id), action);
       window.CampStudio.monitor.load();
     } catch (err) {
-      GBModal.alert("Failed to record approval: " + err.message);
+      var approvalError = window.gbT
+        ? window.gbT("campaigns-record-approval-failed", "Failed to record approval: " + err.message, { error: err.message })
+        : "Failed to record approval: " + err.message;
+      GBModal.alert(approvalError);
     }
   },
 

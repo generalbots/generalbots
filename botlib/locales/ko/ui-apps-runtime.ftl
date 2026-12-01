@@ -830,3 +830,5 @@ campaigns-approval-none = 요청 없음
 campaigns-approval-pending = 검토 중
 campaigns-approval-approved = 승인됨
 campaigns-approval-rejected = 거절됨
+campaigns-request-review-failed = 검토 요청 실패: {$error}
+campaigns-record-approval-failed = 승인 기록 실패: {$error}

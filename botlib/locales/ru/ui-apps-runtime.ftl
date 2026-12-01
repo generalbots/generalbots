@@ -855,3 +855,5 @@ campaigns-approval-none = Не запрошено
 campaigns-approval-pending = Ожидает проверки
 campaigns-approval-approved = Одобрено
 campaigns-approval-rejected = Отклонено
+campaigns-request-review-failed = Не удалось запросить проверку: {$error}
+campaigns-record-approval-failed = Не удалось записать одобрение: {$error}

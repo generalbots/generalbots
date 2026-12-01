@@ -635,3 +635,5 @@ campaigns-approval-none = 未请求
 campaigns-approval-pending = 审核中
 campaigns-approval-approved = 已批准
 campaigns-approval-rejected = 已拒绝
+campaigns-request-review-failed = 请求审核失败：{$error}
+campaigns-record-approval-failed = 记录审批失败：{$error}
