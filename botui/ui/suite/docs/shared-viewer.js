@@ -27,7 +27,13 @@
     var pages = byId("sharedPages");
     var badge = byId("sharedBadge");
     if (pages) pages.hidden = true;
-    if (badge) badge.hidden = true;
+    if (badge) {
+      badge.hidden = true;
+      // A revoked link must leave no "Read-only" chrome behind: clear the
+      // text as well so nothing renders even if a later pass reveals the node.
+      badge.textContent = "";
+      badge.style.display = "none";
+    }
     if (state) {
       state.hidden = false;
       state.classList.add("docs-shared-state-error");
