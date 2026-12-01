@@ -1,6 +1,6 @@
-use super::layout::{parse_unseal_keys, Layout, MarkerData};
-use super::tree::{export, import, verify, Fields, KvStore, KvVersion, Mount, Snapshot};
-use crate::secrets_engine::{StackFacts, DATA_DIR, MIGRATED_MARKER, MIGRATING_MARKER};
+use super::layout::{Layout, MarkerData, parse_unseal_keys};
+use super::tree::{Fields, KvStore, KvVersion, Mount, Snapshot, export, import, verify};
+use crate::secrets_engine::{DATA_DIR, MIGRATED_MARKER, MIGRATING_MARKER, StackFacts};
 use anyhow::Result;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -62,14 +62,24 @@ impl KvStore for FakeStore {
 
 fn mounts() -> Vec<Mount> {
     vec![
-        Mount { path: "secret/".into(), version: KvVersion::V2 },
-        Mount { path: "extra/".into(), version: KvVersion::V1 },
+        Mount {
+            path: "secret/".into(),
+            version: KvVersion::V2,
+        },
+        Mount {
+            path: "extra/".into(),
+            version: KvVersion::V1,
+        },
     ]
 }
 
 fn source() -> FakeStore {
     let mut store = FakeStore::with(&[
-        ("secret/", "gbo/tables", json!({"password": "p1", "port": 5432})),
+        (
+            "secret/",
+            "gbo/tables",
+            json!({"password": "p1", "port": 5432}),
+        ),
         ("secret/", "gbo/llm", json!({"url": "u", "key": "k"})),
         ("secret/", "gbo/org/branch/bot", json!({"llm-key": "b"})),
         ("extra/", "a/b/c", json!({"x": "1"})),
@@ -83,13 +93,20 @@ fn source() -> FakeStore {
 #[tokio::test]
 async fn the_walk_reads_every_nested_secret_of_every_mount() {
     let snapshot = export(&source(), &mounts()).await;
-    let counts = snapshot.map(|s| s.counts()).unwrap_or_else(Default::default);
-    assert_eq!(counts, vec![("secret/".to_string(), 3), ("extra/".to_string(), 1)]);
+    let counts = snapshot
+        .map(|s| s.counts())
+        .unwrap_or_else(|_| Default::default);
+    assert_eq!(
+        counts,
+        vec![("secret/".to_string(), 3), ("extra/".to_string(), 1)]
+    );
 }
 
 #[tokio::test]
 async fn writing_back_gives_an_equal_copy() {
-    let Ok(snapshot) = export(&source(), &mounts()).await else { panic!("export") };
+    let Ok(snapshot) = export(&source(), &mounts()).await else {
+        panic!("export")
+    };
     let target = FakeStore::default();
     let mut seen = Vec::new();
     let written = import(&target, &snapshot, |n| seen.push(n))
@@ -97,51 +114,91 @@ async fn writing_back_gives_an_equal_copy() {
         .unwrap_or_else(Default::default);
     assert_eq!(written, 4);
     assert_eq!(seen, vec![1, 2, 3, 4]);
-    let Ok(back) = export(&target, &mounts()).await else { panic!("export back") };
+    let Ok(back) = export(&target, &mounts()).await else {
+        panic!("export back")
+    };
     assert!(verify(&snapshot, &back).is_ok());
 }
 
 #[tokio::test]
 async fn verification_catches_a_missing_or_changed_secret() {
-    let Ok(snapshot) = export(&source(), &mounts()).await else { panic!("export") };
+    let Ok(snapshot) = export(&source(), &mounts()).await else {
+        panic!("export")
+    };
     let partial = FakeStore::with(&[
-        ("secret/", "gbo/tables", json!({"password": "p1", "port": 5432})),
+        (
+            "secret/",
+            "gbo/tables",
+            json!({"password": "p1", "port": 5432}),
+        ),
         ("secret/", "gbo/llm", json!({"url": "u", "key": "k"})),
         ("extra/", "a/b/c", json!({"x": "1"})),
     ]);
-    let Ok(short) = export(&partial, &mounts()).await else { panic!("export short") };
+    let Ok(short) = export(&partial, &mounts()).await else {
+        panic!("export short")
+    };
     let message = verify(&snapshot, &short)
         .err()
         .map(|e| e.to_string())
         .unwrap_or_else(Default::default);
-    assert!(message.contains("2 secrets after the move, 3 before"), "{message}");
+    assert!(
+        message.contains("2 secrets after the move, 3 before"),
+        "{message}"
+    );
 
     let changed = FakeStore::with(&[
-        ("secret/", "gbo/tables", json!({"password": "other", "port": 5432})),
+        (
+            "secret/",
+            "gbo/tables",
+            json!({"password": "other", "port": 5432}),
+        ),
         ("secret/", "gbo/llm", json!({"url": "u", "key": "k"})),
         ("secret/", "gbo/org/branch/bot", json!({"llm-key": "b"})),
         ("extra/", "a/b/c", json!({"x": "1"})),
     ]);
-    let Ok(diff) = export(&changed, &mounts()).await else { panic!("export diff") };
+    let Ok(diff) = export(&changed, &mounts()).await else {
+        panic!("export diff")
+    };
     let message = verify(&snapshot, &diff)
         .err()
         .map(|e| e.to_string())
         .unwrap_or_else(Default::default);
     assert!(message.contains("secret/gbo/tables differs"), "{message}");
-    assert!(!message.contains("other"), "values must not appear in errors");
+    assert!(
+        !message.contains("other"),
+        "values must not appear in errors"
+    );
 }
 
 #[test]
 fn urls_follow_the_kv_version() {
-    let v2 = Mount { path: "secret/".into(), version: KvVersion::V2 };
-    assert_eq!(v2.list_segments("gbo/"), vec!["secret", "metadata", "gbo", ""]);
-    assert_eq!(v2.data_segments("gbo/tables"), vec!["secret", "data", "gbo", "tables"]);
-    let v1 = Mount { path: "kv/".into(), version: KvVersion::V1 };
+    let v2 = Mount {
+        path: "secret/".into(),
+        version: KvVersion::V2,
+    };
+    assert_eq!(
+        v2.list_segments("gbo/"),
+        vec!["secret", "metadata", "gbo", ""]
+    );
+    assert_eq!(
+        v2.data_segments("gbo/tables"),
+        vec!["secret", "data", "gbo", "tables"]
+    );
+    let v1 = Mount {
+        path: "kv/".into(),
+        version: KvVersion::V1,
+    };
     assert_eq!(v1.list_segments(""), vec!["kv", ""]);
     assert_eq!(v1.data_segments("a"), vec!["kv", "a"]);
-    let fields = json!({"a": "1"}).as_object().cloned().unwrap_or_else(Default::default);
+    let fields = json!({"a": "1"})
+        .as_object()
+        .cloned()
+        .unwrap_or_else(Default::default);
     assert_eq!(v2.write_body(&fields), json!({"data": {"a": "1"}}));
-    assert_eq!(v1.fields_of(&json!({"data": {"a": "1"}})), Some(fields.clone()));
+    assert_eq!(
+        v1.fields_of(&json!({"data": {"a": "1"}})),
+        Some(fields.clone())
+    );
     assert_eq!(v2.fields_of(&json!({"data": {"data": null}})), None);
 }
 
@@ -155,15 +212,26 @@ fn only_kv_mounts_are_moved() {
         "request_id": "x"
     });
     let found = super::api::kv_mounts_in(&table);
-    assert_eq!(found, vec![
-        Mount { path: "legacy/".into(), version: KvVersion::V1 },
-        Mount { path: "secret/".into(), version: KvVersion::V2 },
-    ]);
+    assert_eq!(
+        found,
+        vec![
+            Mount {
+                path: "legacy/".into(),
+                version: KvVersion::V1
+            },
+            Mount {
+                path: "secret/".into(),
+                version: KvVersion::V2
+            },
+        ]
+    );
 }
 
 #[test]
 fn unseal_keys_are_read_in_order() {
-    let keys = parse_unseal_keys("VAULT_UNSEAL_KEY_1=a\r\nVAULT_UNSEAL_KEY_2=b\n\nOTHER=c\nVAULT_UNSEAL_KEY_3=\n");
+    let keys = parse_unseal_keys(
+        "VAULT_UNSEAL_KEY_1=a\r\nVAULT_UNSEAL_KEY_2=b\n\nOTHER=c\nVAULT_UNSEAL_KEY_3=\n",
+    );
     assert_eq!(keys, vec!["a", "b"]);
 }
 
@@ -193,7 +261,13 @@ fn rollback_restores_storage_and_files_and_is_repeatable() {
     write(&stack.join(super::TOKEN_FILE), "former-token");
     assert!(layout.begin("s1").is_ok());
     assert!(layout.record_pid(42).is_ok());
-    assert_eq!(layout.marker().ok(), Some(MarkerData { stamp: "s1".into(), pids: vec![42] }));
+    assert_eq!(
+        layout.marker().ok(),
+        Some(MarkerData {
+            stamp: "s1".into(),
+            pids: vec![42]
+        })
+    );
     assert!(layout.set_aside_storage("s1").is_ok());
     assert!(layout.set_aside_files("s1").is_ok());
     assert!(!stack.join(super::INIT_FILE).exists());
@@ -202,9 +276,8 @@ fn rollback_restores_storage_and_files_and_is_repeatable() {
 
     assert!(StackFacts::read(stack).migrating);
     assert!(layout.roll_back().is_ok());
-    let read = |rel: &str| {
-        std::fs::read_to_string(stack.join(rel)).unwrap_or_else(Default::default)
-    };
+    let read =
+        |rel: &str| std::fs::read_to_string(stack.join(rel)).unwrap_or_else(|_| Default::default);
     assert_eq!(read("data/vault/core/old"), "former");
     assert!(!stack.join("data/vault/core/new").exists());
     assert_eq!(read(super::INIT_FILE), "former-init");

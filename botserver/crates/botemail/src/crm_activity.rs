@@ -13,8 +13,8 @@ use diesel::prelude::*;
 use std::collections::HashSet;
 use uuid::Uuid;
 
-use botschema::crm_activities;
 use crate::models::DbPool;
+use botschema::crm_activities;
 
 #[derive(Debug)]
 pub struct OutboundEmail<'a> {
@@ -70,7 +70,7 @@ fn is_group_admin(conn: &mut PgConnection, user_id: Uuid) -> bool {
     )
     .bind::<diesel::sql_types::Uuid, _>(user_id)
     .load(conn)
-    .unwrap_or_else(Default::default);
+    .unwrap_or_else(|_| Default::default);
     groups.iter().any(|group| is_admin_group_name(&group.name))
 }
 
@@ -108,7 +108,7 @@ fn matching_contacts(
     .bind::<diesel::sql_types::Bool, _>(viewer_admin)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(viewer_id)
     .load::<ContactRow>(conn)
-    .unwrap_or_else(Default::default)
+    .unwrap_or_else(|_| Default::default)
     .into_iter()
     .map(|row| row.id)
     .collect()
@@ -141,11 +141,7 @@ struct CountRow {
 }
 
 /// Normalises a free-form address list into one entry per recipient.
-pub(crate) fn recipient_addresses(
-    to: &str,
-    cc: Option<&str>,
-    bcc: Option<&str>,
-) -> Vec<String> {
+pub(crate) fn recipient_addresses(to: &str, cc: Option<&str>, bcc: Option<&str>) -> Vec<String> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut result: Vec<String> = Vec::new();
     let mut add = |raw: &str| {
@@ -181,7 +177,11 @@ pub(crate) fn recipient_addresses(
 
 /// Records the outbound send on the CRM timeline. Never panics and never
 /// propagates: a failed activity write must not fail the e-mail send.
-pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &OutboundEmail<'_>) -> usize {
+pub(crate) fn record_outbound(
+    pool: &DbPool,
+    headers: &HeaderMap,
+    email: &OutboundEmail<'_>,
+) -> usize {
     let mut written = 0usize;
     let branch_id = match branch_from_jwt_pool(headers, pool) {
         Some(id) => id,
@@ -197,13 +197,19 @@ pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &Outbou
     };
 
     let Ok(mut conn) = pool.get() else {
-        log::warn!("CRM activity skipped for message {}: no database connection", email.message_id);
+        log::warn!(
+            "CRM activity skipped for message {}: no database connection",
+            email.message_id
+        );
         return 0;
     };
 
     let viewer = actor(&mut conn, headers);
     let (viewer_admin, viewer_id) = match viewer {
-        Some(row) => (row.is_admin || is_group_admin(&mut conn, row.id), Some(row.id)),
+        Some(row) => (
+            row.is_admin || is_group_admin(&mut conn, row.id),
+            Some(row.id),
+        ),
         None => {
             log::warn!(
                 "CRM activity for message {} has no resolvable caller; only unowned contacts will match",
@@ -214,13 +220,12 @@ pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &Outbou
     };
 
     let Some(tenant) = tenant(&mut conn, branch_id) else {
-        let bot_count: i64 = diesel::sql_query(
-            "SELECT COUNT(*) AS cnt FROM bots WHERE branch_id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .get_result::<CountRow>(&mut conn)
-        .map(|row| row.cnt)
-        .unwrap_or(-1);
+        let bot_count: i64 =
+            diesel::sql_query("SELECT COUNT(*) AS cnt FROM bots WHERE branch_id = $1")
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .get_result::<CountRow>(&mut conn)
+                .map(|row| row.cnt)
+                .unwrap_or(-1);
         log::warn!(
             "CRM activity skipped for message {}: no bot scoped to branch {} (matching bots={}, auth={})",
             email.message_id,
@@ -238,7 +243,9 @@ pub(crate) fn record_outbound(pool: &DbPool, headers: &HeaderMap, email: &Outbou
         if recipient.is_empty() {
             continue;
         }
-        for contact_id in matching_contacts(&mut conn, branch_id, recipient, viewer_admin, viewer_id) {
+        for contact_id in
+            matching_contacts(&mut conn, branch_id, recipient, viewer_admin, viewer_id)
+        {
             let description = format!(
                 "Outbound e-mail from {} to {} (subject: {}) [message {}]",
                 email.from_email, recipient, subject, email.message_id

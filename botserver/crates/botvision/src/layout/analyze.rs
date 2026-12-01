@@ -246,7 +246,14 @@ pub(super) fn text_for_page(
         .map(|engine_page| engine_page.text.as_str())
 }
 
-/// Keeps the role the engine reported for a region.
+/// Keeps what the engine reported for a region: its role and, for a region that
+/// carries its own box but no cell grid, the provenance of that box.
+///
+/// A region with cells becomes a table block marked `Engine` by
+/// [`tables::from_engine_region`]. A region with a box and no cells has nothing
+/// to tabulate, so its text joins the page's words and the reading pipeline
+/// types it as a text-layer block — which would misreport where the geometry
+/// came from. Both the role and the box source are stamped here.
 fn apply_labels(blocks: &mut [Block], regions: &[&EngineRegion]) {
     let labels = regions
         .iter()
@@ -254,6 +261,11 @@ fn apply_labels(blocks: &mut [Block], regions: &[&EngineRegion]) {
             let label = region.label.as_deref()?;
             special::kind_from_label(label).map(|kind| (region.text.as_str(), kind))
         })
+        .collect::<Vec<_>>();
+    let boxed = regions
+        .iter()
+        .filter(|region| region.cells.is_empty() && region.bbox.is_some())
+        .map(|region| region.text.as_str())
         .collect::<Vec<_>>();
     for block in blocks.iter_mut() {
         if block.kind == BlockKind::Table {
@@ -264,6 +276,9 @@ fn apply_labels(blocks: &mut [Block], regions: &[&EngineRegion]) {
             .find(|(text, _)| text.trim() == block.text.trim())
         {
             block.kind = *kind;
+        }
+        if boxed.iter().any(|text| text.trim() == block.text.trim()) {
+            block.bbox_source = BboxSource::Engine;
         }
     }
 }

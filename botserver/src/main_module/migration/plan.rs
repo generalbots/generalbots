@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::bundle::{BundleDefect, ImportBundle, ImportItem, ItemKind, ItemStatus};
 use super::identity;
-use super::parse::{ParsedBundle, MAX_CONVERSATIONS, MAX_FILES, MAX_MEMORIES, MAX_SKILLS};
+use super::parse::{MAX_CONVERSATIONS, MAX_FILES, MAX_MEMORIES, MAX_SKILLS, ParsedBundle};
 use super::scope::TenantScope;
 use super::store;
 
@@ -114,7 +114,7 @@ pub struct DryRunPlan {
 impl DryRunPlan {
     /// The report as the browser and the API return it.
     pub fn to_json(&self) -> Value {
-        serde_json::to_value(self).unwrap_or_else(Default::default)
+        serde_json::to_value(self).unwrap_or_else(|_| Default::default)
     }
 }
 
@@ -409,10 +409,14 @@ mod tests {
             .filter(|entry| entry.status == ItemStatus::Rejected)
             .count();
         assert_eq!(refused, 2);
-        assert!(items
-            .iter()
-            .filter(|entry| entry.kind == ItemKind::Memory && entry.status == ItemStatus::Rejected)
-            .all(|entry| entry.reason.is_some()));
+        assert!(
+            items
+                .iter()
+                .filter(
+                    |entry| entry.kind == ItemKind::Memory && entry.status == ItemStatus::Rejected
+                )
+                .all(|entry| entry.reason.is_some())
+        );
     }
 
     #[test]
@@ -422,8 +426,10 @@ mod tests {
             item(ItemKind::Memory, ItemStatus::Duplicate),
         ];
         apply_limits(&mut items);
-        assert!(items
-            .iter()
-            .all(|entry| entry.status == ItemStatus::Duplicate));
+        assert!(
+            items
+                .iter()
+                .all(|entry| entry.status == ItemStatus::Duplicate)
+        );
     }
 }

@@ -8,7 +8,7 @@ use crate::layout::images;
 use crate::layout::pdf;
 use crate::layout::raw::{RawPage, RawWord};
 use crate::layout::types::{BoundingBox, PageStatus, SourceKind};
-use crate::layout::{classify, parse_document, LayoutSource, MissingEngine, ParseOptions};
+use crate::layout::{LayoutSource, MissingEngine, ParseOptions, classify, parse_document};
 
 #[test]
 fn a_pdf_text_layer_is_read_with_boxes() {
@@ -90,14 +90,15 @@ fn rotation_moves_the_frame() {
     assert_eq!(geometry::visual_page_size(0, 600.0, 800.0), (600.0, 800.0));
     assert_eq!(geometry::visual_page_size(90, 600.0, 800.0), (800.0, 600.0));
     // The top-left corner of a portrait page ends up top-right when the reader
-    // rotates it 90 degrees clockwise, and stays top-left after 270.
+    // rotates it 90 degrees clockwise; 180 puts it bottom-right and 270 — a
+    // quarter turn the other way — puts it bottom-left of the landscape frame.
     assert_eq!(
         geometry::visual_point(0.0, 0.0, 90, 600.0, 800.0),
         (800.0, 0.0)
     );
     assert_eq!(
         geometry::visual_point(0.0, 0.0, 270, 600.0, 800.0),
-        (0.0, 0.0)
+        (0.0, 600.0)
     );
     assert_eq!(
         geometry::visual_point(0.0, 0.0, 180, 600.0, 800.0),

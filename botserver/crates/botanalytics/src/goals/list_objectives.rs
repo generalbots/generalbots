@@ -1,6 +1,6 @@
 use super::*;
 use axum::body::Bytes;
-use axum::http::{header, HeaderMap};
+use axum::http::{HeaderMap, header};
 
 #[derive(QueryableByName)]
 struct ViewerIdRow {
@@ -33,7 +33,7 @@ pub async fn list_objectives(
             let ids = diesel::sql_query("SELECT id FROM users WHERE lower(email) = lower($1)")
                 .bind::<diesel::sql_types::Text, _>(email)
                 .load::<ViewerIdRow>(&mut conn)
-                .unwrap_or_else(Default::default)
+                .unwrap_or_else(|_| Default::default)
                 .into_iter()
                 .map(|row| row.id);
             viewer_ids.extend(ids);
@@ -41,7 +41,9 @@ pub async fn list_objectives(
     }
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
         let mut db_query = okr_objectives::table
             .filter(okr_objectives::org_id.eq(org_id))
@@ -199,7 +201,12 @@ pub async fn create_objective(
         period_end: req.period_end,
         status: "draft".to_string(),
         progress: BigDecimal::from(0),
-        visibility: req.visibility.as_ref().map(|v| v.to_str()).unwrap_or("team").to_string(),
+        visibility: req
+            .visibility
+            .as_ref()
+            .map(|v| v.to_str())
+            .unwrap_or("team")
+            .to_string(),
         weight: BigDecimal::from(1),
         tags,
         created_at: now,
@@ -210,7 +217,9 @@ pub async fn create_objective(
     let record = new_objective.clone();
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         diesel::insert_into(okr_objectives::table)
             .values(&new_objective)
             .execute(&mut conn)
@@ -232,7 +241,9 @@ pub async fn get_objective(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         okr_objectives::table
             .find(objective_id)
             .first::<ObjectiveRecord>(&mut conn)
@@ -255,7 +266,9 @@ pub async fn update_objective(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
         let mut objective = okr_objectives::table
             .find(objective_id)
@@ -307,7 +320,9 @@ pub async fn delete_objective(
     let (pool, _) = state;
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         let deleted = diesel::delete(okr_objectives::table.find(objective_id))
             .execute(&mut conn)
             .map_err(|e| GoalsError::Database(e.to_string()))?;
@@ -331,7 +346,9 @@ pub async fn list_key_results(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         okr_key_results::table
             .filter(okr_key_results::objective_id.eq(objective_id))
             .order(okr_key_results::created_at.asc())
@@ -368,10 +385,12 @@ pub async fn create_key_result(
         description: req.description.clone(),
         metric_type: req.metric_type.to_str().to_string(),
         start_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
-        target_value: BigDecimal::try_from(req.target_value).unwrap_or_else(|_| BigDecimal::from(0)),
+        target_value: BigDecimal::try_from(req.target_value)
+            .unwrap_or_else(|_| BigDecimal::from(0)),
         current_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
         unit: req.unit.clone(),
-        weight: BigDecimal::try_from(req.weight.unwrap_or(1.0) as f64).unwrap_or_else(|_| BigDecimal::from(1)),
+        weight: BigDecimal::try_from(req.weight.unwrap_or(1.0) as f64)
+            .unwrap_or_else(|_| BigDecimal::from(1)),
         status: "not_started".to_string(),
         due_date: req.due_date,
         scoring_type: "linear".to_string(),
@@ -383,7 +402,9 @@ pub async fn create_key_result(
     let record = new_kr.clone();
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         diesel::insert_into(okr_key_results::table)
             .values(&new_kr)
             .execute(&mut conn)

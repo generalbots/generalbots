@@ -326,8 +326,8 @@ pub(super) async fn resolve(state: &Arc<AppState>, plan: &Plan) -> Option<Sessio
     .flatten()
     .or_else(|| {
         state.llm_provider.clone().map(|provider| {
-            let model = std::env::var("LLM_MODEL").unwrap_or_else(Default::default);
-            let key = std::env::var("LLM_KEY").unwrap_or_else(Default::default);
+            let model = std::env::var("LLM_MODEL").unwrap_or_else(|_| Default::default);
+            let key = std::env::var("LLM_KEY").unwrap_or_else(|_| Default::default);
             (provider, model, key)
         })
     });

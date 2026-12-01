@@ -14,7 +14,7 @@
 //! | `GET /api/migration/imports` | this tenant's import history |
 
 use axum::extract::{Path, Query, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -26,13 +26,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
+use super::ApiError;
 use super::apply;
 use super::audit;
 use super::drive_write;
 use super::parse::parse_bundle;
 use super::plan::plan_bundle;
 use super::scope::TenantScope;
-use super::ApiError;
 
 /// Body of the upload endpoint.
 #[derive(Debug, Deserialize)]
@@ -72,7 +72,8 @@ async fn upload(
     headers: HeaderMap,
     Json(request): Json<ImportUploadRequest>,
 ) -> Response {
-    let scope = match TenantScope::resolve(&state, &headers, requested_bot(request.bot_id.as_ref())) {
+    let scope = match TenantScope::resolve(&state, &headers, requested_bot(request.bot_id.as_ref()))
+    {
         Ok(scope) => scope,
         Err(error) => return error.into_response(),
     };
@@ -144,7 +145,8 @@ async fn apply(
     Path(import_id): Path<String>,
     Json(request): Json<ImportApplyRequest>,
 ) -> Response {
-    let scope = match TenantScope::resolve(&state, &headers, requested_bot(request.bot_id.as_ref())) {
+    let scope = match TenantScope::resolve(&state, &headers, requested_bot(request.bot_id.as_ref()))
+    {
         Ok(scope) => scope,
         Err(error) => return error.into_response(),
     };
@@ -164,7 +166,7 @@ async fn apply(
                 "phase": "verification",
                 "dry_run": outcome.plan.to_json(),
                 "verification": serde_json::to_value(&outcome.report)
-                    .unwrap_or_else(Default::default),
+                    .unwrap_or_else(|_| Default::default),
                 "report_key": outcome.report_key,
                 "audit_key": outcome.audit_key,
             })),

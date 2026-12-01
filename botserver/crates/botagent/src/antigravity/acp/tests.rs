@@ -5,14 +5,14 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use botlib::security::command_guard::SafeCommand;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::codex::app_server::ActionOutcome;
 use crate::codex::Verdict;
+use crate::codex::app_server::ActionOutcome;
 use crate::duplex::{DuplexOptions, DuplexSession, RpcClient, RpcInbox, RpcOptions};
 
 use super::proto::{self, Choice, Update};
-use super::turn::{run_prompt, PromptInput};
+use super::turn::{PromptInput, run_prompt};
 use super::*;
 
 /// `initialize` as `agy acp` 1.5.14 answers it before any sign-in.
@@ -48,17 +48,42 @@ fn the_initialize_answer_of_agy_is_understood() {
 #[test]
 fn the_prompt_carries_text_pictures_and_files_the_agent_accepts() {
     let info = agent_info(&agy_initialize());
-    let images = [ImagePart { mime_type: "image/jpeg".into(), data: "QUJD".into() }];
-    let files = [TextResource { path: "/opt/vibe/conversations/c/data/a.txt".into(), mime_type: "text/plain".into(), text: "fim".into() }];
+    let images = [ImagePart {
+        mime_type: "image/jpeg".into(),
+        data: "QUJD".into(),
+    }];
+    let files = [TextResource {
+        path: "/opt/vibe/conversations/c/data/a.txt".into(),
+        mime_type: "text/plain".into(),
+        text: "fim".into(),
+    }];
     let params = proto::prompt_params("s1", "olá", &images, &files, &info);
     assert_eq!(params["sessionId"], "s1");
-    let prompt = params["prompt"].as_array().cloned().unwrap_or_else(Default::default);
+    let prompt = params["prompt"]
+        .as_array()
+        .cloned()
+        .unwrap_or_else(Default::default);
     assert_eq!(prompt[0], json!({"type": "text", "text": "olá"}));
-    assert_eq!(prompt[1], json!({"type": "image", "mimeType": "image/jpeg", "data": "QUJD"}));
-    assert_eq!(prompt[2]["resource"]["uri"], "file:///opt/vibe/conversations/c/data/a.txt");
+    assert_eq!(
+        prompt[1],
+        json!({"type": "image", "mimeType": "image/jpeg", "data": "QUJD"})
+    );
+    assert_eq!(
+        prompt[2]["resource"]["uri"],
+        "file:///opt/vibe/conversations/c/data/a.txt"
+    );
     assert_eq!(prompt[2]["resource"]["text"], "fim");
-    let blind = AgentInfo { images: false, embedded_context: false, ..info };
-    assert_eq!(proto::prompt_params("s1", "olá", &images, &files, &blind)["prompt"].as_array().map(Vec::len), Some(1));
+    let blind = AgentInfo {
+        images: false,
+        embedded_context: false,
+        ..info
+    };
+    assert_eq!(
+        proto::prompt_params("s1", "olá", &images, &files, &blind)["prompt"]
+            .as_array()
+            .map(Vec::len),
+        Some(1)
+    );
 }
 
 #[test]
@@ -68,43 +93,101 @@ fn updates_are_read_as_text_reasoning_and_tool_calls() {
     let thought = json!({"update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"hm"}}});
     assert_eq!(proto::update_of(&thought), Update::Thought("hm".into()));
     let tool = json!({"update":{"sessionUpdate":"tool_call","toolCallId":"t","kind":"execute","status":"pending"}});
-    assert!(matches!(proto::update_of(&tool), Update::Tool { id, kind: Some(kind), .. } if id == "t" && kind == "execute"));
-    assert_eq!(proto::update_of(&json!({"update":{"sessionUpdate":"plan"}})), Update::Other);
+    assert!(
+        matches!(proto::update_of(&tool), Update::Tool { id, kind: Some(kind), .. } if id == "t" && kind == "execute")
+    );
+    assert_eq!(
+        proto::update_of(&json!({"update":{"sessionUpdate":"plan"}})),
+        Update::Other
+    );
 }
 
 #[test]
 fn permission_requests_become_the_actions_the_card_shows() {
     let command = json!({"toolCall":{"toolCallId":"t","kind":"execute","title":"Run ls","rawInput":{"command":"ls -la","cwd":"/home/antigravity"}}});
-    assert_eq!(actions_of(&command), vec![AcpAction::Command { command: "ls -la".into(), cwd: Some("/home/antigravity".into()) }]);
+    assert_eq!(
+        actions_of(&command),
+        vec![AcpAction::Command {
+            command: "ls -la".into(),
+            cwd: Some("/home/antigravity".into())
+        }]
+    );
     let edit = json!({"toolCall":{"kind":"edit","locations":[{"path":"/a"},{"path":"/b"}]}});
-    assert_eq!(actions_of(&edit), vec![AcpAction::Write { path: "/a".into() }, AcpAction::Write { path: "/b".into() }]);
+    assert_eq!(
+        actions_of(&edit),
+        vec![
+            AcpAction::Write { path: "/a".into() },
+            AcpAction::Write { path: "/b".into() }
+        ]
+    );
     let read = json!({"toolCall":{"kind":"read","rawInput":{"path":"/opt/vibe/conversations/c/data/t.txt"}}});
-    assert_eq!(actions_of(&read), vec![AcpAction::Read { path: "/opt/vibe/conversations/c/data/t.txt".into() }]);
+    assert_eq!(
+        actions_of(&read),
+        vec![AcpAction::Read {
+            path: "/opt/vibe/conversations/c/data/t.txt".into()
+        }]
+    );
     let delete = json!({"toolCall":{"kind":"delete","locations":[{"path":"/x"}]}});
-    assert_eq!(actions_of(&delete), vec![AcpAction::Delete { path: "/x".into() }]);
+    assert_eq!(
+        actions_of(&delete),
+        vec![AcpAction::Delete { path: "/x".into() }]
+    );
     let fetch = json!({"toolCall":{"kind":"fetch","rawInput":{"url":"https://example.org/"}}});
-    assert_eq!(actions_of(&fetch), vec![AcpAction::Fetch { url: "https://example.org/".into() }]);
+    assert_eq!(
+        actions_of(&fetch),
+        vec![AcpAction::Fetch {
+            url: "https://example.org/".into()
+        }]
+    );
     let other = json!({"toolCall":{"kind":"think","title":"Plan the work"}});
-    assert_eq!(actions_of(&other), vec![AcpAction::Other { title: "Plan the work".into() }]);
-    assert_eq!(actions_of(&json!({})), vec![AcpAction::Other { title: "action".into() }]);
+    assert_eq!(
+        actions_of(&other),
+        vec![AcpAction::Other {
+            title: "Plan the work".into()
+        }]
+    );
+    assert_eq!(
+        actions_of(&json!({})),
+        vec![AcpAction::Other {
+            title: "action".into()
+        }]
+    );
 }
 
 #[test]
 fn a_search_with_only_a_query_is_a_web_search_and_one_in_a_folder_a_read() {
     let web = json!({"toolCall":{"kind":"search","rawInput":{"query":"rust 2026"}}});
-    assert_eq!(actions_of(&web), vec![AcpAction::Search { query: "rust 2026".into() }]);
+    assert_eq!(
+        actions_of(&web),
+        vec![AcpAction::Search {
+            query: "rust 2026".into()
+        }]
+    );
     assert!(actions_of(&web).iter().all(proto::is_web));
     let grep = json!({"toolCall":{"kind":"search","rawInput":{"Query":"fn main","SearchPath":"/home/antigravity"}}});
-    assert_eq!(actions_of(&grep), vec![AcpAction::Read { path: "/home/antigravity".into() }]);
+    assert_eq!(
+        actions_of(&grep),
+        vec![AcpAction::Read {
+            path: "/home/antigravity".into()
+        }]
+    );
     let blank = json!({"toolCall":{"kind":"search","title":"Look around"}});
-    assert_eq!(actions_of(&blank), vec![AcpAction::Other { title: "Look around".into() }]);
+    assert_eq!(
+        actions_of(&blank),
+        vec![AcpAction::Other {
+            title: "Look around".into()
+        }]
+    );
 }
 
 #[tokio::test]
 async fn a_web_search_that_did_not_ask_is_noted_and_the_turn_goes_on() {
     let gate = Script::default();
     assert_eq!(prompt("search", &gate).await, Ok("achei".to_string()));
-    assert_eq!(gate.log(), vec!["noted Search { query: \"rust 2026\" } true".to_string()]);
+    assert_eq!(
+        gate.log(),
+        vec!["noted Search { query: \"rust 2026\" } true".to_string()]
+    );
 }
 
 #[test]
@@ -112,11 +195,23 @@ fn the_answer_picks_the_agents_once_option_never_a_lasting_one() {
     let params = json!({"options":[
         {"optionId":"aa","kind":"allow_always"},{"optionId":"a1","kind":"allow_once"},
         {"optionId":"ra","kind":"reject_always"},{"optionId":"r1","kind":"reject_once"}]});
-    assert_eq!(proto::permission_result(&params, Choice::Allow), json!({"outcome":{"outcome":"selected","optionId":"a1"}}));
-    assert_eq!(proto::permission_result(&params, Choice::Reject), json!({"outcome":{"outcome":"selected","optionId":"r1"}}));
-    assert_eq!(proto::permission_result(&params, Choice::Cancelled), json!({"outcome":{"outcome":"cancelled"}}));
+    assert_eq!(
+        proto::permission_result(&params, Choice::Allow),
+        json!({"outcome":{"outcome":"selected","optionId":"a1"}})
+    );
+    assert_eq!(
+        proto::permission_result(&params, Choice::Reject),
+        json!({"outcome":{"outcome":"selected","optionId":"r1"}})
+    );
+    assert_eq!(
+        proto::permission_result(&params, Choice::Cancelled),
+        json!({"outcome":{"outcome":"cancelled"}})
+    );
     let only_always = json!({"options":[{"optionId":"aa","kind":"allow_always"}]});
-    assert_eq!(proto::permission_result(&only_always, Choice::Allow), json!({"outcome":{"outcome":"cancelled"}}));
+    assert_eq!(
+        proto::permission_result(&only_always, Choice::Allow),
+        json!({"outcome":{"outcome":"cancelled"}})
+    );
 }
 
 #[test]
@@ -124,7 +219,10 @@ fn modes_that_act_without_asking_are_recognised() {
     let auto = json!({"sessionId":"s","modes":{"currentModeId":"auto","availableModes":[{"id":"auto"},{"id":"plan"},{"id":"default"}]}});
     assert_eq!(proto::auto_mode(&auto).as_deref(), Some("auto"));
     assert_eq!(proto::asking_mode(&auto).as_deref(), Some("default"));
-    assert_eq!(proto::auto_mode(&json!({"modes":{"currentModeId":"default"}})), None);
+    assert_eq!(
+        proto::auto_mode(&json!({"modes":{"currentModeId":"default"}})),
+        None
+    );
     assert_eq!(proto::auto_mode(&json!({"sessionId":"s"})), None);
 }
 
@@ -133,8 +231,19 @@ fn a_finished_tool_call_reports_its_output_and_files() {
     let call = json!({"content":[{"type":"content","content":{"type":"text","text":"ok"}}],"rawOutput":{"exitCode":0}});
     let outcome = proto::outcome_of(&call, "completed", vec!["/a".into()]);
     assert!(outcome.ok);
-    assert_eq!((outcome.exit_code, outcome.output.as_str(), outcome.files.len()), (Some(0), "ok", 1));
-    let failed = proto::outcome_of(&json!({"rawOutput":{"exitCode":2}}), "completed", vec!["/a".into()]);
+    assert_eq!(
+        (
+            outcome.exit_code,
+            outcome.output.as_str(),
+            outcome.files.len()
+        ),
+        (Some(0), "ok", 1)
+    );
+    let failed = proto::outcome_of(
+        &json!({"rawOutput":{"exitCode":2}}),
+        "completed",
+        vec!["/a".into()],
+    );
     assert!(!failed.ok && failed.files.is_empty());
 }
 
@@ -144,17 +253,25 @@ fn a_command_step_keeps_its_output_without_agys_timestamps() {
                 Linux ag 6.6.87.2-microsoft-standard-WSL2 x86_64 GNU/Linux\n";
     let call = json!({"content":[{"type":"content","content":{"type":"text","text":text}}]});
     let outcome = proto::outcome_of(&call, "completed", Vec::new());
-    assert_eq!(outcome.output, "Linux ag 6.6.87.2-microsoft-standard-WSL2 x86_64 GNU/Linux");
+    assert_eq!(
+        outcome.output,
+        "Linux ag 6.6.87.2-microsoft-standard-WSL2 x86_64 GNU/Linux"
+    );
     assert_eq!((outcome.ok, outcome.exit_code), (true, Some(0)));
     let failed = json!({"rawOutput":{"output":"Created At: x | Completed At: y\nCommand exited with code 2.\nno such file"}});
     let outcome = proto::outcome_of(&failed, "completed", Vec::new());
-    assert_eq!((outcome.ok, outcome.exit_code, outcome.output.as_str()), (false, Some(2), "no such file"));
+    assert_eq!(
+        (outcome.ok, outcome.exit_code, outcome.output.as_str()),
+        (false, Some(2), "no such file")
+    );
 }
 
 #[test]
 fn the_launch_script_announces_the_session_and_keeps_the_tag() {
     let script = launch_script("abc-123");
-    assert!(script.starts_with("printf 'GB-SESSION '; head -c 130 /home/antigravity/.gemini/gb-sessions/abc-123"));
+    assert!(script.starts_with(
+        "printf 'GB-SESSION '; head -c 130 /home/antigravity/.gemini/gb-sessions/abc-123"
+    ));
     assert!(script.contains("exec su antigravity -s /bin/sh -c '"));
     assert!(!script.contains("su -"));
     assert!(script.ends_with("exec agy acp --add-dir /opt/vibe/conversations'"));
@@ -187,7 +304,8 @@ pub(super) fn start(mode: &str) -> (RpcClient, RpcInbox) {
         .and_then(|command| command.path_arg(peer_path()))
         .and_then(|command| command.arg(mode))
         .expect("the scripted agent command is accepted by the guard");
-    let session = DuplexSession::spawn(&command, DuplexOptions::default()).expect("the scripted agent starts");
+    let session = DuplexSession::spawn(&command, DuplexOptions::default())
+        .expect("the scripted agent starts");
     RpcClient::start(session, RpcOptions::accepting(proto::HANDLED_REQUESTS))
 }
 
@@ -201,11 +319,17 @@ pub(super) struct Script {
 
 impl Script {
     pub(super) fn with(verdicts: &[&'static str]) -> Self {
-        Self { verdicts: Mutex::new(verdicts.iter().copied().collect()), ..Self::default() }
+        Self {
+            verdicts: Mutex::new(verdicts.iter().copied().collect()),
+            ..Self::default()
+        }
     }
 
     pub(super) fn log(&self) -> Vec<String> {
-        self.log.lock().map(|log| log.clone()).unwrap_or_else(Default::default)
+        self.log
+            .lock()
+            .map(|log| log.clone())
+            .unwrap_or_else(|_| Default::default)
     }
 }
 
@@ -213,7 +337,10 @@ impl AcpGate for Script {
     type Ticket = String;
 
     async fn decide(&self, action: &AcpAction) -> Verdict<String> {
-        self.log.lock().expect("log").push(format!("ask {action:?}"));
+        self.log
+            .lock()
+            .expect("log")
+            .push(format!("ask {action:?}"));
         match self.verdicts.lock().expect("verdicts").pop_front() {
             Some("allow") => Verdict::Allow("ticket".into()),
             Some("decline") => Verdict::Decline,
@@ -222,11 +349,17 @@ impl AcpGate for Script {
     }
 
     async fn finished(&self, ticket: String, outcome: ActionOutcome) {
-        self.log.lock().expect("log").push(format!("done {ticket} {} {}", outcome.ok, outcome.output));
+        self.log
+            .lock()
+            .expect("log")
+            .push(format!("done {ticket} {} {}", outcome.ok, outcome.output));
     }
 
     async fn noted(&self, action: &AcpAction, ok: bool) {
-        self.log.lock().expect("log").push(format!("noted {action:?} {ok}"));
+        self.log
+            .lock()
+            .expect("log")
+            .push(format!("noted {action:?} {ok}"));
     }
 
     async fn text(&self, _chunk: &str) {}
@@ -243,8 +376,17 @@ impl AcpGate for Script {
 async fn prompt(mode: &str, gate: &Script) -> Result<String, AcpError> {
     let (client, mut inbox) = start(mode);
     let info = agent_info(&agy_initialize());
-    let images = [ImagePart { mime_type: "image/png".into(), data: "QUJD".into() }];
-    let input = PromptInput { session_id: "s1", text: "olá", images: &images, resources: &[], info: &info };
+    let images = [ImagePart {
+        mime_type: "image/png".into(),
+        data: "QUJD".into(),
+    }];
+    let input = PromptInput {
+        session_id: "s1",
+        text: "olá",
+        images: &images,
+        resources: &[],
+        info: &info,
+    };
     let result = run_prompt(&client, &mut inbox, input, gate).await;
     client.close().await;
     result
@@ -253,7 +395,10 @@ async fn prompt(mode: &str, gate: &Script) -> Result<String, AcpError> {
 #[tokio::test]
 async fn the_answer_and_reasoning_stream_and_the_picture_is_sent() {
     let gate = Script::default();
-    assert_eq!(prompt("plain", &gate).await, Ok("Olá, blocos text,image".to_string()));
+    assert_eq!(
+        prompt("plain", &gate).await,
+        Ok("Olá, blocos text,image".to_string())
+    );
     assert_eq!(gate.thoughts.lock().expect("thoughts").as_str(), "pensando");
 }
 
@@ -270,7 +415,10 @@ async fn an_allowed_command_runs_and_its_step_is_closed() {
 async fn a_denied_edit_is_rejected_once_and_the_turn_goes_on() {
     let gate = Script::with(&["decline"]);
     assert_eq!(prompt("edit", &gate).await, Ok("escolha no".to_string()));
-    assert_eq!(gate.log(), vec!["ask Write { path: \"/home/antigravity/a.txt\" }".to_string()]);
+    assert_eq!(
+        gate.log(),
+        vec!["ask Write { path: \"/home/antigravity/a.txt\" }".to_string()]
+    );
 }
 
 #[tokio::test]

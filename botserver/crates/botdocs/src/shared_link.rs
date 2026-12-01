@@ -30,7 +30,10 @@
 //! (`owner_id`), because documents live under `users/{owner}/docs` (#2135) and
 //! an anonymous reader has no identity to derive it from.
 
-use super::shared_link_gates::{self, TOKEN_LEN};
+use super::shared_link_gates::{
+    body_for_link, client_ip, internal, is_valid_token, link_is_expired, not_found,
+    role_allows_source,
+};
 use crate::state::DocState;
 use crate::storage::load_document_from_drive;
 use axum::Json;

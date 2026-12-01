@@ -234,11 +234,16 @@ fn the_json_export_is_stable_and_complete() {
         word("total", 0.08, 0.12, 0.08, 0.03, 0.02),
     ];
     let built = analyze::build_page(&page(words), None, 1, &ParseOptions::default());
+    // The export is a text form, so a round trip is text → value → text: the
+    // same bytes must come back. Comparing a value built directly from the
+    // struct against one parsed from text would compare an f32 widened to f64
+    // with the literal the text carries, which is a precision artefact rather
+    // than a drift in the export.
+    let text = serde_json::to_string(&built).expect("serialize");
+    let round_trip: serde_json::Value = serde_json::from_str(&text).expect("round trip");
+    let again = serde_json::to_string(&round_trip).expect("serialize again");
+    assert_eq!(text, again, "the export must round-trip");
     let first = serde_json::to_value(&built).expect("first export");
-    let round_trip: serde_json::Value =
-        serde_json::from_str(&serde_json::to_string(&built).expect("serialize"))
-            .expect("round trip");
-    assert_eq!(first, round_trip, "the export must round-trip");
     assert_eq!(first["blocks"][0]["id"], "p1-b0");
     assert_eq!(first["blocks"][0]["bbox_source"], "text_layer");
     assert_eq!(first["blocks"][0]["kind"], "title");

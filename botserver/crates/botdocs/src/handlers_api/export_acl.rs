@@ -17,10 +17,10 @@
 //! stays the owner — this preserves the pre-#2452 export behaviour for normal
 //! owner-only documents.
 
-use crate::access_control::{decide, Action, Acl, Decision, Principal, Reason, Role};
+use crate::access_control::{Acl, Action, Decision, Principal, Reason, Role, decide};
 use crate::auth::DocUser;
 use crate::state::DocState;
-use axum::{http::StatusCode, Json};
+use axum::{Json, http::StatusCode};
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel::sql_types::Text;
@@ -54,7 +54,12 @@ fn policy_role(role: &str) -> Option<Role> {
 
 /// Pure, DB-free projection of the persisted grants. `None` means a role could
 /// not be resolved, so the caller must be denied without reading any bytes.
-fn project_acl(rows: &[PermissionRow], caller_id: &str, caller_name: &str, org: &str) -> Option<Acl> {
+fn project_acl(
+    rows: &[PermissionRow],
+    caller_id: &str,
+    caller_name: &str,
+    org: &str,
+) -> Option<Acl> {
     let mut acl = Acl::new(org, "");
     for row in rows {
         let role = policy_role(&row.role)?;
@@ -152,7 +157,7 @@ pub(crate) async fn shared_document_ids(state: &DocState, caller_email: &str) ->
     .bind::<Text, _>(DOCS_RESOURCE)
     .bind::<Text, _>(caller_email)
     .load::<IdRow>(&mut conn)
-    .unwrap_or_default()
+    .unwrap_or_else(|_| Default::default)
     .into_iter()
     .map(|row| row.resource_id)
     .collect()
@@ -170,8 +175,7 @@ pub(crate) fn shared_owner_namespace(
     doc_id: &str,
 ) -> Option<String> {
     let acl = load_acl(state, doc_id, user)?;
-    let principal =
-        Principal::member(user.id().to_string(), state.bucket_name.clone(), Vec::new());
+    let principal = Principal::member(user.id().to_string(), state.bucket_name.clone(), Vec::new());
     if !decide(&principal, Action::View, &acl, Utc::now()).is_allowed() {
         return None;
     }
@@ -279,10 +283,7 @@ mod tests {
 
     #[test]
     fn viewer_role_gets_typed_denial_not_404() {
-        let rows = [
-            row("user", "alice", "owner"),
-            row("user", "bob", "viewer"),
-        ];
+        let rows = [row("user", "alice", "owner"), row("user", "bob", "viewer")];
         let acl = acl_for(&rows, "bob", "bob");
         let decision = decide_export(&acl, "bob", ORG, NOW);
         assert!(!decision.is_allowed());

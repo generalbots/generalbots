@@ -12,7 +12,7 @@
 //! cannot import into it.
 
 use axum::http::HeaderMap;
-use botbasic_core::utils::{bot_drive_location_for, BotDriveLocation};
+use botbasic_core::utils::{BotDriveLocation, bot_drive_location_for};
 use botcore::shared::state::AppState;
 use diesel::prelude::*;
 use std::sync::Arc;
@@ -64,7 +64,7 @@ impl TenantScope {
                     &botcore::i18n::locale_from_headers(headers),
                     axum::http::StatusCode::FORBIDDEN,
                     "error-permission-denied",
-                ))
+                ));
             }
             None => match allowed.first() {
                 Some(bot_id) => *bot_id,
@@ -74,7 +74,7 @@ impl TenantScope {
                         &botcore::i18n::locale_from_headers(headers),
                         axum::http::StatusCode::FORBIDDEN,
                         "error-permission-denied",
-                    ))
+                    ));
                 }
             },
         };
@@ -143,7 +143,7 @@ fn caller_bot_ids(conn: &mut diesel::PgConnection, user_id: Uuid) -> Vec<Uuid> {
     .bind::<diesel::sql_types::Text, _>(user_id.to_string())
     .load::<Row>(conn)
     .map(|rows| rows.into_iter().map(|row| row.bot_id).collect())
-    .unwrap_or_else(Default::default)
+    .unwrap_or_else(|_| Default::default)
 }
 
 /// An administrator with no session of its own imports into the deployment's

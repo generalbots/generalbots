@@ -14,7 +14,7 @@ pub(super) const TOKEN_LEN: usize = 64;
 /// A token is usable only when it has the minted shape: a 64-character
 /// lowercase hex string. Anything else is rejected before the database is
 /// touched.
-pub fn is_valid_token(token: &str) -> bool {
+pub(super) fn is_valid_token(token: &str) -> bool {
     token.len() == TOKEN_LEN && token.chars().all(|c| c.is_ascii_hexdigit())
 }
 
@@ -24,7 +24,7 @@ pub fn is_valid_token(token: &str) -> bool {
 /// the read-only enforcement is the response flag plus the reader page's
 /// sanitizer and disabled contenteditable (#2253, #2840). An unrecognised
 /// role fails closed and gets no body (#3011).
-fn role_allows_source(role: &str) -> bool {
+pub(super) fn role_allows_source(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
         "viewer" | "commenter" | "editor" | "owner"
@@ -35,7 +35,7 @@ fn role_allows_source(role: &str) -> bool {
 /// boundary. Every gate fails closed: a bad token, an expired link, a disabled
 /// download policy or a role without source capability denies the body, and
 /// this function feeds the body field so no gate can be bypassed later.
-fn body_for_link<'a>(
+pub(super) fn body_for_link<'a>(
     token: &str,
     role: &str,
     allow_download: Option<bool>,
@@ -52,7 +52,7 @@ fn body_for_link<'a>(
 
 /// Unknown, expired, revoked and wrong-type links are indistinguishable: the
 /// caller learns `404`, never whether a token ever existed.
-fn not_found() -> (StatusCode, Json<serde_json::Value>) {
+pub(super) fn not_found() -> (StatusCode, Json<serde_json::Value>) {
     (
         StatusCode::NOT_FOUND,
         Json(serde_json::json!({ "error": "Link not found" })),
@@ -67,14 +67,14 @@ fn not_found() -> (StatusCode, Json<serde_json::Value>) {
 /// `true` into the same generic `not_found()` as an unknown token, so an
 /// expired link cannot be distinguished from one that never existed and the
 /// token/document are never disclosed.
-fn link_is_expired(
+pub(super) fn link_is_expired(
     expires_at: Option<chrono::DateTime<chrono::Utc>>,
     now: chrono::DateTime<chrono::Utc>,
 ) -> bool {
     expires_at.is_some_and(|deadline| now >= deadline)
 }
 
-fn internal<E: std::fmt::Display>(
+pub(super) fn internal<E: std::fmt::Display>(
     error: &E,
     context: &str,
 ) -> (StatusCode, Json<serde_json::Value>) {
@@ -90,6 +90,6 @@ fn internal<E: std::fmt::Display>(
 /// listener accepted. No header or body field can reach this function, and a
 /// missing address stays `None` so the audit layer stores SQL NULL instead of
 /// inventing one. Only the IP is kept; the port is transport detail.
-fn client_ip(addr: Option<&SocketAddr>) -> Option<String> {
+pub(super) fn client_ip(addr: Option<&SocketAddr>) -> Option<String> {
     addr.map(|socket| socket.ip().to_string())
 }
