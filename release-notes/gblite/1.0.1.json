@@ -261,6 +261,58 @@
             },
             {
               "b": {
+                "pt": "Modo Agente na instalação guiada:",
+                "en": "Agent Mode in the setup wizard:",
+                "es": "Agent Mode en la instalación guiada:",
+                "fr": "Agent Mode dans l'installation guidée :",
+                "de": "Agent Mode in der geführten Einrichtung:",
+                "ja": "セットアップウィザードの Agent Mode：",
+                "zh-cn": "安装向导中的 Agent Mode：",
+                "it": "Agent Mode nell'installazione guidata:",
+                "ko": "설치 마법사의 Agent Mode:",
+                "ru": "Agent Mode в мастере установки:"
+              },
+              "t": {
+                "pt": "a escolha fica só na etapa Instalar. Se você optar por instalá-lo, a instalação começa ali mesmo e mostra o andamento.",
+                "en": "the choice is only on the Install step. If you choose to install it, the install starts right there and shows its progress.",
+                "es": "la opción está solo en el paso «Install». Si eliges instalarlo, la instalación empieza allí mismo y muestra el progreso.",
+                "fr": "le choix se fait uniquement à l'étape « Install ». Si vous choisissez de l'installer, l'installation commence sur place et affiche sa progression.",
+                "de": "Die Auswahl steht nur im Schritt „Install“. Wenn Sie die Installation wählen, beginnt sie direkt dort und zeigt den Fortschritt.",
+                "ja": "選択は「Install」ステップだけにあります。インストールを選ぶと、その場でインストールが始まり、進行状況が表示されます。",
+                "zh-cn": "该选项只出现在“Install”步骤。如果选择安装，安装会直接在该步骤开始并显示进度。",
+                "it": "la scelta si trova solo nel passaggio «Install». Se scegli di installarlo, l'installazione parte lì stesso e mostra l'avanzamento.",
+                "ko": "선택 항목은 'Install' 단계에만 있습니다. 설치를 선택하면 그 자리에서 설치가 시작되고 진행 상황이 표시됩니다.",
+                "ru": "выбор находится только на шаге «Install». Если вы решите установить его, установка начнётся прямо там и покажет ход выполнения."
+              }
+            },
+            {
+              "b": {
+                "pt": "WSL para o Modo Agente:",
+                "en": "WSL for Agent Mode:",
+                "es": "WSL para Agent Mode:",
+                "fr": "WSL pour Agent Mode :",
+                "de": "WSL für Agent Mode:",
+                "ja": "Agent Mode 用の WSL：",
+                "zh-cn": "Agent Mode 所需的 WSL：",
+                "it": "WSL per Agent Mode:",
+                "ko": "Agent Mode용 WSL:",
+                "ru": "WSL для Agent Mode:"
+              },
+              "t": {
+                "pt": "a instalação do Modo Agente instala ou repara o WSL quando é preciso. O Windows pede permissão de administrador e pode pedir para reiniciar; depois de reiniciar, conclua em Configurações › Modo Agente.",
+                "en": "the Agent Mode install sets up or repairs WSL when needed. Windows asks for administrator permission and may ask for a restart; after the restart, finish in Settings › Agent Mode.",
+                "es": "la instalación de Agent Mode instala o repara WSL cuando hace falta. Windows pide permiso de administrador y puede pedir un reinicio; después de reiniciar, termina en «Settings › Agent Mode».",
+                "fr": "l'installation d'Agent Mode installe ou répare WSL si nécessaire. Windows demande l'autorisation d'administrateur et peut demander un redémarrage ; après le redémarrage, terminez dans « Settings › Agent Mode ».",
+                "de": "Die Installation von Agent Mode richtet WSL bei Bedarf ein oder repariert es. Windows fragt nach Administratorrechten und kann einen Neustart verlangen; schließen Sie die Installation nach dem Neustart unter „Settings › Agent Mode“ ab.",
+                "ja": "Agent Mode のインストール時に、必要に応じて WSL をインストールまたは修復します。Windows が管理者の許可を求め、再起動を求めることもあります。再起動後は「Settings › Agent Mode」で完了してください。",
+                "zh-cn": "安装 Agent Mode 时会在需要时安装或修复 WSL。Windows 会请求管理员权限，并可能要求重启；重启后，请在“Settings › Agent Mode”中完成安装。",
+                "it": "l'installazione di Agent Mode installa o ripara WSL quando serve. Windows chiede l'autorizzazione di amministratore e può chiedere un riavvio; dopo il riavvio, completa in «Settings › Agent Mode».",
+                "ko": "Agent Mode를 설치할 때 필요하면 WSL을 설치하거나 복구합니다. Windows가 관리자 권한을 요청하고 다시 시작을 요청할 수 있습니다. 다시 시작한 뒤 'Settings › Agent Mode'에서 설치를 마치세요.",
+                "ru": "установка Agent Mode при необходимости устанавливает или восстанавливает WSL. Windows запрашивает права администратора и может попросить перезагрузку; после перезагрузки завершите установку в разделе «Settings › Agent Mode»."
+              }
+            },
+            {
+              "b": {
                 "pt": "Computadores lentos:",
                 "en": "Slow computers:",
                 "es": "Equipos lentos:",
@@ -595,6 +647,32 @@
           "items": [
             {
               "b": {
+                "pt": "O Modelo gratuito volta a responder:",
+                "en": "The Free model answers again:",
+                "es": "El modelo gratuito vuelve a responder:",
+                "fr": "Le modèle gratuit répond de nouveau :",
+                "de": "Das kostenlose Modell antwortet wieder:",
+                "ja": "無料モデルが再び応答：",
+                "zh-cn": "免费模型恢复响应：",
+                "it": "Il modello gratuito torna a rispondere:",
+                "ko": "무료 모델 응답 복구:",
+                "ru": "Бесплатная модель снова отвечает:"
+              },
+              "t": {
+                "pt": "o app passa a usar um modelo gratuito mais rápido. Se ele ficar 30 segundos sem começar a responder, o app tenta outro modelo gratuito do mesmo fornecedor em vez de ficar esperando.",
+                "en": "the app now uses a faster free model. If it does not start answering within 30 seconds, the app tries another free model from the same company instead of waiting.",
+                "es": "la aplicación usa ahora un modelo gratuito más rápido. Si no empieza a responder en 30 segundos, la aplicación prueba otro modelo gratuito del mismo proveedor en lugar de seguir esperando.",
+                "fr": "l'application utilise désormais un modèle gratuit plus rapide. S'il ne commence pas à répondre dans les 30 secondes, l'application essaie un autre modèle gratuit du même fournisseur au lieu d'attendre.",
+                "de": "Die App verwendet jetzt ein schnelleres kostenloses Modell. Beginnt es nicht innerhalb von 30 Sekunden zu antworten, versucht die App ein anderes kostenloses Modell desselben Anbieters, statt weiter zu warten.",
+                "ja": "より高速な無料モデルを使うようになりました。30 秒以内に応答が始まらない場合は、待ち続けずに同じ提供元の別の無料モデルを試します。",
+                "zh-cn": "应用现在使用更快的免费模型。如果它在 30 秒内没有开始回答，应用会改用同一提供商的另一个免费模型，而不是一直等待。",
+                "it": "l'app ora usa un modello gratuito più veloce. Se non inizia a rispondere entro 30 secondi, l'app prova un altro modello gratuito dello stesso fornitore invece di restare in attesa.",
+                "ko": "이제 더 빠른 무료 모델을 사용합니다. 30초 안에 응답이 시작되지 않으면 계속 기다리지 않고 같은 제공업체의 다른 무료 모델을 시도합니다.",
+                "ru": "приложение теперь использует более быструю бесплатную модель. Если она не начинает отвечать в течение 30 секунд, приложение пробует другую бесплатную модель того же поставщика, а не продолжает ждать."
+              }
+            },
+            {
+              "b": {
                 "pt": "O visual original do assistente volta:",
                 "en": "The assistant's original look is back:",
                 "es": "Vuelve el aspecto original del asistente:",
@@ -747,6 +825,32 @@
                 "it": "nella casella dei messaggi, elenca tutti i motori disponibili, non solo quello in uso: abbonamenti, i modelli delle tue chiavi di provider (un gruppo per provider) e i modelli di questo computer, ciascuno con il logo del suo provider. Si apre sempre verso l'alto e scorre al suo interno quando la finestra è bassa.",
                 "ko": "메시지 입력창의 메뉴에 사용 중인 엔진뿐 아니라 사용할 수 있는 모든 엔진이 표시됩니다. 구독, 본인 제공자 키의 모델(제공자별 그룹), 이 컴퓨터의 모델이 각각 제공자 로고와 함께 나옵니다. 메뉴는 항상 위쪽으로 열리고, 창이 낮으면 메뉴 안에서 스크롤됩니다.",
                 "ru": "в поле сообщения оно показывает все доступные движки, а не только используемый: подписки, модели ваших собственных ключей провайдеров (по группе на провайдера) и модели на этом компьютере, каждый с логотипом своего провайдера. Меню всегда открывается вверх и прокручивается внутри, если окно невысокое."
+              }
+            },
+            {
+              "b": {
+                "pt": "Erro ao processar uma mensagem:",
+                "en": "Error while processing a message:",
+                "es": "Error al procesar un mensaje:",
+                "fr": "Erreur lors du traitement d'un message :",
+                "de": "Fehler beim Verarbeiten einer Nachricht:",
+                "ja": "メッセージ処理中のエラー：",
+                "zh-cn": "处理消息时出错：",
+                "it": "Errore durante l'elaborazione di un messaggio:",
+                "ko": "메시지 처리 오류:",
+                "ru": "Ошибка при обработке сообщения:"
+              },
+              "t": {
+                "pt": "o aviso aparece no idioma do app, em vez de um texto técnico em inglês.",
+                "en": "the notice shows in the app's language instead of a technical text in English.",
+                "es": "el aviso aparece en el idioma de la aplicación, en lugar de un texto técnico en inglés.",
+                "fr": "l'avertissement s'affiche dans la langue de l'application, au lieu d'un texte technique en anglais.",
+                "de": "Der Hinweis erscheint in der Sprache der App statt als technischer Text auf Englisch.",
+                "ja": "英語の技術的な文言ではなく、アプリの言語で表示されます。",
+                "zh-cn": "提示会以应用的语言显示，而不是一段英文技术文字。",
+                "it": "l'avviso appare nella lingua dell'app, invece di un testo tecnico in inglese.",
+                "ko": "영어로 된 기술 문구 대신 앱 언어로 안내가 표시됩니다.",
+                "ru": "уведомление показывается на языке приложения, а не техническим текстом на английском."
               }
             }
           ]
@@ -924,6 +1028,32 @@
                 "ko": "메시지 입력창이 진행 중인 대화와 같은 위치, 같은 크기로 아래쪽에 있고, 바로 위에 추천 항목이 표시됩니다.",
                 "ru": "поле сообщения находится внизу, на том же месте и того же размера, что и в идущем разговоре, а подсказки — прямо над ним."
               }
+            },
+            {
+              "b": {
+                "pt": "Segredos mais protegidos:",
+                "en": "Better-protected secrets:",
+                "es": "Secretos mejor protegidos:",
+                "fr": "Secrets mieux protégés :",
+                "de": "Besser geschützte Geheimnisse:",
+                "ja": "秘密情報の保護を強化：",
+                "zh-cn": "机密信息保护更完善：",
+                "it": "Segreti più protetti:",
+                "ko": "비밀 정보 보호 강화:",
+                "ru": "Секреты защищены лучше:"
+              },
+              "t": {
+                "pt": "a senha de administrador e as chaves informadas na instalação guiada não ficam mais num arquivo de rascunho, e os arquivos de credenciais ficam restritos ao seu usuário em Windows de qualquer idioma.",
+                "en": "the administrator password and the keys entered in the setup wizard are no longer left in a draft file, and credential files are restricted to your user on Windows in any language.",
+                "es": "la contraseña de administrador y las claves introducidas en la instalación guiada ya no quedan en un archivo de borrador, y los archivos de credenciales quedan restringidos a tu usuario en Windows de cualquier idioma.",
+                "fr": "le mot de passe administrateur et les clés saisies dans l'installation guidée ne restent plus dans un fichier de brouillon, et les fichiers d'identifiants sont réservés à votre utilisateur sous Windows, quelle que soit la langue.",
+                "de": "Das Administratorkennwort und die in der geführten Einrichtung eingegebenen Schlüssel bleiben nicht mehr in einer Entwurfsdatei zurück, und Dateien mit Zugangsdaten sind unter Windows in jeder Sprache auf Ihr Benutzerkonto beschränkt.",
+                "ja": "管理者パスワードと、セットアップウィザードで入力したキーは、下書きファイルに残らなくなりました。また、資格情報ファイルは、どの言語の Windows でもお使いのユーザーだけがアクセスできます。",
+                "zh-cn": "管理员密码和在安装向导中输入的密钥不再留在草稿文件中；在任何语言的 Windows 上，凭据文件都仅限您的用户访问。",
+                "it": "la password di amministratore e le chiavi inserite nell'installazione guidata non restano più in un file di bozza, e i file delle credenziali sono riservati al tuo utente su Windows in qualsiasi lingua.",
+                "ko": "관리자 암호와 설치 마법사에서 입력한 키가 임시 저장 파일에 남지 않으며, 자격 증명 파일은 어떤 언어의 Windows에서도 사용자 본인만 접근할 수 있습니다.",
+                "ru": "пароль администратора и ключи, введённые в мастере установки, больше не остаются в файле черновика, а файлы с учётными данными доступны только вашему пользователю в Windows на любом языке."
+              }
             }
           ]
         }
@@ -961,16 +1091,30 @@
             },
             {
               "t": {
-                "pt": "O Modo Agente é experimental e precisa do WSL (Subsistema Windows para Linux).",
-                "en": "Agent Mode is experimental and needs WSL (Windows Subsystem for Linux).",
-                "es": "Agent Mode es experimental y necesita WSL (Subsistema de Windows para Linux).",
-                "fr": "Agent Mode est expérimental et nécessite WSL (Sous-système Windows pour Linux).",
-                "de": "Agent Mode ist experimentell und benötigt WSL (Windows-Subsystem für Linux).",
-                "ja": "Agent Mode は試験的な機能で、WSL（Windows Subsystem for Linux）が必要です。",
-                "zh-cn": "Agent Mode 目前为实验性功能，需要 WSL（适用于 Linux 的 Windows 子系统）。",
-                "it": "Agent Mode è sperimentale e richiede WSL (Sottosistema Windows per Linux).",
-                "ko": "Agent Mode는 실험적 기능이며 WSL(Linux용 Windows 하위 시스템)이 필요합니다.",
-                "ru": "Agent Mode пока экспериментальный и требует WSL (подсистема Windows для Linux)."
+                "pt": "O Modo Agente é experimental e precisa do WSL (Subsistema Windows para Linux). A instalação pode pedir para reiniciar o Windows: use Reiniciar, não Desligar.",
+                "en": "Agent Mode is experimental and needs WSL (Windows Subsystem for Linux). Its install may ask you to restart Windows: use Restart, not Shut down.",
+                "es": "Agent Mode es experimental y necesita WSL (Subsistema de Windows para Linux). Su instalación puede pedir que reinicies Windows: usa Reiniciar, no Apagar.",
+                "fr": "Agent Mode est expérimental et nécessite WSL (Sous-système Windows pour Linux). Son installation peut demander de redémarrer Windows : utilisez Redémarrer, pas Arrêter.",
+                "de": "Agent Mode ist experimentell und benötigt WSL (Windows-Subsystem für Linux). Die Installation kann einen Neustart von Windows verlangen: Verwenden Sie „Neu starten“, nicht „Herunterfahren“.",
+                "ja": "Agent Mode は試験的な機能で、WSL（Windows Subsystem for Linux）が必要です。インストール中に Windows の再起動を求められることがあります。「シャットダウン」ではなく「再起動」を使ってください。",
+                "zh-cn": "Agent Mode 目前为实验性功能，需要 WSL（适用于 Linux 的 Windows 子系统）。安装时可能要求重启 Windows：请使用“重启”，不要使用“关机”。",
+                "it": "Agent Mode è sperimentale e richiede WSL (Sottosistema Windows per Linux). L'installazione può chiedere di riavviare Windows: usa Riavvia, non Arresta.",
+                "ko": "Agent Mode는 실험적 기능이며 WSL(Linux용 Windows 하위 시스템)이 필요합니다. 설치 중 Windows를 다시 시작하라는 요청이 나올 수 있습니다. '시스템 종료'가 아니라 '다시 시작'을 사용하세요.",
+                "ru": "Agent Mode пока экспериментальный и требует WSL (подсистема Windows для Linux). При установке может потребоваться перезагрузить Windows: используйте «Перезагрузка», а не «Завершение работы»."
+              }
+            },
+            {
+              "t": {
+                "pt": "Desinstalar o app não remove o ambiente Linux do Modo Agente. Para removê-lo, execute wsl --unregister GeneralBotsLite no Terminal do Windows.",
+                "en": "Uninstalling the app does not remove the Agent Mode Linux environment. To remove it, run wsl --unregister GeneralBotsLite in Windows Terminal.",
+                "es": "Desinstalar la aplicación no elimina el entorno Linux de Agent Mode. Para eliminarlo, ejecuta wsl --unregister GeneralBotsLite en el Terminal de Windows.",
+                "fr": "La désinstallation de l'application ne supprime pas l'environnement Linux d'Agent Mode. Pour le supprimer, exécutez wsl --unregister GeneralBotsLite dans le Terminal Windows.",
+                "de": "Die Deinstallation der App entfernt die Linux-Umgebung von Agent Mode nicht. Um sie zu entfernen, führen Sie wsl --unregister GeneralBotsLite im Windows-Terminal aus.",
+                "ja": "アプリをアンインストールしても、Agent Mode の Linux 環境は削除されません。削除するには、Windows ターミナルで wsl --unregister GeneralBotsLite を実行してください。",
+                "zh-cn": "卸载应用不会删除 Agent Mode 的 Linux 环境。要删除它，请在 Windows 终端中运行 wsl --unregister GeneralBotsLite。",
+                "it": "La disinstallazione dell'app non rimuove l'ambiente Linux di Agent Mode. Per rimuoverlo, esegui wsl --unregister GeneralBotsLite nel Terminale di Windows.",
+                "ko": "앱을 제거해도 Agent Mode의 Linux 환경은 삭제되지 않습니다. 삭제하려면 Windows 터미널에서 wsl --unregister GeneralBotsLite를 실행하세요.",
+                "ru": "Удаление приложения не удаляет Linux-окружение Agent Mode. Чтобы удалить его, выполните wsl --unregister GeneralBotsLite в Терминале Windows."
               }
             },
             {
