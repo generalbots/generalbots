@@ -61,7 +61,7 @@ loc = 910
 [apps."calendar"]
 routes = 7
 js_modules = 7
-loc = 3953
+loc = 3959
 
 [apps."campaigns"]
 routes = 2
@@ -101,7 +101,7 @@ loc = 238
 [apps."crm"]
 routes = 54
 js_modules = 10
-loc = 4669
+loc = 4680
 
 [apps."database"]
 routes = 11
