@@ -128,12 +128,12 @@ pub fn command_from_args(args: &Value) -> Option<SandboxCommand> {
         return None;
     }
     let mut command = SandboxCommand::new(&program);
-    for arg in args
+    let arg_items = args
         .get("args")
         .and_then(Value::as_array)
         .map(|items| items.iter().filter_map(Value::as_str).collect::<Vec<_>>())
-        .unwrap_or_default()
-    {
+        .unwrap_or_else(Vec::new);
+    for arg in arg_items {
         command = command.arg(arg);
     }
     if let Some(cwd) = args.get("cwd").and_then(Value::as_str) {
@@ -142,12 +142,12 @@ pub fn command_from_args(args: &Value) -> Option<SandboxCommand> {
     if let Some(timeout_ms) = args.get("timeout_ms").and_then(Value::as_u64) {
         command.timeout_ms = Some(timeout_ms);
     }
-    for artifact in args
+    let artifact_items = args
         .get("artifacts")
         .and_then(Value::as_array)
         .map(|items| items.iter().filter_map(Value::as_str).collect::<Vec<_>>())
-        .unwrap_or_default()
-    {
+        .unwrap_or_else(Vec::new);
+    for artifact in artifact_items {
         command = command.artifact(artifact);
     }
     Some(command)
@@ -227,9 +227,11 @@ fn summary(outcome: &SandboxOutcome) -> String {
         outcome.selection_scope
     );
     let body = match outcome.status {
-        crate::core::sandbox::SandboxStatus::Refused => outcome.refusal.clone().unwrap_or_default(),
+        crate::core::sandbox::SandboxStatus::Refused => {
+            outcome.refusal.clone().unwrap_or_else(String::new)
+        }
         crate::core::sandbox::SandboxStatus::Unavailable => {
-            outcome.message.clone().unwrap_or_default()
+            outcome.message.clone().unwrap_or_else(String::new)
         }
         _ => {
             let mut body = String::new();
@@ -272,7 +274,7 @@ fn summary(outcome: &SandboxOutcome) -> String {
 mod tests {
     use serde_json::json;
 
-    use super::{command_from_args, is_sandbox_tool, run_override_from_args, TOOL};
+    use super::{TOOL, command_from_args, is_sandbox_tool, run_override_from_args};
 
     #[test]
     fn a_program_and_argv_become_one_command() {

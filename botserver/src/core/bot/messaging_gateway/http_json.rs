@@ -79,15 +79,10 @@ impl HttpJsonAdapter {
     /// The request URL for one chat, with every placeholder substituted.
     fn url(&self, chat_id: &str, token: &str) -> Result<String, String> {
         let txn = Uuid::new_v4().simple().to_string();
-        build_url(
-            self.contract,
-            &self
-                .credential(&self.contract.server_field)
-                .unwrap_or_default(),
-            chat_id,
-            token,
-            &txn,
-        )
+        let server = self
+            .credential(&self.contract.server_field)
+            .unwrap_or_else(String::new);
+        build_url(self.contract, &server, chat_id, token, &txn)
     }
 
     /// The JSON body for one turn.
@@ -107,16 +102,13 @@ impl HttpJsonAdapter {
 
         match self.contract.auth {
             AuthStyle::Header if !self.contract.auth_header.is_empty() => {
-                let value = format!(
-                    "{}{}",
-                    self.contract.auth_prefix,
-                    token.as_deref().unwrap_or_default()
-                );
+                let token_text = token.as_deref().unwrap_or_else(|| "");
+                let value = format!("{}{}", self.contract.auth_prefix, token_text);
                 request = request.header(self.contract.auth_header, value);
             }
             AuthStyle::Query if !self.contract.auth_query.is_empty() => {
-                let value = token.as_deref().unwrap_or_default();
-                request = request.query(&[(self.contract.auth_query, value)]);
+                let token_text = token.as_deref().unwrap_or_else(|| "");
+                request = request.query(&[(self.contract.auth_query, token_text)]);
             }
             AuthStyle::Bearer => {
                 if let Some(token) = token.as_deref() {
@@ -239,7 +231,7 @@ fn build_body(contract: SendContract, turn: &OutboundTurn, literals: &[(String, 
             .platform_thread_id
             .clone()
             .or_else(|| reply.turn_id.clone())
-            .unwrap_or_default();
+            .unwrap_or_else(String::new);
         if !contract.thread_field.is_empty() && !thread.is_empty() {
             set_path(&mut fields, contract.thread_field, &thread);
         }

@@ -18,9 +18,9 @@ use uuid::Uuid;
 use botsecurity_core::content_disposition::attachment_disposition;
 use botsecurity_core::upload_policy::{self, UploadClass};
 
+use crate::engine::VideoEngine;
 use crate::engine::image_to_video::{ImageToVideoSubmitError, ValidatedStillImage};
 use crate::engine::templates;
-use crate::engine::VideoEngine;
 use crate::requests::*;
 use crate::responses::*;
 use crate::routes::AppState;
@@ -68,15 +68,15 @@ pub async fn create_image_to_video(
     let mut image: Option<UploadedImage> = None;
 
     while let Ok(Some(field)) = multipart.next_field().await {
-        let field_name = field.name().unwrap_or_default().to_string();
+        let field_name = field.name().unwrap_or("").to_string();
         let file_name = field
             .file_name()
             .map(|value| value.to_string())
-            .unwrap_or_default();
+            .unwrap_or_else(String::new);
         let content_type = field
             .content_type()
             .map(|value| value.to_string())
-            .unwrap_or_default();
+            .unwrap_or_else(String::new);
         let bytes = match field.bytes().await {
             Ok(bytes) => bytes,
             Err(e) => {
@@ -149,22 +149,22 @@ pub async fn create_image_to_video(
         },
         name: Some(name_text),
     };
-    if request
+    let prompt_blank = request
         .prompt
         .as_deref()
         .map(str::trim)
-        .unwrap_or_default()
-        .is_empty()
-    {
+        .unwrap_or("")
+        .is_empty();
+    if prompt_blank {
         request.prompt = None;
     }
-    if request
+    let name_blank = request
         .name
         .as_deref()
         .map(str::trim)
-        .unwrap_or_default()
-        .is_empty()
-    {
+        .unwrap_or("")
+        .is_empty();
+    if name_blank {
         request.name = None;
     }
 
