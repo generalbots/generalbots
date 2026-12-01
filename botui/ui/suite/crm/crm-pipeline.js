@@ -13,6 +13,7 @@
  * (`window.renderPipelineStages` / `window.loadCrmStages` /
  * `crm:stage-changed`). Record CRUD lives in crm-records.js. */
 "use strict";
+window.__CRM_PIPELINE_BUILD = "20261201-body-click";
 (function() {
     // Offline fallback: the six default stages, used when the stage API is
     // unreachable (#1455). Matches DEFAULT_STAGES in botcontacts/src/stages.rs.
