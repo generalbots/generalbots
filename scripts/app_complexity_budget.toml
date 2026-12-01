@@ -71,7 +71,7 @@ loc = 1107
 [apps."canvas"]
 routes = 14
 js_modules = 10
-loc = 3366
+loc = 3367
 
 [apps."chat"]
 routes = 30
@@ -121,7 +121,7 @@ loc = 28141
 [apps."docs"]
 routes = 0
 js_modules = 110
-loc = 21231
+loc = 21243
 
 [apps."drive"]
 routes = 26
@@ -241,7 +241,7 @@ loc = 905
 [apps."plan"]
 routes = 0
 js_modules = 4
-loc = 1036
+loc = 1037
 
 [apps."player"]
 routes = 0
@@ -296,12 +296,12 @@ loc = 15721
 [apps."sheet"]
 routes = 0
 js_modules = 117
-loc = 28453
+loc = 28454
 
 [apps."slides"]
 routes = 0
 js_modules = 98
-loc = 21946
+loc = 21947
 
 [apps."social"]
 routes = 6

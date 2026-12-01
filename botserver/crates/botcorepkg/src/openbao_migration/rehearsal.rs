@@ -157,9 +157,9 @@ async fn check_serving(stack: &Path, expect: Engine) -> std::process::Child {
     };
     assert!(api.wait_answering(WAIT).await.is_ok());
     let layout = Layout::new(stack);
-    let keys = layout.unseal_keys().unwrap_or_default();
+    let keys = layout.unseal_keys().unwrap_or_else(|_| Vec::new());
     assert!(api.unseal(&keys[..3]).await.is_ok());
-    let root = api.with_token(&layout.root_token().unwrap_or_default());
+    let root = api.with_token(&layout.root_token().unwrap_or_else(|_| String::new()));
     let mut equal = 0;
     for (i, path, value) in fake_secrets() {
         if root.read(&mounts()[i], path).await.ok().flatten() == Some(fields(&value)) {
@@ -212,7 +212,7 @@ async fn rehearsal_move_succeeds() {
     assert!(stack.join(MIGRATED_MARKER).is_file());
     let backups = std::fs::read_dir(stack.join("data"))
         .map(|d| d.count())
-        .unwrap_or_default();
+        .unwrap_or_else(|_| 0usize);
     println!("  data folders now: {backups} (storage + kept former storage)");
     assert!(!stack.join(super::TOKEN_FILE).exists());
     let mut child = check_serving(&stack, Engine::OpenBao).await;

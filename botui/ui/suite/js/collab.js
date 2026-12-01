@@ -1,4 +1,3 @@
-"use strict";
 /* GBCollab — shared realtime collaboration client (WebSocket + presence).
  * Used by sheet, docs, slides, plan. Public API (window.GBCollab): connect({
  * app, docId, host?, callbacks... }), send*, disconnect, retry, getUser, helpers.
@@ -6,11 +5,9 @@
  * the upgrade; Slides rejects an invalid token (401) and never upgrades.
  *
  * #2926 — reconnects use bounded exponential backoff and stop after a finite
- * number of attempts. A 1008 close (policy violation) or a 1006 whose reason
- * names a policy denial / HTTP 4xx is TERMINAL: browsers hide the status of a
- * denied upgrade and report only 1006, so 401/403/404/forbidden/denied in the
- * reason is treated conservatively as a rejection and never retried. A bare
- * 1006 is a network drop and gets bounded backoff — never a tab-lifetime loop.
+ * number of attempts. A 1008 close, or a 1006 whose reason names a policy
+ * denial / HTTP 4xx, is TERMINAL: browsers hide the status of a denied upgrade
+ * and report only 1006. A bare 1006 is a network drop and gets bounded backoff.
  */
 (function (window) {
   const RECONNECT_DELAY_MS = 2000;
@@ -232,12 +229,9 @@
 
   GBCollab.prototype._open = function () {
     this._manualClose = false;
-    // #3012 — a reconnect replaces the socket. Leaving the old one open left
-    // a zombie that kept dispatching every frame, so a remote edit was
-    // applied twice; close the previous socket before opening its successor.
-    if (this.ws && (this.ws.readyState === 0 || this.ws.readyState === 1)) {
-      try { this.ws.close(); } catch (_) { /* best effort: the socket is being replaced */ }
-    }
+    // #3012 — a reconnect replaces the socket, so close the previous one first
+    // (see collab-socket.js: a zombie kept applying every remote edit twice).
+    window.GBCollabSocket.closeIfOpen(this.ws);
     const token = readToken();
     const sep = this.url.indexOf("?") === -1 ? "?" : "&";
     const wsUrl = token ? this.url + sep + "token=" + encodeURIComponent(token) : this.url;

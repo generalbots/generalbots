@@ -188,7 +188,7 @@ fn destructive_marker_carries_only_an_explicit_batch_id() {
         let encoded = marker.split("GB-CONSENT-REQUEST:").nth(1).unwrap_or("");
         let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(encoded.trim())
-            .unwrap_or_default();
+            .unwrap_or_else(|_| Vec::new());
         serde_json::from_slice(&bytes).unwrap_or(Value::Null)
     };
     let mut request = botconsent::PendingRequest {

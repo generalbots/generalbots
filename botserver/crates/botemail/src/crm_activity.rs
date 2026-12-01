@@ -70,7 +70,7 @@ fn is_group_admin(conn: &mut PgConnection, user_id: Uuid) -> bool {
     )
     .bind::<diesel::sql_types::Uuid, _>(user_id)
     .load(conn)
-    .unwrap_or_default();
+    .unwrap_or_else(|_| Vec::new());
     groups.iter().any(|group| is_admin_group_name(&group.name))
 }
 
@@ -108,7 +108,7 @@ fn matching_contacts(
     .bind::<diesel::sql_types::Bool, _>(viewer_admin)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(viewer_id)
     .load::<ContactRow>(conn)
-    .unwrap_or_default()
+    .unwrap_or_else(|_| Vec::new())
     .into_iter()
     .map(|row| row.id)
     .collect()

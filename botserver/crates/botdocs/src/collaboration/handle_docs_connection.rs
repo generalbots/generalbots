@@ -70,7 +70,7 @@ pub(super) async fn handle_docs_connection(
                     .cloned()
                     .collect::<Vec<_>>()
             })
-            .unwrap_or_default()
+            .unwrap_or_else(Vec::new)
     };
     for member in roster {
         let snapshot = CollabMessage {

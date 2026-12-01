@@ -157,7 +157,7 @@ pub(crate) async fn shared_document_ids(state: &DocState, caller_email: &str) ->
     .bind::<Text, _>(DOCS_RESOURCE)
     .bind::<Text, _>(caller_email)
     .load::<IdRow>(&mut conn)
-    .unwrap_or_default()
+    .unwrap_or_else(|_| Vec::new())
     .into_iter()
     .map(|row| row.resource_id)
     .collect()
