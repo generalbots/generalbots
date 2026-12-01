@@ -59,7 +59,11 @@ A.addMsgToolbar = function (el, content, retryable) {
         cp.className = "gb-msg-toolbar-btn";
         cp.title = t("Copiar", "Copy");
         cp.innerHTML = I("copy", 14);
-        cp.addEventListener("click", function () { navigator.clipboard.writeText(content).catch(function () {}); });
+        cp.addEventListener("click", function () {
+            navigator.clipboard.writeText(content).catch(function (err) {
+                window.gbLogError ? gbLogError(err, "copyAnswer") : console.error("copyAnswer", err);
+            });
+        });
         tb.appendChild(cp);
     }
     if (retryable) {
