@@ -192,7 +192,7 @@ mod tests {
         assert!(registry.upsert(bot, &agent("ana", "Editor")).is_err());
         assert!(registry.upsert(other, &agent("ana", "Editor")).is_ok());
         assert_eq!(registry.len(bot), 1);
-        assert_eq!(registry.len(&other), 1);
+        assert_eq!(registry.len(other), 1);
     }
 
     #[test]
@@ -209,11 +209,14 @@ mod tests {
         assert_eq!(updated.created_ms, created.created_ms);
         assert_eq!(updated.memory, "prefers short answers");
         assert_eq!(registry.len(bot), 1);
+        // The id is read twice below, so it is held out of `created` rather
+        // than moved out of it by the first assert.
+        let id = created.id.clone();
         assert_eq!(
             registry.find_by_name(bot, "ANA").map(|entry| entry.id),
-            Some(created.id)
+            Some(id.clone())
         );
-        let found = registry.get(bot, &created.id).map(|entry| entry.title);
+        let found = registry.get(bot, &id).map(|entry| entry.title);
         assert_eq!(found, Some("Writer".to_string()));
     }
 

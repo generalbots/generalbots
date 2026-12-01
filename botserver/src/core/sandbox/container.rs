@@ -321,7 +321,7 @@ impl SandboxBackend for ContainerBackend {
 
 #[cfg(test)]
 mod tests {
-    use super::backend::SandboxBackend;
+    use super::SandboxBackend;
     use super::{ContainerBackend, CONTAINER_ROOT, SANDBOX_IMAGE};
     use crate::core::sandbox::command::SandboxCommand;
     use crate::core::sandbox::guard::{evaluate, GuardDecision};
