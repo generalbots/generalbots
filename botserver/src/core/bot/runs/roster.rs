@@ -72,7 +72,7 @@ impl NamedAgent {
             memory: String::new(),
             skills: Vec::new(),
             avatar: String::new(),
-            created_ms: bounded::now_ms(),
+            created_ms: i64::try_from(bounded::now_ms()).unwrap_or(i64::MAX),
         }
     }
 

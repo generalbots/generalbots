@@ -12,8 +12,9 @@
 
 use botcore::shared::state::AppState;
 use diesel::sql_types::{Text, Uuid as DieselUuid};
-use diesel::RunQueryDsl;
+use diesel::OptionalExtension;
 use diesel::QueryableByName;
+use diesel::RunQueryDsl;
 use uuid::Uuid;
 
 use super::bundle::ItemKind;

@@ -72,7 +72,7 @@ async fn upload(
     headers: HeaderMap,
     Json(request): Json<ImportUploadRequest>,
 ) -> Response {
-    let scope = match TenantScope::resolve(&state, &headers, requested_bot(&request.bot_id)) {
+    let scope = match TenantScope::resolve(&state, &headers, requested_bot(request.bot_id.as_ref())) {
         Ok(scope) => scope,
         Err(error) => return error.into_response(),
     };
@@ -144,7 +144,7 @@ async fn apply(
     Path(import_id): Path<String>,
     Json(request): Json<ImportApplyRequest>,
 ) -> Response {
-    let scope = match TenantScope::resolve(&state, &headers, requested_bot(&request.bot_id)) {
+    let scope = match TenantScope::resolve(&state, &headers, requested_bot(request.bot_id.as_ref())) {
         Ok(scope) => scope,
         Err(error) => return error.into_response(),
     };

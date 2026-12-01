@@ -15,10 +15,14 @@
 //! * every mutating Docs route keeps taking a [`crate::auth::DocUser`], and an
 //!   anonymous request has none (`401`), so a link session cannot save;
 //! * the response always carries `read_only: true`, whatever role the link
-//!   records — a link grants a view, not an editor session;
-//! * #2452 — the body is role-scoped: only roles that actually carry source
-//!   capability receive the editable document body. A `viewer` link gets the
-//!   document metadata and an empty body, never the full HTML source;
+//!   records — a link grants a view, not an editor session. The reader page
+//!   (`shared-viewer.js`) sanitizes the body with the one vetted sanitizer
+//!   (`docsSanitizeHtml`, #2840) and renders it `contenteditable="false"`,
+//!   which is where read-only is enforced for the anonymous reader;
+//! * #2452/#3011 — the body is role-scoped: every role the Share dialog mints
+//!   (`viewer`, `commenter`, `editor`, plus legacy `owner`) receives the
+//!   document body, because viewing the content is the capability the link
+//!   grants. An unrecognised role fails closed with an empty body;
 //! * #2452 — `allow_download = false` on the link yields the same
 //!   metadata-only response even for `commenter`/`editor`: it lives on the row.
 //!
@@ -82,14 +86,16 @@ pub fn is_valid_token(token: &str) -> bool {
     token.len() == TOKEN_LEN && token.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// Roles whose capability includes the editable document body. The Share
+/// Roles whose link grants the document body for a read-only view. The Share
 /// dialog mints `viewer`, `commenter` and `editor`; `owner` is accepted for
-/// legacy rows. A `viewer` link grants a read-only view, not the source, and
-/// an unrecognised role fails closed.
+/// legacy rows. Reading is the capability every one of those roles carries —
+/// the read-only enforcement is the response flag plus the reader page's
+/// sanitizer and disabled contenteditable (#2253, #2840). An unrecognised
+/// role fails closed and gets no body (#3011).
 fn role_allows_source(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
-        "commenter" | "editor" | "owner"
+        "viewer" | "commenter" | "editor" | "owner"
     )
 }
 
@@ -202,9 +208,11 @@ pub async fn handle_shared_document(
     let ip = client_ip(Some(&addr));
     crate::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());
 
-    // #2452 — the capability is scoped to the role recorded on the link. A
-    // viewer sees only the metadata shell; the editable HTML source (and
-    // anything embedded in it) never leaves the server on a viewer link.
+    // #2452/#3011 — the capability is scoped to the role recorded on the
+    // link. Every minted role (`viewer`, `commenter`, `editor`) carries the
+    // read-only view, so the body is delivered for all of them; the reader
+    // page sanitizes it and renders it non-editable. An unrecognised role,
+    // an expired link or a disabled download policy still gets no body.
     // The response shape is unchanged: only `content` is role-dependent.
     let content = body_for_link(
         &token,
@@ -329,11 +337,20 @@ mod tests {
     }
 
     #[test]
-    fn viewer_link_does_not_release_the_editable_source() {
+    fn viewer_link_releases_the_sanitized_body() {
         let now = chrono::Utc::now();
         let token = minted_token();
         assert!(!SOURCE.is_empty() && SOURCE.contains("UAT_SECRET_MARKER"));
-        for role in ["viewer", "Viewer", "", "guest"] {
+        for role in ["viewer", "Viewer", "VIEWER"] {
+            assert_eq!(body_for_link(&token, role, None, None, now, SOURCE), SOURCE);
+        }
+    }
+
+    #[test]
+    fn unknown_role_links_fail_closed() {
+        let now = chrono::Utc::now();
+        let token = minted_token();
+        for role in ["", "guest", "admin", "reader"] {
             assert_eq!(body_for_link(&token, role, None, None, now, SOURCE), "");
         }
     }

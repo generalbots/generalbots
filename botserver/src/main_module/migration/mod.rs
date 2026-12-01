@@ -104,7 +104,7 @@ pub fn api_error_with_args(
 /// Internal failure: the cause is logged and sanitized, the caller receives a
 /// generic localized message — no internal error string leaks to the client.
 pub fn api_error_internal<E: std::fmt::Display>(context: &str, error: E) -> ApiError {
-    let sanitized = botsecurity_core::error_sanitizer::log_and_sanitize_json(error, context, None);
+    let sanitized = botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, context, None);
     let body = serde_json::json!({ "code": "error-http-500", "error": sanitized });
     (StatusCode::INTERNAL_SERVER_ERROR, Json(body))
 }

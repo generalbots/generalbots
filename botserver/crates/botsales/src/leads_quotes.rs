@@ -11,8 +11,21 @@ use uuid::Uuid;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+/// Resolves the caller's tenant branch (#734, #3077).
+///
+/// The server-minted `branch_id` claim wins; a verified token without that
+/// claim (older logins, tokens minted before the claim existed) is resolved
+/// through the shared CRM scope: JWT email (or suite session email) →
+/// `crm_contacts.branch_id` → user→org→branch binding. Only the nil global
+/// branch is the last resort, and every query stays constrained to whatever
+/// was resolved, so a tenant can never see another tenant's rows.
+fn resolve_branch(
+    headers: &HeaderMap,
+    pool: &diesel::r2d2::Pool<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
+) -> Uuid {
+    botcore::shared::tenant::branch_from_claims(headers)
+        .or_else(|| botsecurity_core::scope::branch_from_jwt_pool(headers, pool))
+        .unwrap_or_else(Uuid::nil)
 }
 
 /// Missing scores are treated as "neutral" instead of being rejected.
@@ -81,8 +94,8 @@ pub struct NewLead {
 
 pub async fn list_leads(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -117,8 +130,8 @@ pub async fn create_lead(
     if req.name.trim().is_empty() {
         return Err((StatusCode::BAD_REQUEST, "lead name is required".to_string()));
     }
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -182,8 +195,8 @@ pub struct NewQuote {
 
 pub async fn list_quotes(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -220,8 +233,8 @@ pub async fn create_quote(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let amount = amount_or_zero(&req.amount);
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
     let qnum = document_number("Q", &req.quote_number, Utc::now().timestamp());
@@ -288,8 +301,8 @@ pub struct NewOrder {
 
 pub async fn list_orders(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -326,8 +339,8 @@ pub async fn create_order(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let total = amount_or_zero(&req.total);
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
     let onum = document_number("O", &req.order_number, Utc::now().timestamp());

@@ -200,7 +200,7 @@ impl ContainerBackend {
                 });
             }
             Err(error) => {
-                botlog::safe_warn!("sandbox instance {name} cleanup skipped: {error}");
+                botlog::safe_warn!("sandbox instance {name} cleanup skipped: {}", error.detail());
             }
         }
     }
