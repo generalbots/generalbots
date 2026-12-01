@@ -81,8 +81,8 @@ const EXECUTION_MARKERS: &[&str] = &[
 
 /// A request that opens like a question is answered, not executed.
 const QUESTION_OPENERS: &[&str] = &[
-    "are ", "can ", "do ", "does ", "how ", "is ", "should ", "what ", "when ", "where ",
-    "which ", "who ", "why ",
+    "are ", "can ", "do ", "does ", "how ", "is ", "should ", "what ", "when ", "where ", "which ",
+    "who ", "why ",
 ];
 
 /// True when the client can receive actions at all. An unknown set of
@@ -142,10 +142,7 @@ pub fn decide(user_text: &str, attachments: usize, client_caps: Option<&Value>) 
     if mentions_app(&text) {
         return Decision::non_agentic("app-backed-ui");
     }
-    if EXECUTION_MARKERS
-        .iter()
-        .any(|marker| text.contains(marker))
-    {
+    if EXECUTION_MARKERS.iter().any(|marker| text.contains(marker)) {
         return Decision::agentic("artifact-or-execution");
     }
     if QUESTION_OPENERS

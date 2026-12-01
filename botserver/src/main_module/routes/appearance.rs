@@ -34,7 +34,10 @@ pub async fn handle_get_appearance(headers: HeaderMap) -> impl axum::response::I
         );
     }
     let accent = botcore::product::appearance::installation_accent();
-    (StatusCode::OK, Json(serde_json::json!({ "accent": accent })))
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({ "accent": accent })),
+    )
 }
 
 #[derive(serde::Deserialize)]
@@ -68,11 +71,11 @@ pub async fn handle_put_appearance(
             ),
             Err(e) => (
                 StatusCode::BAD_REQUEST,
-                Json(
-                    crate::security::error_sanitizer::log_and_sanitize_json(
-                        &e, "appearance", None,
-                    ),
-                ),
+                Json(crate::security::error_sanitizer::log_and_sanitize_json(
+                    &e,
+                    "appearance",
+                    None,
+                )),
             ),
         },
         None => match botcore::product::appearance::clear_accent(&stack) {
@@ -82,11 +85,11 @@ pub async fn handle_put_appearance(
             ),
             Err(e) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(
-                    crate::security::error_sanitizer::log_and_sanitize_json(
-                        &e, "appearance", None,
-                    ),
-                ),
+                Json(crate::security::error_sanitizer::log_and_sanitize_json(
+                    &e,
+                    "appearance",
+                    None,
+                )),
             ),
         },
     }

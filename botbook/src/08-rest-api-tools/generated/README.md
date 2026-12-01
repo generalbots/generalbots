@@ -33,12 +33,12 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4302**
-- catalog entries: **800**
-- merged routes: **4335**
+- method/path pairs parsed from route literals: **4393**
+- catalog entries: **804**
+- merged routes: **4426**
 - catalog-only (no route literal found): **33**
-- route-only (no catalog summary): **3535**
-- families: **191**
+- route-only (no catalog summary): **3622**
+- families: **198**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
 A catalog-only entry is usually a route mounted inside a nested router;
@@ -67,16 +67,17 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `browser` | 73 | [api-browser](./api-browser.md) |
 | `calendar` | 27 | [api-calendar](./api-calendar.md) |
 | `canvas` | 40 | [api-canvas](./api-canvas.md) |
+| `channels` | 9 | [api-channels](./api-channels.md) |
 | `chat` | 24 | [api-chat](./api-chat.md) |
 | `cloud` | 124 | [api-cloud](./api-cloud.md) |
 | `collab` | 56 | [api-collab](./api-collab.md) |
 | `compliance` | 61 | [api-compliance](./api-compliance.md) |
 | `computer` | 12 | [api-computer](./api-computer.md) |
-| `connectors` | 25 | [api-connectors](./api-connectors.md) |
+| `connectors` | 23 | [api-connectors](./api-connectors.md) |
 | `consent` | 9 | [api-consent](./api-consent.md) |
 | `contacts` | 11 | [api-contacts](./api-contacts.md) |
 | `conversations` | 34 | [api-conversations](./api-conversations.md) |
-| `crm` | 176 | [api-crm](./api-crm.md) |
+| `crm` | 184 | [api-crm](./api-crm.md) |
 | `dashboards` | 36 | [api-dashboards](./api-dashboards.md) |
 | `database` | 39 | [api-database](./api-database.md) |
 | `deploy` | 10 | [api-deploy](./api-deploy.md) |
@@ -100,7 +101,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `instagram` | 9 | [api-instagram](./api-instagram.md) |
 | `itsm` | 10 | [api-itsm](./api-itsm.md) |
 | `jukebox` | 8 | [api-jukebox](./api-jukebox.md) |
-| `kyc` | 11 | [api-kyc](./api-kyc.md) |
+| `kyc` | 17 | [api-kyc](./api-kyc.md) |
 | `learn` | 36 | [api-learn](./api-learn.md) |
 | `legal` | 21 | [api-legal](./api-legal.md) |
 | `llm` | 42 | [api-llm](./api-llm.md) |
@@ -109,6 +110,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `marketplace` | 11 | [api-marketplace](./api-marketplace.md) |
 | `meet` | 31 | [api-meet](./api-meet.md) |
 | `memory` | 11 | [api-memory](./api-memory.md) |
+| `migration` | 8 | [api-migration](./api-migration.md) |
 | `minutes` | 28 | [api-minutes](./api-minutes.md) |
 | `monitoring` | 56 | [api-monitoring](./api-monitoring.md) |
 | `o365` | 19 | [api-o365](./api-o365.md) |
@@ -131,7 +133,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `security` | 41 | [api-security](./api-security.md) |
 | `settings` | 59 | [api-settings](./api-settings.md) |
 | `sheet` | 103 | [api-sheet](./api-sheet.md) |
-| `slides` | 63 | [api-slides](./api-slides.md) |
+| `slides` | 65 | [api-slides](./api-slides.md) |
 | `social` | 42 | [api-social](./api-social.md) |
 | `suite` | 224 | [api-suite](./api-suite.md) |
 | `sync` | 13 | [api-sync](./api-sync.md) |
@@ -141,11 +143,13 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `terminal` | 10 | [api-terminal](./api-terminal.md) |
 | `tickets` | 57 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 17 | [api-timeclock](./api-timeclock.md) |
+| `translation` | 30 | [api-translation](./api-translation.md) |
 | `ui` | 274 | [api-ui](./api-ui.md) |
 | `user` | 59 | [api-user](./api-user.md) |
 | `users` | 59 | [api-users](./api-users.md) |
 | `vibe` | 195 | [api-vibe](./api-vibe.md) |
-| `video` | 86 | [api-video](./api-video.md) |
+| `video` | 93 | [api-video](./api-video.md) |
+| `vision` | 10 | [api-vision](./api-vision.md) |
 | `workspaces` | 22 | [api-workspaces](./api-workspaces.md) |
 | `ws` | 12 | [api-ws](./api-ws.md) |
-| `misc (7 routes or fewer, grouped)` | 265 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |
+| `misc (7 routes or fewer, grouped)` | 278 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |

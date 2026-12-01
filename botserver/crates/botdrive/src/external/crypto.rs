@@ -337,7 +337,8 @@ mod tests {
     fn callback_state_yields_the_bound_verifier() {
         let branch = Uuid::new_v4();
         let verifier = code_verifier();
-        let token = state_token_with_verifier(branch, Provider::GoogleDrive, Some(verifier.as_str()));
+        let token =
+            state_token_with_verifier(branch, Provider::GoogleDrive, Some(verifier.as_str()));
         assert_eq!(
             verify_callback_state(&token, now()),
             Some((branch, Provider::GoogleDrive, verifier))

@@ -21,7 +21,9 @@ fn object(key: &str, size: u64) -> DriveObjectInfo {
 
 #[test]
 fn a_write_drops_the_cached_quota_so_the_next_request_recounts() {
-    let _serial = CACHE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = CACHE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Initialises the cache cell; it may already hold nothing.
     cached_quota();
     store_quota(&QuotaResponse {
@@ -39,7 +41,9 @@ fn a_write_drops_the_cached_quota_so_the_next_request_recounts() {
 
 #[test]
 fn trashing_or_restoring_drops_the_cached_quota() {
-    let _serial = CACHE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = CACHE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     cached_quota();
     store_quota(&QuotaResponse {
         used_bytes: 500,

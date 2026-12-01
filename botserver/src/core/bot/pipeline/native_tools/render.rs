@@ -67,7 +67,10 @@ pub(super) async fn render_result_for_person(
 async fn output_files(user_id: uuid::Uuid, session_id: uuid::Uuid) -> Vec<String> {
     crate::core::bot::agent_vm_hook::list_user_vm_output(user_id, session_id)
         .await
-        .unwrap_or_else(|| { log::debug!("using default for vm output files"); Default::default() })
+        .unwrap_or_else(|| {
+            log::debug!("using default for vm output files");
+            Default::default()
+        })
 }
 
 fn format_result(
@@ -128,7 +131,9 @@ mod tests {
         assert!(!person.contains("Error") && !person.contains("Files"));
 
         let long = "x".repeat(OUTPUT_LIMIT + 1);
-        assert!(format_result(&FOR_PERSON, session, true, &long, "", &[]).contains("(saída cortada)"));
+        assert!(
+            format_result(&FOR_PERSON, session, true, &long, "", &[]).contains("(saída cortada)")
+        );
 
         let model = format_result(&FOR_MODEL, session, false, "", "", &files);
         assert!(model.contains("**Error**") && model.contains("**Files**"));

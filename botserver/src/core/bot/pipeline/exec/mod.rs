@@ -26,7 +26,13 @@ pub async fn process_message_internal(
         bot_name,
         ..
     } = *identity;
-    let parsed: serde_json::Value = serde_json::from_str(text).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+    let parsed: serde_json::Value = serde_json::from_str(text).map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    );
 
     // #1635 — citations belong to exactly one turn. Drop anything left from a
     // previous turn (or from a stream that was interrupted before its final
@@ -73,8 +79,14 @@ pub async fn process_message_internal(
             .and_then(|v| v.as_str())
             .and_then(|value| Uuid::parse_str(value).ok());
         if let Some(id) = action_id {
-            let result = parsed.get("result").cloned().map_or_else(Default::default, |v| v);
-            if crate::core::computer_use::complete(id, user_id, result).await.is_none() {
+            let result = parsed
+                .get("result")
+                .cloned()
+                .map_or_else(Default::default, |v| v);
+            if crate::core::computer_use::complete(id, user_id, result)
+                .await
+                .is_none()
+            {
                 log::debug!("computer-use action returned no result");
             }
         }
@@ -108,7 +120,8 @@ pub async fn process_message_internal(
         if let Err(error) = botsecurity_core::audit::record_security_decision(&decision).await {
             log::warn!("prompt-injection audit write failed: {error}");
         }
-        context::emit_injection_blocked(sink, bot_uuid, user_id, &session, &injection.threat_level).await;
+        context::emit_injection_blocked(sink, bot_uuid, user_id, &session, &injection.threat_level)
+            .await;
         return Ok(());
     }
     user_text = sanitized;
@@ -134,8 +147,7 @@ pub async fn process_message_internal(
 
     super::turn_watch::bounded("session lookup", super::turn_watch::STEP_LIMIT, async {
         let mut sm = state.session_manager.lock().await;
-        if let Err(e) = sm.get_or_create_session_by_id(session_id, user_id, bot_uuid, "")
-        {
+        if let Err(e) = sm.get_or_create_session_by_id(session_id, user_id, bot_uuid, "") {
             log::debug!("session creation failed: {e}");
         }
     })
@@ -155,25 +167,24 @@ pub async fn process_message_internal(
 
     let mut is_switcher_replay = false;
     if msg_type == 8 {
-        let last_user_msg = super::turn_watch::bounded("session history", super::turn_watch::STEP_LIMIT, async {
-            let mut sm = state.session_manager.lock().await;
-            let history = match sm
-                .get_conversation_history(session_id, user_id, Some(1))
-            {
-                Ok(v) => Some(v),
-                Err(e) => {
-                    log::debug!("session history lookup failed: {e}");
-                    None
-                }
-            };
-            history.and_then(|h| {
-                h.into_iter()
-                    .find(|(role, _)| role == "user")
-                    .map(|(_, c)| c)
+        let last_user_msg =
+            super::turn_watch::bounded("session history", super::turn_watch::STEP_LIMIT, async {
+                let mut sm = state.session_manager.lock().await;
+                let history = match sm.get_conversation_history(session_id, user_id, Some(1)) {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        log::debug!("session history lookup failed: {e}");
+                        None
+                    }
+                };
+                history.and_then(|h| {
+                    h.into_iter()
+                        .find(|(role, _)| role == "user")
+                        .map(|(_, c)| c)
+                })
             })
-        })
-        .await
-        .flatten();
+            .await
+            .flatten();
         if let Some(last_content) = last_user_msg {
             user_text = last_content;
             is_switcher_replay = true;
@@ -201,9 +212,7 @@ pub async fn process_message_internal(
     // value so the workspace starts.
     #[cfg(feature = "agent-vm")]
     if !agent_enabled {
-        agent_enabled = super::chat_controls::subscription_implies_agent(
-            &model_preference,
-        );
+        agent_enabled = super::chat_controls::subscription_implies_agent(&model_preference);
     }
     // #2239 — make the resolved agent/VM switch visible to every pipeline/tool
     // path in this turn (native tools, provider resolution, workspace bridges).
@@ -247,7 +256,9 @@ pub async fn process_message_internal(
         .get("file")
         .and_then(|f| f.get("content_base64"))
         .and_then(|b| b.as_str())
-        .map(|b| (b.len() * 3 / 4).saturating_sub(b.bytes().rev().take_while(|&c| c == b'=').count()))
+        .map(|b| {
+            (b.len() * 3 / 4).saturating_sub(b.bytes().rev().take_while(|&c| c == b'=').count())
+        })
         .unwrap_or(0);
     let attach_activity = if has_file {
         let summary = super::activity::attachment_summary(&file_name, "", file_size, 0, false, "");
@@ -348,7 +359,8 @@ pub async fn process_message_internal(
     if let Some(frame) = super::turn_events::memory_frame(user_id, &memory_turn) {
         super::turn_events::emit(identity, super::turn_events::MEMORY_EVENT, frame).await;
     }
-    if let Some(reply) = crate::core::user_memory::forget_reply(&state.conn, user_id, &memory_turn) {
+    if let Some(reply) = crate::core::user_memory::forget_reply(&state.conn, user_id, &memory_turn)
+    {
         let resp = botlib::models::BotResponse::new(
             bot_uuid.to_string(),
             session_id.to_string(),

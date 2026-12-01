@@ -12,7 +12,8 @@ use std::sync::Mutex;
 pub const SECRET_HEADER: &str = "x-gb-recovery-secret";
 
 pub fn secret_path() -> PathBuf {
-    PathBuf::from(botcore::shared::utils::get_stack_path()).join("conf/directory/local-recovery.json")
+    PathBuf::from(botcore::shared::utils::get_stack_path())
+        .join("conf/directory/local-recovery.json")
 }
 
 fn fresh_secret() -> String {
@@ -80,8 +81,7 @@ impl SecretStore {
     }
 
     pub fn remove_file(&self) {
-        if let Err(e) = std::fs::remove_file(&self.path)
-        {
+        if let Err(e) = std::fs::remove_file(&self.path) {
             log::debug!("recovery secret removal failed: {e}");
         }
     }

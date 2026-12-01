@@ -1,7 +1,7 @@
-use super::*;
 use super::trash_folder::{
     folder_marker, folder_objects, remove_folder_marker, restores_as_empty_folder,
 };
+use super::*;
 
 pub async fn list_trash(
     State(state): State<Arc<AppState>>,

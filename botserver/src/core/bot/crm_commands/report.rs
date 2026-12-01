@@ -6,9 +6,9 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
+use super::rows::StageRollupRow;
 use crate::core::bot::api_catalog::branch_scope;
 use serde_json::{json, Value};
-use super::rows::StageRollupRow;
 
 /// #1441 P3 — leads-by-stage rollup for the chat surface.
 pub(crate) async fn crm_pipeline_report_command(

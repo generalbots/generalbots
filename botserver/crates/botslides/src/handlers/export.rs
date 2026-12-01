@@ -2,7 +2,8 @@ use crate::auth::SlidesUser;
 use crate::storage::{load_presentation_by_id, DriveOps};
 use crate::types::ExportRequest;
 use crate::ui::{
-    export_to_html, export_to_json, export_to_markdown, export_to_odp, export_to_pdf, export_to_svg,
+    export_slide_index_to_png, export_to_html, export_to_json, export_to_markdown, export_to_odp,
+    export_to_pdf, export_to_svg,
 };
 use crate::SlidesState;
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
@@ -92,10 +93,35 @@ pub async fn handle_export_presentation<D: DriveOps>(
             let pdf = export_to_pdf(&presentation).map_err(|e| {
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(serde_json::json!({ "error": e })),
+                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botslides::handlers::export", None)})),
                 )
             })?;
             ("application/pdf", axum::body::Body::from(pdf))
+        }
+        // #3095 — a real raster PNG of one slide (a poster exports as a single
+        // image), produced offline by the crate's own rasteriser.
+        "png" => {
+            if presentation.slides.is_empty() {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "No slides to export" })),
+                ));
+            }
+            let index = req.slide_index.unwrap_or(0);
+            if index >= presentation.slides.len() {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "Invalid slide index" })),
+                ));
+            }
+            let width = req.width.unwrap_or(1920).clamp(64, 8192) as u32;
+            let png = export_slide_index_to_png(&presentation, index, width).map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botslides::handlers::export", None)})),
+                )
+            })?;
+            ("image/png", axum::body::Body::from(png))
         }
         _ => {
             return Err((

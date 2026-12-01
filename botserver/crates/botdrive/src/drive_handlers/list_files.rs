@@ -132,12 +132,10 @@ pub async fn delete_file(
     let caller_id = get_user_id(&user);
     if let Some(requested_owner) = req.user_id.as_deref() {
         if !requested_owner.eq_ignore_ascii_case(&caller_id) && !is_platform_admin(&state, &user) {
-            let mut conn = state.conn.get().map_err(|e| {
-                err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &format!("db pool: {e}"),
-                )
-            })?;
+            let mut conn = state
+                .conn
+                .get()
+                .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
             if !caller_may_write_shared(&mut conn, &uid, &user, &bucket, &req.path) {
                 return Err(err(
                     StatusCode::FORBIDDEN,

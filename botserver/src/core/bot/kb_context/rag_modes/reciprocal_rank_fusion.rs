@@ -41,9 +41,16 @@ pub(super) async fn hybrid_search(
     let vector_results =
         kb_context_search::search_qdrant(collection, query, limit, bot_id, db_pool)
             .await
-            .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+            .map_or_else(
+                |_| {
+                    log::warn!("defaulting after error at {}:{}", file!(), line!());
+                    Default::default()
+                },
+                |v| v,
+            );
 
-    let keyword_results = kb_context_search::search_keyword_only(collection, query, limit, bot_id).await;
+    let keyword_results =
+        kb_context_search::search_keyword_only(collection, query, limit, bot_id).await;
 
     let vlen = vector_results.len();
     let klen = keyword_results.len();
@@ -154,12 +161,19 @@ pub(super) async fn corrective_search(
         let results =
             kb_context_search::search_qdrant(collection, sub_query, limit, bot_id, db_pool)
                 .await
-                .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+                .map_or_else(
+                    |_| {
+                        log::warn!("defaulting after error at {}:{}", file!(), line!());
+                        Default::default()
+                    },
+                    |v| v,
+                );
         all_results.extend(results);
     }
 
     if all_results.is_empty() {
-        let keyword = kb_context_search::search_keyword_only(collection, query, limit, bot_id).await;
+        let keyword =
+            kb_context_search::search_keyword_only(collection, query, limit, bot_id).await;
         if !keyword.is_empty() {
             info!("Corrective RAG: vector search empty, falling back to keyword");
             return keyword;
@@ -355,7 +369,13 @@ pub(super) async fn entity_search_term(
 ) -> Vec<KbSearchResult> {
     let results = kb_context_search::search_qdrant(collection, term, limit, bot_id, db_pool)
         .await
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
 
     if !results.is_empty() {
         return results;

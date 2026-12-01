@@ -33,7 +33,10 @@ pub(super) fn file_location(
     by_bot: &BTreeMap<Uuid, Vec<OwnedSession>>,
 ) -> Option<(String, String)> {
     owner_of(folder, &all_sessions(by_bot))?;
-    Some((person_drive::bucket(user_id), person_drive::key(user_id, path)))
+    Some((
+        person_drive::bucket(user_id),
+        person_drive::key(user_id, path),
+    ))
 }
 
 /// Groups keys listed under `listed` (`users/<id>/Conversas/`) into the
@@ -45,7 +48,10 @@ pub(super) fn folders_from(
 ) -> Vec<OwnedFolder> {
     let relative: Vec<(String, u64)> = keys
         .into_iter()
-        .filter_map(|(key, size)| key.strip_prefix(listed).map(|rest| (rest.to_string(), size)))
+        .filter_map(|(key, size)| {
+            key.strip_prefix(listed)
+                .map(|rest| (rest.to_string(), size))
+        })
         .collect();
     group_under(&relative, &all_sessions(by_bot), CONVERSATIONS_FOLDER)
 }
@@ -60,15 +66,23 @@ pub(super) async fn list(
     let bucket = person_drive::bucket(user_id);
     let key_prefix = person_drive::prefix(user_id);
     let listed = format!("{key_prefix}{CONVERSATIONS_FOLDER}/");
-    let objects = match drive.list_objects_with_metadata(&bucket, Some(&listed)).await {
+    let objects = match drive
+        .list_objects_with_metadata(&bucket, Some(&listed))
+        .await
+    {
         Ok(objects) => objects,
         Err(error) => {
             // A person who never saved a file has no area yet.
-            botlog::safe_debug!("agent drive files: no conversation folder in the person's area: {error}");
+            botlog::safe_debug!(
+                "agent drive files: no conversation folder in the person's area: {error}"
+            );
             return Vec::new();
         }
     };
-    let keys = objects.into_iter().map(|object| (object.key, object.size)).collect();
+    let keys = objects
+        .into_iter()
+        .map(|object| (object.key, object.size))
+        .collect();
     folders_from(keys, &listed, by_bot)
         .into_iter()
         .map(|folder| (bucket.clone(), key_prefix.clone(), folder))
@@ -91,16 +105,29 @@ fn modified_of(file: &Value) -> Option<&str> {
 pub(super) fn merge_same_conversation(entries: Vec<Value>) -> Vec<Value> {
     let mut merged: Vec<Value> = Vec::with_capacity(entries.len());
     for entry in entries {
-        let known = conversation_of(&entry)
-            .and_then(|id| merged.iter().position(|seen| conversation_of(seen) == Some(id)));
+        let known = conversation_of(&entry).and_then(|id| {
+            merged
+                .iter()
+                .position(|seen| conversation_of(seen) == Some(id))
+        });
         let Some(index) = known else {
             merged.push(entry);
             continue;
         };
-        let extra = entry.get("files").and_then(Value::as_array).cloned().unwrap_or_else(|| { log::debug!("using default for extra files"); Default::default() });
+        let extra = entry
+            .get("files")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_else(|| {
+                log::debug!("using default for extra files");
+                Default::default()
+            });
         if let Some(files) = merged[index].get_mut("files").and_then(Value::as_array_mut) {
             for file in extra {
-                if !files.iter().any(|kept| kept.get("name") == file.get("name")) {
+                if !files
+                    .iter()
+                    .any(|kept| kept.get("name") == file.get("name"))
+                {
                     files.push(file);
                 }
             }
@@ -123,7 +150,12 @@ mod tests {
     fn sessions(id: &str) -> BTreeMap<Uuid, Vec<OwnedSession>> {
         let id = Uuid::parse_str(id).unwrap_or_default();
         let bot_id = Uuid::new_v4();
-        let session = OwnedSession { id, bot_id, title: "Relatório mensal".into(), last_activity: 10 };
+        let session = OwnedSession {
+            id,
+            bot_id,
+            title: "Relatório mensal".into(),
+            last_activity: 10,
+        };
         BTreeMap::from([(bot_id, vec![session])])
     }
 
@@ -132,7 +164,10 @@ mod tests {
         let by_bot = sessions("1a2b3c4d-0000-4000-8000-000000000001");
         let listed = "users/u1/Conversas/";
         let keys = vec![
-            ("users/u1/Conversas/Relatorio-1a2b3c4d/relatorio.pdf".to_string(), 2048),
+            (
+                "users/u1/Conversas/Relatorio-1a2b3c4d/relatorio.pdf".to_string(),
+                2048,
+            ),
             ("users/u1/Conversas/Alheia-9f9f9f9f/x.pdf".to_string(), 1),
             ("users/u1/Conversas/sem-id/y.pdf".to_string(), 1),
         ];
@@ -140,7 +175,10 @@ mod tests {
         assert_eq!(folders.len(), 1);
         assert_eq!(folders[0].folder, "Relatorio-1a2b3c4d");
         assert_eq!(folders[0].owner.title, "Relatório mensal");
-        assert_eq!(folders[0].files[0].path, "Conversas/Relatorio-1a2b3c4d/relatorio.pdf");
+        assert_eq!(
+            folders[0].files[0].path,
+            "Conversas/Relatorio-1a2b3c4d/relatorio.pdf"
+        );
         assert_eq!(folders[0].files[0].size, 2048);
     }
 
@@ -157,9 +195,20 @@ mod tests {
                 "users/0b7c2a9e-1111-4222-8333-944455556666/Conversas/Relatorio-1a2b3c4d/relatorio.pdf".to_string()
             ))
         );
-        assert_eq!(file_location(user, "Alheia-9f9f9f9f", "Conversas/Alheia-9f9f9f9f/x.pdf", &by_bot), None);
+        assert_eq!(
+            file_location(
+                user,
+                "Alheia-9f9f9f9f",
+                "Conversas/Alheia-9f9f9f9f/x.pdf",
+                &by_bot
+            ),
+            None
+        );
         assert_eq!(folder_of("Conversas/../x.pdf"), None);
-        assert_eq!(folder_of("conversations/Relatorio-1a2b3c4d/relatorio.pdf"), None);
+        assert_eq!(
+            folder_of("conversations/Relatorio-1a2b3c4d/relatorio.pdf"),
+            None
+        );
     }
 
     #[test]
@@ -180,7 +229,13 @@ mod tests {
         assert_eq!(merged[1]["conversation_id"], "c2");
         let files = merged[0]["files"].as_array().cloned().unwrap_or_default();
         assert_eq!(files.len(), 2);
-        assert_eq!(files[0]["path"], "conversations/Relatorio-1a2b3c4d/dados.csv");
-        assert_eq!(files[1]["path"], "Conversas/Relatorio-1a2b3c4d/relatorio.pdf");
+        assert_eq!(
+            files[0]["path"],
+            "conversations/Relatorio-1a2b3c4d/dados.csv"
+        );
+        assert_eq!(
+            files[1]["path"],
+            "Conversas/Relatorio-1a2b3c4d/relatorio.pdf"
+        );
     }
 }

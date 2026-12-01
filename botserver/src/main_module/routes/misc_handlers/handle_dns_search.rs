@@ -10,7 +10,10 @@ pub async fn handle_dns_search(
 ) -> impl IntoResponse {
     use diesel::prelude::*;
 
-    let q = params.get("q").cloned().map_or_else(Default::default, |v| v);
+    let q = params
+        .get("q")
+        .cloned()
+        .map_or_else(Default::default, |v| v);
     // #2793: the search term is untrusted; the tenant boundary is derived
     // only from the signed branch claim and the authenticated principal.
     let branch_id = botsecurity_core::scope::branch_from_jwt_pool(&headers, &state.conn);

@@ -132,16 +132,20 @@ pub async fn upload_file(
     // strip executable Office parts before validating, so a macro-free PPTX
     // is accepted here too while genuine VBA stays rejected.
     let prepared_upload = macro_strip::prepare_office_upload(&content).map_err(|error| {
-        log::warn!("external drive upload sanitization failed: {}", error.log_detail());
+        log::warn!(
+            "external drive upload sanitization failed: {}",
+            error.log_detail()
+        );
         upload_policy::rejection_json(&error, &headers)
     })?;
     let notice = prepared_upload.notice.clone();
     let content = prepared_upload.bytes.into_owned();
-    let validated = upload_policy::validate_upload(UploadClass::Drive, &body.name, declared, &content)
-        .map_err(|error| {
-            log::warn!("external drive upload refused: {}", error.log_detail());
-            upload_policy::rejection_json(&error, &headers)
-        })?;
+    let validated =
+        upload_policy::validate_upload(UploadClass::Drive, &body.name, declared, &content)
+            .map_err(|error| {
+                log::warn!("external drive upload refused: {}", error.log_detail());
+                upload_policy::rejection_json(&error, &headers)
+            })?;
 
     let branch_id = caller_branch(&state, &user)?;
     let (connection, granted) = {

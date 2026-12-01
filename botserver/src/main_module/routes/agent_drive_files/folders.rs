@@ -12,7 +12,6 @@ use std::collections::HashMap;
 
 use uuid::Uuid;
 
-
 /// Top folder of the conversation copies inside `{bot}.gbdrive/`.
 pub const CONVERSATIONS: &str = "conversations";
 
@@ -56,7 +55,10 @@ pub struct OwnedFolder {
 
 fn id8(folder: &str) -> Option<&str> {
     let (_, suffix) = folder.rsplit_once('-')?;
-    let hex = suffix.len() == 8 && suffix.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+    let hex = suffix.len() == 8
+        && suffix
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
     hex.then_some(suffix)
 }
 
@@ -103,7 +105,11 @@ pub fn group(objects: &[(String, u64)], sessions: &[OwnedSession]) -> Vec<OwnedF
 
 /// [`group`] for the folders under `root`; file paths start with `root/`.
 #[must_use]
-pub fn group_under(objects: &[(String, u64)], sessions: &[OwnedSession], root: &str) -> Vec<OwnedFolder> {
+pub fn group_under(
+    objects: &[(String, u64)],
+    sessions: &[OwnedSession],
+    root: &str,
+) -> Vec<OwnedFolder> {
     let mut folders: HashMap<String, OwnedFolder> = HashMap::new();
     let mut strangers: Vec<String> = Vec::new();
     for (relative, size) in objects {
@@ -119,7 +125,11 @@ pub fn group_under(objects: &[(String, u64)], sessions: &[OwnedSession], root: &
                 Some(owner) => {
                     folders.insert(
                         folder.to_string(),
-                        OwnedFolder { folder: folder.to_string(), owner, files: Vec::new() },
+                        OwnedFolder {
+                            folder: folder.to_string(),
+                            owner,
+                            files: Vec::new(),
+                        },
                     );
                 }
                 None => {
@@ -138,7 +148,11 @@ pub fn group_under(objects: &[(String, u64)], sessions: &[OwnedSession], root: &
     }
     let mut out: Vec<OwnedFolder> = folders.into_values().collect();
     out.sort_by(|left, right| {
-        right.owner.last_activity.cmp(&left.owner.last_activity).then_with(|| left.folder.cmp(&right.folder))
+        right
+            .owner
+            .last_activity
+            .cmp(&left.owner.last_activity)
+            .then_with(|| left.folder.cmp(&right.folder))
     });
     out
 }
@@ -171,7 +185,10 @@ pub fn validate_under<'a>(raw: &'a str, root: &str) -> Result<&'a str, PathRefus
         return Err(PathRefusal::Traversal);
     }
     let segments: Vec<&str> = raw.split('/').collect();
-    if segments.iter().any(|segment| segment.is_empty() || *segment == "." || *segment == "..") {
+    if segments
+        .iter()
+        .any(|segment| segment.is_empty() || *segment == "." || *segment == "..")
+    {
         return Err(PathRefusal::Traversal);
     }
     if segments.len() < 3 || segments[0] != root {

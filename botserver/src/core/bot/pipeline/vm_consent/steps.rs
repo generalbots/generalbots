@@ -44,7 +44,15 @@ pub(super) async fn begin(identity: &SessionIdentity<'_>, action: &VmAction, has
             "phase": PHASE, "step": STEP, "detail": label(action),
             "action": action.step_view(), "waiting": true, "started_at": now_ms(),
         });
-        event_sink::step_started_with(identity.sink, &run_context(identity), &step_id, &label(action), None, extra).await;
+        event_sink::step_started_with(
+            identity.sink,
+            &run_context(identity),
+            &step_id,
+            &label(action),
+            None,
+            extra,
+        )
+        .await;
     }
     step_id
 }
@@ -65,28 +73,53 @@ pub(super) async fn decided(
                 "phase": PHASE, "step": STEP, "detail": label(action),
                 "action": action.step_view(), "waiting": false, "allowed_by": source.as_str(),
             });
-            event_sink::step_started_with(identity.sink, &run, step_id, &label(action), None, extra).await;
+            event_sink::step_started_with(
+                identity.sink,
+                &run,
+                step_id,
+                &label(action),
+                None,
+                extra,
+            )
+            .await;
         }
         Err(denial) => {
             let extra = json!({
                 "phase": PHASE, "step": STEP, "detail": label(action),
                 "action": action.step_view(), "denied": denial.as_str(),
             });
-            event_sink::step_finished_with(identity.sink, &run, step_id, "error", None, None, extra).await;
+            event_sink::step_finished_with(
+                identity.sink,
+                &run,
+                step_id,
+                "error",
+                None,
+                None,
+                extra,
+            )
+            .await;
         }
     }
 }
 
 /// Emits the Permission activity `needs_input`; the shell turns it into the
 /// card (`/api/consent/pending`), also after a reload.
-pub(super) async fn card_shown(identity: &SessionIdentity<'_>, action: &VmAction, request_id: &str) -> Activity {
+pub(super) async fn card_shown(
+    identity: &SessionIdentity<'_>,
+    action: &VmAction,
+    request_id: &str,
+) -> Activity {
     let run = run_context(identity);
     let started = Activity::started(
         ActivityKind::Permission,
         activity::permission_summary(action.kind_key(), "pending", Some(request_id)),
     )
     .with_run_id(&run.run_id);
-    let waiting = started.needs_input(activity::permission_summary(action.kind_key(), "pending", Some(request_id)));
+    let waiting = started.needs_input(activity::permission_summary(
+        action.kind_key(),
+        "pending",
+        Some(request_id),
+    ));
     activity::emit_activity(identity.sink, &run, &waiting).await;
     started
 }
@@ -102,8 +135,16 @@ pub(super) async fn card_closed(
 ) {
     let run = run_context(identity);
     let closed = match outcome {
-        Ok(source) => card.completed(activity::permission_summary(action.kind_key(), source.as_str(), Some(request_id))),
-        Err(VmDenial::ByPerson) => card.completed(activity::permission_summary(action.kind_key(), "denied", Some(request_id))),
+        Ok(source) => card.completed(activity::permission_summary(
+            action.kind_key(),
+            source.as_str(),
+            Some(request_id),
+        )),
+        Err(VmDenial::ByPerson) => card.completed(activity::permission_summary(
+            action.kind_key(),
+            "denied",
+            Some(request_id),
+        )),
         Err(denial) => card.failed(denial.as_str()),
     };
     activity::emit_activity(identity.sink, &run, &closed).await;
@@ -131,7 +172,11 @@ impl VmOutcome {
             Some((ok, stdout, stderr)) => Self {
                 ok: *ok,
                 exit_code: ok.then_some(0),
-                output: if stdout.trim().is_empty() { stderr.clone() } else { stdout.clone() },
+                output: if stdout.trim().is_empty() {
+                    stderr.clone()
+                } else {
+                    stdout.clone()
+                },
                 files: Vec::new(),
                 reason: None,
             },
@@ -139,11 +184,13 @@ impl VmOutcome {
             // code. `vm_exec` words a spent budget "run budget elapsed".
             None => Self {
                 ok: false,
-                reason: Some(if failure.is_some_and(|text| text.contains("run budget elapsed")) {
-                    super::reason::BUDGET_EXCEEDED
-                } else {
-                    super::reason::WORKSPACE_UNAVAILABLE
-                }),
+                reason: Some(
+                    if failure.is_some_and(|text| text.contains("run budget elapsed")) {
+                        super::reason::BUDGET_EXCEEDED
+                    } else {
+                        super::reason::WORKSPACE_UNAVAILABLE
+                    },
+                ),
                 ..Self::default()
             },
         }
@@ -202,12 +249,20 @@ pub async fn report(identity: &SessionIdentity<'_>, receipt: &VmReceipt, outcome
 
 /// A step the agent took without asking (Codex has no approval for a web
 /// search or an MCP tool call): a started and a finished frame, `unasked`.
-pub async fn noted(identity: &SessionIdentity<'_>, agent: VmAgent, kind: &str, text: &str, ok: bool) {
+pub async fn noted(
+    identity: &SessionIdentity<'_>,
+    agent: VmAgent,
+    kind: &str,
+    text: &str,
+    ok: bool,
+) {
     crate::core::bot::pipeline::turn_progress::touch(&identity.session_id.to_string());
     if !event_sink::can_emit(identity.sink) {
         return;
     }
-    let shown = botsecurity_crypto::secrets::redact_sensitive_data(&text.chars().take(600).collect::<String>());
+    let shown = botsecurity_crypto::secrets::redact_sensitive_data(
+        &text.chars().take(600).collect::<String>(),
+    );
     let detail: String = shown.chars().take(160).collect();
     let step_id = format!("{PHASE}:{STEP}:{kind}:{}", now_ms());
     let action = json!({
@@ -219,7 +274,17 @@ pub async fn noted(identity: &SessionIdentity<'_>, agent: VmAgent, kind: &str, t
     });
     let context = run_context(identity);
     event_sink::step_started_with(identity.sink, &context, &step_id, &detail, None, started).await;
-    let finished = json!({ "phase": PHASE, "step": STEP, "unasked": true, "output": [], "files": [] });
+    let finished =
+        json!({ "phase": PHASE, "step": STEP, "unasked": true, "output": [], "files": [] });
     let status = if ok { "ok" } else { "error" };
-    event_sink::step_finished_with(identity.sink, &context, &step_id, status, Some(0), None, finished).await;
+    event_sink::step_finished_with(
+        identity.sink,
+        &context,
+        &step_id,
+        status,
+        Some(0),
+        None,
+        finished,
+    )
+    .await;
 }

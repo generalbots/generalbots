@@ -73,12 +73,32 @@ pub(super) fn conversation_bot(
     .get_result::<SessionRow>(&mut conn)
     .optional()
     .map_err(|error| api_error_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?
-    .ok_or_else(|| api_error(locale, StatusCode::NOT_FOUND, "error-conversation-not-found"))?;
-    let owner = Uuid::parse_str(row.user_id.trim())
-        .map_err(|_| api_error(locale, StatusCode::INTERNAL_SERVER_ERROR, "error-conversation-session-invalid"))?;
+    .ok_or_else(|| {
+        api_error(
+            locale,
+            StatusCode::NOT_FOUND,
+            "error-conversation-not-found",
+        )
+    })?;
+    let owner = Uuid::parse_str(row.user_id.trim()).map_err(|_| {
+        api_error(
+            locale,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "error-conversation-session-invalid",
+        )
+    })?;
     if owner != user_id {
-        return Err(api_error(locale, StatusCode::NOT_FOUND, "error-conversation-not-found"));
+        return Err(api_error(
+            locale,
+            StatusCode::NOT_FOUND,
+            "error-conversation-not-found",
+        ));
     }
-    Uuid::parse_str(row.bot_id.trim())
-        .map_err(|_| api_error(locale, StatusCode::INTERNAL_SERVER_ERROR, "error-conversation-session-invalid"))
+    Uuid::parse_str(row.bot_id.trim()).map_err(|_| {
+        api_error(
+            locale,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "error-conversation-session-invalid",
+        )
+    })
 }

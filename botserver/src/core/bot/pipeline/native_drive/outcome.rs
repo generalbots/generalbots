@@ -17,12 +17,20 @@ pub struct DriveOutcome {
 impl DriveOutcome {
     #[must_use]
     pub fn done(files: Vec<String>) -> Self {
-        Self { ok: true, files, reason: None }
+        Self {
+            ok: true,
+            files,
+            reason: None,
+        }
     }
 
     #[must_use]
     pub fn refused(reason: &'static str) -> Self {
-        Self { ok: false, files: Vec::new(), reason: Some(reason) }
+        Self {
+            ok: false,
+            files: Vec::new(),
+            reason: Some(reason),
+        }
     }
 
     /// A save that kept `saved` and lost `failed` files.
@@ -32,19 +40,31 @@ impl DriveOutcome {
             (true, 0) => Self::refused(reason::NOTHING_TO_SAVE),
             (true, _) => Self::refused(reason::SAVE_FAILED),
             (false, 0) => Self::done(saved),
-            (false, _) => Self { reason: Some(reason::PARTLY_SAVED), ..Self::done(saved) },
+            (false, _) => Self {
+                reason: Some(reason::PARTLY_SAVED),
+                ..Self::done(saved)
+            },
         }
     }
 }
 
 impl From<DriveOutcome> for VmOutcome {
     fn from(outcome: DriveOutcome) -> Self {
-        Self { ok: outcome.ok, files: outcome.files, reason: outcome.reason, ..Self::default() }
+        Self {
+            ok: outcome.ok,
+            files: outcome.files,
+            reason: outcome.reason,
+            ..Self::default()
+        }
     }
 }
 
 /// Tells the model why the tool did nothing and returns that as the outcome.
-pub(super) async fn refuse(identity: &SessionIdentity<'_>, text: &str, reason: &'static str) -> DriveOutcome {
+pub(super) async fn refuse(
+    identity: &SessionIdentity<'_>,
+    text: &str,
+    reason: &'static str,
+) -> DriveOutcome {
     send(identity, text).await;
     DriveOutcome::refused(reason)
 }

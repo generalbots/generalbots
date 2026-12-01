@@ -22,7 +22,10 @@ pub async fn handle_get_organization(
 
     match auth_service.list_organizations().await {
         Ok(data) => {
-            let orgs = data.as_array().cloned().map_or_else(Default::default, |v| v);
+            let orgs = data
+                .as_array()
+                .cloned()
+                .map_or_else(Default::default, |v| v);
             if let Some(org) = orgs.first() {
                 Ok(Json(org.clone()))
             } else {
@@ -134,7 +137,10 @@ pub async fn handle_delete_organization(
             "error": botsecurity::error_sanitizer::log_and_sanitize_json(&e, "main_module::routes::org_handlers::handle_get_organization", None)
         }))))?;
 
-    let orgs = orgs_data.as_array().cloned().map_or_else(Default::default, |v| v);
+    let orgs = orgs_data
+        .as_array()
+        .cloned()
+        .map_or_else(Default::default, |v| v);
     let org_id = orgs
         .first()
         .and_then(|o| o.get("id").or_else(|| o.get("orgId")))
@@ -241,7 +247,13 @@ pub async fn handle_export_org_data(
     );
     if let Err(e) = std::fs::write(
         &export_path,
-        serde_json::to_string_pretty(&export).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v),
+        serde_json::to_string_pretty(&export).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        ),
     ) {
         log::warn!("organization export could not be written: {e}");
     }
@@ -283,7 +295,13 @@ pub async fn handle_update_organization(
 
     if let Err(e) = std::fs::write(
         &config_path,
-        serde_json::to_string_pretty(&merged).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v),
+        serde_json::to_string_pretty(&merged).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        ),
     ) {
         log::error!("Failed to save organization settings: {}", e);
         return Err((
@@ -333,7 +351,13 @@ pub(super) fn append_audit_log(action: &str, detail: &str) {
 
     if let Err(e) = std::fs::write(
         &log_path,
-        serde_json::to_string_pretty(&entries).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v),
+        serde_json::to_string_pretty(&entries).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        ),
     ) {
         log::warn!("audit log could not be written: {e}");
     }

@@ -102,9 +102,7 @@ impl UploadError {
     /// Message shown to the user.
     pub fn message(&self) -> String {
         match self {
-            Self::NotConfigured => {
-                "this deployment has no OAuth client for that drive".to_string()
-            }
+            Self::NotConfigured => "this deployment has no OAuth client for that drive".to_string(),
             Self::NotConnected => "the account is not connected".to_string(),
             Self::MissingWriteScope => {
                 "the connection only allows reading; grant write access and try again".to_string()
@@ -244,11 +242,7 @@ pub async fn send(
         }
     };
     if !status.is_success() {
-        return Err(classify_upload_status(
-            status.as_u16(),
-            &body,
-            provider,
-        ));
+        return Err(classify_upload_status(status.as_u16(), &body, provider));
     }
     let json: serde_json::Value = serde_json::from_str(&body)
         .map_err(|e| SyncError::Transient(format!("upload response unreadable: {e}")))?;

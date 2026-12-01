@@ -80,8 +80,7 @@ fn append_lines(messages: &mut serde_json::Value, lines: &[String]) {
     let block = format!("{CITATION_DIRECTIVE}\n{}", lines.join("\n"));
     if let Some(index) = array.iter().position(|m| m["role"] == "system") {
         if let Some(content) = array[index]["content"].as_str() {
-            array[index]["content"] =
-                serde_json::Value::String(format!("{content}\n{block}"));
+            array[index]["content"] = serde_json::Value::String(format!("{content}\n{block}"));
             return;
         }
     }
@@ -195,10 +194,7 @@ mod tests {
         assert!(citations >= 1 && citations <= MAX_CITATIONS, "{system}");
         assert!(system.contains("\"document_id\":\"doc-1\""), "{system}");
         for field in ["file", "version", "section", "page"] {
-            assert!(
-                system.contains(format!("\"{field}\"").as_str()),
-                "{system}"
-            );
+            assert!(system.contains(format!("\"{field}\"").as_str()), "{system}");
         }
         assert!(system.contains("You are helpful."), "{system}");
         for leaked in ["ninety days", "ZANZIBARCLAUSE", "content", "payload"] {
@@ -260,7 +256,9 @@ mod tests {
             "{system}"
         );
         let base_at = system.find("You are helpful.").unwrap_or(usize::MAX);
-        let directive_at = system.find("SAVED DOCUMENT CITATIONS").unwrap_or(usize::MAX);
+        let directive_at = system
+            .find("SAVED DOCUMENT CITATIONS")
+            .unwrap_or(usize::MAX);
         let first_json_at = system.find("\"document_id\"").unwrap_or(usize::MAX);
         assert!(base_at < directive_at, "base prompt must lead: {system}");
         assert!(
@@ -291,9 +289,14 @@ mod tests {
 
         assert_eq!(messages[0]["role"], "system");
         let system = system_content(&messages);
-        let directive_at = system.find("SAVED DOCUMENT CITATIONS").unwrap_or(usize::MAX);
+        let directive_at = system
+            .find("SAVED DOCUMENT CITATIONS")
+            .unwrap_or(usize::MAX);
         let first_json_at = system.find("\"document_id\"").unwrap_or(usize::MAX);
-        assert!(directive_at < first_json_at, "directive must precede citation lines: {system}");
+        assert!(
+            directive_at < first_json_at,
+            "directive must precede citation lines: {system}"
+        );
         assert!(system.contains("\"document_id\":\"doc-3\""), "{system}");
         assert_eq!(messages[1]["role"], "user");
     }

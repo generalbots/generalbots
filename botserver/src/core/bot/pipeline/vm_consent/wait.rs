@@ -69,7 +69,12 @@ pub(super) async fn wait(
         loop {
             tokio::time::sleep(TURN_POLL).await;
             let current = bus.current_run_id(thread);
-            if botconsent::turn_superseded(raised_in, current.as_deref(), bus.is_cancelled(thread), cancelled_at_raise) {
+            if botconsent::turn_superseded(
+                raised_in,
+                current.as_deref(),
+                bus.is_cancelled(thread),
+                cancelled_at_raise,
+            ) {
                 break;
             }
         }

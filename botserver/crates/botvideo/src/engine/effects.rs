@@ -160,7 +160,11 @@ impl VideoEngine {
             layers.push(layer);
         }
 
-        info!("Generated {} caption layers for project {}", layers.len(), project_id);
+        info!(
+            "Generated {} caption layers for project {}",
+            layers.len(),
+            project_id
+        );
         Ok(layers)
     }
 
@@ -205,7 +209,10 @@ impl VideoEngine {
         })
     }
 
-    fn get_audio_duration(&self, path: &str) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
+    fn get_audio_duration(
+        &self,
+        path: &str,
+    ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
         let cmd = crate::safe_command::SafeCommand::new("ffprobe")?
             .arg("-v")?
             .arg("error")?

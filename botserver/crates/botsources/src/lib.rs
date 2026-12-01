@@ -15,9 +15,13 @@ pub mod routes;
 pub mod routes_m365;
 pub mod schema;
 pub mod sharepoint;
+pub mod skills_learning;
 pub mod state;
 pub mod types;
 pub mod ui;
 
 pub use routes::configure_sources_api_routes;
-pub use state::{AppState, ConfigManagerOps, DbPool, GetDefaultBotFn, GetKeywordsFn, GetWorkPathFn, McpCsvLoaderFn, McpCsvLoaderOps, McpCsvRowData, McpLoadResult, McpServerInfo, McpToolInfo};
+pub use state::{
+    AppState, ConfigManagerOps, DbPool, GetDefaultBotFn, GetKeywordsFn, GetWorkPathFn,
+    McpCsvLoaderFn, McpCsvLoaderOps, McpCsvRowData, McpLoadResult, McpServerInfo, McpToolInfo,
+};

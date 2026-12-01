@@ -32,7 +32,13 @@ fn text(parsed: &Value, keys: &[&str]) -> Option<String> {
 
 /// A `vm_exec` program (or its automatic corrected version).
 #[must_use]
-pub fn program_action(language: &str, code: &str, packages: &[String], background: bool, repair: bool) -> VmAction {
+pub fn program_action(
+    language: &str,
+    code: &str,
+    packages: &[String],
+    background: bool,
+    repair: bool,
+) -> VmAction {
     VmAction::native(VmActionKind::Command {
         command: code.to_string(),
         cwd: None,
@@ -45,7 +51,10 @@ pub fn program_action(language: &str, code: &str, packages: &[String], backgroun
 
 /// Asks; on a denial tells the model (as the tool result, never shown to the
 /// person, whose step already reads "denied") and returns `None`.
-pub async fn gate_or_explain(identity: &SessionIdentity<'_>, action: &VmAction) -> Option<VmConsent> {
+pub async fn gate_or_explain(
+    identity: &SessionIdentity<'_>,
+    action: &VmAction,
+) -> Option<VmConsent> {
     match ask(identity, action).await {
         VmDecision::Allowed(ticket) => Some(ticket),
         VmDecision::Denied(denial) => {
@@ -104,10 +113,17 @@ pub async fn gate_terminal(identity: &SessionIdentity<'_>, args: &str) -> Option
 pub async fn gate_drive_fetch(identity: &SessionIdentity<'_>, args: &str) -> Option<VmConsent> {
     let parsed = crate::core::bot::pipeline::native_args::parse_args(args).unwrap_or(Value::Null);
     let Some(reference) = text(&parsed, &["path", "name"]) else {
-        tell_model(identity.session_id, "drive_fetch requires the Drive file's `path`.");
+        tell_model(
+            identity.session_id,
+            "drive_fetch requires the Drive file's `path`.",
+        );
         return None;
     };
-    let name = reference.rsplit('/').next().unwrap_or(&reference).to_string();
+    let name = reference
+        .rsplit('/')
+        .next()
+        .unwrap_or(&reference)
+        .to_string();
     let action = VmAction::native(VmActionKind::FileWrite {
         path: format!("data/{name}"),
         from: Some(format!("Drive: {reference}")),
@@ -121,13 +137,21 @@ pub fn outside_action(name: &str, args: &str) -> Option<VmAction> {
     let parsed = crate::core::bot::pipeline::native_args::parse_args(args).unwrap_or(Value::Null);
     let mut files = strings(parsed.get("files"));
     if files.is_empty() {
-        files = strings(parsed.get("file").or_else(|| parsed.get("name")).or_else(|| parsed.get("path")));
+        files = strings(
+            parsed
+                .get("file")
+                .or_else(|| parsed.get("name"))
+                .or_else(|| parsed.get("path")),
+        );
     }
     if files.is_empty() {
         files.push("output/".to_string());
     }
     let kind = match name {
-        "drive_save" => VmActionKind::DriveSave { files, folder: text(&parsed, &["folder"]) },
+        "drive_save" => VmActionKind::DriveSave {
+            files,
+            folder: text(&parsed, &["folder"]),
+        },
         "save_to_external_drive" => VmActionKind::ExternalSave {
             files,
             provider: text(&parsed, &["provider"]).unwrap_or_else(|| "external".to_string()),
@@ -151,10 +175,17 @@ pub async fn report_run(
     )
     .with_exit_code(exit_code);
     if outcome.ok {
-        if let Some(listing) =
-            crate::core::bot::agent_vm_hook::list_session_folder(identity.user_id, identity.session_id, "output").await
+        if let Some(listing) = crate::core::bot::agent_vm_hook::list_session_folder(
+            identity.user_id,
+            identity.session_id,
+            "output",
+        )
+        .await
         {
-            outcome.files = listing.into_iter().map(|(name, _)| format!("output/{name}")).collect();
+            outcome.files = listing
+                .into_iter()
+                .map(|(name, _)| format!("output/{name}"))
+                .collect();
         }
     }
     report(identity, receipt, &outcome).await;
@@ -170,7 +201,10 @@ pub async fn report_run(
 /// the Agent (VM) switch off they are refused here, before any Drive work.
 #[cfg(feature = "drive")]
 pub async fn run_drive_tool(identity: &SessionIdentity<'_>, name: &str, args: &str) -> bool {
-    if !matches!(name, "drive_fetch" | "drive_save" | "save_to_external_drive") {
+    if !matches!(
+        name,
+        "drive_fetch" | "drive_save" | "save_to_external_drive"
+    ) {
         return false;
     }
     if !identity.agent_vm_enabled {
@@ -181,7 +215,9 @@ pub async fn run_drive_tool(identity: &SessionIdentity<'_>, name: &str, args: &s
         if let Some(ticket) = gate_drive_fetch(identity, args).await {
             let receipt = ticket.receipt();
             let scope = ModelOnly::begin(identity.session_id);
-            let fetched = crate::core::bot::pipeline::native_drive::run_drive_fetch(identity, args, ticket).await;
+            let fetched =
+                crate::core::bot::pipeline::native_drive::run_drive_fetch(identity, args, ticket)
+                    .await;
             drop(scope);
             report(identity, &receipt, &fetched.into()).await;
         }

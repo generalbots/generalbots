@@ -378,7 +378,13 @@ pub(super) async fn get_bot_names_in_branch(
             .unwrap_or(Default::default())
     })
     .await
-    .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v)
+    .map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    )
 }
 
 #[cfg(test)]

@@ -167,7 +167,12 @@ impl UserDriveVectorDB {
         let scope = VectorScope::new(self.bot_id, self.user_id);
         let filter = build_effective_filter(&scope, query);
         let points = client
-            .search_points(&self.collection_name, &query_embedding, query.limit, Some(filter))
+            .search_points(
+                &self.collection_name,
+                &query_embedding,
+                query.limit,
+                Some(filter),
+            )
             .await?;
 
         let mut results = Vec::new();
@@ -264,10 +269,19 @@ fn file_payload(file: &FileDocument, scope: &VectorScope) -> Result<botqdrant::P
 #[cfg(feature = "vectordb")]
 fn build_effective_filter(scope: &VectorScope, query: &FileSearchQuery) -> serde_json::Value {
     let mut filter = scope.as_qdrant_filter();
-    if let Some(must) = filter.get_mut("must").and_then(serde_json::Value::as_array_mut) {
-        if let Some(v) = &query.bucket { must.push(serde_json::json!({"key":"bucket","match":{"value":v}})); }
-        if let Some(v) = &query.file_type { must.push(serde_json::json!({"key":"file_type","match":{"value":v}})); }
-        for v in &query.tags { must.push(serde_json::json!({"key":"tags","match":{"value":v}})); }
+    if let Some(must) = filter
+        .get_mut("must")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        if let Some(v) = &query.bucket {
+            must.push(serde_json::json!({"key":"bucket","match":{"value":v}}));
+        }
+        if let Some(v) = &query.file_type {
+            must.push(serde_json::json!({"key":"file_type","match":{"value":v}}));
+        }
+        for v in &query.tags {
+            must.push(serde_json::json!({"key":"tags","match":{"value":v}}));
+        }
     }
     filter
 }
@@ -332,9 +346,8 @@ mod scope_recheck_tests {
         // `'static`, so it owns an Arc clone of the grant state.
         let granted = std::sync::Arc::new(std::sync::Mutex::new(true));
         let g = std::sync::Arc::clone(&granted);
-        let verifier = move |_scope: &VectorScope, _path: &str, _bucket: &str| {
-            g.lock().is_ok_and(|v| *v)
-        };
+        let verifier =
+            move |_scope: &VectorScope, _path: &str, _bucket: &str| g.lock().is_ok_and(|v| *v);
         assert!(chunk_is_authorized(
             &scope,
             &payload,
@@ -381,18 +394,31 @@ mod filter_tests {
 
     fn query() -> FileSearchQuery {
         FileSearchQuery {
-            query_text: "q".into(), bucket: Some("finance".into()), file_type: Some("pdf".into()),
-            date_from: None, date_to: None, tags: vec!["hr".into()], limit: 10,
+            query_text: "q".into(),
+            bucket: Some("finance".into()),
+            file_type: Some("pdf".into()),
+            date_from: None,
+            date_to: None,
+            tags: vec!["hr".into()],
+            limit: 10,
         }
     }
 
     fn document() -> FileDocument {
         FileDocument {
-            id: "f1".into(), file_path: "docs/a.pdf".into(), file_name: "a.pdf".into(),
-            file_type: "pdf".into(), file_size: 1, bucket: "finance".into(),
-            content_text: "x".into(), content_summary: None, mime_type: None,
-            created_at: chrono::Utc::now(), modified_at: chrono::Utc::now(),
-            indexed_at: chrono::Utc::now(), tags: vec!["hr".into()],
+            id: "f1".into(),
+            file_path: "docs/a.pdf".into(),
+            file_name: "a.pdf".into(),
+            file_type: "pdf".into(),
+            file_size: 1,
+            bucket: "finance".into(),
+            content_text: "x".into(),
+            content_summary: None,
+            mime_type: None,
+            created_at: chrono::Utc::now(),
+            modified_at: chrono::Utc::now(),
+            indexed_at: chrono::Utc::now(),
+            tags: vec!["hr".into()],
         }
     }
 
@@ -406,9 +432,15 @@ mod filter_tests {
         assert_eq!(must.len(), 5, "{filter}");
         assert!(must.iter().any(|c| c["key"] == "scope_bot_id"));
         assert!(must.iter().any(|c| c["key"] == "scope_user_id"));
-        assert!(must.iter().any(|c| c["key"] == "bucket" && c["match"]["value"] == "finance"));
-        assert!(must.iter().any(|c| c["key"] == "file_type" && c["match"]["value"] == "pdf"));
-        assert!(must.iter().any(|c| c["key"] == "tags" && c["match"]["value"] == "hr"));
+        assert!(must
+            .iter()
+            .any(|c| c["key"] == "bucket" && c["match"]["value"] == "finance"));
+        assert!(must
+            .iter()
+            .any(|c| c["key"] == "file_type" && c["match"]["value"] == "pdf"));
+        assert!(must
+            .iter()
+            .any(|c| c["key"] == "tags" && c["match"]["value"] == "hr"));
     }
 
     /// Simulate Qdrant's `must` evaluation: a foreign bucket/tag document
@@ -425,11 +457,16 @@ mod filter_tests {
 
         let must = filter["must"].as_array().expect("must");
         let matches = must.iter().all(|c| match c["key"].as_str() {
-            Some("tags") => payload["tags"].as_array().is_some_and(|t| t.contains(&c["match"]["value"])),
+            Some("tags") => payload["tags"]
+                .as_array()
+                .is_some_and(|t| t.contains(&c["match"]["value"])),
             Some(key) => payload.get(key) == Some(&c["match"]["value"]),
             None => false,
         });
-        assert!(!matches, "a foreign bucket/file_type/tag must yield no results");
+        assert!(
+            !matches,
+            "a foreign bucket/file_type/tag must yield no results"
+        );
     }
 
     /// The stored values must be native JSON, not `v.to_string()` wrapped
@@ -441,6 +478,9 @@ mod filter_tests {
         assert_eq!(payload["bucket"], Value::String("finance".into()));
         assert_eq!(payload["file_type"], Value::String("pdf".into()));
         assert_eq!(payload["tags"], json!(["hr"]));
-        assert_eq!(payload["scope_bot_id"], Value::String(scope.bot_id.to_string()));
+        assert_eq!(
+            payload["scope_bot_id"],
+            Value::String(scope.bot_id.to_string())
+        );
     }
 }

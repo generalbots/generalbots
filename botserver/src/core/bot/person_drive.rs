@@ -63,7 +63,10 @@ pub async fn save_conversation_file(
     if let Err(error) = drive.create_bucket_if_not_exists(&bucket).await {
         botlog::safe_warn!("person drive: preparing the person's area failed: {error}");
     }
-    match drive.put_object(&bucket, &key, bytes, Some(drive_bridge::content_type(name))).await {
+    match drive
+        .put_object(&bucket, &key, bytes, Some(drive_bridge::content_type(name)))
+        .await
+    {
         Ok(()) => Some(path),
         Err(error) => {
             botlog::safe_warn!("person drive: saving a conversation file failed: {error}");

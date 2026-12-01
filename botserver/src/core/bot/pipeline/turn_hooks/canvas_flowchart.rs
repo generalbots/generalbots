@@ -65,7 +65,11 @@ struct BotCtx {
     branch_id: Uuid,
 }
 
-async fn create_flowchart(state: &Arc<AppState>, bot_id: Uuid, user_id: Uuid) -> Result<Uuid, String> {
+async fn create_flowchart(
+    state: &Arc<AppState>,
+    bot_id: Uuid,
+    user_id: Uuid,
+) -> Result<Uuid, String> {
     let conn = state.conn.clone();
     tokio::task::spawn_blocking(move || create_flowchart_blocking(&conn, bot_id, user_id))
         .await
@@ -107,14 +111,86 @@ fn create_flowchart_blocking(
     .map_err(|e| e.to_string())?;
 
     let nodes = vec![
-        ("rectangle", 520.0, 40.0, 220.0, 60.0, "Início", "#dbeafe", "#1d4ed8"),
-        ("rectangle", 480.0, 150.0, 300.0, 70.0, "Solicitação de compra", "#e0f2fe", "#0369a1"),
-        ("rectangle", 480.0, 270.0, 300.0, 70.0, "Revisão do gestor", "#fef3c7", "#b45309"),
-        ("rectangle", 220.0, 400.0, 260.0, 70.0, "Aprovado", "#dcfce7", "#15803d"),
-        ("rectangle", 640.0, 400.0, 260.0, 70.0, "Rejeitado", "#fee2e2", "#b91c1c"),
-        ("rectangle", 220.0, 530.0, 260.0, 70.0, "Emitir pedido", "#ede9fe", "#6d28d9"),
-        ("rectangle", 640.0, 530.0, 260.0, 70.0, "Notificar solicitante", "#fce7f3", "#be185d"),
-        ("rectangle", 520.0, 660.0, 220.0, 60.0, "Fim", "#dbeafe", "#1d4ed8"),
+        (
+            "rectangle",
+            520.0,
+            40.0,
+            220.0,
+            60.0,
+            "Início",
+            "#dbeafe",
+            "#1d4ed8",
+        ),
+        (
+            "rectangle",
+            480.0,
+            150.0,
+            300.0,
+            70.0,
+            "Solicitação de compra",
+            "#e0f2fe",
+            "#0369a1",
+        ),
+        (
+            "rectangle",
+            480.0,
+            270.0,
+            300.0,
+            70.0,
+            "Revisão do gestor",
+            "#fef3c7",
+            "#b45309",
+        ),
+        (
+            "rectangle",
+            220.0,
+            400.0,
+            260.0,
+            70.0,
+            "Aprovado",
+            "#dcfce7",
+            "#15803d",
+        ),
+        (
+            "rectangle",
+            640.0,
+            400.0,
+            260.0,
+            70.0,
+            "Rejeitado",
+            "#fee2e2",
+            "#b91c1c",
+        ),
+        (
+            "rectangle",
+            220.0,
+            530.0,
+            260.0,
+            70.0,
+            "Emitir pedido",
+            "#ede9fe",
+            "#6d28d9",
+        ),
+        (
+            "rectangle",
+            640.0,
+            530.0,
+            260.0,
+            70.0,
+            "Notificar solicitante",
+            "#fce7f3",
+            "#be185d",
+        ),
+        (
+            "rectangle",
+            520.0,
+            660.0,
+            220.0,
+            60.0,
+            "Fim",
+            "#dbeafe",
+            "#1d4ed8",
+        ),
     ];
     for (i, (kind, x, y, w, h, text, fill, stroke)) in nodes.iter().enumerate() {
         let props = json!({

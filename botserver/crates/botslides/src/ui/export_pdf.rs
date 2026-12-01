@@ -41,6 +41,36 @@ fn slide_text_lines(slide: &Slide, idx: usize) -> Vec<(String, f32)> {
                     }
                 }
             }
+        } else if element.element_type == "chart" {
+            // #3095 — a generated chart slide must survive the PDF export: the
+            // title plus one line per point keeps the data readable on paper.
+            if let Some(ref chart) = element.content.chart_data {
+                if let Some(title) = element.content.text.as_deref() {
+                    let title = title.trim();
+                    if !title.is_empty() {
+                        lines.push((
+                            title.to_string(),
+                            14.0_f32,
+                            element.y as f32,
+                            element.x as f32,
+                        ));
+                    }
+                }
+                let values = chart
+                    .datasets
+                    .first()
+                    .map(|dataset| dataset.data.clone())
+                    .unwrap_or_default();
+                for (index, value) in values.iter().enumerate().take(12) {
+                    let label = chart.labels.get(index).cloned().unwrap_or_default();
+                    lines.push((
+                        format!("{label}: {value}"),
+                        12.0_f32,
+                        element.y as f32 + 20.0 + index as f32 * 16.0,
+                        element.x as f32,
+                    ));
+                }
+            }
         }
     }
     if lines.is_empty() {

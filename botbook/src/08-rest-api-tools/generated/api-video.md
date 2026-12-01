@@ -2,7 +2,7 @@
 
 # API / video
 
-86 routes in the `video` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+93 routes in the `video` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -24,7 +24,6 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/video/audio/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/cameras` | registered in crates/botvideo/src/routes.rs | yes | `botserver/crates/botvideo/src/routes.rs` |
 | POST | `/api/video/cameras` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
-| PUT | `/api/video/cameras` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | DELETE | `/api/video/clips/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/clips/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | POST | `/api/video/clips/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
@@ -35,8 +34,14 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/video/clips/:param/split` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/clips/:param/transition/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | POST | `/api/video/clips/:param/transition/:param` | registered in crates/botvideo/src/routes.rs | yes | `botserver/crates/botvideo/src/routes.rs` |
+| GET | `/api/video/exports/:param/download` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
+| POST | `/api/video/exports/:param/download` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/exports/:param/status` | registered in crates/botvideo/src/routes.rs | yes | `botserver/crates/botvideo/src/routes.rs` |
 | POST | `/api/video/exports/:param/status` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
+| GET | `/api/video/image-to-video` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
+| POST | `/api/video/image-to-video` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
+| GET | `/api/video/image-to-video/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
+| POST | `/api/video/image-to-video/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | DELETE | `/api/video/keyframes/:param` | registered in crates/botvideo/src/routes.rs | yes | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/keyframes/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | POST | `/api/video/keyframes/:param` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
@@ -47,6 +52,8 @@ Base URL: `http://localhost:8080` — see
 | DELETE | `/api/video/layers/:param/keyframes` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/layers/:param/keyframes` | registered in crates/botvideo/src/routes.rs | yes | `botserver/crates/botvideo/src/routes.rs` |
 | POST | `/api/video/layers/:param/keyframes` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
+| GET | `/api/video/motion-templates` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
+| POST | `/api/video/motion-templates` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | DELETE | `/api/video/projects` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |
 | GET | `/api/video/projects` | registered in crates/botvideo/src/routes.rs | yes | `botserver/crates/botvideo/src/routes.rs` |
 | POST | `/api/video/projects` | schema not modeled | no | `botserver/crates/botvideo/src/routes.rs` |

@@ -37,8 +37,7 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
         )
         .route(
             "/api/settings/custom-instructions",
-            get(super::custom_instructions::handle_get)
-                .put(super::custom_instructions::handle_put),
+            get(super::custom_instructions::handle_get).put(super::custom_instructions::handle_put),
         )
         .route(
             "/api/manifest",

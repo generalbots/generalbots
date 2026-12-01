@@ -268,7 +268,10 @@ mod tests {
 
     #[test]
     fn localhost_cache_urls_use_the_ipv4_loopback() {
-        assert_eq!(ipv4_loopback("redis://localhost:6379"), "redis://127.0.0.1:6379");
+        assert_eq!(
+            ipv4_loopback("redis://localhost:6379"),
+            "redis://127.0.0.1:6379"
+        );
         assert_eq!(
             ipv4_loopback("redis://:secret@localhost:6379/2"),
             "redis://:secret@127.0.0.1:6379/2"
@@ -277,8 +280,14 @@ mod tests {
 
     #[test]
     fn other_cache_urls_are_left_alone() {
-        assert_eq!(ipv4_loopback("rediss://localhost:6380"), "rediss://localhost:6380");
-        assert_eq!(ipv4_loopback("redis://cache.internal:6379"), "redis://cache.internal:6379");
+        assert_eq!(
+            ipv4_loopback("rediss://localhost:6380"),
+            "rediss://localhost:6380"
+        );
+        assert_eq!(
+            ipv4_loopback("redis://cache.internal:6379"),
+            "redis://cache.internal:6379"
+        );
         assert_eq!(ipv4_loopback(""), "");
     }
 

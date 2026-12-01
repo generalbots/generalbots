@@ -18,7 +18,10 @@ const OLD: &str = "9f8e7d6c-0000-4000-8000-000000000002";
 fn a_folder_is_matched_by_the_session_id_suffix() {
     let sessions = vec![session(MINE, "Memorando", 20)];
     let owner = owner_of("Memorando-de-vacinação-1a2b3c4d", &sessions);
-    assert_eq!(owner.and_then(|o| o.conversation_id), Uuid::parse_str(MINE).ok());
+    assert_eq!(
+        owner.and_then(|o| o.conversation_id),
+        Uuid::parse_str(MINE).ok()
+    );
 }
 
 #[test]
@@ -49,27 +52,72 @@ fn grouping_keeps_only_owned_folders_newest_first() {
     ];
     let folders = group(&objects, &sessions);
     let names: Vec<&str> = folders.iter().map(|f| f.folder.as_str()).collect();
-    assert_eq!(names, vec!["Novo-1a2b3c4d"], "the title-only folder is not listed");
+    assert_eq!(
+        names,
+        vec!["Novo-1a2b3c4d"],
+        "the title-only folder is not listed"
+    );
     let first = &folders[0];
     assert_eq!(first.files.len(), 2);
     assert_eq!(first.files[1].name, "plan.xlsx");
-    assert_eq!(first.files[1].path, "conversations/Novo-1a2b3c4d/sub/plan.xlsx");
-    assert!(folders.iter().all(|f| f.files.iter().all(|file| file.name != "secret.pdf")));
+    assert_eq!(
+        first.files[1].path,
+        "conversations/Novo-1a2b3c4d/sub/plan.xlsx"
+    );
+    assert!(folders
+        .iter()
+        .all(|f| f.files.iter().all(|file| file.name != "secret.pdf")));
 }
 
 #[test]
 fn paths_outside_a_conversation_folder_are_refused() {
-    assert_eq!(validate_path("conversations/Novo-1a2b3c4d/memo.docx"), Ok("Novo-1a2b3c4d"));
+    assert_eq!(
+        validate_path("conversations/Novo-1a2b3c4d/memo.docx"),
+        Ok("Novo-1a2b3c4d")
+    );
     assert_eq!(validate_path(""), Err(PathRefusal::Empty));
-    assert_eq!(validate_path("/conversations/a/b.txt"), Err(PathRefusal::Absolute));
-    assert_eq!(validate_path("C:/conversations/a/b.txt"), Err(PathRefusal::Absolute));
-    assert_eq!(validate_path("\\\\server\\share"), Err(PathRefusal::Absolute));
-    assert_eq!(validate_path("conversations/../secrets/x"), Err(PathRefusal::Traversal));
-    assert_eq!(validate_path("conversations/a/../../x"), Err(PathRefusal::Traversal));
-    assert_eq!(validate_path("conversations/a/./b"), Err(PathRefusal::Traversal));
-    assert_eq!(validate_path("conversations//b"), Err(PathRefusal::Traversal));
-    assert_eq!(validate_path("conversations/a\\..\\b"), Err(PathRefusal::Traversal));
-    assert_eq!(validate_path("conversations/a/b\u{0}.txt"), Err(PathRefusal::Traversal));
-    assert_eq!(validate_path("documents/a/b.txt"), Err(PathRefusal::OutsideConversations));
-    assert_eq!(validate_path("conversations/a"), Err(PathRefusal::OutsideConversations));
+    assert_eq!(
+        validate_path("/conversations/a/b.txt"),
+        Err(PathRefusal::Absolute)
+    );
+    assert_eq!(
+        validate_path("C:/conversations/a/b.txt"),
+        Err(PathRefusal::Absolute)
+    );
+    assert_eq!(
+        validate_path("\\\\server\\share"),
+        Err(PathRefusal::Absolute)
+    );
+    assert_eq!(
+        validate_path("conversations/../secrets/x"),
+        Err(PathRefusal::Traversal)
+    );
+    assert_eq!(
+        validate_path("conversations/a/../../x"),
+        Err(PathRefusal::Traversal)
+    );
+    assert_eq!(
+        validate_path("conversations/a/./b"),
+        Err(PathRefusal::Traversal)
+    );
+    assert_eq!(
+        validate_path("conversations//b"),
+        Err(PathRefusal::Traversal)
+    );
+    assert_eq!(
+        validate_path("conversations/a\\..\\b"),
+        Err(PathRefusal::Traversal)
+    );
+    assert_eq!(
+        validate_path("conversations/a/b\u{0}.txt"),
+        Err(PathRefusal::Traversal)
+    );
+    assert_eq!(
+        validate_path("documents/a/b.txt"),
+        Err(PathRefusal::OutsideConversations)
+    );
+    assert_eq!(
+        validate_path("conversations/a"),
+        Err(PathRefusal::OutsideConversations)
+    );
 }

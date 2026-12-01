@@ -220,7 +220,9 @@ pub(super) fn parse_int(bytes: &[u8]) -> Option<i64> {
 }
 
 pub(super) fn arity(command: &str) -> Reply {
-    Reply::error(format!("ERR wrong number of arguments for '{command}' command"))
+    Reply::error(format!(
+        "ERR wrong number of arguments for '{command}' command"
+    ))
 }
 
 pub(super) fn syntax() -> Reply {

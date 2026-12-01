@@ -11,9 +11,7 @@ use crate::responses::*;
 use crate::routes::AppState;
 use crate::safe_error::SafeErrorResponse;
 
-pub async fn list_templates(
-    State(_state): State<Arc<AppState>>,
-) -> impl IntoResponse {
+pub async fn list_templates(State(_state): State<Arc<AppState>>) -> impl IntoResponse {
     let templates = vec![
         TemplateInfo {
             id: "social-promo".to_string(),

@@ -34,7 +34,13 @@ pub(crate) struct AgentLimit {
 impl AgentLimit {
     #[cfg(any(feature = "agent-vm", test))]
     pub(crate) fn encode(&self) -> String {
-        format!("{PREFIX}{}", serde_json::to_string(self).unwrap_or_else(|e| { log::debug!("using default for agent limit encoding: {e}"); Default::default() }))
+        format!(
+            "{PREFIX}{}",
+            serde_json::to_string(self).unwrap_or_else(|e| {
+                log::debug!("using default for agent limit encoding: {e}");
+                Default::default()
+            })
+        )
     }
 
     fn decode(error: &str) -> Option<Self> {
@@ -63,7 +69,11 @@ pub(super) fn refusal_for(error: &str) -> Option<RefusalError> {
         "You have reached the usage limit of your {} plan. Choose another model meanwhile.",
         limit.label
     );
-    let content = if shown.is_empty() { fallback } else { shown.clone() };
+    let content = if shown.is_empty() {
+        fallback
+    } else {
+        shown.clone()
+    };
     let mut refusal = RefusalError::new(AGENT_LIMIT_REACHED, content)
         .param("agent", limit.agent)
         .param("label", limit.label);
@@ -93,7 +103,9 @@ mod tests {
     #[test]
     fn a_spent_plan_becomes_a_refusal_with_its_reset() {
         let error = codex(Some("2026-11-22T22:15:11Z")).encode();
-        let Some(refusal) = refusal_for(&error) else { panic!("not recognised") };
+        let Some(refusal) = refusal_for(&error) else {
+            panic!("not recognised")
+        };
         assert_eq!(refusal.code, Some(AGENT_LIMIT_REACHED));
         assert_eq!(refusal.params["agent"], "codex-cli");
         assert_eq!(refusal.params["label"], "Codex");
@@ -108,9 +120,13 @@ mod tests {
 
     #[test]
     fn an_unknown_reset_is_left_out() {
-        let Some(refusal) = refusal_for(&codex(None).encode()) else { panic!("not recognised") };
+        let Some(refusal) = refusal_for(&codex(None).encode()) else {
+            panic!("not recognised")
+        };
         assert!(!refusal.params.contains_key("reset"));
-        let Some(bad) = refusal_for(&codex(Some("10:15 PM")).encode()) else { panic!("not recognised") };
+        let Some(bad) = refusal_for(&codex(Some("10:15 PM")).encode()) else {
+            panic!("not recognised")
+        };
         assert!(!bad.params.contains_key("reset"));
     }
 
@@ -119,7 +135,10 @@ mod tests {
         // The attempt loop checks `refusal_for` before `classify`: a spent
         // plan ends the turn instead of reaching the retry branch.
         assert!(refusal_for(&codex(None).encode()).is_some());
-        assert_eq!(classify(&codex(None).encode()), LlmErrorCode::ModelRateLimited);
+        assert_eq!(
+            classify(&codex(None).encode()),
+            LlmErrorCode::ModelRateLimited
+        );
         let short = "429 rate limit: Rate limit reached for gpt-5, try again in 20ms";
         assert!(refusal_for(short).is_none());
         assert_eq!(classify(short), LlmErrorCode::ModelRateLimited);

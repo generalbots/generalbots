@@ -8,7 +8,11 @@ pub async fn handle_autotask_create(
     Form(payload): Form<AutotaskRequest>,
 ) -> impl IntoResponse {
     let locale = botcore::i18n::locale_from_headers(&headers);
-    let intent = payload.intent.unwrap_or(Default::default()).trim().to_string();
+    let intent = payload
+        .intent
+        .unwrap_or(Default::default())
+        .trim()
+        .to_string();
     if intent.is_empty() {
         return Json(serde_json::json!({
             "ok": false,
@@ -156,7 +160,10 @@ pub async fn handle_contacts_search(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     use diesel::prelude::*;
 
-    let q = params.get("q").cloned().map_or_else(Default::default, |v| v);
+    let q = params
+        .get("q")
+        .cloned()
+        .map_or_else(Default::default, |v| v);
     let mut conn = pool_conn(&state)?;
 
     #[cfg(feature = "contacts")]

@@ -145,8 +145,11 @@ impl DriveMonitor {
                                         full_key,
                                         elapsed.num_minutes()
                                     );
-                                    if let Err(e) = self.file_repo.reset_file_fail_count(&full_key) {
-                                        log::warn!("Failed to reset fail count for {full_key}: {e}");
+                                    if let Err(e) = self.file_repo.reset_file_fail_count(&full_key)
+                                    {
+                                        log::warn!(
+                                            "Failed to reset fail count for {full_key}: {e}"
+                                        );
                                     }
                                 }
                             }

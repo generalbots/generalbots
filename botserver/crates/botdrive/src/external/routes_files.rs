@@ -194,7 +194,10 @@ pub async fn download_file(
                     .clone()
                     .unwrap_or_else(|| "application/octet-stream".to_string()),
             ),
-            (header::CONTENT_DISPOSITION, attachment_disposition(&row.name)),
+            (
+                header::CONTENT_DISPOSITION,
+                attachment_disposition(&row.name),
+            ),
         ],
         bytes,
     )

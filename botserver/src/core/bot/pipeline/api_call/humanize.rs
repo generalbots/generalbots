@@ -94,13 +94,13 @@ pub(super) fn grounded_numbers(text: &str, result: &serde_json::Value, user_text
     for token in decimal_tokens(user_text) {
         extend_with_candidates(&token, &mut allowed);
     }
-    decimal_tokens(text)
-        .iter()
-        .all(|token| number_candidates(token).iter().any(|value| {
+    decimal_tokens(text).iter().all(|token| {
+        number_candidates(token).iter().any(|value| {
             allowed
                 .iter()
                 .any(|grounded| approximately_equal(*value, *grounded))
-        }))
+        })
+    })
 }
 
 fn collect_numbers(value: &serde_json::Value, out: &mut Vec<f64>) {
@@ -145,7 +145,11 @@ fn decimal_tokens(text: &str) -> Vec<String> {
             }
             let token = &text[start..index];
             if token.contains('.') || token.contains(',') {
-                tokens.push(token.trim_matches(|c: char| c == '.' || c == ',').to_string());
+                tokens.push(
+                    token
+                        .trim_matches(|c: char| c == '.' || c == ',')
+                        .to_string(),
+                );
             }
         } else {
             index += 1;
@@ -168,7 +172,10 @@ fn number_candidates(token: &str) -> Vec<f64> {
     let mut values = Vec::new();
     for variant in variants {
         if let Ok(value) = variant.parse::<f64>() {
-            if !values.iter().any(|known| approximately_equal(value, *known)) {
+            if !values
+                .iter()
+                .any(|known| approximately_equal(value, *known))
+            {
                 values.push(value);
             }
         }
@@ -266,4 +273,3 @@ mod humanize_tests {
         ));
     }
 }
-

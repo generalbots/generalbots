@@ -338,8 +338,5 @@ pub async fn delete_note(
 pub fn configure_notes_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/notes", get(list_notes).post(create_note))
-        .route(
-            "/api/notes/:id",
-            patch(update_note).delete(delete_note),
-        )
+        .route("/api/notes/:id", patch(update_note).delete(delete_note))
 }

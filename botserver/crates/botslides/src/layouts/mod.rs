@@ -5,19 +5,31 @@
 //! a single-column body: the two editable placeholders the dialog promised
 //! never existed and the deck looked unchanged. The layouts that the toolbar
 //! advertises live here so the handler and the dialog cannot drift apart.
+//!
+//! #3095 — the poster is the seventh layout: prompt-to-poster generation and
+//! the insert dialog both build it through [`create_poster_slide`], so a poster
+//! can never fall back to a content slide.
 
 use crate::types::{
     ElementContent, ElementStyle, PresentationTheme, Slide, SlideBackground, SlideElement,
 };
 use uuid::Uuid;
 
+mod chart;
+mod poster;
+
+pub use chart::{chart_element, create_chart_slide, placeholder_chart};
+pub use poster::{apply_poster_text, create_poster_slide, PosterText};
+
 /// Layout names the insert dialog and the API accept, in dialog order.
-pub const LAYOUTS: [&str; 6] = [
+pub const LAYOUTS: [&str; 8] = [
     "title",
     "content",
     "two_column",
     "section",
     "image",
+    "chart",
+    "poster",
     "blank",
 ];
 
@@ -60,7 +72,7 @@ fn text_element(
         rotation: 0.0,
         content: ElementContent {
             text: Some(text.to_string()),
-            html: Some(format!("<p>{text}</p>")),
+            html: Some(crate::utils::tagged_html(text, "p")),
             src: None,
             shape_type: None,
             chart_data: None,

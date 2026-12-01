@@ -47,7 +47,10 @@ pub async fn upload_media(
         // No declared type is not a claim: the extension decides (an omitted
         // Content-Type must not be forced to `video/mp4`, or a poster image
         // would be refused as a mismatch).
-        let content_type = field.content_type().map(|s| s.to_string()).unwrap_or_else(String::new);
+        let content_type = field
+            .content_type()
+            .map(|s| s.to_string())
+            .unwrap_or_else(String::new);
 
         let data = match field.bytes().await {
             Ok(d) => d,
@@ -89,10 +92,12 @@ pub async fn upload_media(
                 );
             }
         };
-        let canon_file = std::path::Path::new(&file_path).canonicalize().unwrap_or_else(|_| {
-            // New file: parent must be the canonical upload dir.
-            canon_dir.join(&safe_name)
-        });
+        let canon_file = std::path::Path::new(&file_path)
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                // New file: parent must be the canonical upload dir.
+                canon_dir.join(&safe_name)
+            });
         if !canon_file.starts_with(&canon_dir) {
             return (
                 StatusCode::BAD_REQUEST,
@@ -128,7 +133,7 @@ pub async fn upload_media(
     )
 }
 
-fn sanitize_filename(name: &str) -> String {
+pub(crate) fn sanitize_filename(name: &str) -> String {
     // Path-injection guard: map every non-safe char to '_', then collapse any
     // separator/dot sequences so the stored name can never contain path
     // components (`..`, `/`, `\`) or sneak out of the upload dir.
@@ -142,9 +147,7 @@ fn sanitize_filename(name: &str) -> String {
             }
         })
         .collect();
-    let collapsed = flattened
-        .replace("..", "_")
-        .replace(['/', '\\'], "_");
+    let collapsed = flattened.replace("..", "_").replace(['/', '\\'], "_");
     if collapsed.is_empty() {
         "upload.bin".to_string()
     } else {

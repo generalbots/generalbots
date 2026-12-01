@@ -281,7 +281,10 @@ pub fn marker_content(request: &botconsent::PendingRequest) -> String {
             payload["preview"] = preview;
         }
         // #2448 criterion 4 — carry only an explicit batch id; a consent id is not one.
-        let supplied = request.detail.pointer("/params/batch_id").and_then(serde_json::Value::as_str);
+        let supplied = request
+            .detail
+            .pointer("/params/batch_id")
+            .and_then(serde_json::Value::as_str);
         if let Some(id) = supplied.filter(|id| !id.trim().is_empty()) {
             payload["batch_id"] = serde_json::json!(id);
         }
@@ -446,7 +449,10 @@ mod tests {
         // The marker is base64url-encoded, so assert on the structured preview
         // itself rather than on a plaintext substring of the encoded string.
         let derived = consent_preview(&request.detail);
-        assert!(derived.is_some(), "destructive request must yield a preview");
+        assert!(
+            derived.is_some(),
+            "destructive request must yield a preview"
+        );
         assert!(
             derived
                 .and_then(|value| value["entries"].as_array().cloned())

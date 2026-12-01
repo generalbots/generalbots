@@ -17,7 +17,12 @@ fn link_name(link: &str) -> Option<&str> {
 /// for the turn's report, or `None` when the turn produced no file. Sizes come
 /// from the `output/` listing (0 when the file is no longer listed).
 pub(super) fn files_frame(report: &PublishReport, listing: &[OutputFile]) -> Option<Value> {
-    let size_of = |name: &str| listing.iter().find(|file| file.name == name).map_or(0, |file| file.size);
+    let size_of = |name: &str| {
+        listing
+            .iter()
+            .find(|file| file.name == name)
+            .map_or(0, |file| file.size)
+    };
     let entry = |name: &str, drive: Option<&str>| {
         json!({
             "name": name,
@@ -32,7 +37,13 @@ pub(super) fn files_frame(report: &PublishReport, listing: &[OutputFile]) -> Opt
         .iter()
         .map(|item| entry(&item.name, Some(item.drive_key.as_str())))
         .collect();
-    files.extend(report.unsaved.iter().filter_map(|link| link_name(link)).map(|name| entry(name, None)));
+    files.extend(
+        report
+            .unsaved
+            .iter()
+            .filter_map(|link| link_name(link))
+            .map(|name| entry(name, None)),
+    );
     (!files.is_empty()).then(|| json!({"type": "files_produced", "files": files}))
 }
 
@@ -55,8 +66,16 @@ mod tests {
             unsaved: vec![output_link("dados.csv", session)],
         };
         let listing = vec![
-            OutputFile { name: "relatorio.pdf".into(), size: 2048, modified: 1 },
-            OutputFile { name: "dados.csv".into(), size: 10, modified: 1 },
+            OutputFile {
+                name: "relatorio.pdf".into(),
+                size: 2048,
+                modified: 1,
+            },
+            OutputFile {
+                name: "dados.csv".into(),
+                size: 10,
+                modified: 1,
+            },
         ];
         let frame = files_frame(&report, &listing).unwrap_or_default();
         assert_eq!(frame["type"], "files_produced");
@@ -65,7 +84,9 @@ mod tests {
         assert_eq!(files[0]["path"], "output/relatorio.pdf");
         assert_eq!(files[0]["size"], 2048);
         assert_eq!(files[0]["mime"], "application/pdf");
-        assert!(files[0]["drive_path"].as_str().is_some_and(|p| p.ends_with("/relatorio.pdf")));
+        assert!(files[0]["drive_path"]
+            .as_str()
+            .is_some_and(|p| p.ends_with("/relatorio.pdf")));
         assert_eq!(files[1]["name"], "dados.csv");
         assert!(files[1]["drive_path"].is_null());
     }
@@ -73,7 +94,10 @@ mod tests {
     #[test]
     fn a_turn_without_files_has_no_frame() {
         assert!(files_frame(&PublishReport::default(), &[]).is_none());
-        assert_eq!(link_name("[a b.pdf](vmfile:x/output/a b.pdf)"), Some("a b.pdf"));
+        assert_eq!(
+            link_name("[a b.pdf](vmfile:x/output/a b.pdf)"),
+            Some("a b.pdf")
+        );
         assert_eq!(link_name("texto"), None);
     }
 }

@@ -173,13 +173,25 @@ pub async fn submit_op(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
     if !sanitize_resource(&body.resource_type, &body.resource_id) {
-        return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-resource"));
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-resource",
+        ));
     }
     if body.base_version < 0 {
-        return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-base-version"));
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-base-version",
+        ));
     }
     if body.op_type.trim().is_empty() || body.op_type.len() > 32 {
-        return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-op-type"));
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-op-type",
+        ));
     }
 
     let ty = body.resource_type;
@@ -200,7 +212,11 @@ pub async fn submit_op(
     // from the caller's verified claims against persisted grants, never from
     // the request body, so a foreign tenant cannot append to another's log.
     if !has_collab_access(&mut conn, &user, &ty, &id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     let outcome: Result<serde_json::Value, diesel::result::Error> = conn.transaction(|tx| {
@@ -241,9 +257,7 @@ pub async fn submit_op(
         }))
     });
 
-    let body = outcome.map_err(|e| {
-        err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e)
-    })?;
+    let body = outcome.map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok(Json(body))
 }
@@ -264,14 +278,22 @@ pub async fn list_ops(
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
     if !sanitize_resource(&params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-resource"));
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-resource",
+        ));
     }
     let mut conn = state
         .conn
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     #[derive(QueryableByName)]

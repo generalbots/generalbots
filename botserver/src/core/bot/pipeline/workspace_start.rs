@@ -63,7 +63,8 @@ fn spawn_start(
 ) -> JoinHandle<Result<AgentSessionRow, WorkspaceError>> {
     tokio::spawn(async move {
         let result =
-            crate::core::bot::agent_vm_hook::ensure_agent_vm_result(session_id, user_id, bot_uuid).await;
+            crate::core::bot::agent_vm_hook::ensure_agent_vm_result(session_id, user_id, bot_uuid)
+                .await;
         workspace_ready::note_check(user_id, result.is_ok());
         result
     })
@@ -85,7 +86,10 @@ async fn wait_for(
     match tokio::time::timeout(limit, task).await {
         Err(_) => None,
         Ok(Ok(result)) => Some(result),
-        Ok(Err(join_error)) => Some(Err((500, format!("workspace start task failed: {join_error}")))),
+        Ok(Err(join_error)) => Some(Err((
+            500,
+            format!("workspace start task failed: {join_error}"),
+        ))),
     }
 }
 
@@ -149,7 +153,9 @@ pub(super) fn check_in_background(identity: &SessionIdentity<'_>) {
                 botlog::safe_warn!("background workspace check for user {user_id}: {error}");
             }
             Err(join_error) => {
-                botlog::safe_warn!("background workspace check for user {user_id} failed: {join_error}");
+                botlog::safe_warn!(
+                    "background workspace check for user {user_id} failed: {join_error}"
+                );
             }
         }
     });
@@ -185,14 +191,20 @@ fn needs_workspace(identity: &SessionIdentity<'_>, model_preference: &str) -> bo
         Some((agent, _)) => agent.to_string(),
         None => botcore::config::ConfigManager::new(identity.state.conn.clone())
             .get_config(&identity.bot_uuid, "llm-provider", Some(""))
-            .unwrap_or_else(|e| { log::debug!("using default for llm-provider config: {e}"); Default::default() }),
+            .unwrap_or_else(|e| {
+                log::debug!("using default for llm-provider config: {e}");
+                Default::default()
+            }),
     };
     is_workspace_provider(&provider)
 }
 
 fn is_workspace_provider(provider: &str) -> bool {
     use crate::core::ai_accounts as acc;
-    matches!(provider.trim(), acc::CLAUDE_CODE | acc::CODEX_CLI | acc::ANTIGRAVITY)
+    matches!(
+        provider.trim(),
+        acc::CLAUDE_CODE | acc::CODEX_CLI | acc::ANTIGRAVITY
+    )
 }
 
 /// Before a subscription-CLI turn: make sure the workspace runs, showing the
@@ -212,8 +224,11 @@ pub(super) async fn before_subscription_turn(
     let user_id = identity.user_id;
     let locale = botcore::i18n::locale_for_user_pool(&identity.state.conn, user_id);
     if botagent::vm::start_in_progress(&user_id) && timed_out_recently(user_id) {
-        return Err(workspace_refusal(identity, model_preference,
-            botcore::i18n::t(&locale, "error-workspace-start-timeout")));
+        return Err(workspace_refusal(
+            identity,
+            model_preference,
+            botcore::i18n::t(&locale, "error-workspace-start-timeout"),
+        ));
     }
     // Verified a moment ago and still recorded running: the check that runs
     // beside the turn (`agent_vm_context`) keeps it honest, so this turn
@@ -240,7 +255,10 @@ pub(super) async fn before_subscription_turn(
     }
     let result = wait_for(&mut task, START_BUDGET.saturating_sub(quiet)).await;
     let outcome = finish(identity, result);
-    let message = outcome.as_ref().err().map(|error| user_message(error, &locale));
+    let message = outcome
+        .as_ref()
+        .err()
+        .map(|error| user_message(error, &locale));
     if let Some(progress) = progress.as_ref() {
         match &message {
             None => progress.finish(PHASE_INFRA, STEP, "ok", "").await,
@@ -278,7 +296,10 @@ fn workspace_refusal(
         .unwrap_or_else(|| {
             botcore::config::ConfigManager::new(identity.state.conn.clone())
                 .get_config(&identity.bot_uuid, "llm-provider", Some(""))
-                .unwrap_or_else(|e| { log::debug!("using default for llm-provider config: {e}"); Default::default() })
+                .unwrap_or_else(|e| {
+                    log::debug!("using default for llm-provider config: {e}");
+                    Default::default()
+                })
         });
     let label = acc::provider_label(&agent);
     botlog::safe_warn!(
@@ -303,8 +324,11 @@ fn service_message_key(error: &WorkspaceError) -> Option<&'static str> {
     ]
     .into_iter()
     .find(|code| error.1.starts_with(code))?;
-    let envelope = botsecurity_core::error_sanitizer::SafeErrorResponse::new("workspace_error", error.1.clone())
-        .with_code(code);
+    let envelope = botsecurity_core::error_sanitizer::SafeErrorResponse::new(
+        "workspace_error",
+        error.1.clone(),
+    )
+    .with_code(code);
     match botagent::vm::service_code(&envelope)? {
         botagent::vm::SERVICE_RESTARTING_CODE => Some("error-workspace-service-restarting"),
         botagent::vm::SERVICE_FAILED_CODE => Some("error-workspace-service-failed"),
@@ -357,11 +381,26 @@ mod tests {
 
     #[test]
     fn a_service_failure_gets_its_own_message() {
-        let restarting = (503, format!("{}: restarting", botagent::vm::SERVICE_RESTARTING_CODE));
-        let failed = (503, format!("{}: no answer", botagent::vm::SERVICE_FAILED_CODE));
-        assert_eq!(service_message_key(&restarting), Some("error-workspace-service-restarting"));
-        assert_eq!(service_message_key(&failed), Some("error-workspace-service-failed"));
-        assert_eq!(service_message_key(&(500, "incus_service_failed".to_string())), None);
+        let restarting = (
+            503,
+            format!("{}: restarting", botagent::vm::SERVICE_RESTARTING_CODE),
+        );
+        let failed = (
+            503,
+            format!("{}: no answer", botagent::vm::SERVICE_FAILED_CODE),
+        );
+        assert_eq!(
+            service_message_key(&restarting),
+            Some("error-workspace-service-restarting")
+        );
+        assert_eq!(
+            service_message_key(&failed),
+            Some("error-workspace-service-failed")
+        );
+        assert_eq!(
+            service_message_key(&(500, "incus_service_failed".to_string())),
+            None
+        );
         assert_eq!(service_message_key(&(503, "other".to_string())), None);
         botcore::i18n::ensure_initialized();
         let en = botcore::i18n::Locale::new("en").unwrap_or_default();
@@ -382,7 +421,9 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(30)).await;
             Err((500, "late".to_string()))
         });
-        assert!(wait_for(&mut task, Duration::from_millis(50)).await.is_none());
+        assert!(wait_for(&mut task, Duration::from_millis(50))
+            .await
+            .is_none());
         assert!(!task.is_finished());
         task.abort();
     }

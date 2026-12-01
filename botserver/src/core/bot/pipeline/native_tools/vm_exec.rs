@@ -5,11 +5,9 @@ use super::super::types::SessionIdentity;
 use super::super::workspace_progress::{WorkspaceProgress, PHASE_TOOL};
 use super::program_repair::repair_program;
 use super::render::render_result;
-use super::{send, tell_model, ModelOnly};
-use super::vm_budget::{
-    timeout_cap_ms, workspace_budget_ms, workspace_failure_message,
-};
+use super::vm_budget::{timeout_cap_ms, workspace_budget_ms, workspace_failure_message};
 use super::vm_trace::trace_event;
+use super::{send, tell_model, ModelOnly};
 
 /// #2152 — the one-shot syntax repair shares the turn's provider. Past this
 /// budget the run reports the original error instead of leaving the chat on
@@ -24,7 +22,10 @@ pub(super) async fn run_vm_exec(identity: &SessionIdentity<'_>, args: &str) {
     let parsed: serde_json::Value = match super::super::native_args::parse_args(args) {
         Ok(value) => value,
         Err(e) => {
-            tell_model(identity.session_id, &format!("Could not read the execution request: {e}"));
+            tell_model(
+                identity.session_id,
+                &format!("Could not read the execution request: {e}"),
+            );
             return;
         }
     };
@@ -45,11 +46,17 @@ pub(super) async fn run_vm_exec(identity: &SessionIdentity<'_>, args: &str) {
         .unwrap_or(trimmed)
         .trim_end();
     if code.trim().is_empty() {
-        tell_model(identity.session_id, "The execution request had no code. Send the program to run in `code`.");
+        tell_model(
+            identity.session_id,
+            "The execution request had no code. Send the program to run in `code`.",
+        );
         return;
     }
     if !matches!(language, "python" | "node" | "shell") {
-        tell_model(identity.session_id, "Unsupported language. Use `python`, `node` or `shell`.");
+        tell_model(
+            identity.session_id,
+            "Unsupported language. Use `python`, `node` or `shell`.",
+        );
         return;
     }
 
@@ -84,8 +91,11 @@ pub(super) async fn run_vm_exec(identity: &SessionIdentity<'_>, args: &str) {
         .get("background")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    let action = super::super::vm_consent::tools::program_action(language, code, &packages, background, false);
-    let Some(ticket) = super::super::vm_consent::tools::gate_or_explain(identity, &action).await else {
+    let action = super::super::vm_consent::tools::program_action(
+        language, code, &packages, background, false,
+    );
+    let Some(ticket) = super::super::vm_consent::tools::gate_or_explain(identity, &action).await
+    else {
         return;
     };
     let receipt = ticket.receipt();
@@ -174,7 +184,8 @@ pub(super) async fn run_vm_exec(identity: &SessionIdentity<'_>, args: &str) {
     // #2046 — the program's stdout is streamed so trace markers become table
     // rows while it runs. A run without markers behaves like before.
     let (trace_tx, mut trace_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut trace_rows: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut trace_rows: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
     let mut exit_code: Option<i32> = None;
     let streamed = async {
         let exec = crate::core::bot::agent_vm_hook::exec_with_wake_events(
@@ -322,7 +333,12 @@ pub(super) async fn run_vm_exec(identity: &SessionIdentity<'_>, args: &str) {
                 // The repair is its own step on the run card.
                 if let Some(progress) = progress.as_ref() {
                     progress
-                        .start(PHASE_TOOL, "repair", "Fixing the program", "One automatic repair pass")
+                        .start(
+                            PHASE_TOOL,
+                            "repair",
+                            "Fixing the program",
+                            "One automatic repair pass",
+                        )
                         .await;
                 }
                 // One repair pass: long generated programs occasionally carry a
@@ -397,9 +413,11 @@ pub(super) async fn run_vm_exec(identity: &SessionIdentity<'_>, args: &str) {
             let stdout = super::vm_trace::strip_trace_lines(&stdout);
             let rendered = render_result(user_id, session_id, ok, &stdout, &stderr).await;
             let message = if let Some(why) = repair_refused {
-                format!("The automatic fix was not used because {why}. Here is the original error.
+                format!(
+                    "The automatic fix was not used because {why}. Here is the original error.
 
-{rendered}")
+{rendered}"
+                )
             } else if repair_failed {
                 format!(
                     "The automatic fix did not work, so here is the original error.\n\n{rendered}"

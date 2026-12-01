@@ -48,9 +48,14 @@ async fn recover_inner(state: Arc<AppState>) {
     if runtime_ctl::port_open().await {
         return;
     }
-    let Some(desired) = desired_from_state(&state) else { return };
+    let Some(desired) = desired_from_state(&state) else {
+        return;
+    };
 
-    log::info!("[local_recovery] background recovery for {}", desired.model_file);
+    log::info!(
+        "[local_recovery] background recovery for {}",
+        desired.model_file
+    );
     let outcome = runtime_ctl::ensure(&desired).await;
     match &outcome {
         runtime_ctl::EnsureOutcome::Started => {
@@ -70,11 +75,7 @@ async fn recover_inner(state: Arc<AppState>) {
 /// Before the first attempt of a turn that targets the local engine, make
 /// sure the port is reachable. When it is not, runs inline recovery with
 /// progress frames. Returns immediately when the port is already open.
-pub async fn preflight(
-    identity: &SessionIdentity<'_>,
-    state: &Arc<AppState>,
-    session_id_s: &str,
-) {
+pub async fn preflight(identity: &SessionIdentity<'_>, state: &Arc<AppState>, session_id_s: &str) {
     if runtime_ctl::port_open().await {
         return;
     }
@@ -104,23 +105,30 @@ async fn recover_inline_with_progress(
     state: &Arc<AppState>,
     session_id_s: &str,
 ) -> bool {
-    let Some(desired) = desired_from_state(state) else { return false };
+    let Some(desired) = desired_from_state(state) else {
+        return false;
+    };
     if runtime_ctl::port_open().await {
         return true;
     }
 
     let progress = WorkspaceProgress::new(identity);
     let locale = botcore::i18n::locale_for_user_pool(&state.conn, identity.user_id);
-    let label = i18n_label(&locale, "workspace-step-starting-engine", "Starting the language model");
+    let label = i18n_label(
+        &locale,
+        "workspace-step-starting-engine",
+        "Starting the language model",
+    );
     let detail = i18n_label(&locale, "workspace-step-starting-engine-detail", "");
     if let Some(ref progress) = progress {
         progress.start(PHASE_INFRA, STEP, &label, &detail).await;
     }
 
-    log::info!("[local_recovery] inline recovery: starting {}", desired.model_file);
-    let ensure_handle = tokio::spawn(async move {
-        runtime_ctl::ensure(&desired).await
-    });
+    log::info!(
+        "[local_recovery] inline recovery: starting {}",
+        desired.model_file
+    );
+    let ensure_handle = tokio::spawn(async move { runtime_ctl::ensure(&desired).await });
     let deadline = tokio::time::Instant::now() + RECOVERY_BUDGET;
     let mut interval = tokio::time::interval(POLL_INTERVAL);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -129,7 +137,9 @@ async fn recover_inline_with_progress(
         if crate::core::bot::runs::bus::bus().is_cancelled(session_id_s) {
             log::info!("[local_recovery] inline recovery cancelled by user");
             if let Some(ref progress) = progress {
-                progress.finish(PHASE_INFRA, STEP, "error", "cancelled").await;
+                progress
+                    .finish(PHASE_INFRA, STEP, "error", "cancelled")
+                    .await;
             }
             return false;
         }
@@ -166,16 +176,27 @@ async fn recover_inline_with_progress(
 fn desired_from_state(state: &Arc<AppState>) -> Option<runtime_ctl::DesiredRuntime> {
     let cfg = ConfigManager::new(state.conn.clone());
     let nil = uuid::Uuid::nil();
-    let model = cfg.get_config(&nil, "llm-model", Some("")).unwrap_or_else(|e| { log::debug!("using default for llm-model config: {e}"); Default::default() });
+    let model = cfg
+        .get_config(&nil, "llm-model", Some(""))
+        .unwrap_or_else(|e| {
+            log::debug!("using default for llm-model config: {e}");
+            Default::default()
+        });
     if !runtime_ctl::is_local_model_name(&model) {
         return None;
     }
     let gpu_layers = cfg
         .get_config(&nil, "llm-server-gpu-layers", Some(""))
-        .unwrap_or_else(|e| { log::debug!("using default for gpu layers config: {e}"); Default::default() });
+        .unwrap_or_else(|e| {
+            log::debug!("using default for gpu layers config: {e}");
+            Default::default()
+        });
     let ctx_size = cfg
         .get_config(&nil, "llm-server-ctx-size", Some(""))
-        .unwrap_or_else(|e| { log::debug!("using default for context size config: {e}"); Default::default() });
+        .unwrap_or_else(|e| {
+            log::debug!("using default for context size config: {e}");
+            Default::default()
+        });
     runtime_ctl::desired_from_config(&model, &gpu_layers, &ctx_size)
 }
 

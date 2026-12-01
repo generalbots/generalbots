@@ -102,7 +102,7 @@ pub(super) fn ensure_tenant_and_org(
                 orgslug = org_slug
             ))
             .execute(&mut conn)
-           {
+            {
                 log::debug!("organization insert failed: {e}");
             }
 

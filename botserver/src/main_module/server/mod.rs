@@ -4,9 +4,7 @@ pub(crate) use super::routes::{api_setup, security_setup, sub_router};
 pub(crate) use crate::security::csrf::{
     csrf_middleware, resolve_secret, CsrfConfig, CsrfManager, CsrfSecretSource, ENV_CSRF_SECRET,
 };
-pub(crate) use crate::security::headers::{
-    with_security_headers, SecurityHeadersConfig,
-};
+pub(crate) use crate::security::headers::{with_security_headers, SecurityHeadersConfig};
 pub(crate) use crate::security::panic_handler::PanicHandlerConfig;
 pub(crate) use crate::security::rate_limiter::{
     auth_rate_limit_middleware, create_rate_limit_layer, CombinedRateLimiter, HttpRateLimitConfig,

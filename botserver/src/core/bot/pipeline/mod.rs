@@ -6,6 +6,10 @@ pub mod attachment_text;
 pub mod attachments;
 pub mod channel_entry;
 pub mod chat_controls;
+#[cfg(feature = "integrations")]
+pub mod connector_hints;
+#[cfg(feature = "integrations")]
+pub mod connector_match;
 #[cfg(feature = "drive")]
 pub mod doc_delta;
 #[cfg(feature = "drive")]
@@ -20,10 +24,6 @@ pub mod kb;
 pub mod llm;
 pub mod mentions;
 pub mod native_args;
-#[cfg(feature = "integrations")]
-pub mod connector_hints;
-#[cfg(feature = "integrations")]
-pub mod connector_match;
 #[cfg(all(feature = "agent-vm", feature = "drive"))]
 pub mod native_drive;
 #[cfg(all(feature = "agent-vm", feature = "drive"))]
@@ -40,15 +40,15 @@ pub mod system_prompt;
 pub mod tool_exec;
 pub mod tool_paths;
 pub mod turn_context;
+pub mod turn_events;
 pub mod turn_hooks;
 pub mod turn_progress;
 pub mod turn_record;
-pub mod turn_events;
 pub mod turn_watch;
 pub mod types;
+pub mod vibe_route;
 #[cfg(feature = "agent-vm")]
 pub mod vm_consent;
-pub mod vibe_route;
 #[cfg(any(feature = "research", feature = "web-search"))]
 pub mod web_context;
 #[cfg(any(feature = "research", feature = "web-search"))]

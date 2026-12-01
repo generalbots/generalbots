@@ -25,7 +25,9 @@ pub async fn ask(identity: &SessionIdentity<'_>, action: &VmAction) -> VmDecisio
         &hash[..8]
     );
     match decided {
-        Ok(source) => VmDecision::Allowed(VmConsent::issue(identity.session_id, source, hash, step_id)),
+        Ok(source) => {
+            VmDecision::Allowed(VmConsent::issue(identity.session_id, source, hash, step_id))
+        }
         Err(denial) => VmDecision::Denied(denial),
     }
 }
@@ -38,7 +40,10 @@ pub(super) fn app_id(agent: super::VmAgent, thread_id: &str) -> String {
 }
 
 #[cfg(feature = "consent")]
-async fn decide(identity: &SessionIdentity<'_>, action: &VmAction) -> Result<AllowSource, VmDenial> {
+async fn decide(
+    identity: &SessionIdentity<'_>,
+    action: &VmAction,
+) -> Result<AllowSource, VmDenial> {
     let Some(service) = crate::core::bot::consent_gate::shared_service() else {
         botlog::safe_warn!("vm consent: service not initialised; action refused");
         return Err(VmDenial::Unavailable);
@@ -71,8 +76,14 @@ async fn decide(identity: &SessionIdentity<'_>, action: &VmAction) -> Result<All
         }
     };
     let card = steps::card_shown(identity, action, &request.request_id).await;
-    let outcome =
-        super::wait::wait(&service, &request.request_id, &thread, context.run_id.as_deref(), answer).await;
+    let outcome = super::wait::wait(
+        &service,
+        &request.request_id,
+        &thread,
+        context.run_id.as_deref(),
+        answer,
+    )
+    .await;
     steps::card_closed(identity, card, action, &request.request_id, outcome).await;
     outcome
 }
@@ -107,12 +118,21 @@ fn stored_grant(
         classes.push((VM_ALL_CLASS, AllowSource::AllowAll));
     }
     for (grant_class, source) in classes {
-        if let Ok(Some(row)) = store::effective_grant_for(&mut conn, identity.user_id, &app, grant_class, context) {
+        if let Ok(Some(row)) =
+            store::effective_grant_for(&mut conn, identity.user_id, &app, grant_class, context)
+        {
             let audit = serde_json::json!({
                 "app_id": app, "action_class": class, "thread_id": thread,
                 "detail": action.audit_detail(), "source": source.as_str(),
             });
-            store::audit(&mut conn, Some(row.id), Some(identity.user_id), &audit, store::OUTCOME_GRANTED, None);
+            store::audit(
+                &mut conn,
+                Some(row.id),
+                Some(identity.user_id),
+                &audit,
+                store::OUTCOME_GRANTED,
+                None,
+            );
             return Some(source);
         }
     }
@@ -123,7 +143,10 @@ fn stored_grant(
 /// raised and nothing waits on the person. With a grant the action gets its
 /// step and ticket like [`ask`]; without one, `None` and no step.
 #[cfg(feature = "consent")]
-pub async fn ask_if_granted(identity: &SessionIdentity<'_>, action: &VmAction) -> Option<VmConsent> {
+pub async fn ask_if_granted(
+    identity: &SessionIdentity<'_>,
+    action: &VmAction,
+) -> Option<VmConsent> {
     let service = crate::core::bot::consent_gate::shared_service()?;
     let thread = identity.session_id.to_string();
     let context = botconsent::ConsentContext {
@@ -152,7 +175,10 @@ pub async fn ask_if_granted(_: &SessionIdentity<'_>, _: &VmAction) -> Option<VmC
 }
 
 #[cfg(not(feature = "consent"))]
-async fn decide(identity: &SessionIdentity<'_>, action: &VmAction) -> Result<AllowSource, VmDenial> {
+async fn decide(
+    identity: &SessionIdentity<'_>,
+    action: &VmAction,
+) -> Result<AllowSource, VmDenial> {
     botlog::safe_warn!(
         "vm consent: built without the consent service; {} refused for {}",
         action.kind_key(),
@@ -165,7 +191,9 @@ async fn decide(identity: &SessionIdentity<'_>, action: &VmAction) -> Result<All
 /// A waiter dropped without an answer means the request was withdrawn (its
 /// conversation was deleted): the action is cancelled.
 #[cfg(feature = "consent")]
-pub(super) fn decision_source(decided: Option<botconsent::Decision>) -> Result<AllowSource, VmDenial> {
+pub(super) fn decision_source(
+    decided: Option<botconsent::Decision>,
+) -> Result<AllowSource, VmDenial> {
     use botconsent::Decision;
     match decided {
         Some(Decision::AllowOnce) => Ok(AllowSource::Once),

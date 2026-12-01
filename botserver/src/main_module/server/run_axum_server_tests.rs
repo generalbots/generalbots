@@ -224,6 +224,9 @@ mod csrf_exemption_tests {
     fn csrf_stays_enabled_in_no_security_desktop_mode() {
         let config = build_csrf_config(true);
         assert!(config.enabled, "CSRF is never switched off (#2683)");
-        assert!(config.no_security_mode, "desktop mode must enable loopback checks");
+        assert!(
+            config.no_security_mode,
+            "desktop mode must enable loopback checks"
+        );
     }
 }

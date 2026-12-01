@@ -15,9 +15,7 @@ use diesel::prelude::*;
 
 // #2863: materialization helpers (now symlink-safe) live in their own module;
 // re-export keeps the existing `super::core::…` call sites unchanged.
-pub(crate) use super::materialize::{
-    copy_dir_recursive, dialog_source_dir, materialize_checkout,
-};
+pub(crate) use super::materialize::{copy_dir_recursive, dialog_source_dir, materialize_checkout};
 
 /// A bot-kind git-mode project to monitor.
 #[derive(Debug, Clone)]

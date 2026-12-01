@@ -112,9 +112,11 @@ impl Provider {
         if granted.is_empty() {
             return false;
         }
-        self.write_scopes()
-            .iter()
-            .any(|scope| granted.iter().any(|value| value.eq_ignore_ascii_case(scope)))
+        self.write_scopes().iter().any(|scope| {
+            granted
+                .iter()
+                .any(|value| value.eq_ignore_ascii_case(scope))
+        })
     }
 }
 

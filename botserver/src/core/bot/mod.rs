@@ -16,6 +16,7 @@ mod endpoint_inventory_ui_billing;
 pub mod manager;
 pub mod manager_ops;
 pub mod mcp_apps;
+pub mod messaging_gateway;
 pub mod multimedia;
 pub mod runs;
 pub mod sandbox;

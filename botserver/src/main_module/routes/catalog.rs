@@ -145,11 +145,22 @@ pub async fn list_products(
     let pool = state.conn.clone();
     let mut conn = tokio::task::spawn_blocking(move || pool.get())
         .await
-        .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: blocking pool", &e))?
+        .map_err(|e| {
+            sanitized_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "catalog: blocking pool",
+                &e,
+            )
+        })?
         .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: db pool", &e))?;
 
-    let products = load_public_products(&mut conn)
-        .map_err(|e| sanitized_error(StatusCode::INTERNAL_SERVER_ERROR, "catalog: list products", &e))?;
+    let products = load_public_products(&mut conn).map_err(|e| {
+        sanitized_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "catalog: list products",
+            &e,
+        )
+    })?;
 
     let public: Vec<CatalogProductResponse> = products
         .into_iter()
@@ -168,7 +179,13 @@ pub async fn get_product_by_sku(
     let pool = state.conn.clone();
     let mut conn = tokio::task::spawn_blocking(move || pool.get())
         .await
-        .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: blocking pool", &e))?
+        .map_err(|e| {
+            sanitized_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "catalog: blocking pool",
+                &e,
+            )
+        })?
         .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: db pool", &e))?;
 
     let product: Option<CatalogProduct> = dsl::products
@@ -179,7 +196,13 @@ pub async fn get_product_by_sku(
         .select(CatalogProduct::as_select())
         .first(&mut conn)
         .optional()
-        .map_err(|e| sanitized_error(StatusCode::INTERNAL_SERVER_ERROR, "catalog: product lookup", &e))?;
+        .map_err(|e| {
+            sanitized_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "catalog: product lookup",
+                &e,
+            )
+        })?;
 
     // `product_sku` is not echoed back: path input does not belong in an
     // error body, and the stable envelope is enough for clients to branch on.
@@ -204,7 +227,13 @@ pub async fn list_plans(
     let pool = state.conn.clone();
     let mut conn = tokio::task::spawn_blocking(move || pool.get())
         .await
-        .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: blocking pool", &e))?
+        .map_err(|e| {
+            sanitized_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "catalog: blocking pool",
+                &e,
+            )
+        })?
         .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: db pool", &e))?;
 
     let products: Vec<CatalogProduct> = dsl::products
@@ -214,7 +243,9 @@ pub async fn list_plans(
         .select(CatalogProduct::as_select())
         .order(dsl::price.asc())
         .load(&mut conn)
-        .map_err(|e| sanitized_error(StatusCode::INTERNAL_SERVER_ERROR, "catalog: list plans", &e))?;
+        .map_err(|e| {
+            sanitized_error(StatusCode::INTERNAL_SERVER_ERROR, "catalog: list plans", &e)
+        })?;
 
     let public: Vec<CatalogProductResponse> = products
         .into_iter()
@@ -230,7 +261,13 @@ pub async fn prices_json(
     let pool = state.conn.clone();
     let mut conn = tokio::task::spawn_blocking(move || pool.get())
         .await
-        .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: blocking pool", &e))?
+        .map_err(|e| {
+            sanitized_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "catalog: blocking pool",
+                &e,
+            )
+        })?
         .map_err(|e| sanitized_error(StatusCode::SERVICE_UNAVAILABLE, "catalog: db pool", &e))?;
 
     let products = load_public_products(&mut conn)

@@ -2,7 +2,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use botlib::message_types::MessageType;
 use botlib::models::{BotResponse, UserMessage};
-use botsecurity_core::validation::{FetchPolicy, fetch_user_url};
+use botsecurity_core::validation::{fetch_user_url, FetchPolicy};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

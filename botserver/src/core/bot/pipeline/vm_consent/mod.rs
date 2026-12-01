@@ -152,7 +152,12 @@ impl VmReceipt {
 
 impl VmConsent {
     /// The allowed action counts as turn progress until [`report`] (`turn_progress`).
-    fn issue(thread_id: uuid::Uuid, source: AllowSource, action_hash: String, step_id: String) -> Self {
+    fn issue(
+        thread_id: uuid::Uuid,
+        source: AllowSource,
+        action_hash: String,
+        step_id: String,
+    ) -> Self {
         crate::core::bot::pipeline::turn_progress::busy(&thread_id.to_string(), true);
         Self {
             receipt: VmReceipt {

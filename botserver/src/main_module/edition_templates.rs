@@ -46,7 +46,10 @@ pub fn extract_edition_templates() -> bool {
 
     let target = Path::new(EDITION_TEMPLATES_DIR);
     if let Err(e) = std::fs::create_dir_all(target) {
-        warn!("Failed to create edition templates dir {}: {e}", target.display());
+        warn!(
+            "Failed to create edition templates dir {}: {e}",
+            target.display()
+        );
         return false;
     }
 
@@ -93,8 +96,7 @@ pub fn extract_edition_templates() -> bool {
         for existing in walker {
             if !shipped.contains(&existing) {
                 info!("removing stale edition template: {}", existing.display());
-                if let Err(e) = std::fs::remove_file(&existing)
-                {
+                if let Err(e) = std::fs::remove_file(&existing) {
                     log::debug!("stale template removal failed: {e}");
                 }
             }

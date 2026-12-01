@@ -72,7 +72,9 @@ fn classification_is_case_insensitive() {
 
 #[test]
 fn is_kb_extension_accepts_the_documented_set() {
-    for ext in ["txt", "md", "pdf", "docx", "csv", "html", "json", "yaml", "log", "sql"] {
+    for ext in [
+        "txt", "md", "pdf", "docx", "csv", "html", "json", "yaml", "log", "sql",
+    ] {
         assert!(is_kb_extension(&format!("a.{ext}")), "ext={ext}");
     }
     for ext in ["exe", "zip", "png", "mp4", "bas", ""] {

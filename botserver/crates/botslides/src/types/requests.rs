@@ -159,6 +159,12 @@ pub struct ExportRequest {
     #[serde(alias = "presentation_id")]
     pub id: String,
     pub format: String,
+    /// The slide a single-image export (PNG) renders; defaults to the first.
+    #[serde(default, deserialize_with = "deserialize_opt_usize")]
+    pub slide_index: Option<usize>,
+    /// The raster width in pixels; the height follows the 16:9 ratio.
+    #[serde(default, deserialize_with = "deserialize_opt_usize")]
+    pub width: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

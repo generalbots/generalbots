@@ -15,14 +15,23 @@ pub fn strip_from_system(messages: &mut serde_json::Value, block: &str) -> usize
     }
     let Some(content) = messages
         .as_array_mut()
-        .and_then(|list| list.iter_mut().find(|m| m.get("role").and_then(serde_json::Value::as_str) == Some("system")))
+        .and_then(|list| {
+            list.iter_mut()
+                .find(|m| m.get("role").and_then(serde_json::Value::as_str) == Some("system"))
+        })
         .and_then(|system| system.get_mut("content"))
     else {
         return 0;
     };
-    let Some(text) = content.as_str() else { return 0 };
+    let Some(text) = content.as_str() else {
+        return 0;
+    };
     let separated = format!("\n\n{block}");
-    let target = if text.contains(&separated) { separated.as_str() } else { block };
+    let target = if text.contains(&separated) {
+        separated.as_str()
+    } else {
+        block
+    };
     if !text.contains(target) {
         return 0;
     }
@@ -70,6 +79,12 @@ mod local_profile_tests {
         assert_eq!(strip_from_system(&mut messages, "TOOLS BLOCK"), 0);
         assert_eq!(strip_from_system(&mut messages, ""), 0);
         assert_eq!(messages, before);
-        assert_eq!(strip_from_system(&mut serde_json::json!([{"role": "user", "content": "x"}]), "x"), 0);
+        assert_eq!(
+            strip_from_system(
+                &mut serde_json::json!([{"role": "user", "content": "x"}]),
+                "x"
+            ),
+            0
+        );
     }
 }

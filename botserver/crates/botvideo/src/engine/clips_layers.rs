@@ -79,7 +79,10 @@ impl VideoEngine {
         Ok(clip)
     }
 
-    pub async fn get_clips(&self, project_id: Uuid) -> Result<Vec<VideoClip>, diesel::result::Error> {
+    pub async fn get_clips(
+        &self,
+        project_id: Uuid,
+    ) -> Result<Vec<VideoClip>, diesel::result::Error> {
         let mut conn = self.get_conn()?;
         video_clips::table
             .filter(video_clips::project_id.eq(project_id))
@@ -188,7 +191,9 @@ impl VideoEngine {
         let layer = VideoLayer {
             id: Uuid::new_v4(),
             project_id,
-            name: req.name.unwrap_or_else(|| format!("{} Layer", req.layer_type)),
+            name: req
+                .name
+                .unwrap_or_else(|| format!("{} Layer", req.layer_type)),
             layer_type: req.layer_type,
             track_index: max_track.unwrap_or(0) + 1,
             start_ms: req.start_ms.unwrap_or(0),
@@ -214,7 +219,10 @@ impl VideoEngine {
         Ok(layer)
     }
 
-    pub async fn get_layers(&self, project_id: Uuid) -> Result<Vec<VideoLayer>, diesel::result::Error> {
+    pub async fn get_layers(
+        &self,
+        project_id: Uuid,
+    ) -> Result<Vec<VideoLayer>, diesel::result::Error> {
         let mut conn = self.get_conn()?;
         video_layers::table
             .filter(video_layers::project_id.eq(project_id))

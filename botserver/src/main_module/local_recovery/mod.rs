@@ -10,10 +10,10 @@
 mod handler;
 mod secret;
 
+use crate::security::headers::{with_security_headers, SecurityHeadersConfig};
 use axum::routing::post;
 use axum::Router;
 use botcore::shared::state::AppState;
-use crate::security::headers::{with_security_headers, SecurityHeadersConfig};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
@@ -32,8 +32,7 @@ pub fn spawn(app: Arc<AppState>) {
 async fn serve(app: Arc<AppState>) -> std::io::Result<()> {
     let path = secret::secret_path();
     // A file left by an earlier run names a port nobody may be serving now.
-    if let Err(e) = std::fs::remove_file(&path)
-    {
+    if let Err(e) = std::fs::remove_file(&path) {
         log::debug!("stale recovery secret removal failed: {e}");
     }
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;

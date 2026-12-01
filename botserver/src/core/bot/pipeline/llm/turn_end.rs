@@ -158,7 +158,10 @@ mod tests {
         let mixed = format!("{}\n{}", call("web_search"), call("drive_save"));
         assert_eq!(max_followups(&mixed), MAX_TOOL_FOLLOWUPS);
         assert_eq!(max_followups("no call at all"), MAX_TOOL_FOLLOWUPS);
-        assert_eq!(max_followups("{\"__tool_call__\": true, broken"), MAX_TOOL_FOLLOWUPS);
+        assert_eq!(
+            max_followups("{\"__tool_call__\": true, broken"),
+            MAX_TOOL_FOLLOWUPS
+        );
     }
 
     #[test]

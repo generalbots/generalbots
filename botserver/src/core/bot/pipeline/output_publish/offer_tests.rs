@@ -18,7 +18,10 @@ struct CountingPublisher {
 
 impl CountingPublisher {
     fn uploads(&self) -> Vec<String> {
-        self.uploads.lock().map(|list| list.clone()).unwrap_or_default()
+        self.uploads
+            .lock()
+            .map(|list| list.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -38,7 +41,11 @@ impl ArtifactPublisher for CountingPublisher {
 }
 
 fn file(name: &str, size: u64, modified: u64) -> OutputFile {
-    OutputFile { name: name.to_string(), size, modified }
+    OutputFile {
+        name: name.to_string(),
+        size,
+        modified,
+    }
 }
 
 #[tokio::test]
@@ -52,7 +59,10 @@ async fn the_turn_end_without_a_grant_copies_nothing_and_lists_the_file_once() {
     let (published, unsaved) = settle_turn_end(session, files, false, &mut seen, &publisher).await;
     assert!(published.is_empty());
     assert_eq!(unsaved, vec!["memo.docx".to_string()]);
-    assert!(publisher.uploads().is_empty(), "no grant: nothing reaches Drive");
+    assert!(
+        publisher.uploads().is_empty(),
+        "no grant: nothing reaches Drive"
+    );
 
     // The next turn's end neither copies nor lists the same file again.
     let again = fresh(session, candidates(&listing, &seen));
@@ -74,11 +84,18 @@ async fn a_conversation_grant_is_reused_by_later_turns() {
 
     let second = vec![file("a.csv", 5, 1), file("b.csv", 5, 2)];
     let files = fresh(session, candidates(&second, &seen));
-    assert_eq!(files, vec![file("b.csv", 5, 2)], "only the new file is pending");
+    assert_eq!(
+        files,
+        vec![file("b.csv", 5, 2)],
+        "only the new file is pending"
+    );
     let (published, unsaved) = settle_turn_end(session, files, true, &mut seen, &publisher).await;
     assert_eq!(published.len(), 1);
     assert!(unsaved.is_empty());
-    assert_eq!(publisher.uploads(), vec!["a.csv".to_string(), "b.csv".to_string()]);
+    assert_eq!(
+        publisher.uploads(),
+        vec!["a.csv".to_string(), "b.csv".to_string()]
+    );
 }
 
 #[tokio::test]
@@ -91,7 +108,11 @@ async fn a_declined_file_is_never_published() {
     // "Negar" on the card inside the turn.
     hold_back(session, &listing, true);
     let turn = take_turn(session);
-    assert_eq!(turn.unsaved, vec!["plan.xlsx".to_string()], "the turn's end lists it once");
+    assert_eq!(
+        turn.unsaved,
+        vec!["plan.xlsx".to_string()],
+        "the turn's end lists it once"
+    );
     assert!(take_turn(session).unsaved.is_empty());
 
     // Even a grant given later does not copy the declined version.
@@ -109,7 +130,14 @@ async fn a_declined_file_is_never_published() {
 fn held_stamps_filter_only_the_exact_version() {
     let mut held = Held::new();
     super::hold(&mut held, &[file("x.txt", 1, 10)]);
-    let kept = not_held(vec![file("x.txt", 1, 10), file("x.txt", 2, 11), file("y.txt", 1, 10)], &held);
+    let kept = not_held(
+        vec![
+            file("x.txt", 1, 10),
+            file("x.txt", 2, 11),
+            file("y.txt", 1, 10),
+        ],
+        &held,
+    );
     assert_eq!(kept, vec![file("x.txt", 2, 11), file("y.txt", 1, 10)]);
 }
 

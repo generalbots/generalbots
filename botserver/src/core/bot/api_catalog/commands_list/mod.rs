@@ -147,6 +147,15 @@ pub fn api_command_instructions(role: &str) -> String {
          tasks.autotask.create with the request as the intent parameter."
     };
     lines.push(rules.to_string());
+    // #3102 — a scan or a photo of a receipt has no text layer, so the layout
+    // parser reads it. The verb takes a Drive path rather than a base64
+    // payload, which a chat turn cannot produce; it answers with the page,
+    // block and table counts, never with generated prose.
+    lines.push(
+        "- vision.layout.parse: parse a PDF or an image already in Drive (params: path: Drive \
+         path of the document; max_pages: optional page budget; ocr: optional true/false)"
+            .to_string(),
+    );
     lines.join("\n")
 }
 /// Shared keyword scorer: how many query tokens appear in the haystack.

@@ -102,7 +102,10 @@ mod tests {
             ("https://192.168.1.10/v1", Scope::Network),
             ("http://modelos:8000/v1", Scope::Network),
             ("https://ia.orgao.internal/v1", Scope::Network),
-            ("https://api.example.com/v1/chat/completions", Scope::External),
+            (
+                "https://api.example.com/v1/chat/completions",
+                Scope::External,
+            ),
             ("https://8.8.8.8/v1", Scope::External),
         ];
         for (endpoint, expected) in cases {
@@ -123,6 +126,8 @@ mod tests {
     fn a_missing_or_unreadable_endpoint_is_unknown() {
         assert_eq!(describe("").1, Scope::Unknown);
         assert_eq!(describe("not a url").1, Scope::Unknown);
-        assert!(destination_json("").get("host").is_some_and(serde_json::Value::is_null));
+        assert!(destination_json("")
+            .get("host")
+            .is_some_and(serde_json::Value::is_null));
     }
 }

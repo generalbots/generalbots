@@ -57,10 +57,7 @@ pub async fn delete_keyframe(
 ) -> impl IntoResponse {
     let engine = VideoEngine::new(state.conn.clone());
     match engine.delete_keyframe(keyframe_id).await {
-        Ok(()) => (
-            StatusCode::NO_CONTENT,
-            axum::Json(serde_json::json!({})),
-        ),
+        Ok(()) => (StatusCode::NO_CONTENT, axum::Json(serde_json::json!({}))),
         Err(e) => {
             log::error!("Failed to delete keyframe: {e}");
             (

@@ -93,15 +93,22 @@ pub fn classify(error: &str) -> LlmErrorCode {
     }
 
     // HTTP status codes
-    if lower.contains("401") || lower.contains("403") || lower.contains("unauthorized")
-        || lower.contains("forbidden") || lower.contains("invalid api key")
-        || lower.contains("invalid_api_key") || lower.contains("authentication")
+    if lower.contains("401")
+        || lower.contains("403")
+        || lower.contains("unauthorized")
+        || lower.contains("forbidden")
+        || lower.contains("invalid api key")
+        || lower.contains("invalid_api_key")
+        || lower.contains("authentication")
     {
         return LlmErrorCode::ModelAuth;
     }
 
-    if lower.contains("429") || lower.contains("rate limit") || lower.contains("rate_limit")
-        || lower.contains("too many requests") || lower.contains("quota")
+    if lower.contains("429")
+        || lower.contains("rate limit")
+        || lower.contains("rate_limit")
+        || lower.contains("too many requests")
+        || lower.contains("quota")
     {
         return LlmErrorCode::ModelRateLimited;
     }
@@ -173,10 +180,7 @@ mod tests {
 
     #[test]
     fn classify_401() {
-        assert_eq!(
-            classify("HTTP 401 Unauthorized"),
-            LlmErrorCode::ModelAuth
-        );
+        assert_eq!(classify("HTTP 401 Unauthorized"), LlmErrorCode::ModelAuth);
     }
 
     #[test]
@@ -205,26 +209,17 @@ mod tests {
 
     #[test]
     fn classify_timeout() {
-        assert_eq!(
-            classify("operation timed out"),
-            LlmErrorCode::Timeout
-        );
+        assert_eq!(classify("operation timed out"), LlmErrorCode::Timeout);
     }
 
     #[test]
     fn classify_500() {
-        assert_eq!(
-            classify("Internal server error"),
-            LlmErrorCode::ModelError
-        );
+        assert_eq!(classify("Internal server error"), LlmErrorCode::ModelError);
     }
 
     #[test]
     fn classify_generic() {
-        assert_eq!(
-            classify("something went wrong"),
-            LlmErrorCode::ModelError
-        );
+        assert_eq!(classify("something went wrong"), LlmErrorCode::ModelError);
     }
 
     #[test]

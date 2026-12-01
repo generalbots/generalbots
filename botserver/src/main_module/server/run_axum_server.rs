@@ -88,10 +88,8 @@ pub async fn run_axum_server(
             // fail-closed key). See gateway_bind_addr for the threat model.
             let external_opt_in =
                 external_bind_enabled(std::env::var(EXTERNAL_BIND_ENV).ok().as_deref());
-            let gateway_addr = gateway_bind_addr(
-                external_opt_in,
-                gateway_state.deploy_key_is_configured(),
-            );
+            let gateway_addr =
+                gateway_bind_addr(external_opt_in, gateway_state.deploy_key_is_configured());
             if gateway_addr.ip().is_unspecified() {
                 log::warn!(
                     "Deploy Gateway EXTERNALLY exposed on {gateway_addr} — explicit \
@@ -101,20 +99,17 @@ pub async fn run_axum_server(
             let gateway_router = crate::deployment::configure_gateway_routes(gateway_state);
             // IMP-09: this listener is a separate `axum::serve`, so it needs
             // the layer explicitly — the main router's layer never reaches it.
-            let gateway_router = with_security_headers(
-                gateway_router,
-                SecurityHeadersConfig::from_env(),
-            );
+            let gateway_router =
+                with_security_headers(gateway_router, SecurityHeadersConfig::from_env());
             match tokio::net::TcpListener::bind(gateway_addr).await {
                 Ok(listener) => {
                     log::info!("Deploy Gateway Server listening on http://{gateway_addr}");
                     // IMP-07 — the gateway's rate limiter keys its per-client
                     // budget on `ConnectInfo<SocketAddr>`, which axum only
                     // inserts for this make-service flavour.
-                    let service = gateway_router
-                        .into_make_service_with_connect_info::<SocketAddr>();
-                    if let Err(e) = axum::serve(listener, service).await
-                    {
+                    let service =
+                        gateway_router.into_make_service_with_connect_info::<SocketAddr>();
+                    if let Err(e) = axum::serve(listener, service).await {
                         log::error!("Deploy Gateway Server execution failed: {}", e);
                     }
                 }
@@ -151,7 +146,11 @@ pub async fn run_axum_server(
     let is_production = botsecurity_core::jwt_secret::is_production_env();
     info!(
         "Security posture: {} (BOTSERVER_ENV={})",
-        if is_production { "production" } else { "development" },
+        if is_production {
+            "production"
+        } else {
+            "development"
+        },
         std::env::var(botsecurity_core::jwt_secret::ENVIRONMENT_ENV)
             .unwrap_or_else(|_| "<unset>".to_string())
     );

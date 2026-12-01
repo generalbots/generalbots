@@ -1,7 +1,10 @@
 use super::super::*;
 
 /// Lists invoices (branch-scoped, read-only).
-pub(in crate::core::bot::api_catalog) async fn list_invoices(state: &Arc<AppState>, bot_uuid: &Uuid) -> Result<Value, String> {
+pub(in crate::core::bot::api_catalog) async fn list_invoices(
+    state: &Arc<AppState>,
+    bot_uuid: &Uuid,
+) -> Result<Value, String> {
     let branch = branch_scope(state, bot_uuid)?;
     let mut conn = state.conn.get().map_err(|e| format!("DB error: {e}"))?;
     let rows: Vec<InvoiceRow> = diesel::sql_query(
@@ -102,7 +105,12 @@ pub(in crate::core::bot::api_catalog) async fn create_invoice(
         }
     };
     let now = chrono::Utc::now();
-    let invoice_number = format!("INV-{}{:02}-{:05}", now.format("%Y"), now.format("%m"), existing + 1);
+    let invoice_number = format!(
+        "INV-{}{:02}-{:05}",
+        now.format("%Y"),
+        now.format("%m"),
+        existing + 1
+    );
     let issue_date = now.date_naive();
     let due_date = params
         .get("due_date")
@@ -149,7 +157,10 @@ pub(in crate::core::bot::api_catalog) async fn create_invoice(
 }
 
 /// Lists payments (branch-scoped, read-only).
-pub(in crate::core::bot::api_catalog) async fn list_payments(state: &Arc<AppState>, bot_uuid: &Uuid) -> Result<Value, String> {
+pub(in crate::core::bot::api_catalog) async fn list_payments(
+    state: &Arc<AppState>,
+    bot_uuid: &Uuid,
+) -> Result<Value, String> {
     let branch = branch_scope(state, bot_uuid)?;
     let mut conn = state.conn.get().map_err(|e| format!("DB error: {e}"))?;
     let rows: Vec<PaymentRow> = diesel::sql_query(
@@ -177,7 +188,10 @@ pub(in crate::core::bot::api_catalog) async fn list_payments(state: &Arc<AppStat
 }
 
 /// Lists quotes (branch-scoped, read-only).
-pub(in crate::core::bot::api_catalog) async fn list_quotes(state: &Arc<AppState>, bot_uuid: &Uuid) -> Result<Value, String> {
+pub(in crate::core::bot::api_catalog) async fn list_quotes(
+    state: &Arc<AppState>,
+    bot_uuid: &Uuid,
+) -> Result<Value, String> {
     let branch = branch_scope(state, bot_uuid)?;
     let mut conn = state.conn.get().map_err(|e| format!("DB error: {e}"))?;
     let rows: Vec<QuoteRow> = diesel::sql_query(

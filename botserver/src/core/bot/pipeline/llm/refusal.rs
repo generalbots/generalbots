@@ -88,7 +88,12 @@ const CODED_PARAMS: [&str; 3] = ["agent", "label", "version"];
 pub(crate) fn coded(code: &'static str, message: &str, params: &[(&'static str, &str)]) -> String {
     let params: serde_json::Map<String, serde_json::Value> = params
         .iter()
-        .map(|(key, value)| ((*key).to_string(), serde_json::Value::String((*value).to_string())))
+        .map(|(key, value)| {
+            (
+                (*key).to_string(),
+                serde_json::Value::String((*value).to_string()),
+            )
+        })
         .collect();
     let body = serde_json::json!({ "code": code, "message": message, "params": params });
     format!("{CODED_PREFIX}{body}")
@@ -98,13 +103,24 @@ pub(crate) fn coded(code: &'static str, message: &str, params: &[(&'static str, 
 /// and for codes outside [`CODED`].
 pub(crate) fn from_coded(error: &str) -> Option<RefusalError> {
     let at = error.find(CODED_PREFIX)?;
-    let value: serde_json::Value = serde_json::from_str(error[at + CODED_PREFIX.len()..].trim()).ok()?;
+    let value: serde_json::Value =
+        serde_json::from_str(error[at + CODED_PREFIX.len()..].trim()).ok()?;
     let code = value.get("code").and_then(serde_json::Value::as_str)?;
     let code = CODED.iter().copied().find(|known| *known == code)?;
-    let message = value.get("message").and_then(serde_json::Value::as_str).unwrap_or_else(|| { log::debug!("using default for refusal message"); Default::default() });
+    let message = value
+        .get("message")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| {
+            log::debug!("using default for refusal message");
+            Default::default()
+        });
     let mut refusal = RefusalError::new(code, message);
     for key in CODED_PARAMS {
-        if let Some(param) = value.get("params").and_then(|p| p.get(key)).and_then(serde_json::Value::as_str) {
+        if let Some(param) = value
+            .get("params")
+            .and_then(|p| p.get(key))
+            .and_then(serde_json::Value::as_str)
+        {
             refusal = refusal.param(key, param);
         }
     }
@@ -117,7 +133,11 @@ mod tests {
 
     #[test]
     fn a_coded_refusal_survives_the_error_string() {
-        let error = coded(AGENT_UNSAFE_VERSION, "blocked", &[("agent", "codex-cli"), ("version", "0.172.0")]);
+        let error = coded(
+            AGENT_UNSAFE_VERSION,
+            "blocked",
+            &[("agent", "codex-cli"), ("version", "0.172.0")],
+        );
         let refusal = from_coded(&format!("LLM error: {error}")).expect("decoded");
         assert_eq!(refusal.code, Some(AGENT_UNSAFE_VERSION));
         assert_eq!(refusal.params["version"], "0.172.0");

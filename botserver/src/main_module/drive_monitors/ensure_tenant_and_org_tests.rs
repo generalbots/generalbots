@@ -27,10 +27,7 @@ fn the_first_candidate_is_the_bare_tenant_slug() {
 
 #[test]
 fn an_empty_tenant_slug_still_yields_two_candidates() {
-    assert_eq!(
-        org_slug_candidates(""),
-        [String::new(), "-org".to_string()]
-    );
+    assert_eq!(org_slug_candidates(""), [String::new(), "-org".to_string()]);
 }
 
 #[test]

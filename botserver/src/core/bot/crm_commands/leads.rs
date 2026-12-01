@@ -6,9 +6,9 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
+use super::rows::ContactIdRow;
 use crate::core::bot::api_catalog::branch_scope;
 use serde_json::{json, Value};
-use super::rows::ContactIdRow;
 
 /// #1441 P3 — capture a lead from chat: creates the contact (dedupe by email)
 /// and the lead row, mirroring the suite lead-form linkage (A1).

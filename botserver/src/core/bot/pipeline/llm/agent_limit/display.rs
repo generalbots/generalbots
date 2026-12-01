@@ -8,13 +8,28 @@
 const MAX_CHARS: usize = 400;
 
 /// Prefixes of well-known credential formats (compared in lower case).
-const SECRET_PREFIXES: &[&str] = &["sk-", "sk_", "ghp_", "gho_", "github_pat_", "xox", "eyj", "akia", "aiza"];
+const SECRET_PREFIXES: &[&str] = &[
+    "sk-",
+    "sk_",
+    "ghp_",
+    "gho_",
+    "github_pat_",
+    "xox",
+    "eyj",
+    "akia",
+    "aiza",
+];
 /// `name=value` pairs whose name says the value is secret.
-const SECRET_NAMES: &[&str] = &["token", "key", "secret", "password", "passwd", "auth", "session", "cookie"];
+const SECRET_NAMES: &[&str] = &[
+    "token", "key", "secret", "password", "passwd", "auth", "session", "cookie",
+];
 
 /// Characters a word may end with that are not part of it.
 fn is_trailing(c: char) -> bool {
-    matches!(c, ')' | ']' | '}' | ',' | '.' | ';' | ':' | '!' | '?' | '"' | '\'')
+    matches!(
+        c,
+        ')' | ']' | '}' | ',' | '.' | ';' | ':' | '!' | '?' | '"' | '\''
+    )
 }
 
 /// Removes ANSI escape sequences and every other control character.
@@ -42,7 +57,10 @@ fn looks_secret(core: &str) -> bool {
     if lower.starts_with("https://") {
         return false;
     }
-    if SECRET_PREFIXES.iter().any(|p| lower.starts_with(p) && core.len() >= p.len() + 8) {
+    if SECRET_PREFIXES
+        .iter()
+        .any(|p| lower.starts_with(p) && core.len() >= p.len() + 8)
+    {
         return true;
     }
     if let Some((name, value)) = lower.split_once('=') {
@@ -51,7 +69,9 @@ fn looks_secret(core: &str) -> bool {
         }
     }
     let opaque = core.len() >= 24
-        && core.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | '+' | '='));
+        && core
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | '+' | '='));
     let mixed = core.chars().any(|c| c.is_ascii_digit())
         && core.chars().any(|c| c.is_ascii_lowercase())
         && core.chars().any(|c| c.is_ascii_uppercase());
@@ -61,7 +81,9 @@ fn looks_secret(core: &str) -> bool {
 fn looks_internal(core: &str) -> bool {
     let host = core.split(':').next().unwrap_or(core);
     let ipv4 = host.split('.').count() == 4
-        && host.split('.').all(|p| (1..=3).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit()));
+        && host
+            .split('.')
+            .all(|p| (1..=3).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit()));
     let path = (core.starts_with('/') && core[1..].contains('/'))
         || core.starts_with("~/")
         || core.starts_with("./")
@@ -73,7 +95,9 @@ fn looks_internal(core: &str) -> bool {
 /// One word as the card may show it, or `None` to drop it. Links keep their
 /// address without query or fragment.
 fn word(raw: &str) -> Option<String> {
-    let Some(start) = raw.find(|c: char| c.is_alphanumeric() || matches!(c, '/' | '~' | '.' | '\\')) else {
+    let Some(start) =
+        raw.find(|c: char| c.is_alphanumeric() || matches!(c, '/' | '~' | '.' | '\\'))
+    else {
         return Some(raw.to_string());
     };
     let end = raw
@@ -130,7 +154,10 @@ mod tests {
 
     #[test]
     fn whitespace_and_escapes_are_flattened() {
-        assert_eq!(message("\u{1b}[31mYou've hit\u{1b}[0m   your\n limit \u{2219} resets 3pm"), "You've hit your limit \u{2219} resets 3pm");
+        assert_eq!(
+            message("\u{1b}[31mYou've hit\u{1b}[0m   your\n limit \u{2219} resets 3pm"),
+            "You've hit your limit \u{2219} resets 3pm"
+        );
     }
 
     #[test]
@@ -138,8 +165,14 @@ mod tests {
         let raw = "Limit reached for sk-proj-abcdefghijklmnop token=abc123 key \
                    eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIx at /home/codex/.codex/auth.json \
                    via http://10.0.0.5:8080 and 192.168.1.20:443, see https://example.com/usage?session=XYZ#top.";
-        assert_eq!(message(raw), "Limit reached for key at via and see https://example.com/usage.");
-        assert_eq!(message("Opaque Ab3dEf9hIj2kLm5nOp8qRs1tUv here"), "Opaque here");
+        assert_eq!(
+            message(raw),
+            "Limit reached for key at via and see https://example.com/usage."
+        );
+        assert_eq!(
+            message("Opaque Ab3dEf9hIj2kLm5nOp8qRs1tUv here"),
+            "Opaque here"
+        );
     }
 
     #[test]

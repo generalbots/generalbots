@@ -9,9 +9,7 @@ use super::{scenes_from_ffmpeg_log, segments_from_transcription_json};
 use serde_json::json;
 
 fn showinfo(time: &str) -> String {
-    format!(
-        "[Parsed_showinfo_1 @ 0x55d0] n:0 pts:120 pts_time:{time} pos:0 fmt:yuv420p\n"
-    )
+    format!("[Parsed_showinfo_1 @ 0x55d0] n:0 pts:120 pts_time:{time} pos:0 fmt:yuv420p\n")
 }
 
 #[test]
@@ -96,8 +94,15 @@ fn transcription_segments_are_converted_to_milliseconds() {
 
 #[test]
 fn a_transcription_without_segments_yields_no_captions() {
-    for payload in [json!({}), json!({"segments": null}), json!({"segments": []})] {
-        assert!(segments_from_transcription_json(&payload).is_empty(), "{payload}");
+    for payload in [
+        json!({}),
+        json!({"segments": null}),
+        json!({"segments": []}),
+    ] {
+        assert!(
+            segments_from_transcription_json(&payload).is_empty(),
+            "{payload}"
+        );
     }
     // A non-array `segments` value is ignored rather than panicking.
     assert!(segments_from_transcription_json(&json!({"segments": "none"})).is_empty());

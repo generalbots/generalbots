@@ -29,22 +29,22 @@ use crate::core::bot::runs::group_budget::{aggregate, BudgetSummary, SpendEntry}
 type ApiError = (StatusCode, Json<Value>);
 
 /// Localized API error (#2094) — `code` stays machine-readable.
- fn api_error(
-    locale: &botcore::i18n::Locale,
-    status: StatusCode,
-    key: &str,
-) -> ApiError {
+fn api_error(locale: &botcore::i18n::Locale, status: StatusCode, key: &str) -> ApiError {
     (status, Json(botcore::i18n::error_body(locale, key)))
 }
 
 /// Internal failure: the cause is logged, the client gets a generic localized
 /// message — no internal error strings leak to the caller.
- fn api_error_db<E: std::fmt::Display>(
+fn api_error_db<E: std::fmt::Display>(
     locale: &botcore::i18n::Locale,
     status: StatusCode,
     error: E,
 ) -> ApiError {
-    log::warn!("api error ({}) at {}: {error}", status.as_u16(), module_path!());
+    log::warn!(
+        "api error ({}) at {}: {error}",
+        status.as_u16(),
+        module_path!()
+    );
     (
         status,
         Json(botcore::i18n::error_body(locale, "error-db-unavailable")),
@@ -57,10 +57,21 @@ fn user_from_headers(headers: &HeaderMap) -> Result<Uuid, ApiError> {
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
-        .ok_or_else(|| api_error(&locale, StatusCode::UNAUTHORIZED, "error-auth-token-missing"))?;
+        .ok_or_else(|| {
+            api_error(
+                &locale,
+                StatusCode::UNAUTHORIZED,
+                "error-auth-token-missing",
+            )
+        })?;
     let (claims_user, _roles) =
-        crate::main_module::routes::anonymous_auth::resolve_token_user(token)
-            .ok_or_else(|| api_error(&locale, StatusCode::UNAUTHORIZED, "error-auth-token-invalid"))?;
+        crate::main_module::routes::anonymous_auth::resolve_token_user(token).ok_or_else(|| {
+            api_error(
+                &locale,
+                StatusCode::UNAUTHORIZED,
+                "error-auth-token-invalid",
+            )
+        })?;
     Ok(crate::security::user_role::derive_stable_user_uuid(
         &claims_user,
     ))
@@ -141,7 +152,11 @@ async fn get_budget(
             "exists": false,
             "budget": summary_json(0, 0),
         }))),
-        Err(error) => Err(api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)),
+        Err(error) => Err(api_error_db(
+            &locale,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            error,
+        )),
     }
 }
 
@@ -159,7 +174,11 @@ async fn put_budget(
     let user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     if body.budget_milli < 0 {
-        return Err(api_error(&locale, StatusCode::BAD_REQUEST, "error-group-budget-amount-invalid"));
+        return Err(api_error(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-group-budget-amount-invalid",
+        ));
     }
     let mut conn = state
         .conn
@@ -176,9 +195,7 @@ async fn put_budget(
     .bind::<diesel::sql_types::Text, _>(&group)
     .bind::<diesel::sql_types::BigInt, _>(body.budget_milli)
     .get_result::<BudgetRow>(&mut conn)
-    .map_err(|error| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-    })?;
+    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     Ok(Json(json!({
         "group": group,
         "exists": true,
@@ -228,7 +245,11 @@ async fn get_caps(
             "exists": false,
             "caps": caps_json(None, None),
         }))),
-        Err(error) => Err(api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)),
+        Err(error) => Err(api_error_db(
+            &locale,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            error,
+        )),
     }
 }
 
@@ -247,7 +268,11 @@ async fn put_caps(
     let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     if body.max_tokens < 0 || body.max_seconds < 0 {
-        return Err(api_error(&locale, StatusCode::BAD_REQUEST, "error-group-budget-caps-invalid"));
+        return Err(api_error(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-group-budget-caps-invalid",
+        ));
     }
     let mut conn = state
         .conn
@@ -265,9 +290,7 @@ async fn put_caps(
     .bind::<diesel::sql_types::BigInt, _>(body.max_tokens)
     .bind::<diesel::sql_types::BigInt, _>(body.max_seconds)
     .get_result::<CapsRow>(&mut conn)
-    .map_err(|error| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-    })?;
+    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     Ok(Json(json!({
         "group": group,
         "exists": true,
@@ -297,7 +320,11 @@ async fn add_spend(
     let caller = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     if body.amount_milli < 0 {
-        return Err(api_error(&locale, StatusCode::BAD_REQUEST, "error-group-budget-amount-invalid"));
+        return Err(api_error(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-group-budget-amount-invalid",
+        ));
     }
     let member = body.user_id.unwrap_or(caller);
     let kind = body.kind.unwrap_or_else(|| "run".to_string());
@@ -316,14 +343,21 @@ async fn add_spend(
     .bind::<diesel::sql_types::BigInt, _>(body.amount_milli)
     .get_result::<BudgetIdRow>(&mut conn)
     .optional()
-    .map_err(|error| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-    })?;
+    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let Some(budget) = updated else {
-        return Err(api_error(&locale, StatusCode::NOT_FOUND, "error-group-budget-not-found"));
+        return Err(api_error(
+            &locale,
+            StatusCode::NOT_FOUND,
+            "error-group-budget-not-found",
+        ));
     };
-    let budget_id = Uuid::parse_str(&budget.id)
-        .map_err(|_| api_error(&locale, StatusCode::INTERNAL_SERVER_ERROR, "error-group-budget-invalid-id"))?;
+    let budget_id = Uuid::parse_str(&budget.id).map_err(|_| {
+        api_error(
+            &locale,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "error-group-budget-invalid-id",
+        )
+    })?;
     diesel::sql_query(
         "INSERT INTO group_spend (budget_id, user_id, run_id, kind, amount_milli, note) \
          VALUES ($1, $2, $3, $4, $5, $6)",
@@ -335,9 +369,7 @@ async fn add_spend(
     .bind::<diesel::sql_types::BigInt, _>(body.amount_milli)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(body.note)
     .execute(&mut conn)
-    .map_err(|error| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-    })?;
+    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     Ok(Json(json!({
         "group": group,
         "member": member,
@@ -374,14 +406,21 @@ async fn usage(
     .bind::<diesel::sql_types::Text, _>(&group)
     .get_result::<BudgetIdRow>(&mut conn)
     .optional()
-    .map_err(|error| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-    })?;
+    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let Some(budget) = budget else {
-        return Err(api_error(&locale, StatusCode::NOT_FOUND, "error-group-budget-not-found"));
+        return Err(api_error(
+            &locale,
+            StatusCode::NOT_FOUND,
+            "error-group-budget-not-found",
+        ));
     };
-    let budget_id = Uuid::parse_str(&budget.id)
-        .map_err(|_| api_error(&locale, StatusCode::INTERNAL_SERVER_ERROR, "error-group-budget-invalid-id"))?;
+    let budget_id = Uuid::parse_str(&budget.id).map_err(|_| {
+        api_error(
+            &locale,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "error-group-budget-invalid-id",
+        )
+    })?;
     let rows = diesel::sql_query(
         "SELECT user_id::text AS user_id, amount_milli \
          FROM group_spend WHERE budget_id = $1 \
@@ -390,9 +429,7 @@ async fn usage(
     .bind::<diesel::sql_types::Uuid, _>(budget_id)
     .bind::<diesel::sql_types::BigInt, _>(limit)
     .load::<SpendRow>(&mut conn)
-    .map_err(|error| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-    })?;
+    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let entries: Vec<SpendEntry<'_>> = rows
         .iter()
         .map(|row| SpendEntry {

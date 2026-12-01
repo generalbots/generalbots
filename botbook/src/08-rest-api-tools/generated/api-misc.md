@@ -121,14 +121,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/catalog/products` | registered in src/main_module/routes/catalog.rs | yes | `botserver/src/main_module/routes/catalog.rs` |
 | GET | `/api/catalog/products/:param` | registered in src/main_module/routes/catalog.rs | yes | `botserver/src/main_module/routes/catalog.rs` |
 
-## `channels`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/channels/:param/bindings` | schema not modeled | no | `botserver/crates/botchannelbindings/src/api.rs` |
-| PUT | `/api/channels/:param/bindings` | schema not modeled | no | `botserver/crates/botchannelbindings/src/api.rs` |
-| GET | `/api/channels/:param/calls` | schema not modeled | no | `botserver/crates/botchannelbindings/src/api.rs` |
-
 ## `client-errors`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -251,5 +243,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/governance/incidents` | registered in crates/botmonitoring/src/governance.rs | yes | `botserver/crates/botmonitoring/src/governance.rs` |
 | POST | `/api/governance/incidents` | schema not modeled | no | `botserver/crates/botmonitoring/src/governance.rs` |
 | GET | `/api/governance/metrics` | registered in crates/botmonitoring/src/governance.rs | yes | `botserver/crates/botmonitoring/src/governance.rs` |
+| POST | `/api/governance/metrics` | schema not modeled | no | `botserver/crates/botmonitoring/src/governance.rs` |
+| POST | `/api/governance/sessions/kill` | registered in crates/botmonitoring/src/governance.rs | yes | `botserver/crates/botmonitoring/src/governance.rs` |
+
+## `health`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/health` | schema not modeled | no | `botserver/src/apps/integration_catalog/tests.rs` |
 
 [All families](./README.md)

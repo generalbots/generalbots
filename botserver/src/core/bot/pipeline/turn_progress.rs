@@ -25,7 +25,10 @@ struct Entry {
 static TURNS: OnceLock<Mutex<HashMap<String, Entry>>> = OnceLock::new();
 
 fn with<R>(change: impl FnOnce(&mut HashMap<String, Entry>) -> R) -> R {
-    let mut turns = TURNS.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner);
+    let mut turns = TURNS
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
     change(&mut turns)
 }
 
@@ -42,7 +45,11 @@ pub fn touch(thread: &str) {
 pub fn busy(thread: &str, began: bool) {
     with(|turns| {
         if let Some(entry) = turns.get_mut(thread) {
-            entry.busy = if began { entry.busy.saturating_add(1) } else { entry.busy.saturating_sub(1) };
+            entry.busy = if began {
+                entry.busy.saturating_add(1)
+            } else {
+                entry.busy.saturating_sub(1)
+            };
             entry.last = Instant::now();
         }
     });
@@ -75,7 +82,11 @@ impl Drop for Watched {
 pub async fn until_quiet<F: Future>(thread: &str, limit: Duration, turn: F) -> Option<F::Output> {
     let started = Instant::now();
     with(|turns| {
-        let entry = turns.entry(thread.to_string()).or_insert(Entry { last: started, busy: 0, depth: 0 });
+        let entry = turns.entry(thread.to_string()).or_insert(Entry {
+            last: started,
+            busy: 0,
+            depth: 0,
+        });
         entry.depth = entry.depth.saturating_add(1);
         entry.last = started;
     });
@@ -105,7 +116,8 @@ mod tests {
 
     #[tokio::test]
     async fn quiet_time_ends_the_turn_and_progress_keeps_it() {
-        let stalled = until_quiet("t-quiet", LIMIT, tokio::time::sleep(Duration::from_secs(5))).await;
+        let stalled =
+            until_quiet("t-quiet", LIMIT, tokio::time::sleep(Duration::from_secs(5))).await;
         assert!(stalled.is_none());
         let working = async {
             for _ in 0..12 {
@@ -125,8 +137,15 @@ mod tests {
             busy("t-card", false);
             "answered"
         };
-        assert_eq!(until_quiet("t-card", LIMIT, waiting).await, Some("answered"));
-        assert_eq!(quiet("t-card", Instant::now()), Duration::ZERO, "the entry is gone after the turn");
+        assert_eq!(
+            until_quiet("t-card", LIMIT, waiting).await,
+            Some("answered")
+        );
+        assert_eq!(
+            quiet("t-card", Instant::now()),
+            Duration::ZERO,
+            "the entry is gone after the turn"
+        );
     }
 
     #[tokio::test]
@@ -137,7 +156,10 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(100)).await;
             first
         };
-        assert_eq!(until_quiet("t-nest", LIMIT, outer).await, Some(Some("inner")));
+        assert_eq!(
+            until_quiet("t-nest", LIMIT, outer).await,
+            Some(Some("inner"))
+        );
         assert_eq!(quiet("t-nest", Instant::now()), Duration::ZERO);
     }
 }

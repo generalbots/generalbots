@@ -15,11 +15,7 @@ use crate::core::ai_accounts;
 pub(super) type ApiError = (StatusCode, Json<Value>);
 
 /// Localized API error (#2094) — `code` stays machine-readable.
-pub(super) fn err(
-    locale: &botcore::i18n::Locale,
-    status: StatusCode,
-    key: &str,
-) -> ApiError {
+pub(super) fn err(locale: &botcore::i18n::Locale, status: StatusCode, key: &str) -> ApiError {
     (status, Json(botcore::i18n::error_body(locale, key)))
 }
 
@@ -28,7 +24,10 @@ pub(super) fn err(
 /// When the message matches a known Incus error, its stable code is included
 /// so the UI can map to localized text instead of showing English prose.
 pub(super) fn err_upstream(status: StatusCode, message: &str) -> ApiError {
-    log::warn!("ai accounts: upstream error ({}): {message}", status.as_u16());
+    log::warn!(
+        "ai accounts: upstream error ({}): {message}",
+        status.as_u16()
+    );
     match botagent::vm::incus_error_code(message) {
         Some(code) => (status, Json(json!({ "error": code, "message": message }))),
         None => (status, Json(json!({ "error": message }))),
@@ -100,7 +99,13 @@ pub(super) fn first_bot_id(
         .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let row = diesel::sql_query("SELECT id::text AS id FROM bots ORDER BY created_at ASC LIMIT 1")
         .load::<Row>(&mut conn)
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v)
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        )
         .into_iter()
         .next();
     match row.and_then(|row| Uuid::parse_str(&row.id).ok()) {
@@ -152,7 +157,8 @@ where
     use botagent::vm::{WorkspaceState, INCUS_TIMEOUT_CODE};
     let timed_out = VmProbe::Workspace(WorkspaceState::Unavailable(INCUS_TIMEOUT_CODE));
     let checked = botagent::vm::within_budget(botagent::vm::PROBE_DEADLINE, async {
-        match botagent::vm::workspace_state(service, &row.user_id, &row.vm_name, &row.status).await {
+        match botagent::vm::workspace_state(service, &row.user_id, &row.vm_name, &row.status).await
+        {
             WorkspaceState::Running => read.await.map(VmProbe::Ready),
             other => Ok(VmProbe::Workspace(other)),
         }
@@ -160,15 +166,22 @@ where
     .await;
     match checked {
         None => Ok(timed_out),
-        Some(Err(error)) if {
-            let envelope = botsecurity_core::error_sanitizer::SafeErrorResponse::new("timeout", error.1.clone())
+        Some(Err(error))
+            if {
+                let envelope = botsecurity_core::error_sanitizer::SafeErrorResponse::new(
+                    "timeout",
+                    error.1.clone(),
+                )
                 .with_code(if error.0 == StatusCode::GATEWAY_TIMEOUT {
                     botagent::vm::INCUS_TIMEOUT_CODE
                 } else {
                     "workspace_error"
                 });
-            botagent::vm::is_timeout(&envelope)
-        } => Ok(timed_out),
+                botagent::vm::is_timeout(&envelope)
+            } =>
+        {
+            Ok(timed_out)
+        }
         Some(result) => result,
     }
 }

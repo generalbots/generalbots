@@ -125,8 +125,19 @@ mod tests {
     #[test]
     fn rejects_names_before_building_any_path() {
         let root = std::env::temp_dir().join("gb-tool-paths-2685");
-        assert_eq!(resolve_bot_file_in(root.to_str().unwrap_or(""), "../secret", "gbdialog", "x.ast"), None);
-        assert_eq!(resolve_bot_file_in(root.to_str().unwrap_or(""), "bot", "gbdialog", "../x.ast"), None);
+        assert_eq!(
+            resolve_bot_file_in(
+                root.to_str().unwrap_or(""),
+                "../secret",
+                "gbdialog",
+                "x.ast"
+            ),
+            None
+        );
+        assert_eq!(
+            resolve_bot_file_in(root.to_str().unwrap_or(""), "bot", "gbdialog", "../x.ast"),
+            None
+        );
     }
 
     #[test]

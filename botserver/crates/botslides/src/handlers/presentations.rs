@@ -118,7 +118,7 @@ pub async fn handle_load_presentation<D: DriveOps>(
     };
     let scope = crate::access::resolve_deck_scope(&state, &deck_id, &user);
     if !scope.can_read() {
-        return Err(slides_acl_denied());
+        return Err(crate::handlers::slides_acl_denied());
     }
 
     let drive = state.drive.as_ref().ok_or_else(|| {
@@ -203,7 +203,7 @@ pub async fn handle_save_presentation<D: DriveOps>(
     // refused with a typed code instead of being persisted (#3059).
     let scope = crate::access::resolve_deck_scope(&state, &presentation_id, &user);
     if !scope.can_write() {
-        return Err(slides_acl_denied());
+        return Err(crate::handlers::slides_acl_denied());
     }
     let storage_owner = scope.storage_owner;
 
@@ -317,18 +317,6 @@ pub async fn handle_save_presentation<D: DriveOps>(
     }))
 }
 
-/// Typed refusal for a caller whose grant does not allow the operation.
-fn slides_acl_denied() -> (StatusCode, Json<serde_json::Value>) {
-    (
-        StatusCode::FORBIDDEN,
-        Json(serde_json::json!({
-            "error": "This share does not allow this action",
-            "code": "slides_acl_denied",
-            "reason": "insufficient-role",
-        })),
-    )
-}
-
 pub async fn handle_delete_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -349,7 +337,7 @@ pub async fn handle_delete_presentation<D: DriveOps>(
     // Deleting is an owner action; an editor grant covers edits, not removal.
     let scope = crate::access::resolve_deck_scope(&state, id, &user);
     if scope.role != "owner" {
-        return Err(slides_acl_denied());
+        return Err(crate::handlers::slides_acl_denied());
     }
 
     if let Some(drive) = &state.drive {
@@ -384,7 +372,7 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
 ) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
     let scope = crate::access::resolve_deck_scope(&state, &presentation_id, &user);
     if !scope.can_read() {
-        return Err(slides_acl_denied());
+        return Err(crate::handlers::slides_acl_denied());
     }
 
     let drive = state.drive.as_ref().ok_or_else(|| {

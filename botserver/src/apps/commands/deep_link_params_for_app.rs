@@ -1,9 +1,53 @@
 use super::*;
 use std::sync::OnceLock;
 
+/// The learning-loop commands land on the Settings Agent Skills card and may
+/// focus one skill, so the `settings` app declares the `skill_id` key next to
+/// its `section`. Only that app is extended; every other app keeps the table
+/// it already declares (#3099).
+static DEEP_LINK_PARAMS: OnceLock<Vec<(&'static str, &'static [DeepLinkParam])>> = OnceLock::new();
+
+/// `settings` — the skill the Agent Skills card focuses.
+const SKILLS_FOCUS_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "skill_id",
+    description: "learned skill to focus, named by an accepted or rejected proposal",
+    example: "close-monthly-books",
+};
+
+/// Apps whose declared deep-link params are extended by this module, as
+/// `(app_id, extra params)`. One entry today; the loop keeps the shape.
+const EXTRA_DEEP_LINK_PARAMS: &[(&str, &[DeepLinkParam])] = &[("settings", &[SKILLS_FOCUS_PARAM])];
+
 /// Deep-link params for an app id (empty when none are declared).
+///
+/// The tables from the app modules are merged once, at first use, into a single
+/// lookup; the merged copy is leaked so the accessor keeps answering a
+/// `'static` slice without allocating on every call.
 pub fn deep_link_params_for_app(app_id: &str) -> &'static [DeepLinkParam] {
-    all_deep_links()
+    DEEP_LINK_PARAMS
+        .get_or_init(|| {
+            let mut merged: Vec<(&'static str, &'static [DeepLinkParam])> =
+                all_deep_links().copied().collect();
+            for (app, extra) in EXTRA_DEEP_LINK_PARAMS {
+                match merged.iter_mut().find(|(id, _)| id == app) {
+                    Some(entry) => {
+                        let mut params: Vec<DeepLinkParam> = entry.1.to_vec();
+                        params.extend_from_slice(extra);
+                        let leaked: &'static [DeepLinkParam] = Box::leak(params.into_boxed_slice());
+                        entry.1 = leaked;
+                    }
+                    // An app the tables do not know yet still gets its params,
+                    // so a declared key is never silently missing.
+                    None => {
+                        let leaked: &'static [DeepLinkParam] =
+                            Box::leak(extra.to_vec().into_boxed_slice());
+                        merged.push((app, leaked));
+                    }
+                }
+            }
+            merged
+        })
+        .iter()
         .find(|(id, _)| *id == app_id)
         .map(|(_, params)| *params)
         .unwrap_or(&[])
@@ -175,6 +219,17 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("settings", "api.exec", "Run any API endpoint", "Execute any registered backend endpoint on demand (create, update, search or delete data in any app).", &[("method", "HTTP method: GET, POST, PUT, PATCH or DELETE"), ("path", "registered endpoint path, e.g. /api/crm/contacts"), ("params", "JSON object of path params and body/query fields")], None, false),
     cmd("settings", "skills.list", "List installed skills", "List every skill installed for this bot: name and one-line description (all of them, enabled by default).", &[], None, false),
     cmd("settings", "skills.find", "Load a skill package", "Load the full SKILL.md of the installed skills that match a task description, so the agent follows that skill.", &[("query", "what the task is about, e.g. 'branded slide deck'")], None, false),
+    // #3099 — the learning loop. A learned skill is written by the agent from a
+    // finished run, and it is only stored after a human reviewed it: these
+    // commands take a chat session to that review. The routes they name are the
+    // ones registered in `botsources/src/routes.rs`; `skills.list` answers with
+    // the same four routes (method, path, params, returned JSON) so the model
+    // can drive them without inventing a path.
+    cmd("settings", "skills.learned.list", "List learned skills", "List the skills this bot learned from its own runs — agent-authored, versioned, each with the run id it came from. Read the list, then review one in Settings → Integrations → Agent Skills.", &[], Some("app://settings?section=integrations"), false),
+    cmd("settings", "skills.proposals.create", "Propose a learned skill", "Derive a reusable skill from a finished multi-step run (3 or more steps) and return it with its line-level diff. Nothing is stored: review the diff, then accept it. Routes to POST /api/sources/skills/proposals with params {run}.", &[("run", "the finished run: run_id, task and steps[{order, tool, summary}]")], Some("app://settings?section=integrations"), false),
+    // Admin-only: storing a proposal rewrites the bot's skill store, which every
+    // later session loads from. The executor denies it for a non-admin caller.
+    cmd("settings", "skills.proposals.accept", "Accept a learned skill", "Store a reviewed learning proposal as a new agent-authored, versioned skill, keeping the run id it came from. Routes to POST /api/sources/skills/proposals/accept with params {proposal}.", &[("proposal", "the reviewed proposal object: skill_id, name, version, markdown and diff")], Some("app://settings?section=integrations&skill_id={skill_id?}"), true),
 ];
 /// #2035/#2039/#2040 — the newer verb blocks live in their own file so this
 /// table stays under the size limit. The two slices are joined once, lazily,
@@ -247,7 +302,7 @@ pub static UI_SEQUENCE_HINTS: &[(&str, &str)] = &[
     ("admin", "open → dashboard loads → manage users/roles/groups/billing"),
     (
         "settings",
-        "open → the Profile section is already shown → to reach another section click its nav item (Profile, Security, Appearance, Notifications) → fill fields by their label",
+        "open → the Profile section is already shown → to reach another section click its nav item (Profile, Security, Appearance, Notifications) → fill fields by their label; the Agent Skills card lives in Integrations: agent-authored rows carry a badge with the version and the originating run id, and Review opens the line-level diff of the stored document with Accept, Disable/Enable and Delete",
     ),
     ("about", "open → read the build card (version, edition, licenses)"),
     ("automations", "open → automation list loads → New automation → describe it → pick a schedule → Save"),

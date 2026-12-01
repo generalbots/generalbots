@@ -77,7 +77,10 @@ pub(crate) fn note_command(session_id: Uuid, command: &str, exit_code: Option<i3
 }
 
 fn command_line(command: &str, exit_code: Option<i32>) -> String {
-    let mut lines = command.lines().map(str::trim).filter(|line| !line.is_empty());
+    let mut lines = command
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
     let head = lines.next().unwrap_or("");
     let more = if lines.next().is_some() { " …" } else { "" };
     let outcome = match exit_code {
@@ -96,13 +99,19 @@ pub(crate) fn attach(session_id: Uuid, role: i32, content: &str) -> Option<Strin
     if role != ASSISTANT_ROLE {
         return None;
     }
-    let lines = records().remove(&session_id).unwrap_or_else(|| { log::debug!("using default for turn records"); Default::default() });
+    let lines = records().remove(&session_id).unwrap_or_else(|| {
+        log::debug!("using default for turn records");
+        Default::default()
+    });
     let events = super::turn_events::take(session_id);
     if lines.is_empty() && events.is_empty() {
         return None;
     }
     let (visible, meta) = message_meta::decode(content);
-    let mut meta = meta.unwrap_or_else(|| { log::debug!("using default for message meta"); Default::default() });
+    let mut meta = meta.unwrap_or_else(|| {
+        log::debug!("using default for message meta");
+        Default::default()
+    });
     if !lines.is_empty() {
         if !meta.model_note.is_empty() {
             meta.model_note.push('\n');
@@ -208,7 +217,9 @@ mod tests {
         let (_, meta) = message_meta::decode(&stored);
         assert_eq!(meta.expect("meta").reasoning, "pensei");
         let replayed = replay("assistant", &stored);
-        assert!(replayed.starts_with("Pronto.\n\n[Comando executado: python3 main.py … → sem código"));
+        assert!(
+            replayed.starts_with("Pronto.\n\n[Comando executado: python3 main.py … → sem código")
+        );
         assert!(!replayed.contains("pensei"));
     }
 

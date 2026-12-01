@@ -41,18 +41,36 @@ pub enum VmActionKind {
     },
     /// Read a file in the VM. Its own class, so allowing reads in a
     /// conversation never allows commands.
-    FileRead { path: String },
+    FileRead {
+        path: String,
+    },
     /// Create or change a file in the VM (`from`: where its content comes from).
-    FileWrite { path: String, from: Option<String> },
-    FileDelete { path: String },
+    FileWrite {
+        path: String,
+        from: Option<String>,
+    },
+    FileDelete {
+        path: String,
+    },
     /// Open a URL (browser or fetch) from the VM.
-    OpenUrl { url: String },
+    OpenUrl {
+        url: String,
+    },
     /// Install packages from the network.
-    NetworkInstall { packages: Vec<String>, manager: Option<String> },
+    NetworkInstall {
+        packages: Vec<String>,
+        manager: Option<String>,
+    },
     /// Copy VM files into the person's Drive (leaves the VM).
-    DriveSave { files: Vec<String>, folder: Option<String> },
+    DriveSave {
+        files: Vec<String>,
+        folder: Option<String>,
+    },
     /// Send VM files to an external cloud drive (leaves the VM).
-    ExternalSave { files: Vec<String>, provider: String },
+    ExternalSave {
+        files: Vec<String>,
+        provider: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,7 +84,14 @@ pub struct VmAction {
 /// Detail key of the redacted copy (`botconsent::enforce::AUDIT_KEY`).
 pub(crate) const AUDIT_KEY: &str = "audit";
 
-const PROTECTED_MARKERS: &[&str] = &[".credentials", "/.claude", ".claude/", ".codex/auth.json", ".gemini", "oauth_creds"];
+const PROTECTED_MARKERS: &[&str] = &[
+    ".credentials",
+    "/.claude",
+    ".claude/",
+    ".codex/auth.json",
+    ".gemini",
+    "oauth_creds",
+];
 
 pub(crate) fn sha256_hex(text: &str) -> String {
     use sha2::{Digest, Sha256};
@@ -84,7 +109,10 @@ fn clip(text: &str, max: usize) -> String {
 impl VmAction {
     #[must_use]
     pub fn native(kind: VmActionKind) -> Self {
-        Self { agent: VmAgent::Native, kind }
+        Self {
+            agent: VmAgent::Native,
+            kind,
+        }
     }
 
     /// The `app_permissions.action_class` this action is granted under.
@@ -119,7 +147,10 @@ impl VmAction {
 
     #[must_use]
     pub fn outside_vm(&self) -> bool {
-        matches!(self.kind, VmActionKind::DriveSave { .. } | VmActionKind::ExternalSave { .. })
+        matches!(
+            self.kind,
+            VmActionKind::DriveSave { .. } | VmActionKind::ExternalSave { .. }
+        )
     }
 
     /// The exact thing that will happen: command, path, URL or file list.
@@ -150,7 +181,9 @@ impl VmAction {
             VmActionKind::Command { cwd: Some(cwd), .. } => cwd.as_str(),
             _ => "",
         };
-        PROTECTED_MARKERS.iter().any(|m| text.contains(m) || cwd.contains(m))
+        PROTECTED_MARKERS
+            .iter()
+            .any(|m| text.contains(m) || cwd.contains(m))
     }
 
     /// Decisions the card offers. Outside-VM and protected actions never
@@ -169,17 +202,28 @@ impl VmAction {
     /// Canonical form hashed for "this exact action".
     fn fields(&self) -> Value {
         match &self.kind {
-            VmActionKind::Command { command, cwd, language, packages, background, repair } => json!({
+            VmActionKind::Command {
+                command,
+                cwd,
+                language,
+                packages,
+                background,
+                repair,
+            } => json!({
                 "command": command, "cwd": cwd, "language": language,
                 "packages": packages, "background": background, "repair": repair,
             }),
             VmActionKind::FileWrite { path, from } => json!({ "path": path, "from": from }),
-            VmActionKind::FileRead { path } | VmActionKind::FileDelete { path } => json!({ "path": path }),
+            VmActionKind::FileRead { path } | VmActionKind::FileDelete { path } => {
+                json!({ "path": path })
+            }
             VmActionKind::OpenUrl { url } => json!({ "url": url }),
             VmActionKind::NetworkInstall { packages, manager } => {
                 json!({ "packages": packages, "manager": manager })
             }
-            VmActionKind::DriveSave { files, folder } => json!({ "files": files, "folder": folder }),
+            VmActionKind::DriveSave { files, folder } => {
+                json!({ "files": files, "folder": folder })
+            }
             VmActionKind::ExternalSave { files, provider } => {
                 json!({ "files": files, "provider": provider })
             }
@@ -203,7 +247,17 @@ impl VmAction {
             "outside_vm": self.outside_vm(),
         });
         if let (Some(map), Value::Object(fields)) = (view.as_object_mut(), self.fields()) {
-            for key in ["cwd", "language", "packages", "background", "repair", "path", "from", "folder", "provider"] {
+            for key in [
+                "cwd",
+                "language",
+                "packages",
+                "background",
+                "repair",
+                "path",
+                "from",
+                "folder",
+                "provider",
+            ] {
                 if let Some(value) = fields.get(key) {
                     map.insert(key.to_string(), value.clone());
                 }

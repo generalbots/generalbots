@@ -32,10 +32,9 @@ pub(super) struct MessageLimiter {
 
 impl MessageLimiter {
     pub(super) fn new() -> Self {
-        let quota = Quota::per_second(
-            NonZeroU32::new(MESSAGES_PER_SECOND).unwrap_or(NonZeroU32::MIN),
-        )
-        .allow_burst(NonZeroU32::new(BURST).unwrap_or(NonZeroU32::MIN));
+        let quota =
+            Quota::per_second(NonZeroU32::new(MESSAGES_PER_SECOND).unwrap_or(NonZeroU32::MIN))
+                .allow_burst(NonZeroU32::new(BURST).unwrap_or(NonZeroU32::MIN));
         Self {
             limiter: RateLimiter::direct(quota),
         }

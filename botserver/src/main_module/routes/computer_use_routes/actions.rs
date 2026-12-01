@@ -95,12 +95,20 @@ pub async fn approve_action(
     let locale = botcore::i18n::locale_from_headers(&headers);
     if let Some(body_id) = body.action_id {
         if body_id != id {
-            return Err(api_error(&locale, StatusCode::BAD_REQUEST, "error-computer-use-action-id-mismatch"));
+            return Err(api_error(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-computer-use-action-id-mismatch",
+            ));
         }
     }
     match computer_use::approve(id, user_id).await {
         Some(action) => Ok(Json(action.to_json())),
-        None => Err(api_error(&locale, StatusCode::NOT_FOUND, "error-computer-use-action-not-found")),
+        None => Err(api_error(
+            &locale,
+            StatusCode::NOT_FOUND,
+            "error-computer-use-action-not-found",
+        )),
     }
 }
 

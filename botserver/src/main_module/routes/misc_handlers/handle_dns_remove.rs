@@ -16,7 +16,8 @@ pub async fn handle_dns_remove(
 
     let id = form.id.and_then(|s| Uuid::parse_str(&s).ok());
     let Some(id) = id else {
-        return Html("<div class=\"dns-error\">Invalid record id</div>".to_string()).into_response();
+        return Html("<div class=\"dns-error\">Invalid record id</div>".to_string())
+            .into_response();
     };
 
     let mut conn = match pool_conn(&state) {

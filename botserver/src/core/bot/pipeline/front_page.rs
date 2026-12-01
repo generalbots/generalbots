@@ -57,7 +57,11 @@ const OUTLETS: &[Outlet] = &[
     Outlet {
         name: "Folha de S.Paulo",
         home: "https://www1.folha.uol.com.br/",
-        aliases: &["folha de s.paulo", "folha de sao paulo", "folha de são paulo"],
+        aliases: &[
+            "folha de s.paulo",
+            "folha de sao paulo",
+            "folha de são paulo",
+        ],
     },
     Outlet {
         name: "Estadão",
@@ -89,9 +93,11 @@ const FRONT_PAGE_WORDS: &[&str] = &[
 ];
 
 fn mentions_image(text: &str) -> bool {
-    ["foto", "fotos", "imagem", "imagens", "photo", "image", "picture"]
-        .iter()
-        .any(|word| text.contains(word))
+    [
+        "foto", "fotos", "imagem", "imagens", "photo", "image", "picture",
+    ]
+    .iter()
+    .any(|word| text.contains(word))
 }
 
 fn opened_outlets(text: &str) -> Vec<&'static Outlet> {

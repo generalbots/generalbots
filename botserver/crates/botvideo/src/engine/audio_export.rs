@@ -107,14 +107,22 @@ impl VideoEngine {
         let mut conn = self.get_conn()?;
 
         diesel::update(video_clips::table.find(from_clip_id))
-            .set(video_clips::transition_out.eq(Some(format!("{}:{}", transition_type, duration_ms))))
+            .set(
+                video_clips::transition_out
+                    .eq(Some(format!("{}:{}", transition_type, duration_ms))),
+            )
             .execute(&mut conn)?;
 
         diesel::update(video_clips::table.find(to_clip_id))
-            .set(video_clips::transition_in.eq(Some(format!("{}:{}", transition_type, duration_ms))))
+            .set(
+                video_clips::transition_in.eq(Some(format!("{}:{}", transition_type, duration_ms))),
+            )
             .execute(&mut conn)?;
 
-        info!("Added {} transition between clips {} and {}", transition_type, from_clip_id, to_clip_id);
+        info!(
+            "Added {} transition between clips {} and {}",
+            transition_type, from_clip_id, to_clip_id
+        );
         Ok(())
     }
 
@@ -170,12 +178,18 @@ impl VideoEngine {
         Ok(export)
     }
 
-    pub async fn get_export_status(&self, export_id: Uuid) -> Result<VideoExport, diesel::result::Error> {
+    pub async fn get_export_status(
+        &self,
+        export_id: Uuid,
+    ) -> Result<VideoExport, diesel::result::Error> {
         let mut conn = self.get_conn()?;
         video_exports::table.find(export_id).first(&mut conn)
     }
 
-    pub async fn recalculate_duration(&self, project_id: Uuid) -> Result<(), diesel::result::Error> {
+    pub async fn recalculate_duration(
+        &self,
+        project_id: Uuid,
+    ) -> Result<(), diesel::result::Error> {
         let mut conn = self.get_conn()?;
 
         let clips: Vec<VideoClip> = video_clips::table

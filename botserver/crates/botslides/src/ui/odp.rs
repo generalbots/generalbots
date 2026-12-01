@@ -70,6 +70,33 @@ office:version="1.2">
                         ));
                     }
                 }
+                // #3095 — an ODP export flattens a chart into its title plus one
+                // line per point, so the data survives a format change.
+                "chart" => {
+                    let mut chart_text = element.content.text.clone().unwrap_or_default();
+                    if let Some(ref chart) = element.content.chart_data {
+                        let values = chart
+                            .datasets
+                            .first()
+                            .map(|dataset| dataset.data.clone())
+                            .unwrap_or_default();
+                        for (index, value) in values.iter().enumerate().take(12) {
+                            let label = chart.labels.get(index).cloned().unwrap_or_default();
+                            chart_text.push_str(&format!("\n{label}: {value}"));
+                        }
+                    }
+                    if !chart_text.trim().is_empty() {
+                        xml.push_str(&format!(
+                            r#" <draw:frame svg:x="{}pt" svg:y="{}pt" svg:width="{}pt" svg:height="{}pt">
+<draw:text-box>
+<text:p>{}</text:p>
+</draw:text-box>
+</draw:frame>
+"#,
+                            element.x, element.y, element.width, element.height, xml_escape(&chart_text)
+                        ));
+                    }
+                }
                 _ => {}
             }
         }

@@ -31,15 +31,11 @@ pub async fn move_file(
     // and a caller touching their own tree is unaffected (#3031).
     let caller_id = get_user_id(&user);
     if let Some(requested_owner) = req.user_id.as_deref() {
-        if !requested_owner.eq_ignore_ascii_case(&caller_id)
-            && !is_platform_admin(&state, &user)
-        {
-            let mut conn = state.conn.get().map_err(|e| {
-                err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &format!("db pool: {e}"),
-                )
-            })?;
+        if !requested_owner.eq_ignore_ascii_case(&caller_id) && !is_platform_admin(&state, &user) {
+            let mut conn = state
+                .conn
+                .get()
+                .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
             if !caller_may_write_shared(&mut conn, &uid, &user, &src_bucket, &req.source_path) {
                 return Err(err(
                     StatusCode::FORBIDDEN,

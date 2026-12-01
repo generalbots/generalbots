@@ -297,8 +297,8 @@ loc = 561
 
 [apps."settings"]
 routes = 52
-js_modules = 41
-loc = 14713
+js_modules = 43
+loc = 15534
 
 [apps."sheet"]
 routes = 0
@@ -365,8 +365,15 @@ routes = 34
 js_modules = 1
 loc = 667
 
+# Relocked 2026-11-30 for GB7 platform-depth parity (#3099, #3102): settings
+# js_modules +2 / loc +810 for the learned-skills review surface
+# (settings-skills-diff.js, settings-skills-learned.js — split to respect the
+# 450-line rule) and vision routes +4 for the layout-parsing endpoints
+# (/api/vision/layout, /parse, /jobs, /jobs/:id). All growth is shipped
+# capability behind the TS-11 test scripts; subsequent changes remain
+# shrink-only.
 [apps."vision"]
-routes = 2
+routes = 6
 js_modules = 1
 loc = 535
 

@@ -30,7 +30,11 @@ pub async fn list_permissions(
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !owner_or_admin(&mut conn, &user, &params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
     let rows = diesel::sql_query(
         "SELECT grantee_type, grantee_id, role FROM resource_permissions \
@@ -95,7 +99,11 @@ pub async fn grant_permission(
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !ensure_owner(&mut conn, &user, &req.resource_type, &req.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     diesel::sql_query(
@@ -152,7 +160,11 @@ pub async fn revoke_permission(
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !owner_or_admin(&mut conn, &user, &req.resource_type, &req.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     let changed = diesel::sql_query(
@@ -261,7 +273,11 @@ pub async fn create_link(
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !ensure_owner(&mut conn, &user, &req.resource_type, &req.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     let token = format!(
@@ -361,7 +377,11 @@ pub async fn list_links(
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !owner_or_admin(&mut conn, &user, &params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
     let rows = diesel::sql_query(
         "SELECT token, role, expires_at, created_at, allow_download FROM resource_links \
@@ -418,7 +438,11 @@ pub async fn revoke_link(
             .ok_or_else(|| err(locale, StatusCode::NOT_FOUND, "error-collab-link-not-found"))?;
 
     if !owner_or_admin(&mut conn, &user, &target.resource_type, &target.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
     diesel::sql_query("DELETE FROM resource_links WHERE token = $1")
         .bind::<Text, _>(&token)

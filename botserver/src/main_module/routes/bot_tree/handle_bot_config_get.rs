@@ -147,7 +147,13 @@ pub async fn handle_bot_config_get(
     )
     .bind::<diesel::sql_types::Uuid, _>(bot_id)
     .load::<CfgRow>(&mut conn)
-    .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+    .map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    );
 
     let mut config = serde_json::Map::new();
     for c in cfgs {
@@ -199,7 +205,10 @@ pub async fn handle_bot_config_put(
             .into_response();
     };
 
-    let name = form.get("name").cloned().map_or_else(Default::default, |v| v);
+    let name = form
+        .get("name")
+        .cloned()
+        .map_or_else(Default::default, |v| v);
     let description = form.get("description").cloned();
     let llm_provider = form
         .get("llm_provider")
@@ -312,7 +321,10 @@ pub async fn handle_bot_create(
         Err(e) => return e.into_response(),
     };
 
-    let name = form.get("name").cloned().map_or_else(Default::default, |v| v);
+    let name = form
+        .get("name")
+        .cloned()
+        .map_or_else(Default::default, |v| v);
     if name.trim().is_empty() {
         return (
             StatusCode::BAD_REQUEST,

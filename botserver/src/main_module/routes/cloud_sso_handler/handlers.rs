@@ -74,16 +74,17 @@ pub async fn handle_cloud_sso(
     Json(req): Json<SsoRequest>,
 ) -> Result<Json<SsoResponse>, (StatusCode, Json<serde_json::Value>)> {
     let locale = botcore::i18n::locale_from_headers(&headers);
-    let jwt_secret = botsecurity_core::verified_jwt::resolve_saas_jwt_secret().map_err(|error| {
-        log::error!("cloud-sso: {error}");
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(botcore::i18n::error_body(
-                &locale,
-                "error-token-signing-failed",
-            )),
-        )
-    })?;
+    let jwt_secret =
+        botsecurity_core::verified_jwt::resolve_saas_jwt_secret().map_err(|error| {
+            log::error!("cloud-sso: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(botcore::i18n::error_body(
+                    &locale,
+                    "error-token-signing-failed",
+                )),
+            )
+        })?;
 
     let verified = verify_hs256_jwt(&req.cloud_token, &jwt_secret).map_err(|error| {
         log::warn!("cloud-sso: JWT rejected: {error}");
@@ -95,7 +96,10 @@ pub async fn handle_cloud_sso(
         log::warn!("cloud-sso: JWT rejected: missing email claim");
         (
             StatusCode::UNAUTHORIZED,
-            Json(botcore::i18n::error_body(&locale, "error-token-invalid-format")),
+            Json(botcore::i18n::error_body(
+                &locale,
+                "error-token-invalid-format",
+            )),
         )
     })?;
     let user_id = verified.sub.clone();
@@ -208,21 +212,25 @@ pub async fn handle_unified_login(
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let locale = botcore::i18n::locale_from_headers(&headers);
-    let jwt_secret = botsecurity_core::verified_jwt::resolve_saas_jwt_secret().map_err(|error| {
-        log::error!("cloud-sso: {error}");
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(botcore::i18n::error_body(
-                &locale,
-                "error-token-signing-failed",
-            )),
-        )
-    })?;
+    let jwt_secret =
+        botsecurity_core::verified_jwt::resolve_saas_jwt_secret().map_err(|error| {
+            log::error!("cloud-sso: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(botcore::i18n::error_body(
+                    &locale,
+                    "error-token-signing-failed",
+                )),
+            )
+        })?;
 
     let Some(cloud_token_in) = body.get("cloud_token").and_then(|v| v.as_str()) else {
         return Err((
             StatusCode::BAD_REQUEST,
-            Json(botcore::i18n::error_body(&locale, "error-cloud-token-required")),
+            Json(botcore::i18n::error_body(
+                &locale,
+                "error-cloud-token-required",
+            )),
         ));
     };
 
@@ -235,15 +243,17 @@ pub async fn handle_unified_login(
         log::warn!("unified-login: JWT rejected: missing email claim");
         (
             StatusCode::UNAUTHORIZED,
-            Json(botcore::i18n::error_body(&locale, "error-token-invalid-format")),
+            Json(botcore::i18n::error_body(
+                &locale,
+                "error-token-invalid-format",
+            )),
         )
     })?;
     let user_id = verified.sub.clone();
     let org_scope = verified_org_id(&verified);
 
     let roles = resolve_session_roles(&state, &user_id);
-    let suite_token =
-        create_suite_session(&email, &user_id, None, roles, org_scope).await;
+    let suite_token = create_suite_session(&email, &user_id, None, roles, org_scope).await;
 
     // Sign Cloud JWT
     let header = serde_json::json!({"alg": "HS256", "typ": "JWT"});
@@ -252,21 +262,36 @@ pub async fn handle_unified_login(
         "email": email,
         "exp": chrono::Utc::now().timestamp() + 3600,
     });
-    let header_b64 = base64_url_encode(&serde_json::to_vec(&header).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v));
-    let payload_b64 = base64_url_encode(&serde_json::to_vec(&payload).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v));
-    let sig = jwt_sign_inner(&format!("{}.{}", header_b64, payload_b64), jwt_secret.as_bytes())
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({
-                    "error": botsecurity::error_sanitizer::log_and_sanitize_json(
-                        &e,
-                        "main_module::routes::cloud_sso_handler",
-                        None
-                    )
-                })),
-            )
-        })?;
+    let header_b64 = base64_url_encode(&serde_json::to_vec(&header).map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    ));
+    let payload_b64 = base64_url_encode(&serde_json::to_vec(&payload).map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    ));
+    let sig = jwt_sign_inner(
+        &format!("{}.{}", header_b64, payload_b64),
+        jwt_secret.as_bytes(),
+    )
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "error": botsecurity::error_sanitizer::log_and_sanitize_json(
+                    &e,
+                    "main_module::routes::cloud_sso_handler",
+                    None
+                )
+            })),
+        )
+    })?;
     let cloud_token = format!("{}.{}.{}", header_b64, payload_b64, sig);
 
     Ok(Json(serde_json::json!({

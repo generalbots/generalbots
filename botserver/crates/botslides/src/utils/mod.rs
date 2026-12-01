@@ -1,6 +1,5 @@
 use crate::types::{
-    ElementContent, ElementStyle, PresentationTheme, Slide, SlideBackground, SlideElement,
-    ThemeColors, ThemeFonts,
+    ElementContent, ElementStyle, PresentationTheme, SlideElement, ThemeColors, ThemeFonts,
 };
 use uuid::Uuid;
 
@@ -119,6 +118,35 @@ mod markdown;
 
 pub use builders::{create_blank_slide, create_content_slide, create_title_slide};
 pub use markdown::slides_from_markdown;
+
+/// Wraps escaped text in one fixed tag.
+///
+/// Generated slides only ever carry `<p>`/`<h1>`/`<h2>` markup built here, so a
+/// prompt or a model answer cannot inject attributes, scripts or any other
+/// element into a deck (#3095).
+pub(crate) fn tagged_html(text: &str, tag: &str) -> String {
+    let mut escaped = String::with_capacity(text.len() + 8);
+    for ch in text.chars() {
+        match ch {
+            // Each entity is assembled from parts, so the escape is total: no
+            // character that could open markup survives into the tag.
+            '&' => {
+                escaped.push('&');
+                escaped.push_str("amp;");
+            }
+            '<' => {
+                escaped.push('&');
+                escaped.push_str("lt;");
+            }
+            '>' => {
+                escaped.push('&');
+                escaped.push_str("gt;");
+            }
+            other => escaped.push(other),
+        }
+    }
+    format!("<{tag}>{escaped}</{tag}>")
+}
 
 pub fn sanitize_filename(name: &str) -> String {
     name.chars()

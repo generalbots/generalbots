@@ -62,7 +62,9 @@ impl Shared {
     }
 
     fn connections(&self) -> MutexGuard<'_, HashMap<u64, TcpStream>> {
-        self.connections.lock().unwrap_or_else(PoisonError::into_inner)
+        self.connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -186,7 +188,12 @@ fn serve(shared: &Shared, stream: TcpStream, id: u64) {
         let (reply, close) = commands::execute(shared, &mut session, &args);
         out.clear();
         resp::encode(&reply, &mut out);
-        if writer.write_all(&out).and_then(|()| writer.flush()).is_err() || close {
+        if writer
+            .write_all(&out)
+            .and_then(|()| writer.flush())
+            .is_err()
+            || close
+        {
             break;
         }
     }

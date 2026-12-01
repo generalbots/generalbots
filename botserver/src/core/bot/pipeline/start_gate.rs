@@ -47,7 +47,11 @@ pub(super) async fn gate_turn(
     use super::turn_watch::{bounded, stage, STEP_LIMIT};
     if !*start_bas_ran {
         let first_turn = bounded("start.bas guard", STEP_LIMIT, async {
-            !state.start_bas_guards.lock().await.contains_key(&session_id)
+            !state
+                .start_bas_guards
+                .lock()
+                .await
+                .contains_key(&session_id)
         })
         .await
         .unwrap_or(false);
@@ -63,7 +67,12 @@ pub(super) async fn gate_turn(
     // The map is shared by every conversation: release it before the sends
     // below, so one slow client cannot hold every other turn at this gate.
     bounded("start.bas guard", STEP_LIMIT, async {
-        state.start_bas_guards.lock().await.entry(session_id).or_insert(true);
+        state
+            .start_bas_guards
+            .lock()
+            .await
+            .entry(session_id)
+            .or_insert(true);
     })
     .await;
     stage("suggestions");

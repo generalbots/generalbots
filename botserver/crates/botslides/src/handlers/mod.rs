@@ -1,6 +1,7 @@
 pub mod admission;
 pub mod ai;
 pub mod collab;
+pub mod deckgen;
 pub mod export;
 pub mod import;
 pub mod media;
@@ -8,10 +9,29 @@ pub mod presentations;
 pub mod presenter;
 pub mod slides;
 
+use axum::http::StatusCode;
+use axum::Json;
+
+/// Typed refusal for a caller whose grant does not allow the operation.
+///
+/// Shared by the deck, slide and generation handlers so every insufficient-role
+/// answer carries the same machine-readable code (#3059).
+pub(crate) fn slides_acl_denied() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::FORBIDDEN,
+        Json(serde_json::json!({
+            "error": "This share does not allow this action",
+            "code": "slides_acl_denied",
+            "reason": "insufficient-role",
+        })),
+    )
+}
+
 pub use ai::handle_slides_ai;
 pub use collab::{
     handle_list_cursors, handle_list_selections, handle_update_cursor, handle_update_selection,
 };
+pub use deckgen::{handle_deck_history, handle_generate_deck, handle_refine_deck};
 pub use export::handle_export_presentation;
 pub use import::handle_import_presentation;
 pub use media::{handle_add_media, handle_delete_media, handle_list_media, handle_update_media};

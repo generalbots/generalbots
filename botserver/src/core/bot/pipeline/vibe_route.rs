@@ -58,9 +58,7 @@ pub(super) async fn route_vibe_project(
         // VM job). With the chat's Agent (VM) switch off it must not start:
         // answer with the switch hint and stop the turn here.
         if !super::agent_turn::workspace_route_allowed(agent_vm_enabled) {
-            botlog::safe_info!(
-                "vibe run refused for session {session_id}: Agent/VM is off"
-            );
+            botlog::safe_info!("vibe run refused for session {session_id}: Agent/VM is off");
             let resp = botlib::models::BotResponse::new(
                 bot_uuid.to_string(),
                 session_id.to_string(),

@@ -136,11 +136,16 @@ pub async fn create_app_state(
 
     let config_manager = ConfigManager::new(pool.clone());
 
-    pool
-        .get()
+    pool.get()
         .map_err(|e| std::io::Error::other(format!("Failed to get database connection: {}", e)))?;
     let (default_bot_id_str, default_bot_name) = crate::core::bot::get_default_bot();
-    let default_bot_id = uuid::Uuid::parse_str(&default_bot_id_str).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+    let default_bot_id = uuid::Uuid::parse_str(&default_bot_id_str).map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    );
     info!(
         "Using default bot: {} (id: {})",
         default_bot_name, default_bot_id
@@ -177,7 +182,13 @@ pub async fn create_app_state(
     } else {
         config_manager
             .get_config(&default_bot_id, "llm-model", Some(""))
-            .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v)
+            .map_or_else(
+                |_| {
+                    log::warn!("defaulting after error at {}:{}", file!(), line!());
+                    Default::default()
+                },
+                |v| v,
+            )
     };
     if !llm_model.is_empty() {
         info!("LLM Model: {}", llm_model);
@@ -213,7 +224,13 @@ pub async fn create_app_state(
     // "Invalid path" 400s for every boot-time provider user (AutoTask).
     let llm_endpoint_path = config_manager
         .get_config(&default_bot_id, "llm-endpoint-path", Some(""))
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
 
     #[cfg(feature = "llm")]
     let base_llm_provider = crate::llm::provider_factory::create_llm_provider_from_url(
@@ -302,7 +319,8 @@ pub async fn create_app_state(
         tokio::sync::broadcast::channel::<botcore::shared::state::TaskProgressEvent>(1000);
 
     // Initialize BotDatabaseManager for per-bot database support
-    let database_url = botcore::shared::utils::get_database_url_sync().unwrap_or(Default::default());
+    let database_url =
+        botcore::shared::utils::get_database_url_sync().unwrap_or(Default::default());
     let bot_database_manager = Arc::new(BotDatabaseManager::new(pool.clone(), &database_url));
 
     // Sync all bot databases on startup - ensures each bot has its own database
@@ -332,6 +350,12 @@ pub async fn create_app_state(
         warn!("Plugin registry is fail-closed: set GB_PLUGIN_SIGNING_KEY and GB_PLUGIN_ALLOWED_HOSTS to enable signed plugins");
     }
     botcorepkg::plugin::init_global_registry_with_policy(plugin_policy);
+
+    // #3101 — the sandbox backends (#3093) are built once from the environment
+    // and shared through AppState, so every run resolves its selection against
+    // the same registry and no run builds a second one (a second registry would
+    // report a different set of configured backends for the same node).
+    let sandbox_registry = super::sandbox_boot::build_registry();
 
     let app_state = Arc::new(AppState {
         #[cfg(feature = "drive")]
@@ -402,6 +426,7 @@ pub async fn create_app_state(
             }
             #[cfg(feature = "monitoring")]
             ext.insert_blocking(tracing_service.clone());
+            ext.insert_blocking(sandbox_registry);
             ext
         },
         attendant_broadcast: Some(attendant_tx),

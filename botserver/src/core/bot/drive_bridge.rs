@@ -36,7 +36,6 @@ impl DriveScope {
     }
 }
 
-
 pub fn scope(state: &Arc<AppState>, bot_uuid: &Uuid, user_id: Uuid) -> Option<DriveScope> {
     let mut conn = state.conn.get().ok()?;
     let location = botbasic_core::utils::bot_drive_location_for(&mut conn, *bot_uuid);
@@ -107,7 +106,6 @@ pub async fn find_object(
     scope: &DriveScope,
     reference: &str,
 ) -> Option<(String, String)> {
-
     let drive = state.drive.clone()?;
     let wanted = reference.trim().trim_start_matches('/').to_lowercase();
     if wanted.is_empty() {
@@ -263,7 +261,10 @@ mod readable_slug_tests {
 
     #[test]
     fn accents_stay_and_separators_collapse() {
-        assert_eq!(readable_slug("  Relatório de março: versão (final) "), "Relatório-de-março-versão-final");
+        assert_eq!(
+            readable_slug("  Relatório de março: versão (final) "),
+            "Relatório-de-março-versão-final"
+        );
         assert_eq!(readable_slug("???"), "conversation");
         assert_eq!(readable_slug(&"á".repeat(80)).chars().count(), 60);
     }

@@ -4,6 +4,36 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
+## `ready`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
+| POST | `/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
+
+## `refresh`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/refresh` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
+| POST | `/refresh` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
+
+## `reindex`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| DELETE | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| GET | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| POST | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `render`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/render/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
+| GET | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
+| POST | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
+
 ## `repositories`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -45,6 +75,16 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | POST | `/api/runs/subagents` | schema not modeled | no | `botserver/src/main_module/routes/subagents.rs` |
 | GET | `/api/runs/tools` | native surface tool manifests (name, inputSchema, annotations) for run-event capable clients | yes | `botserver/src/core/bot/runs/tools.rs` |
 | GET | `/api/runs/ttft` | schema not modeled | no | `botserver/src/core/bot/runs/ttft.rs` |
+
+## `sandbox`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/sandbox/backends` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
+| PUT | `/api/sandbox/backends` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
+| GET | `/api/sandbox/selection` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
+| PUT | `/api/sandbox/selection` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
+| PUT | `/api/sandbox/session` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
 
 ## `scan`
 
@@ -144,14 +184,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/v2/sandbox/connection-details` | registered in src/main_module/routes/misc_handlers.rs | yes | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-
-## `vision`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/vision/analyze` | schema not modeled | no | `botserver/crates/botvision/src/routes.rs` |
-| POST | `/api/vision/analyze` | registered in crates/botvision/src/routes.rs | yes | `botserver/crates/botvision/src/routes.rs` |
-| GET | `/api/vision/history` | registered in crates/botvision/src/routes.rs | yes | `botserver/crates/botvision/src/routes.rs` |
 
 ## `voice`
 

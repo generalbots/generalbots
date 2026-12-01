@@ -255,7 +255,11 @@ pub async fn inject(
     for (name, text, cut) in &blocks {
         // A window of a longer file is named as such, so the model does not
         // report the file itself as cut.
-        let part = if *cut { " (excerpt: the file is longer)" } else { "" };
+        let part = if *cut {
+            " (excerpt: the file is longer)"
+        } else {
+            ""
+        };
         block.push_str(&format!("--- {name}{part} ---\n{text}\n\n"));
     }
     messages.push(json!({ "role": "system", "content": block }));
@@ -281,15 +285,23 @@ mod tests {
         let docs = vec![doc("inbox/texto-colado.txt"), doc("notas/texto-antigo.txt")];
         let words = keywords("resuma o texto-colado.txt");
         let ranked = rank(&docs, &words, &attached);
-        assert!(ranked.iter().all(|d| d.relative != "inbox/texto-colado.txt"));
-        assert!(ranked.iter().any(|d| d.relative == "notas/texto-antigo.txt"));
+        assert!(ranked
+            .iter()
+            .all(|d| d.relative != "inbox/texto-colado.txt"));
+        assert!(ranked
+            .iter()
+            .any(|d| d.relative == "notas/texto-antigo.txt"));
     }
 
     #[test]
     fn without_attachments_every_match_counts() {
         let attached = attached_names(&serde_json::json!({"text": "oi"}));
         assert!(attached.is_empty());
-        let ranked = rank(&[doc("inbox/relatorio.txt")], &keywords("relatorio"), &attached);
+        let ranked = rank(
+            &[doc("inbox/relatorio.txt")],
+            &keywords("relatorio"),
+            &attached,
+        );
         assert_eq!(ranked.len(), 1);
     }
 }

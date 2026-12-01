@@ -102,6 +102,91 @@ pub struct ExportStatusResponse {
     pub error_message: Option<String>,
 }
 
+/// One catalog entry as the template picker consumes it (#3098). Everything
+/// here is catalog data: the picker adds a template by editing the catalog.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MotionTemplateInfo {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub thumbnail: String,
+    pub category: String,
+    pub prompt_pattern: String,
+    pub default_duration_ms: i64,
+    pub min_duration_ms: i64,
+    pub max_duration_ms: i64,
+    pub fps: i32,
+    pub width: i32,
+    pub height: i32,
+    pub base_cost_usd: f64,
+    pub cost_per_second_usd: f64,
+}
+
+impl From<&crate::engine::templates::MotionTemplate> for MotionTemplateInfo {
+    fn from(template: &crate::engine::templates::MotionTemplate) -> Self {
+        Self {
+            id: template.id.clone(),
+            name: template.name.clone(),
+            description: template.description.clone(),
+            thumbnail: template.thumbnail.clone(),
+            category: template.category.clone(),
+            prompt_pattern: template.prompt_pattern.clone(),
+            default_duration_ms: template.limits.default_duration_ms,
+            min_duration_ms: template.limits.min_duration_ms,
+            max_duration_ms: template.limits.max_duration_ms,
+            fps: template.fps(),
+            width: template.output_width(),
+            height: template.output_height(),
+            base_cost_usd: template.base_cost_usd,
+            cost_per_second_usd: template.cost_per_second_usd,
+        }
+    }
+}
+
+/// Immediately after a submit: the pending run and what it will cost.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImageToVideoSubmitResponse {
+    pub export_id: Uuid,
+    pub project_id: Uuid,
+    pub template: MotionTemplateInfo,
+    pub status: String,
+    pub duration_ms: i64,
+    pub estimated_cost_usd: f64,
+    pub cost_cap_usd: f64,
+}
+
+/// One frame of the run timeline (`run_events`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RunTimelineEvent {
+    pub seq: i64,
+    pub event_type: String,
+    pub ts: DateTime<Utc>,
+    pub payload: serde_json::Value,
+}
+
+/// Run state: the export row merged with its timeline frames, so the caller
+/// sees progress, the recorded model, cost and duration, and the outputs.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImageToVideoRunResponse {
+    pub export_id: Uuid,
+    pub project_id: Uuid,
+    pub template_id: String,
+    pub prompt: Option<String>,
+    pub status: String,
+    pub progress: i32,
+    pub duration_ms: i64,
+    pub estimated_cost_usd: f64,
+    pub cost_usd: Option<f64>,
+    pub model: Option<String>,
+    pub render_duration_ms: Option<i64>,
+    pub output_url: Option<String>,
+    pub gbdrive_path: Option<String>,
+    pub error_message: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub timeline: Vec<RunTimelineEvent>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackgroundRemovalResponse {
     pub processed_url: String,

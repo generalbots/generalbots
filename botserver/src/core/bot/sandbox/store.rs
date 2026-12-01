@@ -153,7 +153,13 @@ pub async fn publish_resource(
             log::warn!("sandbox resource store failed: {error}");
         }
         let meta_key = format!("_sandbox/ui/{hash}.json");
-        let meta = serde_json::to_vec(&csp).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        let meta = serde_json::to_vec(&csp).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
         if let Err(error) = drive
             .put_object(bucket, &meta_key, meta, Some("application/json"))
             .await
@@ -252,8 +258,8 @@ pub fn reconcile_previews() {
 mod tests {
     use std::collections::HashSet;
 
-    use crate::core::bot::sandbox::sign::{sign_resource, verify_resource};
     use super::{is_revoked, mark_revoked, resource_hash};
+    use crate::core::bot::sandbox::sign::{sign_resource, verify_resource};
 
     #[test]
     fn hash_is_content_addressed() {

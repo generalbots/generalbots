@@ -106,8 +106,14 @@ pub async fn handle_attachment_preview(
     ))?;
     let user_uuid = resolve_chat_user_uuid(&user_raw);
 
-    let name = params.get("name").cloned().map_or_else(Default::default, |v| v);
-    let bot_name = params.get("bot").cloned().map_or_else(Default::default, |v| v);
+    let name = params
+        .get("name")
+        .cloned()
+        .map_or_else(Default::default, |v| v);
+    let bot_name = params
+        .get("bot")
+        .cloned()
+        .map_or_else(Default::default, |v| v);
     if name.is_empty()
         || name.contains('/')
         || name.contains('\\')
@@ -183,7 +189,13 @@ pub async fn handle_attachment_preview(
         // UTF-8 name in filename*.
         let ascii_name: String = name
             .chars()
-            .map(|c| if c.is_ascii_graphic() && c != '"' && c != '\\' { c } else { '_' })
+            .map(|c| {
+                if c.is_ascii_graphic() && c != '"' && c != '\\' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let disposition = format!(
             "attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded}",

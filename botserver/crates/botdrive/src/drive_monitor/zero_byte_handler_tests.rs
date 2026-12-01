@@ -15,10 +15,8 @@ struct Scratch(PathBuf);
 impl Scratch {
     fn new() -> Self {
         let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "gb-zero-byte-{}-{unique}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("gb-zero-byte-{}-{unique}", std::process::id()));
         fs::create_dir_all(&path).expect("scratch dir");
         Self(path)
     }
@@ -94,7 +92,10 @@ fn a_bot_with_only_filled_scripts_is_not_reported() {
         &bot_dir(scratch.path(), "acme").join("start.bas"),
         "TALK \"ready\"",
     );
-    write(&bot_dir(scratch.path(), "acme").join("compile.ast"), "binary");
+    write(
+        &bot_dir(scratch.path(), "acme").join("compile.ast"),
+        "binary",
+    );
 
     assert!(scan_for_empty_files(scratch.path()).is_empty());
 }
@@ -134,7 +135,10 @@ fn two_affected_bots_are_both_reported() {
     let scratch = Scratch::new();
     write(&bot_dir(scratch.path(), "acme").join("start.bas"), "");
     write(&bot_dir(scratch.path(), "globex").join("start.bas"), "");
-    write(&bot_dir(scratch.path(), "initech").join("start.bas"), "TALK 1");
+    write(
+        &bot_dir(scratch.path(), "initech").join("start.bas"),
+        "TALK 1",
+    );
 
     let mut found = scan_for_empty_files(scratch.path());
     found.sort();

@@ -48,12 +48,13 @@ pub(super) async fn read(
         .get("file")
         .and_then(|f| f.get("content_base64"))
         .and_then(|b| b.as_str())
-        .map(|b| (b.len() * 3 / 4).saturating_sub(b.bytes().rev().take_while(|&c| c == b'=').count()))
+        .map(|b| {
+            (b.len() * 3 / 4).saturating_sub(b.bytes().rev().take_while(|&c| c == b'=').count())
+        })
         .unwrap_or(0);
     let attach_activity = if has_file {
-        let summary = super::super::activity::attachment_summary(
-            &file_name, "", file_size, 0, false, "",
-        );
+        let summary =
+            super::super::activity::attachment_summary(&file_name, "", file_size, 0, false, "");
         let act = super::super::activity::Activity::started(
             super::super::activity::ActivityKind::AttachmentRead,
             summary,
@@ -94,7 +95,8 @@ pub(super) async fn read(
                 n.find(&marker).map(|start| {
                     let content_start = start + marker.len();
                     let end_marker = format!("\n--- END ATTACHMENT {file_name} ---");
-                    let end = n[content_start..].find(&end_marker)
+                    let end = n[content_start..]
+                        .find(&end_marker)
                         .map(|e| content_start + e)
                         .unwrap_or(n.len());
                     n[content_start..end].chars().count()

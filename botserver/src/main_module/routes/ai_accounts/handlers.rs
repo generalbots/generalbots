@@ -76,7 +76,13 @@ pub async fn reconnect(
 ) -> Result<Json<Value>, ApiError> {
     // Reconnect is the same flow; the provider decides whether an existing
     // session is still usable and returns it unchanged.
-    connect(State(state), Extension(user), request_locale, Path(provider)).await
+    connect(
+        State(state),
+        Extension(user),
+        request_locale,
+        Path(provider),
+    )
+    .await
 }
 
 /// POST /api/ai-accounts/:provider/status
@@ -95,9 +101,13 @@ pub async fn status(
         match vm {
             Some(row) => {
                 let service = agent_service(locale)?;
-                let status = match probe_vm(service, &row, botagent::claude::status(service, &row.vm_name))
-                    .await
-                    .map_err(|(code, message)| err_upstream(code, &message))?
+                let status = match probe_vm(
+                    service,
+                    &row,
+                    botagent::claude::status(service, &row.vm_name),
+                )
+                .await
+                .map_err(|(code, message)| err_upstream(code, &message))?
                 {
                     VmProbe::Ready(status) => status,
                     VmProbe::Workspace(workspace) => {
@@ -108,11 +118,27 @@ pub async fn status(
                     }
                 };
                 if status.state == "linked" {
-                    if let Err(e) = ai_accounts::mark_linked(&state.conn, user.user_id, ai_accounts::CLAUDE_CODE, None, None, Some(&row.vm_name), None) {
+                    if let Err(e) = ai_accounts::mark_linked(
+                        &state.conn,
+                        user.user_id,
+                        ai_accounts::CLAUDE_CODE,
+                        None,
+                        None,
+                        Some(&row.vm_name),
+                        None,
+                    ) {
                         log::warn!("Failed to record Claude Code link: {e}");
                     }
                 } else {
-                    if let Err(e) = ai_accounts::update_status(&state.conn, user.user_id, ai_accounts::CLAUDE_CODE, map_claude_state(&status.state), None, None, Some(&row.vm_name)) {
+                    if let Err(e) = ai_accounts::update_status(
+                        &state.conn,
+                        user.user_id,
+                        ai_accounts::CLAUDE_CODE,
+                        map_claude_state(&status.state),
+                        None,
+                        None,
+                        Some(&row.vm_name),
+                    ) {
                         log::warn!("Failed to update Claude Code account status: {e}");
                     }
                 }
@@ -127,20 +153,37 @@ pub async fn status(
             }
             None => ai_accounts::list_accounts(&state.conn, user.user_id)
                 .into_iter()
-                .find(|a| a.get("provider").and_then(Value::as_str) == Some(ai_accounts::CLAUDE_CODE))
-                .unwrap_or_else(|| json!({"provider": ai_accounts::CLAUDE_CODE, "status": "unlinked"})),
+                .find(|a| {
+                    a.get("provider").and_then(Value::as_str) == Some(ai_accounts::CLAUDE_CODE)
+                })
+                .unwrap_or_else(
+                    || json!({"provider": ai_accounts::CLAUDE_CODE, "status": "unlinked"}),
+                ),
         }
     } else if provider == ai_accounts::CHATGPT_PLAN {
         let row = ai_accounts_chatgpt::status(&state.conn, user.user_id);
-        if row.get("status").and_then(Value::as_str) == Some("unlinked") && ai_accounts_chatgpt::pending_for(user.user_id) {
+        if row.get("status").and_then(Value::as_str) == Some("unlinked")
+            && ai_accounts_chatgpt::pending_for(user.user_id)
+        {
             return Ok(Json(json!({
                 "account": { "provider": ai_accounts::CHATGPT_PLAN, "status": "connecting", "message": "Finish the ChatGPT sign-in in your browser." },
                 "checked_at": chrono::Utc::now().to_rfc3339(),
             })));
         }
         if row.get("status").and_then(Value::as_str) == Some("linked") {
-            if ai_accounts_chatgpt::access_token(user.user_id).await.is_err() {
-                if let Err(e) = ai_accounts::update_status(&state.conn, user.user_id, ai_accounts::CHATGPT_PLAN, "expired", None, None, None) {
+            if ai_accounts_chatgpt::access_token(user.user_id)
+                .await
+                .is_err()
+            {
+                if let Err(e) = ai_accounts::update_status(
+                    &state.conn,
+                    user.user_id,
+                    ai_accounts::CHATGPT_PLAN,
+                    "expired",
+                    None,
+                    None,
+                    None,
+                ) {
                     log::warn!("Failed to mark ChatGPT plan as expired: {e}");
                 }
                 return Ok(Json(json!({
@@ -160,7 +203,14 @@ pub async fn status(
                     probe_vm(service, &row, async {
                         botagent::codex::status(service, &row.vm_name)
                             .await
-                            .map(|s| (s.state, s.url, json!({"device_code": s.device_code}), s.message))
+                            .map(|s| {
+                                (
+                                    s.state,
+                                    s.url,
+                                    json!({"device_code": s.device_code}),
+                                    s.message,
+                                )
+                            })
                     })
                     .await
                 } else {
@@ -182,11 +232,27 @@ pub async fn status(
                 };
                 let mapped = map_claude_state(&st);
                 if st == "linked" {
-                    if let Err(e) = ai_accounts::mark_linked(&state.conn, user.user_id, provider, None, None, Some(&row.vm_name), None) {
+                    if let Err(e) = ai_accounts::mark_linked(
+                        &state.conn,
+                        user.user_id,
+                        provider,
+                        None,
+                        None,
+                        Some(&row.vm_name),
+                        None,
+                    ) {
                         log::warn!("Failed to record {provider} link: {e}");
                     }
                 } else {
-                    if let Err(e) = ai_accounts::update_status(&state.conn, user.user_id, provider, mapped, None, None, Some(&row.vm_name)) {
+                    if let Err(e) = ai_accounts::update_status(
+                        &state.conn,
+                        user.user_id,
+                        provider,
+                        mapped,
+                        None,
+                        None,
+                        Some(&row.vm_name),
+                    ) {
                         log::warn!("Failed to update {provider} account status: {e}");
                     }
                 }
@@ -259,8 +325,16 @@ pub async fn disconnect(
                     }
                 }
             }
-            ai_accounts::update_status(&state.conn, user.user_id, provider, "unlinked", None, None, None)
-                .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            ai_accounts::update_status(
+                &state.conn,
+                user.user_id,
+                provider,
+                "unlinked",
+                None,
+                None,
+                None,
+            )
+            .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
         }
         ai_accounts::ANTIGRAVITY => {
             if let Some(service) = crate::core::bot::agent_vm_hook::service() {
@@ -270,8 +344,16 @@ pub async fn disconnect(
                     }
                 }
             }
-            ai_accounts::update_status(&state.conn, user.user_id, provider, "unlinked", None, None, None)
-                .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+            ai_accounts::update_status(
+                &state.conn,
+                user.user_id,
+                provider,
+                "unlinked",
+                None,
+                None,
+                None,
+            )
+            .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
         }
         _ => {
             return Err(err(

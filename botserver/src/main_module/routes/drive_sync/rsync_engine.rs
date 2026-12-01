@@ -75,10 +75,7 @@ fn pending_paths(from: &FsPath, to: &FsPath) -> Result<Vec<String>, String> {
 
 /// A path that both directions would change is a conflict: syncing either way
 /// silently would drop the other side's work.
-pub(super) fn scan_conflicts(
-    local: &FsPath,
-    drive: &FsPath,
-) -> Result<Vec<SyncConflict>, String> {
+pub(super) fn scan_conflicts(local: &FsPath, drive: &FsPath) -> Result<Vec<SyncConflict>, String> {
     let pushed = pending_paths(local, drive)?;
     let pulled = pending_paths(drive, local)?;
     let mut conflicts: Vec<SyncConflict> = Vec::new();

@@ -4,18 +4,10 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
-## `governance`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| POST | `/api/governance/metrics` | schema not modeled | no | `botserver/crates/botmonitoring/src/governance.rs` |
-| POST | `/api/governance/sessions/kill` | registered in crates/botmonitoring/src/governance.rs | yes | `botserver/crates/botmonitoring/src/governance.rs` |
-
 ## `health`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| GET | `/health` | schema not modeled | no | `botserver/src/apps/integration_catalog/tests.rs` |
 | POST | `/health` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 
 ## `history`
@@ -60,6 +52,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | GET | `/js/:param` | schema not modeled | no | `botserver/crates/botbasic_system/src/keywords/app_server/serve_suite_js_file.rs` |
 | GET | `/js/vendor/:param` | schema not modeled | no | `botserver/crates/botbasic_system/src/keywords/app_server/serve_suite_js_file.rs` |
+
+## `learned`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/learned` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| POST | `/learned` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
 ## `llm-tools`
 
@@ -149,6 +148,17 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/news` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/news` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
+## `notes`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| DELETE | `/api/notes` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| GET | `/api/notes` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| PATCH | `/api/notes` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| POST | `/api/notes` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| DELETE | `/api/notes/:param` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| PATCH | `/api/notes/:param` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+
 ## `notifications`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -190,6 +200,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | GET | `/password` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
 | POST | `/password` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
+
+## `pending-info`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/pending-info/:param` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
+| POST | `/api/pending-info/:param` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 
 ## `ping`
 
@@ -238,6 +255,15 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/prompts/save` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/prompts/save` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
+## `proposals`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/proposals` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| POST | `/proposals` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| GET | `/proposals/accept` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| POST | `/proposals/accept` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
 ## `query`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -251,35 +277,5 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/r/:param` | schema not modeled | no | `botserver/crates/botvibe/src/publish/site.rs` |
-
-## `ready`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| POST | `/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-
-## `refresh`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/refresh` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
-| POST | `/refresh` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
-
-## `reindex`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| DELETE | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| GET | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| POST | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-
-## `render`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/render/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
-| GET | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
-| POST | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 
 [All families](./README.md)

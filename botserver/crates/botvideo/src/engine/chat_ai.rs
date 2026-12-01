@@ -18,7 +18,10 @@ impl VideoEngine {
         output_dir: &str,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let clips = self.get_clips(project_id).await?;
-        let clip = clips.iter().find(|c| c.id == clip_id).ok_or("Clip not found")?;
+        let clip = clips
+            .iter()
+            .find(|c| c.id == clip_id)
+            .ok_or("Clip not found")?;
 
         let output_filename = format!("reframed_{}_{}.mp4", clip_id, target_width);
         let output_path = format!("{}/{}", output_dir, output_filename);
@@ -89,26 +92,33 @@ impl VideoEngine {
         customizations: Option<serde_json::Value>,
     ) -> Result<(), diesel::result::Error> {
         let custom = customizations.unwrap_or(serde_json::json!({}));
-        let title = custom.get("title").and_then(|v| v.as_str()).unwrap_or("Title");
+        let title = custom
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Title");
 
         match template_id {
             "social-promo" | "youtube-intro" => {
-                self.add_layer(project_id, AddLayerRequest {
-                    name: Some("Title".to_string()),
-                    layer_type: "text".to_string(),
-                    start_ms: Some(0),
-                    end_ms: Some(3000),
-                    x: Some(0.5),
-                    y: Some(0.5),
-                    width: Some(0.8),
-                    height: Some(0.2),
-                    properties: Some(serde_json::json!({
-                        "content": title,
-                        "font_size": 72,
-                        "color": "#FFFFFF",
-                        "text_align": "center",
-                    })),
-                }).await?;
+                self.add_layer(
+                    project_id,
+                    AddLayerRequest {
+                        name: Some("Title".to_string()),
+                        layer_type: "text".to_string(),
+                        start_ms: Some(0),
+                        end_ms: Some(3000),
+                        x: Some(0.5),
+                        y: Some(0.5),
+                        width: Some(0.8),
+                        height: Some(0.2),
+                        properties: Some(serde_json::json!({
+                            "content": title,
+                            "font_size": 72,
+                            "color": "#FFFFFF",
+                            "text_align": "center",
+                        })),
+                    },
+                )
+                .await?;
             }
             _ => {}
         }
@@ -124,7 +134,10 @@ impl VideoEngine {
         replacement: Option<String>,
     ) -> Result<BackgroundRemovalResponse, Box<dyn std::error::Error + Send + Sync>> {
         let clips = self.get_clips(project_id).await?;
-        let clip = clips.iter().find(|c| c.id == clip_id).ok_or("Clip not found")?;
+        let clip = clips
+            .iter()
+            .find(|c| c.id == clip_id)
+            .ok_or("Clip not found")?;
 
         let botmodels_url = std::env::var("BOTMODELS_URL").unwrap_or_else(|_| String::new());
 
@@ -157,7 +170,10 @@ impl VideoEngine {
         req: VideoEnhanceRequest,
     ) -> Result<VideoEnhanceResponse, Box<dyn std::error::Error + Send + Sync>> {
         let clips = self.get_clips(project_id).await?;
-        let clip = clips.iter().find(|c| c.id == req.clip_id).ok_or("Clip not found")?;
+        let clip = clips
+            .iter()
+            .find(|c| c.id == req.clip_id)
+            .ok_or("Clip not found")?;
 
         let botmodels_url = std::env::var("BOTMODELS_URL").unwrap_or_else(|_| String::new());
 
@@ -185,7 +201,11 @@ impl VideoEngine {
             enhanced_url: result["enhanced_url"].as_str().unwrap_or("").to_string(),
             enhancements_applied: result["enhancements"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
                 .unwrap_or_else(Vec::new),
         })
     }
@@ -197,7 +217,10 @@ impl VideoEngine {
         sensitivity: Option<f32>,
     ) -> Result<BeatSyncResponse, Box<dyn std::error::Error + Send + Sync>> {
         let tracks = self.get_audio_tracks(project_id).await?;
-        let track = tracks.iter().find(|t| t.id == audio_track_id).ok_or("Audio track not found")?;
+        let track = tracks
+            .iter()
+            .find(|t| t.id == audio_track_id)
+            .ok_or("Audio track not found")?;
 
         let botmodels_url = std::env::var("BOTMODELS_URL").unwrap_or_else(|_| String::new());
 
@@ -242,7 +265,10 @@ impl VideoEngine {
         samples_per_second: Option<i32>,
     ) -> Result<WaveformResponse, Box<dyn std::error::Error + Send + Sync>> {
         let tracks = self.get_audio_tracks(project_id).await?;
-        let track = tracks.iter().find(|t| t.id == audio_track_id).ok_or("Audio track not found")?;
+        let track = tracks
+            .iter()
+            .find(|t| t.id == audio_track_id)
+            .ok_or("Audio track not found")?;
 
         let botmodels_url = std::env::var("BOTMODELS_URL").unwrap_or_else(|_| String::new());
 
@@ -266,7 +292,11 @@ impl VideoEngine {
         Ok(WaveformResponse {
             samples: result["samples"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|v| v.as_f64().map(|f| f as f32)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_f64().map(|f| f as f32))
+                        .collect()
+                })
                 .unwrap_or_else(Vec::new),
             duration_ms: result["duration_ms"].as_i64().unwrap_or(0),
             sample_rate: result["sample_rate"].as_i64().unwrap_or(10) as i32,
@@ -343,7 +373,9 @@ impl VideoEngine {
             if let Some(sel) = &selection {
                 if let Some(layer_id) = sel.get("layer_id").and_then(|v| v.as_str()) {
                     if let Ok(id) = Uuid::parse_str(layer_id) {
-                        let layer = video_layers::table.find(id).first::<VideoLayer>(&mut self.get_conn()?)?;
+                        let layer = video_layers::table
+                            .find(id)
+                            .first::<VideoLayer>(&mut self.get_conn()?)?;
                         self.update_layer(
                             id,
                             UpdateLayerRequest {
@@ -363,7 +395,9 @@ impl VideoEngine {
             if let Some(sel) = &selection {
                 if let Some(layer_id) = sel.get("layer_id").and_then(|v| v.as_str()) {
                     if let Ok(id) = Uuid::parse_str(layer_id) {
-                        let layer = video_layers::table.find(id).first::<VideoLayer>(&mut self.get_conn()?)?;
+                        let layer = video_layers::table
+                            .find(id)
+                            .first::<VideoLayer>(&mut self.get_conn()?)?;
                         self.update_layer(
                             id,
                             UpdateLayerRequest {

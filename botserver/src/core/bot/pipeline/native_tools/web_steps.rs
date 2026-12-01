@@ -57,7 +57,11 @@ pub(crate) fn detail_for(tool: &str, text: &str) -> String {
 /// A query as logs may carry it: its length and the first bytes of its hash.
 pub(crate) fn query_fingerprint(query: &str) -> String {
     let digest = Sha256::digest(query.as_bytes());
-    format!("query_chars={} query_hash={}", query.chars().count(), hex::encode(&digest[..4]))
+    format!(
+        "query_chars={} query_hash={}",
+        query.chars().count(),
+        hex::encode(&digest[..4])
+    )
 }
 
 /// The run a step belongs to: the conversation's chat run.
@@ -90,17 +94,33 @@ pub(crate) struct WebStep {
 impl WebStep {
     /// Starts a step on `identity`'s chat run; `None` when the channel
     /// carries no run frames.
-    pub(crate) async fn begin(identity: &SessionIdentity<'_>, tool: &'static str, text: &str) -> Option<Self> {
+    pub(crate) async fn begin(
+        identity: &SessionIdentity<'_>,
+        tool: &'static str,
+        text: &str,
+    ) -> Option<Self> {
         Self::begin_on(identity.sink, run_for(identity), tool, text).await
     }
 
-    pub(crate) async fn begin_on(sink: &dyn ChannelSink, run: RunContext, tool: &'static str, text: &str) -> Option<Self> {
+    pub(crate) async fn begin_on(
+        sink: &dyn ChannelSink,
+        run: RunContext,
+        tool: &'static str,
+        text: &str,
+    ) -> Option<Self> {
         crate::core::bot::pipeline::turn_progress::touch(&run.thread_id);
         if !event_sink::can_emit(sink) {
             return None;
         }
-        let step = Self { run, id: new_step_id(tool), tool, detail: detail_for(tool, text), started: Instant::now() };
-        let extra = json!({ "phase": PHASE, "step": tool, "detail": step.detail, "started_at": now_ms() });
+        let step = Self {
+            run,
+            id: new_step_id(tool),
+            tool,
+            detail: detail_for(tool, text),
+            started: Instant::now(),
+        };
+        let extra =
+            json!({ "phase": PHASE, "step": tool, "detail": step.detail, "started_at": now_ms() });
         event_sink::step_started_with(sink, &step.run, &step.id, tool, None, extra).await;
         Some(step)
     }
@@ -114,19 +134,40 @@ impl WebStep {
             "sites": shown, "elapsed_ms": elapsed, "finished_at": now_ms(),
         });
         let status = if ok { "ok" } else { "error" };
-        event_sink::step_finished_with(sink, &self.run, &self.id, status, Some(elapsed), None, extra).await;
+        event_sink::step_finished_with(
+            sink,
+            &self.run,
+            &self.id,
+            status,
+            Some(elapsed),
+            None,
+            extra,
+        )
+        .await;
     }
 }
 
 /// A step an engine reports once it already happened (a Codex search, the
 /// Claude API's search): started and finished at once.
-pub(crate) async fn noted_on(sink: &dyn ChannelSink, run: RunContext, tool: &'static str, text: &str, ok: bool, sites: &[String]) {
+pub(crate) async fn noted_on(
+    sink: &dyn ChannelSink,
+    run: RunContext,
+    tool: &'static str,
+    text: &str,
+    ok: bool,
+    sites: &[String],
+) {
     if let Some(step) = WebStep::begin_on(sink, run, tool, text).await {
         step.end(sink, ok, sites).await;
     }
 }
 
-pub(crate) async fn noted(identity: &SessionIdentity<'_>, tool: &'static str, text: &str, ok: bool) {
+pub(crate) async fn noted(
+    identity: &SessionIdentity<'_>,
+    tool: &'static str,
+    text: &str,
+    ok: bool,
+) {
     noted_on(identity.sink, run_for(identity), tool, text, ok, &[]).await;
 }
 
@@ -137,19 +178,37 @@ pub(crate) fn parse_marker(chunk: &str) -> Option<(&'static str, String, Vec<Str
     let value: serde_json::Value = serde_json::from_str(chunk.trim()).ok()?;
     let step = value.get(botllm::claude::web_search::WEB_STEP_MARKER)?;
     let tool = kind_of(step.get("tool")?.as_str()?)?;
-    let text = step.get("text").and_then(serde_json::Value::as_str).unwrap_or_else(|| { log::debug!("using default for step text"); Default::default() }).to_string();
+    let text = step
+        .get("text")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| {
+            log::debug!("using default for step text");
+            Default::default()
+        })
+        .to_string();
     let sites = step
         .get("urls")
         .and_then(serde_json::Value::as_array)
-        .map(|urls| urls.iter().filter_map(serde_json::Value::as_str).filter_map(site_of).collect::<Vec<_>>())
-        .unwrap_or_else(|| { log::debug!("using default for step sites"); Default::default() });
+        .map(|urls| {
+            urls.iter()
+                .filter_map(serde_json::Value::as_str)
+                .filter_map(site_of)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_else(|| {
+            log::debug!("using default for step sites");
+            Default::default()
+        });
     let mut unique: Vec<String> = Vec::new();
     for site in sites {
         if !unique.contains(&site) {
             unique.push(site);
         }
     }
-    let ok = step.get("ok").and_then(serde_json::Value::as_bool).unwrap_or(true);
+    let ok = step
+        .get("ok")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
     Some((tool, text, unique, ok))
 }
 
@@ -159,9 +218,18 @@ mod tests {
 
     #[test]
     fn a_read_shows_its_site_and_a_search_its_query() {
-        assert_eq!(detail_for(FETCH, "https://www.example.org/a?cpf=1"), "example.org");
-        assert_eq!(detail_for(SEARCH, "  preço do café hoje "), "preço do café hoje");
-        assert_eq!(detail_for(SEARCH, &"a".repeat(400)).chars().count(), DETAIL_CHARS);
+        assert_eq!(
+            detail_for(FETCH, "https://www.example.org/a?cpf=1"),
+            "example.org"
+        );
+        assert_eq!(
+            detail_for(SEARCH, "  preço do café hoje "),
+            "preço do café hoje"
+        );
+        assert_eq!(
+            detail_for(SEARCH, &"a".repeat(400)).chars().count(),
+            DETAIL_CHARS
+        );
     }
 
     #[test]
@@ -186,9 +254,13 @@ mod tests {
             "urls": ["https://www.example.org/a", "https://example.org/b", "https://news.example.net/c"],
         }})
         .to_string();
-        let (tool, text, sites, ok) = parse_marker(&chunk).unwrap_or((FETCH, String::new(), Vec::new(), false));
+        let (tool, text, sites, ok) =
+            parse_marker(&chunk).unwrap_or((FETCH, String::new(), Vec::new(), false));
         assert_eq!((tool, text.as_str(), ok), (SEARCH, "rust 2026", true));
-        assert_eq!(sites, vec!["example.org".to_string(), "news.example.net".to_string()]);
+        assert_eq!(
+            sites,
+            vec!["example.org".to_string(), "news.example.net".to_string()]
+        );
         assert!(parse_marker("plain text").is_none());
         assert!(parse_marker(r#"{"__web_step__": {"tool": "vm_exec"}}"#).is_none());
     }

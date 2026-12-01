@@ -19,7 +19,11 @@ pub(crate) async fn exec_with_wake_result(
     if !ticket.covers(session_id) {
         return Err(not_allowed_here());
     }
-    match exec_in_user_vm_result(&ticket, user_id, session_id, language, code, timeout_ms, packages).await {
+    match exec_in_user_vm_result(
+        &ticket, user_id, session_id, language, code, timeout_ms, packages,
+    )
+    .await
+    {
         Ok(Some(outcome)) => return Ok(Some(outcome)),
         Ok(None) => {}
         Err((status, error)) => {

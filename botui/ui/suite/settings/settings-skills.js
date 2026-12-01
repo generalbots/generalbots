@@ -1,12 +1,34 @@
 "use strict";
 
-/* #1681 — Agent Skills packages in Settings. Imports a SKILL.md document into
-   the bot, lists installed packages and toggles them. Same API surface used by
-   the prompt builder: /api/sources/skills. Packages are data; the imported
-   instructions are advertised as guidance, never executed. */
+/* Agent Skills packages in Settings (#1681) and the learning loop (#3099).
+
+   Two API surfaces feed one card:
+   - /api/sources/skills           — installed packages, with agent_authored.
+   - /api/sources/skills/learned   — the agent-authored ones, with the version
+                                     and the run id each came from.
+
+   This module owns the shared helpers, the list and the import/enable/disable/
+   delete actions. The learned half — the agent-authored badge, the line-level
+   diff and the accept flow — lives in the sibling settings-skills-learned.js,
+   loaded at the end of this file so the card keeps working when it is absent.
+
+   A deep link (app://settings?section=integrations&skill_id=…) focuses one
+   skill, either as the gb:deep-link event or as a query parameter, and a
+   learned skill opens its review panel directly.
+
+   Packages are data; the imported instructions are advertised as guidance and
+   never executed. */
 
 (function (ns) {
   var BASE = "/api/sources/skills";
+  var LEARNED = BASE + "/learned";
+
+  // Shared with the sibling: learned entries by id and the open review panel.
+  var state = { learned: {}, openId: "" };
+
+  function t(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params) : String(fallback);
+  }
 
   function token() {
     return (
@@ -31,13 +53,20 @@
     return window.__INITIAL_BOT_NAME__ || "default";
   }
 
+  var ENTITIES = [
+    ["&", "&" + "amp;"],
+    ["<", "&" + "lt;"],
+    [">", "&" + "gt;"],
+    ['"', "&" + "quot;"],
+    ["'", "&" + "#39;"],
+  ];
+
   function escapeHtml(value) {
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    var text = String(value == null ? "" : value);
+    ENTITIES.forEach(function (pair) {
+      text = text.split(pair[0]).join(pair[1]);
+    });
+    return text;
   }
 
   function status(message, isError) {
@@ -50,57 +79,25 @@
     node.setAttribute("aria-atomic", "true");
   }
 
-  function render(skills) {
-    var list = document.getElementById("settings-skills-list");
-    if (!list) return;
-    list.setAttribute("aria-busy", "false");
-    if (!skills || !skills.length) {
-      list.innerHTML =
-        '<div class="empty-state"><p>No skills imported</p>' +
-        "<p>Paste a SKILL.md package above to teach this bot a reusable procedure.</p></div>";
-      return;
-    }
-    list.innerHTML = skills
-      .map(function (skill) {
-        var state = skill.enabled
-          ? '<span class="settings-mcp-badge is-healthy">Enabled</span>'
-          : '<span class="settings-mcp-badge is-error">Disabled</span>';
-        return (
-          '<div class="settings-mcp-row">' +
-          '<div class="connection-info">' +
-          '<span class="connection-name">' +
-          escapeHtml(skill.name) +
-          ' <span class="connection-status">v' +
-          escapeHtml(skill.version || "?") +
-          " · " +
-          escapeHtml((skill.hash || "").slice(0, 10)) +
-          "</span></span>" +
-          '<span class="connection-status settings-mcp-desc">' +
-          escapeHtml(skill.description || "") +
-          "</span></div>" +
-          '<div class="settings-mcp-actions">' +
-          state +
-          '<button class="btn-secondary btn-sm settings-skill-toggle" data-skill="' +
-          escapeHtml(skill.id) +
-          '" data-enabled="' +
-          (skill.enabled ? "true" : "false") +
-          '">' +
-          (skill.enabled ? "Disable" : "Enable") +
-          "</button>" +
-          '<button class="btn-secondary btn-sm settings-skill-remove" data-skill="' +
-          escapeHtml(skill.id) +
-          '">Remove</button>' +
-          "</div></div>"
-        );
-      })
-      .join("");
-    // #1884 — same split as MCP: status + deep link where the app can open,
-    // embedded controls only in the OS edition.
-    if (!embeddedEdition()) {
-      list.querySelectorAll(".settings-skill-toggle, .settings-skill-remove").forEach(function (node) {
-        node.remove();
+  /// One JSON request. A 2xx body with `ok: false` is an error payload.
+  function request(url, options) {
+    var settings = options || {};
+    return fetch(url, {
+      method: settings.method || "GET",
+      headers: headers(settings.headers),
+      body: settings.body,
+    }).then(function (response) {
+      return response.json().then(function (payload) {
+        if (!response.ok || (payload && payload.ok === false)) {
+          throw new Error((payload && payload.error) || "HTTP " + response.status);
+        }
+        return payload;
       });
-    }
+    });
+  }
+
+  function badge(label, tone) {
+    return '<span class="settings-mcp-badge is-' + tone + '">' + escapeHtml(label) + "</span>";
   }
 
   function embeddedEdition() {
@@ -108,28 +105,231 @@
     return edition === "os";
   }
 
-  function load() {
+  /* ——— loaded data ——————————————————————————————————————————————— */
+
+  var load = function load() {
     var list = document.getElementById("settings-skills-list");
-    if (!list) return;
+    if (!list) return Promise.resolve();
     list.setAttribute("aria-busy", "true");
-    fetch(BASE + "?bot_id=" + encodeURIComponent(botId()), {
-      headers: headers({ Accept: "application/json" }),
-    })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
-      })
-      .then(function (payload) {
-        var skills = (payload && payload.skills) || [];
-        status(skills.length + " skill" + (skills.length === 1 ? "" : "s") + " imported");
-        render(skills);
+    var bot = botId();
+    return Promise.all([
+      request(BASE + "?bot_id=" + encodeURIComponent(bot), {
+        headers: { Accept: "application/json" },
+      }),
+      request(LEARNED + "?bot_id=" + encodeURIComponent(bot), {
+        headers: { Accept: "application/json" },
+      }).catch(function () {
+        return { skills: [] };
+      }),
+    ])
+      .then(function (answers) {
+        var installed = (answers[0] && answers[0].skills) || [];
+        var learned = (answers[1] && answers[1].skills) || [];
+        var byId = {};
+        learned.forEach(function (skill) {
+          byId[String(skill.id)] = skill;
+        });
+        state.learned = byId;
+        var rows = installed.map(function (skill) {
+          var provenance = byId[String(skill.id)];
+          return {
+            id: String(skill.id || ""),
+            name: String(skill.name || skill.id || ""),
+            description: String(skill.description || ""),
+            version: provenance ? provenance.version : skill.version,
+            enabled: skill.enabled !== false,
+            hash: String(skill.hash || ""),
+            agent_authored: skill.agent_authored === true || !!provenance,
+            run_id: provenance ? String(provenance.learned_from || "") : "",
+            markdown: provenance ? String(provenance.markdown || "") : "",
+          };
+        });
+        lastRows = rows;
+        render(rows, learned.length);
+        return rows;
       })
       .catch(function (error) {
         list.setAttribute("aria-busy", "false");
         list.innerHTML =
-          '<div class="empty-state"><p>Skills unavailable</p><p>The sources service did not respond.</p></div>';
-        status("Could not load skills: " + error.message, true);
+          '<div class="empty-state"><p>' +
+          escapeHtml(t("settings-skills-unavailable", "Skills unavailable")) +
+          "</p><p>" +
+          escapeHtml(t("settings-skills-unavailable-hint", "The sources service did not respond.")) +
+          "</p></div>";
+        status(
+          t("settings-skills-load-failed", "Could not load skills: { $error }", {
+            error: error.message,
+          }),
+          true
+        );
       });
+  };
+
+  /* ——— rendering ——————————————————————————————————————————————— */
+
+  function render(skills, learnedCount) {
+    var list = document.getElementById("settings-skills-list");
+    if (!list) return;
+    list.setAttribute("aria-busy", "false");
+    // An open review panel survives a re-render: the reviewer typed into its
+    // draft and the list must not throw that away. The node is detached and
+    // re-attached, so its listeners and its text stay.
+    var panel = state.openId
+      ? document.getElementById("settings-skill-review-" + state.openId)
+      : null;
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    if (!skills || !skills.length) {
+      list.innerHTML =
+        '<div class="empty-state"><p>' +
+        escapeHtml(t("settings-skills-empty", "No skills installed")) +
+        "</p><p>" +
+        escapeHtml(
+          t(
+            "settings-skills-empty-hint",
+            "Paste a SKILL.md package above to teach this bot a reusable procedure."
+          )
+        ) +
+        "</p></div>";
+    } else {
+      list.innerHTML = skills.map(row).join("");
+    }
+    // The learned controls are only mounted once the sibling module answered;
+    // without it the list degrades to the plain package surface.
+    if (ns.learned && typeof ns.learned.mount === "function") {
+      ns.learned.mount(list);
+    }
+    // #1884 — same split as MCP: status + deep link where the app can open,
+    // embedded controls only in the OS edition. Review stays: the diff it opens
+    // is how a learned skill is accepted, and a chat deep link focuses it.
+    if (!embeddedEdition()) {
+      list
+        .querySelectorAll(".settings-skill-toggle, .settings-skill-remove")
+        .forEach(function (node) {
+          node.remove();
+        });
+    }
+    status(
+      t("settings-skills-count", "{ $installed } skills installed, { $learned } learned from runs", {
+        installed: skills ? skills.length : 0,
+        learned: learnedCount || 0,
+      })
+    );
+    if (panel) {
+      list.insertBefore(panel, list.firstChild);
+    } else {
+      state.openId = "";
+    }
+    if (ns.learned && typeof ns.learned.focusFromUrl === "function") {
+      ns.learned.focusFromUrl(skills);
+    }
+  }
+
+  function row(skill) {
+    var provenance =
+      ns.learned && typeof ns.learned.provenance === "function"
+        ? ns.learned.provenance(skill)
+        : "";
+    return (
+      '<div class="settings-mcp-row" data-skill-row="' +
+      escapeHtml(skill.id) +
+      '">' +
+      '<div class="connection-info">' +
+      '<span class="connection-name">' +
+      escapeHtml(skill.name) +
+      ' <span class="connection-status">v' +
+      escapeHtml(skill.version || "?") +
+      " · " +
+      escapeHtml((skill.hash || "").slice(0, 10)) +
+      "</span></span>" +
+      provenance +
+      '<span class="connection-status settings-mcp-desc">' +
+      escapeHtml(skill.description) +
+      "</span></div>" +
+      '<div class="settings-mcp-actions">' +
+      badge(
+        skill.enabled
+          ? t("settings-skill-enabled", "Enabled")
+          : t("settings-skill-disabled", "Disabled"),
+        skill.enabled ? "healthy" : "error"
+      ) +
+      '<button class="btn-secondary btn-sm settings-skill-toggle" data-skill="' +
+      escapeHtml(skill.id) +
+      '" data-enabled="' +
+      (skill.enabled ? "true" : "false") +
+      '">' +
+      escapeHtml(
+        skill.enabled ? t("settings-skill-disable", "Disable") : t("settings-skill-enable", "Enable")
+      ) +
+      "</button>" +
+      (ns.learned && typeof ns.learned.reviewButton === "function"
+        ? ns.learned.reviewButton(skill)
+        : "") +
+      '<button class="btn-secondary btn-sm settings-skill-remove" data-skill="' +
+      escapeHtml(skill.id) +
+      '">' +
+      escapeHtml(t("settings-skill-remove", "Remove")) +
+      "</button>" +
+      "</div></div>"
+    );
+  }
+
+  /* ——— write actions ———————————————————————————————————————————— */
+
+  function toggleSkill(id, enabled) {
+    return request(
+      BASE +
+        "/" +
+        encodeURIComponent(id) +
+        (enabled ? "/disable" : "/enable") +
+        "?bot_id=" +
+        encodeURIComponent(botId()),
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }
+    )
+      .then(load)
+      .catch(function (error) {
+        status(
+          t("settings-skill-update-failed", "Skill update failed: { $error }", {
+            error: error.message,
+          }),
+          true
+        );
+      });
+  }
+
+  function removeSkill(id) {
+    var doRemove = function () {
+      request(BASE + "/" + encodeURIComponent(id) + "?bot_id=" + encodeURIComponent(botId()), {
+        method: "DELETE",
+      })
+        .then(function () {
+          if (ns.learned && typeof ns.learned.close === "function") {
+            ns.learned.close();
+          }
+          return load();
+        })
+        .then(function () {
+          status(t("settings-skill-removed", "Skill { $name } removed", { name: id }));
+        })
+        .catch(function (error) {
+          status(
+            t("settings-skill-remove-failed", "Skill removal failed: { $error }", {
+              error: error.message,
+            }),
+            true
+          );
+        });
+    };
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      window.GBModal.confirm(
+        t("settings-skill-remove-confirm", "Delete skill { $name }? This cannot be undone.", {
+          name: id,
+        }),
+        t("settings-skill-confirm-title", "Confirm"),
+        doRemove
+      );
+    } else {
+      doRemove();
+    }
   }
 
   function importSkill() {
@@ -137,32 +337,35 @@
     if (!input) return;
     var content = String(input.value || "").trim();
     if (!content) {
-      status("Paste a SKILL.md document first", true);
+      status(t("settings-skills-paste-first", "Paste a SKILL.md document first"), true);
       return;
     }
-    status("Importing…");
-    fetch(BASE + "?bot_id=" + encodeURIComponent(botId()), {
+    status(t("settings-skills-importing", "Importing…"));
+    request(BASE + "?bot_id=" + encodeURIComponent(botId()), {
       method: "POST",
-      headers: headers({ "Content-Type": "application/json" }),
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: content }),
     })
-      .then(function (response) {
-        return response.json().then(function (payload) {
-          if (!response.ok || !payload.ok) {
-            throw new Error(payload.error || "HTTP " + response.status);
-          }
-          return payload;
-        });
-      })
       .then(function (payload) {
         input.value = "";
-        status("Imported " + (payload.skill && payload.skill.name ? payload.skill.name : "skill"));
-        load();
+        status(
+          t("settings-skills-imported", "Imported { $name }", {
+            name: String((payload.skill && payload.skill.name) || "skill"),
+          })
+        );
+        return load();
       })
       .catch(function (error) {
-        status("Import failed: " + error.message, true);
+        status(
+          t("settings-skills-import-failed", "Import failed: { $error }", {
+            error: error.message,
+          }),
+          true
+        );
       });
   }
+
+  /* ——— events ——————————————————————————————————————————————————— */
 
   function bind() {
     var list = document.getElementById("settings-skills-list");
@@ -176,45 +379,47 @@
     list.addEventListener("click", function (event) {
       var toggle = event.target.closest(".settings-skill-toggle");
       if (toggle) {
-        var skill = toggle.getAttribute("data-skill");
+        var id = toggle.getAttribute("data-skill");
         var enabled = toggle.getAttribute("data-enabled") === "true";
         toggle.disabled = true;
-        fetch(
-          BASE +
-            "/" +
-            encodeURIComponent(skill) +
-            (enabled ? "/disable" : "/enable") +
-            "?bot_id=" +
-            encodeURIComponent(botId()),
-          { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: "{}" }
-        )
-          .then(load)
-          .catch(function (error) {
-            status("Skill update failed: " + error.message, true);
-          });
+        toggleSkill(id, enabled);
         return;
       }
+      // The review panel renders Remove too and lives inside this list.
       var remove = event.target.closest(".settings-skill-remove");
       if (remove) {
-        var id = remove.getAttribute("data-skill");
-        var doRemove = function () {
-          fetch(
-            BASE + "/" + encodeURIComponent(id) + "?bot_id=" + encodeURIComponent(botId()),
-            { method: "DELETE", headers: headers() }
-          )
-            .then(load)
-            .catch(function (error) {
-              status("Skill removal failed: " + error.message, true);
-            });
-        };
-        if (window.GBModal && typeof window.GBModal.confirm === "function") {
-          window.GBModal.confirm("Remove skill " + id + "?", "Confirm", doRemove);
-        } else {
-          doRemove();
-        }
-        return;
+        removeSkill(remove.getAttribute("data-skill"));
       }
     });
+    // A deep link may focus one skill: app://settings?section=integrations&skill_id=…
+    document.addEventListener("gb:deep-link", function (event) {
+      var detail = (event && event.detail) || {};
+      if (detail.appId !== "settings") return;
+      var focused = detail.params && detail.params.skill_id;
+      if (!focused) return;
+      if (ns.learned && typeof ns.learned.focus === "function") {
+        ns.learned.focus(focused, lastRows);
+      }
+    });
+  }
+
+  /// Rows of the last render, so a deep link finds the skill it names.
+  var lastRows = [];
+
+  function loadLearnedModule() {
+    if (ns.learned || window.__GB_SETTINGS_SKILLS_LEARNED_LOADING__) return;
+    window.__GB_SETTINGS_SKILLS_LEARNED_LOADING__ = true;
+    var script = document.createElement("script");
+    script.src = "/suite/settings/settings-skills-learned.js";
+    script.onload = function () {
+      window.__GB_SETTINGS_SKILLS_LEARNED_LOADING__ = false;
+      load();
+    };
+    script.onerror = function () {
+      window.__GB_SETTINGS_SKILLS_LEARNED_LOADING__ = false;
+      console.error("settings-skills: learned module unavailable");
+    };
+    document.head.appendChild(script);
   }
 
   function init() {
@@ -222,11 +427,24 @@
     if (!list) return;
     bind();
     load();
+    loadLearnedModule();
   }
 
   document.addEventListener("DOMContentLoaded", init);
   if (document.readyState !== "loading") init();
 
-  ns.init = init;
+  ns.state = state;
   ns.load = load;
+  ns.init = init;
+  ns.shared = {
+    t: t,
+    status: status,
+    request: request,
+    escapeHtml: escapeHtml,
+    badge: badge,
+    botId: botId,
+    embeddedEdition: embeddedEdition,
+    base: BASE,
+    state: state,
+  };
 })((window.GBSettingsSkills = window.GBSettingsSkills || {}));

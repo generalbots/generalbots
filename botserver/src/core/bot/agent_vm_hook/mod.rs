@@ -231,7 +231,7 @@ pub(crate) use ops::{
 };
 #[cfg(feature = "agent-vm")]
 pub use ops::{read_session_file, user_vm_name};
-pub(crate) use ticketed::{exec_in_user_vm, exec_in_user_vm_with_timeout};
 #[cfg(feature = "agent-vm")]
 pub use ticketed::write_session_file;
+pub(crate) use ticketed::{exec_in_user_vm, exec_in_user_vm_with_timeout};
 pub(crate) use wake::{exec_with_wake_events, exec_with_wake_result};

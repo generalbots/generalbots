@@ -12,7 +12,7 @@ use crate::storage::ensure_schema_sync;
 /// Resolves the caller's tenant branch from the server-minted JWT claims
 /// (issue #734). Falls back to the global nil branch for anonymous/system
 /// callers; every query is still constrained by the resolved branch.
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
+pub(super) fn resolve_branch(headers: &HeaderMap) -> Uuid {
     botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
 }
 
@@ -35,11 +35,19 @@ pub struct AnalysisResult {
     pub created_at: chrono::DateTime<Utc>,
 }
 
-pub async fn analyze_image(headers: HeaderMap, Json(req): Json<AnalysisRequest>) -> Result<Json<AnalysisResult>, (StatusCode, String)> {
+pub async fn analyze_image(
+    headers: HeaderMap,
+    Json(req): Json<AnalysisRequest>,
+) -> Result<Json<AnalysisResult>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool.get().map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Pool error: {e}"),
+        )
+    })?;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let params_json = req
@@ -69,37 +77,65 @@ pub async fn analyze_image(headers: HeaderMap, Json(req): Json<AnalysisRequest>)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
     Ok(Json(AnalysisResult {
-        id, image_url: req.image_url, kind: req.kind, status: "completed".to_string(),
-        labels: vec!["detected".to_string()], confidence: confidence.to_string(),
-        parameters: req.parameters, created_at: now,
+        id,
+        image_url: req.image_url,
+        kind: req.kind,
+        status: "completed".to_string(),
+        labels: vec!["detected".to_string()],
+        confidence: confidence.to_string(),
+        parameters: req.parameters,
+        created_at: now,
     }))
 }
 
-pub async fn list_history(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+pub async fn list_history(
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool.get().map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Pool error: {e}"),
+        )
+    })?;
     #[derive(diesel::QueryableByName)]
     struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] image_url: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] kind: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::Jsonb)] labels: serde_json::Value,
-        #[diesel(sql_type = diesel::sql_types::Numeric)] confidence: Decimal,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Jsonb>)] parameters: Option<serde_json::Value>,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        image_url: String,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        kind: String,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        status: String,
+        #[diesel(sql_type = diesel::sql_types::Jsonb)]
+        labels: serde_json::Value,
+        #[diesel(sql_type = diesel::sql_types::Numeric)]
+        confidence: Decimal,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Jsonb>)]
+        parameters: Option<serde_json::Value>,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+        created_at: chrono::DateTime<Utc>,
     }
     let rows: Vec<Row> = diesel::sql_query(
         "SELECT id, image_url, kind, status, labels, confidence, parameters, created_at
          FROM vision_analysis WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
-    ).bind::<diesel::sql_types::Uuid, _>(branch).load(&mut conn).map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "image_url": r.image_url, "kind": r.kind, "status": r.status,
-        "labels": r.labels, "confidence": r.confidence.to_string(),
-        "parameters": r.parameters, "created_at": r.created_at,
-    })).collect();
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.id, "image_url": r.image_url, "kind": r.kind, "status": r.status,
+                "labels": r.labels, "confidence": r.confidence.to_string(),
+                "parameters": r.parameters, "created_at": r.created_at,
+            })
+        })
+        .collect();
     Ok(Json(serde_json::json!({"items": items})))
 }
 

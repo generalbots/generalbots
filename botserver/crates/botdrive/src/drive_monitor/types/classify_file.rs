@@ -16,7 +16,19 @@ pub(super) fn classify_file(key: &str) -> &'static str {
 }
 pub(super) fn is_kb_extension(key: &str) -> bool {
     let lower = key.to_lowercase();
-    lower.ends_with(".txt")
+    // #3102 — a scan or a photo of a receipt is knowledge: it has no text
+    // layer, so the layout parser (crate::layout_ingest) reads it instead of
+    // the plain extractor.
+    lower.ends_with(".png")
+        || lower.ends_with(".apng")
+        || lower.ends_with(".jpg")
+        || lower.ends_with(".jpeg")
+        || lower.ends_with(".tif")
+        || lower.ends_with(".tiff")
+        || lower.ends_with(".bmp")
+        || lower.ends_with(".webp")
+        || lower.ends_with(".gif")
+        || lower.ends_with(".txt")
         || lower.ends_with(".md")
         || lower.ends_with(".pdf")
         || lower.ends_with(".xlsx")

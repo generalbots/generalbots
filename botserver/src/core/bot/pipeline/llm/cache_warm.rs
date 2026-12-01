@@ -50,7 +50,14 @@ pub fn build_warmup_body(state: &Arc<AppState>) -> Result<serde_json::Value, Str
 
     // ── system prompt: same code path as exec/prompt.rs ────────────────
     let prompt = super::super::system_prompt::build(
-        state, bot_uuid, Uuid::nil(), user_id, &bot_name, "web", &[], None,
+        state,
+        bot_uuid,
+        Uuid::nil(),
+        user_id,
+        &bot_name,
+        "web",
+        &[],
+        None,
     );
     // The pipeline calls with_structured_tools, then local_profile strips
     // it when tools are attached.  Calling build() alone gives the same
@@ -157,14 +164,13 @@ fn default_bot_info(state: &Arc<AppState>) -> Result<(String, Uuid, Uuid), Strin
         name: String,
     }
 
-    let row = diesel::sql_query(
-        "SELECT id::text AS id, name FROM bots ORDER BY created_at ASC LIMIT 1",
-    )
-    .load::<BotRow>(&mut conn)
-    .map_err(|e| format!("bots query: {e}"))?
-    .into_iter()
-    .next()
-    .ok_or_else(|| "no bots deployed".to_string())?;
+    let row =
+        diesel::sql_query("SELECT id::text AS id, name FROM bots ORDER BY created_at ASC LIMIT 1")
+            .load::<BotRow>(&mut conn)
+            .map_err(|e| format!("bots query: {e}"))?
+            .into_iter()
+            .next()
+            .ok_or_else(|| "no bots deployed".to_string())?;
 
     let bot_uuid = Uuid::parse_str(&row.id).map_err(|e| format!("uuid: {e}"))?;
     Ok((row.name, bot_uuid, Uuid::nil()))

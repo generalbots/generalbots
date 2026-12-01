@@ -33,7 +33,10 @@ pub(super) fn system_prompt(
             .cloned()
             .unwrap_or_else(|| serde_json::json!({}));
         if let Some(obj) = caps.as_object_mut() {
-            obj.insert("ui_automation".to_string(), serde_json::json!(ui_automation_enabled));
+            obj.insert(
+                "ui_automation".to_string(),
+                serde_json::json!(ui_automation_enabled),
+            );
             if media_type != "auto" {
                 obj.insert("media_type".to_string(), serde_json::json!(media_type));
             }
@@ -132,7 +135,8 @@ mod tests {
     fn a_switched_on_agent_follows_the_route() {
         assert!(turn_instruction(true, Route::Agentic).starts_with("THIS TURN: agentic."));
         assert!(turn_instruction(true, Route::NonAgentic).starts_with("THIS TURN: non-agentic."));
-        assert!(turn_instruction(true, Route::Agentic).contains("A file exists only when a vm_exec step"));
+        assert!(turn_instruction(true, Route::Agentic)
+            .contains("A file exists only when a vm_exec step"));
     }
 
     #[test]

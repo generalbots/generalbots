@@ -310,10 +310,11 @@ pub(super) fn xml_escape(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-pub fn export_slide_to_png_placeholder(slide: &Slide, width: u32, height: u32) -> Vec<u8> {
-    let svg = export_to_svg(slide, width, height);
-    svg.into_bytes()
-}
+/// A slide rasterised as a real PNG (see [`crate::ui::png`]).
+///
+/// This used to return the SVG bytes under a PNG name; the rasteriser keeps the
+/// exported file openable as an image (#3095).
+pub use super::png::export_slide_to_png;
 
 pub fn export_to_json(presentation: &Presentation) -> String {
     match serde_json::to_string_pretty(presentation) {

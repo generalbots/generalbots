@@ -6,9 +6,19 @@ fn keys(list: &[&str]) -> Vec<String> {
 
 #[test]
 fn an_empty_folder_is_found_by_its_marker_in_the_parent_listing() {
-    let parent = keys(&["users/u1/notes.txt", "users/u1/qa-empty/", "users/u1/other/a.txt"]);
-    assert_eq!(classify("users/u1/qa-empty", Vec::new(), &parent), FolderTarget::EmptyMarker);
-    assert_eq!(classify("users/u1/qa-empty/", Vec::new(), &parent), FolderTarget::EmptyMarker);
+    let parent = keys(&[
+        "users/u1/notes.txt",
+        "users/u1/qa-empty/",
+        "users/u1/other/a.txt",
+    ]);
+    assert_eq!(
+        classify("users/u1/qa-empty", Vec::new(), &parent),
+        FolderTarget::EmptyMarker
+    );
+    assert_eq!(
+        classify("users/u1/qa-empty/", Vec::new(), &parent),
+        FolderTarget::EmptyMarker
+    );
 }
 
 #[test]
@@ -22,9 +32,19 @@ fn a_folder_with_files_is_moved_child_by_child() {
 
 #[test]
 fn a_path_that_does_not_exist_stays_missing() {
-    let parent = keys(&["users/u1/qa-empty2/", "users/u1/qa-empty.txt", "users/u1/x/qa-empty/"]);
-    assert_eq!(classify("users/u1/qa-empty", Vec::new(), &parent), FolderTarget::Missing);
-    assert_eq!(classify("users/u1/qa-empty", Vec::new(), &[]), FolderTarget::Missing);
+    let parent = keys(&[
+        "users/u1/qa-empty2/",
+        "users/u1/qa-empty.txt",
+        "users/u1/x/qa-empty/",
+    ]);
+    assert_eq!(
+        classify("users/u1/qa-empty", Vec::new(), &parent),
+        FolderTarget::Missing
+    );
+    assert_eq!(
+        classify("users/u1/qa-empty", Vec::new(), &[]),
+        FolderTarget::Missing
+    );
 }
 
 #[test]
@@ -39,7 +59,13 @@ fn the_parent_prefix_and_marker_are_read_from_the_key() {
 #[test]
 fn only_an_empty_recorded_folder_restores_without_objects() {
     assert!(restores_as_empty_folder(true, 0, 0));
-    assert!(!restores_as_empty_folder(false, 0, 0), "a failed listing keeps the entry");
-    assert!(!restores_as_empty_folder(true, 0, 42), "a folder that held files is not silently emptied");
+    assert!(
+        !restores_as_empty_folder(false, 0, 0),
+        "a failed listing keeps the entry"
+    );
+    assert!(
+        !restores_as_empty_folder(true, 0, 42),
+        "a folder that held files is not silently emptied"
+    );
     assert!(!restores_as_empty_folder(true, 3, 0));
 }

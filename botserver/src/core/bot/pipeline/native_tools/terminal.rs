@@ -26,7 +26,10 @@ pub(super) async fn run_terminal_run(
     let parsed = match super::super::native_args::parse_args(args) {
         Ok(value) => value,
         Err(error) => {
-            tell_model(identity.session_id, &format!("Could not read the terminal request: {error}"));
+            tell_model(
+                identity.session_id,
+                &format!("Could not read the terminal request: {error}"),
+            );
             return VmOutcome::default();
         }
     };
@@ -155,12 +158,24 @@ pub(super) async fn run_terminal_run(
     let outcome = match result {
         Ok(Ok((output, exit_code))) => finished(&output, exit_code),
         Ok(Err(error)) => {
-            tell_model(identity.session_id, &format!("terminal_run failed: {error}"));
-            VmOutcome { reason: Some(reason::WORKSPACE_UNAVAILABLE), ..VmOutcome::default() }
+            tell_model(
+                identity.session_id,
+                &format!("terminal_run failed: {error}"),
+            );
+            VmOutcome {
+                reason: Some(reason::WORKSPACE_UNAVAILABLE),
+                ..VmOutcome::default()
+            }
         }
         Err(error) => {
-            tell_model(identity.session_id, &format!("terminal task failed: {error}"));
-            VmOutcome { reason: Some(reason::WORKSPACE_UNAVAILABLE), ..VmOutcome::default() }
+            tell_model(
+                identity.session_id,
+                &format!("terminal task failed: {error}"),
+            );
+            VmOutcome {
+                reason: Some(reason::WORKSPACE_UNAVAILABLE),
+                ..VmOutcome::default()
+            }
         }
     };
     super::super::turn_record::note_command(identity.session_id, &command, outcome.exit_code);

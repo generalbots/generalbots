@@ -6,9 +6,9 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
+use super::rows::ContactIdRow;
 use crate::core::bot::api_catalog::branch_scope;
 use serde_json::{json, Value};
-use super::rows::ContactIdRow;
 
 /// #1441 C8 — `crm.contact.create`: capture a person from chat, deduped by
 /// e-mail inside the branch (A2).

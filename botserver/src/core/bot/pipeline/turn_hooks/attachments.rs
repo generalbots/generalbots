@@ -66,7 +66,8 @@ pub(crate) async fn ingest_attachment(
         .cloned()
         .map_or_else(Default::default, |v| v);
     if files.is_empty() {
-        return ingest_single_attachment(state, bot_uuid, bot_name, parsed, user_text, vision).await;
+        return ingest_single_attachment(state, bot_uuid, bot_name, parsed, user_text, vision)
+            .await;
     }
     let mut text = user_text;
     let mut notes: Vec<String> = Vec::new();
@@ -74,7 +75,8 @@ pub(crate) async fn ingest_attachment(
     let mut store_fail_reason: Option<&'static str> = None;
     for file in files {
         let single = serde_json::json!({ "file": file });
-        let result = ingest_single_attachment(state, bot_uuid, bot_name, &single, text, vision).await;
+        let result =
+            ingest_single_attachment(state, bot_uuid, bot_name, &single, text, vision).await;
         text = result.user_text;
         media.extend(result.media);
         store_fail_reason = store_fail_reason.or(result.store_fail_reason);
@@ -188,21 +190,30 @@ async fn ingest_single_attachment(
         if let Some(mt) = image_media_type(&fname).filter(|_| data.len() <= MAX_VISION_SOURCE) {
             // Shrunk like the providers' own chat apps do, so any size works.
             let raw = data.clone();
-            let prepared = tokio::task::spawn_blocking(move || super::vision_image::prepare(&raw, mt))
-                .await
-                .ok()
-                .flatten()
-                .filter(|(bytes, _)| bytes.len() <= MAX_VISION_IMAGE);
+            let prepared =
+                tokio::task::spawn_blocking(move || super::vision_image::prepare(&raw, mt))
+                    .await
+                    .ok()
+                    .flatten()
+                    .filter(|(bytes, _)| bytes.len() <= MAX_VISION_IMAGE);
             match prepared {
                 Some((bytes, out_type)) => {
-                    log::info!("vision image: {fname}: {} -> {} bytes", data.len(), bytes.len());
+                    log::info!(
+                        "vision image: {fname}: {} -> {} bytes",
+                        data.len(),
+                        bytes.len()
+                    );
                     let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
                     vision_media.push(serde_json::json!({ "type": "image", "media_type": out_type, "data": encoded }));
                 }
-                None => log::warn!("vision image: {fname} could not be prepared; text recognition only"),
+                None => {
+                    log::warn!("vision image: {fname} could not be prepared; text recognition only")
+                }
             }
         } else if pdf && data.len() <= MAX_VISION_PDF {
-            vision_media.push(serde_json::json!({ "type": "pdf", "media_type": "application/pdf", "data": b64 }));
+            vision_media.push(
+                serde_json::json!({ "type": "pdf", "media_type": "application/pdf", "data": b64 }),
+            );
         }
     }
     let sees_file = !vision_media.is_empty();

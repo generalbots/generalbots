@@ -7,12 +7,14 @@
 //!
 //! `POST /api/terminal/exec` is the server-side executor for terminal actions:
 //! it refuses to run without an explicit approval flag, refuses destructive
-//! patterns, and always executes inside the user's own agent container — never
-//! on the bot host.
+//! patterns, and executes on the sandbox backend the run selected — by default
+//! the user's own agent container, never the bot host.
 //!
 //! The HTTP handlers live in `actions` (browser consent surface), `results`
 //! (execution outcome + audit) and `terminal` (server-side executor); `audit`,
-//! `page` and `terminal_rules` hold the supporting pieces.
+//! `page` and `terminal_rules` hold the supporting pieces, and
+//! `terminal_sandbox` routes the command onto the selected sandbox backend
+//! (#3101).
 
 mod actions;
 mod audit;
@@ -20,6 +22,7 @@ mod page;
 mod results;
 mod terminal;
 mod terminal_rules;
+mod terminal_sandbox;
 
 pub use actions::{
     approve_action, create_action, execute_action, get_action, pending, ApproveActionRequest,
