@@ -133,6 +133,9 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     // and answers a read-only body. The link grants a view, never a write, so
     // no mutating Docs route is declared here.
     routes.capability("/api/docs/shared/:token");
+    // #3059 — the same read-only capability for a shared deck: the token names
+    // exactly one presentation and the handler never writes.
+    routes.capability("/api/slides/shared/:token");
 
     // ── Inbound provider webhooks (handler verifies the call) ───────────────
     // Meta verification challenge (GET) and message delivery (POST, signed
@@ -440,6 +443,8 @@ mod tests {
         assert!(!is_public(Method::POST, "/api/docs/save"));
         assert!(!is_public(Method::POST, "/api/docs/autosave"));
         assert!(!is_public(Method::GET, "/api/docs/list"));
+        assert!(is_public(Method::GET, "/api/slides/shared/abcd"));
+        assert!(!is_public(Method::POST, "/api/slides/shared/abcd"));
     }
 
     #[test]
