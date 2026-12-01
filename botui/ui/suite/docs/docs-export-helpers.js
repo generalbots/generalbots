@@ -220,7 +220,7 @@ window.GBDocsExport = GBDocsExport;
 
 /* The template endpoints return a Document JSON; persist it as a real doc and
    load it into the editor instead of navigating to the JSON response. */
-function GBDocsApplyTemplateByName(name, id) {
+function GBDocsApplyTemplateByName(name) {
     var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
         window.localStorage.getItem("gb-access-token") ||
         window.sessionStorage.getItem("gb-access-token") || "";
@@ -245,7 +245,7 @@ function GBDocsApplyTemplateByName(name, id) {
             var scope = document.querySelector("[id^=window-body-docs]") || document;
             var article = scope.querySelector("#doc-content");
             var title = scope.querySelector("#docTitle");
-            if (title) title.value = doc.title || "Untitled Document";
+            if (title) title.value = doc.title || docsT("docs-untitled", "Untitled Document");
             if (article) {
                 article.innerHTML = doc.content || "";
                 if (article.dataset) article.dataset.docId = doc.id;
@@ -255,16 +255,16 @@ function GBDocsApplyTemplateByName(name, id) {
             if (modal) modal.remove();
         })
         .catch(function (error) {
-            if (window.GBToasts) GBToasts.show("Template", "Failed: " + error.message, "error");
+            if (window.GBToasts) GBToasts.show(docsT("docs-forms-templates", "Templates"), docsT("docs-template-failed", "Template could not be applied."), "error");
         });
 }
 
-function GBDocsApplyTemplate(event, id) {
+function GBDocsApplyTemplate(event) {
     event.preventDefault();
     var form = event.target;
     var select = form.querySelector('[name="template"]');
     var name = (select && select.value) || (form.dataset && form.dataset.template) || "blank";
-    GBDocsApplyTemplateByName(name, id);
+    GBDocsApplyTemplateByName(name);
     return false;
 }
 window.GBDocsApplyTemplateByName = GBDocsApplyTemplateByName;

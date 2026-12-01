@@ -148,34 +148,30 @@ pub async fn handle_compare_modal(Json(payload): Json<serde_json::Value>) -> Htm
 
 pub async fn handle_template_modal(Json(payload): Json<serde_json::Value>) -> Html<String> {
     let id = html_escape(payload.get("id").and_then(|v| v.as_str()).unwrap_or(""));
-    let body = modal_body(
-        "dc",
-        r#" style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;""#,
-        &format!(
-            r#"
-<button onclick="GBDocsApplyTemplateByName('blank', '{id}')" style="padding:20px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#f8fafc;cursor:pointer;text-align:left;">
-<strong>📄 Em Branco</strong>
-<div style="font-size:11px;color:#94a3b8;margin-top:4px;">Documento vazio pronto para escrever.</div>
-</button>
-<button onclick="GBDocsApplyTemplateByName('meeting', '{id}')" style="padding:20px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#f8fafc;cursor:pointer;text-align:left;">
-<strong>📋 Ata de Reunião</strong>
-<div style="font-size:11px;color:#94a3b8;margin-top:4px;">Estrutura com pauta, decisões e ações.</div>
-</button>
-<button onclick="GBDocsApplyTemplateByName('report', '{id}')" style="padding:20px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#f8fafc;cursor:pointer;text-align:left;">
-<strong>📊 Relatório</strong>
-<div style="font-size:11px;color:#94a3b8;margin-top:4px;">Capa, resumo executivo, métricas, conclusão.</div>
-</button>
-<button onclick="GBDocsApplyTemplateByName('letter', '{id}')" style="padding:20px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#f8fafc;cursor:pointer;text-align:left;">
-<strong>✉️ Carta</strong>
-<div style="font-size:11px;color:#94a3b8;margin-top:4px;">Formato comercial com cabeçalho e assinatura.</div>
-</button>
-"#
-        ),
-    );
+    // #3019 — the picker is server-rendered, so every visible string carries a
+    // data-i18n key (the shell's i18n pass re-runs on htmx:afterSwap) and the
+    // styling lives in docs-forms.css instead of inline pt-BR hex colours.
+    let cards = [
+        ("blank", "docs-forms-template-blank", "Blank document",
+         "docs-template-blank-desc", "An empty page ready to write."),
+        ("meeting", "docs-forms-template-meeting", "Meeting notes",
+         "docs-template-meeting-desc", "Agenda, decisions and action items."),
+        ("report", "docs-forms-template-report", "Project report",
+         "docs-template-report-desc", "Cover, executive summary, metrics, conclusion."),
+        ("letter", "docs-forms-template-letter", "Formal letter",
+         "docs-template-letter-desc", "Business letter with header and signature."),
+    ];
+    let mut buttons = String::new();
+    for (slug, name_key, name_fallback, desc_key, desc_fallback) in cards {
+        buttons.push_str(&format!(
+            r#"<button type="button" class="dc-template-card" onclick="GBDocsApplyTemplateByName('{slug}')"><span class="dc-template-card-title" data-i18n="{name_key}">{name_fallback}</span><span class="dc-template-card-desc" data-i18n="{desc_key}">{desc_fallback}</span></button>"#
+        ));
+    }
+    let body = modal_body("dc", "", &format!(r#"<div class="dc-template-grid">{buttons}</div>"#));
     Html(modal_shell_width(
         "dc",
         "template-modal",
-        "Escolher Modelo",
+        r#"<span data-i18n="docs-template-pick">Choose Template</span>"#,
         640,
         &body,
     ))
