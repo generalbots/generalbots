@@ -59,11 +59,6 @@ impl MeetingService {
         participant_name: String,
         participant_id: Option<String>,
     ) -> Result<Participant> {
-        let mut rooms = self.rooms.write().await;
-        let room = rooms
-            .get_mut(room_id)
-            .ok_or_else(|| anyhow::anyhow!("Room not found"))?;
-
         let participant = Participant {
             id: participant_id.unwrap_or_else(|| Uuid::new_v4().to_string()),
             name: participant_name,
@@ -76,18 +71,51 @@ impl MeetingService {
             has_audio: true,
         };
 
-        room.participants.push(participant.clone());
+        // #3047 — the write guard must be released before any call that takes
+        // a read guard: `start_transcription` acquires `rooms.read()`, so
+        // awaiting it while still holding `rooms.write()` deadlocked the whole
+        // meeting service as soon as a second participant joined.
+        let (should_start, room_name, room_id_owned) = {
+            let mut rooms = self.rooms.write().await;
+            let room = rooms
+                .get_mut(room_id)
+                .ok_or_else(|| anyhow::anyhow!("Room not found"))?;
+            room.participants.push(participant.clone());
+            let first_human =
+                room.participants.iter().filter(|p| !p.is_bot).count() == 1;
+            (
+                room.is_transcribing && first_human,
+                room.name.clone(),
+                room.id.clone(),
+            )
+        };
 
-        if room.is_transcribing && room.participants.iter().filter(|p| !p.is_bot).count() == 1 {
+        if should_start {
             self.start_transcription(room_id).await?;
         }
 
         info!(
             "Participant {} joined room {} ({})",
-            participant.name, room.name, room.id
+            participant.name, room_name, room_id_owned
         );
 
         Ok(participant)
+    }
+
+    /// Mute every human participant of a room (#3047). Returns `false` when the
+    /// room does not exist, so the handler can answer `404` instead of a blind
+    /// "muted" acknowledgement for any id.
+    pub async fn mute_all(&self, room_id: &str) -> bool {
+        let mut rooms = self.rooms.write().await;
+        match rooms.get_mut(room_id) {
+            Some(room) => {
+                for participant in room.participants.iter_mut().filter(|p| !p.is_bot) {
+                    participant.has_audio = false;
+                }
+                true
+            }
+            None => false,
+        }
     }
 
     async fn add_bot_to_room(&self, room_id: &str) -> Result<()> {

@@ -26,7 +26,16 @@
         }
 
         var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        var wsUrl = protocol + '//' + window.location.host + '/ws/meet/' + roomId;
+        var wsUrl = protocol + '//' + window.location.host + '/ws/meet/' + encodeURIComponent(roomId);
+        // #3046/#3048 — the guarded socket authenticates from the suite JWT,
+        // and a browser cannot set an Authorization header on a WebSocket
+        // upgrade; the server accepts the token as a query parameter.
+        var meetToken = '';
+        try {
+            meetToken = window.localStorage.getItem('gb-access-token') ||
+                window.sessionStorage.getItem('gb-access-token') || '';
+        } catch (e) { meetToken = ''; }
+        if (meetToken) wsUrl += '?token=' + encodeURIComponent(meetToken);
 
         state.signalingSocket = new WebSocket(wsUrl);
 
@@ -136,6 +145,26 @@
         if (meetMain) meetMain.classList.add('hidden');
         if (meetHeader) meetHeader.classList.add('hidden');
         if (meetingRoom) meetingRoom.classList.remove('hidden');
+        // #3046/#3048 — the room UI is already in the DOM; joining must open
+        // the signaling socket for the code the user typed. Nothing called
+        // joinRoom() before, so the room was never actually connected and the
+        // in-meeting chat stayed local.
+        var codeEl = document.getElementById('meeting-code');
+        var nameEl = document.getElementById('user-name');
+        var roomId = (codeEl && codeEl.value ? codeEl.value.trim() : '') ||
+            (window._meetState && window._meetState.roomId) || '';
+        var participant = (nameEl && nameEl.value ? nameEl.value.trim() : '') || 'Guest';
+        var hidden = document.getElementById('room-id-input');
+        if (hidden && roomId) hidden.value = roomId;
+        var label = document.getElementById('room-id');
+        if (label && roomId) label.textContent = 'Room: ' + roomId;
+        if (roomId && !window._meetState.joining && !window._meetState.signalingSocket &&
+            typeof window.joinRoom === 'function') {
+            window._meetState.joining = true;
+            Promise.resolve(window.joinRoom(roomId, participant)).finally(function () {
+                window._meetState.joining = false;
+            });
+        }
         startTimer();
     };
 
