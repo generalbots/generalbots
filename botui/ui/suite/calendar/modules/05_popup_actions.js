@@ -81,7 +81,13 @@
             window.GBModal.confirm(message, function () { removeEvent(id); }, function () {});
             return;
         }
-        if (window.confirm(message)) removeEvent(id);
+        // No GBModal means the shell's modal layer never loaded: refusing the
+        // action is safer than opening a native dialog the design system does
+        // not own.
+        if (typeof window.gbLogError === "function") {
+            window.gbLogError(new Error("GBModal unavailable"), "removeEvent");
+        }
+        return;
     }
 
     // The "Add calendar" button targets #calendar-modal-content, which the

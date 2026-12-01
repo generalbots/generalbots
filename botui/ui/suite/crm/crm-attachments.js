@@ -234,7 +234,18 @@
     }
 
     function removeAttachment(deal, item) {
-        if (!window.confirm(t("crm-attachment-delete", "Delete attachment") + ": " + item.name + "?")) return;
+        if (window.GBModal && typeof window.GBModal.confirm === "function") {
+            window.GBModal.confirm(
+                t("crm-attachment-delete", "Delete attachment") + ": " + item.name,
+                function () { deleteAttachment(item.id); },
+                function () {}
+            );
+            return;
+        }
+        if (typeof window.gbLogError === "function") {
+            window.gbLogError(new Error("GBModal unavailable"), "deleteAttachment");
+        }
+        return;
         fetch(apiPath(deal) + "/" + encodeURIComponent(item.id), {
             method: "DELETE",
             headers: headers(),
