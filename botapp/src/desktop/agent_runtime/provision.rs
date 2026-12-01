@@ -259,7 +259,7 @@ fn step_import_distro(
 
     emit_progress(events, "distro_import", 0, 0, 100);
     st.completed_step = Some(ProvisionStep::DistroImport);
-    st.wsl_repaired_at = None;
+    wsl_steps::wsl_proved_working(st);
     save_state(h, sp, st);
     Ok(())
 }

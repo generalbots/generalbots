@@ -32,10 +32,17 @@ pub(crate) const VIRTUALIZATION_DETAIL: &str =
 /// Longest wsl output line carried in an error detail.
 pub(crate) const DETAIL_MAX_CHARS: usize = 200;
 
-/// Exit codes of the elevated repair script.
+/// Exit codes of the elevated repair script: 10 checksum; a failed tool
+/// adds its own code (1..=`REPAIR_CODE_MAX`) to its base, or
+/// `REPAIR_CODE_UNEXPECTED` when its code is outside that range.
 pub(crate) const REPAIR_EXIT_CHECKSUM: i32 = 10;
-pub(crate) const REPAIR_EXIT_MSI: i32 = 11;
-pub(crate) const REPAIR_EXIT_FEATURE: i32 = 12;
+pub(crate) const REPAIR_EXIT_MSI_BASE: i32 = 10_000;
+pub(crate) const REPAIR_EXIT_FEATURE_BASE: i32 = 20_000;
+pub(crate) const REPAIR_CODE_MAX: i32 = 9_998;
+pub(crate) const REPAIR_CODE_UNEXPECTED: i32 = 9_999;
+
+/// Failed repairs after which only the manual step is left.
+pub(crate) const MAX_REPAIR_FAILURES: u32 = 2;
 
 /// `ERROR_CANCELLED`: the administrator prompt was refused or closed.
 const ERROR_CANCELLED: i32 = 1223;
@@ -82,13 +89,14 @@ pub(crate) fn wsl_gate(h: &dyn RuntimeHost, st: Option<&PersistedState>) -> WslG
         return WslGate::RebootOwed;
     }
     let repaired = st.is_some_and(|s| s.wsl_repaired_at.is_some());
-    if st.is_some_and(|s| s.wsl_repair_wanted) && !repaired {
+    let gave_up = st.is_some_and(repairs_exhausted);
+    if st.is_some_and(|s| s.wsl_repair_wanted) && !repaired && !gave_up {
         return WslGate::Repair;
     }
     if h.wsl_installed() {
         return WslGate::Ready;
     }
-    if repaired {
+    if repaired || gave_up {
         return WslGate::Manual;
     }
     if launched.is_some() || st.is_some_and(|s| s.wsl_install_failed.is_some()) {
@@ -100,10 +108,16 @@ pub(crate) fn wsl_gate(h: &dyn RuntimeHost, st: Option<&PersistedState>) -> WslG
 /// The inputs `wsl_gate` used, for the runtime log.
 pub(crate) fn gate_inputs(h: &dyn RuntimeHost, st: &PersistedState) -> String {
     format!(
-        "boot={:?} launched={:?} install_failed={:?} repair_wanted={} repaired={:?} wsl_installed={} restart_pending_key={}",
+        "boot={:?} launched={:?} install_failed={:?} repair_wanted={} repaired={:?} repair_failures={} last_repair_exit={:?} wsl_installed={} restart_pending_key={}",
         h.boot_time_unix(), st.wsl_install_launched_at, st.wsl_install_failed,
-        st.wsl_repair_wanted, st.wsl_repaired_at, h.wsl_installed(), h.wsl_reboot_pending(),
+        st.wsl_repair_wanted, st.wsl_repaired_at, st.wsl_repair_failures,
+        st.wsl_repair_last_exit, h.wsl_installed(), h.wsl_reboot_pending(),
     )
+}
+
+/// The repair failed `MAX_REPAIR_FAILURES` times: it is not tried again.
+pub(crate) fn repairs_exhausted(st: &PersistedState) -> bool {
+    st.wsl_repair_failures >= MAX_REPAIR_FAILURES
 }
 
 /// Whether the stamp is from the current boot.  Without a boot time the
@@ -131,13 +145,69 @@ pub(crate) fn elevation_error_detail(e: &io::Error) -> String {
     format!("the WSL install could not be started: {e}")
 }
 
-/// Plain detail naming the part of the repair that failed.
+/// Which part of the repair failed, with the tool's own code when the
+/// script could carry it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RepairFailure {
+    Checksum,
+    Msi(Option<i32>),
+    Feature(Option<i32>),
+    Other(i32),
+}
+
+/// The tool code behind `exit` when it lies in `base`'s range.
+fn tool_code(exit: i32, base: i32) -> Option<Option<i32>> {
+    match exit.checked_sub(base)? {
+        code @ 1..=REPAIR_CODE_MAX => Some(Some(code)),
+        REPAIR_CODE_UNEXPECTED => Some(None),
+        _ => None,
+    }
+}
+
+pub(crate) fn repair_failure(exit_code: i32) -> RepairFailure {
+    if exit_code == REPAIR_EXIT_CHECKSUM {
+        return RepairFailure::Checksum;
+    }
+    if let Some(code) = tool_code(exit_code, REPAIR_EXIT_MSI_BASE) {
+        return RepairFailure::Msi(code);
+    }
+    if let Some(code) = tool_code(exit_code, REPAIR_EXIT_FEATURE_BASE) {
+        return RepairFailure::Feature(code);
+    }
+    RepairFailure::Other(exit_code)
+}
+
+/// The failed tool and its code, e.g. "Windows Installer code 1603".
+pub(crate) fn repair_exit_text(exit_code: i32) -> String {
+    match repair_failure(exit_code) {
+        RepairFailure::Checksum => "the copied package did not match its checksum".to_string(),
+        RepairFailure::Msi(Some(code)) => format!("Windows Installer code {code}"),
+        RepairFailure::Msi(None) => "Windows Installer returned an unexpected code".to_string(),
+        RepairFailure::Feature(Some(code)) => format!("DISM code {code}"),
+        RepairFailure::Feature(None) => "DISM returned an unexpected code".to_string(),
+        RepairFailure::Other(code) => format!("exit code {code}"),
+    }
+}
+
+/// Plain detail naming the part of the repair that failed.  The first
+/// words are the phrases the UI matches.
 pub(crate) fn repair_failure_detail(exit_code: i32) -> String {
-    match exit_code {
-        REPAIR_EXIT_CHECKSUM => "WSL repair: the WSL package did not match its checksum".to_string(),
-        REPAIR_EXIT_MSI => "WSL repair: the WSL package could not be installed".to_string(),
-        REPAIR_EXIT_FEATURE => "WSL repair: the Virtual Machine Platform feature could not be enabled".to_string(),
-        other => format!("WSL repair: the repair stopped with exit code {other}"),
+    let text = repair_exit_text(exit_code);
+    match repair_failure(exit_code) {
+        RepairFailure::Checksum => "WSL repair: the WSL package did not match its checksum".to_string(),
+        RepairFailure::Msi(_) => format!("WSL repair: the WSL package could not be installed ({text})"),
+        RepairFailure::Feature(_) => {
+            format!("WSL repair: the Virtual Machine Platform feature could not be enabled ({text})")
+        }
+        RepairFailure::Other(code) => format!("WSL repair: the repair stopped with exit code {code}"),
+    }
+}
+
+/// The manual step, with the last failed repair's code when there was one.
+pub(crate) fn manual_detail(last_repair_exit: Option<i32>) -> String {
+    match last_repair_exit {
+        Some(exit) => format!("{MANUAL_DETAIL} (the last repair failed: {})", repair_exit_text(exit)),
+        None => MANUAL_DETAIL.to_string(),
     }
 }
 
@@ -281,10 +351,48 @@ mod tests {
     fn refused_prompt_and_repair_codes_have_plain_details() {
         let detail = elevation_error_detail(&io::Error::from_raw_os_error(ERROR_CANCELLED));
         assert!(detail.contains("refused"));
-        assert!(repair_failure_detail(REPAIR_EXIT_CHECKSUM).contains("checksum"));
-        assert!(repair_failure_detail(REPAIR_EXIT_MSI).contains("could not be installed"));
-        assert!(repair_failure_detail(REPAIR_EXIT_FEATURE).contains("Virtual Machine Platform"));
-        assert!(repair_failure_detail(13).contains("exit code 13"));
+        assert_eq!(
+            repair_failure_detail(REPAIR_EXIT_CHECKSUM),
+            "WSL repair: the WSL package did not match its checksum"
+        );
+        assert_eq!(
+            repair_failure_detail(11_603),
+            "WSL repair: the WSL package could not be installed (Windows Installer code 1603)"
+        );
+        assert_eq!(
+            repair_failure_detail(19_999),
+            "WSL repair: the WSL package could not be installed (Windows Installer returned an unexpected code)"
+        );
+        assert_eq!(
+            repair_failure_detail(20_050),
+            "WSL repair: the Virtual Machine Platform feature could not be enabled (DISM code 50)"
+        );
+        assert_eq!(repair_failure_detail(13), "WSL repair: the repair stopped with exit code 13");
+        assert_eq!(repair_failure(10_000), RepairFailure::Other(10_000));
+        assert_eq!(repair_failure(30_000), RepairFailure::Other(30_000));
+        assert_eq!(repair_failure(-5), RepairFailure::Other(-5));
+    }
+
+    #[test]
+    fn the_manual_detail_keeps_its_phrase_and_names_the_last_code() {
+        assert_eq!(manual_detail(None), MANUAL_DETAIL);
+        let detail = manual_detail(Some(11_618));
+        assert!(detail.starts_with(MANUAL_DETAIL), "{detail}");
+        assert!(detail.ends_with("(the last repair failed: Windows Installer code 1618)"), "{detail}");
+        assert!(!detail.contains("WSL package could not be installed"));
+    }
+
+    #[test]
+    fn two_failed_repairs_leave_only_the_manual_step() {
+        let host = FakeHost::new().with_boot_time(5_000);
+        let mut st = PersistedState::new();
+        st.wsl_repair_wanted = true;
+        st.wsl_repair_failures = 1;
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Repair);
+        st.wsl_repair_failures = MAX_REPAIR_FAILURES;
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Manual);
+        let host = FakeHost::new().with_boot_time(5_000).with_wsl_installed(true);
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Ready);
     }
 
     #[test]

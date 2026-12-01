@@ -172,9 +172,18 @@ pub(crate) struct PersistedState {
     #[serde(default)]
     pub wsl_repair_wanted: bool,
     /// Unix time the repair was launched; it is never launched twice.
-    /// Cleared when it failed or once the distro imports.
+    /// Cleared when it failed, when its wait was stopped or timed out, or
+    /// once the distro imports.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wsl_repaired_at: Option<i64>,
+    /// Elevated repairs that ended with an error exit code; at
+    /// `wsl_gate::MAX_REPAIR_FAILURES` only the manual step is left.
+    /// Cleared when a repair succeeds or the distro imports.
+    #[serde(default)]
+    pub wsl_repair_failures: u32,
+    /// Exit code of the last failed repair script (`wsl_gate::repair_failure`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wsl_repair_last_exit: Option<i32>,
 }
 
 impl PersistedState {
@@ -193,6 +202,8 @@ impl PersistedState {
             wsl_install_failed: None,
             wsl_repair_wanted: false,
             wsl_repaired_at: None,
+            wsl_repair_failures: 0,
+            wsl_repair_last_exit: None,
         }
     }
 

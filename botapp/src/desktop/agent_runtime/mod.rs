@@ -43,6 +43,7 @@ pub(crate) mod tests {
         wsl_reboot_pending: bool,
         distros: HashMap<String, String>,
         files: Mutex<HashMap<String, Vec<u8>>>,
+        file_sizes: HashMap<String, u64>,
         disk_space: u64,
         command_results: Mutex<HashMap<String, (i32, String, String)>>,
         elevated_calls: Mutex<Vec<String>>,
@@ -69,6 +70,7 @@ pub(crate) mod tests {
                 wsl_reboot_pending: false,
                 distros: HashMap::new(),
                 files: Mutex::new(HashMap::new()),
+                file_sizes: HashMap::new(),
                 disk_space: 100 * 1024 * 1024 * 1024,
                 command_results: Mutex::new(HashMap::new()),
                 elevated_calls: Mutex::new(Vec::new()),
@@ -111,6 +113,10 @@ pub(crate) mod tests {
         }
         pub(crate) fn with_file(self, path: &str, data: Vec<u8>) -> Self {
             self.files.lock().expect("lock").insert(path.into(), data); self
+        }
+        /// `file_len` of `path` reports `size` (a large file faked small).
+        pub(crate) fn with_file_size(mut self, path: &str, size: u64) -> Self {
+            self.file_sizes.insert(path.into(), size); self
         }
         pub(crate) fn with_disk_space(mut self, bytes: u64) -> Self {
             self.disk_space = bytes; self
@@ -211,8 +217,9 @@ pub(crate) mod tests {
         fn remove_dir_all(&self, _path: &Path) -> io::Result<()> { Ok(()) }
         fn file_len(&self, path: &Path) -> io::Result<u64> {
             let key = path.to_string_lossy().replace('\\', "/");
-            self.files.lock().expect("lock").get(&key)
-                .map(|d| d.len() as u64)
+            let stored = self.files.lock().expect("lock").get(&key).map(|d| d.len() as u64);
+            stored
+                .map(|len| self.file_sizes.get(&key).copied().unwrap_or(len))
                 .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "not found"))
         }
         fn available_disk_space(&self, _path: &Path) -> io::Result<u64> {

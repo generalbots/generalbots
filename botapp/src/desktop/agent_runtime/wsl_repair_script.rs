@@ -8,25 +8,48 @@
 //! the package and deletes the copy.  Nothing elevated writes to a path the
 //! user controls.  The only variable is the package's source path, as a
 //! single-quoted PowerShell literal.  The outcome is the exit code only.
+//!
+//! The script names no cmdlet, function, alias or bare program: PowerShell
+//! resolves those through the module path, whose first entry is the
+//! person's own `Documents` folder, so a module planted there would run
+//! elevated.  It uses only language keywords, operators and .NET calls on
+//! type literals, starts `dism.exe` and `msiexec.exe` by absolute path
+//! through .NET, and turns module auto-loading off first.
 
 use super::state::WSL_MSI_SHA256;
 
-/// Exit codes: 0 done, 10 checksum, 11 package install, 12 feature,
-/// 13 anything else (`wsl_gate::REPAIR_EXIT_*`).
+/// Exit codes (`wsl_gate::REPAIR_EXIT_*`): 0 done, 10 checksum,
+/// 10000 + the Windows Installer code, 20000 + the DISM code (code + 9999
+/// when the tool's code is outside 1..=9998), 13 anything else.
 const TEMPLATE: &str = r#"$ErrorActionPreference='Stop'
+$PSModuleAutoLoadingPreference='None'
 $c=13
 $d=$null
 try{
 $s=[Environment]::SystemDirectory
-$d=Join-Path ([Environment]::GetFolderPath('Windows')) ('Temp\gbwsl-'+[guid]::NewGuid().ToString('N')+'.msi')
-Copy-Item -LiteralPath @SRC@ -Destination $d
-if((Get-FileHash -Algorithm SHA256 -LiteralPath $d).Hash -ne '@SHA@'){$c=10}else{
-$p=Start-Process (Join-Path $s 'dism.exe') '/online /enable-feature /featurename:VirtualMachinePlatform /all /norestart' -WindowStyle Hidden -Wait -PassThru
-if(0,3010 -notcontains $p.ExitCode){$c=12}else{
-$p=Start-Process (Join-Path $s 'msiexec.exe') ('/i "'+$d+'" /qn /norestart') -WindowStyle Hidden -Wait -PassThru
-if(0,3010,1641 -notcontains $p.ExitCode){$c=11}else{$c=0}
+$d=[IO.Path]::Combine([Environment]::GetFolderPath('Windows'),'Temp','gbwsl-'+[guid]::NewGuid().ToString('N')+'.msi')
+try{
+[IO.File]::Copy(@SRC@,$d,$false)
+$f=[IO.File]::OpenRead($d)
+try{$a=[Security.Cryptography.SHA256]::Create();$h=[BitConverter]::ToString($a.ComputeHash($f)).Replace('-','')}finally{$f.Dispose()}
+if($h -ne '@SHA@'){$c=10}else{
+$i=[Diagnostics.ProcessStartInfo]::new([IO.Path]::Combine($s,'dism.exe'),'/online /enable-feature /featurename:VirtualMachinePlatform /all /norestart')
+$i.UseShellExecute=$false
+$i.CreateNoWindow=$true
+$p=[Diagnostics.Process]::Start($i)
+$p.WaitForExit()
+$x=$p.ExitCode
+if(0,3010 -notcontains $x){if($x -ge 1 -and $x -le 9998){$c=20000+$x}else{$c=29999}}else{
+$i=[Diagnostics.ProcessStartInfo]::new([IO.Path]::Combine($s,'msiexec.exe'),'/i "'+$d+'" /qn /norestart')
+$i.UseShellExecute=$false
+$i.CreateNoWindow=$true
+$p=[Diagnostics.Process]::Start($i)
+$p.WaitForExit()
+$x=$p.ExitCode
+if(0,3010,1641 -notcontains $x){if($x -ge 1 -and $x -le 9998){$c=10000+$x}else{$c=19999}}else{$c=0}
 }}
-}catch{$c=13}finally{if($d){Remove-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue}}
+}finally{try{[IO.File]::Delete($d)}catch{}}
+}catch{$c=13}
 exit $c
 "#;
 
@@ -61,10 +84,11 @@ pub(crate) fn encoded_command(script: &str) -> String {
     base64(&bytes)
 }
 
-/// Parameters of the elevated `powershell.exe`.
+/// Parameters of the elevated `powershell.exe`.  No execution policy
+/// switch: an encoded command is not a script file.
 pub(crate) fn repair_parameters(msi_path: &str) -> String {
     format!(
-        "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand {}",
+        "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand {}",
         encoded_command(&repair_script(msi_path))
     )
 }
@@ -92,7 +116,8 @@ fn base64(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
     use crate::desktop::agent_runtime::wsl_gate::{
-        REPAIR_EXIT_CHECKSUM, REPAIR_EXIT_FEATURE, REPAIR_EXIT_MSI,
+        REPAIR_CODE_MAX, REPAIR_CODE_UNEXPECTED, REPAIR_EXIT_CHECKSUM, REPAIR_EXIT_FEATURE_BASE,
+        REPAIR_EXIT_MSI_BASE,
     };
 
     fn decode_base64(text: &str) -> Vec<u8> {
@@ -111,6 +136,26 @@ mod tests {
         out
     }
 
+    /// The script's code with every single-quoted literal removed: the
+    /// even-numbered pieces between quotes (a doubled quote inside a
+    /// literal only adds an empty piece).
+    fn code_outside_literals(script: &str) -> String {
+        script.split('\'').step_by(2).collect::<Vec<_>>().join(" ")
+    }
+
+    /// A `Verb-Noun` word: letters, one hyphen, letters.
+    fn looks_like_cmdlet(word: &str) -> bool {
+        match word.split_once('-') {
+            Some((verb, noun)) => {
+                !verb.is_empty()
+                    && !noun.is_empty()
+                    && verb.chars().all(|c| c.is_ascii_alphabetic())
+                    && noun.chars().all(|c| c.is_ascii_alphabetic())
+            }
+            None => false,
+        }
+    }
+
     #[test]
     fn base64_matches_known_vectors() {
         assert_eq!(base64(b"Man"), "TWFu");
@@ -124,17 +169,49 @@ mod tests {
         assert_eq!(ps_literal(r"C:\Users\Ana O'Neil\x.msi"), r"'C:\Users\Ana O''Neil\x.msi'");
         assert_eq!(ps_literal("C:\\a\u{2019}b $x"), "'C:\\a\u{2019}\u{2019}b $x'");
         let script = repair_script(r"C:\Users\Ana O'Neil\AppData\Local\wsl.msi");
-        assert!(script.contains(r"Copy-Item -LiteralPath 'C:\Users\Ana O''Neil\AppData\Local\wsl.msi' -Destination $d"));
+        assert!(script.contains(r"[IO.File]::Copy('C:\Users\Ana O''Neil\AppData\Local\wsl.msi',$d,$false)"));
         assert!(script.contains(WSL_MSI_SHA256));
         assert!(!script.contains("@SRC@") && !script.contains("@SHA@"));
+    }
+
+    #[test]
+    fn the_script_names_no_cmdlet_and_turns_module_loading_off() {
+        let script = repair_script(r"C:\Users\Ana O'Neil-Silva\AppData\Local\wsl.msi");
+        let code = code_outside_literals(&script);
+        let cmdlets: Vec<&str> = code
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+            .filter(|w| looks_like_cmdlet(w))
+            .collect();
+        assert!(cmdlets.is_empty(), "{cmdlets:?}");
+        for name in [
+            "Start-Process", "Get-FileHash", "Copy-Item", "Remove-Item", "Join-Path",
+            "New-Object", "Write-", "Out-",
+        ] {
+            assert!(!script.contains(name), "{name}");
+        }
+        assert!(looks_like_cmdlet("Join-Path") && !looks_like_cmdlet("-notcontains"));
+        assert!(script.starts_with("$ErrorActionPreference='Stop'\n$PSModuleAutoLoadingPreference='None'\n"));
+        assert!(script.contains("[IO.Path]::Combine($s,'dism.exe')"));
+        assert!(script.contains("[IO.Path]::Combine($s,'msiexec.exe')"));
+    }
+
+    #[test]
+    fn the_command_line_has_no_execution_policy_switch() {
+        let parameters = repair_parameters("x");
+        assert!(!parameters.contains("Bypass") && !parameters.contains("ExecutionPolicy"));
+        assert!(parameters.starts_with("-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand "));
     }
 
     #[test]
     fn the_script_exit_codes_match_the_gate() {
         let script = repair_script("x");
         assert!(script.contains(&format!("{{$c={REPAIR_EXIT_CHECKSUM}}}")));
-        assert!(script.contains(&format!("{{$c={REPAIR_EXIT_MSI}}}")));
-        assert!(script.contains(&format!("{{$c={REPAIR_EXIT_FEATURE}}}")));
+        let range = format!("$x -ge 1 -and $x -le {REPAIR_CODE_MAX}");
+        assert_eq!(script.matches(&range).count(), 2);
+        for base in [REPAIR_EXIT_MSI_BASE, REPAIR_EXIT_FEATURE_BASE] {
+            assert!(script.contains(&format!("{{$c={base}+$x}}")), "{base}");
+            assert!(script.contains(&format!("{{$c={}}}", base + REPAIR_CODE_UNEXPECTED)), "{base}");
+        }
     }
 
     #[test]
@@ -143,6 +220,5 @@ mod tests {
         let bytes = decode_base64(&encoded_command(&script));
         let units: Vec<u16> = bytes.chunks_exact(2).map(|p| u16::from_le_bytes([p[0], p[1]])).collect();
         assert_eq!(String::from_utf16(&units).expect("utf16"), script);
-        assert!(repair_parameters("x").starts_with("-NoProfile -NonInteractive "));
     }
 }
