@@ -234,7 +234,8 @@ pub async fn handle_get_document(
             // owner's namespace, never from a widened path of their own. The
             // ACL resolver answers only with an explicit grant; without one
             // this stays the historical 404.
-            if let Some(owner_id) = super::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+            if let Some(owner_id) =
+                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
             {
                 if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
                     super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)

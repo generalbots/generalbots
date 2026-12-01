@@ -30,7 +30,7 @@ use export_docx::html_to_docx_full;
 // handler module stays below the 450-line limit. It reuses the `decide()` ACL
 // and the `resource_permissions` role source of the AST read.
 #[path = "export_acl.rs"]
-mod export_acl;
+pub(crate) mod export_acl;
 use export_acl::{acl_denied, denial_code, export_decision};
 
 /// #2459 — emit export duration under a sanitized format token.
