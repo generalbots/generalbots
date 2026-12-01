@@ -663,3 +663,9 @@ calendar-invites-sent = Einladungen gesendet: {$sent}
 calendar-save-failed = Termin konnte nicht gespeichert werden
 mail-rsvp-declined-subject = Besprechungseinladung abgelehnt: {$title}
 mail-rsvp-declined-body = Ich lehne Ihre Besprechungseinladung ab. Wann: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = Kommentare
+tasks-comments-select-task = Wähle zuerst eine Aufgabe aus, um sie zu kommentieren.
+tasks-comments-title = Kommentare zur Aufgabe #{$taskId}
+tasks-share-button = Aufgabe teilen
+tasks-share-title = Aufgabe #{$taskId} teilen

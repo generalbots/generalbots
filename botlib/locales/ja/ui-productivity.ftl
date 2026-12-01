@@ -663,3 +663,9 @@ calendar-invites-sent = 送信した招待: {$sent}
 calendar-save-failed = イベントを保存できませんでした
 mail-rsvp-declined-subject = 会議の招待を拒否しました: {$title}
 mail-rsvp-declined-body = 会議の招待を拒否しました。日時: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = コメント
+tasks-comments-select-task = コメントするタスクを先に選択してください。
+tasks-comments-title = タスク #{$taskId} のコメント
+tasks-share-button = タスクを共有
+tasks-share-title = タスク #{$taskId} を共有

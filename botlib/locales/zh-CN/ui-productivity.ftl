@@ -663,3 +663,9 @@ calendar-invites-sent = 已发送邀请: {$sent}
 calendar-save-failed = 保存事件失败
 mail-rsvp-declined-subject = 已拒绝会议邀请: {$title}
 mail-rsvp-declined-body = 我拒绝您的会议邀请。时间: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = 评论
+tasks-comments-select-task = 请先选择要评论的任务。
+tasks-comments-title = 任务 #{$taskId} 评论
+tasks-share-button = 共享任务
+tasks-share-title = 共享任务 #{$taskId}

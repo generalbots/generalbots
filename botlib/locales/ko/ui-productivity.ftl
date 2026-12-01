@@ -673,3 +673,9 @@ calendar-invites-sent = 전송된 초대: {$sent}
 calendar-save-failed = 이벤트를 저장하지 못했습니다
 mail-rsvp-declined-subject = 회의 초대를 거절했습니다: {$title}
 mail-rsvp-declined-body = 회의 초대를 거절했습니다. 일시: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = 댓글
+tasks-comments-select-task = 댓글을 작성할 작업을 먼저 선택하세요.
+tasks-comments-title = 작업 #{$taskId} 댓글
+tasks-share-button = 작업 공유
+tasks-share-title = 작업 #{$taskId} 공유

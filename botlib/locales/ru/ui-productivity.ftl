@@ -677,3 +677,9 @@ calendar-invites-sent = Отправлено приглашений: {$sent}
 calendar-save-failed = Не удалось сохранить событие
 mail-rsvp-declined-subject = Приглашение на встречу отклонено: {$title}
 mail-rsvp-declined-body = Я отклоняю ваше приглашение на встречу. Когда: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = Комментарии
+tasks-comments-select-task = Сначала выберите задачу, чтобы оставить комментарий.
+tasks-comments-title = Комментарии к задаче #{$taskId}
+tasks-share-button = Поделиться задачей
+tasks-share-title = Поделиться задачей #{$taskId}

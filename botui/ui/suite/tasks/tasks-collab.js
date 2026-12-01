@@ -1,8 +1,38 @@
 "use strict";
 /* Tasks collab wiring — mounts a "Comments" button on the task detail panel
  * and opens the shared threaded-comments panel (GBCollabComments) anchored to
- * the selected task. resource_type = "task", resource_id = task id. */
+ * the selected task. resource_type = "task", resource_id = task id.
+ *
+ * #3036 — the panel also mounts the share dialog (GBCollabShare) so the collab
+ * grant gate is satisfiable in-app: the server fails closed on
+ * GET/POST /api/collab/comments (403 error-collab-owner-only, no silent empty
+ * thread), and the share flow bootstraps ownership (ensure_owner) plus grants
+ * a colleague by e-mail — after which both owner and collaborator read and
+ * post on the same thread. */
 (function (window) {
+  // #2095 — user-visible strings resolve through the shared catalogue
+  // (window.gbT) with the authored English text as fallback. App-prefixed
+  // name mirrors the docsT helper (#2091).
+  function tasksT(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+  }
+
+  // Always the live selection, never a cached/placeholder id.
+  function selectedTaskId() {
+    return window.TasksState && window.TasksState.selectedTaskId;
+  }
+
+  function warnNoSelection() {
+    var message = tasksT("tasks-comments-select-task", "Select a task first to comment on it.");
+    if (window.GBModal && typeof window.GBModal.alert === "function") {
+      window.GBModal.alert(message);
+    } else if (typeof window.showToast === "function") {
+      window.showToast(message, "warning");
+    } else if (window.GBToasts && typeof window.GBToasts.show === "function") {
+      window.GBToasts.show(tasksT("tasks-title", "Tasks"), message, "warning");
+    }
+  }
+
   function mount() {
     var panel = document.getElementById("task-detail-panel");
     if (!panel || panel.__gbcMounted) return;
@@ -11,26 +41,20 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "task-comments-btn";
-    btn.textContent = "\uD83D\uDCAC Comments";
+    btn.textContent = "\uD83D\uDCAC " + tasksT("tasks-comments-button", "Comments");
     btn.style.cssText =
       "display:block;width:calc(100% - 24px);margin:12px;background:var(--id-ink);color:var(--id-gray-100);" +
-      "border:1px solid var(--id-ink);border-radius:6px;padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;";
+      "border:1px solid var(--id-ink);border-radius:var(--id-radius-control);padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;";
     btn.addEventListener("click", function () {
-      var taskId = window.TasksState && window.TasksState.selectedTaskId;
+      var taskId = selectedTaskId();
       if (!taskId) {
-        if (window.GBModal && typeof window.GBModal.alert === "function") {
-          window.GBModal.alert("Select a task first to comment on it.");
-        } else if (typeof window.showToast === "function") {
-          window.showToast("Select a task first to comment on it.", "warning");
-        } else if (window.GBToasts && typeof window.GBToasts.show === "function") {
-          window.GBToasts.show("Tasks", "Select a task first to comment on it.", "warning");
-        }
+        warnNoSelection();
         return;
       }
       window.GBCollabComments.open({
         resourceType: "task",
         resourceId: String(taskId),
-        title: "Task #" + taskId + " comments",
+        title: tasksT("tasks-comments-title", "Task #{$taskId} comments", { taskId: taskId }),
         notify: function (msg, type) {
           if (typeof window.showToast === "function") window.showToast(msg, type);
         },
@@ -44,17 +68,17 @@
       var share = document.createElement("button");
       share.type = "button";
       share.className = "task-share-btn";
-      share.textContent = "\uD83D\uDD17 Share task";
+      share.textContent = "\uD83D\uDD17 " + tasksT("tasks-share-button", "Share task");
       share.style.cssText =
         "display:block;width:calc(100% - 24px);margin:0 12px 12px;background:var(--id-surface-solid);color:var(--id-ink);" +
-        "border:1px solid var(--id-border);border-radius:6px;padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;";
+        "border:1px solid var(--id-border);border-radius:var(--id-radius-control);padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;";
       share.addEventListener("click", function () {
-        var taskId = window.TasksState && window.TasksState.selectedTaskId;
+        var taskId = selectedTaskId();
         if (!taskId) return;
         window.GBCollabShare.open({
           resourceType: "task",
           resourceId: String(taskId),
-          title: "Share task #" + taskId,
+          title: tasksT("tasks-share-title", "Share task #{$taskId}", { taskId: taskId }),
         });
       });
       panel.insertBefore(share, btn.nextSibling);
