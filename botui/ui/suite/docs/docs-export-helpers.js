@@ -1,7 +1,25 @@
+/* #3010 — the desktop can host several Docs windows. Resolve the article in
+   the focused (or first visible) window so Share/Comments bind to the document
+   the user can actually see, not an unrelated editor earlier in the DOM. */
+function docsActiveArticle() {
+    var active = document.activeElement;
+    var scope = active && active.closest ? active.closest("[id^=window-body-docs]") : null;
+    var windows = Array.prototype.slice.call(
+        document.querySelectorAll("[id^=window-body-docs]")
+    );
+    if (!scope) {
+        scope = windows.filter(function (el) { return el.offsetParent !== null; })[0] ||
+            windows[0] || document;
+    }
+    return scope.querySelector("#doc-content") ||
+        scope.querySelector("article[contenteditable]") ||
+        document.querySelector("#doc-content") ||
+        document.querySelector("article[contenteditable]");
+}
 /* Docs collab comments — open threaded comments for the active document. */
 function openDocComments() {
     if (!window.GBCollabComments) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
     window.GBCollabComments.open({
@@ -14,7 +32,7 @@ function openDocComments() {
 function bindDocsBadge() {
     if (!window.GBCollabComments || !window.GBCollabComments.bindBadge) return;
     var btn = document.getElementById("commentsBtn");
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     if (!btn || !article) return;
     var docId = (article.dataset && article.dataset.docId) || "current";
     window.GBCollabComments.bindBadge(btn, {
@@ -26,7 +44,7 @@ function bindDocsBadge() {
 /* Docs version history — snapshot/restore the active document. */
 function openDocVersions() {
     if (!window.GBCollabVersions) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
     window.GBCollabVersions.open({
@@ -34,7 +52,7 @@ function openDocVersions() {
         resourceId: String(docId),
         title: "Version history — " + title,
         onRestore: function (content) {
-            var a = document.querySelector("article[contenteditable]");
+            var a = docsActiveArticle();
             if (a) { a.innerHTML = content; scheduleSave(a.dataset.docId, content); }
         }
     });
@@ -42,7 +60,7 @@ function openDocVersions() {
 /* Docs sharing — real access-control dialog (replaces the old stub). */
 function openDocShare() {
     if (!window.GBCollabShare) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     // #2253 — a share link addresses a stored document. Sharing the
     // placeholder id would mint a link that can never resolve, so ask for a
@@ -66,7 +84,7 @@ function openDocShare() {
 /* Docs activity log — audit timeline for the active document. */
 function openDocActivity() {
     if (!window.GBCollabActivity) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
     window.GBCollabActivity.open({
@@ -78,7 +96,7 @@ function openDocActivity() {
 /* Docs conflict watch — poll the op-log for concurrent/LLM edits. */
 function startDocConflictWatch() {
     if (!window.GBCollabConflict) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     window.GBCollabConflict.start({
         resourceType: "docs",
