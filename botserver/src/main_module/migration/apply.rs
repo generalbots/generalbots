@@ -20,10 +20,10 @@ use super::bundle::ItemStatus;
 use super::drive_write;
 use super::parse;
 use super::plan::{self, DryRunPlan, ItemReport};
-use super::report::{self, SpotCheck, TenantSummary, VerificationReport};
+use super::report::{self, TenantSummary, VerificationReport};
 use super::scope::TenantScope;
 use super::spot_checks;
-use super::{api_error, ApiError};
+use super::{ApiError, api_error};
 
 /// What one import run produced.
 #[derive(Debug, Clone, Serialize)]
@@ -76,7 +76,7 @@ pub async fn apply_bundle(
     apply_items(state, scope, &parsed, &bytes, &mut updates).await;
     let items = rebuild(&plan, &updates);
 
-    let spot_checks = spot_checks_for(state, scope, &parsed).await;
+    let spot_checks = spot_checks::spot_checks_for(state, scope, &parsed).await;
     let conversation_keys = parsed
         .bundle
         .conversations
@@ -289,88 +289,6 @@ fn rebuild(plan: &DryRunPlan, updates: &HashMap<String, ItemUpdate>) -> Vec<Item
             }
         })
         .collect()
-}
-
-/// A bounded read-back sample: the first item of every kind, so the report
-/// always shows one comparison per object type without reading a thousand
-/// objects.
-async fn spot_checks_for(
-    state: &Arc<AppState>,
-    scope: &TenantScope,
-    parsed: &super::parse::ParsedBundle,
-) -> Vec<SpotCheck> {
-    let mut out: Vec<SpotCheck> = Vec::new();
-    if let Some(conversation) = parsed.bundle.conversations.first() {
-        out.push(
-            spot_checks::conversation(
-                state,
-                scope,
-                &conversation.source_key(),
-                &conversation.title,
-                conversation.bytes(),
-            )
-            .await
-            .unwrap_or_else(|_| missing(conversation.source_key(), "conversation")),
-        );
-    }
-    if let Some(memory) = parsed.bundle.memories.first() {
-        out.push(
-            spot_checks::memory(
-                state,
-                scope,
-                &memory.source_key(),
-                &memory.key,
-                memory.bytes(),
-            )
-            .await
-            .unwrap_or_else(|_| missing(memory.source_key(), "memory")),
-        );
-    }
-    if let Some(skill) = parsed.bundle.skills.first() {
-        if let Some(tool) = skill.tools.first() {
-            out.push(
-                spot_checks::skill(
-                    state,
-                    scope,
-                    &skill.slug,
-                    &tool.name,
-                    &skill.name,
-                    skill.bytes(),
-                )
-                .await
-                .unwrap_or_else(|_| missing(skill.source_key(), "skill")),
-            );
-        }
-    }
-    if let Some(file) = parsed.bundle.files.first() {
-        out.push(
-            spot_checks::file(
-                state,
-                scope,
-                &file.source_key(),
-                &file.fingerprint(),
-                &super::identity::file_name(&file.path),
-                &file.path,
-                file.bytes,
-            )
-            .await
-            .unwrap_or_else(|_| missing(file.source_key(), "file")),
-        );
-    }
-    out
-}
-
-fn missing(source_key: String, kind: &str) -> SpotCheck {
-    SpotCheck {
-        kind: super::bundle::ItemKind::parse(kind).unwrap_or(super::bundle::ItemKind::File),
-        source_key,
-        label: String::new(),
-        source_bytes: 0,
-        target_bytes: 0,
-        owner: String::new(),
-        matches: false,
-        detail: "the read-back could not be performed".to_string(),
-    }
 }
 
 /// Writes the audit record of one event.

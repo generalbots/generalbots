@@ -20,6 +20,7 @@ pub mod preview;
 pub mod review;
 pub mod semantic;
 pub mod shared_link;
+pub mod shared_link_gates;
 pub mod state;
 pub mod storage;
 pub mod storage_core;
@@ -40,7 +41,7 @@ pub mod utils_pdf;
 
 mod re_cache;
 
-use axum::{routing::get, Router};
+use axum::{Router, routing::get};
 use botsecurity_core::upload_policy;
 use state::DocState;
 use std::sync::Arc;

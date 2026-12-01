@@ -2,8 +2,8 @@ use std::sync::{Arc, OnceLock};
 
 use botcore::kb::permissions::UserContext;
 use botcore::kb::structured::{
-    stable_id, InMemoryKbIndex, SearchHit, SourceRef, StructuredChunk, UpsertPoint, VectorSlot,
-    DEFAULT_VECTOR_DIMENSION,
+    DEFAULT_VECTOR_DIMENSION, InMemoryKbIndex, SearchHit, SourceRef, StructuredChunk, UpsertPoint,
+    VectorSlot, stable_id,
 };
 use botcore::shared::analytics::MetricsCollector;
 use botlib::traits::DriveRepository;
@@ -58,7 +58,9 @@ struct CitationFields {
 }
 
 impl KbCitationMeta {
-    fn from_payload(payload: &std::collections::HashMap<String, serde_json::Value>) -> Option<Self> {
+    fn from_payload(
+        payload: &std::collections::HashMap<String, serde_json::Value>,
+    ) -> Option<Self> {
         let citation = payload.get("citation")?;
         let fields: CitationFields = serde_json::from_value(citation.clone()).ok()?;
         if fields.document_id.trim().is_empty()
@@ -406,43 +408,8 @@ impl DocState {
 }
 
 #[cfg(test)]
-mod history_tests {
-    use super::*;
-    use crate::types_core::Document;
-
-    fn doc(content: &str) -> Document {
-        crate::handlers_api::history::test_document(content)
-    }
-
-    #[test]
-    fn undo_redo_round_trip() {
-        let mut h = DocHistory::default();
-        h.capture(doc("v1"));
-        h.capture(doc("v2"));
-        assert_eq!(h.undo().unwrap().content, "v1");
-        assert_eq!(h.redo().unwrap().content, "v2");
-        assert!(h.redo().is_none());
-    }
-
-    #[test]
-    fn unchanged_capture_is_noop() {
-        let mut h = DocHistory::default();
-        h.capture(doc("v1"));
-        h.capture(doc("v1"));
-        assert!(h.undo().is_none());
-    }
-
-    #[test]
-    fn undo_clears_redo_branch() {
-        let mut h = DocHistory::default();
-        h.capture(doc("v1"));
-        h.capture(doc("v2"));
-        assert_eq!(h.undo().unwrap().content, "v1");
-        h.capture(doc("v3")); // branch: redo stack must clear
-        assert!(h.redo().is_none());
-        assert_eq!(h.undo().unwrap().content, "v1");
-    }
-}
+#[path = "state_history_tests.rs"]
+mod history_tests;
 
 #[cfg(test)]
 #[path = "state_kb_tests.rs"]

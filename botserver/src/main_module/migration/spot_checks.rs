@@ -9,19 +9,104 @@
 //! The conversation check decrypts, because an imported history is encrypted at
 //! rest exactly like a native one — comparing ciphertext lengths would prove
 //! nothing.
-
 use botcore::shared::state::AppState;
 use diesel::sql_types::{Text, Uuid as DieselUuid};
+use std::sync::Arc;
+/// The bounded read-back sample the apply step hands the report: the first
+/// item of every kind, so the report always shows one comparison per object
+/// type without reading a thousand objects.
+pub(super) async fn spot_checks_for(
+    state: &Arc<AppState>,
+    scope: &TenantScope,
+    parsed: &super::parse::ParsedBundle,
+) -> Vec<SpotCheck> {
+    let mut out: Vec<SpotCheck> = Vec::new();
+    if let Some(conversation) = parsed.bundle.conversations.first() {
+        out.push(
+            conversation(
+                state,
+                scope,
+                &conversation.source_key(),
+                &conversation.title,
+                conversation.bytes(),
+            )
+            .await
+            .unwrap_or_else(|_| missing(conversation.source_key(), "conversation")),
+        );
+    }
+    if let Some(memory) = parsed.bundle.memories.first() {
+        out.push(
+            memory(
+                state,
+                scope,
+                &memory.source_key(),
+                &memory.key,
+                memory.bytes(),
+            )
+            .await
+            .unwrap_or_else(|_| missing(memory.source_key(), "memory")),
+        );
+    }
+    if let Some(skill) = parsed.bundle.skills.first() {
+        if let Some(tool) = skill.tools.first() {
+            out.push(
+                skill(
+                    state,
+                    scope,
+                    &skill.slug,
+                    &tool.name,
+                    &skill.name,
+                    skill.bytes(),
+                )
+                .await
+                .unwrap_or_else(|_| missing(skill.source_key(), "skill")),
+            );
+        }
+    }
+    if let Some(file) = parsed.bundle.files.first() {
+        out.push(
+            file(
+                state,
+                scope,
+                &file.source_key(),
+                &file.fingerprint(),
+                &super::identity::file_name(&file.path),
+                &file.path,
+                file.bytes,
+            )
+            .await
+            .unwrap_or_else(|_| missing(file.source_key(), "file")),
+        );
+    }
+    out
+}
+
+/// The spot check of one item the read-back could not even attempt.
+pub(super) fn missing(source_key: String, kind: &str) -> SpotCheck {
+    SpotCheck {
+        kind: super::bundle::ItemKind::parse(kind).unwrap_or(super::bundle::ItemKind::File),
+        source_key,
+        label: String::new(),
+        source_bytes: 0,
+        target_bytes: 0,
+        owner: String::new(),
+        matches: false,
+        detail: "the read-back could not be performed".to_string(),
+    }
+}
+
+use botcore::shared::state::AppState;
 use diesel::OptionalExtension;
 use diesel::QueryableByName;
 use diesel::RunQueryDsl;
+use diesel::sql_types::{Text, Uuid as DieselUuid};
 use uuid::Uuid;
 
+use super::ApiError;
 use super::bundle::ItemKind;
 use super::identity;
 use super::report::SpotCheck;
 use super::scope::TenantScope;
-use super::ApiError;
 
 /// Largest number of messages one spot-check reads back.
 const MAX_SPOT_CHECK_MESSAGES: i64 = 200;
