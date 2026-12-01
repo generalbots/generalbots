@@ -1,15 +1,14 @@
-// DECISION HANDLING
-// =============================================================================
 
 // #3035 — every task action is caller-scoped; send the signed-in user's JWT
 // so the server can resolve the right branch instead of returning
-// `missing_token` and blanking the edit fields.
+// `missing_token` and blanking the edit fields. The shared auth helper already
+// resolves the token across the runtime accessor, both storage areas and the
+// management token, so this file no longer repeats that logic.
 function authHeaders(extra) {
-  var headers = Object.assign({}, extra || {});
-  var token = (typeof localStorage !== "undefined" && localStorage.getItem("gb-access-token")) ||
-    (typeof sessionStorage !== "undefined" && sessionStorage.getItem("gb-access-token"));
-  if (token) headers.Authorization = "Bearer " + token;
-  return headers;
+  if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
+    return window.GBShared.auth.headers(extra);
+  }
+  return Object.assign({}, extra || {});
 }
 
 function selectDecision(element, value) {
