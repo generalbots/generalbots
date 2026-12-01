@@ -132,7 +132,6 @@ fn lcs_diff(old: &[&str], new: &[&str]) -> Vec<DiffLine> {
     let mut lines: Vec<DiffLine> = Vec::with_capacity(rows + cols);
     let (mut i, mut j) = (0usize, 0usize);
     while i < rows && j < cols {
-        let index = i * stride + j;
         if old[i] == new[j] {
             lines.push(DiffLine {
                 kind: DiffKind::Context,

@@ -25,6 +25,7 @@ pub mod history;
 pub mod layout;
 pub mod outline;
 pub mod parse;
+mod prompt_scan;
 pub mod refine;
 pub mod spec;
 mod wire;

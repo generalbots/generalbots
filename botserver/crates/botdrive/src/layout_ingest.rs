@@ -22,6 +22,8 @@
 
 #[cfg(any(feature = "research", feature = "llm"))]
 use botcore::kb::{IndexingResult, KnowledgeBaseManager};
+#[cfg(any(feature = "research", feature = "llm"))]
+use uuid::Uuid;
 use botvision::layout::{
     self, DocumentLayout, LayoutError, LayoutSource, MissingEngine, ParseOptions, ReqwestOcrEngine,
 };

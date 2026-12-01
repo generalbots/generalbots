@@ -376,6 +376,10 @@ fn the_png_export_is_a_png_file() {
         png.len() > 57,
         "a PNG carries its header and one IDAT chunk"
     );
+    assert!(
+        png.windows(4).any(|window| window == b"IEND"),
+        "the file carries the IEND chunk"
+    );
     assert_ne!(png, export_to_svg(&s, 64, 36).into_bytes());
 }
 
@@ -399,15 +403,25 @@ fn the_pdf_export_keeps_the_chart_data() {
     );
 }
 
-// #3095 — an ODP export flattens a chart into readable lines.
+// #3095 — an ODP export is a package; a chart is flattened into readable lines
+// inside its content.xml.
 #[test]
 fn the_odp_export_keeps_the_chart_data() {
+    use std::io::{Cursor, Read};
+    use zip::ZipArchive;
+
     let brief = crate::deckgen::parse::parse_prompt("a deck about freight: 12%, 18%, 9%");
     let spec = crate::deckgen::outline::build_outline(&brief, 6);
     let deck =
         crate::deckgen::layout::slides_from_spec(&spec, &crate::deckgen::layout::theme_of(&spec));
     let odp = crate::ui::export_to_odp(&presentation("Freight", deck)).expect("odp");
-    let text = String::from_utf8_lossy(&odp);
-    assert!(text.contains("Point 1: 12"));
-    assert!(text.contains("Point 3: 9"));
+    let mut archive = ZipArchive::new(Cursor::new(odp)).expect("odp package");
+    let mut content = String::new();
+    archive
+        .by_name("content.xml")
+        .expect("content.xml")
+        .read_to_string(&mut content)
+        .expect("content.xml text");
+    assert!(content.contains("Point 1: 12"));
+    assert!(content.contains("Point 3: 9"));
 }

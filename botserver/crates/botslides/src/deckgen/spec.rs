@@ -168,10 +168,9 @@ pub(crate) fn sanitize_text(text: &str, max_chars: usize) -> String {
         if ch == '<' || ch == '>' {
             break;
         }
-        if ch.is_control() {
-            continue;
-        }
-        if ch.is_whitespace() {
+        // Whitespace — a space, a tab or a line break — becomes one space; any
+        // other control character is dropped rather than spliced into the text.
+        if ch.is_whitespace() || ch.is_control() {
             pending_space = !out.is_empty();
             continue;
         }

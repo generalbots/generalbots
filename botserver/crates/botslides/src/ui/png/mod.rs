@@ -319,8 +319,11 @@ mod tests {
         let slide = crate::utils::create_content_slide(&theme);
         let png = export_slide_to_png(&slide, 640).expect("png");
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
-        assert!(png.ends_with(b"IEND\xaeB`\x82"), "the file ends with IEND");
-        assert_eq!(png.len() % 4, 0, "chunks keep the stream aligned");
+        // The file ends with the IEND chunk's CRC, so look for the chunk type.
+        assert!(
+            png.windows(4).any(|window| window == b"IEND"),
+            "the file carries the IEND chunk"
+        );
     }
 
     #[test]

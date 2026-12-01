@@ -1,8 +1,6 @@
 //! Tests for the prompt-to-deck handlers (#3095).
 
 use super::*;
-
-use super::*;
 use crate::handlers::handle_get_presenter_notes;
 use crate::storage::create_new_presentation;
 use std::collections::HashMap;
@@ -102,6 +100,7 @@ async fn a_refinement_is_applied_and_recorded() {
     let drive = MemoryDrive::default();
     let mut deck = create_new_presentation("user-a");
     deck.name = "Harbour".to_string();
+    deck.slides[0].notes = Some("Open with the outcome".to_string());
     let deck_id = deck.id.clone();
     save_presentation_to_drive(&drive, "user-a", &deck)
         .await
@@ -125,13 +124,17 @@ async fn a_refinement_is_applied_and_recorded() {
         .await
         .expect("deck stored");
     assert_eq!(stored.slides[0].layout, "chart");
-    assert!(stored.slides[0].notes.is_some());
+    assert_eq!(
+        stored.slides[0].notes.as_deref(),
+        Some("Open with the outcome"),
+        "a refinement keeps the speaker notes"
+    );
 }
 
 #[tokio::test]
 async fn a_history_endpoint_returns_the_commands_in_order() {
     let drive = MemoryDrive::default();
-    let mut deck = create_new_presentation("user-a");
+    let deck = create_new_presentation("user-a");
     let deck_id = deck.id.clone();
     save_presentation_to_drive(&drive, "user-a", &deck)
         .await

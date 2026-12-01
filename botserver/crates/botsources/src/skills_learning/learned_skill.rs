@@ -9,7 +9,7 @@
 
 use sha2::{Digest, Sha256};
 
-use super::run_trace::ExecutedStep;
+use super::run_trace::{ExecutedStep, StepOutcome};
 
 /// Value written into the `author:` front-matter key of every learned skill.
 pub const LEARNED_AUTHOR: &str = "agent";
@@ -192,13 +192,14 @@ mod tests {
             tool: tool.into(),
             summary: summary.into(),
             edited: false,
-            outcome: super::run_trace::StepOutcome::Succeeded,
+            outcome: StepOutcome::Succeeded,
         }
     }
 
     #[test]
     fn a_rendered_document_round_trips_with_its_markers() {
-        let steps: Vec<&ExecutedStep> = vec![&step(1, "sheets.query", "read the sales sheet")];
+        let step = step(1, "sheets.query", "read the sales sheet");
+        let steps: Vec<&ExecutedStep> = vec![&step];
         let markdown = render_markdown(
             "close-monthly-books",
             "Close the monthly books.",
@@ -227,7 +228,8 @@ mod tests {
 
     #[test]
     fn a_multiline_description_is_flattened() {
-        let steps: Vec<&ExecutedStep> = vec![&step(1, "t", "s")];
+        let step = step(1, "t", "s");
+        let steps: Vec<&ExecutedStep> = vec![&step];
         let markdown = render_markdown("flat", "first  line\nsecond\tline", 1, "run 1", &steps);
         assert!(markdown.contains("description: first line second line"));
         assert!(markdown.contains("learned-from: run 1"));
@@ -261,7 +263,8 @@ mod tests {
 
     #[test]
     fn a_long_run_id_and_a_long_summary_are_clipped() {
-        let steps: Vec<&ExecutedStep> = vec![&step(1, "t", &"x".repeat(900))];
+        let step = step(1, "t", &"x".repeat(900));
+        let steps: Vec<&ExecutedStep> = vec![&step];
         let markdown = render_markdown("clip", "d", 1, &"r".repeat(900), &steps);
         let learned = front_matter_value(&markdown, "learned-from").expect("run id is written");
         assert_eq!(learned.len(), MAX_RUN_ID_CHARS);

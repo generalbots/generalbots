@@ -118,7 +118,6 @@ pub async fn handle_refine_deck<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<RefineDeckRequest>,
 ) -> Result<Json<RefineDeckResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let owner_id = user.owner_id().to_string();
     let deck_id = req.presentation_id.trim().to_string();
     if deck_id.is_empty() || deck_id == "current" || deck_id == "new" {
         return Err((
@@ -191,7 +190,6 @@ pub async fn handle_deck_history<D: DriveOps>(
     user: SlidesUser,
     Query(query): Query<DeckHistoryQuery>,
 ) -> Result<Json<DeckHistoryResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let owner_id = user.owner_id().to_string();
     let deck_id = query.presentation_id.trim().to_string();
     if deck_id.is_empty() {
         return Err((

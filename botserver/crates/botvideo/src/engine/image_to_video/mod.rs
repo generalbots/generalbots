@@ -145,7 +145,7 @@ impl VideoEngine {
         Ok(ImageToVideoSubmission {
             export_id,
             project_id: project.id,
-            job: message,
+            job: message.job,
         })
     }
 

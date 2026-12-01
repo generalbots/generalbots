@@ -77,7 +77,12 @@ fn is_kb_extension_accepts_the_documented_set() {
     ] {
         assert!(is_kb_extension(&format!("a.{ext}")), "ext={ext}");
     }
-    for ext in ["exe", "zip", "png", "mp4", "bas", ""] {
+    // #3102 — a scan or a photo is knowledge once it sits in a knowledge
+    // folder: the layout parser supplies the text the plain extractor cannot.
+    for ext in ["png", "apng", "jpg", "jpeg", "tif", "tiff", "bmp", "webp", "gif"] {
+        assert!(is_kb_extension(&format!("a.{ext}")), "ext={ext}");
+    }
+    for ext in ["exe", "zip", "mp4", "bas", ""] {
         assert!(!is_kb_extension(&format!("a.{ext}")), "ext={ext}");
     }
     assert!(is_kb_extension("A.PDF"));

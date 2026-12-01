@@ -4,8 +4,7 @@
 //! the requested page count and any numbers the prompt carries. It also turns a
 //! refinement sentence into a typed [`Refinement`] that names the slide it
 //! applies to, so "make slide 3 a chart" can never touch slide 4.
-
-use super::spec::{sanitize_text, ChartKind, MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES};
+//! `prompt_scan` owns the word scanning the prompt half needs.
 
 /// What the prompt asked for, in the words the request carried.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -18,188 +17,17 @@ pub struct PromptBrief {
     pub numbers: Vec<f64>,
 }
 
-/// Lead-ins that introduce a request and carry no topic of their own.
-const LEAD_INS: &[&str] = &[
-    "create a slide deck about",
-    "create a presentation about",
-    "create a deck about",
-    "make a slide deck about",
-    "make a presentation about",
-    "make a deck about",
-    "build a slide deck about",
-    "build a presentation about",
-    "build a deck about",
-    "generate a deck about",
-    "generate a presentation about",
-    "a slide deck about",
-    "a presentation about",
-    "a deck about",
-    "slide deck about",
-    "presentation about",
-    "deck about",
-];
+use super::prompt_scan::{audience_of, normalized, numbers_from, page_count_from, topic_of};
+use super::spec::{sanitize_text, ChartKind, MAX_TEXT_CHARS};
 
-/// Audience markers; the first hit names the audience.
-const AUDIENCE_MARKERS: &[(&str, &str)] = &[
-    ("for the board", "the board"),
-    ("for the executive team", "executives"),
-    ("for executives", "executives"),
-    ("for investors", "investors"),
-    ("for customers", "customers"),
-    ("for clients", "clients"),
-    ("for students", "students"),
-    ("for teachers", "teachers"),
-    ("for engineers", "engineers"),
-    ("for developers", "developers"),
-    ("for the team", "the team"),
-    ("for staff", "staff"),
-    ("for partners", "partners"),
-    ("for new hires", "new hires"),
-];
-
-fn normalized(text: &str) -> String {
-    sanitize_text(text, MAX_TEXT_CHARS).to_ascii_lowercase()
-}
-
-/// Removes every occurrence of `needle` from `text` using the ranges found in
-/// `lowered`, so the original casing of the topic survives.
-fn erase(text: &str, lowered: &str, needles: &[&str]) -> String {
-    let mut ranges: Vec<(usize, usize)> = Vec::new();
-    for needle in needles {
-        let mut from = 0;
-        while let Some(position) = lowered[from..].find(needle) {
-            let start = from + position;
-            ranges.push((start, start + needle.len()));
-            from = start + needle.len();
-        }
-    }
-    if ranges.is_empty() {
-        return text.to_string();
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut cursor = 0;
-    for (start, end) in ranges {
-        if start < cursor {
-            continue;
-        }
-        out.push_str(&text[cursor..start]);
-        out.push(' ');
-        cursor = end;
-    }
-    out.push_str(&text[cursor..]);
-    out
-}
-
-/// Extracts the page count from "6 slides", "6-slide deck", "in 6 pages".
-fn page_count_from(text: &str) -> Option<usize> {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    for (index, word) in words.iter().enumerate() {
-        let digits: String = word.chars().filter(|ch| ch.is_ascii_digit()).collect();
-        if digits.is_empty() {
-            continue;
-        }
-        let unit: String = word
-            .chars()
-            .filter(|ch| !ch.is_ascii_digit())
-            .collect::<String>()
-            .trim_matches(|ch: char| !ch.is_ascii_alphabetic())
-            .to_string();
-        let mut carries_unit = unit.starts_with("slide") || unit.starts_with("page");
-        if !carries_unit {
-            let next: String = words
-                .iter()
-                .skip(index + 1)
-                .take(2)
-                .copied()
-                .collect::<Vec<_>>()
-                .join(" ");
-            carries_unit = next.starts_with("slide") || next.starts_with("page");
-        }
-        if !carries_unit {
-            continue;
-        }
-        if let Ok(count) = digits.parse::<usize>() {
-            if count > 0 {
-                return Some(count.clamp(MIN_SLIDES, MAX_SLIDES));
-            }
-        }
-    }
-    None
-}
-
-/// Reads the leading "audience: X" clause of a structured prompt.
-fn explicit_audience(text: &str) -> Option<String> {
-    let lowered = text.to_ascii_lowercase();
-    let position = lowered.find("audience")?;
-    let rest = lowered[position + "audience".len()..].trim_start();
-    let rest = rest.strip_prefix(':').unwrap_or(rest).trim();
-    let audience: String = rest
-        .chars()
-        .take_while(|ch| *ch != ',' && *ch != '.' && *ch != ';')
-        .collect();
-    let audience = sanitize_text(&audience, MAX_TEXT_CHARS);
-    if audience.is_empty() {
-        None
-    } else {
-        Some(audience)
-    }
-}
-
-/// Numbers a token starts with ("12%", "1.5k" is not a number we can read).
-fn numeric_token(token: &str) -> Option<f64> {
-    let first = token.chars().next()?;
-    if !(first.is_ascii_digit() || first == '-' || first == '+' || first == '.') {
-        return None;
-    }
-    let trimmed = token.trim_matches(|ch: char| !ch.is_ascii_digit() && ch != '.' && ch != '-');
-    trimmed
-        .parse::<f64>()
-        .ok()
-        .filter(|value| value.is_finite())
-}
-
-fn numbers_from(text: &str) -> Vec<f64> {
-    let mut numbers: Vec<f64> = text
-        .split(|ch: char| ch.is_whitespace() || ch == ',')
-        .filter_map(numeric_token)
-        .collect();
-    numbers.truncate(super::spec::MAX_POINTS);
-    numbers
-}
-
-/// Parses a deck request. A prompt without a recognisable topic still yields a
-/// brief with a neutral topic, so the caller can answer instead of failing.
 pub fn parse_prompt(raw: &str) -> PromptBrief {
     let cleaned = sanitize_text(raw, MAX_TEXT_CHARS);
     let lowered = normalized(&cleaned);
-    let audience = explicit_audience(&cleaned).or_else(|| {
-        AUDIENCE_MARKERS
-            .iter()
-            .find(|(marker, _)| lowered.contains(marker))
-            .map(|(_, audience)| (*audience).to_string())
-    });
-    let page_count = page_count_from(&lowered);
-    let numbers = numbers_from(&cleaned);
-
-    let mut topic = erase(&cleaned, &lowered, LEAD_INS);
-    if let Some((marker, _)) = AUDIENCE_MARKERS
-        .iter()
-        .find(|(marker, _)| lowered.contains(marker))
-    {
-        topic = erase(&topic, &topic.to_ascii_lowercase(), &[marker]);
-    }
-    let topic = sanitize_text(&topic, 120);
-    let topic = if topic.is_empty() {
-        "untitled topic".to_string()
-    } else {
-        topic
-    };
-
     PromptBrief {
-        topic,
-        audience: audience.unwrap_or_default(),
-        page_count,
-        numbers,
+        topic: topic_of(&cleaned, &lowered),
+        audience: audience_of(&cleaned, &lowered).unwrap_or_default(),
+        page_count: page_count_from(&lowered),
+        numbers: numbers_from(&cleaned),
     }
 }
 
@@ -249,26 +77,135 @@ impl Refinement {
     }
 }
 
-/// Reads "slide 3", "slide #3", "3rd slide", "page 3" and "slide3".
-///
-/// The returned index is zero-based; the sentence carries a one-based number.
-fn slide_number_from(text: &str) -> Option<usize> {
-    let mut digits = String::new();
-    let chars: Vec<char> = text.chars().collect();
-    for (index, ch) in chars.iter().enumerate() {
-        if ch.is_ascii_digit() {
-            digits.push(*ch);
-            continue;
+/// Word boundaries with their byte offsets, so a clause can be cut out of the
+/// original text without disturbing its capitalisation.
+fn words_with_offsets(text: &str) -> Vec<(usize, &str)> {
+    let mut words: Vec<(usize, &str)> = Vec::new();
+    let mut start: Option<usize> = None;
+    for (index, ch) in text.char_indices() {
+        if ch.is_whitespace() {
+            if let Some(begin) = start.take() {
+                words.push((begin, &text[begin..index]));
+            }
+        } else if start.is_none() {
+            start = Some(index);
         }
+    }
+    if let Some(begin) = start {
+        words.push((begin, &text[begin..]));
+    }
+    words
+}
+
+/// Removes the page-count clause from a topic.
+///
+/// "harbour logistics, 6 slides" is a topic plus a deck size, not a topic that
+/// happens to mention six, so the numbers never end up in the heading.
+fn erase_page_count(text: &str, lowered: &str) -> String {
+    let words = words_with_offsets(lowered);
+    let mut ranges: Vec<(usize, usize)> = Vec::new();
+    for (index, (start, word)) in words.iter().enumerate() {
+        let digits: String = word.chars().filter(|ch| ch.is_ascii_digit()).collect();
         if digits.is_empty() {
             continue;
         }
-        let rest: String = chars[index..].iter().collect();
-        let rest = rest.trim_start();
-        if rest.starts_with("slide") || rest.starts_with("page") {
-            return digits.parse().ok().filter(|value: &usize| *value > 0);
+        let unit: String = word
+            .chars()
+            .filter(|ch| !ch.is_ascii_digit())
+            .collect::<String>()
+            .trim_matches(|ch: char| !ch.is_ascii_alphabetic())
+            .to_string();
+        let mut end = start + word.len();
+        if unit.starts_with("slide") || unit.starts_with("page") {
+            // "6-slide deck" carries the unit inside the number word.
+        } else {
+            match words.get(index + 1) {
+                Some((_, next)) if next.starts_with("slide") || next.starts_with("page") => {
+                    end = words[index + 1].0 + words[index + 1].1.len();
+                }
+                _ => continue,
+            }
         }
-        digits.clear();
+        // A comma or preposition that introduced the clause goes with it.
+        let mut begin = *start;
+        if let Some((previous_start, previous)) = index
+            .checked_sub(1)
+            .and_then(|previous| words.get(previous))
+        {
+            if matches!(*previous, "in" | "with" | "of" | "for" | "across" | ",") {
+                begin = *previous_start;
+            }
+        }
+        ranges.push((begin, end));
+    }
+    if ranges.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut cursor = 0;
+    for (start, end) in ranges {
+        if start < cursor {
+            continue;
+        }
+        out.push_str(&text[cursor..start]);
+        cursor = end;
+    }
+    out.push_str(&text[cursor..]);
+    out.trim_matches(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';' || ch == ':')
+        .to_string()
+}
+
+/// Reads the slide a refinement sentence names: "slide 3", "slide #3",
+/// "slide3", "page 4", "3 slide" and "3rd slide".
+///
+/// The returned index is zero-based; the sentence carries a one-based number,
+/// so the caller subtracts one. A number of zero names no slide at all.
+fn slide_number_from(text: &str) -> Option<usize> {
+    let value = number_after_word(text, "slide")
+        .or_else(|| number_after_word(text, "page"))
+        .or_else(|| number_before_word(text, "slide"))
+        .or_else(|| number_before_word(text, "page"))?;
+    (value > 0).then_some(value)
+}
+
+/// A one-based number that directly follows `word` ("slide 3", "page 3").
+fn number_after_word(text: &str, word: &str) -> Option<usize> {
+    let mut from = 0usize;
+    while let Some(found) = text[from..].find(word) {
+        let start = from + found;
+        let rest = text[start + word.len()..].trim_start();
+        let digits: String = rest.chars().take_while(|ch| ch.is_ascii_digit()).collect();
+        if let Ok(value) = digits.parse::<usize>() {
+            return Some(value);
+        }
+        from = start + word.len();
+    }
+    None
+}
+
+/// A one-based number that directly precedes `word` ("3 slide", "3rd slide").
+/// An ordinal suffix belongs to the number, so it is stripped before reading.
+fn number_before_word(text: &str, word: &str) -> Option<usize> {
+    let mut from = 0usize;
+    while let Some(found) = text[from..].find(word) {
+        let start = from + found;
+        let mut before = text[..start].trim_end();
+        for suffix in ["st", "nd", "rd", "th"] {
+            if let Some(stripped) = before.strip_suffix(suffix) {
+                before = stripped;
+                break;
+            }
+        }
+        let reversed: String = before
+            .chars()
+            .rev()
+            .take_while(|ch| ch.is_ascii_digit())
+            .collect();
+        let digits: String = reversed.chars().rev().collect();
+        if let Ok(value) = digits.parse::<usize>() {
+            return Some(value);
+        }
+        from = start + word.len();
     }
     None
 }

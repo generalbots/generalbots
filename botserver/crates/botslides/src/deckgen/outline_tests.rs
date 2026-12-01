@@ -4,9 +4,7 @@ use super::*;
 
 use super::PromptBrief;
 use crate::deckgen::parse::parse_prompt;
-use crate::deckgen::spec::{
-    validate_deck_spec, SlideLayout, DEFAULT_PAGES, MAX_FACTS, MAX_SLIDES, MIN_SLIDES,
-};
+use crate::deckgen::spec::{SlideLayout, DEFAULT_PAGES, MAX_FACTS, MAX_SLIDES, MIN_SLIDES};
 
 fn brief(prompt: &str) -> PromptBrief {
     parse_prompt(prompt)

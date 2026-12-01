@@ -6,6 +6,7 @@ use crate::layout::errors::LayoutError;
 use crate::layout::geometry;
 use crate::layout::images;
 use crate::layout::pdf;
+use crate::layout::raw::{RawPage, RawWord};
 use crate::layout::types::{BoundingBox, PageStatus, SourceKind};
 use crate::layout::{classify, parse_document, LayoutSource, MissingEngine, ParseOptions};
 
@@ -109,10 +110,22 @@ fn rotation_moves_the_frame() {
 
 #[test]
 fn a_rotated_page_reads_left_to_right() {
-    let mut raw = page(vec![word("corner", 0.0, 0.0, 0.10, 0.05, 0.02)]);
-    raw.rotation_deg = 90;
-    raw.width = 600.0;
-    raw.height = 800.0;
+    let raw = RawPage {
+        page: 1,
+        width: 600.0,
+        height: 800.0,
+        rotation_deg: 90,
+        words: vec![RawWord {
+            text: "corner".to_string(),
+            x0: 0.0,
+            y0: 0.0,
+            x1: 60.0,
+            y1: 40.0,
+            font_size: 16.0,
+            starts_line: false,
+        }],
+        error: None,
+    };
     let rotated = raw.normalize();
     assert_eq!((rotated.width, rotated.height), (800.0, 600.0));
     let word = &rotated.words[0];

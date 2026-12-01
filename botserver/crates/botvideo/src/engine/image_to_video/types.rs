@@ -64,12 +64,12 @@ pub struct ValidatedStillImage {
 }
 
 /// Everything a caller needs after a successful submit: the pending run and
-/// the queue message that drives it.
+/// the job the queue message drives.
 #[derive(Debug, Clone)]
 pub struct ImageToVideoSubmission {
     pub export_id: Uuid,
     pub project_id: Uuid,
-    pub job: ImageToVideoJobMessage,
+    pub job: ImageToVideoJob,
 }
 
 /// Why a submit was refused. Every variant carries only safe, user-facing
@@ -127,9 +127,9 @@ pub struct TenantBot {
 
 #[derive(Debug, Clone, Queryable, Selectable)]
 #[diesel(table_name = botschema::bots)]
-struct BotNameRow {
-    id: Uuid,
-    name: String,
+pub(crate) struct BotNameRow {
+    pub(crate) id: Uuid,
+    pub(crate) name: String,
 }
 
 /// Tenant-scoped Drive key for a rendered clip.
