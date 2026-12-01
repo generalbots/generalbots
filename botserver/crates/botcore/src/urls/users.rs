@@ -149,7 +149,7 @@ impl ApiUrls {
     pub const MEET_TURN_CREDENTIALS: &'static str = "/api/meet/turn-credentials";
     pub const MEET_SCHEDULE: &'static str = "/api/meet/schedule";
     pub const MEET_DASHBOARD_STATS: &'static str = "/api/meet/dashboard/stats";
-    pub const WS_MEET_SIGNALING: &'static str = "/ws/meet/{room_id}";
+    pub const WS_MEET_SIGNALING: &'static str = "/ws/meet/:room_id";
 
     // Meet - HTMX/HTML APIs
     pub const MEET_ROOMS_HTMX: &'static str = "/api/ui/meet/rooms";
