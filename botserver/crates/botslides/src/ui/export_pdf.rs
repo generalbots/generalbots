@@ -60,9 +60,9 @@ fn slide_text_lines(slide: &Slide, idx: usize) -> Vec<(String, f32)> {
                     .datasets
                     .first()
                     .map(|dataset| dataset.data.clone())
-                    .unwrap_or_default();
+                    .unwrap_or_else(Default::default);
                 for (index, value) in values.iter().enumerate().take(12) {
-                    let label = chart.labels.get(index).cloned().unwrap_or_default();
+                    let label = chart.labels.get(index).cloned().unwrap_or_else(Default::default);
                     lines.push((
                         format!("{label}: {value}"),
                         12.0_f32,

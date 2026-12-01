@@ -52,7 +52,7 @@ fn the_prompt_carries_text_pictures_and_files_the_agent_accepts() {
     let files = [TextResource { path: "/opt/vibe/conversations/c/data/a.txt".into(), mime_type: "text/plain".into(), text: "fim".into() }];
     let params = proto::prompt_params("s1", "olá", &images, &files, &info);
     assert_eq!(params["sessionId"], "s1");
-    let prompt = params["prompt"].as_array().cloned().unwrap_or_default();
+    let prompt = params["prompt"].as_array().cloned().unwrap_or_else(Default::default);
     assert_eq!(prompt[0], json!({"type": "text", "text": "olá"}));
     assert_eq!(prompt[1], json!({"type": "image", "mimeType": "image/jpeg", "data": "QUJD"}));
     assert_eq!(prompt[2]["resource"]["uri"], "file:///opt/vibe/conversations/c/data/a.txt");
@@ -205,7 +205,7 @@ impl Script {
     }
 
     pub(super) fn log(&self) -> Vec<String> {
-        self.log.lock().map(|log| log.clone()).unwrap_or_default()
+        self.log.lock().map(|log| log.clone()).unwrap_or_else(Default::default)
     }
 }
 

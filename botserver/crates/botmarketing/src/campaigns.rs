@@ -441,7 +441,7 @@ pub async fn send_campaign(
         .metrics
         .clone()
         .and_then(|m| m.as_object().cloned())
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     metrics.insert("sent".to_string(), serde_json::json!(sent));
     metrics.insert("failed".to_string(), serde_json::json!(failed));
     metrics.insert("status".to_string(), serde_json::json!("sent"));

@@ -200,7 +200,7 @@ impl SttEndpoint {
         if !status.is_success() {
             // The body is a sanitized error code from BotModels, never audio
             // content; keep it short so a proxy page cannot flood the log.
-            let body = response.text().await.unwrap_or_default();
+            let body = response.text().await.unwrap_or_else(Default::default);
             let body: String = body.chars().take(200).collect();
             return Err(anyhow!("speech-to-text answered {status}: {body}"));
         }

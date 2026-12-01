@@ -138,7 +138,7 @@ fn attachments_go_before_the_text_as_the_blocks_the_cli_passes_on() {
         content[1],
         json!({"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBE"}})
     );
-    let quoted = content[2]["text"].as_str().unwrap_or_default();
+    let quoted = content[2]["text"].as_str().unwrap_or_else(Default::default);
     assert!(quoted.starts_with("--- BEGIN ATTACHMENT /opt/vibe/conversations/c1/data/notes.txt ---\nhello\n"));
     assert_eq!(content[3], json!({"type": "text", "text": "Describe them."}));
     assert_eq!(content.as_array().map(Vec::len), Some(4));

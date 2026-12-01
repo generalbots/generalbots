@@ -78,7 +78,7 @@ struct Caller {
 }
 
 fn caller(user: &AuthenticatedUser) -> Option<Caller> {
-    let email = user.email.clone().unwrap_or_default();
+    let email = user.email.clone().unwrap_or_else(Default::default);
     let uuid = if user.user_id.is_nil() {
         String::new()
     } else {

@@ -114,10 +114,10 @@ pub async fn apply_bundle(
         scope,
         &import_id.to_string(),
         "report",
-        &report.to_json().unwrap_or_default(),
+        &report.to_json().unwrap_or_else(Default::default),
     )
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(Default::default);
 
     let audit_key = write_audit(state, scope, import_id, EVENT_APPLIED, &report).await;
 

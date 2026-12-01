@@ -209,7 +209,7 @@ pub fn fold_roster(frames: &[Envelope]) -> Vec<NamedAgent> {
         let action = payload
             .get("action")
             .and_then(Value::as_str)
-            .unwrap_or_default();
+            .unwrap_or_else(Default::default);
         match action {
             ACTION_UPSERT => {
                 let stored = payload.get("agent").cloned().unwrap_or(Value::Null);
@@ -249,7 +249,7 @@ pub fn fold_room(room_id: &str, frames: &[Envelope]) -> Option<GroupRoom> {
         let action = payload
             .get("action")
             .and_then(Value::as_str)
-            .unwrap_or_default();
+            .unwrap_or_else(Default::default);
         match action {
             ACTION_OPEN => {
                 let opened = payload.get("room").cloned().unwrap_or(Value::Null);
@@ -294,7 +294,7 @@ pub fn fold_room(room_id: &str, frames: &[Envelope]) -> Option<GroupRoom> {
                 if let Some(room) = room.as_mut() {
                     let reason = payload.get("reason").and_then(Value::as_str);
                     room.phase = rooms::RoomPhase::Escalated;
-                    room.escalation = Some(reason.unwrap_or_default().to_string());
+                    room.escalation = Some(reason.unwrap_or_else(Default::default).to_string());
                 }
             }
             ACTION_CLOSED => {

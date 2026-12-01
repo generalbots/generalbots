@@ -150,7 +150,7 @@ pub async fn create_attachment(
         .filter(|value| !value.is_empty() && value.len() <= 120)
         .unwrap_or("application/octet-stream")
         .to_string();
-    let uploaded_by = crate::scope::email_from_jwt(&headers).unwrap_or_default();
+    let uploaded_by = crate::scope::email_from_jwt(&headers).unwrap_or_else(Default::default);
 
     let mut conn = state.db_pool.get().map_err(db_err)?;
     let branch_id = scope_of(&state, &headers, &mut conn);

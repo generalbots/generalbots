@@ -85,10 +85,10 @@ pub fn parse_markdown(markdown: &str) -> Option<LearnedSkill> {
     Some(LearnedSkill {
         skill_id: name.clone(),
         name,
-        description: front_matter_value(markdown, "description").unwrap_or_default(),
+        description: front_matter_value(markdown, "description").unwrap_or_else(Default::default),
         version,
         author,
-        run_id: front_matter_value(markdown, "learned-from").unwrap_or_default(),
+        run_id: front_matter_value(markdown, "learned-from").unwrap_or_else(Default::default),
         markdown: markdown.to_string(),
     })
 }

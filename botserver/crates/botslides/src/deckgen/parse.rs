@@ -25,7 +25,7 @@ pub fn parse_prompt(raw: &str) -> PromptBrief {
     let lowered = normalized(&cleaned);
     PromptBrief {
         topic: topic_of(&cleaned, &lowered),
-        audience: audience_of(&cleaned, &lowered).unwrap_or_default(),
+        audience: audience_of(&cleaned, &lowered).unwrap_or_else(Default::default),
         page_count: page_count_from(&lowered),
         numbers: numbers_from(&cleaned),
     }

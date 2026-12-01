@@ -105,7 +105,7 @@ pub(crate) fn mirror_email_event(
         .unwrap_or(0);
     let mut metrics = stored_metrics
         .and_then(|value| value.as_object().cloned())
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     metrics.insert("opened".to_string(), serde_json::json!(opened));
     metrics.insert("clicked".to_string(), serde_json::json!(clicked));
     if let Err(e) = diesel::update(

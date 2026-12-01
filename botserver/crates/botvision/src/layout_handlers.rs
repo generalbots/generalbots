@@ -46,7 +46,7 @@ pub async fn submit_layout_job(
             file_name: request.file_name.clone(),
             mime_type: request.mime_type.clone(),
             data,
-            options: request.options.clone().unwrap_or_default(),
+            options: request.options.clone().unwrap_or_else(Default::default),
         })
         .map_err(|error| failure("botvision::layout::submit", &error))?;
     Ok((
@@ -60,7 +60,7 @@ pub async fn parse_layout_document(
     Json(request): Json<LayoutSubmitRequest>,
 ) -> Result<Json<DocumentLayout>, (StatusCode, String)> {
     let data = decode_payload(&request)?;
-    let options = request.options.clone().unwrap_or_default();
+    let options = request.options.clone().unwrap_or_else(Default::default);
     let source = source_of(&request, data);
     let engine: Box<dyn layout::LayoutOcrEngine> = match layout::ReqwestOcrEngine::from_env() {
         Some(engine) => Box::new(engine),

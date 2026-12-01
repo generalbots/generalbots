@@ -72,9 +72,9 @@ fn stored_skill(row: &StoredSkillRow) -> Option<LearnedSkill> {
     skill.skill_id = row.skill_id.clone();
     skill.name = row.name.clone();
     if skill.description.trim().is_empty() {
-        skill.description = row.description.clone().unwrap_or_default();
+        skill.description = row.description.clone().unwrap_or_else(Default::default);
     }
-    if let Ok(column) = row.version.clone().unwrap_or_default().parse::<u32>() {
+    if let Ok(column) = row.version.clone().unwrap_or_else(Default::default).parse::<u32>() {
         skill.version = skill.version.max(column);
     }
     Some(skill)

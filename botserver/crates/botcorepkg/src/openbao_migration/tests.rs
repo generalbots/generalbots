@@ -83,7 +83,7 @@ fn source() -> FakeStore {
 #[tokio::test]
 async fn the_walk_reads_every_nested_secret_of_every_mount() {
     let snapshot = export(&source(), &mounts()).await;
-    let counts = snapshot.map(|s| s.counts()).unwrap_or_default();
+    let counts = snapshot.map(|s| s.counts()).unwrap_or_else(Default::default);
     assert_eq!(counts, vec![("secret/".to_string(), 3), ("extra/".to_string(), 1)]);
 }
 
@@ -92,7 +92,9 @@ async fn writing_back_gives_an_equal_copy() {
     let Ok(snapshot) = export(&source(), &mounts()).await else { panic!("export") };
     let target = FakeStore::default();
     let mut seen = Vec::new();
-    let written = import(&target, &snapshot, |n| seen.push(n)).await.unwrap_or_default();
+    let written = import(&target, &snapshot, |n| seen.push(n))
+        .await
+        .unwrap_or_else(Default::default);
     assert_eq!(written, 4);
     assert_eq!(seen, vec![1, 2, 3, 4]);
     let Ok(back) = export(&target, &mounts()).await else { panic!("export back") };
@@ -108,7 +110,10 @@ async fn verification_catches_a_missing_or_changed_secret() {
         ("extra/", "a/b/c", json!({"x": "1"})),
     ]);
     let Ok(short) = export(&partial, &mounts()).await else { panic!("export short") };
-    let message = verify(&snapshot, &short).err().map(|e| e.to_string()).unwrap_or_default();
+    let message = verify(&snapshot, &short)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_else(Default::default);
     assert!(message.contains("2 secrets after the move, 3 before"), "{message}");
 
     let changed = FakeStore::with(&[
@@ -118,7 +123,10 @@ async fn verification_catches_a_missing_or_changed_secret() {
         ("extra/", "a/b/c", json!({"x": "1"})),
     ]);
     let Ok(diff) = export(&changed, &mounts()).await else { panic!("export diff") };
-    let message = verify(&snapshot, &diff).err().map(|e| e.to_string()).unwrap_or_default();
+    let message = verify(&snapshot, &diff)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_else(Default::default);
     assert!(message.contains("secret/gbo/tables differs"), "{message}");
     assert!(!message.contains("other"), "values must not appear in errors");
 }
@@ -131,7 +139,7 @@ fn urls_follow_the_kv_version() {
     let v1 = Mount { path: "kv/".into(), version: KvVersion::V1 };
     assert_eq!(v1.list_segments(""), vec!["kv", ""]);
     assert_eq!(v1.data_segments("a"), vec!["kv", "a"]);
-    let fields = json!({"a": "1"}).as_object().cloned().unwrap_or_default();
+    let fields = json!({"a": "1"}).as_object().cloned().unwrap_or_else(Default::default);
     assert_eq!(v2.write_body(&fields), json!({"data": {"a": "1"}}));
     assert_eq!(v1.fields_of(&json!({"data": {"a": "1"}})), Some(fields.clone()));
     assert_eq!(v2.fields_of(&json!({"data": {"data": null}})), None);
@@ -194,7 +202,9 @@ fn rollback_restores_storage_and_files_and_is_repeatable() {
 
     assert!(StackFacts::read(stack).migrating);
     assert!(layout.roll_back().is_ok());
-    let read = |rel: &str| std::fs::read_to_string(stack.join(rel)).unwrap_or_default();
+    let read = |rel: &str| {
+        std::fs::read_to_string(stack.join(rel)).unwrap_or_else(Default::default)
+    };
     assert_eq!(read("data/vault/core/old"), "former");
     assert!(!stack.join("data/vault/core/new").exists());
     assert_eq!(read(super::INIT_FILE), "former-init");

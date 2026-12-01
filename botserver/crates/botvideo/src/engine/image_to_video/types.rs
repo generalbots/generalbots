@@ -252,7 +252,7 @@ fn string_field(payload: &Value, key: &str) -> String {
     payload
         .get(key)
         .and_then(|v| v.as_str())
-        .unwrap_or_default()
+        .unwrap_or_else(Default::default)
         .to_string()
 }
 

@@ -11,7 +11,7 @@ pub async fn handle_save_sheet(
     let user_name = user
         .as_deref()
         .map(|value| value.name.clone())
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     // #2530 — every JSON save is gated as `OfficeJsonSave`: a full snapshot
     // carries the whole worksheet set, a rename/flush almost nothing. The
     // typed refusal (413/507/429) is returned verbatim, so no save is silently

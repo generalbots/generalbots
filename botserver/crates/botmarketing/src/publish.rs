@@ -123,7 +123,7 @@ pub async fn publish_campaign(
                 let subscribed = crate::segment::consent_flags(custom.as_ref()).email;
                 (
                     id,
-                    email.unwrap_or_default(),
+                    email.unwrap_or_else(Default::default),
                     name,
                     phone,
                     subscribed,

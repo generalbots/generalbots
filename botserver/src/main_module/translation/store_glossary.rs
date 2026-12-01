@@ -186,7 +186,7 @@ impl TermRow {
         super::glossary::GlossaryTerm {
             source: self.source,
             target: self.target,
-            note: self.note.unwrap_or_default(),
+            note: self.note.unwrap_or_else(Default::default),
             case_sensitive: self.case_sensitive,
         }
     }

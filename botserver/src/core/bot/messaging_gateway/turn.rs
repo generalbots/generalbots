@@ -62,8 +62,8 @@ pub struct ReplyTarget {
 impl ReplyTarget {
     /// Whether the reply carries enough information to address a turn.
     pub fn is_addressable(&self) -> bool {
-        let turn = self.turn_id.as_deref().unwrap_or_default();
-        let thread = self.platform_thread_id.as_deref().unwrap_or_default();
+        let turn = self.turn_id.as_deref().unwrap_or_else(Default::default);
+        let thread = self.platform_thread_id.as_deref().unwrap_or_else(Default::default);
         !turn.trim().is_empty() || !thread.trim().is_empty()
     }
 }

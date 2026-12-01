@@ -155,7 +155,7 @@ async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> 
         .get("items")
         .and_then(|items| items.as_array())
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     let Some(meeting) = arr.iter().find(|m| {
         matches!(
             m.get("status").and_then(|s| s.as_str()),
@@ -185,7 +185,7 @@ async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> 
                 .collect::<Vec<_>>()
                 .join("")
         })
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     Ok(Html(format!(
         r##"<section class="min-live" hx-get="/suite/minutes/fragments/live" hx-trigger="every 30s" hx-swap="outerHTML">
   <header class="min-live-header">
@@ -406,7 +406,7 @@ async fn signatures(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Str
         .get("items")
         .and_then(|items| items.as_array())
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     if arr.is_empty() {
         return Ok(empty);
     }
@@ -454,7 +454,7 @@ async fn attendance(
             .get("items")
             .and_then(|items| items.as_array())
             .cloned()
-            .unwrap_or_default()
+            .unwrap_or_else(Default::default)
             .iter()
             .map(|row| {
                 let name = row.get("attendee").and_then(|v| v.as_str()).unwrap_or("");

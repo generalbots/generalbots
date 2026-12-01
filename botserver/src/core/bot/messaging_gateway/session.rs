@@ -52,7 +52,7 @@ impl ChatSessionKey {
     /// Length-prefixed canonical form, so no chat id can forge another key.
     pub fn canonical(&self) -> String {
         let chat = self.chat_id.as_str();
-        let thread = self.thread_id.as_deref().unwrap_or_default();
+        let thread = self.thread_id.as_deref().unwrap_or_else(Default::default);
         format!(
             "{}|{}|{}:{}|{}:{}",
             self.bot_id.simple(),

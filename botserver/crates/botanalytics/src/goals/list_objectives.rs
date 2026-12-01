@@ -33,7 +33,7 @@ pub async fn list_objectives(
             let ids = diesel::sql_query("SELECT id FROM users WHERE lower(email) = lower($1)")
                 .bind::<diesel::sql_types::Text, _>(email)
                 .load::<ViewerIdRow>(&mut conn)
-                .unwrap_or_default()
+                .unwrap_or_else(Default::default)
                 .into_iter()
                 .map(|row| row.id);
             viewer_ids.extend(ids);

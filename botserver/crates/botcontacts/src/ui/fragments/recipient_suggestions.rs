@@ -78,7 +78,7 @@ pub async fn handle_crm_recipient_suggestions(
     headers: HeaderMap,
     Query(query): Query<TermQuery>,
 ) -> Json<Vec<RecipientSuggestion>> {
-    let term = query.q.unwrap_or_default();
+    let term = query.q.unwrap_or_else(Default::default);
     let term = term.trim();
     if term.is_empty() {
         return Json(Vec::new());

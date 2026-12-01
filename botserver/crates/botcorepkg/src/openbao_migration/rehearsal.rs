@@ -42,7 +42,7 @@ fn fake_secrets() -> Vec<(usize, &'static str, serde_json::Value)> {
 }
 
 fn fields(value: &serde_json::Value) -> Fields {
-    value.as_object().cloned().unwrap_or_default()
+    value.as_object().cloned().unwrap_or_else(Default::default)
 }
 
 fn port() -> u16 {
@@ -104,9 +104,9 @@ async fn check_serving(stack: &Path, expect: Engine) -> std::process::Child {
     let Ok(child) = server::start(expect, stack) else { panic!("start") };
     assert!(api.wait_answering(WAIT).await.is_ok());
     let layout = Layout::new(stack);
-    let keys = layout.unseal_keys().unwrap_or_default();
+    let keys = layout.unseal_keys().unwrap_or_else(Default::default);
     assert!(api.unseal(&keys[..3]).await.is_ok());
-    let root = api.with_token(&layout.root_token().unwrap_or_default());
+    let root = api.with_token(&layout.root_token().unwrap_or_else(Default::default));
     let mut equal = 0;
     for (i, path, value) in fake_secrets() {
         if root.read(&mounts()[i], path).await.ok().flatten() == Some(fields(&value)) {
@@ -146,7 +146,9 @@ async fn rehearsal_move_succeeds() {
     assert_eq!(report.before, report.after);
     kill(report.openbao_pid, &stack);
     assert!(stack.join(MIGRATED_MARKER).is_file());
-    let backups = std::fs::read_dir(stack.join("data")).map(|d| d.count()).unwrap_or_default();
+    let backups = std::fs::read_dir(stack.join("data"))
+        .map(|d| d.count())
+        .unwrap_or_else(Default::default);
     println!("  data folders now: {backups} (storage + kept former storage)");
     assert!(!stack.join(super::TOKEN_FILE).exists());
     let mut child = check_serving(&stack, Engine::OpenBao).await;

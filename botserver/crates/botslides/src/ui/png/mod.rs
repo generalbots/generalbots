@@ -198,7 +198,7 @@ fn draw_element(canvas: &mut Canvas, element: &SlideElement, scale_x: f64, scale
                     bar_height,
                     parse_color(&first.color),
                 );
-                let label = chart.labels.get(index).cloned().unwrap_or_default();
+                let label = chart.labels.get(index).cloned().unwrap_or_else(Default::default);
                 canvas.text(
                     &label,
                     bar_x,

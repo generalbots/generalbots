@@ -71,7 +71,7 @@ impl SkillDiff {
 pub fn line_diff(previous: Option<&str>, proposed: &str, edited_steps: &[u32]) -> SkillDiff {
     let old: Vec<&str> = previous
         .map(|text| text.lines().collect())
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     let new: Vec<&str> = proposed.lines().collect();
     let lines = if old.len() > MAX_DIFF_LINES || new.len() > MAX_DIFF_LINES {
         coarse_diff(&old, &new)

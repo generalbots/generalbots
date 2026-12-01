@@ -49,7 +49,7 @@ fn heading_text(slide: &Slide) -> Option<String> {
 fn slide_bullets(slide: &Slide) -> Vec<String> {
     body_element(slide)
         .and_then(|element| element.content.text.clone())
-        .unwrap_or_default()
+        .unwrap_or_else(Default::default)
         .lines()
         .map(|line| line.trim().trim_start_matches('-').trim().to_string())
         .filter(|line| !line.is_empty())

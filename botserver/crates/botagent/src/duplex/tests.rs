@@ -262,7 +262,7 @@ async fn cleanup_runs_before_the_end_is_published() {
         .and_then(|command| {
             command.trusted_arg("import sys; open(sys.argv[1], 'w').write('reaped')")
         })
-        .and_then(|command| command.trusted_arg(marker.to_str().unwrap_or_default()))
+        .and_then(|command| command.trusted_arg(marker.to_str().unwrap_or_else(Default::default)))
         .expect("cleanup command");
     let mut session = DuplexSession::spawn_with_cleanup(
         &peer_command("exit3", None),

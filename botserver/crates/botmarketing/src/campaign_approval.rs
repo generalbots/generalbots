@@ -52,7 +52,7 @@ fn load_campaign(
 fn metrics_object(value: Option<Value>) -> serde_json::Map<String, Value> {
     value
         .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default()
+        .unwrap_or_else(Default::default)
 }
 
 /// `POST /api/crm/campaigns/:id/approval` — request, approve or reject a draft.
@@ -171,7 +171,7 @@ pub async fn campaign_recipients(
             let mut recipients = 0i64;
             let mut items = Vec::new();
             for (contact_id, email, first_name) in rows {
-                let address = email.unwrap_or_default();
+                let address = email.unwrap_or_else(Default::default);
                 if suppressed.contains(&address.trim().to_lowercase()) {
                     continue;
                 }
@@ -180,7 +180,7 @@ pub async fn campaign_recipients(
                     items.push(json!({
                         "id": contact_id,
                         "email": address,
-                        "name": first_name.unwrap_or_default(),
+                        "name": first_name.unwrap_or_else(Default::default),
                     }));
                 }
             }

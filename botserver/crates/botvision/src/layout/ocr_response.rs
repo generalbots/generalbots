@@ -111,7 +111,7 @@ fn parse_page_entry(value: &serde_json::Value) -> Option<EnginePage> {
     let object = value.as_object()?;
     let regions = find_array(value, REGION_KEYS)
         .map(|array| parse_regions(array))
-        .unwrap_or_default();
+        .unwrap_or_else(Default::default);
     Some(EnginePage {
         page: page_number(object),
         text: text_of(value),
