@@ -13,7 +13,7 @@
  * (`window.renderPipelineStages` / `window.loadCrmStages` /
  * `crm:stage-changed`). Record CRUD lives in crm-records.js. */
 "use strict";
-window.__CRM_PIPELINE_BUILD = "20261201-body-click";
+window.__CRM_PIPELINE_BUILD = "20261201-window-capture";
 (function() {
     // Offline fallback: the six default stages, used when the stage API is
     // unreachable (#1455). Matches DEFAULT_STAGES in botcontacts/src/stages.rs.
@@ -276,14 +276,14 @@ window.__CRM_PIPELINE_BUILD = "20261201-body-click";
 
         // A card click opens the record panel (amount, stage and contact live
         // in the fragment). Buttons inside the card keep their own handlers.
-        document.body.addEventListener('click', function(e) {
+        window.addEventListener('click', function(e) {
             if (dragged) { dragged = false; return; }
             if (e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')) return;
             var card = e.target.closest('.deal-card, .pipeline-card');
             if (!card) return;
             var id = card.getAttribute('data-deal-id') || card.getAttribute('data-id');
             if (id && window.openCrmRecordDetail) window.openCrmRecordDetail('lead', id);
-        });
+        }, true);
     }
 
     // Any successful stage write (kanban card button, or a drag that already
