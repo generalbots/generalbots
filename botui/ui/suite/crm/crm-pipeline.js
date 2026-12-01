@@ -13,7 +13,7 @@
  * (`window.renderPipelineStages` / `window.loadCrmStages` /
  * `crm:stage-changed`). Record CRUD lives in crm-records.js. */
 "use strict";
-window.__CRM_PIPELINE_BUILD = "20261201-unconditional-capture";
+window.__CRM_PIPELINE_BUILD = "20261201-production";
 (function() {
     // Offline fallback: the six default stages, used when the stage API is
     // unreachable (#1455). Matches DEFAULT_STAGES in botcontacts/src/stages.rs.
@@ -283,14 +283,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-unconditional-capture";
     document.addEventListener('dragend', function() { pipelineDragged = false; }, true);
 
     window.addEventListener('click', function(e) {
-        window.__CRM_PIPELINE_CLICK_CALLS = (window.__CRM_PIPELINE_CLICK_CALLS || 0) + 1;
-        window.__CRM_PIPELINE_CLICK_TRACE = {
-            dragged: pipelineDragged,
-            target: e.target ? e.target.className : null,
-            blocked: !!(e.target && e.target.closest('button, a, [data-action], [hx-post], [hx-put], [hx-delete]')),
-            card: !!(e.target && e.target.closest('.deal-card, .pipeline-card')),
-            id: e.target && e.target.closest('.deal-card, .pipeline-card') ? e.target.closest('.deal-card, .pipeline-card').getAttribute('data-deal-id') : null
-        };
         if (pipelineDragged) { pipelineDragged = false; return; }
         if (e.target.closest('button, a, [data-action], [hx-post], [hx-put], [hx-delete]')) return;
         var card = e.target.closest('.deal-card, .pipeline-card');
