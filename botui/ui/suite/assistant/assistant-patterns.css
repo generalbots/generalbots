@@ -92,7 +92,7 @@
 
 /* == In-page confirmation dialog (replaces confirm/alert) == */
 .gb-inline-dialog {
-    position: fixed; inset: 0; z-index: 300;
+    position: fixed; inset: 0; z-index: var(--id-z-fixed, 300);
     display: flex; align-items: center; justify-content: center;
 }
 .gb-inline-dialog-backdrop {

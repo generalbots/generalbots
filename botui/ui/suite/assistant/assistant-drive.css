@@ -204,7 +204,7 @@
 
 /* == Context menu ==================================================== */
 .gb-drv-ctx {
-    position: fixed; z-index: 200;
+    position: fixed; z-index: var(--id-z-header, 200);
     background: var(--id-surface-solid); border: 1px solid var(--id-line);
     border-radius: 6px; box-shadow: var(--id-shadow-float);
     padding: 0; min-width: 0;
@@ -335,7 +335,7 @@
 /* == Toast (non-blocking error/info) ================================= */
 .gb-drv-toast {
     position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-    z-index: 400;
+    z-index: var(--id-z-window, 400);
     padding: var(--id-space-2) var(--id-space-4);
     border-radius: var(--id-radius-panel); box-shadow: var(--id-shadow-float);
     font-size: var(--id-text-sm); font-family: var(--id-font);

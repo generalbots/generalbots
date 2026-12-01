@@ -71,7 +71,7 @@ body:has(.gb-titlebar-toggle) .gb-sidebar.collapsed ~ .gb-main .gb-expand-sideba
 @media (max-width: 960px) {
     .gb-sidebar {
         position: fixed;
-        z-index: 100;
+        z-index: var(--id-z-sticky, 100);
         height: calc(100vh / var(--gb-zoom, 1) - 36px);
         top: 36px;
     }

@@ -34,7 +34,7 @@
         panel.setAttribute("aria-label", mailT("mail-recipient-suggestions", "Recipient suggestions"));
         panel.style.display = "none";
         panel.style.position = "absolute";
-        panel.style.zIndex = "1000";
+        panel.style.zIndex = "var(--id-z-dropdown, 1000)";
         panel.style.background = "var(--id-surface, #fff)";
         panel.style.border = "1px solid var(--id-border, #ccc)";
         panel.style.borderRadius = "var(--id-radius-sm, 4px)";
