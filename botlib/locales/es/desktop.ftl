@@ -381,3 +381,4 @@ collab-presence-typing = escribiendo: { $names }
 share-email-placeholder = nombre@ejemplo.com
 
 docs-export-denied = No tiene permiso para exportar este documento.
+docs-save-denied = No tiene permiso para editar este documento.

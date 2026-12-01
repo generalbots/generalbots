@@ -42,7 +42,18 @@ function scheduleSave(id, content) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: docId, content: content })
     })
-      .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function (r) {
+        // #3010 — a role denial is not an offline document: keep no local
+        // draft for a write the server refused, and say so, instead of showing
+        // "Offline — saved locally" for a read-only collaborator.
+        if (r.status === 401 || r.status === 403) {
+          var denial = new Error("denied");
+          denial.denied = true;
+          throw denial;
+        }
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.json();
+      })
       .then(function () {
         setSaveStatus("All changes saved", false);
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");
@@ -72,7 +83,11 @@ function scheduleSave(id, content) {
           window.docsRefreshSidebar();
         }
       })
-      .catch(function () {
+      .catch(function (err) {
+        if (err && err.denied) {
+          setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
+          return;
+        }
         // Offline (or server error): keep the content locally so it survives
         // a reload and is re-synced when the browser reconnects.
         if (window.GBOfflineDraft) window.GBOfflineDraft.save(docDraftKey(docId), content);

@@ -375,3 +375,4 @@ collab-presence-typing = 입력 중: { $names }
 share-email-placeholder = name@example.com
 
 docs-export-denied = 이 문서를 내보낼 권한이 없습니다.
+docs-save-denied = 이 문서를 편집할 권한이 없습니다.

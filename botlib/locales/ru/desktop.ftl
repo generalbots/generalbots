@@ -379,3 +379,4 @@ collab-presence-typing = печатают: { $names }
 share-email-placeholder = name@example.com
 
 docs-export-denied = У вас нет разрешения на экспорт этого документа.
+docs-save-denied = У вас нет разрешения на редактирование этого документа.
