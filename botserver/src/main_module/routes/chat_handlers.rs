@@ -13,7 +13,7 @@ use botcore::shared::state::AppState;
 
 mod chat_models_auth;
 
-use chat_models_auth::{bot_visible_to_caller, chat_models_not_found, root_org_member};
+use chat_models_auth::{bot_visible_to_caller, chat_models_not_found, lite_owner, root_org_member};
 
 #[derive(Debug, Deserialize)]
 pub struct ChatModelsQuery {
@@ -301,8 +301,10 @@ pub async fn handle_chat_models(
         };
 
         let user = extensions.get::<crate::security::auth_api::types::AuthenticatedUser>();
-        let is_platform_admin = user.is_some_and(|u| u.is_super_admin())
-            || user
+        let is_platform_admin = user.is_some_and(|u| {
+            u.is_super_admin()
+                || lite_owner(u.is_admin(), u.metadata.contains_key("desktop_local"))
+        }) || user
                 .and_then(|u| u.email.as_deref())
                 .filter(|email| !email.is_empty())
                 .is_some_and(|email| root_org_member(&mut conn, email));

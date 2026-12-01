@@ -20,6 +20,14 @@ pub(super) fn bot_visible_to_caller(
         || bot_org_id.is_some_and(|org| caller_org_ids.contains(&org))
 }
 
+/// The Lite edition is a single-owner install with one organization and no
+/// user-to-organization binding for its local administrator: that
+/// administrator (or the local desktop principal) may read the models of
+/// every bot on it. Other editions keep the tenant rule above.
+pub(super) fn lite_owner(is_admin: bool, desktop_local: bool) -> bool {
+    cfg!(feature = "gblite") && (is_admin || desktop_local)
+}
+
 /// Mirrors `bot_tree::caller_is_platform_admin`: an explicit super admin, or a
 /// member of the reserved root org `default`, may see every tenant's bots.
 pub(super) fn root_org_member(conn: &mut diesel::pg::PgConnection, email: &str) -> bool {
@@ -54,8 +62,15 @@ pub(super) fn chat_models_not_found() -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::bot_visible_to_caller;
+    use super::{bot_visible_to_caller, lite_owner};
     use uuid::Uuid;
+
+    #[test]
+    fn lite_owner_needs_the_edition_and_an_administrator() {
+        assert_eq!(lite_owner(true, false), cfg!(feature = "gblite"));
+        assert_eq!(lite_owner(false, true), cfg!(feature = "gblite"));
+        assert!(!lite_owner(false, false));
+    }
 
     /// #2796 — a two-tenant boundary: tenant A's member reaches tenant A's
     /// private bot, never tenant B's; public bots and platform admins are the
