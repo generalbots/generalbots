@@ -3083,6 +3083,7 @@ version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
  "botcore",
+ "botsecurity-core",
  "chrono",
  "diesel",
  "log",
