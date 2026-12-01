@@ -445,4 +445,9 @@
   GBCollab.prototype.isConnected = function () { return this.connected; };
   GBCollab.helpers = { renderAvatars: renderAvatars, renderTypingIndicator: renderTypingIndicator, avatar: avatar, pickColor: pickColor, escapeHtml: escapeHtml, el: el };
   window.GBCollab = new GBCollab();
+  // #3012 — the apps call `window.GBCollab.helpers`, but `window.GBCollab` is
+  // an INSTANCE while helpers live on the constructor. Without this line the
+  // guard in every app silently skipped the shared renderers (the docs typing
+  // indicator never painted even though the frames arrived).
+  window.GBCollab.helpers = GBCollab.helpers;
 })(window);
