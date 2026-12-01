@@ -153,7 +153,10 @@ h.staticTest("#2452 admin+org joins user_organizations; ordinary callers see onl
   contains(handler, "\"error-collab-owner-only\"", "403 reuses the existing collab error key");
   ordered(handler, "link_inventory_scope(is_admin, user.organization_id, &created_by)",
     "StatusCode::FORBIDDEN,", "scope projection must precede the 403");
-  contains(h.readRepo(LINKS), "StatusCode::FORBIDDEN, \"error-collab-owner-only\"",
+  // Every handler routes its refusal through the shared `err` helper, so the
+  // key is asserted as the argument the helper receives rather than as a
+  // hand-written tuple.
+  contains(h.readRepo(LINKS), 'err(\n            locale,\n            StatusCode::FORBIDDEN,\n            "error-collab-owner-only",',
     "the same 403 key is used by the existing collab handlers");
   contains(errors, "error-collab-owner-only = Only the owner can do this.",
     "the 403 key is present in the English catalog");

@@ -244,6 +244,7 @@ meet-new-meeting = Новое совещание
 meet-join-meeting = Присоединяйтесь к совещанию
 meet-active-rooms = Активные комнаты
 meet-room-title = Зал заседаний
+meet-room-label = Комната: { $name }
 meet-record = Запись
 meet-camera = Камера
 meet-share = Доля

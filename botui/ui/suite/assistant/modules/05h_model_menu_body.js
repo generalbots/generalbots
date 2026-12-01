@@ -30,22 +30,22 @@
     function destination() { return A.destination || A.engineEndpoint || {}; }
     function hostOf(url) { try { return new URL(url).hostname; } catch (e) { return ""; } }
 
-    /** "externo · api.example.com", "local · neste computador", "assinatura · Anthropic". */
+    /** "external · api.example.com", "on this computer", "subscription · Anthropic". */
     function whereLabel(value) {
         var v = String(value || "");
         if (/^sub:/.test(v)) {
             var meta = A._agentMeta ? A._agentMeta(v.slice(4).split("/")[0]) : null;
-            return tr("assinatura", "subscription") + (meta ? " · " + meta.co : "");
+            return A.engineName("acp", "short") + (meta ? " · " + meta.co : "");
         }
         var acct = /^acct:([^/]+)\//.exec(v);
         if (acct) {
             var hit = (A.accounts || []).filter(function (a) { return a.id === acct[1]; })[0] || {};
-            return tr("externo", "external") + " · " + (hit.host || hostOf(hit.url) || hit.name || acct[1]);
+            return window.gbT("assistant.external", "external") + " · " + (hit.host || hostOf(hit.url) || hit.name || acct[1]);
         }
         var dest = destination();
         if (dest.scope === "machine") { return tr("local · neste computador", "local · on this computer"); }
-        if (dest.scope === "network") { return tr("rede", "network") + (dest.host ? " · " + dest.host : ""); }
-        if (dest.scope === "external" || A.engineMode === "free") { return tr("externo", "external") + (dest.host ? " · " + dest.host : ""); }
+        if (dest.scope === "network") { return window.gbT("assistant.on-your-network", "on your network") + (dest.host ? " · " + dest.host : ""); }
+        if (dest.scope === "external" || A.engineMode === "free") { return window.gbT("assistant.external", "external") + (dest.host ? " · " + dest.host : ""); }
         return "";
     }
 

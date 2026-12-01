@@ -191,7 +191,7 @@ loc = 5857
 [apps."meet"]
 routes = 13
 js_modules = 10
-loc = 2559
+loc = 2601
 
 [apps."memory"]
 routes = 0
@@ -296,7 +296,7 @@ loc = 15721
 [apps."sheet"]
 routes = 0
 js_modules = 117
-loc = 28454
+loc = 28478
 
 [apps."slides"]
 routes = 0

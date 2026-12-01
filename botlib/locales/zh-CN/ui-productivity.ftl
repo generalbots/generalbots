@@ -244,6 +244,7 @@ meet-new-meeting = 新会议
 meet-join-meeting = 加入会议
 meet-active-rooms = 活动室
 meet-room-title = 会议室
+meet-room-label = 会议室：{ $name }
 meet-record = 录制
 meet-camera = 相机
 meet-share = 分享

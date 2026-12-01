@@ -113,10 +113,14 @@ h.staticTest("#2448 confirm gate is a class-scoped delete-only predicate, flagge
     "the pipeline asks the shared predicate, not a class list of its own");
   contains(pipe, '"confirm_pending"', "the gated label is confirm_pending");
   contains(pipe, '"pending"', "the ungated label stays pending");
-  contains(pipe, "permission_summary(&name, pending_label,",
-    "pending label feeds the permission activity summary");
-  h.assert(countIn(pipe, "permission_summary(&name, pending_label,") >= 2,
-    "label feeds both started and needs_input activities");
+  // The calls are wrapped across lines, so the pending label is matched inside
+  // the argument list rather than on one line with the callee.
+  var summarySites = pipe.split("permission_summary(").slice(1);
+  var labelled = summarySites.filter(function (tail) {
+    return tail.slice(0, 220).indexOf("pending_label") !== -1;
+  });
+  h.assert(labelled.length >= 2,
+    "the pending label feeds both the started and the needs_input activity, found " + labelled.length);
 });
 
 h.staticTest("#2448 destructive cards render only Confirm/Cancel with gb-consent-confirm-gate and i18n keys in all 8 catalogs", function () {

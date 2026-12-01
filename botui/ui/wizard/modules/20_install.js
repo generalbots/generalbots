@@ -234,7 +234,17 @@
     entry.message = event.message || "";
     entry.elapsed_ms = event.elapsed_ms || 0;
     if (changed) {
-      logLines.push("[" + event.id + "] " + event.state + " — " + (event.message || event.state));
+      /* #2441 — the log used to print the internal id and the raw state. A row
+         that is fetching its files now says so in the user's language, and it
+         says whether the files come from the install medium or a download. */
+      var line = "[" + event.id + "] " + event.state + " — " + (event.message || event.state);
+      if (event.state === "starting") {
+        var name = App.componentName({ id: event.id });
+        line = /download/i.test(entry.message)
+          ? t("install.downloading", { name: name })
+          : t("install.from-medium", { name: name });
+      }
+      logLines.push(line);
       if (logLines.length > 200) { logLines.splice(0, logLines.length - 200); }
     }
     App.rowTimer.note(event.id, event.state, event.elapsed_ms);

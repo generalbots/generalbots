@@ -244,6 +244,7 @@ meet-new-meeting = New Meeting
 meet-join-meeting = Join Meeting
 meet-active-rooms = Active Rooms
 meet-room-title = Meeting Room
+meet-room-label = Room: { $name }
 meet-record = Record
 meet-camera = Camera
 meet-share = Share

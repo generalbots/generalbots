@@ -240,6 +240,7 @@ meet-new-meeting = 새 회의
 meet-join-meeting = 회의 참가
 meet-active-rooms = 활성 룸
 meet-room-title = 회의실
+meet-room-label = 회의실: { $name }
 meet-record = 녹화
 meet-camera = 카메라
 meet-share = 공유

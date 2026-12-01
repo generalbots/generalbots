@@ -157,7 +157,11 @@
         var hidden = document.getElementById('room-id-input');
         if (hidden && roomId) hidden.value = roomId;
         var label = document.getElementById('room-id');
-        if (label && roomId) label.textContent = 'Room: ' + roomId;
+        if (label && roomId) {
+            label.textContent = window.gbT
+                ? window.gbT('meet-room-label', 'Room: { $name }', { name: roomId })
+                : 'Room: ' + roomId;
+        }
         if (roomId && !window._meetState.joining && !window._meetState.signalingSocket &&
             typeof window.joinRoom === 'function') {
             window._meetState.joining = true;

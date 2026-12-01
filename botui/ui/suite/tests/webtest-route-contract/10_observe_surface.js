@@ -56,7 +56,7 @@ function count(text, regex) {
 // collab_message.rs (4 new Rust files). #2459 registers GET /metrics, a
 // single additional parsed registration. The .route(/.nest( counts are
 // unchanged; no route was removed or renamed.
-test("[BASELINE-OBSERVE] 5,137 router Rust files, 2,521 .route( and 9 .nest( calls", function () {
+test("[BASELINE-OBSERVE] 5,138 router Rust files, 2,521 .route( and 9 .nest( calls", function () {
   var files = rustFiles();
   var routeCalls = 0;
   var nestCalls = 0;
@@ -85,11 +85,13 @@ test("[BASELINE-OBSERVE] 5,137 router Rust files, 2,521 .route( and 9 .nest( cal
   // 2454, nestCalls 9, routeFiles 224, registrations 2798, unique 2765 —
   // every other count is unchanged and no route was added or removed.
   // One-time documented correction; shrink-only afterwards.
+  // Relocked 2026-12-01 again (+1, 5137 -> 5138): #3012 split the botdocs
+  // collaboration access gate into its own module. No route changed.
   // Relocked 2026-12-01 again (+1, 5136 -> 5137): the GB7 450-line debt split
   // moved the collab share-link handlers and the authorization predicates out
   // of two oversize modules into `links.rs` and `access.rs` — pure code motion,
   // no route added, removed or renamed, so every call count below is unchanged.
-  equal(files.length, 5137, "shipped router .rs file count");
+  equal(files.length, 5138, "shipped router .rs file count");
   equal(routeCalls, 2521, "raw .route( call count");
   equal(nestCalls, 9, "raw .nest( call count");
   equal(routeFiles, 232, "files containing .route(");

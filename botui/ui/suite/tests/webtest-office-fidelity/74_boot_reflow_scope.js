@@ -93,7 +93,8 @@ h.staticTest("#2933 status update and clock tick batch all reads before any writ
   h.assert(firstWrite !== -1, "status write-phase marker ships");
   ordered(update, ["var conn = connectionInfo();", "var connItem = strip.querySelector(",
     "var bot = currentBot();", "var sid = currentSession();", "var shortSid =",
-    "var model = currentModel()", "var turn = turnInfo();",
+    "var modelInfo = currentModelInfo();", "var model = modelInfo.label ||",
+    "var turn = turnInfo();",
     "if (connItem) connItem.dataset.state = conn.key;"], "status value reads precede its first write");
   var afterWrite = update.slice(firstWrite);
   ["getComputedStyle", "getBoundingClientRect", "offsetWidth", "offsetHeight", "scrollTop"].forEach(function (read) {

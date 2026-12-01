@@ -244,6 +244,7 @@ meet-new-meeting = 新しい会議
 meet-join-meeting = ミーティングに参加する
 meet-active-rooms = アクティブルーム
 meet-room-title = 会議室
+meet-room-label = 会議室: { $name }
 meet-record = 録画
 meet-camera = カメラ
 meet-share = シェアする

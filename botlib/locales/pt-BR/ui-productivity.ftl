@@ -244,6 +244,7 @@ meet-new-meeting = Nova Reunião
 meet-join-meeting = Entrar na Reunião
 meet-active-rooms = Salas Ativas
 meet-room-title = Sala de Reunião
+meet-room-label = Sala: { $name }
 meet-record = Gravar
 meet-camera = Câmera
 meet-share = Compartilhar

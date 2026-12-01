@@ -75,9 +75,11 @@ var EXPECTED = {
   roleStatusAlertFiles: 293,
   dataI18nAttrs: 5936,
   htmlWithI18n: 209,
-  gbTCalls: 397,
-  jsWithGbt: 127,
-  dynamicWrites: 4630,
+  gbTCalls: 401,
+  jsWithGbt: 129,
+  dynamicWrites: 4631,
+  // Re-observed 2026-12-01 again: the meet room label and the assistant engine
+  // labels moved off Portuguese literals onto gbT (+4 calls, +2 files, +1 write).
   // Re-observed 2026-12-01 after the GB7 450-line debt split moved the collab
   // presence renderers (`renderAvatars`, `renderTypingIndicator`) from
   // collab.js into collab-socket.js, which declares no live region of its own:
@@ -86,8 +88,8 @@ var EXPECTED = {
   // (`role="status" aria-live="polite"`, collab.js STATUS_ID) did not move and
   // was not removed, so no announcement was lost.
   writesInRegionFiles: 1476,
-  writesOutsideRegionFiles: 3154,
-  filesWithWritesNoRegion: 632,
+  writesOutsideRegionFiles: 3155,
+  filesWithWritesNoRegion: 633,
 };
 
 Object.keys(EXPECTED).forEach(function (key) {
