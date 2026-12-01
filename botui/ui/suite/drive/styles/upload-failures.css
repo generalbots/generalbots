@@ -50,7 +50,7 @@
     border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--id-muted);
-    font-size: 18px;
+    font-size: var(--text-lg);
     line-height: 1;
     cursor: pointer;
 }

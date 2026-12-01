@@ -17,7 +17,7 @@
 }
 .slides-shared-title { font-weight: 600; }
 .slides-shared-badge {
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-2xs);
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--palette-334155, #334155);
@@ -47,18 +47,18 @@
 }
 .slides-shared-number {
   color: var(--palette-94a3b8, #94a3b8);
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-2xs);
   min-width: 20px;
 }
 .slides-shared-content { flex: 1; }
 .slides-shared-line { margin: 0 0 8px; line-height: 1.5; }
-.slides-shared-title_text, .slides-shared-title { font-size: 20px; font-weight: 600; }
-.slides-shared-heading { font-size: 17px; font-weight: 600; }
+.slides-shared-title_text, .slides-shared-title { font-size: --text-xl; font-weight: 600; }
+.slides-shared-heading { font-size: --text-md; font-weight: 600; }
 .slides-shared-subtitle { color: var(--palette-94a3b8, #94a3b8); }
 .slides-shared-empty { color: var(--palette-64748b, #64748b); }
 .slides-shared-footer {
   padding: 12px 20px;
   border-top: 1px solid var(--palette-334155, #334155);
   color: var(--palette-94a3b8, #94a3b8);
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-2xs);
 }
