@@ -191,8 +191,8 @@ pub async fn create_image_to_video(
                 project_id: submission.project_id,
                 template,
                 status: "pending".to_string(),
-                duration_ms: submission.job.job.duration_ms,
-                estimated_cost_usd: submission.job.job.estimated_cost_usd,
+                duration_ms: submission.job.duration_ms,
+                estimated_cost_usd: submission.job.estimated_cost_usd,
                 cost_cap_usd: templates::run_cost_cap_usd(),
             };
             (StatusCode::ACCEPTED, axum::Json(serde_json::json!(body))).into_response()
