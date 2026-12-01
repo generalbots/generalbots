@@ -109,28 +109,20 @@ pub(crate) fn detect(host: &dyn RuntimeHost, stack: &std::path::Path) -> Detecti
                 needs_reboot: true,
             };
         }
-        WslGate::Install => {
+        gate @ (WslGate::Install | WslGate::Repair | WslGate::Manual) => {
             return Detection {
                 state: DetectionState::NeedsWsl,
                 detail: Some("WSL2 is not installed".into()),
                 managed: true,
                 runtime_version: None,
-                needs_admin: true,
+                needs_admin: gate != WslGate::Manual,
                 needs_reboot: false,
             };
         }
     }
 
-    if host.wsl_reboot_pending() {
-        return Detection {
-            state: DetectionState::NeedsReboot,
-            detail: Some("reboot pending".into()),
-            managed: true,
-            runtime_version: None,
-            needs_admin: false,
-            needs_reboot: true,
-        };
-    }
+    // A restart Windows Update has pending is not ours to ask for: the
+    // stamps in state.json decided above.
 
     // A persisted state.json short of Done: an installation in progress.
     if let Some(persisted) = persisted {
@@ -207,6 +199,7 @@ pub(crate) fn status_from_detection(d: &Detection) -> RuntimeStatus {
         done_bytes: 0,
         total_bytes: 0,
         paused: false,
+        resume_after_restart: false,
     }
 }
 
@@ -293,14 +286,24 @@ mod tests {
     }
 
     #[test]
-    fn needs_reboot_when_wsl_pending() {
+    fn a_windows_update_restart_alone_never_asks_for_a_restart() {
         let host = FakeHost::new()
             .with_arch("x86_64")
             .with_os_build(22000)
+            .with_boot_time(1_000)
             .with_wsl_reboot_pending(true);
         let d = detect(&host, std::path::Path::new("/stack"));
-        assert_eq!(d.state, DetectionState::NeedsReboot);
-        assert!(d.needs_reboot);
+        assert_eq!(d.state, DetectionState::NeedsWsl);
+        assert!(!d.needs_reboot);
+
+        let mut ps = crate::desktop::agent_runtime::state::PersistedState::new();
+        ps.completed_step = Some(crate::desktop::agent_runtime::state::ProvisionStep::RootfsDownload);
+        let host = FakeHost::new()
+            .with_wsl_installed(true)
+            .with_wsl_reboot_pending(true)
+            .with_file("/stack/agent-runtime/state.json", ps.to_json().expect("json"));
+        let d = detect(&host, std::path::Path::new("/stack"));
+        assert_eq!(d.state, DetectionState::Installing);
     }
 
     #[test]

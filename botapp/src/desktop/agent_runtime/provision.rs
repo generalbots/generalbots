@@ -4,16 +4,19 @@
 
 #[path = "provision_helpers.rs"]
 mod helpers;
+#[path = "provision_wsl.rs"]
+mod wsl_steps;
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use helpers::{
     cancelled, download_and_verify, emit_progress, fail_step, fetch_manifest,
-    install_wsl, record_error, save_state, wsl_exe,
+    record_error, save_state, wsl_exe,
 };
 
 use super::host::{self, RuntimeHost};
+use super::runtime_log;
 use super::state::{
     ErrorEvent, PersistedState, ProgressEvent, ProvisionStep, ReadyMarker,
     DISTRO_NAME, PINNED_RUNTIME_VERSION,
@@ -33,24 +36,37 @@ pub(crate) fn run(
 ) -> Result<(), &'static str> {
     let rt_dir = stack.join("agent-runtime");
     let sp = rt_dir.join("state.json");
-    let dd = rt_dir.join("distro");
-
     if let Err(e) = h.create_dir_all(&rt_dir) {
         log::error!("agent_runtime: cannot create directory: {e}");
         return Err("unknown");
     }
+    runtime_log::begin_attempt(h, &sp);
+    let result = attempt(h, &rt_dir, &sp, events, cancel);
+    runtime_log::line(h, &sp, &format!("attempt ended: {result:?}"));
+    result
+}
 
-    let mut st = match h.read_file(&sp) {
+fn attempt(
+    h: &dyn RuntimeHost,
+    rt_dir: &Path,
+    sp: &Path,
+    events: &dyn ProvisionEvents,
+    cancel: &AtomicBool,
+) -> Result<(), &'static str> {
+    let dd = rt_dir.join("distro");
+    let mut st = match h.read_file(sp) {
         Ok(data) => PersistedState::load(&data).unwrap_or_else(|_| PersistedState::new()),
         Err(_) => PersistedState::new(),
     };
     // Clear last error at the start of an install attempt.
     st.last_error = None;
-    save_state(h, &sp, &st);
+    save_state(h, sp, &st);
 
     // ── S1: WSL, checked on every attempt ───────────────────────────
     if cancelled(cancel) { return Err("cancelled"); }
-    match wsl_gate::wsl_gate(h, Some(&st)) {
+    let gate = wsl_gate::wsl_gate(h, Some(&st));
+    runtime_log::line(h, sp, &format!("wsl gate: {gate:?} ({})", wsl_gate::gate_inputs(h, &st)));
+    match gate {
         WslGate::Ready => {
             if st.completed_step.is_none() {
                 emit_progress(events, "wsl", 0, 0, 100);
@@ -58,22 +74,27 @@ pub(crate) fn run(
             }
             st.wsl_install_launched_at = None;
             st.reboot_requested_at = None;
-            save_state(h, &sp, &st);
+            st.wsl_install_failed = None;
+            save_state(h, sp, &st);
         }
         WslGate::RebootOwed => {
-            log::info!("agent_runtime: WSL does not work yet; a restart of Windows is owed");
             st.reboot_requested_at = Some(chrono::Utc::now().timestamp());
-            save_state(h, &sp, &st);
+            save_state(h, sp, &st);
             events.error(ErrorEvent {
                 step: "wsl", code: "needs_reboot", detail: wsl_gate::REBOOT_DETAIL.into(),
             });
             return Err("needs_reboot");
         }
-        WslGate::Install => return Err(install_wsl(h, events, &mut st, &sp)),
+        WslGate::Install => return Err(wsl_steps::install_wsl(h, events, &mut st, sp, cancel)),
+        WslGate::Repair => {
+            return Err(wsl_steps::repair_wsl(h, events, &mut st, sp, rt_dir, cancel));
+        }
+        WslGate::Manual => return Err(wsl_steps::manual_only(h, events, &mut st, sp)),
     }
 
     // ── S2: download rootfs ─────────────────────────────────────────
     if st.completed_step < Some(ProvisionStep::RootfsDownload) {
+        runtime_log::line(h, sp, "step rootfs_download");
         if cancelled(cancel) { return Err("cancelled"); }
         emit_progress(events, "rootfs_download", 0, 0, 0);
         let manifest = fetch_manifest(h, events)?;
@@ -183,8 +204,8 @@ fn step_import_distro(
                     return Ok(());
                 }
                 // Half-made entry: unregister and re-import.
-                log::info!("agent_runtime: unregistering half-made distro entry");
-                let _ = h.run_command(&ws, &["--unregister", DISTRO_NAME]);
+                let unregistered = h.run_command(&ws, &["--unregister", DISTRO_NAME]);
+                runtime_log::command(h, sp, "wsl --unregister (half-made entry)", &unregistered);
             } else {
                 // A distro with our name exists outside our folder.
                 let detail = format!(
@@ -201,18 +222,22 @@ fn step_import_distro(
         }
     }
 
+    runtime_log::line(h, sp, "step distro_import");
     let result = h.run_command(
         &ws,
         &["--import", DISTRO_NAME, &dd.to_string_lossy(),
           &rootfs_path.to_string_lossy(), "--version", "2"],
     );
+    runtime_log::command(h, sp, "wsl --import", &result);
     match result {
         Ok((0, _, _)) => log::info!("agent_runtime: distro imported"),
         Ok((exit, stdout, stderr)) => {
-            log::warn!("agent_runtime: wsl --import failed ({exit}): {}", stderr.trim());
             let detail = wsl_gate::failure_detail("wsl --import", exit, &stderr, &stdout);
-            let code = wsl_gate::classify_wsl_failure(&stderr, &stdout, h.wsl_reboot_pending())
-                .unwrap_or("import_failed");
+            let (code, detail) = if wsl_gate::wsl_broken(&stderr, &stdout) {
+                wsl_steps::broken_wsl_import(st, &stderr, &stdout, detail)
+            } else {
+                ("import_failed", detail)
+            };
             fail_step(h, events, st, sp, "distro_import", code, detail);
             return Err(code);
         }
@@ -229,10 +254,12 @@ fn step_import_distro(
     }
 
     // Best-effort sparse VHDX.
-    let _ = h.run_command(&ws, &["--manage", DISTRO_NAME, "--set-sparse", "true"]);
+    let sparse = h.run_command(&ws, &["--manage", DISTRO_NAME, "--set-sparse", "true"]);
+    runtime_log::command(h, sp, "wsl --manage --set-sparse", &sparse);
 
     emit_progress(events, "distro_import", 0, 0, 100);
     st.completed_step = Some(ProvisionStep::DistroImport);
+    st.wsl_repaired_at = None;
     save_state(h, sp, st);
     Ok(())
 }
@@ -246,6 +273,7 @@ fn step_first_boot(
 ) -> Result<(), &'static str> {
     if cancelled(cancel) { return Err("cancelled"); }
     emit_progress(events, "first_boot", 0, 0, 0);
+    runtime_log::line(h, sp, "step first_boot");
     let status_file = "/var/lib/generalbots/incus-firstboot.status";
     let wsl = wsl_exe();
     let ws = wsl.to_string_lossy();
@@ -254,6 +282,7 @@ fn step_first_boot(
     loop {
         if cancelled(cancel) { return Err("cancelled"); }
         if start.elapsed() > timeout {
+            runtime_log::line(h, sp, "first_boot: timed out waiting for the status file");
             record_error(st, "first_boot", "first_boot_failed", "timed out");
             save_state(h, sp, st);
             events.error(ErrorEvent {
@@ -269,6 +298,7 @@ fn step_first_boot(
             if status.contains("ok") { break; }
             if let Some(reason) = status.strip_prefix("failed:") {
                 let detail = reason.trim().to_string();
+                runtime_log::line(h, sp, &format!("first_boot: failed: {detail}"));
                 record_error(st, "first_boot", "first_boot_failed", &detail);
                 save_state(h, sp, st);
                 events.error(ErrorEvent {
@@ -295,6 +325,7 @@ fn step_image_import(
 ) -> Result<(), &'static str> {
     if cancelled(cancel) { return Err("cancelled"); }
     emit_progress(events, "image_download", 0, 0, 0);
+    runtime_log::line(h, sp, "step image_download and image_import");
     let image_file = st.image_file.as_deref().ok_or("unknown")?;
     let image_sha = st.image_sha256.as_deref().ok_or("unknown")?;
     let image_path = rt_dir.join(image_file);
@@ -334,6 +365,7 @@ fn step_image_import(
         &["-d", DISTRO_NAME, "--exec", "incus", "image", "import",
           &wsl_path, "--alias", "gb-workspace-office"],
     );
+    runtime_log::command(h, sp, "incus image import", &result);
     match result {
         Ok((0, _, _)) => {}
         Ok((exit, stdout, stderr)) => {
@@ -360,6 +392,7 @@ fn step_image_import(
             &["-d", DISTRO_NAME, "--exec", "incus", "image", "info",
               "gb-workspace-office"],
         );
+        runtime_log::command(h, sp, "incus image info", &result);
         match result {
             Ok((0, stdout, _)) if stdout.contains(fp) => {}
             _ => {

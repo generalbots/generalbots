@@ -35,6 +35,7 @@ function chipLabel(state) {
         needs_reboot:         tr("Falta reiniciar", "Restart needed"),
         installing:           tr("Instalando", "Installing"),
         paused:               tr("Instalação pausada", "Installation paused"),
+        resume:               tr("Pronto para continuar", "Ready to continue"),
         broken:               tr("Instalação com problema", "Install problem"),
         ready:                tr("Instalado", "Installed")
     };
@@ -45,7 +46,7 @@ function chipLabel(state) {
 function chipClass(state) {
     var map = {
         unsupported: "gb-badge-danger", policy_blocked: "gb-badge-danger",
-        broken: "gb-badge-danger", paused: "gb-badge-warn",
+        broken: "gb-badge-danger", paused: "gb-badge-warn", resume: "gb-badge-warn",
         needs_virtualization: "gb-badge-warn", needs_wsl: "gb-badge-warn",
         needs_reboot: "gb-badge-warn", not_installed: "gb-badge-warn",
         installing: "gb-badge-active", ready: "gb-badge-ok"
@@ -77,6 +78,9 @@ function stateDesc(state, status) {
     case "paused":
         return tr("A instalação foi pausada. O que já foi baixado está guardado.",
                   "Installation was paused. What has been downloaded is kept.");
+    case "resume":
+        return tr("O computador foi reiniciado e o suporte a Linux (WSL) está pronto. Clique em Continuar para terminar a instalação.",
+                  "The computer has restarted and the Linux support (WSL) is ready. Click Continue to finish the installation.");
     case "broken":
         return ""; /* error text replaces this */
     case "ready":
@@ -135,10 +139,37 @@ function errorText(code, status) {
                                "Restart the computer and try again."),
         needs_wsl:         tr("O suporte a Linux do Windows (WSL) não está funcionando neste computador. Tente de novo: o Windows vai pedir permissão de administrador para instalá-lo e depois pedir para reiniciar.",
                                "The Windows Linux support (WSL) is not working on this computer. Try again: Windows will ask for administrator permission to install it and then ask for a restart."),
+        needs_virtualization: tr("A virtualização está desligada neste computador. Ative-a nas configurações de firmware (BIOS/UEFI) e tente de novo. Se precisar, peça ajuda ao time de TI.",
+                                 "Virtualization is off on this computer. Turn it on in the firmware settings (BIOS/UEFI), then try again. Ask your IT team for help if needed."),
         unknown:           tr("Erro desconhecido.",
                                "Unknown error.")
     };
+    if (code === "wsl_failed") {
+        var wsl = wslFailedText(detail);
+        if (wsl) { return wsl; }
+    }
     return map[code] || map.unknown;
+}
+
+/* wsl_failed outcomes the backend names in its (English) detail. */
+function wslFailedText(detail) {
+    if (detail.indexOf("automatic WSL repair did not work") >= 0) {
+        return tr("O reparo automático do suporte a Linux (WSL) não funcionou. Instale o WSL pela Microsoft Store, ou rode wsl --install num terminal de administrador, e tente de novo.",
+                  "The automatic repair of the Linux support (WSL) did not work. Install WSL from the Microsoft Store, or run wsl --install in an administrator terminal, then try again.");
+    }
+    if (detail.indexOf("did not match its checksum") >= 0) {
+        return tr("O pacote do suporte a Linux baixado não confere. Tente de novo para baixá-lo outra vez.",
+                  "The downloaded Linux support package did not check out. Try again to download it again.");
+    }
+    if (detail.indexOf("WSL package could not be installed") >= 0) {
+        return tr("O pacote do suporte a Linux não pôde ser instalado. Tente de novo.",
+                  "The Linux support package could not be installed. Try again.");
+    }
+    if (detail.indexOf("Virtual Machine Platform feature") >= 0) {
+        return tr("O Windows não ativou a Plataforma de Máquina Virtual. Tente de novo.",
+                  "Windows did not turn on Virtual Machine Platform. Try again.");
+    }
+    return "";
 }
 
 /* ---- step names and numbering ---- */
@@ -149,6 +180,7 @@ var STEPS = ["wsl", "rootfs_download", "distro_import", "first_boot",
 function stepName(step) {
     var map = {
         wsl:             tr("Suporte a Linux", "Linux support"),
+        wsl_download:    tr("Baixando o suporte a Linux", "Downloading Linux support"),
         rootfs_download: tr("Baixando o ambiente", "Downloading the environment"),
         distro_import:   tr("Importando o ambiente", "Importing the environment"),
         first_boot:      tr("Primeira inicialização", "First boot"),
@@ -165,7 +197,7 @@ function stepIndex(step) {
 }
 
 function stepHasBytes(step) {
-    return step === "rootfs_download" || step === "image_download";
+    return step === "rootfs_download" || step === "image_download" || step === "wsl_download";
 }
 
 /* ---- progress HTML ---- */

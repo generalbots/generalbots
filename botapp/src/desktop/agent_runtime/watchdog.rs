@@ -18,11 +18,23 @@ pub(crate) const CODE_STALLED: &str = "stalled";
 
 /// How long a step may run without an event: downloads report progress all
 /// the time; importing the distro and the workspace image runs silently.
+/// The elevated WSL step is silent too and the host waits for it up to 40
+/// minutes (`host_windows::ELEVATED_WAIT`), so its limit is longer: the
+/// host gives up first, with its own error.
 pub(crate) fn stall_limit(step: Option<&str>) -> Duration {
     match step {
-        Some("rootfs_download") | Some("image_download") => Duration::from_secs(3 * 60),
+        Some("rootfs_download") | Some("image_download") | Some("wsl_download") => {
+            Duration::from_secs(3 * 60)
+        }
+        Some("wsl") => Duration::from_secs(45 * 60),
         _ => Duration::from_secs(30 * 60),
     }
+}
+
+/// A stopped partial install whose WSL was installed by the app before the
+/// last Windows restart and now works: ready to continue, not "paused".
+pub(crate) fn resume_after_restart(has_error: bool, launched_before_this_boot: bool) -> bool {
+    !has_error && launched_before_this_boot
 }
 
 pub(crate) fn is_stalled(step: Option<&str>, since_last_event: Duration) -> bool {
@@ -104,6 +116,16 @@ mod tests {
         assert!(!is_stalled(Some("distro_import"), five_minutes));
         assert!(!is_stalled(Some("rootfs_download"), Duration::from_secs(10)));
         assert!(is_stalled(None, Duration::from_secs(31 * 60)));
+        assert!(is_stalled(Some("wsl_download"), five_minutes));
+        assert!(!is_stalled(Some("wsl"), Duration::from_secs(41 * 60)));
+        assert!(is_stalled(Some("wsl"), Duration::from_secs(46 * 60)));
+    }
+
+    #[test]
+    fn a_restart_after_the_wsl_install_reads_as_ready_to_continue() {
+        assert!(resume_after_restart(false, true));
+        assert!(!resume_after_restart(true, true));
+        assert!(!resume_after_restart(false, false));
     }
 
     #[test]

@@ -10,10 +10,13 @@ pub(crate) mod host;
 mod manifest;
 pub(crate) mod provision;
 mod removal;
+mod runtime_log;
 pub(crate) mod state;
 #[cfg(any(test, all(target_os = "windows", feature = "gblite")))]
 mod watchdog;
 mod wsl_gate;
+#[cfg(any(test, windows))]
+mod wsl_repair_script;
 
 pub(crate) use commands::AgentRuntimeManager;
 pub(crate) use removal::{remove as remove_runtime, RemovalResult};
@@ -45,8 +48,11 @@ pub(crate) mod tests {
         elevated_calls: Mutex<Vec<String>>,
         elevated_fail: bool,
         elevated_exit: i32,
+        elevated_blocks: bool,
+        repair_exit: i32,
         boot_time: Option<i64>,
         download_data: Mutex<HashMap<String, Vec<u8>>>,
+        download_sizes: Mutex<HashMap<String, u64>>,
         download_fail: bool,
         sha256_override: Mutex<Option<String>>,
     }
@@ -68,8 +74,11 @@ pub(crate) mod tests {
                 elevated_calls: Mutex::new(Vec::new()),
                 elevated_fail: false,
                 elevated_exit: 0,
+                elevated_blocks: false,
+                repair_exit: 0,
                 boot_time: None,
                 download_data: Mutex::new(HashMap::new()),
+                download_sizes: Mutex::new(HashMap::new()),
                 download_fail: false,
                 sha256_override: Mutex::new(None),
             }
@@ -118,6 +127,33 @@ pub(crate) mod tests {
         }
         pub(crate) fn with_elevated_exit(mut self, code: i32) -> Self {
             self.elevated_exit = code; self
+        }
+        /// The elevated step runs until the cancel flag is set.
+        pub(crate) fn with_elevated_blocking(mut self) -> Self {
+            self.elevated_blocks = true; self
+        }
+        pub(crate) fn with_repair_exit(mut self, code: i32) -> Self {
+            self.repair_exit = code; self
+        }
+        /// The download of `url` reports `size` bytes (a large file faked small).
+        pub(crate) fn with_download_size(self, url: &str, size: u64) -> Self {
+            self.download_sizes.lock().expect("lock").insert(url.into(), size); self
+        }
+        fn elevated(&self, call: String, exit: i32, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
+            self.elevated_calls.lock().expect("lock").push(call);
+            if self.elevated_fail {
+                return Err(io::Error::from_raw_os_error(1223));
+            }
+            if self.elevated_blocks {
+                for _ in 0..1_000 {
+                    if cancel() {
+                        return Err(io::Error::new(io::ErrorKind::Interrupted, "stopped waiting"));
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                return Err(io::Error::new(io::ErrorKind::TimedOut, "fake wait ended"));
+            }
+            Ok(exit)
         }
         pub(crate) fn with_boot_time(mut self, unix_secs: i64) -> Self {
             self.boot_time = Some(unix_secs); self
@@ -201,14 +237,17 @@ pub(crate) mod tests {
             }
             Ok((0, String::new(), String::new()))
         }
-        fn run_wsl_install_elevated(&self) -> io::Result<i32> {
-            self.elevated_calls.lock().expect("lock")
-                .push("wsl --install --no-distribution".into());
-            if self.elevated_fail {
-                Err(io::Error::from_raw_os_error(1223))
-            } else {
-                Ok(self.elevated_exit)
-            }
+        fn append_file(&self, path: &Path, data: &[u8]) -> io::Result<()> {
+            let key = path.to_string_lossy().replace('\\', "/");
+            self.files.lock().expect("lock").entry(key).or_default().extend_from_slice(data);
+            Ok(())
+        }
+        fn run_wsl_install_elevated(&self, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
+            self.elevated("wsl --install --no-distribution".into(), self.elevated_exit, cancel)
+        }
+        fn run_wsl_repair_elevated(&self, msi: &Path, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
+            let call = format!("repair {}", msi.to_string_lossy().replace('\\', "/"));
+            self.elevated(call, self.repair_exit, cancel)
         }
         fn download(
             &self, url: &str, dest: &Path, _expected_size: u64,
@@ -219,7 +258,8 @@ pub(crate) mod tests {
             }
             let data = self.download_data.lock().expect("lock")
                 .get(url).cloned().unwrap_or_default();
-            let len = data.len() as u64;
+            let len = self.download_sizes.lock().expect("lock")
+                .get(url).copied().unwrap_or(data.len() as u64);
             self.write_file(dest, &data).map_err(DownloadError::Io)?;
             on_progress(len, len);
             Ok(len)

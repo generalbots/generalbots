@@ -81,8 +81,9 @@ function stopPoll() {
 
 function renderCard(panel, status) {
     var isPaused = status.paused || localPaused || A._artPaused;
-    var state = isPaused && status.state !== "installing" && status.state !== "ready"
-        ? "paused" : status.state;
+    var idle = status.state !== "installing" && status.state !== "ready";
+    var state = status.resume_after_restart && idle ? "resume"
+        : (isPaused && idle ? "paused" : status.state);
     var html = '<div class="gb-set-card"><h2 class="gb-set-title">' +
         esc(tr("Modo Agente", "Agent Mode")) + '</h2>';
 
@@ -168,7 +169,7 @@ function renderCard(panel, status) {
     }
 
     /* Experimental note for install-offering states */
-    if (state === "not_installed" || state === "needs_wsl" || state === "paused" || state === "broken") {
+    if (state === "not_installed" || state === "needs_wsl" || state === "paused" || state === "resume" || state === "broken") {
         html += '<p class="gb-set-hint" style="margin-top:8px">' +
             esc(T.experimentalNote()) + '</p>';
     }
@@ -212,7 +213,7 @@ function actionButtons(state) {
     case "installing":
         return '<button type="button" class="gb-set-btn-sm gb-set-btn-danger" id="gbArtCancel">' +
             esc(gt("cancel", "Cancel")) + '</button>';
-    case "paused":
+    case "paused": case "resume":
         return '<button type="button" class="gb-set-btn-sm gb-set-btn-accent" id="gbArtContinue">' +
             esc(tr("Continuar", "Continue")) + '</button>';
     case "broken":

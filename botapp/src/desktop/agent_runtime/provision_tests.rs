@@ -337,7 +337,7 @@ fn second_attempt_while_a_restart_is_owed_neither_downloads_nor_imports() {
 }
 
 #[test]
-fn downloaded_rootfs_with_broken_wsl_and_pending_restart_is_not_imported() {
+fn downloaded_rootfs_with_broken_wsl_and_a_windows_update_restart_installs_not_imports() {
     let host = full_host()
         .with_wsl_installed(false)
         .with_wsl_reboot_pending(true)
@@ -346,29 +346,12 @@ fn downloaded_rootfs_with_broken_wsl_and_pending_restart_is_not_imported() {
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
-    assert!(host.elevated_calls().is_empty());
+    assert_eq!(host.elevated_calls(), vec!["wsl --install --no-distribution".to_string()]);
     assert!(!events.error_codes().contains(&"import_failed".to_string()));
 }
 
-#[test]
-fn after_a_restart_with_wsl_still_missing_the_install_runs_again_once() {
-    let mut ps = downloaded_state();
-    ps.wsl_install_launched_at = Some(now() - 7_200);
-    ps.reboot_requested_at = Some(now() - 7_200);
-    let host = full_host()
-        .with_wsl_installed(false)
-        .with_wsl_reboot_pending(true)
-        .with_boot_time(now() - 600)
-        .with_file("/stack/agent-runtime/state.json", ps.to_json().expect("json"));
-    let cancel = AtomicBool::new(false);
-    let events = TestEvents::new();
-    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
-    assert_eq!(host.elevated_calls().len(), 1);
-    // The same boot: a restart is owed, the install is not launched again.
-    let events = TestEvents::new();
-    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
-    assert_eq!(host.elevated_calls().len(), 1);
-}
+#[path = "provision_wsl_tests.rs"]
+mod wsl;
 
 #[test]
 fn import_failure_carries_the_first_line_wsl_printed() {

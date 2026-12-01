@@ -58,6 +58,8 @@ pub(crate) trait RuntimeHost: Send + Sync {
     fn file_exists(&self, path: &Path) -> bool;
     fn read_file(&self, path: &Path) -> io::Result<Vec<u8>>;
     fn write_file(&self, path: &Path, data: &[u8]) -> io::Result<()>;
+    /// Append to a file, creating it when missing.
+    fn append_file(&self, path: &Path, data: &[u8]) -> io::Result<()>;
     fn remove_file(&self, path: &Path) -> io::Result<()>;
     fn create_dir_all(&self, path: &Path) -> io::Result<()>;
     fn remove_dir_all(&self, path: &Path) -> io::Result<()>;
@@ -84,8 +86,15 @@ pub(crate) trait RuntimeHost: Send + Sync {
     /// Takes no caller-supplied arguments: the elevated command line is
     /// fixed so nothing user-controlled can reach it.
     /// Waits for the install to end and returns its exit code; a refused
-    /// prompt is an error.
-    fn run_wsl_install_elevated(&self) -> io::Result<i32>;
+    /// prompt is an error, `cancel` returning true stops the wait with
+    /// `ErrorKind::Interrupted` (the elevated process keeps running).
+    fn run_wsl_install_elevated(&self, cancel: &dyn Fn() -> bool) -> io::Result<i32>;
+
+    /// Run the fixed repair script (`wsl_repair_script`) elevated on the
+    /// package downloaded at `msi`: it checks the package's SHA-256 again
+    /// after copying it out of the user's reach.  Waits like
+    /// `run_wsl_install_elevated` and returns the script's exit code.
+    fn run_wsl_repair_elevated(&self, msi: &Path, cancel: &dyn Fn() -> bool) -> io::Result<i32>;
 
     fn download(
         &self, url: &str, dest: &Path, expected_size: u64,
@@ -176,6 +185,10 @@ impl RuntimeHost for SystemHost {
     fn write_file(&self, path: &Path, data: &[u8]) -> io::Result<()> {
         std::fs::write(path, data)
     }
+    fn append_file(&self, path: &Path, data: &[u8]) -> io::Result<()> {
+        use std::io::Write;
+        std::fs::OpenOptions::new().create(true).append(true).open(path)?.write_all(data)
+    }
     fn remove_file(&self, path: &Path) -> io::Result<()> { std::fs::remove_file(path) }
     fn create_dir_all(&self, path: &Path) -> io::Result<()> {
         std::fs::create_dir_all(path)
@@ -207,9 +220,18 @@ impl RuntimeHost for SystemHost {
         Ok((code, stdout, stderr))
     }
 
-    fn run_wsl_install_elevated(&self) -> io::Result<i32> {
-        #[cfg(windows)] { windows_impl::run_wsl_install_elevated() }
+    fn run_wsl_install_elevated(&self, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
+        #[cfg(windows)] { windows_impl::run_wsl_install_elevated(cancel) }
         #[cfg(not(windows))] {
+            let _ = cancel;
+            Err(io::Error::new(io::ErrorKind::Unsupported, "elevation not available"))
+        }
+    }
+
+    fn run_wsl_repair_elevated(&self, msi: &Path, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
+        #[cfg(windows)] { windows_impl::run_wsl_repair_elevated(msi, cancel) }
+        #[cfg(not(windows))] {
+            let _ = (msi, cancel);
             Err(io::Error::new(io::ErrorKind::Unsupported, "elevation not available"))
         }
     }

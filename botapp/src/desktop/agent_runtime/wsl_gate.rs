@@ -1,12 +1,15 @@
 //! Whether WSL works before any step that needs it, and how to read what
 //! `wsl.exe` prints when it does not.
 //!
-//! A restart is asked for at most once per launched install or pending
-//! restart: `state.json` keeps when the install was launched and when a
-//! restart was asked for, and the host reports when Windows last booted.
-//! Once Windows booted after those times and WSL still does not work, the
-//! next attempt launches the install again instead of asking for another
-//! restart, so the attempt can never loop on `needs_reboot`.
+//! The stamps in `state.json` decide, never the Windows "restart pending"
+//! key (Windows Update sets it too):
+//! - an install or repair launched in the current boot owes a restart, even
+//!   when `wsl --status` already answers;
+//! - WSL broken with no history: launch `wsl --install` (phase A);
+//! - WSL broken after a failed or ineffective phase A, or seen broken by an
+//!   import: download the pinned WSL package and repair (phase B);
+//! - WSL broken after a repair and a restart: stop and name the manual step,
+//!   so an attempt never loops on prompts or restarts.
 
 use std::io;
 
@@ -17,8 +20,22 @@ use super::state::PersistedState;
 pub(crate) const REBOOT_DETAIL: &str =
     "restart Windows to finish installing WSL, then try again";
 
+/// WSL still does not work after the automatic repair and a restart.
+pub(crate) const MANUAL_DETAIL: &str =
+    "the automatic WSL repair did not work; install WSL from the Microsoft Store, \
+     or run wsl --install in an administrator terminal, then try again";
+
+/// WSL works but cannot start a virtual machine after the repair.
+pub(crate) const VIRTUALIZATION_DETAIL: &str =
+    "virtualization is off: enable it in the computer's firmware settings (BIOS/UEFI), then try again";
+
 /// Longest wsl output line carried in an error detail.
 pub(crate) const DETAIL_MAX_CHARS: usize = 200;
+
+/// Exit codes of the elevated repair script.
+pub(crate) const REPAIR_EXIT_CHECKSUM: i32 = 10;
+pub(crate) const REPAIR_EXIT_MSI: i32 = 11;
+pub(crate) const REPAIR_EXIT_FEATURE: i32 = 12;
 
 /// `ERROR_CANCELLED`: the administrator prompt was refused or closed.
 const ERROR_CANCELLED: i32 = 1223;
@@ -42,50 +59,68 @@ const WSL_BROKEN_MARKERS: [&str; 10] = [
     "--install",
 ];
 
+/// Markers of a virtual machine that cannot start (firmware virtualization).
+const VIRTUALIZATION_MARKERS: [&str; 2] = ["hcs_e_hyperv_not_installed", "0x80370102"];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum WslGate {
     /// WSL works.
     Ready,
-    /// WSL does not work and Windows must restart first.
+    /// An install or repair ran in this boot: Windows must restart first.
     RebootOwed,
-    /// WSL does not work and no restart is owed: launch the install.
+    /// WSL does not work and nothing was tried: run `wsl --install`.
     Install,
+    /// `wsl --install` failed or did not help: install the WSL package.
+    Repair,
+    /// The repair ran and WSL still does not work: only a manual step is left.
+    Manual,
 }
 
 pub(crate) fn wsl_gate(h: &dyn RuntimeHost, st: Option<&PersistedState>) -> WslGate {
+    let launched = st.and_then(|s| s.wsl_install_launched_at);
+    if launched_this_boot(h, launched) {
+        return WslGate::RebootOwed;
+    }
+    let repaired = st.is_some_and(|s| s.wsl_repaired_at.is_some());
+    if st.is_some_and(|s| s.wsl_repair_wanted) && !repaired {
+        return WslGate::Repair;
+    }
     if h.wsl_installed() {
         return WslGate::Ready;
     }
-    let boot = h.boot_time_unix();
-    let pending = h.wsl_reboot_pending();
-    let launched = st.and_then(|s| s.wsl_install_launched_at);
-    let asked = st.and_then(|s| s.reboot_requested_at);
-    if launched_this_boot(launched, boot, pending) {
-        return WslGate::RebootOwed;
+    if repaired {
+        return WslGate::Manual;
     }
-    if pending && !booted_since(asked, boot) {
-        return WslGate::RebootOwed;
+    if launched.is_some() || st.is_some_and(|s| s.wsl_install_failed.is_some()) {
+        return WslGate::Repair;
     }
     WslGate::Install
 }
 
-fn launched_this_boot(launched: Option<i64>, boot: Option<i64>, pending: bool) -> bool {
-    match (launched, boot) {
-        (Some(at), Some(booted)) => at >= booted,
-        (Some(_), None) => pending,
-        (None, _) => false,
-    }
+/// The inputs `wsl_gate` used, for the runtime log.
+pub(crate) fn gate_inputs(h: &dyn RuntimeHost, st: &PersistedState) -> String {
+    format!(
+        "boot={:?} launched={:?} install_failed={:?} repair_wanted={} repaired={:?} wsl_installed={} restart_pending_key={}",
+        h.boot_time_unix(), st.wsl_install_launched_at, st.wsl_install_failed,
+        st.wsl_repair_wanted, st.wsl_repaired_at, h.wsl_installed(), h.wsl_reboot_pending(),
+    )
 }
 
-fn booted_since(at: Option<i64>, boot: Option<i64>) -> bool {
-    matches!((at, boot), (Some(at), Some(booted)) if at < booted)
+/// Whether the stamp is from the current boot.  Without a boot time the
+/// Windows "restart pending" key is the only hint left.
+fn launched_this_boot(h: &dyn RuntimeHost, launched: Option<i64>) -> bool {
+    match (launched, h.boot_time_unix()) {
+        (Some(at), Some(booted)) => at >= booted,
+        (Some(_), None) => h.wsl_reboot_pending(),
+        (None, _) => false,
+    }
 }
 
 pub(crate) fn install_succeeded(exit_code: i32) -> bool {
     INSTALL_OK_CODES.contains(&exit_code)
 }
 
-/// Plain detail for an elevated install that could not run to the end.
+/// Plain detail for an elevated step that could not run to the end.
 pub(crate) fn elevation_error_detail(e: &io::Error) -> String {
     if e.raw_os_error() == Some(ERROR_CANCELLED) {
         return "the administrator permission prompt was refused or closed".to_string();
@@ -94,6 +129,16 @@ pub(crate) fn elevation_error_detail(e: &io::Error) -> String {
         return "the WSL install did not finish in time".to_string();
     }
     format!("the WSL install could not be started: {e}")
+}
+
+/// Plain detail naming the part of the repair that failed.
+pub(crate) fn repair_failure_detail(exit_code: i32) -> String {
+    match exit_code {
+        REPAIR_EXIT_CHECKSUM => "WSL repair: the WSL package did not match its checksum".to_string(),
+        REPAIR_EXIT_MSI => "WSL repair: the WSL package could not be installed".to_string(),
+        REPAIR_EXIT_FEATURE => "WSL repair: the Virtual Machine Platform feature could not be enabled".to_string(),
+        other => format!("WSL repair: the repair stopped with exit code {other}"),
+    }
 }
 
 /// Decode what a Windows console program printed: UTF-8, or UTF-16LE when
@@ -111,7 +156,7 @@ pub(crate) fn decode_output(bytes: &[u8]) -> String {
     String::from_utf16_lossy(&units).replace('\0', "")
 }
 
-fn clean_line(line: &str) -> &str {
+pub(crate) fn clean_line(line: &str) -> &str {
     line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
@@ -157,14 +202,19 @@ pub(crate) fn failure_detail(what: &str, exit: i32, stderr: &str, stdout: &str) 
     }
 }
 
-/// `needs_wsl` or `needs_reboot` when the output shows WSL itself does not
-/// work; `None` for any other failure.
-pub(crate) fn classify_wsl_failure(stderr: &str, stdout: &str, reboot_pending: bool) -> Option<&'static str> {
+fn output_has(stderr: &str, stdout: &str, markers: &[&str]) -> bool {
     let text = format!("{stderr}\n{stdout}").to_lowercase();
-    if !WSL_BROKEN_MARKERS.iter().any(|m| text.contains(m)) {
-        return None;
-    }
-    Some(if reboot_pending { "needs_reboot" } else { "needs_wsl" })
+    markers.iter().any(|m| text.contains(m))
+}
+
+/// Whether the output shows that WSL itself does not work.
+pub(crate) fn wsl_broken(stderr: &str, stdout: &str) -> bool {
+    output_has(stderr, stdout, &WSL_BROKEN_MARKERS)
+}
+
+/// Whether the output shows that no virtual machine can start.
+pub(crate) fn virtualization_failure(stderr: &str, stdout: &str) -> bool {
+    output_has(stderr, stdout, &VIRTUALIZATION_MARKERS)
 }
 
 #[cfg(test)]
@@ -176,33 +226,48 @@ mod tests {
         "Classe n\u{e3}o registrada\r\nC\u{f3}digo de erro: Wsl/CallMsi/Install/REGDB_E_CLASSNOTREG\r\n";
 
     #[test]
-    fn working_wsl_is_ready() {
+    fn working_wsl_is_ready_whatever_the_restart_key_says() {
         let host = FakeHost::new().with_wsl_installed(true).with_wsl_reboot_pending(true);
         assert_eq!(wsl_gate(&host, None), WslGate::Ready);
     }
 
     #[test]
-    fn missing_wsl_without_history_installs() {
-        let host = FakeHost::new().with_boot_time(1_000);
+    fn missing_wsl_without_history_installs_even_with_a_pending_restart() {
+        let host = FakeHost::new().with_boot_time(1_000).with_wsl_reboot_pending(true);
         assert_eq!(wsl_gate(&host, None), WslGate::Install);
     }
 
     #[test]
-    fn install_launched_in_this_boot_owes_a_restart() {
-        let host = FakeHost::new().with_boot_time(1_000);
+    fn launch_in_this_boot_owes_a_restart_even_when_wsl_answers() {
         let mut st = PersistedState::new();
         st.wsl_install_launched_at = Some(2_000);
+        let host = FakeHost::new().with_boot_time(1_000);
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::RebootOwed);
+        let host = FakeHost::new().with_boot_time(1_000).with_wsl_installed(true);
         assert_eq!(wsl_gate(&host, Some(&st)), WslGate::RebootOwed);
     }
 
     #[test]
-    fn pending_restart_is_asked_once_then_install_runs_again() {
-        let host = FakeHost::new().with_boot_time(5_000).with_wsl_reboot_pending(true);
-        assert_eq!(wsl_gate(&host, None), WslGate::RebootOwed);
+    fn failed_or_ineffective_install_leads_to_the_repair_then_to_the_manual_step() {
+        let host = FakeHost::new().with_boot_time(5_000);
+        let mut st = PersistedState::new();
+        st.wsl_install_failed = Some(1);
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Repair);
         let mut st = PersistedState::new();
         st.wsl_install_launched_at = Some(1_000);
-        st.reboot_requested_at = Some(1_000);
-        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Install);
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Repair);
+        st.wsl_repaired_at = Some(1_000);
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Manual);
+    }
+
+    #[test]
+    fn repair_wanted_by_an_import_runs_even_when_wsl_answers() {
+        let host = FakeHost::new().with_boot_time(5_000).with_wsl_installed(true);
+        let mut st = PersistedState::new();
+        st.wsl_repair_wanted = true;
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Repair);
+        st.wsl_repaired_at = Some(1_000);
+        assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Ready);
     }
 
     #[test]
@@ -213,9 +278,13 @@ mod tests {
     }
 
     #[test]
-    fn refused_prompt_has_a_plain_detail() {
+    fn refused_prompt_and_repair_codes_have_plain_details() {
         let detail = elevation_error_detail(&io::Error::from_raw_os_error(ERROR_CANCELLED));
         assert!(detail.contains("refused"));
+        assert!(repair_failure_detail(REPAIR_EXIT_CHECKSUM).contains("checksum"));
+        assert!(repair_failure_detail(REPAIR_EXIT_MSI).contains("could not be installed"));
+        assert!(repair_failure_detail(REPAIR_EXIT_FEATURE).contains("Virtual Machine Platform"));
+        assert!(repair_failure_detail(13).contains("exit code 13"));
     }
 
     #[test]
@@ -238,8 +307,9 @@ mod tests {
 
     #[test]
     fn broken_wsl_output_is_classified() {
-        assert_eq!(classify_wsl_failure("", CLASS_NOT_REG, false), Some("needs_wsl"));
-        assert_eq!(classify_wsl_failure(CLASS_NOT_REG, "", true), Some("needs_reboot"));
-        assert_eq!(classify_wsl_failure("The file is not a valid archive.", "", false), None);
+        assert!(wsl_broken("", CLASS_NOT_REG));
+        assert!(!wsl_broken("The file is not a valid archive.", ""));
+        assert!(virtualization_failure("Error code: Wsl/Service/CreateInstance/HCS_E_HYPERV_NOT_INSTALLED", ""));
+        assert!(!virtualization_failure("", CLASS_NOT_REG));
     }
 }

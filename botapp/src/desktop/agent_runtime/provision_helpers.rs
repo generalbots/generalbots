@@ -7,9 +7,8 @@ use crate::desktop::agent_runtime::host::{DownloadError, RuntimeHost};
 use crate::desktop::agent_runtime::manifest::{self, Manifest};
 use super::ProvisionEvents;
 use crate::desktop::agent_runtime::state::{
-    ErrorEvent, LastError, PersistedState, ProgressEvent, ProvisionStep,
+    ErrorEvent, LastError, PersistedState, ProgressEvent,
 };
-use crate::desktop::agent_runtime::wsl_gate;
 
 pub(super) fn wsl_exe() -> PathBuf {
     #[cfg(windows)]
@@ -76,37 +75,6 @@ pub(super) fn fail_step(
     }
     save_state(host, path, state);
     events.error(ErrorEvent { step, code, detail });
-}
-
-/// S1 when WSL does not work and no restart is owed: run the elevated
-/// install, wait for it, and end the attempt.  Returns the attempt's code:
-/// `needs_reboot` after a successful install, `wsl_failed` otherwise.
-pub(super) fn install_wsl(
-    host: &dyn RuntimeHost,
-    events: &dyn ProvisionEvents,
-    state: &mut PersistedState,
-    path: &Path,
-) -> &'static str {
-    emit_progress(events, "wsl", 0, 0, 0);
-    let detail = match host.run_wsl_install_elevated() {
-        Ok(exit) if wsl_gate::install_succeeded(exit) => {
-            log::info!("agent_runtime: WSL install ended with {exit}; a restart is owed");
-            emit_progress(events, "wsl", 0, 0, 100);
-            let now = chrono::Utc::now().timestamp();
-            state.wsl_install_launched_at = Some(now);
-            state.reboot_requested_at = Some(now);
-            if state.completed_step.is_none() {
-                state.completed_step = Some(ProvisionStep::WslInstall);
-            }
-            fail_step(host, events, state, path, "wsl", "needs_reboot", wsl_gate::REBOOT_DETAIL.into());
-            return "needs_reboot";
-        }
-        Ok(exit) => format!("the WSL install ended with exit code {exit}"),
-        Err(e) => wsl_gate::elevation_error_detail(&e),
-    };
-    log::warn!("agent_runtime: WSL install failed: {detail}");
-    fail_step(host, events, state, path, "wsl", "wsl_failed", detail);
-    "wsl_failed"
 }
 
 pub(super) fn fetch_manifest(

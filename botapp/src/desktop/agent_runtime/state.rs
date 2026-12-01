@@ -11,6 +11,15 @@ pub(crate) const DISTRO_NAME: &str = "GeneralBotsLite";
 
 pub(crate) const MIN_BUILD: u32 = 19041;
 
+/// The WSL package installed by the repair step when `wsl --install` itself
+/// fails (microsoft/WSL release 3.0.5, size and SHA-256 as GitHub lists them).
+pub(crate) const WSL_MSI_URL: &str =
+    "https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi";
+pub(crate) const WSL_MSI_FILE: &str = "wsl.3.0.5.0.x64.msi";
+pub(crate) const WSL_MSI_SIZE: u64 = 367_788_032;
+pub(crate) const WSL_MSI_SHA256: &str =
+    "2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa";
+
 pub(crate) fn manifest_url() -> String {
     format!(
         "{}/gbgov-agent-runtime-v{}/agent-runtime-manifest.json",
@@ -89,6 +98,9 @@ pub(crate) struct RuntimeStatus {
     pub total_bytes: u64,
     /// True after a cancel when a resumable state is on disk.
     pub paused: bool,
+    /// Windows restarted after the app installed WSL, WSL works, and the
+    /// install waits for the person to continue it.
+    pub resume_after_restart: bool,
 }
 
 /// Persisted error from the last install attempt.
@@ -144,12 +156,25 @@ pub(crate) struct PersistedState {
     /// Persisted last error so it survives an app restart.
     #[serde(default)]
     pub last_error: Option<LastError>,
-    /// Unix time the elevated WSL install last ran to a successful exit.
+    /// Unix time an elevated WSL install or repair was launched, written
+    /// before waiting for it and cleared when it failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wsl_install_launched_at: Option<i64>,
     /// Unix time the person was last asked to restart Windows for WSL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reboot_requested_at: Option<i64>,
+    /// Exit code of a `wsl --install` that ended with an error: the next
+    /// attempt runs the repair instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wsl_install_failed: Option<i32>,
+    /// WSL was seen broken although it looked installed: the next attempt
+    /// runs the repair.  Cleared when a repair succeeds.
+    #[serde(default)]
+    pub wsl_repair_wanted: bool,
+    /// Unix time the repair was launched; it is never launched twice.
+    /// Cleared when it failed or once the distro imports.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wsl_repaired_at: Option<i64>,
 }
 
 impl PersistedState {
@@ -165,6 +190,9 @@ impl PersistedState {
             last_error: None,
             wsl_install_launched_at: None,
             reboot_requested_at: None,
+            wsl_install_failed: None,
+            wsl_repair_wanted: false,
+            wsl_repaired_at: None,
         }
     }
 

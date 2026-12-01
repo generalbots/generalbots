@@ -66,6 +66,7 @@ fn unsupported_status() -> RuntimeStatus {
         done_bytes: 0,
         total_bytes: 0,
         paused: false,
+        resume_after_restart: false,
     }
 }
 
@@ -82,8 +83,12 @@ pub fn agent_runtime_status(
 
         // Load persisted last_error from state.json.
         let state_path = stack.join("agent-runtime").join("state.json");
+        // A launch stamp seen while the WSL gate let the state reach
+        // "installing" is from before this boot (else a restart is owed).
+        let mut launched_before = false;
         if let Ok(data) = host.read_file(&state_path) {
             if let Ok(ps) = super::state::PersistedState::load(&data) {
+                launched_before = ps.wsl_install_launched_at.is_some();
                 status.last_error = ps.last_error;
                 // paused: cancelled but resumable state on disk.  A state
                 // owing a restart or WSL is never shown as paused.
@@ -120,9 +125,11 @@ pub fn agent_runtime_status(
             }
         } else if status.state == "installing" {
             // A partial state.json with no attempt running.
-            let (state, paused) = super::watchdog::idle_partial(status.last_error.is_some());
+            let has_error = status.last_error.is_some();
+            let (state, paused) = super::watchdog::idle_partial(has_error);
             status.state = state;
-            status.paused = paused;
+            status.resume_after_restart = super::watchdog::resume_after_restart(has_error, launched_before);
+            status.paused = paused && !status.resume_after_restart;
         }
         use super::host::RuntimeHost;
         Ok(status)
