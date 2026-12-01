@@ -84,3 +84,4 @@ docs-shared-notice = Ce document a été partagé sous forme de lien en lecture 
 tax-issue-nfe = Émettre NFe
 tax-issue-nfse = Émettre NFSe
 tax-issue-cte = Émettre CT-e
+docs-share-save-first = Enregistrez le document avant de le partager.

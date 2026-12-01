@@ -84,3 +84,4 @@ docs-shared-notice = Questo documento è stato condiviso come link di sola lettu
 tax-issue-nfe = Fascicolo NFe
 tax-issue-nfse = Numero NFSe
 tax-issue-cte = Fascicolo TC-e
+docs-share-save-first = Salva il documento prima di condividerlo.

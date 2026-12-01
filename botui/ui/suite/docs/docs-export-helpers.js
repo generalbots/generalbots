@@ -58,6 +58,19 @@ function openDocVersions() {
     });
 }
 /* Docs sharing — real access-control dialog (replaces the old stub). */
+/* #3011 — the save-first notice used to ride window.GBSuite.toast, but no
+   script in the suite ever defines window.GBSuite (three files only read it
+   guarded), so the click was a silent no-op. The desktop shell does load
+   gb-toasts.js — the same notifier this file already uses for exports. */
+function docsShareNotice(message) {
+    if (window.GBSuite && window.GBSuite.toast) {
+        window.GBSuite.toast(message, "warn");
+        return;
+    }
+    if (window.GBToasts && typeof window.GBToasts.show === "function") {
+        window.GBToasts.show(docsT("action-share", "Share"), message, "warn");
+    }
+}
 function openDocShare() {
     if (!window.GBCollabShare) return;
     var article = docsActiveArticle();
@@ -65,13 +78,14 @@ function openDocShare() {
     // #2253 — a share link addresses a stored document. Sharing the
     // placeholder id would mint a link that can never resolve, so ask for a
     // saved document first (the editor assigns the real id on first save).
-    if (String(docId) === "current" || String(docId).indexOf("vm-") === 0) {
-        if (window.GBSuite && window.GBSuite.toast) {
-            window.GBSuite.toast(
-                docsT("docs-share-save-first", "Save the document before sharing it."),
-                "warn"
-            );
-        }
+    // A blank window already carries a minted id before its first save
+    // (docsEnsureArticleDocId); its transient unsaved flag marks it, so the
+    // dialog never mints a link for a document Drive does not have yet.
+    var blank = typeof docsIsBlankDocUnsaved === "function" && docsIsBlankDocUnsaved(article);
+    if (String(docId) === "current" || String(docId).indexOf("vm-") === 0 || blank) {
+        docsShareNotice(
+            docsT("docs-share-save-first", "Save the document before sharing it.")
+        );
         return;
     }
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";

@@ -84,3 +84,4 @@ docs-shared-notice = 이 문서는 읽기 전용 링크로 공유되었습니다
 tax-issue-nfe = NFe 발행
 tax-issue-nfse = NFSe 발행
 tax-issue-cte = CT-e 발행
+docs-share-save-first = 공유하기 전에 문서를 저장하세요.

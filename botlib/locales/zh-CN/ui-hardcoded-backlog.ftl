@@ -84,3 +84,4 @@ docs-shared-notice = 此文档以只读链接形式共享。
 tax-issue-nfe = 开具 NFe
 tax-issue-nfse = 开具 NFSe
 tax-issue-cte = 开具 CT-e
+docs-share-save-first = 请在共享前保存文档。
