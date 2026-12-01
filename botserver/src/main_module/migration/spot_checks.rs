@@ -95,13 +95,6 @@ pub(super) fn missing(source_key: String, kind: &str) -> SpotCheck {
     }
 }
 
-use botcore::shared::state::AppState;
-use diesel::OptionalExtension;
-use diesel::QueryableByName;
-use diesel::RunQueryDsl;
-use diesel::sql_types::{Text, Uuid as DieselUuid};
-use uuid::Uuid;
-
 use super::ApiError;
 use super::bundle::ItemKind;
 use super::identity;
