@@ -138,11 +138,15 @@
   function tr(key, fallback, vars) {
     var text = fallback;
     if (window.i18n && typeof window.i18n.t === "function") {
-      var value = window.i18n.t(key);
+      // #3012 — pass the variables to the catalogue: Fluent placeholders are
+      // written `{ $name }`, which a caller-side `{name}` split never matched,
+      // so the typing line rendered the raw placeholder.
+      var value = window.i18n.t(key, vars);
       if (value && value !== key) text = value;
     }
     if (vars) Object.keys(vars).forEach(function (name) {
-      text = text.split("{" + name + "}").join(vars[name]);
+      var pattern = new RegExp("\\{\\s*\\$?" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+      text = text.replace(pattern, vars[name]);
     });
     return text;
   }

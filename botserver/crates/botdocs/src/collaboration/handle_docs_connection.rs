@@ -111,6 +111,26 @@ pub(super) async fn handle_docs_connection(
                         collab_msg.doc_id = doc_id_clone.clone();
                         collab_msg.timestamp = Utc::now();
 
+                        // #3012 — a delta that changes the body needs an
+                        // editing grant. Without this check a commenter's
+                        // edit was re-broadcast and persisted by the owner's
+                        // own autosave, which made the REST 403 meaningless.
+                        if collab_msg.msg_type == "edit" {
+                            let gate_doc = doc_id_clone.clone();
+                            let gate_user = user_id_clone.clone();
+                            let allowed = tokio::task::spawn_blocking(move || {
+                                super::access_gate::may_apply_edit(&gate_doc, &gate_user)
+                            })
+                            .await
+                            .unwrap_or(false);
+                            if !allowed {
+                                log::warn!(
+                                    "docs collab: dropped an edit without edit rights on {doc_id_clone}"
+                                );
+                                continue;
+                            }
+                        }
+
                         match collab_msg.msg_type.as_str() {
                             "cursor" => {
                                 let mut presence = get_presence().write().await;

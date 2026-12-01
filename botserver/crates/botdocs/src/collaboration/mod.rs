@@ -84,6 +84,7 @@ pub struct MentionNotification {
     pub read: bool,
 }
 
+mod access_gate;
 mod extract_user_from_token;
 mod get_collab_channels;
 mod handle_docs_connection;
