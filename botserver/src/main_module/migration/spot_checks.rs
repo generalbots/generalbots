@@ -12,6 +12,7 @@
 
 use botcore::shared::state::AppState;
 use diesel::sql_types::{Text, Uuid as DieselUuid};
+use diesel::RunQueryDsl;
 use diesel::QueryableByName;
 use uuid::Uuid;
 
@@ -74,7 +75,8 @@ pub async fn conversation(
                 bytes += plaintext.len() as u64;
             }
             Err(error) => {
-                log::warn!("imported message {row.message_index} did not decrypt: {error}");
+                let message_index = row.message_index;
+                log::warn!("imported message {message_index} did not decrypt: {error}");
             }
         }
     }

@@ -143,14 +143,14 @@ pub(crate) fn response(outcome: &SandboxOutcome) -> Value {
 /// The audit row for a sandbox step. `container` carries the backend that ran,
 /// which is the only "where" the sandbox can name; the workspace instance is
 /// not a sandbox backend and the frame keeps the isolation contract.
-pub(crate) fn audit_row(
-    outcome: &SandboxOutcome,
+pub(crate) fn audit_row<'a>(
+    outcome: &'a SandboxOutcome,
     user_id: Uuid,
-    session_id: &str,
+    session_id: &'a str,
     action_id: Uuid,
-    command: &str,
-    cwd: &str,
-) -> TerminalAuditRow<'_> {
+    command: &'a str,
+    cwd: &'a str,
+) -> TerminalAuditRow<'a> {
     TerminalAuditRow {
         user_id,
         session_id,

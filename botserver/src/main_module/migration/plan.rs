@@ -197,7 +197,7 @@ pub fn plan_bundle(
         failed: counts.iter().map(|kind| kind.failed).sum(),
         bytes: counts.iter().map(|kind| kind.bytes).sum(),
     };
-    DryRunPlan {
+    Ok(DryRunPlan {
         phase: "dry-run".to_string(),
         source: parsed.bundle.source.clone(),
         bundle_sha256: parsed.bundle_sha256.clone(),
@@ -206,7 +206,7 @@ pub fn plan_bundle(
         items,
         counts,
         totals,
-    }
+    })
 }
 
 /// The identity lists the four lookups need, computed with the same functions
@@ -323,7 +323,7 @@ fn apply_limits(items: &mut [ItemReport]) {
             accepted += 1;
             if accepted > limit {
                 item.status = ItemStatus::Rejected;
-                item.reason = Some(format!("bundle exceeds the {limit} {kind} limit"));
+                item.reason = Some(format!("bundle exceeds the {limit} {kind:?} limit"));
             }
         }
     }

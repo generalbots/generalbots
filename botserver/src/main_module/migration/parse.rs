@@ -69,7 +69,7 @@ struct Manifest {
 /// A declared skill package: the importer reads `skills/<slug>/skill.json`.
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct ManifestSkill {
-    slug: String,
+    pub(super) slug: String,
 }
 
 /// A declared file: the importer reads `files/<path>`.
@@ -371,6 +371,11 @@ pub fn clipped(value: &str, max: usize) -> String {
     out
 }
 
+/// Skill-package budget from `parse_skills`.
+pub(super) const MAX_SKILLS: usize = 50;
+/// Tool-count budget inside one skill package.
+pub(super) const MAX_SKILL_TOOLS: usize = 200;
+
 /// Whether the archive carries an entry under either separator convention.
 /// The archive is not borrowed across the two probes, so both can be made.
 fn entry_exists(archive: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> bool {
@@ -382,7 +387,7 @@ fn entry_exists(archive: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> boo
 
 /// Reads one entry with a byte budget. The archive is not borrowed across the
 /// two attempts, so a Windows-zipped bundle (backslash separators) still reads.
-fn entry_bytes(
+pub(super) fn entry_bytes(
     archive: &mut zip::ZipArchive<Cursor<&[u8]>>,
     name: &str,
 ) -> Result<Vec<u8>, UploadError> {

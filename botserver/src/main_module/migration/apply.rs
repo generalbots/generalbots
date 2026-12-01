@@ -77,10 +77,16 @@ pub async fn apply_bundle(
     let items = rebuild(&plan, &updates);
 
     let spot_checks = spot_checks_for(state, scope, &parsed).await;
+    let conversation_keys = parsed
+        .bundle
+        .conversations
+        .iter()
+        .map(|conversation| conversation.source_key())
+        .collect::<Vec<_>>();
     let isolation = report::isolation_check(
         state,
         scope,
-        &plan::session_ids(&parsed.bundle, scope),
+        &conversation_keys,
         &plan::memory_keys(&parsed.bundle),
         &plan::tool_names(&parsed.bundle),
         &plan::file_paths(&parsed.bundle, scope),
@@ -428,7 +434,7 @@ pub async fn record_dry_run(
 }
 
 fn api_error_internal<E: std::fmt::Display>(context: &str, error: E) -> ApiError {
-    let sanitized = botsecurity_core::error_sanitizer::log_and_sanitize_json(error, context, None);
+    let sanitized = botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, context, None);
     let body = serde_json::json!({ "code": "error-http-500", "error": sanitized });
     (
         axum::http::StatusCode::INTERNAL_SERVER_ERROR,

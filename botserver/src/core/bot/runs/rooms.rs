@@ -283,7 +283,7 @@ pub fn open(
 
 /// One member by agent id.
 #[must_use]
-pub fn member(room: &GroupRoom, agent_id: &str) -> Option<&RoomMember> {
+pub fn member<'a>(room: &'a GroupRoom, agent_id: &str) -> Option<&'a RoomMember> {
     room.members.iter().find(|entry| entry.agent_id == agent_id)
 }
 

@@ -14,8 +14,15 @@
 
 use super::*;
 
+use botcore::shared::state::AppState;
+use serde_json::{json, Value};
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::core::bot::api_catalog::{score_tokens, tokens_of};
+
 /// One importer route as the catalog advertises it.
-pub(super) struct MigrationEndpoint {
+pub struct MigrationEndpoint {
     pub(super) method: &'static str,
     pub(super) path: &'static str,
     pub(super) summary: &'static str,
@@ -26,7 +33,7 @@ pub(super) struct MigrationEndpoint {
 
 /// The importer REST surface: one upload that only plans, one apply that
 /// writes, and the two reads that report what happened.
-pub(super) const MIGRATION_ENDPOINTS: &[MigrationEndpoint] = &[
+pub const MIGRATION_ENDPOINTS: &[MigrationEndpoint] = &[
     MigrationEndpoint {
         method: "POST",
         path: "/api/migration/import",
@@ -84,7 +91,7 @@ pub(super) const MIGRATION_ENDPOINTS: &[MigrationEndpoint] = &[
 ];
 
 /// Renders one route as the model reads it.
-pub(super) fn render_endpoint(endpoint: &MigrationEndpoint) -> Value {
+pub fn render_endpoint(endpoint: &MigrationEndpoint) -> Value {
     json!({
         "kind": "endpoint",
         "method": endpoint.method,
@@ -101,7 +108,7 @@ pub(super) fn render_endpoint(endpoint: &MigrationEndpoint) -> Value {
 }
 
 /// The importer routes, each with its parameters and returned JSON shape.
-pub(super) fn migration_catalog() -> Vec<Value> {
+pub fn migration_catalog() -> Vec<Value> {
     MIGRATION_ENDPOINTS.iter().map(render_endpoint).collect()
 }
 
@@ -109,7 +116,7 @@ pub(super) fn migration_catalog() -> Vec<Value> {
 /// entry: an admin-only route is never offered to a regular session, and a
 /// deployment that gates a whole prefix in `rbac_api_permissions` hides the
 /// route here too.
-pub(super) fn migration_matches(
+pub fn migration_matches(
     state: &Arc<AppState>,
     user_id: Uuid,
     role: &str,

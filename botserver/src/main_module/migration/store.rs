@@ -13,6 +13,7 @@ use botcore::shared::state::AppState;
 use chrono::{DateTime, Utc};
 use diesel::sql_types::{Array, Jsonb, Text, Uuid as DieselUuid};
 use diesel::QueryableByName;
+use diesel::RunQueryDsl;
 use serde_json::json;
 use std::sync::Arc;
 use uuid::Uuid;

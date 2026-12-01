@@ -8,8 +8,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::glossary::GlossaryTerm;
-use super::strategy::Strategy;
+pub use super::glossary::GlossaryTerm;
+pub use super::strategy::Strategy;
 
 /// Longest source text one draft accepts, in characters.
 pub const MAX_SOURCE_CHARS: usize = 40_000;

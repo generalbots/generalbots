@@ -314,9 +314,8 @@ fn decode_bundle(request: &ImportUploadRequest) -> Result<Vec<u8>, ApiError> {
 
 /// The bot the caller asked for. An unparseable id is refused rather than
 /// silently falling back to another tenant's bot.
-fn requested_bot(raw: &Option<String>) -> Option<Uuid> {
-    raw.as_ref()
-        .map(|value| Uuid::parse_str(value.trim()))
+fn requested_bot(raw: Option<&String>) -> Option<Uuid> {
+    raw.map(|value| Uuid::parse_str(value.trim()))
         .and_then(|parsed| parsed.ok())
 }
 
@@ -329,7 +328,7 @@ fn disposition(import_id: &Uuid) -> String {
 }
 
 fn api_error_internal<E: std::fmt::Display>(context: &str, error: E) -> ApiError {
-    let sanitized = botsecurity_core::error_sanitizer::log_and_sanitize_json(error, context, None);
+    let sanitized = botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, context, None);
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         Json(json!({ "code": "error-http-500", "error": sanitized })),

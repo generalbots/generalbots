@@ -16,6 +16,7 @@ use botcore::shared::state::AppState;
 use chrono::{DateTime, Utc};
 use diesel::sql_types::{Array, Text, Uuid as DieselUuid};
 use diesel::QueryableByName;
+use diesel::RunQueryDsl;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
