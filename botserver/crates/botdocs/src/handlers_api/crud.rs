@@ -38,6 +38,26 @@ fn save_payload_bytes(content: &str, title: &str, mode: Option<&str>) -> u64 {
         .saturating_add(mode.map_or(0, str::len) as u64)
 }
 
+/// The namespace a save must write to (#3014).
+///
+/// A document the caller already owns writes to their own namespace. A
+/// document shared with the caller writes to the owner's namespace: writing
+/// to the caller's own would create a divergent private copy, so two
+/// collaborators would silently edit two different bodies of one document
+/// (the version history merged while the bodies did not).
+async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> String {
+    let user_id = user.id().to_string();
+    if load_document_from_drive(state, &user_id, doc_id)
+        .await
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return user_id;
+    }
+    super::export::export_acl::shared_owner_namespace(state, user, doc_id).unwrap_or(user_id)
+}
+
 /// Resolution of the title stored with a save. The editor autosave sends only
 /// `{id, content}`; an empty title must keep the existing one instead of
 /// renaming the document to "Untitled Document" on every keystroke.
@@ -81,14 +101,17 @@ pub async fn handle_docs_save(
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs save admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
-    let title = effective_title(&state, &user_id, &doc_id, &req.title).await;
+    // #3014 — a save by a granted collaborator writes the shared body in the
+    // owner's namespace, not a divergent private copy of their own.
+    let namespace = save_namespace(&state, &user, &doc_id).await;
+    let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
     let content =
-        effective_content(&state, &user_id, &doc_id, &req.content, req.mode.as_deref()).await;
+        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
 
     // #1138: archive the previous version before overwriting it.
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
 
-    if let Err(e) = save_document_to_drive(&state, &user_id, &doc_id, &title, &content).await {
+    if let Err(e) = save_document_to_drive(&state, &namespace, &doc_id, &title, &content).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -96,7 +119,7 @@ pub async fn handle_docs_save(
             ),
         ));
     }
-    state.project_to_kb(&user_id, &doc_id, &title, &content);
+    state.project_to_kb(&namespace, &doc_id, &title, &content);
 
     Ok(Json(DocsSaveResponse {
         id: doc_id,
@@ -118,10 +141,23 @@ pub async fn handle_docs_get_by_id(
             super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content).await;
             Ok(Json(doc))
         }
-        Ok(None) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Document not found" })),
-        )),
+        Ok(None) => {
+            // #3014 — a granted collaborator reads the document from the
+            // owner's namespace, never from a widened path of their own.
+            if let Some(owner_id) =
+                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+            {
+                if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
+                    super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
+                        .await;
+                    return Ok(Json(doc));
+                }
+            }
+            Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Document not found" })),
+            ))
+        }
         Err(e) => Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -296,16 +332,18 @@ pub async fn handle_save_document(
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs autosave admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
-    let title = effective_title(&state, &user_id, &doc_id, &req.title).await;
+    // #3014 — the shared body, not a divergent private copy.
+    let namespace = save_namespace(&state, &user, &doc_id).await;
+    let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
     let content =
-        effective_content(&state, &user_id, &doc_id, &req.content, req.mode.as_deref()).await;
+        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
 
     // Autosave is the path the in-editor translate/format flows use; without
     // this snapshot the previous version never reached the undo stack and
     // `POST /api/docs/history` answered 204 (#2256).
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
 
-    if let Err(e) = save_document_to_drive(&state, &user_id, &doc_id, &title, &content).await {
+    if let Err(e) = save_document_to_drive(&state, &namespace, &doc_id, &title, &content).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -313,7 +351,7 @@ pub async fn handle_save_document(
             ),
         ));
     }
-    state.project_to_kb(&user_id, &doc_id, &title, &content);
+    state.project_to_kb(&namespace, &doc_id, &title, &content);
 
     Ok(Json(DocsSaveResponse {
         id: doc_id,

@@ -175,7 +175,7 @@ impl I18nBundle {
                     .get(&self.fallback.to_string())
                     .and_then(|b| b.get_message(key))
             })
-            .map(str::to_string)
+            .map(ToString::to_string)
     }
 
     /// Whether `key` is a catalogue message id (#2095).
