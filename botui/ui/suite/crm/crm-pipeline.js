@@ -284,6 +284,13 @@ window.__CRM_PIPELINE_BUILD = "20261201-unconditional-capture";
 
     window.addEventListener('click', function(e) {
         window.__CRM_PIPELINE_CLICK_CALLS = (window.__CRM_PIPELINE_CLICK_CALLS || 0) + 1;
+        window.__CRM_PIPELINE_CLICK_TRACE = {
+            dragged: pipelineDragged,
+            target: e.target ? e.target.className : null,
+            blocked: !!(e.target && e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')),
+            card: !!(e.target && e.target.closest('.deal-card, .pipeline-card')),
+            id: e.target && e.target.closest('.deal-card, .pipeline-card') ? e.target.closest('.deal-card, .pipeline-card').getAttribute('data-deal-id') : null
+        };
         if (pipelineDragged) { pipelineDragged = false; return; }
         if (e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')) return;
         var card = e.target.closest('.deal-card, .pipeline-card');
