@@ -93,3 +93,12 @@ drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
 drive-close = Close
+
+# Shared folder grant (#3033, #3100)
+drive-recipient-email = Recipient email
+drive-permission = Permission
+drive-shared-with = Shared with { $recipient } as { $role }.
+
+# Shared folder grant roles (#3033, #3100)
+drive-can-edit = Can edit
+drive-can-view = Can view

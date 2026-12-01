@@ -8,6 +8,10 @@
     var panel = null;
     var requestId = 0;
 
+    function mailT(key, fallback) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    }
+
     function token() {
         return typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
     }
@@ -27,7 +31,7 @@
         panel.id = "compose-recipient-suggestions";
         panel.setAttribute("role", "listbox");
         panel.setAttribute("data-i18n-aria-label", "mail-recipient-suggestions");
-        panel.setAttribute("aria-label", "Recipient suggestions");
+        panel.setAttribute("aria-label", mailT("mail-recipient-suggestions", "Recipient suggestions"));
         panel.style.display = "none";
         panel.style.position = "absolute";
         panel.style.zIndex = "1000";

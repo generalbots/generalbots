@@ -215,3 +215,6 @@ mail-rules-empty-desc = Une règle classe, marque ou supprime automatiquement le
 mail-rules-empty-action = Créer une règle
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Supprimer la pièce jointe

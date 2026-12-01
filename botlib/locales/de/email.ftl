@@ -215,3 +215,6 @@ mail-rules-empty-desc = Eine Regel sortiert, markiert oder löscht eingehende Ma
 mail-rules-empty-action = Regel erstellen
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Anhang entfernen

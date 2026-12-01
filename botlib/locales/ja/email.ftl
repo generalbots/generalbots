@@ -215,3 +215,6 @@ mail-rules-empty-desc = ルールは受信メールを自動で整理・スタ�
 mail-rules-empty-action = ルールを作成
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = 添付ファイルを削除

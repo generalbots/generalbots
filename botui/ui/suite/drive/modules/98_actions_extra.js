@@ -3,6 +3,10 @@
 
 // ── Extended file operations (enterprise drive) ─────────────────────────
 
+function driveT(key, fallback, params) {
+  return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+}
+
 function duplicateItem(path, bucket) {
     const fileName = path.split("/").pop() || "file";
     const dot = fileName.lastIndexOf(".");
@@ -146,7 +150,7 @@ function shareFolder(path, bucket) {
     title.textContent = "Share folder \u201c" + folderName + "\u201d";
     var close = document.createElement("button");
     close.type = "button";
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute("aria-label", driveT("action-close", "Close"));
     close.style.cssText = "background:none;border:none;color:var(--palette-94a3b8);font-size:24px;cursor:pointer;";
     close.textContent = "\u00d7";
     close.addEventListener("click", function () { modal.remove(); });
@@ -158,7 +162,7 @@ function shareFolder(path, bucket) {
     form.style.cssText = "display:flex;flex-direction:column;gap:12px;";
 
     var emailLabel = document.createElement("label");
-    emailLabel.textContent = "Recipient email";
+    emailLabel.textContent = driveT("drive-recipient-email", "Recipient email");
     emailLabel.style.cssText = "color:var(--palette-94a3b8);font-size:12px;";
     var email = document.createElement("input");
     email.type = "email";
@@ -168,13 +172,13 @@ function shareFolder(path, bucket) {
     email.style.cssText = "width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
 
     var roleLabel = document.createElement("label");
-    roleLabel.textContent = "Permission";
+    roleLabel.textContent = driveT("drive-permission", "Permission");
     roleLabel.style.cssText = "color:var(--palette-94a3b8);font-size:12px;";
     var role = document.createElement("select");
     role.name = "permission";
     role.id = "share-role";
     role.style.cssText = "width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
-    [ ["read", "Can view"], ["write", "Can edit"] ].forEach(function (option) {
+    [ ["read", driveT("drive-can-view", "Can view")], ["write", driveT("drive-can-edit", "Can edit")] ].forEach(function (option) {
         var item = document.createElement("option");
         item.value = option[0];
         item.textContent = option[1];
@@ -191,12 +195,12 @@ function shareFolder(path, bucket) {
     actions.style.cssText = "display:flex;justify-content:flex-end;gap:8px;";
     var cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.textContent = "Close";
+    cancel.textContent = driveT("action-close", "Close");
     cancel.style.cssText = "background:var(--palette-334155);border:none;border-radius:6px;color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size:13px;";
     cancel.addEventListener("click", function () { modal.remove(); });
     var submit = document.createElement("button");
     submit.type = "submit";
-    submit.textContent = "Share";
+    submit.textContent = driveT("action-share", "Share");
     submit.style.cssText = "background:var(--palette-3b82f6);border:none;border-radius:6px;color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size:13px;";
     actions.appendChild(cancel);
     actions.appendChild(submit);
@@ -223,7 +227,14 @@ function shareFolder(path, bucket) {
                 scope: "user"
             })
         }).then(function () {
-            status.textContent = "Shared with " + recipient + " as " + (role.value === "write" ? "Can edit" : "Can view") + ".";
+            var roleText = role.value === "write"
+              ? driveT("drive-can-edit", "Can edit")
+              : driveT("drive-can-view", "Can view");
+            status.textContent = driveT(
+              "drive-shared-with",
+              "Shared with " + recipient + " as " + roleText + ".",
+              { recipient: recipient, role: roleText }
+            );
             email.value = "";
             if (typeof loadFiles === "function") loadFiles();
         }).catch(function (err) {

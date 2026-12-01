@@ -635,5 +635,7 @@ campaigns-approval-none = 未依頼
 campaigns-approval-pending = レビュー待ち
 campaigns-approval-approved = 承認済み
 campaigns-approval-rejected = 拒否済み
-campaigns-request-review-failed = レビュー依頼に失敗しました: {$error}
-campaigns-record-approval-failed = 承認の記録に失敗しました: {$error}
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = レビューをリクエストできませんでした: { $message }
+campaigns-failed-record-approval = 承認を記録できませんでした: { $message }

@@ -215,3 +215,6 @@ mail-rules-empty-desc = Файлы правил, звезды или удаля�
 mail-rules-empty-action = Создать правило
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Удалить вложение

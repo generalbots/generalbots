@@ -635,5 +635,7 @@ campaigns-approval-none = Nicht angefordert
 campaigns-approval-pending = Prüfung ausstehend
 campaigns-approval-approved = Genehmigt
 campaigns-approval-rejected = Abgelehnt
-campaigns-request-review-failed = Review-Anfrage fehlgeschlagen: {$error}
-campaigns-record-approval-failed = Genehmigung konnte nicht aufgezeichnet werden: {$error}
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = Überprüfung konnte nicht angefordert werden: { $message }
+campaigns-failed-record-approval = Genehmigung konnte nicht gespeichert werden: { $message }

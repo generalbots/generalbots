@@ -215,3 +215,6 @@ mail-rules-empty-desc = A rule files, stars or deletes incoming mail automatical
 mail-rules-empty-action = Create a rule
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Remove attachment

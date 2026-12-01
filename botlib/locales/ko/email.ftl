@@ -215,3 +215,6 @@ mail-rules-empty-desc = 규칙은 수신 메일을 자동으로 분류, 별표, 
 mail-rules-empty-action = 규칙 만들기
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = 첨부파일 삭제

@@ -215,3 +215,6 @@ mail-rules-empty-desc = Una regola archivia, contrassegna con stella o elimina a
 mail-rules-empty-action = Crei una regola
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Rimuovi allegato

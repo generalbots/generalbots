@@ -93,3 +93,12 @@ drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
 drive-close = Close
+
+# Shared folder grant (#3033, #3100)
+drive-recipient-email = 收件人电子邮件
+drive-permission = 权限
+drive-shared-with = 已与 { $recipient } 以 { $role } 身份共享。
+
+# Shared folder grant roles (#3033, #3100)
+drive-can-edit = 可编辑
+drive-can-view = 可查看

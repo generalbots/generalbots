@@ -215,3 +215,6 @@ mail-rules-empty-desc = Una regla archiva, marca o elimina correos entrantes aut
 mail-rules-empty-action = Crear una regla
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Eliminar archivo adjunto

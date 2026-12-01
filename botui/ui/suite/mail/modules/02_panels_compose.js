@@ -166,7 +166,12 @@
         var remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "\u00d7";
-        remove.setAttribute("aria-label", "Remove attachment");
+        remove.setAttribute(
+          "aria-label",
+          typeof window.gbT === "function"
+            ? window.gbT("mail-remove-attachment", "Remove attachment")
+            : "Remove attachment"
+        );
         remove.onclick = function () {
           var index = pending.indexOf(file);
           if (index >= 0) pending.splice(index, 1);

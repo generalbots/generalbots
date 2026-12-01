@@ -215,3 +215,6 @@ mail-rules-empty-desc = 规则会自动归档、加星或删除来信，例如�
 mail-rules-empty-action = 创建规则
 
 mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = 移除附件
