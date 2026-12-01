@@ -15,7 +15,7 @@ use crate::types::{
 };
 use uuid::Uuid;
 
-mod chart;
+pub(crate) mod chart;
 mod poster;
 
 pub use chart::{chart_element, create_chart_slide, placeholder_chart};

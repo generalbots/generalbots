@@ -156,6 +156,28 @@ impl I18nBundle {
         }
     }
 
+    /// The raw message template for `key`, before any placeholder
+    /// interpolation.
+    ///
+    /// The browser catalogue must serve these: its `gbT()` substitutes
+    /// `{ $param }` at render time, so stripping placeholders here — what
+    /// [`Self::get_message`] does when no args are given — would delete the
+    /// parameter the client still has to fill (#3016). Resolves through the
+    /// same negotiated-locale chain as [`Self::get_message`].
+    #[must_use]
+    pub fn get_message_template(&self, locale: &Locale, key: &str) -> Option<String> {
+        let negotiated = Locale::negotiate(&[locale], &self.available, &self.fallback);
+        self.bundles
+            .get(&negotiated.to_string())
+            .and_then(|b| b.get_message(key))
+            .or_else(|| {
+                self.bundles
+                    .get(&self.fallback.to_string())
+                    .and_then(|b| b.get_message(key))
+            })
+            .map(str::to_string)
+    }
+
     /// Whether `key` is a catalogue message id (#2095).
     ///
     /// Callers that treat an authored string as a *key* (suggestion labels,

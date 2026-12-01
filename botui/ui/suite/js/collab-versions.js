@@ -169,6 +169,19 @@
       api("/api/collab/versions/" + encodeURIComponent(id))
         .then(function (detail) {
           if (typeof state.onRestore === "function") state.onRestore(detail.content);
+          // #3016 — a restore is a user action like a save: record it so the
+          // activity feed shows who restored which version, not a bare edit.
+          if (window.GBCollabActivity && state.resourceType && state.resourceId) {
+            window.GBCollabActivity.record({
+              resourceType: state.resourceType,
+              resourceId: state.resourceId,
+              action: "restore",
+              payload: { version_id: id }
+            }).catch(function (err) {
+              /* Best-effort activity side effect after a successful restore. */
+              console.debug("[gb-versions] Activity record failed:", err);
+            });
+          }
           load();
         })
         .catch(function (e) {

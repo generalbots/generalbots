@@ -174,13 +174,40 @@ pub async fn handle_list_documents(
 ) -> Result<Json<Vec<DocumentMetadata>>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = user.id().to_string();
 
-    match list_documents_from_drive(&state, &user_id).await {
-        Ok(docs) => Ok(Json(docs)),
+    let mut docs = match list_documents_from_drive(&state, &user_id).await {
+        Ok(docs) => docs,
         Err(e) => {
-            log::error!("Failed to list documents: {}", e);
-            Ok(Json(Vec::new()))
+            log::error!("Failed to list documents: {e}");
+            Vec::new()
+        }
+    };
+
+    // #3014 — append the documents shared with this caller so a collaborator
+    // has a UI path to open them; the list used to be caller-namespace only.
+    // Each id resolves through the same shared-owner check the load handler
+    // uses, so an unreadable document never reaches the sidebar.
+    for doc_id in super::export::export_acl::shared_document_ids(&state, user.display_name()).await {
+        if let Some(owner_id) =
+            super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+        {
+            if owner_id == user_id {
+                continue;
+            }
+            if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
+                docs.push(DocumentMetadata {
+                    id: doc.id,
+                    title: doc.title,
+                    owner_id,
+                    created_at: doc.created_at,
+                    updated_at: doc.updated_at,
+                    word_count: crate::storage_core::count_words(&doc.content),
+                    storage_type: "html".to_string(),
+                });
+            }
         }
     }
+    docs.sort_by_key(|doc| std::cmp::Reverse(doc.updated_at));
+    Ok(Json(docs))
 }
 
 pub async fn handle_search_documents(

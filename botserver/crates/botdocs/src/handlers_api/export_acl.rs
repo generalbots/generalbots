@@ -126,6 +126,38 @@ pub(super) fn export_decision(state: &DocState, user: &DocUser, doc_id: &str) ->
     decide_export(&acl, user.id(), &state.bucket_name, Utc::now())
 }
 
+/// #3014 — the ids of the documents the caller holds an explicit grant on.
+///
+/// The grant store records the grantee under the verified email — the same
+/// identity [`crate::auth::DocUser::display_name`] carries — so the sidebar
+/// can list a collaborator's shared documents instead of showing only the
+/// caller's own namespace (which left no UI path to open a shared document).
+/// The id list alone grants nothing: every read still resolves through
+/// [`shared_owner_namespace`], so a document the caller may not read never
+/// reaches the list.
+pub(crate) async fn shared_document_ids(state: &DocState, caller_email: &str) -> Vec<String> {
+    #[derive(QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = Text)]
+        resource_id: String,
+    }
+    let Ok(mut conn) = state.pool.get() else {
+        return Vec::new();
+    };
+    diesel::sql_query(
+        "SELECT DISTINCT resource_id FROM resource_permissions \
+         WHERE resource_type = $1 AND grantee_type = 'user' AND grantee_id = $2 \
+         ORDER BY resource_id LIMIT 200",
+    )
+    .bind::<Text, _>(DOCS_RESOURCE)
+    .bind::<Text, _>(caller_email)
+    .load::<IdRow>(&mut conn)
+    .unwrap_or_default()
+    .into_iter()
+    .map(|row| row.resource_id)
+    .collect()
+}
+
 /// #3010 — the owner namespace a granted collaborator may read a shared
 /// document from. Only answers for documents that live in somebody else's
 /// folder: the load path tries the caller's own namespace first, so the
