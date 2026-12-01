@@ -53,6 +53,45 @@ pub(super) async fn handle_docs_connection(
         log::error!("Failed to broadcast join: {}", e);
     }
 
+    // #3012 — the newcomer learns who is already in the room. The join
+    // broadcast above only reaches connections that subscribed before it,
+    // so the second user never rendered the first user's avatar. Replay the
+    // current roster to this connection as join frames (the client's
+    // dispatch populates its presence map from them); the user's own row is
+    // skipped because the client already knows itself.
+    let roster = {
+        let presence = get_presence().read().await;
+        presence
+            .get(&doc_id)
+            .map(|users| {
+                users
+                    .iter()
+                    .filter(|member| member.user_id != user_id)
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    };
+    for member in roster {
+        let snapshot = CollabMessage {
+            msg_type: "join".to_string(),
+            doc_id: doc_id.clone(),
+            user_id: member.user_id,
+            user_name: member.user_name,
+            user_color: member.user_color,
+            position: member.cursor_position,
+            length: None,
+            content: None,
+            format: None,
+            timestamp: Utc::now(),
+        };
+        if let Ok(text) = serde_json::to_string(&snapshot) {
+            if sender.send(Message::Text(text)).await.is_err() {
+                break;
+            }
+        }
+    }
+
     let broadcast_tx_clone = broadcast_tx.clone();
     let user_id_clone = user_id.clone();
     let doc_id_clone = doc_id.clone();

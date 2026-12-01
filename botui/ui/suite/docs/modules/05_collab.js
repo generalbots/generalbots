@@ -76,7 +76,16 @@ function initCollab() {
       var map = (window.__gbTypingUsers = window.__gbTypingUsers || new Map());
       if (msg.msg_type === "typing_start") map.set(msg.user_id, msg);
       else map.delete(msg.user_id);
-      var arr = Array.from(map.values()).filter(function (m) { return Date.now() - (m.timestamp || 0) < 5000; });
+      // #3012 — the broadcast timestamp is an RFC 3339 string (the server
+      // stamps it on receipt); subtracting it from Date.now() yields NaN and
+      // silently filtered every entry out. Parse both shapes, and treat an
+      // unusable clock as fresh rather than dropping a live indicator.
+      var arr = Array.from(map.values()).filter(function (m) {
+        var raw = m && m.timestamp;
+        var ms = typeof raw === "number" ? raw : (typeof raw === "string" ? Date.parse(raw) : 0);
+        var age = ms > 0 ? Date.now() - ms : 0;
+        return age < 5000;
+      });
       if (window.GBCollab && window.GBCollab.helpers) {
         window.GBCollab.helpers.renderTypingIndicator(typingEl, arr);
       }

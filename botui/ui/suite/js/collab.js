@@ -232,6 +232,12 @@
 
   GBCollab.prototype._open = function () {
     this._manualClose = false;
+    // #3012 — a reconnect replaces the socket. Leaving the old one open left
+    // a zombie that kept dispatching every frame, so a remote edit was
+    // applied twice; close the previous socket before opening its successor.
+    if (this.ws && (this.ws.readyState === 0 || this.ws.readyState === 1)) {
+      try { this.ws.close(); } catch (_) { /* best effort: the socket is being replaced */ }
+    }
     const token = readToken();
     const sep = this.url.indexOf("?") === -1 ? "?" : "&";
     const wsUrl = token ? this.url + sep + "token=" + encodeURIComponent(token) : this.url;
