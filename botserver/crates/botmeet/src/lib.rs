@@ -28,6 +28,7 @@ pub mod recording;
 pub(crate) mod recording_access;
 pub mod recording_routes;
 pub mod room_persistence;
+pub mod join_membership;
 pub mod service;
 pub mod signaling;
 pub mod token;

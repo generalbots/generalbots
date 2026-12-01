@@ -1,17 +1,11 @@
-use axum::extract::ws::{Message, WebSocket};
-use futures::{SinkExt, StreamExt};
-use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use botcore::shared::state::AppState;
-
 mod guard;
 
 pub use guard::authenticated_signaling_websocket;
-use guard::{target_in_room, ParticipantIdentity};
 
 pub const MAX_PARTICIPANTS_PER_ROOM: usize = 25;
 

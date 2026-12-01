@@ -152,8 +152,8 @@ async fn load_room_scope(
             .map_err(|e| format!("Failed to acquire connection: {e}"))?;
         meeting_rooms
             .filter(id.eq(target_room))
-            .select((id, org_id, branch_id))
-            .first::<(Uuid, Uuid, Uuid)>(&mut conn)
+            .select((org_id, branch_id))
+            .first::<(Uuid, Uuid)>(&mut conn)
             .optional()
             .map_err(|e| format!("Failed to query room scope: {e}"))
     })
@@ -166,8 +166,7 @@ async fn load_room_scope(
     };
     // The DSL column imports above shadow these names in pattern position;
     // bind distinct locals so they are not parsed as unit-struct patterns.
-    Ok(row.map(|(room_id, row_org_id, row_branch_id)| RoomScope {
-        room_id,
+    Ok(row.map(|(row_org_id, row_branch_id)| RoomScope {
         org_id: row_org_id,
         branch_id: row_branch_id,
     }))
