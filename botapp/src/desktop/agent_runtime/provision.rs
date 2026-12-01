@@ -9,8 +9,8 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use helpers::{
-    cancelled, download_and_verify, emit_progress, fetch_manifest,
-    record_error, save_state, wsl_exe,
+    cancelled, download_and_verify, emit_progress, fail_step, fetch_manifest,
+    install_wsl, record_error, save_state, wsl_exe,
 };
 
 use super::host::{self, RuntimeHost};
@@ -18,6 +18,7 @@ use super::state::{
     ErrorEvent, PersistedState, ProgressEvent, ProvisionStep, ReadyMarker,
     DISTRO_NAME, PINNED_RUNTIME_VERSION,
 };
+use super::wsl_gate::{self, WslGate};
 
 pub(crate) trait ProvisionEvents: Send + Sync {
     fn progress(&self, event: ProgressEvent);
@@ -47,36 +48,28 @@ pub(crate) fn run(
     st.last_error = None;
     save_state(h, &sp, &st);
 
-    // ── S1: WSL install ─────────────────────────────────────────────
-    if st.completed_step.is_none() {
-        if cancelled(cancel) { return Err("cancelled"); }
-        emit_progress(events, "wsl", 0, 0, 0);
-        if !h.wsl_installed() {
-            match h.run_wsl_install_elevated() {
-                Ok(()) => {
-                    emit_progress(events, "wsl", 0, 0, 100);
-                    events.error(ErrorEvent {
-                        step: "wsl", code: "needs_reboot",
-                        detail: "WSL installed; reboot required".into(),
-                    });
-                    st.completed_step = Some(ProvisionStep::WslInstall);
-                    save_state(h, &sp, &st);
-                    return Err("needs_reboot");
-                }
-                Err(e) => {
-                    log::warn!("agent_runtime: WSL install failed: {e}");
-                    record_error(&mut st, "wsl", "wsl_failed", "WSL installation failed or was cancelled");
-                    save_state(h, &sp, &st);
-                    events.error(ErrorEvent {
-                        step: "wsl", code: "wsl_failed",
-                        detail: "WSL installation failed or was cancelled".into(),
-                    });
-                    return Err("wsl_failed");
-                }
+    // ── S1: WSL, checked on every attempt ───────────────────────────
+    if cancelled(cancel) { return Err("cancelled"); }
+    match wsl_gate::wsl_gate(h, Some(&st)) {
+        WslGate::Ready => {
+            if st.completed_step.is_none() {
+                emit_progress(events, "wsl", 0, 0, 100);
+                st.completed_step = Some(ProvisionStep::WslInstall);
             }
+            st.wsl_install_launched_at = None;
+            st.reboot_requested_at = None;
+            save_state(h, &sp, &st);
         }
-        st.completed_step = Some(ProvisionStep::WslInstall);
-        save_state(h, &sp, &st);
+        WslGate::RebootOwed => {
+            log::info!("agent_runtime: WSL does not work yet; a restart of Windows is owed");
+            st.reboot_requested_at = Some(chrono::Utc::now().timestamp());
+            save_state(h, &sp, &st);
+            events.error(ErrorEvent {
+                step: "wsl", code: "needs_reboot", detail: wsl_gate::REBOOT_DETAIL.into(),
+            });
+            return Err("needs_reboot");
+        }
+        WslGate::Install => return Err(install_wsl(h, events, &mut st, &sp)),
     }
 
     // ── S2: download rootfs ─────────────────────────────────────────
@@ -215,15 +208,13 @@ fn step_import_distro(
     );
     match result {
         Ok((0, _, _)) => log::info!("agent_runtime: distro imported"),
-        Ok((code, _, stderr)) => {
-            log::warn!("agent_runtime: wsl --import failed ({code}): {stderr}");
-            record_error(st, "distro_import", "import_failed", "wsl --import failed");
-            save_state(h, sp, st);
-            events.error(ErrorEvent {
-                step: "distro_import", code: "import_failed",
-                detail: "wsl --import failed".into(),
-            });
-            return Err("import_failed");
+        Ok((exit, stdout, stderr)) => {
+            log::warn!("agent_runtime: wsl --import failed ({exit}): {}", stderr.trim());
+            let detail = wsl_gate::failure_detail("wsl --import", exit, &stderr, &stdout);
+            let code = wsl_gate::classify_wsl_failure(&stderr, &stdout, h.wsl_reboot_pending())
+                .unwrap_or("import_failed");
+            fail_step(h, events, st, sp, "distro_import", code, detail);
+            return Err(code);
         }
         Err(e) => {
             log::warn!("agent_runtime: wsl --import error: {e}");
@@ -345,14 +336,10 @@ fn step_image_import(
     );
     match result {
         Ok((0, _, _)) => {}
-        Ok((code, _, stderr)) => {
-            log::warn!("agent_runtime: incus image import failed ({code}): {stderr}");
-            record_error(st, "image_import", "import_failed", "incus image import failed");
-            save_state(h, sp, st);
-            events.error(ErrorEvent {
-                step: "image_import", code: "import_failed",
-                detail: "incus image import failed".into(),
-            });
+        Ok((exit, stdout, stderr)) => {
+            log::warn!("agent_runtime: incus image import failed ({exit}): {}", stderr.trim());
+            let detail = wsl_gate::failure_detail("incus image import", exit, &stderr, &stdout);
+            fail_step(h, events, st, sp, "image_import", "import_failed", detail);
             return Err("import_failed");
         }
         Err(e) => {

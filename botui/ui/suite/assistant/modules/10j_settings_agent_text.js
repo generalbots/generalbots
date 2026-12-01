@@ -133,6 +133,8 @@ function errorText(code, status) {
                                "First boot of the environment failed. Try again. If the problem repeats, remove and reinstall."),
         needs_reboot:      tr("Reinicie o computador e tente de novo.",
                                "Restart the computer and try again."),
+        needs_wsl:         tr("O suporte a Linux do Windows (WSL) não está funcionando neste computador. Tente de novo: o Windows vai pedir permissão de administrador para instalá-lo e depois pedir para reiniciar.",
+                               "The Windows Linux support (WSL) is not working on this computer. Try again: Windows will ask for administrator permission to install it and then ask for a restart."),
         unknown:           tr("Erro desconhecido.",
                                "Unknown error.")
     };

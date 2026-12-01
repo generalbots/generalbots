@@ -1,6 +1,7 @@
 //! Windows-specific host implementations: registry reads, WSL detection,
 //! disk space and UAC elevation.
 
+use std::ffi::c_void;
 use std::io;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -164,10 +165,50 @@ pub(super) fn disk_free_space(path: &Path) -> io::Result<u64> {
     Ok(free_bytes)
 }
 
+/// Unix time Windows last booted: now minus the tick count.
+pub(super) fn boot_time_unix() -> Option<i64> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    // SAFETY: GetTickCount64 takes no arguments and cannot fail.
+    let up_secs = unsafe { GetTickCount64() } / 1000;
+    i64::try_from(now.checked_sub(up_secs)?).ok()
+}
+
+const SEE_MASK_NOCLOSEPROCESS: u32 = 0x0000_0040;
+const SW_HIDE: i32 = 0;
+const WAIT_OBJECT_0: u32 = 0;
+const WAIT_TIMEOUT: u32 = 0x0000_0102;
+/// The install downloads the WSL package; allow a slow connection.
+const INSTALL_WAIT_MS: u32 = 30 * 60 * 1000;
+
+/// SHELLEXECUTEINFOW.  Windows reads the fields; Rust only fills them.
+#[allow(dead_code)]
+#[repr(C)]
+struct ShellExecuteInfoW {
+    cb_size: u32,
+    f_mask: u32,
+    hwnd: *mut c_void,
+    verb: *const u16,
+    file: *const u16,
+    parameters: *const u16,
+    directory: *const u16,
+    show: i32,
+    inst_app: *mut c_void,
+    id_list: *mut c_void,
+    class: *const u16,
+    hkey_class: *mut c_void,
+    hot_key: u32,
+    icon_or_monitor: *mut c_void,
+    process: *mut c_void,
+}
+
 /// Runs exactly `<System32>\wsl.exe --install --no-distribution` through
-/// a UAC prompt.  Takes no caller-supplied arguments: the elevated command
-/// line is fixed so nothing user-controlled can reach it.
-pub(super) fn run_wsl_install_elevated() -> io::Result<()> {
+/// a UAC prompt with its console hidden, waits for it and returns its exit
+/// code.  Takes no caller-supplied arguments: the elevated command line is
+/// fixed so nothing user-controlled can reach it.
+pub(super) fn run_wsl_install_elevated() -> io::Result<i32> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
 
@@ -180,23 +221,52 @@ pub(super) fn run_wsl_install_elevated() -> io::Result<()> {
     let parameters: Vec<u16> =
         OsStr::new(params).encode_wide().chain(Some(0)).collect();
 
-    let result = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            operation.as_ptr(),
-            file.as_ptr(),
-            parameters.as_ptr(),
-            std::ptr::null(),
-            0,
-        )
+    let mut info = ShellExecuteInfoW {
+        cb_size: std::mem::size_of::<ShellExecuteInfoW>() as u32,
+        f_mask: SEE_MASK_NOCLOSEPROCESS,
+        hwnd: std::ptr::null_mut(),
+        verb: operation.as_ptr(),
+        file: file.as_ptr(),
+        parameters: parameters.as_ptr(),
+        directory: std::ptr::null(),
+        show: SW_HIDE,
+        inst_app: std::ptr::null_mut(),
+        id_list: std::ptr::null_mut(),
+        class: std::ptr::null(),
+        hkey_class: std::ptr::null_mut(),
+        hot_key: 0,
+        icon_or_monitor: std::ptr::null_mut(),
+        process: std::ptr::null_mut(),
     };
-    if (result as isize) <= 32 {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            format!("ShellExecuteW returned {}", result as isize),
-        ));
+    // SAFETY: `info` is a fully initialised SHELLEXECUTEINFOW whose string
+    // pointers stay alive (the Vecs above) for the whole call.
+    let launched = unsafe { ShellExecuteExW(&mut info) };
+    if launched == 0 {
+        // A refused UAC prompt is ERROR_CANCELLED (1223).
+        return Err(io::Error::last_os_error());
     }
-    Ok(())
+    if info.process.is_null() {
+        return Err(io::Error::other("the elevated install started without a process handle"));
+    }
+    // SAFETY: `info.process` is a process handle we own until CloseHandle.
+    let waited = unsafe { WaitForSingleObject(info.process, INSTALL_WAIT_MS) };
+    let mut exit_code: u32 = 0;
+    let read = if waited == WAIT_OBJECT_0 {
+        // SAFETY: valid handle and a valid out pointer.
+        unsafe { GetExitCodeProcess(info.process, &mut exit_code) }
+    } else {
+        0
+    };
+    let read_error = io::Error::last_os_error();
+    // SAFETY: the handle came from ShellExecuteExW and is closed once.
+    unsafe { CloseHandle(info.process) };
+    if waited == WAIT_TIMEOUT {
+        return Err(io::Error::new(io::ErrorKind::TimedOut, "the WSL install did not finish in time"));
+    }
+    if waited != WAIT_OBJECT_0 || read == 0 {
+        return Err(read_error);
+    }
+    Ok(exit_code as i32)
 }
 
 #[link(name = "kernel32")]
@@ -207,16 +277,13 @@ extern "system" {
         total_bytes: *mut u64,
         total_free_bytes: *mut u64,
     ) -> i32;
+    fn GetTickCount64() -> u64;
+    fn WaitForSingleObject(handle: *mut c_void, milliseconds: u32) -> u32;
+    fn GetExitCodeProcess(handle: *mut c_void, exit_code: *mut u32) -> i32;
+    fn CloseHandle(handle: *mut c_void) -> i32;
 }
 
 #[link(name = "shell32")]
 extern "system" {
-    fn ShellExecuteW(
-        hwnd: *mut std::ffi::c_void,
-        operation: *const u16,
-        file: *const u16,
-        parameters: *const u16,
-        directory: *const u16,
-        show_cmd: i32,
-    ) -> *mut std::ffi::c_void;
+    fn ShellExecuteExW(info: *mut ShellExecuteInfoW) -> i32;
 }

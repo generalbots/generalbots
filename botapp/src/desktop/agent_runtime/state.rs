@@ -144,6 +144,12 @@ pub(crate) struct PersistedState {
     /// Persisted last error so it survives an app restart.
     #[serde(default)]
     pub last_error: Option<LastError>,
+    /// Unix time the elevated WSL install last ran to a successful exit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wsl_install_launched_at: Option<i64>,
+    /// Unix time the person was last asked to restart Windows for WSL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reboot_requested_at: Option<i64>,
 }
 
 impl PersistedState {
@@ -157,6 +163,8 @@ impl PersistedState {
             release_tag: format!("gbgov-agent-runtime-v{PINNED_RUNTIME_VERSION}"),
             runtime_version: PINNED_RUNTIME_VERSION.to_string(),
             last_error: None,
+            wsl_install_launched_at: None,
+            reboot_requested_at: None,
         }
     }
 

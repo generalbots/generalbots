@@ -13,6 +13,7 @@ mod removal;
 pub(crate) mod state;
 #[cfg(any(test, all(target_os = "windows", feature = "gblite")))]
 mod watchdog;
+mod wsl_gate;
 
 pub(crate) use commands::AgentRuntimeManager;
 pub(crate) use removal::{remove as remove_runtime, RemovalResult};
@@ -43,6 +44,8 @@ pub(crate) mod tests {
         command_results: Mutex<HashMap<String, (i32, String, String)>>,
         elevated_calls: Mutex<Vec<String>>,
         elevated_fail: bool,
+        elevated_exit: i32,
+        boot_time: Option<i64>,
         download_data: Mutex<HashMap<String, Vec<u8>>>,
         download_fail: bool,
         sha256_override: Mutex<Option<String>>,
@@ -64,6 +67,8 @@ pub(crate) mod tests {
                 command_results: Mutex::new(HashMap::new()),
                 elevated_calls: Mutex::new(Vec::new()),
                 elevated_fail: false,
+                elevated_exit: 0,
+                boot_time: None,
                 download_data: Mutex::new(HashMap::new()),
                 download_fail: false,
                 sha256_override: Mutex::new(None),
@@ -111,6 +116,12 @@ pub(crate) mod tests {
         pub(crate) fn with_elevated_fail(mut self) -> Self {
             self.elevated_fail = true; self
         }
+        pub(crate) fn with_elevated_exit(mut self, code: i32) -> Self {
+            self.elevated_exit = code; self
+        }
+        pub(crate) fn with_boot_time(mut self, unix_secs: i64) -> Self {
+            self.boot_time = Some(unix_secs); self
+        }
         pub(crate) fn with_download(self, url: &str, data: Vec<u8>) -> Self {
             self.download_data.lock().expect("lock").insert(url.into(), data); self
         }
@@ -133,6 +144,7 @@ pub(crate) mod tests {
         fn wsl_installed(&self) -> bool { self.wsl_installed }
         fn virtualization_available(&self) -> bool { self.virtualization }
         fn wsl_reboot_pending(&self) -> bool { self.wsl_reboot_pending }
+        fn boot_time_unix(&self) -> Option<i64> { self.boot_time }
 
         fn distro_registered(&self, name: &str) -> bool {
             self.distros.contains_key(name)
@@ -189,13 +201,13 @@ pub(crate) mod tests {
             }
             Ok((0, String::new(), String::new()))
         }
-        fn run_wsl_install_elevated(&self) -> io::Result<()> {
+        fn run_wsl_install_elevated(&self) -> io::Result<i32> {
             self.elevated_calls.lock().expect("lock")
                 .push("wsl --install --no-distribution".into());
             if self.elevated_fail {
-                Err(io::Error::new(io::ErrorKind::PermissionDenied, "UAC denied"))
+                Err(io::Error::from_raw_os_error(1223))
             } else {
-                Ok(())
+                Ok(self.elevated_exit)
             }
         }
         fn download(

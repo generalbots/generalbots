@@ -47,6 +47,17 @@ pub(crate) fn idle_partial(has_error: bool) -> (&'static str, bool) {
     }
 }
 
+/// State shown while WSL does not work: when the last attempt failed on WSL
+/// itself, its error is shown with Retry instead of a bare "not installed".
+pub(crate) fn wsl_failure_state(detected: &'static str, last_error: Option<&LastError>) -> &'static str {
+    let wsl_error = last_error.is_some_and(|e| matches!(e.code.as_str(), "wsl_failed" | "needs_wsl"));
+    if detected == "needs_wsl" && wsl_error {
+        "broken"
+    } else {
+        detected
+    }
+}
+
 /// After an attempt ended with `code`, write the error to `state.json`
 /// when the step that failed did not.
 pub(crate) fn record_unreported(host: &dyn RuntimeHost, state_path: &Path, step: Option<&str>, code: &str) {
@@ -116,6 +127,14 @@ mod tests {
         record_unreported(&host, path, Some("wsl"), "cancelled");
         let state = PersistedState::load(&host.read_file(path).expect("read")).expect("decode");
         assert!(state.last_error.is_none());
+    }
+
+    #[test]
+    fn a_failed_wsl_install_is_shown_as_failed_not_as_not_installed() {
+        let error = LastError { step: "wsl".into(), code: "wsl_failed".into(), detail: "exit code 1".into() };
+        assert_eq!(wsl_failure_state("needs_wsl", Some(&error)), "broken");
+        assert_eq!(wsl_failure_state("needs_wsl", None), "needs_wsl");
+        assert_eq!(wsl_failure_state("needs_reboot", Some(&error)), "needs_reboot");
     }
 
     #[test]

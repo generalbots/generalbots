@@ -216,9 +216,19 @@
     policy_blocked: "agent.status-policy-blocked"
   };
 
+  /* WSL outcomes get a sentence that says what to do; wsl's reason follows. */
+  var WSL_KEYS = {
+    needs_reboot: "agent.state-needs-reboot",
+    needs_wsl: "agent.state-needs-wsl",
+    wsl_failed: "agent.state-wsl-failed"
+  };
+
   function stoppedReason(s) {
-    var detail = s.last_error && s.last_error.detail;
-    if (detail) { return String(detail); }
+    var err = s.last_error || {};
+    var detail = err.detail ? String(err.detail) : "";
+    var wslKey = WSL_KEYS[err.code] || WSL_KEYS[s.state];
+    if (wslKey) { return t(wslKey) + (detail ? " (" + detail + ")" : ""); }
+    if (detail) { return detail; }
     return STOPPED_KEYS[s.state] ? t(STOPPED_KEYS[s.state]) : String(s.state);
   }
 

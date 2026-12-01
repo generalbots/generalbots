@@ -85,8 +85,10 @@ pub fn agent_runtime_status(
         if let Ok(data) = host.read_file(&state_path) {
             if let Ok(ps) = super::state::PersistedState::load(&data) {
                 status.last_error = ps.last_error;
-                // paused: cancelled but resumable state on disk.
-                if ps.completed_step.is_some()
+                // paused: cancelled but resumable state on disk.  A state
+                // owing a restart or WSL is never shown as paused.
+                if status.state == "installing"
+                    && ps.completed_step.is_some()
                     && ps.completed_step != Some(super::state::ProvisionStep::Done)
                     && !_mgr.running.load(Ordering::Relaxed)
                 {
@@ -94,6 +96,8 @@ pub fn agent_runtime_status(
                 }
             }
         }
+
+        status.state = super::watchdog::wsl_failure_state(status.state, status.last_error.as_ref());
 
         if _mgr.running.load(Ordering::Relaxed) {
             status.state = "installing";

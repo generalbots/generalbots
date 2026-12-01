@@ -50,6 +50,8 @@ pub(crate) trait RuntimeHost: Send + Sync {
     fn wsl_installed(&self) -> bool { false }
     fn virtualization_available(&self) -> bool { true }
     fn wsl_reboot_pending(&self) -> bool { false }
+    /// Unix time Windows last booted, when known.
+    fn boot_time_unix(&self) -> Option<i64> { None }
     fn distro_registered(&self, name: &str) -> bool;
     fn distro_base_path(&self, name: &str) -> Option<PathBuf>;
 
@@ -81,7 +83,9 @@ pub(crate) trait RuntimeHost: Send + Sync {
     /// Run `wsl.exe --install --no-distribution` through a UAC prompt.
     /// Takes no caller-supplied arguments: the elevated command line is
     /// fixed so nothing user-controlled can reach it.
-    fn run_wsl_install_elevated(&self) -> io::Result<()>;
+    /// Waits for the install to end and returns its exit code; a refused
+    /// prompt is an error.
+    fn run_wsl_install_elevated(&self) -> io::Result<i32>;
 
     fn download(
         &self, url: &str, dest: &Path, expected_size: u64,
@@ -152,6 +156,11 @@ impl RuntimeHost for SystemHost {
         #[cfg(not(windows))] { false }
     }
 
+    fn boot_time_unix(&self) -> Option<i64> {
+        #[cfg(windows)] { windows_impl::boot_time_unix() }
+        #[cfg(not(windows))] { None }
+    }
+
     fn distro_registered(&self, name: &str) -> bool {
         #[cfg(windows)] { windows_impl::distro_registered(name) }
         #[cfg(not(windows))] { let _ = name; false }
@@ -193,12 +202,12 @@ impl RuntimeHost for SystemHost {
             .no_console_window()
             .output()?;
         let code = output.status.code().unwrap_or(-1);
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let stdout = super::wsl_gate::decode_output(&output.stdout);
+        let stderr = super::wsl_gate::decode_output(&output.stderr);
         Ok((code, stdout, stderr))
     }
 
-    fn run_wsl_install_elevated(&self) -> io::Result<()> {
+    fn run_wsl_install_elevated(&self) -> io::Result<i32> {
         #[cfg(windows)] { windows_impl::run_wsl_install_elevated() }
         #[cfg(not(windows))] {
             Err(io::Error::new(io::ErrorKind::Unsupported, "elevation not available"))

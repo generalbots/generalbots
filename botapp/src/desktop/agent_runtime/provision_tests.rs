@@ -261,6 +261,143 @@ fn last_error_cleared_on_success() {
     assert!(ps.last_error.is_none());
 }
 
+fn now() -> i64 { chrono::Utc::now().timestamp() }
+
+fn saved_state(host: &FakeHost) -> PersistedState {
+    let data = host.read_file(Path::new("/stack/agent-runtime/state.json")).expect("state");
+    PersistedState::load(&data).expect("decode")
+}
+
+fn downloaded_state() -> PersistedState {
+    let mut ps = PersistedState::new();
+    ps.completed_step = Some(ProvisionStep::RootfsDownload);
+    ps.rootfs_file = Some("rootfs.tar.gz".into());
+    ps.rootfs_sha256 = Some(rootfs_sha256());
+    ps.image_file = Some("image.tar.xz".into());
+    ps.image_sha256 = Some(image_sha256());
+    ps
+}
+
+#[test]
+fn first_attempt_without_wsl_launches_install_and_owes_a_restart() {
+    let host = FakeHost::new()
+        .with_boot_time(now() - 3_600)
+        .with_download(&manifest_url(), manifest_json());
+    let events = TestEvents::new();
+    let cancel = AtomicBool::new(false);
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
+    assert_eq!(host.elevated_calls().len(), 1);
+    assert!(events.error_codes().contains(&"needs_reboot".to_string()));
+    let ps = saved_state(&host);
+    assert!(ps.wsl_install_launched_at.is_some());
+    assert!(ps.last_error.is_none());
+    assert!(!events.progress_steps().contains(&"rootfs_download".to_string()));
+}
+
+#[test]
+fn install_with_non_zero_exit_code_is_wsl_failed_with_the_code() {
+    let host = FakeHost::new().with_elevated_exit(1);
+    let events = TestEvents::new();
+    let cancel = AtomicBool::new(false);
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("wsl_failed"));
+    let ps = saved_state(&host);
+    let error = ps.last_error.expect("error");
+    assert_eq!(error.code, "wsl_failed");
+    assert!(error.detail.contains("exit code 1"), "{}", error.detail);
+    assert!(ps.wsl_install_launched_at.is_none());
+}
+
+#[test]
+fn refused_prompt_is_wsl_failed_with_a_plain_reason() {
+    let host = FakeHost::new().with_elevated_fail();
+    let events = TestEvents::new();
+    let cancel = AtomicBool::new(false);
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("wsl_failed"));
+    let error = saved_state(&host).last_error.expect("error");
+    assert!(error.detail.contains("refused"), "{}", error.detail);
+}
+
+#[test]
+fn second_attempt_while_a_restart_is_owed_neither_downloads_nor_imports() {
+    let mut ps = PersistedState::new();
+    ps.completed_step = Some(ProvisionStep::WslInstall);
+    ps.wsl_install_launched_at = Some(now() - 60);
+    let host = full_host()
+        .with_wsl_installed(false)
+        .with_wsl_reboot_pending(true)
+        .with_boot_time(now() - 3_600)
+        .with_file("/stack/agent-runtime/state.json", ps.to_json().expect("json"));
+    let events = TestEvents::new();
+    let cancel = AtomicBool::new(false);
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
+    assert!(host.elevated_calls().is_empty());
+    assert!(!events.progress_steps().contains(&"rootfs_download".to_string()));
+    assert!(!events.progress_steps().contains(&"distro_import".to_string()));
+    assert!(!host.file_exists(Path::new("/stack/agent-runtime/rootfs.tar.gz")));
+}
+
+#[test]
+fn downloaded_rootfs_with_broken_wsl_and_pending_restart_is_not_imported() {
+    let host = full_host()
+        .with_wsl_installed(false)
+        .with_wsl_reboot_pending(true)
+        .with_boot_time(now() - 3_600)
+        .with_file("/stack/agent-runtime/state.json", downloaded_state().to_json().expect("json"));
+    let events = TestEvents::new();
+    let cancel = AtomicBool::new(false);
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
+    assert!(host.elevated_calls().is_empty());
+    assert!(!events.error_codes().contains(&"import_failed".to_string()));
+}
+
+#[test]
+fn after_a_restart_with_wsl_still_missing_the_install_runs_again_once() {
+    let mut ps = downloaded_state();
+    ps.wsl_install_launched_at = Some(now() - 7_200);
+    ps.reboot_requested_at = Some(now() - 7_200);
+    let host = full_host()
+        .with_wsl_installed(false)
+        .with_wsl_reboot_pending(true)
+        .with_boot_time(now() - 600)
+        .with_file("/stack/agent-runtime/state.json", ps.to_json().expect("json"));
+    let cancel = AtomicBool::new(false);
+    let events = TestEvents::new();
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
+    assert_eq!(host.elevated_calls().len(), 1);
+    // The same boot: a restart is owed, the install is not launched again.
+    let events = TestEvents::new();
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
+    assert_eq!(host.elevated_calls().len(), 1);
+}
+
+#[test]
+fn import_failure_carries_the_first_line_wsl_printed() {
+    let host = full_host()
+        .with_file("/stack/agent-runtime/state.json", downloaded_state().to_json().expect("json"))
+        .with_command_result("wsl", 1, "", "\r\nThe file is not a valid archive.\r\nmore text\r\n");
+    let events = TestEvents::new();
+    let cancel = AtomicBool::new(false);
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("import_failed"));
+    let error = saved_state(&host).last_error.expect("error");
+    assert_eq!(error.detail, "wsl --import failed: The file is not a valid archive.");
+}
+
+#[test]
+fn import_failure_from_a_broken_wsl_is_needs_wsl() {
+    let host = full_host()
+        .with_file("/stack/agent-runtime/state.json", downloaded_state().to_json().expect("json"))
+        .with_command_result(
+            "wsl", -1,
+            "Class not registered\r\nError code: Wsl/CallMsi/Install/REGDB_E_CLASSNOTREG\r\n", "",
+        );
+    let events = TestEvents::new();
+    let cancel = AtomicBool::new(false);
+    assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_wsl"));
+    let error = saved_state(&host).last_error.expect("error");
+    assert_eq!(error.code, "needs_wsl");
+    assert!(error.detail.contains("REGDB_E_CLASSNOTREG"), "{}", error.detail);
+}
+
 #[test]
 fn only_our_distro_name_in_commands() {
     assert_eq!(crate::desktop::agent_runtime::state::DISTRO_NAME, "GeneralBotsLite");
