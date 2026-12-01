@@ -119,12 +119,31 @@ impl OsAbstraction for WindowsAbstraction {
     fn set_readonly_owner(&self, path: &std::path::Path) -> Result<(), String> {
         #[cfg(windows)]
         {
+            let sid = SafeCommand::new("whoami")
+                .and_then(|c| c.arg("/user"))
+                .and_then(|c| c.arg("/fo"))
+                .and_then(|c| c.arg("csv"))
+                .and_then(|c| c.arg("/nh"))
+                .ok()
+                .and_then(|c| c.execute().ok())
+                .and_then(|o| sid_from_whoami_csv(&String::from_utf8_lossy(&o.stdout)));
+            let domain = std::env::var("USERDOMAIN").ok();
+            let user = std::env::var("USERNAME").ok();
+            // Removing inheritance without granting the current user would
+            // lock the app out of its own file: leave it unchanged instead.
+            let account = current_user_account(sid.as_deref(), domain.as_deref(), user.as_deref())
+                .ok_or_else(|| {
+                    "icacls set_readonly_owner: current user unknown, permissions left unchanged"
+                        .to_string()
+                })?;
             let path_str = path.to_string_lossy();
             let disable_inherit = SafeCommand::new("icacls")
                 .and_then(|c| c.trusted_arg(path_str.as_ref()))
-                .and_then(|c| c.arg("/inheritance:r"))
-                .and_then(|c| c.arg("/grant"))
-                .and_then(|c| c.arg("Administrator:F"))
+                .and_then(|c| {
+                    owner_only_args(&account)
+                        .iter()
+                        .try_fold(c, |cmd, arg| cmd.trusted_arg(arg))
+                })
                 .and_then(|c| c.execute())
                 .map_err(|e| format!("icacls execution failed: {e}"))?;
 
@@ -177,10 +196,82 @@ impl OsAbstraction for WindowsAbstraction {
     }
 }
 
+/// The current user's SID from `whoami /user /fo csv /nh`, whose output is
+/// `"DOMAIN\user","S-1-5-21-..."` in every Windows language.
+#[cfg(any(windows, test))]
+fn sid_from_whoami_csv(out: &str) -> Option<String> {
+    let line = out.lines().find(|l| !l.trim().is_empty())?;
+    let sid = line.rsplit(',').next()?.trim().trim_matches('"');
+    let well_formed = sid.starts_with("S-1-")
+        && sid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    well_formed.then(|| sid.to_string())
+}
+
+/// The icacls account of the current user: `*SID` when known, otherwise
+/// `DOMAIN\user` (or `user`) from the environment; `None` when unknown.
+#[cfg(any(windows, test))]
+fn current_user_account(sid: Option<&str>, domain: Option<&str>, user: Option<&str>) -> Option<String> {
+    let present = |v: Option<&str>| v.map(str::trim).filter(|s| !s.is_empty());
+    if let Some(sid) = present(sid) {
+        return Some(format!("*{sid}"));
+    }
+    let user = present(user)?;
+    Some(match present(domain) {
+        Some(domain) => format!("{domain}\\{user}"),
+        None => user.to_string(),
+    })
+}
+
+/// icacls arguments after the path for an owner-only file: inheritance
+/// removed, full control for the current user, for SYSTEM and for the
+/// Administrators group (well-known SIDs, language-independent).
+#[cfg(any(windows, test))]
+fn owner_only_args(account: &str) -> Vec<String> {
+    vec![
+        "/inheritance:r".to_string(),
+        "/grant:r".to_string(),
+        format!("{account}:F"),
+        "*S-1-5-18:F".to_string(),
+        "*S-1-5-32-544:F".to_string(),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::os_abstraction::get_abstraction;
+
+    #[test]
+    fn sid_is_read_from_whoami_csv() {
+        let out = "\"desktop-1\\maria\",\"S-1-5-21-1111-2222-3333-1001\"\r\n";
+        assert_eq!(sid_from_whoami_csv(out).as_deref(), Some("S-1-5-21-1111-2222-3333-1001"));
+        assert_eq!(sid_from_whoami_csv("\r\n\"a\\b\",\"S-1-5-18\"").as_deref(), Some("S-1-5-18"));
+        assert!(sid_from_whoami_csv("").is_none());
+        assert!(sid_from_whoami_csv("\"a\\b\",\"not a sid\"").is_none());
+        assert!(sid_from_whoami_csv("ERRO: acesso negado").is_none());
+    }
+
+    #[test]
+    fn current_user_prefers_the_sid_then_the_names() {
+        assert_eq!(
+            current_user_account(Some("S-1-5-21-1-2-3-1001"), Some("PC"), Some("maria")).as_deref(),
+            Some("*S-1-5-21-1-2-3-1001")
+        );
+        assert_eq!(current_user_account(None, Some("PC"), Some("maria")).as_deref(), Some("PC\\maria"));
+        assert_eq!(current_user_account(Some(" "), Some(""), Some("maria")).as_deref(), Some("maria"));
+        assert!(current_user_account(None, Some("PC"), None).is_none());
+        assert!(current_user_account(None, None, Some("  ")).is_none());
+    }
+
+    #[test]
+    fn owner_only_args_never_name_a_localized_account() {
+        let args = owner_only_args("*S-1-5-21-1-2-3-1001");
+        assert_eq!(
+            args,
+            vec!["/inheritance:r", "/grant:r", "*S-1-5-21-1-2-3-1001:F", "*S-1-5-18:F", "*S-1-5-32-544:F"]
+        );
+        assert!(!args.iter().any(|a| a.contains("Administrator:")));
+    }
 
     #[test]
     fn test_windows_platform() {
