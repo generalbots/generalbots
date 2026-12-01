@@ -284,6 +284,24 @@ pub(crate) fn grants_collab_access(role: Option<&str>) -> bool {
     matches!(role, Some("viewer" | "commenter" | "editor" | "owner"))
 }
 
+/// A comment or reaction write needs at least the commenter capability. An
+/// explicit low grant wins over the admin shortcut: a caller who was given
+/// `viewer` on this resource must not write comments on it (#3059). With no
+/// grant at all the admin/super-admin bypass still applies, so administrators
+/// can moderate resources that were never shared explicitly.
+pub(crate) fn has_comment_access(
+    conn: &mut PgConnection,
+    user: &AuthenticatedUser,
+    resource_type: &str,
+    resource_id: &str,
+) -> bool {
+    match effective_role(conn, user, resource_type, resource_id).as_deref() {
+        Some("viewer") => false,
+        Some("commenter" | "editor" | "owner") => true,
+        _ => user.is_admin() || user.is_super_admin(),
+    }
+}
+
 /// Gate every collab REST handler on the caller's relationship to the target
 /// resource. Scope is derived from verified claims only: the `AuthenticatedUser`
 /// extracted by the auth middleware (admin flags, user id, email, domain). The

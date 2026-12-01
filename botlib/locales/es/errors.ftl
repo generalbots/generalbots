@@ -331,3 +331,5 @@ error-file-empty = The uploaded file is empty.
 error-file-extension-blocked = Files with the .{ $extension } extension are not allowed.
 error-file-extension-unknown = The .{ $extension } extension is not recognised.
 error-file-name-invalid = The file name is not valid.
+error-collab-comment-denied = Un visor no puede comentar en este recurso.
+error-collab-link-limit = Este recurso ya tiene el número máximo de enlaces para compartir.

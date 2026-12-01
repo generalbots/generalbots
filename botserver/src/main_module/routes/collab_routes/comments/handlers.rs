@@ -203,13 +203,47 @@ pub async fn create_comment(
         .conn
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    // #3015 — a reply belongs to the parent's resource, not to whatever the
+    // panel that posted it addressed. Replying to a range comment from the
+    // aggregated document panel used to store the reply under the plain
+    // document, so the range-scoped panel never showed it.
+    let (resource_type, resource_id) = match parent_id {
+        Some(parent) => {
+            #[derive(QueryableByName)]
+            struct ParentRow {
+                #[diesel(sql_type = Text)]
+                resource_type: String,
+                #[diesel(sql_type = Text)]
+                resource_id: String,
+            }
+            match diesel::sql_query(
+                "SELECT resource_type, resource_id FROM collab_comments WHERE id = $1",
+            )
+            .bind::<SqlUuid, _>(parent)
+            .get_result::<ParentRow>(&mut conn)
+            .optional()
+            {
+                Ok(Some(row)) => (row.resource_type, row.resource_id),
+                Ok(None) => {
+                    return Err(err(
+                        locale,
+                        StatusCode::BAD_REQUEST,
+                        "error-collab-invalid-parent",
+                    ))
+                }
+                Err(e) => return Err(err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e)),
+            }
+        }
+        None => (req.resource_type.clone(), req.resource_id.clone()),
+    };
     // #2768 — identity is bound from verified claims (actor id above); a
-    // writer must also have a grant on the target resource.
-    if !has_collab_access(&mut conn, &user, &req.resource_type, &req.resource_id) {
+    // writer must also have a grant on the target resource. #3059 — a viewer
+    // grant (or any grant below commenter) may read but not write comments.
+    if !has_comment_access(&mut conn, &user, &req.resource_type, &req.resource_id) {
         return Err(err(
             locale,
             StatusCode::FORBIDDEN,
-            "error-collab-owner-only",
+            "error-collab-comment-denied",
         ));
     }
 
@@ -226,8 +260,8 @@ pub async fn create_comment(
          (resource_type, resource_id, author_id, author_name, parent_id, body, mentions) \
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text, created_at",
     )
-    .bind::<Text, _>(&req.resource_type)
-    .bind::<Text, _>(&req.resource_id)
+    .bind::<Text, _>(&resource_type)
+    .bind::<Text, _>(&resource_id)
     .bind::<Text, _>(&author_id)
     .bind::<Text, _>(&author_name)
     .bind::<Nullable<SqlUuid>, _>(parent_id)
@@ -237,9 +271,7 @@ pub async fn create_comment(
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     botlog::safe_info!(
-        "collab comment created by {author_id} on {}:{}",
-        req.resource_type,
-        req.resource_id
+        "collab comment created by {author_id} on {resource_type}:{resource_id}"
     );
     if !mentions.is_empty() {
         info!("collab mentions: {:?}", mentions);
@@ -249,8 +281,8 @@ pub async fn create_comment(
         &mut conn,
         &author_id,
         &author_name,
-        &req.resource_type,
-        &req.resource_id,
+        &resource_type,
+        &resource_id,
         "comment",
         &serde_json::json!({ "body_len": body.chars().count(), "reply": req.parent_id.is_some() }),
     );
@@ -262,8 +294,8 @@ pub async fn create_comment(
         let pool = state.conn.clone();
         let task_author_id = author_id.clone();
         let task_author_name = author_name.clone();
-        let task_resource_type = req.resource_type.clone();
-        let task_resource_id = req.resource_id.clone();
+        let task_resource_type = resource_type.clone();
+        let task_resource_id = resource_id.clone();
         let task_mentions = mentions.clone();
         let task_body = body.clone();
         let task_caller_org_id = caller_org_id;
@@ -283,8 +315,8 @@ pub async fn create_comment(
 
     Ok(Json(CommentItem {
         id: created.id,
-        resource_type: req.resource_type,
-        resource_id: req.resource_id,
+        resource_type,
+        resource_id,
         author_id,
         author_name,
         parent_id: req.parent_id,

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Shared presentation</title>
+    <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+    <link rel="stylesheet" href="/suite/slides/slides-shared.css" />
+</head>
+<body class="slides-shared-body">
+    <!-- #3059 — a share link is opened by a reader with no session: standalone
+         page, no shell, no editor, no toolbar. -->
+    <header class="slides-shared-bar">
+        <span class="slides-shared-title" id="sharedTitle" data-i18n="slides-shared-title">Shared presentation</span>
+        <span class="slides-shared-badge" id="sharedBadge" hidden data-i18n="docs-shared-readonly">Read-only</span>
+    </header>
+
+    <main class="slides-shared-main">
+        <p class="slides-shared-state" id="sharedState" role="status" aria-live="polite" data-i18n="docs-shared-loading">Loading shared document…</p>
+        <div class="slides-shared-deck" id="sharedDeck" hidden></div>
+    </main>
+
+    <footer class="slides-shared-footer">
+        <span id="sharedNotice" data-i18n="slides-shared-notice">This presentation was shared as a read-only link.</span>
+    </footer>
+
+    <script src="/suite/slides/slides-shared.js"></script>
+</body>
+</html>

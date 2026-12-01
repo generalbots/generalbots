@@ -369,3 +369,5 @@ chat-drive-list-empty-query = No files matching “{ $query }” were found in y
 chat-drive-list-heading = Files in your Drive (newest first, up to { $limit }):
 chat-drive-list-heading-query = Files in your Drive matching “{ $query }” (newest first, up to { $limit }):
 chat-drive-open = Open in Drive
+error-collab-comment-denied = A viewer cannot comment on this resource.
+error-collab-link-limit = This resource already has the maximum number of share links.

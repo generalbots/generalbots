@@ -12,7 +12,8 @@ use crate::handlers::{
     handle_list_cursors, handle_list_media, handle_list_presentations, handle_list_selections,
     handle_load_presentation, handle_new_presentation, handle_refine_deck,
     handle_remove_transition, handle_rename_presentation, handle_reorder_slides,
-    handle_save_presentation, handle_search_presentations, handle_set_transition, handle_slides_ai,
+    handle_save_presentation, handle_search_presentations, handle_set_transition,
+    handle_shared_presentation, handle_slides_ai,
     handle_start_presenter, handle_update_cursor, handle_update_element, handle_update_media,
     handle_update_presenter, handle_update_selection, handle_update_slide_notes,
 };
@@ -27,6 +28,12 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
 {
     Router::new()
         .merge(crate::ui_fragments::configure())
+        // #3059 — the share-link reader is unauthenticated and must be
+        // registered before `/api/slides/:id`, or axum treats "shared" as an id.
+        .route(
+            "/api/slides/shared/:token",
+            get(handle_shared_presentation::<D>),
+        )
         .route("/api/slides/list", get(handle_list_presentations::<D>))
         .route("/api/slides/search", get(handle_search_presentations::<D>))
         .route("/api/slides/load", get(handle_load_presentation::<D>))

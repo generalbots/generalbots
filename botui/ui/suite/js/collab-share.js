@@ -273,7 +273,13 @@
           // #2253 — a link opens the read-only viewer, not the editor shell:
           // an anonymous reader has no session, so `/suite/docs/editor.html`
           // would answer a login redirect instead of the document.
-          var url = (linkBase || window.location.origin) + "/suite/docs/shared.html?link=" + l.token;
+          // #3059 — the viewer is per resource type: a Slides token resolves
+          // only through `/api/slides/shared/:token`, so sending it to the docs
+          // viewer answered "no longer available".
+          var viewer = state.resourceType === "slides"
+            ? "/suite/slides/shared.html?link="
+            : "/suite/docs/shared.html?link=";
+          var url = (linkBase || window.location.origin) + viewer + l.token;
           return '<div class="gbs-link">' +
             '<span class="gbs-link-text">' + esc(url) + '</span>' +
             '<span class="gbs-item-role">' + esc(roleLabel(l.role)) + '</span>' +

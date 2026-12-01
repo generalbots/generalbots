@@ -308,3 +308,5 @@ error-terminal-timeout = The command timed out.
 error-terminal-workspace-stopped = The agent workspace is not running. Finish provisioning (or restart the desktop app), then retry.
 error-time-off-not-found = Time-off request not found.
 error-value-required = A value is required for this service.
+error-collab-comment-denied = 閲覧者はこのリソースにコメントできません。
+error-collab-link-limit = このリソースの共有リンクは上限に達しています。

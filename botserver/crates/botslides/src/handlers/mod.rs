@@ -6,6 +6,7 @@ pub mod export;
 pub mod import;
 pub mod media;
 pub mod presentations;
+pub mod shared_link;
 pub mod presenter;
 pub mod slides;
 
@@ -33,6 +34,7 @@ pub use collab::{
 };
 pub use deckgen::{handle_deck_history, handle_generate_deck, handle_refine_deck};
 pub use export::handle_export_presentation;
+pub use shared_link::handle_shared_presentation;
 pub use import::handle_import_presentation;
 pub use media::{handle_add_media, handle_delete_media, handle_list_media, handle_update_media};
 pub use presentations::{

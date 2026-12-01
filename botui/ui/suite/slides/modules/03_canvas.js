@@ -275,10 +275,31 @@ SlideCanvas.persistElement = function (el, text) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
+  }).then(function (response) {
+    // #3059 — a commenter/viewer grant is refused server-side (403). Leaving
+    // the refused text on screen convinced the user the edit was saved, so
+    // say it and discard the local change by reloading the server copy.
+    if (response.status === 403 || response.status === 401) {
+      if (window.GBToasts && window.GBToasts.show) {
+        window.GBToasts.show(
+          siT("slides-readonly-title", "Read-only"),
+          siT("slides-edit-denied", "This share does not allow editing."),
+          "error"
+        );
+      }
+      var deckId = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "";
+      if (deckId && typeof window.loadDeckById === "function") window.loadDeckById(deckId);
+      return;
+    }
+    if (!response.ok) throw new Error("HTTP " + response.status);
   }).catch(function (err) {
     console.error("[gb-slides] Failed to persist element update:", err);
     if (window.GBToasts && window.GBToasts.show) {
-      window.GBToasts.show("Slides", "Could not save element changes", "error");
+      window.GBToasts.show(
+        siT("slides-readonly-title", "Read-only"),
+        siT("slides-shared-save-failed", "Could not save element changes"),
+        "error"
+      );
     }
   });
   if (window.recordSlidesEdit) window.recordSlidesEdit();

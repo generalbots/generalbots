@@ -369,3 +369,5 @@ chat-drive-list-empty-query = Nessun file corrispondente a{ $query }Sono stati t
 chat-drive-list-heading = File nella tua unità (prima di tutto, fino a { $limit }):
 chat-drive-list-heading-query = File nel tuo Drive corrispondenti a .{ $query } [49] (prima la più recente, fino a { $limit }):
 chat-drive-open = Apri nell'unità
+error-collab-comment-denied = Un visualizzatore non può commentare questa risorsa.
+error-collab-link-limit = Questa risorsa ha già il numero massimo di link di condivisione.

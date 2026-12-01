@@ -340,3 +340,5 @@ memory-forgot-none = 메모리에서 일치하는 내용이 없어 제거된 것
 memory-forgot-one = 완료: 메모리에서 항목 1개를 제거했습니다.
 workspace-step-starting-vm = 가상 머신을 시작하는 중
 workspace-step-starting-vm-detail = 첫 시작에는 몇 분이 걸릴 수 있습니다.
+error-collab-comment-denied = 뷰어는 이 리소스에 댓글을 작성할 수 없습니다.
+error-collab-link-limit = 이 리소스의 공유 링크가 최대 개수에 도달했습니다.

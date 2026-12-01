@@ -245,6 +245,9 @@ fn link_owner_id(user: &AuthenticatedUser, resource_type: &str) -> Option<String
     crate::security::office_owner::verified_owner_id(user)
 }
 
+/// Live share links one resource may hold at a time (#3059).
+const MAX_LINKS_PER_RESOURCE: i64 = 10;
+
 /// `POST /api/collab/links` — create a shareable link granting a role to
 /// anyone with the link, optionally expiring.
 pub async fn create_link(
@@ -277,6 +280,28 @@ pub async fn create_link(
             locale,
             StatusCode::FORBIDDEN,
             "error-collab-owner-only",
+        ));
+    }
+
+    // #3059 — a resource keeps a bounded number of live links; without a cap
+    // one owner could mint an unlimited set of unredeemable bearer tokens.
+    #[derive(QueryableByName)]
+    struct LinkCount {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        count: i64,
+    }
+    let live_links =
+        diesel::sql_query("SELECT COUNT(*)::bigint AS count FROM resource_links WHERE resource_type = $1 AND resource_id = $2 AND (expires_at IS NULL OR expires_at > NOW())")
+            .bind::<Text, _>(&req.resource_type)
+            .bind::<Text, _>(&req.resource_id)
+            .get_result::<LinkCount>(&mut conn)
+            .map(|row| row.count)
+            .unwrap_or(0);
+    if live_links >= MAX_LINKS_PER_RESOURCE {
+        return Err(err(
+            locale,
+            StatusCode::CONFLICT,
+            "error-collab-link-limit",
         ));
     }
 
