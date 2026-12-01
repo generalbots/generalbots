@@ -95,7 +95,7 @@ async fn the_walk_reads_every_nested_secret_of_every_mount() {
     let snapshot = export(&source(), &mounts()).await;
     let counts = snapshot
         .map(|s| s.counts())
-        .unwrap_or_else(|_| Default::default);
+        .unwrap_or_default();
     assert_eq!(
         counts,
         vec![("secret/".to_string(), 3), ("extra/".to_string(), 1)]
@@ -277,7 +277,7 @@ fn rollback_restores_storage_and_files_and_is_repeatable() {
     assert!(StackFacts::read(stack).migrating);
     assert!(layout.roll_back().is_ok());
     let read =
-        |rel: &str| std::fs::read_to_string(stack.join(rel)).unwrap_or_else(|_| Default::default);
+        |rel: &str| std::fs::read_to_string(stack.join(rel)).unwrap_or_default();
     assert_eq!(read("data/vault/core/old"), "former");
     assert!(!stack.join("data/vault/core/new").exists());
     assert_eq!(read(super::INIT_FILE), "former-init");

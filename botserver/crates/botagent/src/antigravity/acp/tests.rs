@@ -329,7 +329,7 @@ impl Script {
         self.log
             .lock()
             .map(|log| log.clone())
-            .unwrap_or_else(|_| Default::default)
+            .unwrap_or_default()
     }
 }
 

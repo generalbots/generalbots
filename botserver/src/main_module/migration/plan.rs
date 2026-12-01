@@ -114,7 +114,7 @@ pub struct DryRunPlan {
 impl DryRunPlan {
     /// The report as the browser and the API return it.
     pub fn to_json(&self) -> Value {
-        serde_json::to_value(self).unwrap_or_else(|_| Default::default)
+        serde_json::to_value(self).unwrap_or_default()
     }
 }
 

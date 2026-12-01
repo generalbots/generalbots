@@ -166,7 +166,7 @@ async fn apply(
                 "phase": "verification",
                 "dry_run": outcome.plan.to_json(),
                 "verification": serde_json::to_value(&outcome.report)
-                    .unwrap_or_else(|_| Default::default),
+                    .unwrap_or_default(),
                 "report_key": outcome.report_key,
                 "audit_key": outcome.audit_key,
             })),

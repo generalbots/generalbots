@@ -143,7 +143,7 @@ fn caller_bot_ids(conn: &mut diesel::PgConnection, user_id: Uuid) -> Vec<Uuid> {
     .bind::<diesel::sql_types::Text, _>(user_id.to_string())
     .load::<Row>(conn)
     .map(|rows| rows.into_iter().map(|row| row.bot_id).collect())
-    .unwrap_or_else(|_| Default::default)
+    .unwrap_or_default()
 }
 
 /// An administrator with no session of its own imports into the deployment's

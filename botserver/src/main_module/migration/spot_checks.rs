@@ -149,7 +149,7 @@ pub async fn conversation(
     .bind::<DieselUuid, _>(session)
     .bind::<diesel::sql_types::BigInt, _>(MAX_SPOT_CHECK_MESSAGES)
     .load(&mut conn)
-    .unwrap_or_else(|_| Default::default);
+    .unwrap_or_default();
 
     let key = message_scope_key(scope.bot_id);
     let mut readable = 0usize;
