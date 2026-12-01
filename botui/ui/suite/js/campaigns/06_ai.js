@@ -37,7 +37,7 @@ window.CampStudio.ai = {
     try {
       var resp = await fetch("/api/crm/ai/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           channel: channel,
           goal: goal,

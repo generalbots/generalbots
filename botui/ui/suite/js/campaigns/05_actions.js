@@ -121,7 +121,7 @@ window.CampStudio.actions = {
     if (!dialog || !listSel) return;
 
     try {
-      var resp = await fetch("/api/crm/lists");
+      var resp = await fetch("/api/crm/lists", { headers: window.CampStudio.authHeaders() });
       if (!resp.ok) throw new Error("Failed to load lists: " + resp.status);
       var lists = await resp.json();
       listSel.innerHTML = lists.map(function (l) {
@@ -166,7 +166,7 @@ window.CampStudio.actions = {
     try {
       var resp = await fetch("/api/crm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ list_id: listId, channels: channels }),
       });
       var data = await resp.json();

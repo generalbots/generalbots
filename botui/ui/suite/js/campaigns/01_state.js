@@ -2,6 +2,38 @@
 
 window.CampStudio = window.CampStudio || {};
 
+// Suite auth token resolution: window.getGBAccessToken() first, then the
+// storage keys the suite login/SSO flows write, legacy gb_token last.
+window.CampStudio.accessToken = function () {
+  try {
+    if (typeof window.getGBAccessToken === "function") {
+      var sessionToken = window.getGBAccessToken();
+      if (sessionToken) return sessionToken;
+    }
+  } catch (e) {
+    console.error("CampStudio accessToken:", e);
+  }
+  var keys = ["gb-access-token", "gb-ws-token", "token", "id_token", "gb_token"];
+  var stores = [window.localStorage, window.sessionStorage];
+  for (var s = 0; s < stores.length; s++) {
+    for (var k = 0; k < keys.length; k++) {
+      var value = stores[s].getItem(keys[k]);
+      if (value) return value;
+    }
+  }
+  return "";
+};
+
+// Headers for the /api/crm/* and /api/instagram/* calls — an explicit
+// Authorization header is never overwritten (the shared fetch interceptor
+// only fills it in when it is missing).
+window.CampStudio.authHeaders = function (extra) {
+  var headers = extra || {};
+  var token = window.CampStudio.accessToken();
+  if (token && !headers["Authorization"]) headers["Authorization"] = "Bearer " + token;
+  return headers;
+};
+
 window.CampStudio.state = {
   channel: "email",
   device: "desktop",
@@ -17,13 +49,13 @@ window.CampStudio.api = {
   instagramUrl: "/api/instagram/campaigns",
 
   async list() {
-    const resp = await fetch(this.baseUrl);
+    const resp = await fetch(this.baseUrl, { headers: window.CampStudio.authHeaders() });
     if (!resp.ok) throw new Error("Failed to list campaigns: " + resp.status);
     return resp.json();
   },
 
   async get(id) {
-    const resp = await fetch(this.baseUrl + "/" + id);
+    const resp = await fetch(this.baseUrl + "/" + id, { headers: window.CampStudio.authHeaders() });
     if (!resp.ok) throw new Error("Failed to get campaign: " + resp.status);
     return resp.json();
   },
@@ -31,7 +63,7 @@ window.CampStudio.api = {
   async create(data) {
     const resp = await fetch(this.baseUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(data),
     });
     if (!resp.ok) throw new Error("Failed to create campaign: " + resp.status);
@@ -41,7 +73,7 @@ window.CampStudio.api = {
   async update(id, data) {
     const resp = await fetch(this.baseUrl + "/" + id, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(data),
     });
     if (!resp.ok) throw new Error("Failed to update campaign: " + resp.status);
@@ -49,7 +81,10 @@ window.CampStudio.api = {
   },
 
   async remove(id) {
-    const resp = await fetch(this.baseUrl + "/" + id, { method: "DELETE" });
+    const resp = await fetch(this.baseUrl + "/" + id, {
+      method: "DELETE",
+      headers: window.CampStudio.authHeaders(),
+    });
     if (!resp.ok) throw new Error("Failed to delete campaign: " + resp.status);
   },
 
@@ -57,7 +92,7 @@ window.CampStudio.api = {
   async approval(id, action) {
     const resp = await fetch(this.baseUrl + "/" + id + "/approval", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: action }),
     });
     if (!resp.ok) throw new Error("Approval failed: " + resp.status);
@@ -65,14 +100,16 @@ window.CampStudio.api = {
   },
 
   async recipients(id) {
-    const resp = await fetch(this.baseUrl + "/" + id + "/recipients");
+    const resp = await fetch(this.baseUrl + "/" + id + "/recipients", {
+      headers: window.CampStudio.authHeaders(),
+    });
     if (!resp.ok) throw new Error("Recipient preview failed: " + resp.status);
     return resp.json();
   },
 
   async listInstagram() {
     try {
-      const resp = await fetch(this.instagramUrl);
+      const resp = await fetch(this.instagramUrl, { headers: window.CampStudio.authHeaders() });
       if (!resp.ok) return { campaigns: [] };
       const data = await resp.json();
       return Array.isArray(data) ? { campaigns: data } : data;
@@ -84,7 +121,7 @@ window.CampStudio.api = {
   async createInstagram(prompt, numImages, schedule) {
     const resp = await fetch(this.instagramUrl + "/create", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ prompt: prompt, num_images: numImages, scheduled_at: schedule }),
     });
     if (!resp.ok) throw new Error("Failed to create Instagram campaign: " + resp.status);

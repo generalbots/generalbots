@@ -275,11 +275,36 @@
 </div>
 
 <script>
+// Suite auth token resolution (same order as the shared modules):
+// window.getGBAccessToken() first, then the storage keys the suite
+// login/SSO flows write, legacy gb_token last.
+function campaignsAccessToken() {
+    try {
+        if (typeof window.getGBAccessToken === 'function') {
+            var sessionToken = window.getGBAccessToken();
+            if (sessionToken) return sessionToken;
+        }
+    } catch (err) {
+        console.error('campaignsAccessToken:', err);
+    }
+    var keys = ['gb-access-token', 'gb-ws-token', 'token', 'id_token', 'gb_token'];
+    var stores = [window.localStorage, window.sessionStorage];
+    for (var s = 0; s < stores.length; s++) {
+        for (var k = 0; k < keys.length; k++) {
+            var value = stores[s].getItem(keys[k]);
+            if (value) return value;
+        }
+    }
+    return '';
+}
+
 function apiFetch(path, opts) {
     var headers = { 'Content-Type': 'application/json' };
-    var token = localStorage.getItem('gb_token');
+    var token = campaignsAccessToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    return fetch(path, Object.assign({ headers: headers }, opts)).then(function (res) {
+    var init = Object.assign({ credentials: 'include' }, opts || {});
+    init.headers = Object.assign(headers, init.headers || {});
+    return fetch(path, init).then(function (res) {
         if (!res.ok) throw new Error('API error: ' + res.status);
         return res.status === 204 ? null : res.json();
     });

@@ -58,7 +58,7 @@ window.CampStudio.media = {
     try {
       var resp = await fetch("/api/crm/ai/image", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ prompt: fullPrompt }),
       });
       if (resp.status === 400) {
@@ -106,7 +106,7 @@ window.CampStudio.media = {
 
     fetch("/api/crm/ai/image", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ prompt: prompt }),
     }).then(function (resp) {
       if (!resp.ok) throw new Error("Image regeneration failed: " + resp.status);
