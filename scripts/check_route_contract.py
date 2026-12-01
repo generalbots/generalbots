@@ -50,8 +50,11 @@ def _iter_rs_files():
 def _read_intro(text: str) -> dict[str, str]:
     """Collect simple ``const NAME: &str = "..."`` / ``concat!(...)`` values."""
     values: dict[str, str] = {}
+    # The `'static` lifetime is optional in practice: this repo writes
+    # `&str` for route constants just as often as `&'static str`, and
+    # requiring the lifetime silently dropped every const-declared router.
     pattern = re.compile(
-        r"\b(?:pub(?:\([^)]*\))?\s+)?const\s+([A-Z][A-Z0-9_]*)\s*:\s*&\s*'?static\s+str\s*=\s*(.*?);",
+        r"\b(?:pub(?:\([^)]*\))?\s+)?const\s+([A-Z][A-Z0-9_]*)\s*:\s*&\s*(?:'static\s+)?str\s*=\s*(.*?);",
         re.S,
     )
     for match in pattern.finditer(text):
