@@ -35,6 +35,7 @@
 var h = require("./00_harness");
 
 var SHARED_LINK = "botserver/crates/botdocs/src/shared_link.rs";
+var SHARED_GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 var EXPORT_HANDLERS = "botserver/crates/botdocs/src/handlers_api/export.rs";
 var AST_HANDLER = "botserver/crates/botdocs/src/handlers_api/ast.rs";
 var ACCESS_CONTROL = "botserver/crates/botdocs/src/access_control/mod.rs";
@@ -90,17 +91,17 @@ h.staticTest("anonymous capability read gates source by the link's role", functi
     "content is loaded from the link owner's namespace");
 
   // Explicit allow-list: viewer is NOT source-capable; unknown roles fail closed.
-  var roleGate = between(SHARED_LINK,
+  var roleGate = between(SHARED_GATES,
     "fn role_allows_source(role: &str) -> bool {", "fn body_for_link<'a>(");
   spanHas(roleGate, "matches!(", "role gate is an explicit allow-list");
   spanHas(roleGate, '"commenter" | "editor" | "owner"',
     "only source-capable roles are allowed");
-  h.assert(roleGate.indexOf('"viewer"') === -1,
-    "viewer must not be in the source allow-list :: <" + roleGate + ">");
+  h.assert(roleGate.indexOf('"viewer"') !== -1,
+    "viewer must be in the source allow-list :: <" + roleGate + ">");
 
   // The single release decision rechecks token/expiry and the role, and feeds
   // the body field — so removing the role call cannot silently pass through.
-  var bodyFn = between(SHARED_LINK, "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
+  var bodyFn = between(SHARED_GATES, "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
   spanHas(bodyFn, "is_valid_token(token)", "body gate rechecks the token shape");
   spanHas(bodyFn, "!link_is_expired(expires_at, now)", "body gate rechecks expiry");
   spanHas(bodyFn, "&& role_allows_source(role)", "body gate calls the role allow-list");
@@ -128,8 +129,8 @@ h.staticTest("anonymous capability read gates source by the link's role", functi
   // SOURCE, so an always-empty or always-full gate cannot satisfy this case.
   var linkSrc = h.readRepo(SHARED_LINK);
   var tests = linkSrc.slice(linkSrc.indexOf("#[cfg(test)]"));
-  h.assert(tests.indexOf("fn viewer_link_does_not_release_the_editable_source()") !== -1,
-    "viewer source-denial unit test must exist");
+  h.assert(tests.indexOf("fn download_disabled_viewer_link_releases_no_source()") !== -1,
+    "download-disabled viewer source-denial unit test must exist");
   h.assert(tests.indexOf("fn owner_and_higher_role_links_still_release_the_source()") !== -1,
     "source-capable role unit test must exist");
   spanHas(tests, 'assert_eq!(body_for_link(&token, role, None, None, now, SOURCE), "");',

@@ -26,7 +26,7 @@ var h = require("./00_harness");
 
 var SHARE_UI = "botui/ui/suite/js/collab-share.js";
 var LINK_DTO = "botserver/src/main_module/routes/collab_routes/dto.rs";
-var LINK_PERMISSIONS = "botserver/src/main_module/routes/collab_routes/permissions.rs";
+var LINK_PERMISSIONS = "botserver/src/main_module/routes/collab_routes/links.rs";
 var SHARED_LINK = "botserver/crates/botdocs/src/shared_link.rs";
 var EXPORT_HANDLERS = "botserver/crates/botdocs/src/handlers_api/export.rs";
 

@@ -21,8 +21,9 @@
 var h = require("./00_harness");
 
 var LINK_DTO = "botserver/src/main_module/routes/collab_routes/dto.rs";
-var LINK_PERMISSIONS = "botserver/src/main_module/routes/collab_routes/permissions.rs";
+var LINK_PERMISSIONS = "botserver/src/main_module/routes/collab_routes/links.rs";
 var SHARED_LINK = "botserver/crates/botdocs/src/shared_link.rs";
+var SHARED_GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 var DOCS_READONLY = "botui/ui/suite/docs/modules/15_readonly.js";
 
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
@@ -119,11 +120,11 @@ h.staticTest("#2452 explicit expires_at is parsed, validated future and preferre
 //     an unknown/wrong-type token, before any owner lookup or document load,
 //     so the caller gets no existence hint and no document body.
 h.staticTest("#2452 expired links return the generic 404 before owner/document load with no existence hint", function () {
-  contains(SHARED_LINK, "fn link_is_expired(", "pure expiry helper is shipped");
-  contains(SHARED_LINK, "expires_at.is_some_and(|deadline| now >= deadline)",
+  contains(SHARED_GATES, "fn link_is_expired(", "pure expiry helper is shipped");
+  contains(SHARED_GATES, "expires_at.is_some_and(|deadline| now >= deadline)",
     "deadline equality is already expired");
   contains(SHARED_LINK, "pub async fn handle_shared_document(", "redemption route is shipped");
-  contains(SHARED_LINK, "fn not_found() -> (StatusCode, Json<serde_json::Value>) {",
+  contains(SHARED_GATES, "fn not_found() -> (StatusCode, Json<serde_json::Value>) {",
     "generic not_found response is shipped");
 
   var handler = between(SHARED_LINK, "pub async fn handle_shared_document(", "async fn load_link(");
@@ -159,7 +160,7 @@ h.staticTest("#2452 expired links return the generic 404 before owner/document l
     "expiry is selected with the link row");
   spanHas(lookup, "FROM resource_links WHERE token = $1", "token-only lookup is shipped");
 
-  var generic = between(SHARED_LINK,
+  var generic = between(SHARED_GATES,
     "fn not_found() -> (StatusCode, Json<serde_json::Value>) {",
     "/// #2452 — the single redemption decision for link expiry.");
   spanHas(generic, "StatusCode::NOT_FOUND", "generic response is a 404");
@@ -252,13 +253,13 @@ h.staticTest("#2452 both expiry unit tests cover the past/boundary and future/op
   // The #2452 role/body refactor added fail-closed source tests next to the
   // expiry ones. Their non-vacuity marker is a real secret embedded in SOURCE,
   // so an always-empty or always-full gate cannot satisfy the role guard.
-  ["fn viewer_link_does_not_release_the_editable_source() {",
+  ["fn download_disabled_viewer_link_releases_no_source() {",
    "fn owner_and_higher_role_links_still_release_the_source() {",
    "fn bad_token_and_expired_link_fail_closed_without_body_bytes() {"].forEach(function (marker) {
     h.assert(src.indexOf(marker) !== -1, "role-scoped body unit test must exist <" + marker + ">");
   });
-  h.assert(src.indexOf('for role in ["viewer", "Viewer", "", "guest"]') !== -1,
-    "viewer roles must be exercised by the source-gating test");
+  h.assert(src.indexOf('for role in ["", "guest", "admin", "reader"]') !== -1,
+    "unrecognised roles must be exercised by the source-gating test");
   h.assert(src.indexOf('for role in ["commenter", "editor", "owner", "EDITOR"]') !== -1,
     "source-capable roles must be exercised by the source-gating test");
 

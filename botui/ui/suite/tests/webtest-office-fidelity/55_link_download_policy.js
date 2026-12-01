@@ -17,8 +17,9 @@ var h = require("./00_harness");
 var MIGRATION = "botserver/migrations/6.9.6-resource-links-download-policy/up.sql";
 var DTO = "botserver/src/main_module/routes/collab_routes/dto.rs";
 var DTO_TESTS = "botserver/src/main_module/routes/collab_routes/dto/dto_tests.rs";
-var PERMISSIONS = "botserver/src/main_module/routes/collab_routes/permissions.rs";
+var LINKS = "botserver/src/main_module/routes/collab_routes/links.rs";
 var SHARED = "botserver/crates/botdocs/src/shared_link.rs";
+var GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 
 /** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(src, needle, msg) {
@@ -101,17 +102,18 @@ h.staticTest("#2452 migration adds nullable allow_download BOOLEAN DEFAULT TRUE;
 });
 
 h.staticTest("#2452 mint persists the flag and list exposes it; DTO serializes it as nullable", function () {
-  var permissions = h.readRepo(PERMISSIONS);
+  var permissions = h.readRepo(LINKS);
+  var gates = h.readRepo(GATES);
   var dto = h.readRepo(DTO);
 
   // Non-vacuity: mint, list and the response/row DTO types all ship.
-  contains(permissions, "pub async fn create_link(", "link mint handler ships");
+  contains(h.readRepo(LINKS), "pub async fn create_link(", "link mint handler ships");
   contains(permissions, "pub async fn list_links(", "link list handler ships");
   contains(dto, "pub struct LinkItem {", "link response DTO ships");
   contains(dto, "pub(crate) struct LinkRow {", "link query row ships");
 
   // The mint resolves the policy once, writes it, then echoes it back.
-  var create = span(permissions, "pub async fn create_link(",
+  var create = span(h.readRepo(LINKS), "pub async fn create_link(",
     "/// `GET /api/collab/links?resource_type=&resource_id=` — list active links.");
   contains(create, "let allow_download = req.downloads_allowed();",
     "mint resolves the request policy with the legacy-aware helper");
@@ -146,19 +148,20 @@ h.staticTest("#2452 mint persists the flag and list exposes it; DTO serializes i
 });
 
 h.staticTest("#2452 body_for_link gates source on allow_download.unwrap_or(true) alongside token/expiry/role; five deterministic tests ship", function () {
+  var gates = h.readRepo(GATES);
   var src = h.readRepo(SHARED);
   var dtoTests = h.readRepo(DTO_TESTS);
 
   // Non-vacuity: the gate, the role set, the handler and the test module ship.
-  contains(src, "fn body_for_link<'a>(", "source-body gate ships");
-  contains(src, "fn role_allows_source(", "role capability gate ships");
+  contains(gates, "fn body_for_link<'a>(", "source-body gate ships");
+  contains(gates, "fn role_allows_source(", "role capability gate ships");
   contains(src, "pub async fn handle_shared_document(", "shared-link handler ships");
   contains(src, "#[cfg(test)]", "shared_link test module ships");
   var tests = src.slice(src.indexOf("#[cfg(test)]"));
   h.assert(tests.length > 0, "shared_link test module span must be non-empty");
 
   // Every gate is part of ONE conjunction that feeds the body field only.
-  var body = span(src, "fn body_for_link<'a>(",
+  var body = span(gates, "fn body_for_link<'a>(",
     "/// Unknown, expired, revoked and wrong-type links are indistinguishable:");
   contains(body, "allow_download: Option<bool>,", "body gate takes the nullable link policy");
   contains(body, "is_valid_token(token)", "body gate checks the token shape");

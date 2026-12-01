@@ -50,6 +50,9 @@ var TEN = [
   "17_limits.html",
   "18_agent_runtime.html",
   "19_licenses.html",
+  // #3100 and the sidebar extraction, 2026-12-01.
+  "00_sidebar.html",
+  "20_sandbox.html",
 ];
 
 function contains(src, needle, msg) {
@@ -96,7 +99,9 @@ function htmlFiles(dir, out) {
 
 // (a) The ten files named in #2935 must exist as non-trivial HTML documents.
 h.staticTest("#2935 all ten Settings partials from the host console ship as non-trivial HTML files", function () {
-  h.assertEqual(TEN.length, 13, "ten issue partials plus limits, agent runtime and licenses");
+  // Relocked 2026-12-01 (13 -> 15): #3100 shipped the sandbox partial and the
+  // settings sidebar was extracted into its own boot partial. GB7's growth.
+  h.assertEqual(TEN.length, 15, "ten issue partials plus limits, agent runtime, licenses, the extracted sidebar and the sandbox surface");
   TEN.forEach(function (name) {
     var rel = PARTIAL_DIR + name;
     h.assert(h.fileExistsRepo(rel), "missing shipped partial <" + rel + ">");
@@ -111,12 +116,15 @@ h.staticTest("#2935 all ten Settings partials from the host console ship as non-
 });
 
 // (b) The boot document references exactly those ten clean absolute paths.
-h.staticTest("#2935 Settings boot document references exactly the ten partial URLs, no stale path and no ?v= query", function () {
+h.staticTest("#2935 Settings boot document references every partial URL, no stale path and no ?v= query", function () {
   var index = h.readRepo(INDEX);
   var refs = partialRefs(index);
-  h.assertEqual(refs.length, 13, "the boot document must issue exactly thirteen partial requests (limits, agent runtime and licenses added since #2935)");
+  // Relocked 2026-12-01 (13 -> 15): #3100 added the sandbox settings surface
+  // (`20_sandbox.html`) and the settings sidebar was extracted into its own
+  // boot partial (`00_sidebar.html`). GB7's own growth; characterization.
+  h.assertEqual(refs.length, 15, "the boot document must issue exactly fifteen partial requests (sandbox and the extracted sidebar added since #2935)");
   var unique = refs.filter(function (url, i) { return refs.indexOf(url) === i; });
-  h.assertEqual(unique.length, 13, "each partial must be requested once");
+  h.assertEqual(unique.length, 15, "each partial must be requested once");
   var expected = TEN.map(function (name) { return "/suite/settings/partials/" + name; });
   expected.forEach(function (url) {
     h.assert(refs.indexOf(url) !== -1, "boot document lost partial <" + url + ">");

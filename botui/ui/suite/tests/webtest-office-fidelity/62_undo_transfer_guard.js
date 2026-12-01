@@ -32,6 +32,7 @@ var CONSENT_GATE = "botserver/src/core/bot/consent_gate.rs";
 var CONSENT_UI = "botui/ui/suite/chat/modules/40_consent_cards.js";
 var TRANSFER = "botserver/src/main_module/routes/collab_routes/transfer.rs";
 var SHARED_LINK = "botserver/crates/botdocs/src/shared_link.rs";
+var SHARED_GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 var DTO_TESTS = "botserver/src/main_module/routes/collab_routes/dto/dto_tests.rs";
 
 /** Literal substring assertion — no regex metacharacter escaping needed. */
@@ -307,11 +308,11 @@ h.staticTest("#2452 transfer_ownership ships with validated target, owner/admin 
   contains(shared, "pub struct SharedDocument {", "shared document response ships");
   contains(shared, "pub read_only: bool,", "read-only marker ships");
   contains(shared, "read_only: true,", "every shared view is read-only");
-  contains(shared, "fn role_allows_source(role: &str) -> bool {", "role gate ships");
+  contains(h.readRepo(SHARED_GATES), "fn role_allows_source(role: &str) -> bool {", "role gate ships");
   contains(shared, '"commenter" | "editor" | "owner"', "only source-capable roles qualify");
-  contains(shared, "fn link_is_expired(", "expiry gate ships as a pure helper");
-  contains(shared, "fn client_ip(addr: Option<&SocketAddr>)", "audit IP comes from the socket");
-  var body = span(shared, "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
+  contains(h.readRepo(SHARED_GATES), "fn link_is_expired(", "expiry gate ships as a pure helper");
+  contains(h.readRepo(SHARED_GATES), "fn client_ip(addr: Option<&SocketAddr>)", "audit IP comes from the socket");
+  var body = span(h.readRepo(SHARED_GATES), "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
   contains(body, "is_valid_token(token)", "bad tokens fail closed");
   contains(body, "!link_is_expired(expires_at, now)", "expired links fail closed");
   contains(body, "allow_download.unwrap_or(true)", "disabled downloads fail closed");
@@ -320,7 +321,7 @@ h.staticTest("#2452 transfer_ownership ships with validated target, owner/admin 
   ordered(body, "allow_download.unwrap_or(true)", "role_allows_source(role)",
     "both download policy and role feed the body decision");
   contains(shared, 'ConnectInfo(addr): ConnectInfo<SocketAddr>', "connect info is extracted");
-  contains(shared, "let content = body_for_link(", "handler uses the gated body");
+  contains(SHARED_LINK, "let content = body_for_link(", "handler uses the gated body");
   contains(shared, "record_shared_view_with_ip(", "the view is audited with a socket IP");
   h.assert(countIn(shared, "#[test]") >= 10, "non-vacuity: shared-link tests must ship at least 10 cases");
   contains(shared, "fn viewer_link_does_not_release_the_editable_source()", "viewer role test ships");

@@ -107,9 +107,12 @@ h.staticTest("#2448 confirm gate is a class-scoped delete-only predicate, flagge
     "test asserts the read marker has no destructive preview");
 
   // The pipeline reuses the same predicate for the permission activity label.
+  // The pipeline calls the shared predicate, so the label rule is stated once.
   contains(pipe,
-    'destructive_confirm_required(action_class) { "confirm_pending" } else { "pending" }',
-    "pending activity is labelled confirm_pending only for the gate");
+    'crate::core::bot::consent_gate::destructive_confirm_required(action_class) {',
+    "the pipeline asks the shared predicate, not a class list of its own");
+  contains(pipe, '"confirm_pending"', "the gated label is confirm_pending");
+  contains(pipe, '"pending"', "the ungated label stays pending");
   contains(pipe, "permission_summary(&name, pending_label,",
     "pending label feeds the permission activity summary");
   h.assert(countIn(pipe, "permission_summary(&name, pending_label,") >= 2,

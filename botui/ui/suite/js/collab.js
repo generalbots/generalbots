@@ -7,7 +7,9 @@
  * #2926 — reconnects use bounded exponential backoff and stop after a finite
  * number of attempts. A 1008 close, or a 1006 whose reason names a policy
  * denial / HTTP 4xx, is TERMINAL: browsers hide the status of a denied upgrade
- * and report only 1006. A bare 1006 is a network drop and gets bounded backoff.
+ * and report only 1006, and a policy denial is never retried — `_isTerminalClose`
+ * returns before the backoff is scheduled. A bare 1006 is a network drop and
+ * gets bounded backoff.
  */
 (function (window) {
   const RECONNECT_DELAY_MS = 2000;
