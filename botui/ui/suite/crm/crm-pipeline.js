@@ -275,7 +275,7 @@
 
         // A card click opens the record panel (amount, stage and contact live
         // in the fragment). Buttons inside the card keep their own handlers.
-        root.addEventListener('click', function(e) {
+        document.body.addEventListener('click', function(e) {
             if (dragged) { dragged = false; return; }
             if (e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')) return;
             var card = e.target.closest('.deal-card, .pipeline-card');
