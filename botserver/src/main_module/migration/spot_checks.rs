@@ -11,7 +11,11 @@
 //! nothing.
 use botcore::shared::state::AppState;
 use diesel::sql_types::{Text, Uuid as DieselUuid};
+use diesel::OptionalExtension;
+use diesel::QueryableByName;
+use diesel::RunQueryDsl;
 use std::sync::Arc;
+use uuid::Uuid;
 /// The bounded read-back sample the apply step hands the report: the first
 /// item of every kind, so the report always shows one comparison per object
 /// type without reading a thousand objects.
