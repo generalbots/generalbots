@@ -68,57 +68,19 @@
     <!-- Search Results Dropdown -->
     <div id="crm-search-results" class="crm-search-results" role="status" aria-live="polite" aria-atomic="true"></div>
 
-    <!-- Pipeline View (Default) — columns are rendered from
-         /api/crm/pipeline/stages (#1441 A4); the static six below are the
-         offline fallback. -->
-    <div id="crm-pipeline-view" class="crm-view gb-pane gb-pane-primary active">
-        <div class="pipeline-container">
-            <div class="pipeline-column" data-stage="new">
-                <div class="pipeline-header">
-                    <span class="pipeline-title" data-i18n="crm-stage-lead">Lead</span>
-                    <span class="pipeline-count" hx-get="/api/crm/count?stage=new" hx-trigger="load">0</span>
-                </div>
-                <div class="pipeline-cards" hx-get="/api/crm/pipeline?stage=new" hx-trigger="load" hx-swap="innerHTML"></div>
-                <button class="pipeline-add" data-create="lead">
-                    <span data-i18n="crm-add-lead">Add Lead</span>
-                </button>
+    <!-- Pipeline View (Default) — #3067: the kanban board is rendered by
+         crm-pipeline.js from /api/crm/pipeline/stages (one column per stage),
+         each column's deals from /api/crm/pipeline?stage=<stage>. The six
+         default columns are the offline fallback the module renders itself. -->
+    <div id="crm-pipeline-view" class="crm-view gb-pane gb-pane-primary active pipeline-mode-board">
+        <div class="pipeline-toolbar">
+            <div class="pipeline-view-toggle" role="group">
+                <button type="button" class="pipeline-view-btn active" data-pipeline-view="board" aria-pressed="true" data-i18n="crm-pipeline">Pipeline</button>
+                <button type="button" class="pipeline-view-btn" data-pipeline-view="analytics" aria-pressed="false" data-i18n="nav-analytics">Analytics</button>
             </div>
-            <div class="pipeline-column" data-stage="qualified">
-                <div class="pipeline-header">
-                    <span class="pipeline-title" data-i18n="crm-stage-qualified">Qualified</span>
-                    <span class="pipeline-count" hx-get="/api/crm/count?stage=qualified" hx-trigger="load">0</span>
-                </div>
-                <div class="pipeline-cards" hx-get="/api/crm/pipeline?stage=qualified" hx-trigger="load" hx-swap="innerHTML"></div>
-            </div>
-            <div class="pipeline-column" data-stage="proposal">
-                <div class="pipeline-header">
-                    <span class="pipeline-title" data-i18n="crm-stage-proposal">Proposal</span>
-                    <span class="pipeline-count" hx-get="/api/crm/count?stage=proposal" hx-trigger="load">0</span>
-                </div>
-                <div class="pipeline-cards" hx-get="/api/crm/pipeline?stage=proposal" hx-trigger="load" hx-swap="innerHTML"></div>
-            </div>
-            <div class="pipeline-column" data-stage="negotiation">
-                <div class="pipeline-header">
-                    <span class="pipeline-title" data-i18n="crm-stage-negotiation">Negotiation</span>
-                    <span class="pipeline-count" hx-get="/api/crm/count?stage=negotiation" hx-trigger="load">0</span>
-                </div>
-                <div class="pipeline-cards" hx-get="/api/crm/pipeline?stage=negotiation" hx-trigger="load" hx-swap="innerHTML"></div>
-            </div>
-            <div class="pipeline-column won" data-stage="won">
-                <div class="pipeline-header">
-                    <span class="pipeline-title" data-i18n="crm-stage-won">Won</span>
-                    <span class="pipeline-count" hx-get="/api/crm/count?stage=won" hx-trigger="load">0</span>
-                </div>
-                <div class="pipeline-cards" hx-get="/api/crm/pipeline?stage=won" hx-trigger="load" hx-swap="innerHTML"></div>
-            </div>
-            <div class="pipeline-column lost" data-stage="lost">
-                <div class="pipeline-header">
-                    <span class="pipeline-title" data-i18n="crm-stage-lost">Lost</span>
-                    <span class="pipeline-count" hx-get="/api/crm/count?stage=lost" hx-trigger="load">0</span>
-                </div>
-                <div class="pipeline-cards" hx-get="/api/crm/pipeline?stage=lost" hx-trigger="load" hx-swap="innerHTML"></div>
-            </div>
+            <span class="pipeline-drag-hint" data-i18n="crm-drag-hint">Drag cards to change stage</span>
         </div>
+        <div class="pipeline-container"></div>
 
         <!-- Pipeline Summary — money is rendered in the branch currency by the
              server fragments (no hardcoded "$", #1441 C4). -->
@@ -438,7 +400,8 @@
     <div class="crm-audit-body" id="crm-audit-body" role="status" aria-live="polite" aria-atomic="false"></div>
 </div>
 
-<script src="/suite/crm/crm.js?v=6"></script>
+<script src="/suite/crm/crm.js?v=7"></script>
+<script src="/suite/crm/crm-pipeline.js?v=1"></script>
 <script src="/suite/crm/crm-bulk.js?v=4"></script>
 <script src="/suite/crm/crm-bulk-campaigns.js?v=1"></script>
 <script src="/suite/crm/crm-records.js?v=3"></script>

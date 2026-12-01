@@ -177,6 +177,60 @@
 }
 
 /* Pipeline View */
+/* #3067 — Board/Analytics switch for the Pipeline tab: the kanban board is
+   the default view, the analytics summary is one click away. */
+.pipeline-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px 0;
+    flex-shrink: 0;
+}
+
+.pipeline-view-toggle {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-seg, 8px);
+}
+
+.pipeline-view-btn {
+    padding: 6px 14px;
+    background: transparent;
+    border: none;
+    border-radius: var(--id-radius-control, 6px);
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--text-xs);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pipeline-view-btn:hover {
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    color: var(--text, var(--id-text));
+}
+
+.pipeline-view-btn.active {
+    background: var(--accent, var(--id-accent));
+    color: var(--bg, var(--id-on-accent));
+}
+
+.pipeline-drag-hint {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+#crm-pipeline-view.pipeline-mode-analytics .pipeline-container {
+    display: none;
+}
+
+#crm-pipeline-view.pipeline-mode-board .pipeline-summary {
+    display: none;
+}
+
 .pipeline-container {
     display: flex;
     gap: 16px;
