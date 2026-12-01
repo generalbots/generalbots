@@ -287,12 +287,12 @@ window.__CRM_PIPELINE_BUILD = "20261201-unconditional-capture";
         window.__CRM_PIPELINE_CLICK_TRACE = {
             dragged: pipelineDragged,
             target: e.target ? e.target.className : null,
-            blocked: !!(e.target && e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')),
+            blocked: !!(e.target && e.target.closest('button, a, [data-action], [hx-post], [hx-put], [hx-delete]')),
             card: !!(e.target && e.target.closest('.deal-card, .pipeline-card')),
             id: e.target && e.target.closest('.deal-card, .pipeline-card') ? e.target.closest('.deal-card, .pipeline-card').getAttribute('data-deal-id') : null
         };
         if (pipelineDragged) { pipelineDragged = false; return; }
-        if (e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')) return;
+        if (e.target.closest('button, a, [data-action], [hx-post], [hx-put], [hx-delete]')) return;
         var card = e.target.closest('.deal-card, .pipeline-card');
         if (!card) return;
         var id = card.getAttribute('data-deal-id') || card.getAttribute('data-id');
