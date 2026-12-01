@@ -44,8 +44,10 @@ AXUM = ROOT / "botserver/src/main_module/server/run_axum_server.rs"
 LINUX_PKG = ROOT / "desktop/linux/package.sh"
 RELEASE = ROOT / ".github/workflows/release.yml"
 
-# The issue #2935 URLs plus the gbgov limits and gblite agent/licences tabs.
+# The issue #2935 URLs plus the gbgov limits, gblite agent/licences tabs and
+# the sidebar shell the boot document swaps in on load.
 BOOT_PARTIALS = (
+    "00_sidebar.html",
     "01_profile_security.html",
     "06_dialogs.html",
     "07_os.html",
@@ -59,6 +61,7 @@ BOOT_PARTIALS = (
     "16_protection.html",
     "18_agent_runtime.html",
     "19_licenses.html",
+    "20_sandbox.html",
 )
 BOOT_PREFIX = "/suite/settings/partials/"
 
@@ -100,7 +103,7 @@ def count_in(src: str, needle: str) -> int:
 
 
 def check_shipped_files() -> None:
-    check("#2935 the issue partials plus the gbgov/gblite tabs", len(BOOT_PARTIALS) == 13)
+    check("#2935 the issue partials plus the gbgov/gblite tabs", len(BOOT_PARTIALS) == 15)
     for name in BOOT_PARTIALS:
         path = PARTIAL_DIR / name
         if not path.is_file():
@@ -116,8 +119,8 @@ def check_boot_urls() -> None:
     index = read(INDEX)
     refs = partial_refs(index)
     expected = [BOOT_PREFIX + name for name in BOOT_PARTIALS]
-    check("#2935 boot document issues exactly thirteen partial requests",
-          len(refs) == 13, f"found {len(refs)}: {refs}")
+    check("#2935 boot document issues exactly fifteen partial requests",
+          len(refs) == 15, f"found {len(refs)}: {refs}")
     check("#2935 boot document requests each partial once",
           len(set(refs)) == len(refs))
     for url in expected:
