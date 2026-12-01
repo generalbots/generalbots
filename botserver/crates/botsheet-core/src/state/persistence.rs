@@ -93,35 +93,28 @@ pub async fn load_sheet_from_drive(
     Ok(sheet)
 }
 
-pub async fn load_sheet_by_id(
-    state: &SheetState,
-    user_id: &str,
+/// Parses a workbook and applies the shared-load ACL before the existing
+/// read gate. Keeping this in one place means the owner path and the collab
+/// fallback cannot drift on recalculation or access checks.
+fn decode_loaded_sheet(
+    bytes: &[u8],
     sheet_id: &str,
+    user_id: &str,
+    shared: Option<&SharedSheetAccess>,
 ) -> Result<crate::types::Spreadsheet, String> {
-    // A missing id would otherwise become a degenerate S3 GET of `sheets/.json`
-    // whose raw storage error leaked to the client — validate it first.
-    if sheet_id.trim().is_empty() {
-        return Err("Sheet ID is required".to_string());
-    }
-    let drive = state
-        .drive
-        .as_ref()
-        .ok_or_else(|| "Drive not available".to_string())?;
-
-    let path = format!("{}/{}.json", get_user_sheets_path(user_id), sheet_id);
-
-    let bytes = drive.get_object("gbo", &path).await.map_err(|error| {
-        if error.contains("404") {
-            "Sheet not found".to_string()
-        } else {
-            log::error!("sheet load of {path} failed: {error}");
-            "Failed to load sheet".to_string()
-        }
-    })?;
-
     let mut sheet: crate::types::Spreadsheet =
-        serde_json::from_slice(&bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
-    set_workbook_settings(&sheet.id, settings_from_workbook_bytes(&bytes));
+        serde_json::from_slice(bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
+    set_workbook_settings(&sheet.id, settings_from_workbook_bytes(bytes));
+
+    if let Some(access) = shared {
+        // The collab grant is the source of truth for a shared workbook. Its
+        // owner namespace is the folder we just read; project the caller's
+        // role onto the workbook so every existing read/write gate sees it.
+        sheet.owner_id = access.owner_id.clone();
+        for (key, role) in &access.acl {
+            sheet.acl.insert(key.clone(), role.clone());
+        }
+    }
 
     // Workbooks saved before import-time recalculation (and packages generated
     // with formulas but no cached results) still hold empty formula cells.
@@ -142,6 +135,52 @@ pub async fn load_sheet_by_id(
     }
 
     Ok(sheet)
+}
+
+pub async fn load_sheet_by_id(
+    state: &SheetState,
+    user_id: &str,
+    sheet_id: &str,
+) -> Result<crate::types::Spreadsheet, String> {
+    // A missing id would otherwise become a degenerate S3 GET of `sheets/.json`
+    // whose raw storage error leaked to the client — validate it first.
+    if sheet_id.trim().is_empty() {
+        return Err("Sheet ID is required".to_string());
+    }
+    let drive = state
+        .drive
+        .as_ref()
+        .ok_or_else(|| "Drive not available".to_string())?;
+
+    let own_path = format!("{}/{}.json", get_user_sheets_path(user_id), sheet_id);
+    let own_bytes = match drive.get_object("gbo", &own_path).await {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            if !error.contains("404") {
+                log::error!("sheet load of {own_path} failed: {error}");
+                return Err("Failed to load sheet".to_string());
+            }
+            // #3053 — a miss in the caller's folder is the only place a
+            // shared workbook can be. Resolve the collab grant first: without
+            // one, keep the historical 404 and never probe another tenant.
+            let access = match resolve_shared_sheet_access(sheet_id, user_id) {
+                Some(access) => access,
+                None => return Err("Sheet not found".to_string()),
+            };
+            let shared_path = format!(
+                "{}/{}.json",
+                get_user_sheets_path(&access.owner_id),
+                sheet_id
+            );
+            let bytes = drive.get_object("gbo", &shared_path).await.map_err(|error| {
+                log::warn!("shared sheet load of {shared_path} failed: {error}");
+                "Sheet not found".to_string()
+            })?;
+            return decode_loaded_sheet(&bytes, sheet_id, user_id, Some(&access));
+        }
+    };
+
+    decode_loaded_sheet(&own_bytes, sheet_id, user_id, None)
 }
 
 pub async fn list_sheets_from_drive(

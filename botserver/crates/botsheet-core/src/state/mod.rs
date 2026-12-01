@@ -116,7 +116,9 @@ pub fn can_read_sheet(user_id: &str, sheet: &crate::types::Spreadsheet) -> bool 
     sheet.acl.contains_key(user_id)
 }
 
-/// Write access rule (#789): owner, legacy sheets, or explicit `edit` grant.
+/// Write access rule (#789, #3053): owner, legacy sheets, or an explicit
+/// write-capable grant. Collab's `editor`/`owner` and the legacy `write`
+/// spelling all mean write; `viewer`/`commenter` never do.
 pub fn can_write_sheet(user_id: &str, sheet: &crate::types::Spreadsheet) -> bool {
     if sheet.owner_id == user_id {
         return true;
@@ -124,7 +126,14 @@ pub fn can_write_sheet(user_id: &str, sheet: &crate::types::Spreadsheet) -> bool
     if is_legacy_owned(&sheet.owner_id) {
         return true;
     }
-    matches!(sheet.acl.get(user_id).map(String::as_str), Some("edit"))
+    matches!(
+        sheet
+            .acl
+            .get(user_id)
+            .map(|role| role.trim().to_ascii_lowercase())
+            .as_deref(),
+        Some("edit" | "editor" | "write" | "owner")
+    )
 }
 
 /// Returns `Ok(())` when the user may mutate the sheet; otherwise an
@@ -145,6 +154,9 @@ pub use persistence::{
     delete_sheet_from_drive, list_sheets_from_drive, load_sheet_by_id, load_sheet_from_drive,
     persist_sheet_to_drive, save_sheet_to_drive,
 };
+
+mod shared_access;
+pub use shared_access::{resolve_shared_sheet_access, SharedSheetAccess};
 
 #[cfg(test)]
 mod tests;
