@@ -80,10 +80,6 @@ Continuous integration pipelines are executed by the Forgejo Runner from [forgej
 
 GeneralBots includes a suite of productivity applications that enable users to communicate, collaborate, and create content.
 
-### Roundcube (Webmail)
-
-Web-based email access is provided by Roundcube from [roundcube/roundcubemail](https://github.com/roundcube/roundcubemail). This GPLv3 licensed client offers a familiar interface for managing email through the browser.
-
 ### LiveKit (Meeting)
 
 Real-time video conferencing and media capabilities are powered by LiveKit from [livekit/livekit](https://github.com/livekit/livekit). This Apache 2.0 licensed component enables high-quality video meetings and streaming.

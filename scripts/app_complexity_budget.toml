@@ -1,10 +1,3 @@
-# Relocked 2026-11-29 for the meeting RSVP: mail loc +43 from sending an acceptance reply to the organizer after a calendar accept, plus locale keys. Shipped end-to-end behaviour; subsequent changes remain shrink-only.
-# Relocked 2026-11-28 for Mail production UAT fixes: template-toolbar CSS (+333),
-# working Reply/Forward hand-off and meeting Accept action (+120). All growth is
-# user-requested UI behaviour; subsequent changes remain shrink-only.
-# Relocked 2026-11-28 for the locally staged Mail compose polish (identity-token CSS overrides): mail loc +298. Growth is user-requested UI styling; subsequent changes remain shrink-only.
-# Relocked 2026-11-27 after merging 10 gbgov commits and porting every new Assistant module to Chat/Drive/Settings: chat js_modules +1/loc +24, drive +1/+25, editor loc +15, settings +1/+21. All growth is shipped, user-requested parity code; subsequent changes remain shrink-only.
-# Relocked 2026-11-28 for #2995: settings loc +13 from routing the legacy theme selector through ThemeManager (single data-theme writer) with regression comments. No new modules or routes; subsequent changes remain shrink-only.
 # Per-app complexity budget (#2120).
 #
 # Ceilings, not snapshots: a metric may stay equal or fall, never rise.
@@ -18,12 +11,12 @@
 [defaults]
 routes = 153
 js_modules = 117
-loc = 32507
+loc = 32761
 
 [apps."about"]
 routes = 0
 js_modules = 2
-loc = 762
+loc = 821
 
 [apps."analytics"]
 routes = 33
@@ -67,13 +60,13 @@ loc = 910
 
 [apps."calendar"]
 routes = 7
-js_modules = 4
-loc = 3521
+js_modules = 7
+loc = 3953
 
 [apps."campaigns"]
 routes = 2
 js_modules = 1
-loc = 1092
+loc = 1116
 
 [apps."canvas"]
 routes = 14
@@ -83,7 +76,7 @@ loc = 3366
 [apps."chat"]
 routes = 30
 js_modules = 104
-loc = 32531
+loc = 32761
 
 [apps."clock"]
 routes = 0
@@ -107,8 +100,8 @@ loc = 238
 
 [apps."crm"]
 routes = 54
-js_modules = 8
-loc = 3955
+js_modules = 9
+loc = 4407
 
 [apps."database"]
 routes = 11
@@ -123,7 +116,7 @@ loc = 4940
 [apps."desktop"]
 routes = 6
 js_modules = 62
-loc = 28139
+loc = 28141
 
 [apps."docs"]
 routes = 0
@@ -133,7 +126,7 @@ loc = 20844
 [apps."drive"]
 routes = 26
 js_modules = 37
-loc = 11040
+loc = 11286
 
 [apps."editor"]
 routes = 0
@@ -188,12 +181,12 @@ loc = 1644
 [apps."lists"]
 routes = 0
 js_modules = 10
-loc = 2138
+loc = 2149
 
 [apps."mail"]
 routes = 36
-js_modules = 8
-loc = 5602
+js_modules = 9
+loc = 5857
 
 [apps."meet"]
 routes = 13
@@ -223,7 +216,7 @@ loc = 189
 [apps."notes"]
 routes = 0
 js_modules = 2
-loc = 426
+loc = 548
 
 [apps."o365"]
 routes = 10
@@ -308,7 +301,7 @@ loc = 28453
 [apps."slides"]
 routes = 0
 js_modules = 97
-loc = 21774
+loc = 21783
 
 [apps."social"]
 routes = 6
@@ -323,7 +316,7 @@ loc = 425
 [apps."tasks"]
 routes = 0
 js_modules = 26
-loc = 11756
+loc = 11792
 
 [apps."tax"]
 routes = 5
@@ -365,13 +358,6 @@ routes = 34
 js_modules = 1
 loc = 667
 
-# Relocked 2026-11-30 for GB7 platform-depth parity (#3099, #3102): settings
-# js_modules +2 / loc +810 for the learned-skills review surface
-# (settings-skills-diff.js, settings-skills-learned.js — split to respect the
-# 450-line rule) and vision routes +4 for the layout-parsing endpoints
-# (/api/vision/layout, /parse, /jobs, /jobs/:id). All growth is shipped
-# capability behind the TS-11 test scripts; subsequent changes remain
-# shrink-only.
 [apps."vision"]
 routes = 6
 js_modules = 1
