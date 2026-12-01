@@ -132,7 +132,7 @@ pub(super) fn export_decision(state: &DocState, user: &DocUser, doc_id: &str) ->
 /// caller's own id would be meaningless here. Requires an explicit grant
 /// (viewer or better) plus an explicit owner row to locate the folder; a
 /// missing grant or an unreadable store is `None` and the load 404s, closed.
-pub(super) fn shared_owner_namespace(
+pub(crate) fn shared_owner_namespace(
     state: &DocState,
     user: &DocUser,
     doc_id: &str,
