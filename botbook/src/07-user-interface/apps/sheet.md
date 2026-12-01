@@ -236,7 +236,7 @@ The examples below show the intended conversational flow. Chat-driven sheet crea
 |----------|--------|-------------|
 | `/api/sheet/list` | GET | List all spreadsheets |
 | `/api/sheet/search` | GET | Search spreadsheets |
-| `/api/sheet/load` | GET | Load spreadsheet by ID |
+| `/api/sheet/load` | GET | Load spreadsheet by ID. A shared workbook is read from the owner's namespace only after an explicit collab grant; the caller's role decides read versus write |
 | `/api/sheet/save` | POST | Save spreadsheet |
 | `/api/sheet/delete` | POST | Delete spreadsheet |
 | `/api/sheet/cell` | POST | Update cell value |

@@ -192,7 +192,7 @@ Meet is the video conferencing app in General Bots Suite. Host video calls, shar
 | `/api/meet/rooms` | GET | List meeting rooms |
 | `/api/meet/rooms` | POST | Create room |
 | `/api/meet/rooms/:id` | GET | Get room details |
-| `/api/meet/rooms/:id/join` | POST | Join meeting |
+| `/api/meet/rooms/:id/join` | POST | Join meeting. The join records the signed-in caller in `meeting_participants`, so the signaling WebSocket's membership check sees a real participant row instead of refusing the upgrade with `403` |
 | `/api/meet/rooms/:id/leave` | POST | Leave meeting |
 | `/api/meet/rooms/:id/invite` | POST | Invite participants |
 | `/api/meet/recordings` | GET | List recordings |
