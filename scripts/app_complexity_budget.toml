@@ -11,7 +11,7 @@
 [defaults]
 routes = 153
 js_modules = 117
-loc = 32761
+loc = 32762
 
 [apps."about"]
 routes = 0
@@ -76,7 +76,7 @@ loc = 3366
 [apps."chat"]
 routes = 30
 js_modules = 104
-loc = 32761
+loc = 32762
 
 [apps."clock"]
 routes = 0
