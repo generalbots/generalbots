@@ -246,6 +246,10 @@
     }
   }
   window.initToolbar = initToolbar;
+  // #3050 — a workbook loads after boot, so the collab transport connected at
+  // boot with the placeholder id "current". The sidebar calls this hook after a
+  // load so presence and cursors are scoped to the real workbook.
+  window.__gbSheetInitCollab = initCollab;
 
   window.addEventListener("resize", function () {
     var g = activeGrid();

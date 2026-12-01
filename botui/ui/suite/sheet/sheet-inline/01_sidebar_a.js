@@ -82,6 +82,7 @@ function newSheet(arg) {
         }
         window.__LOADED_SHEET = s;
         window.__SHEET_INITIAL_ID = s.id;
+        if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
         var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
         if (!host) return;
         host.innerHTML = '';
@@ -166,6 +167,7 @@ function loadSheet(id, cell) {
     fetch('/api/sheet/load?id=' + encodeURIComponent(id)).then(function(r){ return r.json(); }).then(function(sheet){
         if (ctx.inst) { ctx.inst.loadedSheet = sheet; ctx.inst.sheetId = sheet.id || id; }
         window.__LOADED_SHEET = sheet;
+        if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
         var titleInput = _q(ctx, '#sheetName') || document.getElementById('sheetName');
         if (titleInput && sheet && sheet.name) titleInput.value = sheet.name;
         if (!host) return;

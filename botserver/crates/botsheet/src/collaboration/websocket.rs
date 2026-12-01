@@ -125,6 +125,37 @@ pub async fn handle_sheet_connection(
         log::error!("Failed to broadcast join: {e}");
     }
 
+    // #3050 — the broadcast above only reaches sockets that subscribed before
+    // this one, so a late joiner never learned who was already in the room
+    // (the presence list was one-sided). Replay the roster to the newcomer as
+    // join frames on its own socket.
+    {
+        let presence = get_presence().read().await;
+        if let Some(users) = presence.get(&sheet_id) {
+            for member in users.iter().filter(|member| member.user_id != user_id) {
+                let snapshot = CollabMessage {
+                    msg_type: "join".to_string(),
+                    sheet_id: sheet_id.clone(),
+                    user_id: member.user_id.clone(),
+                    user_name: member.user_name.clone(),
+                    user_color: member.user_color.clone(),
+                    row: None,
+                    col: None,
+                    value: None,
+                    content: None,
+                    worksheet_index: None,
+                    seq: None,
+                    timestamp: Utc::now(),
+                };
+                if let Ok(text) = serde_json::to_string(&snapshot) {
+                    if sender.send(Message::Text(text)).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     let broadcast_tx_clone = broadcast_tx.clone();
     let user_id_clone = user_id.clone();
     let sheet_id_clone = sheet_id.clone();
