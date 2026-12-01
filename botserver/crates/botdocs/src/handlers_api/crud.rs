@@ -67,7 +67,10 @@ async fn effective_title(state: &DocState, user_id: &str, doc_id: &str, requeste
     }
     match load_document_from_drive(state, user_id, doc_id).await {
         Ok(Some(doc)) if !doc.title.trim().is_empty() => doc.title,
-        _ => "Untitled Document".to_string(),
+        // #3014 — a body-only autosave must not downgrade the stored title
+        // just because the read failed or was slow: hand the storage layer
+        // an empty title so it keeps the sidecar's value.
+        _ => String::new(),
     }
 }
 
@@ -221,27 +224,43 @@ pub async fn handle_list_documents(
     // #3014 — append the documents shared with this caller so a collaborator
     // has a UI path to open them; the list used to be caller-namespace only.
     // Each id resolves through the same shared-owner check the load handler
-    // uses, so an unreadable document never reaches the sidebar.
-    for doc_id in super::export::export_acl::shared_document_ids(&state, user.display_name()).await {
-        if let Some(owner_id) =
-            super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
-        {
-            if owner_id == user_id {
-                continue;
+    // uses, so an unreadable document never reaches the sidebar. The
+    // resolutions run concurrently: every one costs a Drive read, and a
+    // sequential loop made the sidebar wait once per shared document.
+    let doc_ids = super::export::export_acl::shared_document_ids(&state, user.display_name()).await;
+    let mut handles = Vec::with_capacity(doc_ids.len());
+    for doc_id in doc_ids {
+        let state = Arc::clone(&state);
+        let user = user.clone();
+        handles.push(tokio::spawn(async move {
+            let owner_id = super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)?;
+            if owner_id == user.id().to_string() {
+                return None;
             }
-            if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
-                docs.push(DocumentMetadata {
-                    id: doc.id,
-                    title: doc.title,
-                    owner_id,
-                    created_at: doc.created_at,
-                    updated_at: doc.updated_at,
-                    word_count: crate::storage_core::count_words(&doc.content),
-                    storage_type: "html".to_string(),
-                });
-            }
+            let doc = load_document_from_drive(&state, &owner_id, &doc_id)
+                .await
+                .ok()
+                .flatten()?;
+            Some(DocumentMetadata {
+                id: doc.id,
+                title: doc.title,
+                owner_id,
+                created_at: doc.created_at,
+                updated_at: doc.updated_at,
+                word_count: crate::storage_core::count_words(&doc.content),
+                storage_type: "html".to_string(),
+            })
+        }));
+    }
+    for handle in handles {
+        if let Ok(Some(meta)) = handle.await {
+            docs.push(meta);
         }
     }
+    // One entry per document: the caller's own copy wins over the shared one,
+    // so a document the caller both owns and holds a grant on lists once.
+    let mut seen = std::collections::HashSet::new();
+    docs.retain(|doc| seen.insert(doc.id.clone()));
     docs.sort_by_key(|doc| std::cmp::Reverse(doc.updated_at));
     Ok(Json(docs))
 }

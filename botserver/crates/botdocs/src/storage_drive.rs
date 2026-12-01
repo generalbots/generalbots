@@ -123,6 +123,21 @@ async fn save_document_with_extras(
         .unwrap_or(0)
         .saturating_add(1);
 
+    // #3014 — a body-only autosave reaches the storage layer with an empty
+    // title when the existing document could not be read (a slow or failed
+    // read must never rename the document). The sidecar already carries the
+    // previous title, so keep it; only a document that never had one gets
+    // the default.
+    let title = if title.trim().is_empty() {
+        existing
+            .get("title")
+            .and_then(serde_json::Value::as_str)
+            .filter(|stored| !stored.trim().is_empty())
+            .unwrap_or("Untitled Document")
+    } else {
+        title
+    };
+
     let mut metadata = serde_json::json!({
         "id": doc_id,
         "title": title,
