@@ -190,7 +190,7 @@ async fn stream_llm_response_inner(
                                 continue;
                             }
                         }
-                        // Free-model 404: self-heal from the gateway list.
+                        // Free-model 404 or stall: self-heal from the gateway list.
                         #[cfg(feature = "gblite")]
                         match super::free_model_fallback::try_replace_if_free(
                             state, engine_type, &detail, llm_model,

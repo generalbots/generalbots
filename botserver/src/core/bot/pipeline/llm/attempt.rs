@@ -80,8 +80,11 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
         style_css,
         budget,
         attempt,
+        engine_type,
         ..
     } = request;
+    let is_free = engine_type == Some(botsettings::usage_engine::ENGINE_FREE);
+    let mut got_output = false;
 
     let mut full_response = String::new();
     let mut content_buffer = String::new();
@@ -202,6 +205,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                                 detail: err_msg.to_string(),
                             };
                         }
+                        got_output = true;
                         if chunk.contains("\"__reasoning__\"") {
                             if let Ok(val) = serde_json::from_str::<serde_json::Value>(&chunk) {
                                 if let Some(r) = val.get("__reasoning__").and_then(|v| v.as_str()) {
@@ -376,6 +380,14 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                 }
             }
             _ = keepalive.tick() => {
+                if super::free_stall::first_output_overdue(llm_started_at.elapsed(), got_output, is_free) {
+                    log::warn!("free model {model}: no output within {}s, abandoning the stream",
+                        super::free_stall::FREE_FIRST_OUTPUT_DEADLINE.as_secs());
+                    return AttemptOutcome::Failed {
+                        code: super::error_classify::LlmErrorCode::Timeout,
+                        detail: super::free_stall::stall_detail(model),
+                    };
+                }
                 let ka = serde_json::json!({
                     "bot_id": bot_uuid_s,
                     "user_id": user_id.to_string(),

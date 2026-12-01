@@ -19,6 +19,11 @@ pub fn is_free_model_404(detail: &str) -> bool {
         && lower.contains(":free")
 }
 
+/// Returns `true` when the error detail is a free-model first-output stall.
+pub fn is_free_model_stall(detail: &str) -> bool {
+    detail.starts_with(super::free_stall::STALL_MARKER)
+}
+
 /// Outcome of a free-model fallback attempt.
 pub enum FallbackResult {
     /// A replacement model was found and persisted; the caller should retry.
@@ -56,7 +61,8 @@ pub fn should_replace(
 }
 
 /// Top-level entry point called from the stream loop on any error.
-/// Checks whether this is a free-model 404 and, if so, tries to heal it.
+/// Checks whether this is a free-model 404 or stall and, if so, tries to heal
+/// it with a model that has not failed recently.
 pub async fn try_replace_if_free(
     state: &Arc<AppState>,
     engine_type: Option<&str>,
@@ -64,16 +70,18 @@ pub async fn try_replace_if_free(
     current_model: &str,
 ) -> FallbackResult {
     if engine_type != Some(botsettings::usage_engine::ENGINE_FREE)
-        || !is_free_model_404(detail)
+        || !(is_free_model_404(detail) || is_free_model_stall(detail))
     {
         return FallbackResult::NotApplicable;
     }
+    super::free_model_bad::mark_bad(current_model);
+    let excluded = super::free_model_bad::recently_bad();
     // Cooldown: prevent replacement loops.
     let secs_since = LAST_REPLACEMENT
         .lock()
         .ok()
         .and_then(|g| g.map(|t| t.elapsed().as_secs()));
-    match pick_free_model().await {
+    match pick_free_model(&excluded).await {
         Some(replacement) => {
             if !should_replace(current_model, &replacement, secs_since, REPLACEMENT_COOLDOWN_SECS) {
                 log::warn!("[free_fallback] replacement blocked (same model or cooldown)");
@@ -92,8 +100,8 @@ pub async fn try_replace_if_free(
 
 /// Fetches the gateway model list (no key, no user data), picks a free
 /// general-purpose model and returns its id.  Returns `None` when the
-/// list cannot be read or has no suitable free model.
-pub async fn pick_free_model() -> Option<String> {
+/// list cannot be read or has no suitable free model outside `excluded`.
+pub async fn pick_free_model(excluded: &[String]) -> Option<String> {
     let models_url = format!(
         "{}/models",
         FREE_ENDPOINT.trim_end_matches("/chat/completions")
@@ -110,7 +118,7 @@ pub async fn pick_free_model() -> Option<String> {
     }
     let body: serde_json::Value = resp.json().await.ok()?;
     let data = body.get("data")?.as_array()?;
-    pick_from_list(data)
+    pick_from_list(data, excluded)
 }
 
 /// Pure picker: given the `data` array from the gateway, return the best
@@ -122,10 +130,14 @@ pub async fn pick_free_model() -> Option<String> {
 /// 3. Skip auto-routers (may rotate through unavailable models).
 /// 4. Among remaining candidates, prefer the measured-best ids by TTFT
 ///    and streaming behaviour; fall back to larger `context_length`.
-pub fn pick_from_list(data: &[serde_json::Value]) -> Option<String> {
+/// 5. Never pick an id in `excluded` (models that failed recently).
+pub fn pick_from_list(data: &[serde_json::Value], excluded: &[String]) -> Option<String> {
     let mut candidates: Vec<(&str, i64)> = Vec::new();
     for entry in data {
         let id = entry.get("id")?.as_str()?;
+        if excluded.iter().any(|bad| bad.as_str() == id) {
+            continue;
+        }
         let is_free = entry
             .get("isFree")
             .and_then(|v| v.as_bool())
@@ -162,13 +174,15 @@ pub fn pick_from_list(data: &[serde_json::Value]) -> Option<String> {
     let pool: &[(&str, i64)] = if good.is_empty() {
         &candidates
     } else {
-        // Measured-good ids, ordered by median TTFT (lowest first).
+        // Measured-good ids. The NVIDIA models come first: the free model
+        // notice shown to the person names NVIDIA as the company operating
+        // the model, so a replacement stays with it while one is available.
         // If any of these appear in the candidate set, pick the first match.
         const PREFERRED: &[&str] = &[
             "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "nvidia/nemotron-3.5-lightning:free",
             "particle-ai/particle-1:free",
             "liquid/lfm-3-1.7b:free",
-            "nvidia/nemotron-3.5-lightning:free",
         ];
         for pref in PREFERRED {
             if good.iter().any(|(id, _)| *id == *pref) {
@@ -279,7 +293,7 @@ mod tests {
     #[test]
     fn picks_preferred_model_by_measured_ttft() {
         let list = sample_list();
-        let picked = pick_from_list(&list).unwrap();
+        let picked = pick_from_list(&list, &[]).unwrap();
         // Preferred by measured TTFT: nemotron-3-ultra (0.91s median).
         assert_eq!(picked, "nvidia/nemotron-3-ultra-550b-a55b:free");
     }
@@ -290,7 +304,7 @@ mod tests {
             json!({"id": "inclusionai/ling-3.2-flash:free", "isFree": true, "context_length": 1048576}),
             json!({"id": "particle-ai/particle-1:free", "isFree": true, "context_length": 1048576}),
         ];
-        let picked = pick_from_list(&list).unwrap();
+        let picked = pick_from_list(&list, &[]).unwrap();
         assert_eq!(picked, "particle-ai/particle-1:free");
     }
 
@@ -300,21 +314,21 @@ mod tests {
             json!({"id": "inclusionai/ling-3.2-flash:free", "isFree": true, "context_length": 1048576}),
             json!({"id": "some-other/model:free", "isFree": true, "context_length": 500000}),
         ];
-        let picked = pick_from_list(&list).unwrap();
+        let picked = pick_from_list(&list, &[]).unwrap();
         assert_eq!(picked, "inclusionai/ling-3.2-flash:free");
     }
 
     #[test]
     fn skips_auto_router() {
         let list = sample_list();
-        let picked = pick_from_list(&list).unwrap();
+        let picked = pick_from_list(&list, &[]).unwrap();
         assert!(!picked.contains("auto"));
     }
 
     #[test]
     fn skips_non_free_models() {
         let list = vec![json!({"id": "openai/gpt-4o", "isFree": false, "context_length": 128000})];
-        assert!(pick_from_list(&list).is_none());
+        assert!(pick_from_list(&list, &[]).is_none());
     }
 
     #[test]
@@ -322,7 +336,7 @@ mod tests {
         let list = vec![
             json!({"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "isFree": true, "context_length": 256000}),
         ];
-        let picked = pick_from_list(&list).unwrap();
+        let picked = pick_from_list(&list, &[]).unwrap();
         assert_eq!(picked, "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free");
     }
 
@@ -353,6 +367,43 @@ mod tests {
     #[test]
     fn should_replace_allows_first_time() {
         assert!(should_replace("model-a:free", "model-b:free", None, 60));
+    }
+
+    #[test]
+    fn detects_free_model_stall_apart_from_404() {
+        let stall = super::super::free_stall::stall_detail("nvidia/nemotron-3-ultra-550b-a55b:free");
+        assert!(is_free_model_stall(&stall));
+        assert!(!is_free_model_404(&stall));
+        assert!(!is_free_model_stall("Turn timed out after 300s"));
+        assert!(!is_free_model_stall("LLM request failed with status: 404 Not Found: model x:free"));
+    }
+
+    #[test]
+    fn picker_skips_excluded_and_takes_next_preferred() {
+        let ultra = "nvidia/nemotron-3-ultra-550b-a55b:free".to_string();
+        let picked = pick_from_list(&sample_list(), &[ultra.clone()]).unwrap();
+        assert_eq!(picked, "nvidia/nemotron-3.5-lightning:free");
+        let lightning = "nvidia/nemotron-3.5-lightning:free".to_string();
+        let picked = pick_from_list(&sample_list(), &[ultra, lightning]).unwrap();
+        assert_eq!(picked, "particle-ai/particle-1:free");
+    }
+
+    #[test]
+    fn picker_gives_none_when_all_excluded() {
+        let list = vec![
+            json!({"id": "particle-ai/particle-1:free", "isFree": true, "context_length": 1048576}),
+            json!({"id": "liquid/lfm-3-1.7b:free", "isFree": true, "context_length": 262144}),
+        ];
+        let all = vec!["particle-ai/particle-1:free".to_string(), "liquid/lfm-3-1.7b:free".to_string()];
+        assert!(pick_from_list(&list, &all).is_none());
+    }
+
+    #[test]
+    fn loop_guard_first_stall_moves_on_second_within_cooldown_stops() {
+        let ultra = "nvidia/nemotron-3-ultra-550b-a55b:free";
+        let particle = "particle-ai/particle-1:free";
+        assert!(should_replace(ultra, particle, None, REPLACEMENT_COOLDOWN_SECS));
+        assert!(!should_replace(particle, "liquid/lfm-3-1.7b:free", Some(46), REPLACEMENT_COOLDOWN_SECS));
     }
 
     #[test]

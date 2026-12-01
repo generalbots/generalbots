@@ -25,6 +25,9 @@ mod local_recovery;
 #[cfg(feature = "gblite")]
 mod free_model_fallback;
 #[cfg(feature = "gblite")]
+mod free_model_bad;
+mod free_stall;
+#[cfg(feature = "gblite")]
 pub(crate) mod cache_warm;
 
 pub use stream::stream_llm_response;
