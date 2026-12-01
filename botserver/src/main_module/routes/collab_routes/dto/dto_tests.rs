@@ -7,7 +7,7 @@
 //! with the pure validation helpers the handlers rely on. No database, network
 //! or browser is involved.
 
-use super::{sanitize_resource, valid_editable_role, valid_grantee_type, LinkBody};
+use super::{LinkBody, sanitize_resource, valid_editable_role, valid_grantee_type};
 
 fn parse_link_body(value: serde_json::Value) -> LinkBody {
     serde_json::from_value(value).unwrap_or_else(|_| LinkBody {

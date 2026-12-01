@@ -15,8 +15,8 @@
 use super::*;
 pub(super) use crate::core::bot::consent_gate::undo::before_version_id;
 use crate::core::bot::consent_gate::undo::{
-    apply_restore_plan, consume_after_restore, peek, peek_latest, shared_pool_store, BatchKey,
-    RestoreSink, RevertOperation, UndoError, UndoScope, UndoStore,
+    BatchKey, RestoreSink, RevertOperation, UndoError, UndoScope, UndoStore, apply_restore_plan,
+    consume_after_restore, peek, peek_latest, shared_pool_store,
 };
 use uuid::Uuid;
 

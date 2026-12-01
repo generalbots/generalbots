@@ -8,16 +8,16 @@
 
 use crate::security::auth_api::types::AuthenticatedUser;
 use axum::{
+    Extension, Router,
     extract::{Path, Query, State},
     http::StatusCode,
     response::Json,
     routing::{delete, get, post},
-    Extension, Router,
 };
 use botcore::shared::state::AppState;
+use diesel::PgConnection;
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Bool, Nullable, Text, Timestamptz, Uuid as SqlUuid};
-use diesel::PgConnection;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -28,11 +28,18 @@ use std::sync::Arc;
 // response payloads), comments, engagement (reactions, resolve, presence,
 // activity), versions and permissions. Items that handlers share are
 // re-exported here; the route table stays in this root.
+// Authorization predicates, split out of `helpers` so that module stays under
+// the 450-line ceiling; every call site keeps resolving through the glob
+// re-export below.
+mod access;
 mod comments;
 mod dto;
 mod engagement;
 mod helpers;
 mod link_inventory;
+// Share links (#3059) moved out of `permissions` so that module stays under the
+// 450-line ceiling; the handlers keep resolving through the glob re-export.
+mod links;
 // The platform sender is shared by mention email and the weekly digest
 // (#1813); compile it whenever either delivery path is enabled.
 #[cfg(any(feature = "mail", feature = "digest"))]
@@ -53,11 +60,13 @@ mod undo;
 mod undo_seed;
 mod versions;
 
+pub use access::*;
 pub use comments::*;
 pub use dto::*;
 pub use engagement::*;
 pub(crate) use helpers::*;
 pub use link_inventory::*;
+pub use links::*;
 pub use permissions::*;
 pub use transfer::*;
 #[cfg(feature = "consent")]

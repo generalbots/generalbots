@@ -194,7 +194,7 @@ pub async fn create_comment(
                     locale,
                     StatusCode::BAD_REQUEST,
                     "error-collab-invalid-parent",
-                ))
+                ));
             }
         },
     };
@@ -229,7 +229,7 @@ pub async fn create_comment(
                         locale,
                         StatusCode::BAD_REQUEST,
                         "error-collab-invalid-parent",
-                    ))
+                    ));
                 }
                 Err(e) => return Err(err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e)),
             }
@@ -270,9 +270,7 @@ pub async fn create_comment(
     .get_result::<CreatedRow>(&mut conn)
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    botlog::safe_info!(
-        "collab comment created by {author_id} on {resource_type}:{resource_id}"
-    );
+    botlog::safe_info!("collab comment created by {author_id} on {resource_type}:{resource_id}");
     if !mentions.is_empty() {
         info!("collab mentions: {:?}", mentions);
     }
