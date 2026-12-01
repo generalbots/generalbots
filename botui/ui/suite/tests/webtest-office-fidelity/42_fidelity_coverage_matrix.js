@@ -31,7 +31,7 @@ var FUZZ_TARGET = "fuzz/fuzz_targets/office_import.rs";
 var FUZZ_CARGO = "fuzz/Cargo.toml";
 var FUZZ_STABLE = "bottest/tests/fuzz_regressions.rs";
 var SEED_DIR = "fuzz/corpus/office_import";
-var BOOK = "botbook/src/desktop/interface/apps/office-fidelity.md";
+var BOOK = "botbook/src/07-user-interface/apps/office-fidelity.md";
 
 /** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {

@@ -300,8 +300,8 @@ loc = 28454
 
 [apps."slides"]
 routes = 0
-js_modules = 98
-loc = 21947
+js_modules = 99
+loc = 22174
 
 [apps."social"]
 routes = 6
