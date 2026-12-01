@@ -16,8 +16,9 @@ use std::time::Duration;
 /// received), so time spent waiting for the shared LLM call gate or for the
 /// gateway to accept the request never counts. Healthy free models deliver
 /// their first delta in under 2 s after the headers; a stalled one sends only
-/// comments.
-pub(super) const FREE_FIRST_OUTPUT_DEADLINE: Duration = Duration::from_secs(20);
+/// comments. 30 s leaves room for a busy but healthy model: cutting one marks
+/// it bad for half an hour.
+pub(super) const FREE_FIRST_OUTPUT_DEADLINE: Duration = Duration::from_secs(30);
 
 /// Marker that starts every stall detail.
 pub(super) const STALL_MARKER: &str = "free model stalled";
