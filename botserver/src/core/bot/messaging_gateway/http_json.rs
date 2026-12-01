@@ -312,7 +312,9 @@ fn write_slot(slot: &mut Value, rest: &[&str], value: String) {
         if !slot.is_array() {
             *slot = Value::Array(Vec::new());
         }
-        let array = slot.as_array_mut().expect("array slot");
+        let Some(array) = slot.as_array_mut() else {
+            return;
+        };
         while array.len() <= index {
             array.push(Value::Null);
         }
@@ -321,7 +323,9 @@ fn write_slot(slot: &mut Value, rest: &[&str], value: String) {
         if !slot.is_object() {
             *slot = Value::Object(Map::new());
         }
-        let object = slot.as_object_mut().expect("object slot");
+        let Some(object) = slot.as_object_mut() else {
+            return;
+        };
         let entry = object
             .entry((*first).to_string())
             .or_insert_with(|| Value::Null);
