@@ -211,7 +211,9 @@ fn sid_from_whoami_csv(out: &str) -> Option<String> {
 /// `DOMAIN\user` (or `user`) from the environment; `None` when unknown.
 #[cfg(any(windows, test))]
 fn current_user_account(sid: Option<&str>, domain: Option<&str>, user: Option<&str>) -> Option<String> {
-    let present = |v: Option<&str>| v.map(str::trim).filter(|s| !s.is_empty());
+    fn present(v: Option<&str>) -> Option<&str> {
+        v.map(str::trim).filter(|s| !s.is_empty())
+    }
     if let Some(sid) = present(sid) {
         return Some(format!("*{sid}"));
     }
