@@ -101,7 +101,7 @@ fn words_with_offsets(text: &str) -> Vec<(usize, &str)> {
 ///
 /// "harbour logistics, 6 slides" is a topic plus a deck size, not a topic that
 /// happens to mention six, so the numbers never end up in the heading.
-fn erase_page_count(text: &str, lowered: &str) -> String {
+pub(crate) fn erase_page_count(text: &str, lowered: &str) -> String {
     let words = words_with_offsets(lowered);
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     for (index, (start, word)) in words.iter().enumerate() {

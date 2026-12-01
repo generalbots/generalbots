@@ -5,7 +5,8 @@
 //! a regular expression, so the topic keeps its capitalisation and the deck size
 //! never lands in a heading.
 
-use super::spec::{sanitize_text, MAX_POINTS, MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES};
+use super::parse::erase_page_count;
+use super::spec::{sanitize_text, MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES};
 
 /// Lead-ins that introduce a request and carry no topic of their own.
 const LEAD_INS: &[&str] = &[
@@ -46,7 +47,7 @@ const AUDIENCE_MARKERS: &[(&str, &str)] = &[
     ("for new hires", "new hires"),
 ];
 
-fn normalized(text: &str) -> String {
+pub(crate) fn normalized(text: &str) -> String {
     sanitize_text(text, MAX_TEXT_CHARS).to_ascii_lowercase()
 }
 
@@ -80,7 +81,7 @@ fn erase(text: &str, lowered: &str, needles: &[&str]) -> String {
 }
 
 /// Extracts the page count from "6 slides", "6-slide deck", "in 6 pages".
-fn page_count_from(text: &str) -> Option<usize> {
+pub(crate) fn page_count_from(text: &str) -> Option<usize> {
     let words: Vec<&str> = text.split_whitespace().collect();
     for (index, word) in words.iter().enumerate() {
         let digits: String = word.chars().filter(|ch| ch.is_ascii_digit()).collect();
@@ -147,7 +148,7 @@ fn numeric_token(token: &str) -> Option<f64> {
         .filter(|value| value.is_finite())
 }
 
-fn numbers_from(text: &str) -> Vec<f64> {
+pub(crate) fn numbers_from(text: &str) -> Vec<f64> {
     let mut numbers: Vec<f64> = text
         .split(|ch: char| ch.is_whitespace() || ch == ',')
         .filter_map(numeric_token)
