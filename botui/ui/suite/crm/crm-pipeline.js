@@ -283,6 +283,7 @@ window.__CRM_PIPELINE_BUILD = "20261201-unconditional-capture";
     document.addEventListener('dragend', function() { pipelineDragged = false; }, true);
 
     window.addEventListener('click', function(e) {
+        window.__CRM_PIPELINE_CLICK_CALLS = (window.__CRM_PIPELINE_CLICK_CALLS || 0) + 1;
         if (pipelineDragged) { pipelineDragged = false; return; }
         if (e.target.closest('button, a, [hx-get], [hx-post], [hx-put], [hx-delete], [data-action]')) return;
         var card = e.target.closest('.deal-card, .pipeline-card');
