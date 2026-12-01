@@ -38,14 +38,15 @@ fn save_payload_bytes(content: &str, title: &str, mode: Option<&str>) -> u64 {
         .saturating_add(mode.map_or(0, str::len) as u64)
 }
 
-/// The namespace a save must write to (#3014).
+/// The namespace a save must write to (#3010, #3014).
 ///
 /// A document the caller already owns writes to their own namespace. A
-/// document shared with the caller writes to the owner's namespace: writing
-/// to the caller's own would create a divergent private copy, so two
-/// collaborators would silently edit two different bodies of one document
-/// (the version history merged while the bodies did not).
-async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> String {
+/// document shared with the caller writes to the owner's namespace — but only
+/// when the caller's grant carries the edit capability. A commenter or a
+/// viewer gets `None` and the handler refuses the write: silently writing a
+/// divergent private copy is not acceptable either, because two
+/// collaborators would then edit two different bodies of one document.
+async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Option<String> {
     let user_id = user.id().to_string();
     if load_document_from_drive(state, &user_id, doc_id)
         .await
@@ -53,9 +54,14 @@ async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Strin
         .flatten()
         .is_some()
     {
-        return user_id;
+        return Some(user_id);
     }
-    super::export::export_acl::shared_owner_namespace(state, user, doc_id).unwrap_or(user_id)
+    let role = super::export::export_acl::shared_write_role(state, user, doc_id).await?;
+    if role.satisfies(crate::access_control::Action::Edit) {
+        super::export::export_acl::shared_owner_namespace(state, user, doc_id)
+    } else {
+        None
+    }
 }
 
 /// Resolution of the title stored with a save. The editor autosave sends only
@@ -104,9 +110,16 @@ pub async fn handle_docs_save(
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs save admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
-    // #3014 — a save by a granted collaborator writes the shared body in the
-    // owner's namespace, not a divergent private copy of their own.
-    let namespace = save_namespace(&state, &user, &doc_id).await;
+    // #3010/#3014 — a collaborator writes the shared body in the owner's
+    // namespace only when their grant allows it; a commenter or viewer is
+    // refused rather than rewriting the owner's document.
+    let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
+        return Err(super::export::export_acl::write_denied(
+            super::export::export_acl::shared_write_role(&state, &user, &doc_id)
+                .await
+                .unwrap_or(crate::access_control::Role::Viewer),
+        ));
+    };
     let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
     let content =
         effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
@@ -351,8 +364,14 @@ pub async fn handle_save_document(
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs autosave admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
-    // #3014 — the shared body, not a divergent private copy.
-    let namespace = save_namespace(&state, &user, &doc_id).await;
+    // #3010/#3014 — the shared body, only for a grant that allows writing.
+    let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
+        return Err(super::export::export_acl::write_denied(
+            super::export::export_acl::shared_write_role(&state, &user, &doc_id)
+                .await
+                .unwrap_or(crate::access_control::Role::Viewer),
+        ));
+    };
     let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
     let content =
         effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
@@ -400,7 +419,20 @@ pub async fn handle_delete_document(
         )
     })?;
 
-    if let Err(e) = delete_document_from_drive(&state, &user_id, &doc_id).await {
+    // #3010 — a delete targets the caller's own namespace unless the caller
+    // holds a write-capable grant on the shared document; a commenter or a
+    // viewer is refused instead of being told "success" for a document they
+    // cannot touch (and whose owner copy would survive anyway).
+    let namespace = save_namespace(&state, &user, &doc_id).await;
+    let Some(namespace) = namespace else {
+        return Err(super::export::export_acl::write_denied(
+            super::export::export_acl::shared_write_role(&state, &user, &doc_id)
+                .await
+                .unwrap_or(crate::access_control::Role::Viewer),
+        ));
+    };
+
+    if let Err(e) = delete_document_from_drive(&state, &namespace, &doc_id).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(

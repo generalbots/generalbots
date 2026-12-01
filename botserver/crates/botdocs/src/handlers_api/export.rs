@@ -217,10 +217,29 @@ async fn load_export_document(
             .await;
             Ok(d)
         }
-        Ok(None) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Document not found" })),
-        )),
+        // #3018 — the ACL above already resolved the caller's role on the
+        // shared document, so a granted editor/viewer reads the body from the
+        // owner's namespace exactly like the load and save paths do; without
+        // this fallback the export answered a generic 404 for the collaborator
+        // even though the gate had just allowed it.
+        Ok(None) => {
+            if let Some(owner_id) = export_acl::shared_owner_namespace(state, user, &query.id).await {
+                if let Ok(Some(mut d)) = load_document_from_drive(state, &owner_id, &query.id).await {
+                    let dlp_user = uuid::Uuid::parse_str(user_id).ok();
+                    d.content = botsecurity_core::dlp::redact_text(
+                        &d.content,
+                        botsecurity_core::dlp::ScanDirection::Outbound,
+                        dlp_user,
+                    )
+                    .await;
+                    return Ok(d);
+                }
+            }
+            Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Document not found" })),
+            ))
+        }
         Err(e) => Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(

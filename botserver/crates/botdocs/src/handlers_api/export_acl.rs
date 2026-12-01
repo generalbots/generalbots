@@ -163,6 +163,37 @@ pub(crate) async fn shared_document_ids(state: &DocState, caller_email: &str) ->
     .collect()
 }
 
+/// #3010 — the caller's role on a shared document, for write decisions.
+///
+/// [`shared_owner_namespace`] answers where a shared document lives once the
+/// caller may VIEW it; a mutation needs more. This resolves the same ACL and
+/// reports the caller's role, so the save and delete handlers can refuse a
+/// commenter or a viewer instead of rewriting the owner's body on their
+/// behalf. `None` when the caller has no grant at all.
+pub(crate) async fn shared_write_role(
+    state: &DocState,
+    user: &DocUser,
+    doc_id: &str,
+) -> Option<Role> {
+    let acl = load_acl(state, doc_id, user)?;
+    let principal =
+        Principal::member(user.id().to_string(), state.bucket_name.clone(), Vec::new());
+    if principal.member_id() == Some(acl.owner.as_str()) {
+        return Some(Role::Owner);
+    }
+    acl.user_grants.get(user.id()).copied()
+}
+
+/// #3010 — the typed refusal a write handler answers when the caller's role
+/// does not carry the edit capability (a commenter or a viewer saving a
+/// document that lives in somebody else's namespace).
+pub(crate) fn write_denied(actual: Role) -> (StatusCode, Json<serde_json::Value>) {
+    acl_denied(&Reason::InsufficientRole {
+        required: Role::required_for(Action::Edit),
+        actual,
+    })
+}
+
 /// #3010 — the owner namespace a granted collaborator may read a shared
 /// document from. Only answers for documents that live in somebody else's
 /// folder: the load path tries the caller's own namespace first, so the
