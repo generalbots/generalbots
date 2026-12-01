@@ -6,7 +6,7 @@
 //! never lands in a heading.
 
 use super::parse::erase_page_count;
-use super::spec::{sanitize_text, MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES};
+use super::spec::{MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES, sanitize_text};
 
 /// Lead-ins that introduce a request and carry no topic of their own.
 const LEAD_INS: &[&str] = &[
@@ -47,7 +47,7 @@ const AUDIENCE_MARKERS: &[(&str, &str)] = &[
     ("for new hires", "new hires"),
 ];
 
-pub(crate) fn normalized(text: &str) -> String {
+pub(super) fn normalized(text: &str) -> String {
     sanitize_text(text, MAX_TEXT_CHARS).to_ascii_lowercase()
 }
 
@@ -81,7 +81,7 @@ fn erase(text: &str, lowered: &str, needles: &[&str]) -> String {
 }
 
 /// Extracts the page count from "6 slides", "6-slide deck", "in 6 pages".
-pub(crate) fn page_count_from(text: &str) -> Option<usize> {
+pub(super) fn page_count_from(text: &str) -> Option<usize> {
     let words: Vec<&str> = text.split_whitespace().collect();
     for (index, word) in words.iter().enumerate() {
         let digits: String = word.chars().filter(|ch| ch.is_ascii_digit()).collect();
@@ -148,12 +148,12 @@ fn numeric_token(token: &str) -> Option<f64> {
         .filter(|value| value.is_finite())
 }
 
-pub(crate) fn numbers_from(text: &str) -> Vec<f64> {
+pub(super) fn numbers_from(text: &str) -> Vec<f64> {
     let mut numbers: Vec<f64> = text
         .split(|ch: char| ch.is_whitespace() || ch == ',')
         .filter_map(numeric_token)
         .collect();
-    numbers.truncate(super::spec::MAX_POINTS);
+    numbers.truncate(MAX_POINTS);
     numbers
 }
 
@@ -184,4 +184,82 @@ pub(super) fn topic_of(cleaned: &str, lowered: &str) -> String {
     } else {
         topic
     }
+}
+
+/// Word boundaries with their byte offsets, so a clause can be cut out of the
+/// original text without disturbing its capitalisation.
+pub(super) fn words_with_offsets(text: &str) -> Vec<(usize, &str)> {
+    let mut words: Vec<(usize, &str)> = Vec::new();
+    let mut start: Option<usize> = None;
+    for (index, ch) in text.char_indices() {
+        if ch.is_whitespace() {
+            if let Some(begin) = start.take() {
+                words.push((begin, &text[begin..index]));
+            }
+        } else if start.is_none() {
+            start = Some(index);
+        }
+    }
+    if let Some(begin) = start {
+        words.push((begin, &text[begin..]));
+    }
+    words
+}
+
+/// Removes the page-count clause from a topic.
+///
+/// "harbour logistics, 6 slides" is a topic plus a deck size, not a topic that
+/// happens to mention six, so the numbers never end up in the heading.
+pub(super) fn erase_page_count(text: &str, lowered: &str) -> String {
+    let words = words_with_offsets(lowered);
+    let mut ranges: Vec<(usize, usize)> = Vec::new();
+    for (index, (start, word)) in words.iter().enumerate() {
+        let digits: String = word.chars().filter(|ch| ch.is_ascii_digit()).collect();
+        if digits.is_empty() {
+            continue;
+        }
+        let unit: String = word
+            .chars()
+            .filter(|ch| !ch.is_ascii_digit())
+            .collect::<String>()
+            .trim_matches(|ch: char| !ch.is_ascii_alphabetic())
+            .to_string();
+        let mut end = start + word.len();
+        if unit.starts_with("slide") || unit.starts_with("page") {
+            // "6-slide deck" carries the unit inside the number word.
+        } else {
+            match words.get(index + 1) {
+                Some((_, next)) if next.starts_with("slide") || next.starts_with("page") => {
+                    end = words[index + 1].0 + words[index + 1].1.len();
+                }
+                _ => continue,
+            }
+        }
+        // A comma or preposition that introduced the clause goes with it.
+        let mut begin = *start;
+        if let Some((previous_start, previous)) = index
+            .checked_sub(1)
+            .and_then(|previous| words.get(previous))
+        {
+            if matches!(*previous, "in" | "with" | "of" | "for" | "across" | ",") {
+                begin = *previous_start;
+            }
+        }
+        ranges.push((begin, end));
+    }
+    if ranges.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut cursor = 0;
+    for (start, end) in ranges {
+        if start < cursor {
+            continue;
+        }
+        out.push_str(&text[cursor..start]);
+        cursor = end;
+    }
+    out.push_str(&text[cursor..]);
+    out.trim_matches(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';' || ch == ':')
+        .to_string()
 }

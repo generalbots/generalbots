@@ -18,7 +18,7 @@ pub struct PromptBrief {
 }
 
 use super::prompt_scan::{audience_of, normalized, numbers_from, page_count_from, topic_of};
-use super::spec::{sanitize_text, ChartKind, MAX_TEXT_CHARS};
+use super::spec::{ChartKind, MAX_TEXT_CHARS, sanitize_text};
 
 pub fn parse_prompt(raw: &str) -> PromptBrief {
     let cleaned = sanitize_text(raw, MAX_TEXT_CHARS);
@@ -75,84 +75,6 @@ impl Refinement {
             Self::Unknown { .. } => "slides.refine.unknown",
         }
     }
-}
-
-/// Word boundaries with their byte offsets, so a clause can be cut out of the
-/// original text without disturbing its capitalisation.
-fn words_with_offsets(text: &str) -> Vec<(usize, &str)> {
-    let mut words: Vec<(usize, &str)> = Vec::new();
-    let mut start: Option<usize> = None;
-    for (index, ch) in text.char_indices() {
-        if ch.is_whitespace() {
-            if let Some(begin) = start.take() {
-                words.push((begin, &text[begin..index]));
-            }
-        } else if start.is_none() {
-            start = Some(index);
-        }
-    }
-    if let Some(begin) = start {
-        words.push((begin, &text[begin..]));
-    }
-    words
-}
-
-/// Removes the page-count clause from a topic.
-///
-/// "harbour logistics, 6 slides" is a topic plus a deck size, not a topic that
-/// happens to mention six, so the numbers never end up in the heading.
-pub(crate) fn erase_page_count(text: &str, lowered: &str) -> String {
-    let words = words_with_offsets(lowered);
-    let mut ranges: Vec<(usize, usize)> = Vec::new();
-    for (index, (start, word)) in words.iter().enumerate() {
-        let digits: String = word.chars().filter(|ch| ch.is_ascii_digit()).collect();
-        if digits.is_empty() {
-            continue;
-        }
-        let unit: String = word
-            .chars()
-            .filter(|ch| !ch.is_ascii_digit())
-            .collect::<String>()
-            .trim_matches(|ch: char| !ch.is_ascii_alphabetic())
-            .to_string();
-        let mut end = start + word.len();
-        if unit.starts_with("slide") || unit.starts_with("page") {
-            // "6-slide deck" carries the unit inside the number word.
-        } else {
-            match words.get(index + 1) {
-                Some((_, next)) if next.starts_with("slide") || next.starts_with("page") => {
-                    end = words[index + 1].0 + words[index + 1].1.len();
-                }
-                _ => continue,
-            }
-        }
-        // A comma or preposition that introduced the clause goes with it.
-        let mut begin = *start;
-        if let Some((previous_start, previous)) = index
-            .checked_sub(1)
-            .and_then(|previous| words.get(previous))
-        {
-            if matches!(*previous, "in" | "with" | "of" | "for" | "across" | ",") {
-                begin = *previous_start;
-            }
-        }
-        ranges.push((begin, end));
-    }
-    if ranges.is_empty() {
-        return text.to_string();
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut cursor = 0;
-    for (start, end) in ranges {
-        if start < cursor {
-            continue;
-        }
-        out.push_str(&text[cursor..start]);
-        cursor = end;
-    }
-    out.push_str(&text[cursor..]);
-    out.trim_matches(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';' || ch == ':')
-        .to_string()
 }
 
 /// Reads the slide a refinement sentence names: "slide 3", "slide #3",

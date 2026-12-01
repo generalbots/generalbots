@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::deckgen::spec::MAX_SLIDES;
+
 #[test]
 fn the_prompt_yields_topic_audience_and_page_count() {
     let brief = parse_prompt("Create a deck about harbour logistics for the board, 6 slides");

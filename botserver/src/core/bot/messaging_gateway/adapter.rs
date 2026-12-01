@@ -70,6 +70,11 @@ pub struct SendContract {
     /// Literal body fields the API always requires. A `{field}` value is
     /// substituted with that platform's credential.
     pub const_fields: &'static [(&'static str, &'static str)],
+    /// Static headers the API always requires. A `{field}` value is
+    /// substituted with that platform's credential; it is never logged.
+    pub const_headers: &'static [(&'static str, &'static str)],
+    /// Request content type: JSON, or the form encoding some APIs require.
+    pub content_type: &'static str,
     /// Dot path of the created message id in the response.
     pub message_id_field: &'static str,
 }

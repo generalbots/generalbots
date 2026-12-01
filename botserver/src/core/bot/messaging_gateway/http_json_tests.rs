@@ -125,3 +125,62 @@ fn an_empty_turn_builds_a_body_without_a_text_field() {
     assert!(body.get("message").is_none());
     assert_eq!(body["messaging_type"], "RESPONSE");
 }
+
+#[test]
+fn a_numeric_segment_writes_an_array_the_platform_array_apis_need() {
+    let mut fields = Map::new();
+    set_path(&mut fields, "messages.0.text", "hello");
+    set_path(&mut fields, "messages.0.type", "text");
+    assert_eq!(fields["messages"][0]["text"], "hello");
+    assert_eq!(fields["messages"][0]["type"], "text");
+}
+
+#[test]
+fn the_message_id_is_read_back_from_an_array_element() {
+    let payload = serde_json::json!({ "successful_receiver_uuids": ["abc"] });
+    assert_eq!(
+        read_path(&payload, "successful_receiver_uuids.0").as_deref(),
+        Some("abc")
+    );
+}
+
+#[test]
+fn a_form_encoded_contract_encodes_arrays_and_objects_as_json_text() {
+    let body = build_body(contracts::KAKAO, &turn("hello"), &[]);
+    let encoded = super::form_body(&body);
+    assert!(
+        encoded.contains("receiver_uuids=%5B%22C123%22%5D"),
+        "{encoded}"
+    );
+    assert!(
+        encoded.contains(
+            "template_object=%7B%22object_type%22%3A%22text%22%2C%22text%22%3A%22hello%22%7D"
+        ),
+        "{encoded}"
+    );
+}
+
+#[test]
+fn a_form_encoded_contract_resolves_credential_literals() {
+    let body = build_body(
+        contracts::THREEMA,
+        &turn("hello"),
+        &[
+            ("from-id".to_string(), "*GATEWAY".to_string()),
+            ("gateway-secret".to_string(), "secret".to_string()),
+        ],
+    );
+    assert_eq!(body["from"], "*GATEWAY");
+    assert_eq!(body["secret"], "secret");
+    assert_eq!(body["to"], "C123");
+    let encoded = super::form_body(&body);
+    assert!(encoded.contains("from=%2AGATEWAY"), "{encoded}");
+    assert!(encoded.contains("secret=secret"), "{encoded}");
+}
+
+#[test]
+fn a_rocket_chat_carries_the_user_id_header_from_a_credential() {
+    let contract = contracts::ROCKET_CHAT;
+    assert_eq!(contract.auth_header, "X-Auth-Token");
+    assert_eq!(contract.const_headers[0].0, "X-User-Id");
+}

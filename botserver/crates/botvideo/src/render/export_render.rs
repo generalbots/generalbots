@@ -9,6 +9,7 @@ use crate::safe_command::SafeCommand;
 use crate::schema::*;
 use diesel::prelude::*;
 
+use diesel::prelude::*;
 use tracing::{info, warn};
 use uuid::Uuid;
 
@@ -124,7 +125,9 @@ impl VideoRenderWorker {
             .map_err(|e| format!("Arg error: {e}"))?;
 
         info!("Running FFmpeg render for export {export_id}");
-        let result = cmd.execute().map_err(|e| format!("Execution failed: {e}"))?;
+        let result = cmd
+            .execute()
+            .map_err(|e| format!("Execution failed: {e}"))?;
 
         if !result.status.success() {
             let stderr = String::from_utf8_lossy(&result.stderr);
@@ -167,8 +170,10 @@ impl VideoRenderWorker {
 
         for layer in layers {
             if layer.layer_type == "text" {
-                if let Some(content) =
-                    layer.properties_json.get("content").and_then(|c| c.as_str())
+                if let Some(content) = layer
+                    .properties_json
+                    .get("content")
+                    .and_then(|c| c.as_str())
                 {
                     let font_size = layer
                         .properties_json

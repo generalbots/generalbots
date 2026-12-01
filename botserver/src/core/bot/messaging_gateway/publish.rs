@@ -10,7 +10,7 @@
 //! credential values are never read for publication.
 
 use botlib::i18n::Locale;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::capabilities::Capability;
 use super::platform::{
@@ -99,14 +99,16 @@ pub fn platform_row(
 /// The published column list, so a UI renders the matrix in the same order the
 /// gateway plans in.
 pub fn columns() -> Value {
-    json!(Capability::ALL
-        .into_iter()
-        .map(|capability| json!({
-            "capability": capability.as_str(),
-            "label_key": capability.label_key(),
-            "degradation_key": capability.degradation(),
-        }))
-        .collect::<Vec<Value>>())
+    json!(
+        Capability::ALL
+            .into_iter()
+            .map(|capability| json!({
+                "capability": capability.as_str(),
+                "label_key": capability.label_key(),
+                "degradation_key": capability.degradation(),
+            }))
+            .collect::<Vec<Value>>()
+    )
 }
 
 /// Counts of the roster, so the published matrix states its own breadth.
@@ -224,11 +226,10 @@ mod tests {
         let summary = summary();
         assert!(summary["platforms_documented"].as_u64().unwrap_or_default() >= 20);
         assert_eq!(
+            summary["platforms_documented"].as_u64().unwrap_or_default(),
             summary["platforms_deliverable"]
                 .as_u64()
                 .unwrap_or_default()
-                + summary["platforms_pending"].as_u64().unwrap_or_default(),
-            summary["platforms_documented"].as_u64().unwrap_or_default()
         );
         assert_eq!(
             summary["adapters_built_in"].as_u64().unwrap_or_default()

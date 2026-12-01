@@ -12,6 +12,7 @@
 
 use async_trait::async_trait;
 use serde_json::{Map, Value};
+use urlencoding::encode;
 use uuid::Uuid;
 
 use super::adapter::{AuthStyle, DeliveryOutcome, GatewayAdapter, SendContract};
@@ -63,12 +64,13 @@ impl HttpJsonAdapter {
         self.credentials.read(&self.bot_id, &key)
     }
 
-    /// The literal body values of this contract, with every `{field}`
-    /// placeholder resolved from Vault.
+    /// The literal body values and header values of this contract, with every
+    /// `{field}` placeholder resolved from Vault.
     fn literals(&self) -> Vec<(String, String)> {
         self.contract
             .const_fields
             .iter()
+            .chain(self.contract.const_headers.iter())
             .flat_map(|(_, template)| placeholders(template))
             .filter_map(|field| self.credential(&field).map(|value| (field, value)))
             .collect()
@@ -96,7 +98,12 @@ impl HttpJsonAdapter {
     /// Sends one request and reads the created message id back.
     async fn post(&self, url: &str, body: &Value) -> Result<DeliveryOutcome, String> {
         let token = self.token();
+        let literals = self.literals();
         let mut request = self.client.request(method_of(&self.contract.method), url);
+
+        for (name, template) in self.contract.const_headers {
+            request = request.header(name, resolve_literal(template, &literals));
+        }
 
         match self.contract.auth {
             AuthStyle::Header if !self.contract.auth_header.is_empty() => {
@@ -119,7 +126,15 @@ impl HttpJsonAdapter {
             AuthStyle::Header | AuthStyle::Query => {}
         }
 
-        let response = match request.json(body).send().await {
+        request = if self.contract.content_type == "application/x-www-form-urlencoded" {
+            request
+                .header(reqwest::header::CONTENT_TYPE, self.contract.content_type)
+                .body(form_body(body))
+        } else {
+            request.json(body)
+        };
+
+        let response = match request.send().await {
             Ok(response) => response,
             Err(error) => {
                 return Err(format!("gateway: {} send failed: {error}", self.platform()));
@@ -232,7 +247,7 @@ fn build_body(contract: SendContract, turn: &OutboundTurn, literals: &[(String, 
 
     for (key, value) in contract.const_fields {
         let resolved = resolve_literal(value, literals);
-        fields.insert((*key).to_string(), Value::String(resolved));
+        set_path(&mut fields, key, &resolved);
     }
 
     Value::Object(fields)
@@ -262,29 +277,86 @@ fn placeholders(template: &str) -> Vec<String> {
     names
 }
 
-/// Writes `value` at a dot path inside `fields`, creating the objects it needs.
+/// Writes `value` at a dot path inside `fields`, creating the objects and
+/// arrays it needs. A numeric segment is an array index, so a platform whose
+/// send API takes an array (`messages.0.text`) is still plain data.
 pub fn set_path(fields: &mut Map<String, Value>, path: &str, value: &str) {
-    let mut segments = path.split('.').filter(|segment| !segment.is_empty());
-    let Some(first) = segments.next() else {
+    let segments: Vec<&str> = path
+        .split('.')
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    let Some((first, rest)) = segments.split_first() else {
         return;
     };
-    let rest: Vec<&str> = segments.collect();
-
-    if rest.is_empty() {
-        fields.insert(first.to_string(), Value::String(value.to_string()));
+    if first.parse::<usize>().is_ok() {
         return;
     }
-
-    let mut nested = Map::new();
-    set_path(&mut nested, &rest.join("."), value);
-    fields.insert(first.to_string(), Value::Object(nested));
+    let entry = fields
+        .entry((*first).to_string())
+        .or_insert_with(|| Value::Null);
+    write_slot(entry, rest, value.to_string());
 }
 
-/// Reads a dot path out of a JSON payload.
+/// Writes `rest` into one slot, turning the slot into the container the next
+/// segment needs and preserving siblings already written.
+fn write_slot(slot: &mut Value, rest: &[&str], value: String) {
+    if rest.is_empty() {
+        *slot = Value::String(value);
+        return;
+    }
+    let (first, tail) = match rest.split_first() {
+        Some(pair) => pair,
+        None => return,
+    };
+    if let Ok(index) = first.parse::<usize>() {
+        if !slot.is_array() {
+            *slot = Value::Array(Vec::new());
+        }
+        let array = slot.as_array_mut().expect("array slot");
+        while array.len() <= index {
+            array.push(Value::Null);
+        }
+        write_slot(&mut array[index], tail, value);
+    } else {
+        if !slot.is_object() {
+            *slot = Value::Object(Map::new());
+        }
+        let object = slot.as_object_mut().expect("object slot");
+        let entry = object
+            .entry((*first).to_string())
+            .or_insert_with(|| Value::Null);
+        write_slot(entry, tail, value);
+    }
+}
+
+/// Encodes a JSON body as `application/x-www-form-urlencoded`. A scalar is
+/// its own field; an array or an object is its JSON text, which is what the
+/// form-encoded APIs that need one expect to read.
+fn form_body(body: &Value) -> String {
+    let Some(fields) = body.as_object() else {
+        return String::new();
+    };
+    fields
+        .iter()
+        .map(|(key, value)| {
+            let encoded = match value {
+                Value::String(text) => encode(text).to_string(),
+                other => encode(&other.to_string()).to_string(),
+            };
+            format!("{}={}", encode(key), encoded)
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// Reads a dot path out of a JSON payload, through objects and arrays.
 pub fn read_path(payload: &Value, path: &str) -> Option<String> {
     let mut current = payload;
     for segment in path.split('.').filter(|segment| !segment.is_empty()) {
-        current = current.get(segment)?;
+        current = match segment.parse::<usize>() {
+            Ok(index) => current.get(index)?,
+            Err(_) => current.get(segment)?,
+        };
     }
     current.as_str().map(str::to_string)
 }
