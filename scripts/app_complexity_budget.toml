@@ -291,7 +291,7 @@ loc = 561
 [apps."settings"]
 routes = 52
 js_modules = 44
-loc = 15715
+loc = 15721
 
 [apps."sheet"]
 routes = 0
