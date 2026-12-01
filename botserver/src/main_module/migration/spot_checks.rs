@@ -27,7 +27,7 @@ pub(super) async fn spot_checks_for(
     let mut out: Vec<SpotCheck> = Vec::new();
     if let Some(conversation) = parsed.bundle.conversations.first() {
         out.push(
-            conversation(
+            self::conversation(
                 state,
                 scope,
                 &conversation.source_key(),
@@ -40,7 +40,7 @@ pub(super) async fn spot_checks_for(
     }
     if let Some(memory) = parsed.bundle.memories.first() {
         out.push(
-            memory(
+            self::memory(
                 state,
                 scope,
                 &memory.source_key(),
@@ -54,7 +54,7 @@ pub(super) async fn spot_checks_for(
     if let Some(skill) = parsed.bundle.skills.first() {
         if let Some(tool) = skill.tools.first() {
             out.push(
-                skill(
+                self::skill(
                     state,
                     scope,
                     &skill.slug,
@@ -69,7 +69,7 @@ pub(super) async fn spot_checks_for(
     }
     if let Some(file) = parsed.bundle.files.first() {
         out.push(
-            file(
+            self::file(
                 state,
                 scope,
                 &file.source_key(),
