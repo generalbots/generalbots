@@ -310,13 +310,16 @@ pub async fn handle_share_sheet(
     // email so a future email-to-id resolution can migrate it (#789).
     let grant_key = req.user_id.clone().unwrap_or_else(|| req.email.clone());
     sheet.acl.insert(grant_key, req.permission.clone());
+    // #3052 — the dialog posts the placeholder id "current"; the grant must be
+    // stored against the workbook's real id or the shared loader never finds it.
+    let real_id = sheet.id.clone();
 
     // #3051 — the shared loader reads `resource_permissions`, not the workbook
     // ACL, so sharing here alone left the grantee with 404. Persist the same
     // grant the Docs/Slides dialog writes, through the sheet-core helper that
     // owns the diesel dependency.
     {
-        let sheet_id = req.sheet_id.clone();
+        let sheet_id = real_id.clone();
         let grantee_id = req.user_id.clone().unwrap_or_else(|| req.email.clone());
         let role = req.permission.clone();
         let owner = user_id.clone();
@@ -327,10 +330,10 @@ pub async fn handle_share_sheet(
     }
 
     sheet.updated_at = Utc::now();
-    state.sessions.record(&session, &state, &user_id, "share", serde_json::json!({ "sheet_id": req.sheet_id, "email": req.email, "permission": req.permission }));
+    state.sessions.record(&session, &state, &user_id, "share", serde_json::json!({ "sheet_id": real_id, "email": req.email, "permission": req.permission }));
 
     Ok(Json(SaveResponse {
-        id: req.sheet_id,
+        id: real_id,
         success: true,
         message: Some(format!("Shared with {} as {}", req.email, req.permission)),
     }))

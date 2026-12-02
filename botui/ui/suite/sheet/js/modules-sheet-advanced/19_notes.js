@@ -172,6 +172,10 @@
   window.SheetNotes = {
     addNote: addNote,
     clearNote: clearNote,
+    // #3052 — every loadSheet/newSheet replaces the grid body, so the
+    // contextmenu/click listeners must be re-bound or the cell note menu and
+    // comments become unreachable after the first load.
+    wire: wire,
   };
 
   setTimeout(wire, 0);
