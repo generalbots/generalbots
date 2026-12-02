@@ -287,9 +287,22 @@ pub async fn handle_share_sheet(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
+    // #3052 — the share dialog can post the placeholder id "current" before the
+    // grid knows the saved id; anchor every grant to a real workbook.
+    let resolved_id = botsheet_core::state::resolve_sheet_id(&state, &user_id, &req.sheet_id).await;
+    if resolved_id.is_empty() {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "Save the workbook before sharing it",
+                "code": "sheet_not_saved",
+            })),
+        ));
+    }
+
     let session = state
         .sessions
-        .get_or_load(&state, &user_id, &req.sheet_id)
+        .get_or_load(&state, &user_id, &resolved_id)
         .await
         .map_err(|e| {
             (

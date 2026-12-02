@@ -295,3 +295,27 @@ pub async fn delete_sheet_from_drive(
 
     Ok(())
 }
+
+/// Resolves the app's `current` placeholder to the caller's newest workbook.
+///
+/// Toolbar modals and the cell-comment affordance post the literal id
+/// `current` while the grid may not yet know the saved id; without this the
+/// share wrote a grant against a non-existent resource and the comments landed
+/// under `current:0:A1` (#3052). An empty result means the caller has no saved
+/// workbook yet, and the caller must answer with a clear refusal.
+pub async fn resolve_sheet_id(state: &SheetState, user_id: &str, sheet_id: &str) -> String {
+    let trimmed = sheet_id.trim();
+    if !trimmed.is_empty() && trimmed != "current" {
+        return trimmed.to_string();
+    }
+    match list_sheets_from_drive(state, user_id).await {
+        Ok(mut sheets) => {
+            sheets.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+            sheets.into_iter().next().map(|m| m.id).unwrap_or_default()
+        }
+        Err(e) => {
+            log::warn!("sheet id resolution for {trimmed:?} failed: {e}");
+            String::new()
+        }
+    }
+}

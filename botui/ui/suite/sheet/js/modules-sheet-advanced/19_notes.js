@@ -80,14 +80,34 @@
     return colName(col) + (row + 1);
   }
 
+  // #3052 — a comment anchored to the placeholder "current" never reached the
+  // owner's sheet-level aggregation. Resolve the workbook through the API when
+  // the grid still holds the sentinel, then open the thread on the real id.
+  function resolveSheetId(cb) {
+    var id = currentSheetId();
+    if (id && id !== "current") { cb(id); return; }
+    fetch("/api/sheet/load?id=current", { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (s) { cb((s && s.id) || null); })
+      .catch(function () { cb(null); });
+  }
+
   // Open threaded comments (cross-app collab API) anchored to a cell.
   function openCellComments(row, col) {
     if (!window.GBCollabComments) return;
     var ref = cellRef(row, col);
-    window.GBCollabComments.open({
-      resourceType: "sheet:cell",
-      resourceId: currentSheetId() + ":" + wsIndex() + ":" + ref,
-      title: "Comments on " + ref,
+    resolveSheetId(function (id) {
+      if (!id || id === "current") {
+        if (window.GBModal && window.GBModal.alert) {
+          window.GBModal.alert("Save the spreadsheet first, then comment on a cell.");
+        }
+        return;
+      }
+      window.GBCollabComments.open({
+        resourceType: "sheet:cell",
+        resourceId: id + ":" + wsIndex() + ":" + ref,
+        title: "Comments on " + ref,
+      });
     });
   }
 

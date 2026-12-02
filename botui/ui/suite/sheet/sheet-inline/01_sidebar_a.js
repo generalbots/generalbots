@@ -328,19 +328,28 @@ function GBSheetCreateNamedRange(sheetId) {
         });
 }
 window.GBSheetCreateNamedRange = GBSheetCreateNamedRange;
+function withResolvedSheetId(id, cb) {
+    if (id && id !== 'current') { cb(id); return; }
+    fetch('/api/sheet/load?id=current', { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (s) { cb((s && s.id) || null); })
+        .catch(function () { cb(null); });
+}
 function openSheetComments() {
     if (!window.GBCollabComments) return;
     var ctx = _sheetCtx();
     var id = getLiveSheetId(ctx);
-    if (!id || id === 'current') {
-        GBModal.alert('Save the spreadsheet first, then open comments.');
-        return;
-    }
-    window.GBCollabComments.open({
-        resourceType: 'sheet',
-        resourceId: String(id),
-        title: 'Spreadsheet comments',
-        includeChildren: true,
+    withResolvedSheetId(id, function (resolved) {
+        if (!resolved) {
+            GBModal.alert('Save the spreadsheet first, then open comments.');
+            return;
+        }
+        window.GBCollabComments.open({
+            resourceType: 'sheet',
+            resourceId: String(resolved),
+            title: 'Spreadsheet comments',
+            includeChildren: true,
+        });
     });
 }
 function renameSheet(arg) {

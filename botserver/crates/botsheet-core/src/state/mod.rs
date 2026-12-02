@@ -152,7 +152,7 @@ pub fn ensure_write_allowed(
 mod persistence;
 pub use persistence::{
     delete_sheet_from_drive, list_sheets_from_drive, load_sheet_by_id, load_sheet_from_drive,
-    persist_sheet_to_drive, save_sheet_to_drive,
+    persist_sheet_to_drive, resolve_sheet_id, save_sheet_to_drive,
 };
 
 mod shared_access;
