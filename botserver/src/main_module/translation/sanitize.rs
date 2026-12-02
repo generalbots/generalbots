@@ -85,10 +85,9 @@ fn strip_tags(input: &str) -> String {
                 index = close + 1;
                 continue;
             }
-            // unterminated: not a tag after all, keep the rest verbatim
-            out.push(ch);
-            index += 1;
-            continue;
+            // An unterminated tag is still markup: drop the tail rather than
+            // leak a half-written tag into the text.
+            break;
         }
         if ch != '<' {
             out.push(ch);

@@ -51,6 +51,25 @@ fn sample() -> Vec<u8> {
         ("manifest.json", manifest()),
         (
             "conversations.jsonl",
+            b"{\"id\":\"c1\",\"title\":\"Weekly\",\"messages\":[{\"role\":1,\"content\":\"hi\"}]}\n"
+                .to_vec(),
+        ),
+        (
+            "memories.json",
+            b"{\"items\":[{\"key\":\"lang\",\"value\":\"pt-BR\"}]}".to_vec(),
+        ),
+        ("skills/daily-report/skill.json", skill()),
+        ("files/reports/q1.txt", b"quarter one".to_vec()),
+    ])
+}
+
+/// The same bundle with one broken conversation line and one empty memory, so
+/// the importer has something to report without losing the rest.
+fn sample_with_broken_items() -> Vec<u8> {
+    bundle(&[
+        ("manifest.json", manifest()),
+        (
+            "conversations.jsonl",
             b"{\"id\":\"c1\",\"title\":\"Weekly\",\"messages\":[{\"role\":1,\"content\":\"hi\"}]}\n\
               {\"id\":\"c2\",\"title\":\"Broken\",\"messages\":null}\n"
                 .to_vec(),
@@ -88,7 +107,7 @@ fn a_well_formed_bundle_parses_every_section() {
 
 #[test]
 fn one_broken_item_becomes_a_defect_and_the_rest_survives() {
-    let Ok(parsed) = parse_bundle(&sample()) else {
+    let Ok(parsed) = parse_bundle(&sample_with_broken_items()) else {
         log::warn!("a bundle with one broken line must parse");
         return;
     };
@@ -122,6 +141,7 @@ fn a_bundle_without_a_history_section_still_parses() {
             b"{\"items\":[{\"key\":\"lang\",\"value\":\"pt-BR\"}]}".to_vec(),
         ),
         ("skills/daily-report/skill.json", skill()),
+        ("files/reports/q1.txt", b"quarter one".to_vec()),
     ]);
     let Ok(parsed) = parse_bundle(&bytes) else {
         log::warn!("a bundle without history must parse");
@@ -185,6 +205,7 @@ fn a_skill_whose_slug_disagrees_with_its_manifest_is_refused_as_an_item() {
             b"{\"slug\":\"other-slug\",\"name\":\"Daily\",\"tools\":[{\"name\":\"t\",\"source\":\"x\"}]}"
                 .to_vec(),
         ),
+        ("files/reports/q1.txt", b"quarter one".to_vec()),
     ]);
     let Ok(parsed) = parse_bundle(&bytes) else {
         log::warn!("a lying slug must be an item defect");

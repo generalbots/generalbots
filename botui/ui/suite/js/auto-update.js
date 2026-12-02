@@ -43,7 +43,7 @@
   var lastInfo = null;
 
   function isDesktop() {
-    return !!(window.GBTAURI || window.__TAURI_INTERNALS__);
+    return !!(window.GBShared && window.GBShared.isDesktop());
   }
 
   function invoke(command, args) {
