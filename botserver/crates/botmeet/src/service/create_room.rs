@@ -118,6 +118,9 @@ impl MeetingService {
             let room = rooms
                 .get_mut(room_id)
                 .ok_or_else(|| anyhow::anyhow!("Room not found"))?;
+            // #3047 — the roster must not accumulate a row per reconnect: the
+            // same participant id replaces its previous entry.
+            room.participants.retain(|p| p.id != participant.id);
             room.participants.push(participant.clone());
             let first_human =
                 room.participants.iter().filter(|p| !p.is_bot).count() == 1;
@@ -138,6 +141,16 @@ impl MeetingService {
         );
 
         Ok(participant)
+    }
+
+    /// Remove a participant from the room roster when they leave (#3047).
+    /// The signaling registry is separate, so leaving used to keep a ghost row
+    /// in the participant list forever.
+    pub async fn leave_room(&self, room_id: &str, participant_id: &str) {
+        let mut rooms = self.rooms.write().await;
+        if let Some(room) = rooms.get_mut(room_id) {
+            room.participants.retain(|p| p.id != participant_id);
+        }
     }
 
     /// Mute every human participant of a room (#3047). Returns `false` when the

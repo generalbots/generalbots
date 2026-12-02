@@ -318,6 +318,11 @@ async fn handle_signaling_socket_inner(
         // #3046 — broadcast_to_room takes rooms.read(); holding the write guard
         // here deadlocked signaling for the whole process on the first leave.
         drop(guard);
+        // #3047 — also drop the row from the meeting-service roster the HTMX
+        // participant list renders; leaving used to keep a ghost participant.
+        crate::service::shared_meeting_service(&state)
+            .leave_room(&room_id, p)
+            .await;
         broadcast_to_room(
             &rooms,
             &room_id,
