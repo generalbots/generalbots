@@ -16,8 +16,8 @@
   }
 
   // #1961 — the desktop-local product is Chat + Drive. On Windows the host
-  // check never asks for WSL2: Agent Mode has its own section on the install
-  // step, so a fresh install never greets a Chat/Drive user with "Missing: systemd".
+  // check never asks for WSL2: Agent Mode is installed later from the app's
+  // Settings, so a fresh install never greets a Chat/Drive user with "Missing: systemd".
   function desktopLocalWindows() {
     var context = state.context || {};
     var platform = String(context.platform || "").toLowerCase();
@@ -88,8 +88,8 @@
           draft.skip_all_agentic_work = saved.skip_all_agentic_work;
         }
       }
-      // Chat/Drive is the base install; Agent Mode is installed from its own
-      // section, whatever an older draft held.
+      // Chat/Drive is the base install; Agent Mode is installed later from the
+      // app's Settings, whatever an older draft held.
       if (desktopLocalWindows()) { draft.skip_all_agentic_work = true; }
       // Setup always provisions the free engine, whatever an older draft held.
       draft.model = W.freeModel();

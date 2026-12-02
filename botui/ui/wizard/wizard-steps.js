@@ -195,7 +195,16 @@
           '<div class="component-board" id="componentList"></div>' +
           '<p class="install-status" id="installStatus">' + esc(t("install.preparing", { count: planned.length })) + "</p>" +
         "</div>" +
-        '<div class="install-col-output" id="installOutputCol">' +
+        '<div class="install-footer">' +
+          '<button type="button" class="install-toggle-details" id="toggleInstallDetails" aria-controls="installOutputCol" aria-expanded="false">' +
+            '<span id="toggleDetailsIcon">&#9654;</span> ' + esc(t("install.show-details")) +
+          "</button>" +
+          '<div class="install-footer-right">' +
+            '<button type="button" class="btn btn-primary btn-sm" id="startSetupBtn">' + esc(t("install.start")) + "</button>" +
+            '<button type="button" class="btn btn-secondary btn-sm" id="cancelSetupBtn" disabled>' + esc(t("install.cancel")) + "</button>" +
+          "</div>" +
+        "</div>" +
+        '<div class="install-col-output" id="installOutputCol" hidden>' +
           '<div class="log-header">' +
             '<span class="log-title">' + esc(t("install.live-output")) + "</span>" +
             '<span class="log-count" id="logLineCount">0 ' + esc(t("install.lines")) + "</span>" +
@@ -205,25 +214,6 @@
             '<button type="button" class="btn btn-secondary btn-sm" id="openLogsBtn">' + esc(t("install.open-logs")) + "</button>" +
             '<button type="button" class="btn btn-text btn-sm btn-danger-text" id="resetStackBtn">' + esc(t("install.reset")) + "</button>" +
           "</div>" +
-        "</div>" +
-      "</div>" +
-      '<div class="agent-section" id="agentSectionWrap">' +
-        '<div class="agent-section-head">' +
-          '<span class="wiz-sl">//</span>' +
-          '<span class="agent-section-label">' + esc(t("agent.section-title")) + '</span>' +
-          '<span class="agent-status-chip" id="agentStatusChip"></span>' +
-        '</div>' +
-        '<div id="agentRuntimeSection"></div>' +
-      '</div>' +
-      '<div class="install-footer">' +
-        '<div class="install-footer-left">' +
-          '<button type="button" class="install-toggle-details" id="toggleInstallDetails">' +
-            '<span id="toggleDetailsIcon">&#9654;</span> ' + esc(t("install.show-details")) +
-          "</button>" +
-        "</div>" +
-        '<div class="install-footer-right">' +
-          '<button type="button" class="btn btn-primary btn-sm" id="startSetupBtn">' + esc(t("install.start")) + "</button>" +
-          '<button type="button" class="btn btn-secondary btn-sm" id="cancelSetupBtn" disabled>' + esc(t("install.cancel")) + "</button>" +
         "</div>" +
       "</div>";
   }

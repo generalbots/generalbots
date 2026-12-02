@@ -42,13 +42,9 @@
   /* ?slow=1 makes the in-memory bridge pause between install steps so the
      headless harness can capture the install screen mid-progress. */
   var slowParam = false;
-  /* ?agentfail=<code> (needs_reboot, wsl_failed, ...) makes the in-memory
-     Agent Mode install stop with that code after its first step. */
-  var agentFailParam = "";
   try {
     var query = new URLSearchParams(location.search);
     slowParam = query.get("slow") === "1";
-    agentFailParam = query.get("agentfail") || "";
   } catch (e) {}
 
   var mock = {
@@ -264,42 +260,7 @@
     },
     aiUseChat: function (provider) {
       return Promise.resolve({ success: true, provider: provider });
-    },
-
-    /* -- agent runtime mock -- */
-    agent: { state: "not_installed", step: null, percent: 0, code: null },
-    agentRuntimeStatus: function () {
-      var a = mock.agent;
-      return Promise.resolve({
-        state: a.state, step: a.step, percent: a.percent, managed: true,
-        last_error: a.code ? { step: "wsl", code: a.code, detail: "" } : null,
-        download_bytes: 420 * 1024 * 1024, disk_bytes: 850 * 1024 * 1024,
-        needs_admin: true, needs_reboot: a.state === "needs_reboot",
-        runtime_version: null, available_version: null
-      });
-    },
-    agentRuntimeInstall: function () {
-      var a = mock.agent, steps = ["wsl", "rootfs_download", "distro_import", "finish"], i = 0;
-      a.state = "installing"; a.code = null;
-      /* Like the shell's command: it answers as soon as the install has
-         STARTED; progress events and the status say how it goes and ends. */
-      setTimeout(function tick() {
-        a.step = steps[i]; a.percent = Math.round((100 * i) / (steps.length - 1));
-        if (agentFailParam && i === 1) {
-          var reboot = agentFailParam === "needs_reboot";
-          a.state = reboot ? "needs_reboot" : "broken"; a.code = reboot ? null : agentFailParam;
-          return;
-        }
-        var last = i === steps.length - 1;
-        if (last) { a.state = "ready"; }
-        emitLocal("agent-runtime://progress", { step: a.step, percent: a.percent,
-          done_bytes: 0, total_bytes: 0, state: last ? "ready" : "installing" });
-        if (last) { return; }
-        i += 1; setTimeout(tick, mock.slow ? 1800 : 500);
-      }, 0);
-      return Promise.resolve();
-    },
-    agentRuntimeCancel: function () { return Promise.resolve(); }
+    }
   };
 
   /* ---------------- public API ---------------- */
@@ -422,25 +383,6 @@
         listeners["wizard://progress"] = (listeners["wizard://progress"] || []).filter(function (fn) {
           return fn !== handler;
         });
-      });
-    },
-
-    /* -- agent runtime -- */
-    agentRuntimeStatus: function () { return isDesktop ? invoke("agent_runtime_status") : mock.agentRuntimeStatus(); },
-    agentRuntimeInstall: function () { return isDesktop ? invoke("agent_runtime_install") : mock.agentRuntimeInstall(); },
-    agentRuntimeCancel: function () { return isDesktop ? invoke("agent_runtime_cancel") : mock.agentRuntimeCancel(); },
-
-    onAgentRuntimeProgress: function (handler) {
-      if (isDesktop) {
-        return listen("agent-runtime://progress", handler);
-      }
-      listeners["agent-runtime://progress"] = listeners["agent-runtime://progress"] || [];
-      listeners["agent-runtime://progress"].push(handler);
-      return Promise.resolve(function () {
-        listeners["agent-runtime://progress"] =
-          (listeners["agent-runtime://progress"] || []).filter(function (fn) {
-            return fn !== handler;
-          });
       });
     }
   };

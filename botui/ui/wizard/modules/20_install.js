@@ -37,7 +37,6 @@
     var reset = document.getElementById("resetStackBtn");
     if (reset) { reset.addEventListener("click", confirmReset); }
     bindToggleDetails();
-    if (typeof App.bindAgentRuntime === "function") { App.bindAgentRuntime(); }
     var recheck = document.getElementById("hostRecheckBtn");
     if (recheck) { recheck.addEventListener("click", function () { checkHost(true); }); }
     var proceed = document.getElementById("hostContinueBtn");
@@ -93,21 +92,22 @@
     }
   }
 
-  /* -- toggle details (show/hide live output column) ------------------ */
+  /* -- toggle details (show/hide the log under the step list) --------- */
 
   var detailsOpen = false;
 
   function setDetailsOpen(open) {
     detailsOpen = open;
     var output = document.getElementById("installOutputCol");
-    var cols = document.getElementById("installColumns");
     var icon = document.getElementById("toggleDetailsIcon");
     var toggle = document.getElementById("toggleInstallDetails");
-    if (!output || !cols) { return; }
-    output.style.display = open ? "" : "none";
-    cols.style.gridTemplateColumns = open ? "45% 1fr" : "1fr";
+    if (!output) { return; }
+    output.hidden = !open;
     if (icon) { icon.textContent = open ? "▼" : "▶"; }
-    if (toggle) { toggle.lastChild.textContent = " " + t(open ? "install.hide-details" : "install.show-details"); }
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.lastChild.textContent = " " + t(open ? "install.hide-details" : "install.show-details");
+    }
   }
 
   function bindToggleDetails() {
@@ -321,11 +321,7 @@
     updateInstallProgress();
     renderHostCheck();
     renderFooter();
-    /* With Agent Mode chosen, the person stays here to watch its install;
-       the Agent Mode section moves on to the summary when it ends. */
-    var agentStarted = typeof App.startAgentInstallIfChosen === "function" &&
-      App.startAgentInstallIfChosen();
-    if (state.step === 7 && !agentStarted) { goTo(8); }
+    if (state.step === 7) { goTo(8); }
   }
 
   /* Until the shell reports this run as started, its status is the previous

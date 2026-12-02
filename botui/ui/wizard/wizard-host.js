@@ -18,8 +18,8 @@
     return (window.GBWizardApp && window.GBWizardApp.state && window.GBWizardApp.state.draft) || {};
   }
 
-  // The desktop edition installs Agent Mode from its own section of the
-  // install step, so the host check never waits on the agent there.
+  // The desktop edition installs Agent Mode later, from the app's Settings,
+  // so the host check never waits on the agent there.
   function skipAgentic() {
     var app = window.GBWizardApp;
     if (app && app.state && liteDesktop(app.state)) { return true; }
@@ -95,6 +95,9 @@
     if (details) {
       var limited = !!state.host.result && state.host.result.status === "limited";
       var hostProblem = info.kind === "err" && !state.provisioning.failed;
+      /* Shown only while the machine check asks something of the person;
+         the step list already tells how the setup goes. */
+      details.hidden = !(hostProblem || (info.kind === "warn" && !state.provisioning.running && !state.provisioning.ready));
       if (hostProblem || (info.kind === "warn" && limited)) {
         details.setAttribute("open", "");
       } else if (info.kind === "ok") {
@@ -137,7 +140,7 @@
   }
 
   // #1961 — a desktop-local install on Windows is a Chat/Drive product whose
-  // Agent Mode is installed from its own section, not from the host check.
+  // Agent Mode is installed from the app's Settings, not from the host check.
   function liteDesktop(state) {
     return !!(state.context && state.context.desktop_local) && isWindowsHost(state);
   }
@@ -199,8 +202,8 @@
     }
     if (recheck) { recheck.disabled = host.checking || state.provisioning.running; }
     if (skipAgent) {
-      // The desktop edition has its own Agent Mode section; a skip button
-      // here would be a second, contradictory control.
+      // The desktop edition installs Agent Mode from the app's Settings; a
+      // skip button here would be a contradictory control.
       skipAgent.hidden = lite ||
         !(agentBlocked && !state.provisioning.running && !state.provisioning.ready);
     }

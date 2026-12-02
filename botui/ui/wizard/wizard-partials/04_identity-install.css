@@ -41,12 +41,11 @@
   margin-top: var(--id-space-2);
 }
 
-/* == Two-column layout (natural height, scrolls with the pane body) ==== */
+/* == One block: steps, then the details toggle, then the log they describe == */
 
 .install-columns {
-  display: grid;
-  grid-template-columns: 45% 1fr;
-  gap: var(--id-space-6);
+  display: flex;
+  flex-direction: column;
 }
 .install-col-steps {
   display: flex;
@@ -55,6 +54,7 @@
 .install-col-output {
   display: flex;
   flex-direction: column;
+  margin-top: var(--id-space-2);
 }
 
 /* == Log panel ========================================================= */
@@ -167,10 +167,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: var(--id-space-3);
-  padding-top: var(--id-space-2);
+  margin-top: var(--id-space-2);
 }
-.install-footer-left,
 .install-footer-right {
   display: flex;
   align-items: center;
@@ -189,80 +187,3 @@
   color: var(--id-muted);
 }
 .install-toggle-details:hover { color: var(--id-ink); }
-
-/* == Agent Mode section ================================================ */
-
-.agent-section {
-  border: var(--id-stroke) solid var(--id-line);
-  border-radius: var(--id-radius-panel);
-  padding: var(--id-space-3) var(--id-space-4);
-  margin-top: var(--id-space-4);
-}
-.agent-section-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: var(--id-space-2);
-}
-.agent-section-label {
-  font-family: var(--id-font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--id-ink);
-}
-.agent-status-chip { margin-left: auto; }
-.agent-desc {
-  margin: 0 0 var(--id-space-1);
-  font-size: var(--id-text-base);
-  color: var(--id-text);
-}
-.agent-facts {
-  margin: 0 0 var(--id-space-1);
-  font-size: var(--id-text-sm);
-  color: var(--id-muted);
-  line-height: 1.5;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 4px;
-  align-items: baseline;
-}
-.agent-dot { color: var(--id-gray-400); }
-.agent-admin { margin: 0 0 var(--id-space-1); }
-.agent-notice { margin: 0; }
-.agent-switch-row { padding: var(--id-space-1) 0; }
-.agent-details { margin-top: var(--id-space-1); }
-.agent-details-summary {
-  cursor: pointer;
-  font-size: var(--id-text-sm);
-  color: var(--id-muted);
-  list-style: none;
-  padding: 2px 0;
-}
-.agent-details-summary::-webkit-details-marker { display: none; }
-.agent-details-summary::before {
-  content: "\25B6";
-  font-size: 8px;
-  margin-right: 6px;
-  display: inline-block;
-  transition: transform var(--id-dur-fast);
-}
-.agent-details[open] > .agent-details-summary::before { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) {
-  .agent-details-summary::before { transition: none; }
-}
-.agent-details .agent-facts { margin-top: var(--id-space-2); }
-.agent-progress { margin-top: var(--id-space-2); }
-.agent-failure {
-  margin-top: var(--id-space-2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--id-space-2);
-}
-
-/* == Responsive ======================================================= */
-
-@media (max-width: 760px) {
-  .install-columns { grid-template-columns: 1fr; }
-}
