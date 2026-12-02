@@ -104,6 +104,11 @@ async fn submit_form_inner(
     };
 
     let campaign = forms::request_campaign(&request, &headers);
+    // #3078 — one visitor, one lead. The claim serializes the lookup, the CRM
+    // write and the "already synced" flag: two simultaneous posts (double
+    // click, browser retry) used to both read `crm_synced == false` and each
+    // insert a contact/lead. Released when this request finishes.
+    let claim = state.claim_submission(&slug, &request.email).await;
     let existing = state.submission(&slug, &request.email).await;
     // #3078 — one submission per e-mail: a reload/resubmit reuses the stored
     // record instead of inserting a second CRM lead.
@@ -143,6 +148,7 @@ async fn submit_form_inner(
         ));
     }
     state.mark_submission_synced(crm_submission.id).await;
+    drop(claim);
 
     Ok(Json(serde_json::json!({
         "status": "accepted",

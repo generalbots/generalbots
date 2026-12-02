@@ -19,6 +19,9 @@ pub struct WebaState {
     pub(crate) clicks: RwLock<Vec<CampaignClick>>,
     pub(crate) publish_counter: std::sync::atomic::AtomicI64,
     pub(crate) rate_limiter: crate::forms::RateLimiter,
+    /// One async lock per `(slug, e-mail)`, so two simultaneous posts of the
+    /// same form are serialized instead of both creating a CRM lead (#3078).
+    pub(crate) submission_locks: std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     pub(crate) branch_id: Uuid,
     store: Arc<dyn WebaStore>,
     save_lock: tokio::sync::Mutex<()>,
@@ -84,6 +87,7 @@ impl WebaState {
             clicks: RwLock::new(snapshot.clicks),
             publish_counter: std::sync::atomic::AtomicI64::new(counter),
             rate_limiter: crate::forms::RateLimiter::new(5, 1.0 / 60.0),
+            submission_locks: std::sync::Mutex::new(HashMap::new()),
             branch_id,
             store,
             save_lock: tokio::sync::Mutex::new(()),

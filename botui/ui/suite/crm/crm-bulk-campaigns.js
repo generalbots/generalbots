@@ -66,6 +66,10 @@
         fd.forEach(function (value, key) {
             if (!value) return;
             if (key === 'channel') { data.campaign_type = value; return; }
+            // `datetime-local` is local wall-clock time; the API stores an
+            // instant. Convert here (the server cannot know the visitor's
+            // offset) instead of sending a value the API had to drop.
+            if (key === 'scheduled_at') { data.scheduled_at = localToIso(value); return; }
             if (key === 'budget') { data.budget = parseFloat(value); return; }
             data[key] = value;
         });
@@ -73,6 +77,11 @@
             data.campaign_type = campaignDraft.campaign_type || 'email';
         }
         return data;
+    }
+
+    function localToIso(value) {
+        var date = new Date(value);
+        return isNaN(date.getTime()) ? value : date.toISOString();
     }
 
     onClick('campaign-new-btn', function() {
@@ -108,6 +117,26 @@
     });
 
     // Campaign edit — same modal and same delegated submit, with the id seeded.
+    // #3078 — the template only lists the channels it can label. A campaign
+    // stored with another value (`multi`, `instagram`, …) must still round-trip:
+    // setting `.value` to a missing option blanks the select, so add the real
+    // value as an option instead of silently showing "no channel".
+    function selectStoredChannel(form, value) {
+        var select = form.querySelector('[name="channel"]');
+        var channel = value || 'email';
+        var known = Array.prototype.some.call(select.options, function (option) {
+            return option.value === channel;
+        });
+        if (!known) {
+            var option = document.createElement('option');
+            option.value = channel;
+            option.textContent = channel;
+            select.appendChild(option);
+        }
+        select.value = channel;
+        return channel;
+    }
+
     document.addEventListener('click', function(e) {
         var edit = e.target.closest('[data-action="edit"][data-entity="campaign"]');
         if (!edit) return;
@@ -121,9 +150,9 @@
                 content.appendChild(tpl.content.cloneNode(true));
                 var form = content.querySelector('#campaignForm');
                 form.querySelector('[name="name"]').value = campaign.name || '';
-                form.querySelector('[name="channel"]').value = campaign.campaign_type || campaign.channel || 'email';
+                var channel = selectStoredChannel(form, campaign.campaign_type || campaign.channel);
                 if (campaign.budget != null) form.querySelector('[name="budget"]').value = campaign.budget;
-                campaignDraft = { id: id, campaign_type: campaign.campaign_type || 'email' };
+                campaignDraft = { id: id, campaign_type: channel };
                 window.openCrmModal();
             })
             .catch(function(status) { notice('campaigns', 'Campaign unavailable (' + status + ')'); });

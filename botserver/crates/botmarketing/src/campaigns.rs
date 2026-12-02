@@ -41,6 +41,10 @@ pub struct CrmCampaign {
 #[derive(Debug, Deserialize)]
 pub struct CreateCampaignRequest {
     pub name: String,
+    /// `channel` is accepted as an alias: the CRM modal used to post the select
+    /// under that name, so a cached/older client must still persist the channel
+    /// it chose instead of silently creating an e-mail campaign (#3078).
+    #[serde(default, alias = "channel")]
     pub campaign_type: Option<String>,
     pub scheduled_at: Option<String>,
     pub budget: Option<f64>,
@@ -51,10 +55,49 @@ pub struct CreateCampaignRequest {
 pub struct UpdateCampaignRequest {
     pub name: Option<String>,
     pub status: Option<String>,
+    #[serde(default, alias = "channel")]
     pub campaign_type: Option<String>,
     pub scheduled_at: Option<String>,
     pub budget: Option<f64>,
     pub metrics: Option<serde_json::Value>,
+}
+
+/// Storage spelling of a campaign channel (`campaign_type`).
+///
+/// Publish and the campaign worker compare this string case-sensitively
+/// (`"whatsapp"`, `"multi"`), so `"WhatsApp"` must not be stored verbatim: it
+/// would pass the API round-trip and then fan out as e-mail. Empty and
+/// oversized values are rejected so a UI default can never overwrite a stored
+/// channel (#3078).
+fn normalize_campaign_type(raw: &str) -> Option<String> {
+    let value = raw.trim().to_ascii_lowercase();
+    if value.is_empty() || value.len() > 32 {
+        return None;
+    }
+    Some(value)
+}
+
+/// Parses the two schedule shapes the suite sends: full RFC3339 from Campaign
+/// Studio and the bare `datetime-local` value (`YYYY-MM-DDTHH:MM[:SS]`) from
+/// the CRM modal. The latter used to be dropped by `parse_from_rfc3339` and,
+/// on update, silently cleared an existing `starts_at` (#3078).
+fn parse_scheduled_at(raw: &str) -> Option<DateTime<Utc>> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return None;
+    }
+    if let Ok(parsed) = DateTime::parse_from_rfc3339(value) {
+        return Some(parsed.with_timezone(&Utc));
+    }
+    [
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+    ]
+    .iter()
+    .find_map(|format| chrono::NaiveDateTime::parse_from_str(value, format).ok())
+    .map(|naive| naive.and_utc())
 }
 
 pub async fn list_campaigns(
@@ -129,9 +172,12 @@ pub async fn create_campaign(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let starts_at = req.scheduled_at.and_then(|s| {
-        DateTime::parse_from_rfc3339(&s).ok().map(|d| d.with_timezone(&Utc))
-    });
+    let starts_at = req.scheduled_at.as_deref().and_then(parse_scheduled_at);
+    let campaign_type = req
+        .campaign_type
+        .as_deref()
+        .and_then(normalize_campaign_type)
+        .unwrap_or_else(|| "email".to_string());
 
     // Campaign content (subject/body) and counters live in the metrics
     // jsonb payload (Campaign Studio WYSIWYG editor persists content here).
@@ -159,7 +205,7 @@ pub async fn create_campaign(
         status: Some("draft".to_string()),
         content_template: Some(serde_json::json!({})),
         sent_at: None,
-        campaign_type: req.campaign_type.unwrap_or_else(|| "email".to_string()),
+        campaign_type,
         starts_at,
         ends_at: None,
         budget: req.budget.map(|b| bigdecimal::BigDecimal::try_from(b).unwrap_or_else(|_| bigdecimal::BigDecimal::from(0))),
@@ -217,20 +263,26 @@ pub async fn update_campaign(
             .execute(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
-    if let Some(campaign_type) = req.campaign_type {
+    if let Some(campaign_type) = req.campaign_type.as_deref().and_then(normalize_campaign_type) {
         diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
             .set(marketing_campaigns::campaign_type.eq(campaign_type))
             .execute(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
-    if let Some(scheduled) = req.scheduled_at {
-        let dt = DateTime::parse_from_rfc3339(&scheduled)
-            .ok()
-            .map(|d| d.with_timezone(&Utc));
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-            .set(marketing_campaigns::starts_at.eq(dt))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    if let Some(scheduled) = req.scheduled_at.as_deref() {
+        // A value the server cannot parse must not wipe the stored schedule:
+        // keep `starts_at` and say so, instead of writing NULL (#3078).
+        match parse_scheduled_at(scheduled) {
+            Some(starts_at) => {
+                diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
+                    .set(marketing_campaigns::starts_at.eq(Some(starts_at)))
+                    .execute(&mut conn)
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+            }
+            None => log::warn!(
+                "Campaign {id}: ignoring unparseable scheduled_at {scheduled:?}; keeping the stored value"
+            ),
+        }
     }
     if let Some(budget) = req.budget {
         diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
@@ -287,3 +339,46 @@ pub async fn delete_campaign(
 }
 
 pub use crate::campaign_send::send_campaign;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_the_channel_to_its_storage_spelling() {
+        assert_eq!(normalize_campaign_type(" WhatsApp ").as_deref(), Some("whatsapp"));
+        assert_eq!(normalize_campaign_type("MULTI").as_deref(), Some("multi"));
+        // A UI default must never overwrite a stored channel with nothing.
+        assert_eq!(normalize_campaign_type("   "), None);
+        assert_eq!(normalize_campaign_type(&"x".repeat(33)), None);
+    }
+
+    #[test]
+    fn accepts_both_schedule_shapes_the_suite_sends() {
+        let local = parse_scheduled_at("2026-12-24T18:30").expect("datetime-local parses");
+        assert_eq!(local.to_rfc3339(), "2026-12-24T18:30:00+00:00");
+        assert_eq!(
+            parse_scheduled_at("2026-12-24T18:30:15").map(|value| value.to_rfc3339()),
+            Some("2026-12-24T18:30:15+00:00".to_string())
+        );
+        assert_eq!(
+            parse_scheduled_at("2026-12-24T18:30:00Z").map(|value| value.to_rfc3339()),
+            Some("2026-12-24T18:30:00+00:00".to_string())
+        );
+        assert_eq!(parse_scheduled_at("  "), None);
+        assert_eq!(parse_scheduled_at("next tuesday"), None);
+    }
+
+    /// The two request structs are what the browser actually posts; an older
+    /// modal sent `channel`, and it must land in `campaign_type` (#3078).
+    #[test]
+    fn accepts_channel_as_an_alias_for_campaign_type() {
+        let created: CreateCampaignRequest =
+            serde_json::from_str(r#"{"name":"Promo","channel":"WHATSAPP"}"#)
+                .expect("request deserializes");
+        assert_eq!(created.campaign_type.as_deref(), Some("WHATSAPP"));
+        let updated: UpdateCampaignRequest =
+            serde_json::from_str(r#"{"channel":"instagram"}"#).expect("request deserializes");
+        assert_eq!(updated.campaign_type.as_deref(), Some("instagram"));
+    }
+}

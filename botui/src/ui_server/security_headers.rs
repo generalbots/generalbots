@@ -10,6 +10,9 @@
 //!   `scripts/check_inline_handlers.py` ratchet), so enforcing
 //!   `script-src 'self'` today would blank the app. Report-only gives us the
 //!   violations without breaking chat, Drive or the desktop shell.
+//!   A handler-scoped policy that carries `sandbox` (a published WebA document
+//!   proxied through `/render`) is the one exception: downgrading it would drop
+//!   the sandbox and hand user-authored HTML the suite origin (#3078).
 //! * HSTS is emitted only when the request arrived over TLS. BotUI listens on
 //!   plain HTTP behind a TLS-terminating proxy, so the proxy's
 //!   `X-Forwarded-Proto: https` is the signal; plain-HTTP local dev must never
@@ -49,11 +52,19 @@ pub async fn ui_header_policy(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
 
-    if let Some(csp) = headers.remove(header::CONTENT_SECURITY_POLICY) {
-        headers.insert(
-            HeaderName::from_static("content-security-policy-report-only"),
-            csp,
-        );
+    // The suite pages keep their report-only rollout; a proxied published
+    // document (`/render/*`) ships a handler-scoped `sandbox` policy that is
+    // the only thing keeping its user-authored HTML off the suite origin.
+    let enforcing_isolation = headers
+        .get(header::CONTENT_SECURITY_POLICY)
+        .is_some_and(policy_carries_sandbox);
+    if !enforcing_isolation {
+        if let Some(csp) = headers.remove(header::CONTENT_SECURITY_POLICY) {
+            headers.insert(
+                HeaderName::from_static("content-security-policy-report-only"),
+                csp,
+            );
+        }
     }
 
     if !tls {
@@ -61,6 +72,18 @@ pub async fn ui_header_policy(request: Request, next: Next) -> Response {
     }
 
     response
+}
+
+/// True when a policy contains a `sandbox` directive (published WebA document).
+fn policy_carries_sandbox(value: &HeaderValue) -> bool {
+    value.to_str().is_ok_and(|policy| {
+        policy.split(';').any(|directive| {
+            directive
+                .split_ascii_whitespace()
+                .next()
+                .is_some_and(|name| name.eq_ignore_ascii_case("sandbox"))
+        })
+    })
 }
 
 /// Proxies may set a chain such as `https, http`; any hop over HTTPS is enough.
@@ -97,5 +120,22 @@ mod tests {
         assert!(policy.contains("geolocation=()"));
         assert!(policy.contains("camera=(self)"));
         assert!(policy.contains("microphone=(self)"));
+    }
+
+    #[test]
+    fn published_documents_keep_their_enforcing_sandbox() {
+        // Exactly what botweba serves for `/render/{slug}`.
+        let published = HeaderValue::from_static(
+            "sandbox allow-scripts allow-forms; default-src 'none'; \
+             style-src 'self' 'unsafe-inline'; form-action 'self'",
+        );
+        assert!(policy_carries_sandbox(&published));
+
+        let suite = HeaderValue::from_static("default-src 'self'; script-src 'self'");
+        assert!(!policy_carries_sandbox(&suite));
+        // No prefix matching: only the directive name counts.
+        let lookalike = HeaderValue::from_static("default-src 'none'; sandboxed-thing 'self'");
+        assert!(!policy_carries_sandbox(&lookalike));
+        assert!(!policy_carries_sandbox(&HeaderValue::from_static("")));
     }
 }

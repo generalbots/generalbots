@@ -5,8 +5,37 @@
 //! and deleting the site deletes its records.
 
 use super::*;
+use tokio::sync::OwnedMutexGuard;
 
 impl WebaState {
+    /// Serializes the whole capture sequence for one visitor (`slug` + e-mail).
+    ///
+    /// Reading "is this submission already synced?" and writing the CRM lead
+    /// used to be two separate steps: a double click (or a browser retry) ran
+    /// both requests with `crm_synced == false` and created two contacts/leads
+    /// (#3078). Holding this claim from the lookup until the synced flag is
+    /// stored makes the second request see the first one's result. The claim is
+    /// per visitor, so unrelated visitors never queue behind each other.
+    pub async fn claim_submission(&self, slug: &str, email: &str) -> OwnedMutexGuard<()> {
+        let key = format!("{}|{}", slug, normalize_email(email));
+        let lock = {
+            let mut locks = match self.submission_locks.lock() {
+                Ok(locks) => locks,
+                // A panic while holding the map lock cannot corrupt the
+                // per-visitor locks; recover the map instead of failing.
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            // Drop entries nobody is waiting on, so distinct visitors cannot
+            // grow this map without bound.
+            locks.retain(|_, value| Arc::strong_count(value) > 1);
+            let entry = locks
+                .entry(key)
+                .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())));
+            Arc::clone(entry)
+        };
+        lock.lock_owned().await
+    }
+
     /// Latest stored submission for `slug` + `email`, used to make a resubmit
     /// idempotent instead of creating a second CRM lead (#3078).
     pub async fn submission(&self, slug: &str, email: &str) -> Option<FormSubmission> {
@@ -97,6 +126,48 @@ mod tests {
         let stored = reloaded.submission("site", "person@example.com").await;
         assert!(stored.is_some_and(|item| item.crm_synced));
         let _ = std::fs::remove_dir_all(directory);
+    }
+
+    /// Two simultaneous posts of the same form must produce exactly one CRM
+    /// write. Before the per-visitor claim, both tasks read
+    /// `crm_synced == false`, both ran `sync_crm` and both inserted a lead
+    /// (#3078). The `yield_now` widens exactly the window a duplicate used.
+    #[tokio::test]
+    async fn concurrent_posts_write_the_crm_once() {
+        let state = Arc::new(WebaState::with_memory(Uuid::new_v4()));
+        let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut tasks = Vec::new();
+        for _ in 0..2 {
+            let state = Arc::clone(&state);
+            let writes = Arc::clone(&writes);
+            tasks.push(tokio::spawn(async move {
+                let request = request();
+                // Same critical section as `form_endpoints::submit_form_inner`.
+                let claim = state.claim_submission("site", &request.email).await;
+                let existing = state.submission("site", &request.email).await;
+                let already_synced = existing.as_ref().is_some_and(|item| item.crm_synced);
+                let submission =
+                    upsert_submission(existing.as_ref(), Uuid::nil(), &request, "site", None);
+                let id = submission.id;
+                state.record_submission(submission).await;
+                if !already_synced {
+                    tokio::task::yield_now().await;
+                    writes.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    state.mark_submission_synced(id).await;
+                }
+                drop(claim);
+            }));
+        }
+        for task in tasks {
+            task.await.expect("capture task joins");
+        }
+
+        assert_eq!(writes.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(state.submissions.read().await.len(), 1);
+        assert!(state
+            .submission("site", "person@example.com")
+            .await
+            .is_some_and(|item| item.crm_synced));
     }
 
     #[tokio::test]
