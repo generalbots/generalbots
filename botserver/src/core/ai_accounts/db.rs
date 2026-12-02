@@ -97,10 +97,11 @@ pub fn is_subscription_provider(provider: &str) -> bool {
     )
 }
 
-/// Model used when the bot has no explicit subscription model.
+/// Model used when the bot has no explicit subscription model. The CLI
+/// placeholders (`*-default`) run the CLI without `--model`.
 pub fn default_model(provider: &str) -> &'static str {
     match normalize_provider(provider) {
-        Some(CLAUDE_CODE) => "claude-sonnet-4-5",
+        Some(CLAUDE_CODE) => "claude-default",
         Some(CHATGPT_PLAN) => botllm::openai_responses::DEFAULT_MODEL,
         Some(CODEX_CLI) => "codex-default",
         Some(ANTIGRAVITY) => "antigravity-default",

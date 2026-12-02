@@ -50,9 +50,14 @@ pub(super) fn clean_session_id(id: &str) -> Option<&str> {
     ok.then_some(id)
 }
 
+/// The Claude Code default earlier versions saved in the bot config. The
+/// current CLI rejects it, so a config still holding it runs the CLI default.
+const OLD_SAVED_DEFAULT: &str = "claude-sonnet-4-5";
+
 /// `claude -p …` with the model and the session to resume, if any.
 pub(super) fn claude_invocation(model: &str, resume: Option<&str>) -> String {
     let model = cli_model(model);
+    let model = if model.eq_ignore_ascii_case(OLD_SAVED_DEFAULT) { String::new() } else { model };
     let mut line = format!(
         "claude -p --input-format stream-json --output-format stream-json --verbose \
          --permission-prompt-tool stdio --permission-mode manual --restricted \
@@ -102,12 +107,12 @@ mod tests {
 
     #[test]
     fn turn_script_runs_the_cli_as_claude_with_every_tool_asking() {
-        let script = turn_script("claude-sonnet-4-5", Some("2f25aa59-31f0-40d5-82a5-b2e43226ab98"), None);
+        let script = turn_script("sonnet", Some("2f25aa59-31f0-40d5-82a5-b2e43226ab98"), None);
         assert!(script.contains("su claude -s /bin/sh -c '"));
         assert!(!script.contains("su -"));
         assert!(script.contains("--permission-prompt-tool stdio --permission-mode manual --restricted"));
         assert!(script.contains("--tools Bash,Read,Write,Edit,NotebookEdit,WebFetch,WebSearch"));
-        assert!(script.contains("--model claude-sonnet-4-5"));
+        assert!(script.contains("--model sonnet"));
         assert!(script.contains("--resume 2f25aa59-31f0-40d5-82a5-b2e43226ab98"));
         assert!(script.contains(&format!("> {SETTINGS_PATH}.$$")));
         let settings: serde_json::Value = serde_json::from_str(&settings_json()).expect("json");
@@ -133,5 +138,13 @@ mod tests {
         assert!(!script.contains("--model"));
         assert_eq!(clean_session_id("abc-123"), Some("abc-123"));
         assert_eq!(clean_session_id("'$(id)'"), None);
+    }
+
+    #[test]
+    fn the_placeholder_and_the_old_saved_default_run_the_cli_default() {
+        for model in ["claude-default", OLD_SAVED_DEFAULT, "Claude-Sonnet-4-5", ""] {
+            assert!(!claude_invocation(model, None).contains("--model"), "{model}");
+        }
+        assert!(claude_invocation("opus", None).ends_with(" --model opus"));
     }
 }

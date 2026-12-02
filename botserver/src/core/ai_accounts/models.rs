@@ -271,7 +271,7 @@ mod tests {
     fn the_menu_lists_enabled_models_and_keeps_unknown_ids() {
         let enabled = vec!["live-only".to_string(), "sonnet".to_string()];
         let menu = menu_models(&list(), &enabled);
-        assert_eq!(menu[0], json!({ "id": "sonnet", "label": "Sonnet (latest)" }));
+        assert_eq!(menu[0], json!({ "id": "sonnet", "label": "Sonnet 5.5 (latest)" }));
         assert_eq!(menu[1], json!({ "id": "live-only", "label": "live-only" }));
     }
 

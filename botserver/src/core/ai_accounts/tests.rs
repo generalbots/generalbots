@@ -82,7 +82,7 @@ fn a_linked_account_wins_and_keeps_the_bot_model() {
 
 #[test]
 fn default_models_are_provider_specific() {
-    assert_eq!(super::default_model("claude"), "claude-sonnet-4-5");
+    assert_eq!(super::default_model("claude"), "claude-default");
     assert_eq!(super::default_model("chatgpt"), "gpt-5-codex");
     assert!(super::is_subscription_provider("claude-code"));
     assert!(!super::is_subscription_provider("openai"));

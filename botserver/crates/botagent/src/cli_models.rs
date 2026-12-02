@@ -9,7 +9,9 @@
 //! - Claude Code: no command prints a model list. `claude --help` (2.1.329)
 //!   says `--model` takes "an alias for the latest model (e.g. 'fable',
 //!   'opus', or 'sonnet') or a model's full name"; the CLI's alias table
-//!   holds `sonnet`, `opus`, `haiku` and `fable`. Curated from those aliases.
+//!   holds `sonnet`, `opus`, `haiku` and `fable`. Curated from those aliases;
+//!   the ids stay aliases (they follow the newest model) and the labels name
+//!   the version each alias resolves to as of 2026-12-02.
 //! - Codex: `codex debug models` (codex-cli 0.170.0) prints the model
 //!   catalog as JSON; the models with `visibility: "list"` are the ones its
 //!   own picker shows. Read live; the curated copy is that catalog as of
@@ -65,10 +67,10 @@ fn default_entry() -> CliModel {
 pub fn curated(cli: Cli) -> Vec<CliModel> {
     let rest: &[(&str, &str)] = match cli {
         Cli::ClaudeCode => &[
-            ("opus", "Opus (latest)"),
-            ("sonnet", "Sonnet (latest)"),
-            ("haiku", "Haiku (latest)"),
-            ("fable", "Fable (latest)"),
+            ("opus", "Opus 5.5 (latest)"),
+            ("sonnet", "Sonnet 5.5 (latest)"),
+            ("haiku", "Haiku 5.5 (latest)"),
+            ("fable", "Fable 5.2 (latest)"),
         ],
         Cli::Codex => &[
             ("gpt-6.2-sol", "GPT-6.2-Sol"),
@@ -264,7 +266,7 @@ mod tests {
             assert!(list[1..].iter().all(|m| usable_id(&m.id)), "{cli:?}");
             assert_eq!(cli_model(DEFAULT_ID), "", "the default runs without --model");
         }
-        assert!(curated(Cli::ClaudeCode).iter().any(|m| m.id == "opus"));
+        assert!(curated(Cli::ClaudeCode).iter().any(|m| m.id == "opus" && m.label == "Opus 5.5 (latest)"));
     }
 
     #[test]
