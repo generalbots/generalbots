@@ -119,7 +119,10 @@ impl SandboxBackend for LocalBackend {
     }
 }
 
-#[cfg(test)]
+// The fixture builds its working directory from the system temp directory,
+// and the guard only accepts a `/` path: on Windows the plan is refused
+// before the backend is reached, so the module is not built there.
+#[cfg(all(test, not(windows)))]
 mod tests {
     use super::LocalBackend;
     use super::SandboxBackend;
