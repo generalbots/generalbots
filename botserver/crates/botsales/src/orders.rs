@@ -100,12 +100,29 @@ pub async fn list_orders(
         account_id: Option<Uuid>,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
         product_name: Option<String>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+        invoice_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+        invoice_number: Option<String>,
     }
+    // Same coverage join as the quotes list (#3077): an order approved after the
+    // quote of the same deal reuses that invoice, so the name must survive a
+    // reload even though the order owns no link row of its own.
     let rows: Vec<Row> = diesel::sql_query(
         "SELECT o.id, o.order_number, o.customer, o.items, o.total, o.currency, o.status, \
                 o.delivery, o.deal_id, o.contact_id, o.account_id, \
-                p.name AS product_name
+                p.name AS product_name, inv.invoice_id, inv.invoice_number
          FROM sales_orders o LEFT JOIN products p ON p.id = o.product_id
+         LEFT JOIN LATERAL (
+             SELECT i.id AS invoice_id, i.invoice_number
+             FROM sales_billing_links l
+             JOIN billing_invoices i ON i.id = l.invoice_id
+             WHERE l.branch_id = o.branch_id
+               AND (l.document_id = o.id
+                    OR (l.deal_key = o.deal_id
+                        AND ABS(i.total - (o.total + ROUND(o.total * o.tax_rate / 100, 2))) <= 0.01))
+             ORDER BY (l.document_id = o.id) DESC, l.created_at ASC LIMIT 1
+         ) inv ON TRUE
          WHERE o.branch_id = $1 ORDER BY o.created_at DESC LIMIT 500",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -120,6 +137,7 @@ pub async fn list_orders(
                 "status": r.status, "delivery": r.delivery, "deal_id": r.deal_id,
                 "contact_id": r.contact_id, "account_id": r.account_id,
                 "product_name": r.product_name,
+                "invoice_id": r.invoice_id, "invoice_number": r.invoice_number,
             })
         })
         .collect();

@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::branch::resolve_branch;
 use crate::db;
-use crate::links::document_has_invoice;
+use crate::links::document_invoice;
 use crate::reconcile::{
     ensure_invoice, load_document, Document, InvoiceOutcome, ReconcileError, KIND_ORDER,
     KIND_QUOTE,
@@ -60,8 +60,9 @@ fn set_status(
 /// Older builds stored `approved` before reconciling, so a refused approval left
 /// the document approved with no invoice: the CRM then hid its Approve action
 /// and the row could never be retried or corrected. A document that is approved
-/// while owning no invoice is exactly that half-written state, so it is put back
-/// to its entry status before the conflict is reported.
+/// while no invoice covers it — neither its own link nor the deal's invoice at
+/// its total — is exactly that half-written state, so it is put back to its
+/// entry status before the conflict is reported.
 fn release_phantom_approval(
     conn: &mut PgConnection,
     branch: Uuid,
@@ -72,8 +73,8 @@ fn release_phantom_approval(
     if document.status != "approved" {
         return;
     }
-    match document_has_invoice(conn, branch, id) {
-        Ok(false) => {
+    match document_invoice(conn, branch, document) {
+        Ok(None) => {
             let status = unapproved_status(kind);
             match set_status(conn, branch, kind, id, status) {
                 Ok(()) => log::warn!(
@@ -84,7 +85,7 @@ fn release_phantom_approval(
                 ),
             }
         }
-        Ok(true) => {}
+        Ok(Some(_)) => {}
         Err(error) => log::error!("could not check the invoice link of {kind} {id}: {error}"),
     }
 }

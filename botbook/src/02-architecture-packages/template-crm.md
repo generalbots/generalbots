@@ -135,6 +135,13 @@ A quote or order is the billable document raised from a deal. The CRM Quotes &
 Orders tab (`/api/crm/quotes`, `/api/crm/orders`) stores it against the deal, the
 contact and the account, and approval turns it into a receivable in Billing.
 
+The list payload carries the invoice that covers each document
+(`invoice_id`, `invoice_number`), resolved through the deal link at the same
+total, so an approved row keeps showing its invoice number after a reload. A
+row stored as approved without a covering invoice shows **Re-check**, which
+runs the same transactional approval again: it either raises the missing
+invoice or releases the stale approval and explains the refusal.
+
 | Step | What happens |
 |------|--------------|
 | Create | `POST /api/crm/quotes` or `POST /api/crm/orders` with `deal_id` (and optionally `product_id`). A `deal_id` that is not visible to the caller's workspace is rejected. The Quotes & Orders tab exposes a *New quote* and a *New order* form that post to these endpoints. |

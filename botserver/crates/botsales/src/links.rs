@@ -22,12 +22,6 @@ pub(crate) struct LinkRow {
     pub(crate) total: Decimal,
 }
 
-#[derive(diesel::QueryableByName)]
-struct LinkInvoiceRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    invoice_id: Uuid,
-}
-
 /// The invoice already linked to a reconciliation key, if any.
 pub(crate) fn find_link(
     conn: &mut diesel::PgConnection,
@@ -70,23 +64,69 @@ pub(crate) fn claim_key(
     Ok(inserted == 1)
 }
 
-/// Whether this document already owns an invoice.
+/// The total the invoice must carry for this document, matching
+/// [`crate::reconcile::ensure_invoice`]: tax is computed on the subtotal.
+pub(crate) fn document_total(document: &Document) -> Decimal {
+    let tax = (document.amount * document.tax_rate / Decimal::new(100, 0)).round_dp(2);
+    document.amount + tax
+}
+
+/// The invoice that covers this document, if any (#3077).
 ///
-/// A document is invoiced exactly when its own link row exists; the deal link
-/// can belong to a different document (a quote invoiced before its order), so
-/// only `document_id` answers the question the approval needs (#3077).
-pub(crate) fn document_has_invoice(
+/// Two links can cover one document: its own (`document_id`, written when it
+/// claimed the reconciliation key) and the deal's, written by the document that
+/// raised the invoice first — a quote and its order share one invoice. The deal
+/// link only counts when its total matches this document, so an older approval
+/// at another amount is never presented as invoiced; that document is exactly
+/// the phantom the approval repairs.
+pub(crate) fn document_invoice(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
-    document_id: Uuid,
-) -> Result<bool, diesel::result::Error> {
-    let row = diesel::sql_query(
-        "SELECT invoice_id FROM sales_billing_links \
-         WHERE branch_id = $1 AND document_id = $2 LIMIT 1",
+    document: &Document,
+) -> Result<Option<LinkRow>, diesel::result::Error> {
+    let total = document_total(document);
+    diesel::sql_query(
+        "SELECT l.invoice_id, i.invoice_number, i.total \
+         FROM sales_billing_links l \
+         JOIN billing_invoices i ON i.id = l.invoice_id \
+         WHERE l.branch_id = $1 \
+           AND (l.document_id = $2 OR (l.deal_key = $3 AND ABS(i.total - $4) <= 0.01)) \
+         ORDER BY (l.document_id = $2) DESC, l.created_at ASC LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .bind::<diesel::sql_types::Uuid, _>(document_id)
-    .get_result::<LinkInvoiceRow>(conn)
-    .optional()?;
-    Ok(row.map(|link| link.invoice_id).is_some())
+    .bind::<diesel::sql_types::Uuid, _>(document.id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(document.deal_id)
+    .bind::<diesel::sql_types::Numeric, _>(total)
+    .get_result::<LinkRow>(conn)
+    .optional()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reconcile::KIND_QUOTE;
+
+    fn document(amount: i64, tax_rate: i64) -> Document {
+        Document {
+            kind: KIND_QUOTE,
+            id: Uuid::nil(),
+            number: "Q-1".to_string(),
+            description: String::new(),
+            customer: "Acme".to_string(),
+            amount: Decimal::new(amount, 0),
+            currency: "USD".to_string(),
+            tax_rate: Decimal::new(tax_rate, 0),
+            product_id: None,
+            contact_id: None,
+            deal_id: None,
+            status: "approved".to_string(),
+        }
+    }
+
+    #[test]
+    fn test_document_total_matches_the_invoice_total_the_reconcile_writes() {
+        assert_eq!(document_total(&document(5000, 0)), Decimal::new(5000, 0));
+        assert_eq!(document_total(&document(5000, 18)), Decimal::new(5900, 0));
+        assert_eq!(document_total(&document(120, 0)), Decimal::new(120, 0));
+    }
 }

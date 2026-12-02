@@ -5,8 +5,9 @@
  * The app is gone; canonical `/api/crm/*` now serves this data (#2540).
  *
  * #3077 — approval is what raises the billing invoice for a won deal, so this
- * file also owns the status cell and the Approve action. Creating the
- * documents lives in `crm-document-form.js`. */
+ * file owns the status cell, the Approve action and the re-check of an approval
+ * that was stored without its invoice. Creating the documents lives in
+ * `crm-document-form.js`. */
 "use strict";
 (function () {
     var loaded = false;
@@ -79,15 +80,43 @@
     }
 
     /* #3077 — approval raises the invoice for the linked deal, so the status
-       cell carries the action until the document is approved. */
-    function statusCell(status, kind, id) {
-        var value = esc(status || 'draft');
-        if (status === 'approved') {
-            return '<span class="crm-status">' + t('crm-approved', 'Approved') + '</span>';
+       cell carries the invoice that covers the document or, while it is still
+       actionable, the Approve action. `invoice_number` comes from the list
+       payload (a branch-scoped join), so the name survives a reload instead of
+       being remembered only in the response of the click that raised it. */
+    function statusCell(doc, kind) {
+        var status = doc.status || 'draft';
+        var invoiceId = doc.invoice_id || '';
+        var invoiceNumber = doc.invoice_number || '';
+        if (status !== 'approved') {
+            return {
+                html: esc(status) + ' <button type="button" class="crm-form-btn secondary crm-approve"' +
+                    ' data-kind="' + kind + '" data-id="' + esc(doc.id) + '">' +
+                    t('crm-approve', 'Approve') + '</button>',
+                invoiceId: '',
+            };
         }
-        return value + ' <button type="button" class="crm-form-btn secondary crm-approve"' +
-            ' data-kind="' + kind + '" data-id="' + esc(id) + '">' +
-            t('crm-approve', 'Approve') + '</button>';
+        var html = '<span class="crm-status">' + t('crm-approved', 'Approved') +
+            (invoiceNumber ? ' · ' + esc(invoiceNumber) : '') + '</span>';
+        if (!invoiceNumber) {
+            /* Approved without an invoice: an older build stored the status
+               before raising it, and the CRM used to hide the Approve action on
+               such a row, leaving the phantom unreachable. Re-checking runs the
+               same transactional approval, which either raises the missing
+               invoice or releases the approval so the row is actionable again. */
+            html += ' <button type="button" class="crm-form-btn secondary crm-approve"' +
+                ' data-kind="' + kind + '" data-id="' + esc(doc.id) + '"' +
+                ' title="' + esc(t('crm-recheck-title',
+                    'Approved without an invoice. Re-check the invoice.')) + '">' +
+                t('crm-recheck', 'Re-check') + '</button>';
+        }
+        return { html: html, invoiceId: invoiceId };
+    }
+
+    function statusTd(doc, kind) {
+        var cell = statusCell(doc, kind);
+        return '<td' + (cell.invoiceId ? ' data-invoice-id="' + esc(cell.invoiceId) + '"' : '') + '>' +
+            cell.html + '</td>';
     }
 
     /* #3077 — a refusal must stay readable: the server rolls the approval back,
@@ -133,9 +162,18 @@
                 var cell = button.parentNode;
                 // Show the invoice number: it is the reconciliation evidence
                 // both users compare against the Billing dashboard.
-                cell.textContent = t('crm-approved', 'Approved') +
-                    (item.invoice_number ? ' · ' + item.invoice_number : '');
-                cell.setAttribute('data-invoice-id', item.invoice_id || '');
+                var rendered = statusCell({
+                    id: item.id || id,
+                    status: 'approved',
+                    invoice_id: item.invoice_id || '',
+                    invoice_number: item.invoice_number || '',
+                }, kind);
+                cell.innerHTML = rendered.html;
+                if (rendered.invoiceId) {
+                    cell.setAttribute('data-invoice-id', rendered.invoiceId);
+                } else {
+                    cell.removeAttribute('data-invoice-id');
+                }
                 loaded = false;
             })
             .catch(function (error) {
@@ -200,7 +238,7 @@
                 '<td>' + esc(q.customer || '-') + '</td>' +
                 '<td>' + money(q.amount, q.currency) + '</td>' +
                 '<td>' + day(q.valid_until) + '</td>' +
-                '<td>' + statusCell(q.status, 'quotes', q.id) + '</td>' +
+                statusTd(q, 'quotes') +
                 '</tr>';
         });
         wireCreate();
@@ -210,7 +248,7 @@
                 '<td>' + esc(o.customer || '-') + (o.product_name ? ' · ' + esc(o.product_name) : '') + '</td>' +
                 '<td>' + esc(o.items != null ? o.items : '-') + '</td>' +
                 '<td>' + money(o.total, o.currency) + '</td>' +
-                '<td>' + statusCell(o.status, 'orders', o.id) + '</td>' +
+                statusTd(o, 'orders') +
                 '<td>' + day(o.delivery) + '</td>' +
                 '</tr>';
         });

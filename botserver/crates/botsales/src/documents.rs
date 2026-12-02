@@ -202,12 +202,31 @@ pub async fn list_quotes(
         account_id: Option<Uuid>,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
         product_name: Option<String>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+        invoice_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+        invoice_number: Option<String>,
     }
+    // The invoice is joined branch-scoped so the list can name it after a reload
+    // (#3077): a document is covered by its own link, or by the deal's invoice
+    // when that invoice carries the same total (a quote and its order share one).
+    // `ROUND` mirrors `reconcile::ensure_invoice`, where tax is applied to the
+    // subtotal before the total is compared.
     let rows: Vec<Row> = diesel::sql_query(
         "SELECT q.id, q.quote_number, q.title, q.customer, q.amount, q.currency, \
                 q.valid_until, q.status, q.deal_id, q.contact_id, q.account_id, \
-                p.name AS product_name
+                p.name AS product_name, inv.invoice_id, inv.invoice_number
          FROM sales_quotes q LEFT JOIN products p ON p.id = q.product_id
+         LEFT JOIN LATERAL (
+             SELECT i.id AS invoice_id, i.invoice_number
+             FROM sales_billing_links l
+             JOIN billing_invoices i ON i.id = l.invoice_id
+             WHERE l.branch_id = q.branch_id
+               AND (l.document_id = q.id
+                    OR (l.deal_key = q.deal_id
+                        AND ABS(i.total - (q.amount + ROUND(q.amount * q.tax_rate / 100, 2))) <= 0.01))
+             ORDER BY (l.document_id = q.id) DESC, l.created_at ASC LIMIT 1
+         ) inv ON TRUE
          WHERE q.branch_id = $1 ORDER BY q.created_at DESC LIMIT 500",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -222,6 +241,7 @@ pub async fn list_quotes(
                 "currency": r.currency, "valid_until": r.valid_until, "status": r.status,
                 "deal_id": r.deal_id, "contact_id": r.contact_id, "account_id": r.account_id,
                 "product_name": r.product_name,
+                "invoice_id": r.invoice_id, "invoice_number": r.invoice_number,
             })
         })
         .collect();
