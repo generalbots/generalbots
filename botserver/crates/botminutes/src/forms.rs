@@ -12,13 +12,31 @@ fn resolve_branch(headers: &HeaderMap) -> Uuid {
     botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
 }
 
+/// A form field that arrives as a number in JSON but as a string from an
+/// `<input type="number">` (#3042). Both shapes mean minutes.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum IntOrText {
+    Int(i64),
+    Text(String),
+}
+
+impl IntOrText {
+    fn minutes(&self) -> Option<i64> {
+        match self {
+            Self::Int(value) => Some(*value),
+            Self::Text(text) => text.trim().parse().ok(),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct MeetingForm {
     pub title: String,
     pub date: String,
     pub time: String,
     #[serde(default)]
-    pub duration: Option<i64>,
+    pub duration: Option<IntOrText>,
     #[serde(default)]
     pub location: Option<String>,
 }
@@ -64,14 +82,28 @@ fn default_priority() -> String {
     "medium".to_string()
 }
 
+/// Combines the form's `date` and `time` fields into an instant.
+///
+/// #3042 — `DateTime::parse_from_str` expects an explicit offset, so a plain
+/// `<input type="date">` + `<input type="time">` pair never parsed and every
+/// meeting was stored at "now". A naive datetime is the right parser here; a
+/// full RFC 3339 date remains accepted for API callers.
 fn parse_dt(date: &str, time: &str) -> Option<DateTime<Utc>> {
-    let combined = format!("{date}T{time}:00");
-    DateTime::parse_from_str(&combined, "%Y-%m-%dT%H:%M:%S")
+    let date = date.trim();
+    if date.is_empty() {
+        return None;
+    }
+    let time = time.trim();
+    let hhmm = if time.is_empty() { "00:00" } else { time };
+    let (combined, format) = if hhmm.matches(':').count() >= 2 {
+        (format!("{date}T{hhmm}"), "%Y-%m-%dT%H:%M:%S")
+    } else {
+        (format!("{date}T{hhmm}:00"), "%Y-%m-%dT%H:%M:%S")
+    };
+    chrono::NaiveDateTime::parse_from_str(&combined, format)
         .ok()
-        .map(|d| d.with_timezone(&Utc))
-        .or_else(|| {
-            date.parse::<DateTime<Utc>>().ok()
-        })
+        .map(|naive| naive.and_utc())
+        .or_else(|| date.parse::<DateTime<Utc>>().ok())
 }
 
 pub async fn create_meeting(
@@ -87,7 +119,7 @@ pub async fn create_meeting(
     let id = Uuid::new_v4();
     let meeting_date = parse_dt(&req.date, &req.time)
         .unwrap_or_else(Utc::now);
-    let duration = req.duration.unwrap_or(30).max(0);
+    let duration = req.duration.as_ref().and_then(IntOrText::minutes).unwrap_or(30).max(0);
     let location = req.location.unwrap_or_else(String::new);
     diesel::sql_query(
         "INSERT INTO minutes_meetings (id, title, meeting_date, duration_minutes, participants, status, created_at, branch_id)

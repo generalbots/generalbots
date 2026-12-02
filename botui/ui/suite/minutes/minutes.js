@@ -31,6 +31,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             if (!el.name || el.disabled) return;
             if (el.type === "checkbox" || el.type === "radio") {
                 if (el.checked) data[el.name] = el.value;
+            } else if (el.type === "number" && el.value !== "") {
+                data[el.name] = Number(el.value);
             } else if (el.name) {
                 data[el.name] = el.value;
             }
@@ -58,7 +60,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(data)
         })
-            .then(function(r) { return r.json(); })
+            .then(function(r) {
+                return r.text().then(function(text) {
+                    var body = null;
+                    try { body = JSON.parse(text); } catch (_) { body = null; }
+                    if (!r.ok) {
+                        var reason = (body && (body.error || body.message)) || ("HTTP " + r.status);
+                        throw new Error(reason);
+                    }
+                    return body || {};
+                });
+            })
             .then(function(resp) {
                 if (resp && resp.ok) {
                     showMinuteResult(true, "Salvo com sucesso.");
@@ -71,7 +83,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             })
             .catch(function(err) {
                 console.error(err);
-                showMinuteResult(false, "Erro de rede.");
+                showMinuteResult(false, "Erro: " + (err && err.message ? err.message : "falha"));
             });
         return false;
     };
@@ -89,7 +101,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(data)
         })
-            .then(function(r) { return r.json(); })
+            .then(function(r) {
+                return r.text().then(function(text) {
+                    var body = null;
+                    try { body = JSON.parse(text); } catch (_) { body = null; }
+                    if (!r.ok) {
+                        var reason = (body && (body.error || body.message)) || ("HTTP " + r.status);
+                        throw new Error(reason);
+                    }
+                    return body || {};
+                });
+            })
             .then(function(resp) {
                 if (resp && resp.ok) {
                     showMinuteResult(true, "Salvo com sucesso.");
@@ -102,7 +124,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             })
             .catch(function(err) {
                 console.error(err);
-                showMinuteResult(false, "Erro de rede.");
+                showMinuteResult(false, "Erro: " + (err && err.message ? err.message : "falha"));
             });
         return false;
     };

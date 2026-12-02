@@ -7,7 +7,10 @@ use axum::http::HeaderMap;
 use crate::db;
 use botminutes::handlers as minutes;
 
-use super::minutes_app_forms::{complete_action, ensure_actions_table, update_document};
+use super::minutes_app_forms::{
+    apply_template, approve_document, complete_action, edit_document, ensure_actions_table,
+    meeting_modal, save_document, update_document,
+};
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
@@ -19,6 +22,11 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/suite/minutes/fragments/templates", get(templates))
         .route("/suite/minutes/fragments/signatures", get(signatures))
         .route("/suite/minutes/fragments/attendance/:id", get(attendance))
+        .route("/suite/minutes/forms/meeting-modal", get(meeting_modal))
+        .route("/suite/minutes/forms/edit/:id", get(edit_document))
+        .route("/api/minutes/forms/document/:id/approve", post(approve_document))
+        .route("/api/minutes/forms/document/:id/save", post(save_document))
+        .route("/api/minutes/forms/template/:name", post(apply_template))
         .route("/api/minutes/forms/action/:id/done", post(complete_action))
         .route("/api/minutes/forms/document/:id", post(update_document))
 }
@@ -31,37 +39,39 @@ async fn upcoming(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Strin
                 if arr.is_empty() {
                     return Ok(Html(render_meetings_empty()));
                 }
-                let cards = arr.iter().filter_map(|m| {
-                    let id = m.get("id")?.as_str()?.to_string();
-                    let title = m.get("title")?.as_str().unwrap_or("").to_string();
-                    let date = m.get("date")?.as_str().unwrap_or("").to_string();
-                    let time = m.get("time")?.as_str().unwrap_or("").to_string();
+                let count = arr.len();
+                let cards = arr.iter().map(|m| {
+                    let id = m.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    let title = m.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                    let date = m.get("date").and_then(|v| v.as_str()).unwrap_or("");
+                    let time = m.get("time").and_then(|v| v.as_str()).unwrap_or("");
                     let dur = m.get("duration_minutes").and_then(|v| v.as_u64()).unwrap_or(30);
-                    let loc = m.get("location").and_then(|v| v.as_str()).unwrap_or("Online").to_string();
-                    let status = m.get("status").and_then(|v| v.as_str()).unwrap_or("scheduled").to_string();
+                    let loc = m.get("location").and_then(|v| v.as_str()).unwrap_or("Online");
+                    let status = m.get("status").and_then(|v| v.as_str()).unwrap_or("scheduled");
                     let parts: Vec<String> = m.get("participants")
                         .and_then(|v| v.as_array())
                         .map(|a| a.iter().filter_map(|p| p.get("name").and_then(|n| n.as_str()).map(String::from)).collect())
                         .unwrap_or_else(Vec::new);
-                    Some(render_meeting_card(&MeetingCard {
-                        id: &id,
-                        title: &title,
-                        date: &date,
-                        time: &time,
+                    render_meeting_card(&MeetingCard {
+                        id,
+                        title,
+                        date,
+                        time,
                         duration_minutes: dur,
                         location: &loc,
                         status: &status,
                         participants: &parts,
-                    }))
+                    })
                 }).collect::<String>();
                 Ok(Html(format!(
-                    r##"<div class="min-upcoming" hx-get="/suite/minutes/fragments/upcoming" hx-trigger="every 60s" hx-swap="outerHTML">
+                    r##"<div class="min-upcoming" data-count="{count}" hx-get="/suite/minutes/fragments/upcoming" hx-trigger="every 60s" hx-swap="outerHTML">
   <header class="gb-toolbar">
 <button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/meeting-modal" hx-target="#min-meeting-modal" hx-swap="innerHTML">+ Agendar reunião</button>
   </header>
   <div class="min-meeting-grid">{cards}</div>
 </div>"##,
                     cards = cards,
+                    count = count,
                 )))
             } else {
                 Ok(Html(render_meetings_empty()))
@@ -460,11 +470,19 @@ async fn attendance(
                 let name = row.get("attendee").and_then(|v| v.as_str()).unwrap_or("");
                 let status = row.get("status").and_then(|v| v.as_str()).unwrap_or("confirmed");
                 let checked = if status == "confirmed" { " checked" } else { "" };
+                let label = match status {
+                    "confirmed" => "Confirmado",
+                    "declined" => "Recusado",
+                    "tentative" => "Talvez",
+                    other => other,
+                };
                 format!(
-                    "<li><label><input type=\"checkbox\" name=\"{}\"{}> {}</label></li>",
+                    "<li class=\"min-att-{}\"><label><input type=\"checkbox\" name=\"{}\"{}> {} <span class=\"min-att-status\">{}</span></label></li>",
+                    htmx_escape(status),
                     htmx_escape(name),
                     checked,
                     htmx_escape(name),
+                    htmx_escape(label),
                 )
             })
             .collect::<Vec<_>>()

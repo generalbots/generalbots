@@ -77,22 +77,24 @@ pub async fn list_documents(headers: HeaderMap) -> Result<Json<serde_json::Value
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Uuid)] meeting_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] meeting_id: Option<Uuid>,
         #[diesel(sql_type = diesel::sql_types::Text)] title: String,
         #[diesel(sql_type = diesel::sql_types::Text)] kind: String,
         #[diesel(sql_type = diesel::sql_types::Text)] content: String,
         #[diesel(sql_type = diesel::sql_types::BigInt)] version: i64,
         #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
         #[diesel(sql_type = diesel::sql_types::Timestamptz)] updated_at: chrono::DateTime<Utc>,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, meeting_id, title, kind, content, version, created_at, updated_at
+        "SELECT id, meeting_id, title, kind, content, version, created_at, updated_at, status
          FROM minutes_documents WHERE branch_id = $1 ORDER BY updated_at DESC LIMIT 500",
     ).bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn).map_err(db::map_diesel_err)?;
     let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
         "id": r.id, "meeting_id": r.meeting_id, "title": r.title, "kind": r.kind,
         "content": r.content, "version": r.version, "created_at": r.created_at, "updated_at": r.updated_at,
+        "status": r.status,
     })).collect();
     Ok(Json(serde_json::json!({"items": items})))
 }
