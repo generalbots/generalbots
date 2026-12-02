@@ -216,6 +216,196 @@ async fn a_deleted_workbook_is_gone_for_reload_and_current() {
     );
 }
 
+/// A Drive whose objects never disappear (a save keeps resurrecting them) and
+/// which counts delete requests, so the retry cap is observable.
+#[derive(Default)]
+struct StubbornDrive {
+    inner: MemDrive,
+    attempts: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait]
+impl DriveOps for StubbornDrive {
+    async fn put_object(
+        &self,
+        bucket: &str,
+        key: &str,
+        body: Vec<u8>,
+        content_type: &str,
+    ) -> Result<(), String> {
+        self.inner.put_object(bucket, key, body, content_type).await
+    }
+
+    async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String> {
+        self.inner.get_object(bucket, key).await
+    }
+
+    async fn list_objects(&self, bucket: &str, prefix: &str) -> Result<Vec<String>, String> {
+        self.inner.list_objects(bucket, prefix).await
+    }
+
+    async fn delete_object(&self, _bucket: &str, _key: &str) -> Result<(), String> {
+        self.attempts
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// A Drive that swallows the first delete of each key and honours the rest,
+/// like a transient S3 failure the retry pass has to recover from.
+#[derive(Default)]
+struct FlakyDrive {
+    inner: MemDrive,
+    swallowed: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl DriveOps for FlakyDrive {
+    async fn put_object(
+        &self,
+        bucket: &str,
+        key: &str,
+        body: Vec<u8>,
+        content_type: &str,
+    ) -> Result<(), String> {
+        self.inner.put_object(bucket, key, body, content_type).await
+    }
+
+    async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String> {
+        self.inner.get_object(bucket, key).await
+    }
+
+    async fn list_objects(&self, bucket: &str, prefix: &str) -> Result<Vec<String>, String> {
+        self.inner.list_objects(bucket, prefix).await
+    }
+
+    async fn delete_object(&self, bucket: &str, key: &str) -> Result<(), String> {
+        let first = {
+            let mut swallowed = self.swallowed.lock().unwrap();
+            if swallowed.iter().any(|seen| seen == key) {
+                false
+            } else {
+                swallowed.push(key.to_string());
+                true
+            }
+        };
+        if first {
+            return Ok(());
+        }
+        self.inner.delete_object(bucket, key).await
+    }
+}
+
+fn test_state(drive: Arc<dyn DriveOps>) -> SheetState {
+    SheetState {
+        drive: Some(drive),
+        on_save: None,
+        sessions: SessionStore::default(),
+        metrics_collector: Arc::new(botcore::shared::analytics::MetricsCollector::new()),
+    }
+}
+
+#[tokio::test]
+async fn delete_retries_are_capped_and_never_report_success() {
+    let drive = Arc::new(StubbornDrive::default());
+    let state = test_state(drive.clone());
+    save_sheet_to_drive(&state, "alice", &sample_sheet("alice"))
+        .await
+        .unwrap();
+
+    match delete_sheet_from_drive(&state, "alice", "s1").await {
+        Ok(()) => panic!("a workbook that survives the delete must not report success"),
+        Err(e) => assert!(e.contains("still present"), "unexpected error: {e}"),
+    }
+
+    // Two passes over the three canonical keys: bounded, not an endless loop.
+    let attempts = drive.attempts.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(
+        attempts <= 2 * 3,
+        "delete issued {attempts} requests for 3 objects; retries must be capped"
+    );
+    assert_eq!(
+        list_sheets_from_drive(&state, "alice").await.unwrap().len(),
+        1,
+        "the surviving workbook stays listed"
+    );
+}
+
+#[tokio::test]
+async fn delete_recovers_when_the_retry_pass_removes_the_object() {
+    let drive = Arc::new(FlakyDrive::default());
+    let state = test_state(drive.clone());
+    save_sheet_to_drive(&state, "alice", &sample_sheet("alice"))
+        .await
+        .unwrap();
+
+    delete_sheet_from_drive(&state, "alice", "s1")
+        .await
+        .expect("the retry pass removes what the first delete swallowed");
+    assert!(
+        drive.inner.0.lock().unwrap().is_empty(),
+        "the verification pass ran after the retry deleted the objects"
+    );
+}
+
+/// A Drive with Drive-like latency on the delete round-trip, so a sequential
+/// implementation shows up as the sum of every object instead of one batch.
+struct SlowDrive {
+    inner: MemDrive,
+}
+
+#[async_trait]
+impl DriveOps for SlowDrive {
+    async fn put_object(
+        &self,
+        bucket: &str,
+        key: &str,
+        body: Vec<u8>,
+        content_type: &str,
+    ) -> Result<(), String> {
+        self.inner.put_object(bucket, key, body, content_type).await
+    }
+
+    async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String> {
+        self.inner.get_object(bucket, key).await
+    }
+
+    async fn list_objects(&self, bucket: &str, prefix: &str) -> Result<Vec<String>, String> {
+        self.inner.list_objects(bucket, prefix).await
+    }
+
+    async fn delete_object(&self, bucket: &str, key: &str) -> Result<(), String> {
+        tokio::time::sleep(SLOW_DELETE).await;
+        self.inner.delete_object(bucket, key).await
+    }
+}
+
+/// One slow delete round-trip. Six of them sequentially (the pre-#3052 two
+/// passes over three keys) would take six times this; the batch takes one.
+const SLOW_DELETE: std::time::Duration = std::time::Duration::from_millis(150);
+
+#[tokio::test]
+async fn delete_issues_the_object_deletes_concurrently() {
+    let drive = Arc::new(SlowDrive {
+        inner: MemDrive::default(),
+    });
+    let state = test_state(drive.clone());
+    save_sheet_to_drive(&state, "alice", &sample_sheet("alice"))
+        .await
+        .unwrap();
+
+    let started = std::time::Instant::now();
+    delete_sheet_from_drive(&state, "alice", "s1")
+        .await
+        .expect("the workbook is gone");
+    let elapsed = started.elapsed();
+
+    assert!(
+        elapsed < SLOW_DELETE * 3,
+        "delete took {elapsed:?}; the objects were not deleted in parallel"
+    );
+}
+
 #[tokio::test]
 async fn listing_skips_objects_that_are_not_workbooks() {
     let drive = Arc::new(MemDrive::default());

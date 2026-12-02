@@ -1,15 +1,14 @@
-//! Drive-backed workbook catalogue: listing and deletion (#789, #3052).
+//! Drive-backed workbook catalogue: listing (#789, #3052).
 //!
-//! Both operations used to be unbounded walks over the user's Drive prefix:
-//! listing fetched one sidecar per workbook sequentially (and a full workbook
-//! for every legacy document that had no sidecar), so `/api/sheet/list` grew
-//! past any request budget as the library filled up (#3052). Deleting removed
-//! three fixed keys and reported success without checking they were gone.
+//! Listing used to be an unbounded walk over the user's Drive prefix: it fetched
+//! one sidecar per workbook sequentially (and a full workbook for every legacy
+//! document that had no sidecar), so `/api/sheet/list` grew past any request
+//! budget as the library filled up (#3052).
 //!
-//! The catalogue below keeps every Drive round-trip concurrent and bounded, and
-//! makes a delete authoritative: it enumerates the objects that belong to the
-//! workbook, deletes them, re-reads the prefix and refuses to report success
-//! while any object is still there.
+//! The catalogue below keeps every Drive round-trip concurrent and bounded.
+//! Deletion lives in [`super::drive_delete`] and is authoritative there: it
+//! enumerates the workbook's objects, deletes them in parallel batches and
+//! refuses to report success while the verification listing still shows any.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -18,7 +17,6 @@ use std::time::Duration;
 use chrono::Utc;
 
 use super::*;
-use crate::types::forget_workbook_settings;
 
 /// Message returned when a delete targets a workbook that is not in the
 /// caller's namespace. The HTTP layer maps it to `404`.
@@ -28,14 +26,15 @@ pub const SHEET_NOT_FOUND: &str = "Sheet not found";
 const META_BATCH: usize = 16;
 /// Legacy documents need a full object read; keep that batch small.
 const LEGACY_BATCH: usize = 4;
-/// Budget for one sidecar/metadata read.
-const META_READ_TIMEOUT: Duration = Duration::from_secs(8);
+/// Budget for one sidecar/metadata read (also used to probe presence before a
+/// delete answers "not found").
+pub(super) const META_READ_TIMEOUT: Duration = Duration::from_secs(8);
 /// Budget for the whole catalogue operation, so a slow Drive can never hold a
 /// request open indefinitely.
 const CATALOG_DEADLINE: Duration = Duration::from_secs(20);
 
 /// Everything that may hold one workbook in a user's `sheets/` prefix.
-fn canonical_keys(prefix: &str, sheet_id: &str) -> Vec<String> {
+pub(super) fn canonical_keys(prefix: &str, sheet_id: &str) -> Vec<String> {
     vec![
         format!("{prefix}{sheet_id}.json"),
         format!("{prefix}{sheet_id}.meta.json"),
@@ -45,7 +44,7 @@ fn canonical_keys(prefix: &str, sheet_id: &str) -> Vec<String> {
 
 /// True when `key` belongs to `sheet_id` in this namespace. Workbook ids are
 /// UUIDs, so `{id}.` never collides with another workbook's key.
-fn belongs_to(key: &str, prefix: &str, sheet_id: &str) -> bool {
+pub(super) fn belongs_to(key: &str, prefix: &str, sheet_id: &str) -> bool {
     let Some(name) = key.strip_prefix(prefix) else {
         return false;
     };
@@ -306,126 +305,4 @@ pub async fn list_sheets_from_drive(
 
     sheets.sort_by_key(|s| std::cmp::Reverse(s.updated_at));
     Ok(sheets)
-}
-
-/// Lists the objects that belong to one workbook, bounded by the catalogue
-/// deadline.
-async fn workbook_keys(
-    drive: &Arc<dyn DriveOps>,
-    prefix: &str,
-    sheet_id: &str,
-) -> Result<Vec<String>, String> {
-    match tokio::time::timeout(CATALOG_DEADLINE, drive.list_objects("gbo", prefix)).await {
-        Ok(Ok(keys)) => Ok(keys
-            .into_iter()
-            .filter(|key| belongs_to(key, prefix, sheet_id))
-            .collect()),
-        Ok(Err(e)) => Err(e),
-        Err(_) => Err("listing timed out".to_string()),
-    }
-}
-
-/// Deletes one workbook, then proves it is gone.
-///
-/// Returns [`SHEET_NOT_FOUND`] when the caller's namespace holds no object for
-/// the id, and an error when the Drive delete did not take effect — a delete
-/// endpoint must never answer success for a workbook that still loads.
-pub async fn delete_sheet_from_drive(
-    state: &SheetState,
-    user_id: &str,
-    sheet_id: &str,
-) -> Result<(), String> {
-    let id = sheet_id.trim();
-    if id.is_empty() || id == "current" {
-        return Err("A resolved sheet id is required".to_string());
-    }
-    let drive = state
-        .drive
-        .as_ref()
-        .ok_or_else(|| "Drive not available".to_string())?;
-
-    let prefix = format!("{}/", get_user_sheets_path(user_id));
-
-    // Enumerate every object of the workbook (`.json`, `.meta.json`, `.xlsx`,
-    // save-back siblings). A listing failure falls back to the canonical keys
-    // instead of pretending the workbook does not exist.
-    let mut targets: HashSet<String> = canonical_keys(&prefix, id).into_iter().collect();
-    let listing = workbook_keys(drive, &prefix, id).await;
-    let listing_ok = listing.is_ok();
-    let mut existed = false;
-    if let Ok(keys) = listing {
-        existed = !keys.is_empty();
-        targets.extend(keys);
-    }
-    if !existed {
-        if listing_ok {
-            forget_workbook_settings(id);
-            return Err(SHEET_NOT_FOUND.to_string());
-        }
-        // The listing failed, so it says nothing about presence: probe the
-        // workbook itself before answering, and never answer "not found" for
-        // an unreachable Drive.
-        match tokio::time::timeout(
-            META_READ_TIMEOUT,
-            drive.get_object("gbo", &format!("{prefix}{id}.json")),
-        )
-        .await
-        {
-            Ok(Ok(_)) => {}
-            Ok(Err(e)) if e.contains("404") => {
-                forget_workbook_settings(id);
-                return Err(SHEET_NOT_FOUND.to_string());
-            }
-            Ok(Err(e)) => {
-                log::warn!("delete sheet {id}: existence probe failed: {e}");
-                return Err("Failed to check the workbook in Drive".to_string());
-            }
-            Err(_) => {
-                return Err("Failed to check the workbook in Drive".to_string());
-            }
-        }
-    }
-    forget_workbook_settings(id);
-
-    // Two delete passes: a debounced session save that was already in flight
-    // can land between them, and the second pass removes that resurrected copy.
-    for _pass in 0..2 {
-        for key in &targets {
-            if let Err(e) = drive.delete_object("gbo", key).await {
-                log::warn!("delete sheet {id}: deleting {key} failed: {e}");
-            }
-        }
-    }
-
-    // Prove it: the workbook is only gone when the prefix no longer holds it.
-    let mut remaining = match workbook_keys(drive, &prefix, id).await {
-        Ok(keys) => keys,
-        Err(e) => {
-            log::warn!("delete sheet {id}: verification listing failed: {e}");
-            return Err("Failed to verify the delete in Drive".to_string());
-        }
-    };
-    for key in &remaining {
-        if let Err(e) = drive.delete_object("gbo", key).await {
-            log::warn!("delete sheet {id}: retry deleting {key} failed: {e}");
-        }
-    }
-    if remaining.is_empty() {
-        return Ok(());
-    }
-    remaining = match workbook_keys(drive, &prefix, id).await {
-        Ok(keys) => keys,
-        Err(e) => {
-            log::warn!("delete sheet {id}: second verification failed: {e}");
-            return Err("Failed to verify the delete in Drive".to_string());
-        }
-    };
-    if remaining.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "Sheet still present in Drive after delete: {}",
-            remaining.join(", ")
-        ))
-    }
 }

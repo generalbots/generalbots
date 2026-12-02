@@ -80,16 +80,15 @@
     return colName(col) + (row + 1);
   }
 
-  // #3052 — a comment anchored to the placeholder "current" never reached the
-  // owner's sheet-level aggregation. Resolve the workbook through the API when
-  // the grid still holds the sentinel, then open the thread on the real id.
+  // #3052 — "current" is the boot placeholder, not a workbook. Asking the
+  // server to resolve it picked the caller's newest workbook, so a comment on a
+  // freshly opened shared workbook anchored to the wrong document. Resolve from
+  // the live instance only; an unbound window asks the user to open one first.
   function resolveSheetId(cb) {
-    var id = currentSheetId();
-    if (id && id !== "current") { cb(id); return; }
-    fetch("/api/sheet/load?id=current", { headers: { Accept: "application/json" } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (s) { cb((s && s.id) || null); })
-      .catch(function () { cb(null); });
+    var inst = window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance
+      ? window.SheetDefaults.getActiveSheetInstance() : null;
+    var bound = (inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || "";
+    cb(bound && bound !== "current" && bound !== "loading" ? bound : null);
   }
 
   // Open threaded comments (cross-app collab API) anchored to a cell.
