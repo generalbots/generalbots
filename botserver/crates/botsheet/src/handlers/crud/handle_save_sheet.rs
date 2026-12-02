@@ -308,8 +308,23 @@ pub async fn handle_share_sheet(
 
     // Share by explicit user id when provided, otherwise key the grant by the
     // email so a future email-to-id resolution can migrate it (#789).
-    let grant_key = req.user_id.unwrap_or_else(|| req.email.clone());
+    let grant_key = req.user_id.clone().unwrap_or_else(|| req.email.clone());
     sheet.acl.insert(grant_key, req.permission.clone());
+
+    // #3051 — the shared loader reads `resource_permissions`, not the workbook
+    // ACL, so sharing here alone left the grantee with 404. Persist the same
+    // grant the Docs/Slides dialog writes, through the sheet-core helper that
+    // owns the diesel dependency.
+    {
+        let sheet_id = req.sheet_id.clone();
+        let grantee_id = req.user_id.clone().unwrap_or_else(|| req.email.clone());
+        let role = req.permission.clone();
+        let owner = user_id.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            botsheet_core::state::persist_share_grant(&sheet_id, &owner, &grantee_id, &role);
+        })
+        .await;
+    }
 
     sheet.updated_at = Utc::now();
     state.sessions.record(&session, &state, &user_id, "share", serde_json::json!({ "sheet_id": req.sheet_id, "email": req.email, "permission": req.permission }));

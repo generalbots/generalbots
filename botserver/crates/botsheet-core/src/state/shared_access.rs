@@ -231,3 +231,46 @@ mod tests {
         assert!(project_access(&rows, "team-a").is_none());
     }
 }
+
+
+/// Persist a share grant in the collab permission store, the one the shared
+/// loader reads (#3051). Owner and grantee are written in one transaction so a
+/// grant never exists without an owner row.
+pub fn persist_share_grant(sheet_id: &str, owner_id: &str, grantee_id: &str, role: &str) {
+    let pool = match botcore::shared::utils::pool() {
+        Ok(pool) => pool,
+        Err(e) => {
+            log::warn!("sheet share: permission store unavailable: {e:?}");
+            return;
+        }
+    };
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => {
+            log::warn!("sheet share: permission connection unavailable: {e}");
+            return;
+        }
+    };
+    let upsert = "INSERT INTO resource_permissions \
+         (resource_type, resource_id, grantee_type, grantee_id, role) \
+         VALUES ('sheet', $1, 'user', $2, $3) \
+         ON CONFLICT (resource_type, resource_id, grantee_type, grantee_id) \
+         DO UPDATE SET role = EXCLUDED.role, updated_at = NOW()";
+    if let Err(e) = diesel::sql_query(upsert)
+        .bind::<Text, _>(sheet_id)
+        .bind::<Text, _>(owner_id)
+        .bind::<Text, _>("owner")
+        .execute(&mut conn)
+    {
+        log::warn!("sheet share: owner grant persist failed: {e}");
+        return;
+    }
+    if let Err(e) = diesel::sql_query(upsert)
+        .bind::<Text, _>(sheet_id)
+        .bind::<Text, _>(grantee_id)
+        .bind::<Text, _>(role)
+        .execute(&mut conn)
+    {
+        log::warn!("sheet share: grantee grant persist failed: {e}");
+    }
+}

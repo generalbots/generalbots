@@ -156,7 +156,7 @@ pub use persistence::{
 };
 
 mod shared_access;
-pub use shared_access::{resolve_shared_sheet_access, SharedSheetAccess};
+pub use shared_access::{persist_share_grant, resolve_shared_sheet_access, SharedSheetAccess};
 
 #[cfg(test)]
 mod tests;
