@@ -38,6 +38,10 @@
 
   function showCursor(userId, name, color, elementId, slide) {
     removeCursor(userId);
+    // Remember the peer's target even when it lives on another slide: follow
+    // needs it, and the overlay is drawn on the next visit to that slide.
+    const entry = { overlay: null, elementId: elementId, slide: slide };
+    cursors.set(userId, entry);
     const el = elById(elementId);
     if (!el) return;
     const overlay = document.createElement("div");
@@ -53,7 +57,7 @@
       "white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px color-mix(in srgb, var(--id-ink) 40%, transparent);";
     overlay.appendChild(tag);
     el.appendChild(overlay);
-    cursors.set(userId, { overlay: overlay, elementId: elementId, slide: slide });
+    entry.overlay = overlay;
   }
 
   function clearTyping(userId) {
@@ -124,19 +128,25 @@
     follow: function (userId) {
       const c = cursors.get(userId);
       if (!c) return;
-      const reveal = function () {
+      // The slide fragment is fetched over htmx, so the element can take a few
+      // seconds to appear; poll a bounded number of times instead of guessing.
+      const reveal = function (remaining) {
         const el = elById(c.elementId);
-        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (el && el.scrollIntoView) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        if (remaining > 0) setTimeout(function () { reveal(remaining - 1); }, 250);
       };
       const thumb = c.slide !== undefined && c.slide !== null
         ? document.querySelector('.sl-thumb[data-slide="' + c.slide + '"]')
         : null;
       if (thumb && !elById(c.elementId)) {
         thumb.click();
-        setTimeout(reveal, 450);
+        reveal(24);
         return;
       }
-      reveal();
+      reveal(0);
     },
 
     clearAll: function () {
