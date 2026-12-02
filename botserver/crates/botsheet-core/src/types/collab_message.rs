@@ -14,8 +14,14 @@ pub struct CollabMessage {
     // and default an omitted value instead of dropping the whole frame.
     #[serde(default, alias = "doc_id")]
     pub sheet_id: String,
+    // The heartbeat is `{msg_type:"ping"}` only, and the server overwrites
+    // these from the verified socket on every frame, so an omitted identity
+    // must default instead of dropping the frame (#3050).
+    #[serde(default)]
     pub user_id: String,
+    #[serde(default)]
     pub user_name: String,
+    #[serde(default)]
     pub user_color: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row: Option<u32>,
