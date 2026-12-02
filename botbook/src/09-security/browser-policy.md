@@ -126,6 +126,6 @@ no client bypass: a driver that skips the endpoint records nothing.
 
 - [Browser - Web Browser](../07-user-interface/apps/browser.md) — the suite app.
 - [Security Features](./security-features.md) — the wider guardrail set.
-- [System Limits & Rate Limiting](./system-limits.md) — request-level limits.
+- [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) — request-level limits.
 - [Generated REST reference](../08-rest-api-tools/generated/api-browser.md) —
   every browser route with parameters.

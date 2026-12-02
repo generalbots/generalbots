@@ -7,27 +7,90 @@ activity posted back to the service URL.
 
 ## Configuration
 
-Store the credentials in the bot's `config.csv` (`.gbot` folder):
+The adapter reads six keys through `ConfigManager::get_config`
+(`botmsteams/src/adapter.rs`, `botmsteams/src/auth/mod.rs`). Two of them are
+sensitive — the client secret and the outgoing-webhook token — so they live in
+the bot's Vault path; the Drive monitor drops sensitive keys from `config.csv`,
+which is only the home of the non-sensitive four.
 
-| Key | Required | Purpose |
-|-----|----------|---------|
-| `teams-app-id` | yes | Azure Bot registration (Microsoft App ID); also the `aud` every inbound Bot Framework token must carry |
-| `teams-app-password` | yes | Client secret for that registration |
-| `teams-tenant-id` | no | Single-tenant registrations; empty for multi-tenant |
-| `teams-bot-id` | no | Bot identity as Teams sees it; defaults to `teams-app-id` |
-| `teams-service-url` | no | Bot Framework endpoint; defaults to `https://smba.trafficmanager.net/teams` |
-| `teams-security-token` | no | Base64 security token of an **outgoing webhook**; only needed for that integration |
+| Key | Required | Where | Purpose |
+|-----|----------|-------|---------|
+| `teams-app-id` | yes | `config.csv` | Azure Bot registration (Microsoft App ID); also the `aud` every inbound Bot Framework token must carry |
+| `teams-app-password` | yes | Vault | Client secret for that registration |
+| `teams-tenant-id` | no | `config.csv` | Single-tenant registrations; empty for multi-tenant |
+| `teams-bot-id` | no | `config.csv` | Bot identity as Teams sees it; defaults to `teams-app-id` |
+| `teams-service-url` | no | `config.csv` | Bot Framework endpoint; defaults to `https://smba.trafficmanager.net` (`TeamsAdapter::new`) |
+| `teams-security-token` | no | Vault | Base64 security token of an **outgoing webhook**; only needed for that integration |
 
 ```csv
-key,value
+name,value
 teams-app-id,00000000-0000-0000-0000-000000000000
-teams-app-password,<client-secret>
 teams-tenant-id,<tenant-guid>
 ```
 
 When `teams-app-id` or `teams-app-password` is absent the adapter refuses to
 send (`Teams adapter not configured`) and reports it in the log rather than
 posting an unauthenticated call.
+
+## Register the bot in Azure
+
+The bot needs an Azure Bot registration that points back at this server. These
+steps are Microsoft's, not General Bots'; the only deployment-specific value is
+the messaging endpoint.
+
+1. In the Azure portal, create an **Azure Bot** resource (F0 for testing, S1 for
+   production).
+2. Under **Configuration**, copy the **Microsoft App ID** into `teams-app-id`.
+3. Next to the App ID, open **Manage** → **Certificates & secrets** → **New
+   client secret**, and store the value as `teams-app-password` in the bot's
+   Vault path.
+4. Set the **Messaging endpoint** to
+   `https://<your-host>/api/msteams/messages` — this is the route the router
+   mounts (`botmsteams/src/webhook.rs`); `/api/messages/teams` does not exist.
+5. Under **Channels**, enable **Microsoft Teams** and apply.
+
+For a single-tenant registration, set `teams-tenant-id` to the tenant GUID; for
+a multi-tenant one, leave it empty.
+
+## Teams app manifest
+
+To make the bot installable in Teams, package a manifest with the same App ID.
+The fields below are the ones that matter for a bot; the remaining required
+fields (icons, developer block) follow the Teams schema.
+
+```json
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "<teams-app-id>",
+  "developer": {
+    "name": "<company>",
+    "websiteUrl": "https://<your-host>",
+    "privacyUrl": "https://<your-host>/privacy",
+    "termsOfUseUrl": "https://<your-host>/terms"
+  },
+  "name": { "short": "<bot name>", "full": "<bot name>" },
+  "description": { "short": "<short>", "full": "<full>" },
+  "icons": { "color": "color.png", "outline": "outline.png" },
+  "accentColor": "#1565C0",
+  "bots": [
+    {
+      "botId": "<teams-app-id>",
+      "scopes": ["personal", "team", "groupchat"],
+      "supportsFiles": true,
+      "isNotificationOnly": false
+    }
+  ],
+  "permissions": ["identity", "messageTeamMembers"],
+  "validDomains": ["<your-host>"]
+}
+```
+
+Zip `manifest.json` with `color.png` (192×192) and `outline.png` (32×32,
+transparent), then upload it in Teams (**Apps → Manage your apps → Upload a
+custom app**) for testing, or through the Teams Admin Center for organisation
+deployment. `validDomains` must contain the host of the messaging endpoint.
 
 ## Inbound authentication
 
@@ -104,4 +167,6 @@ session with an attendant assigned go to the attendant queue.
 
 - [Channels](./channels.md) — messaging platform setup
 - [Telegram Channel](./telegram-channel.md) — the other BETA chat channel, with the same inbound-webhook requirements
+- [Secrets Management](../10-configuration-deployment/secrets-management.md) — where the client secret and webhook token are stored
+- [Network Contract](../02-architecture-packages/network-contract.md) — the route table and the public/anonymous exceptions
 - [Permissions Reference](../09-security/permissions-reference.md) — RBAC route permissions

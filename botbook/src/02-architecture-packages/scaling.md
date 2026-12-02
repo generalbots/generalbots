@@ -669,4 +669,4 @@ groups:
 
 - [Container Deployment](./containers.md) - Incus container basics
 - [Architecture Overview](./architecture.md) - System design
-- [Monitoring Dashboard](../07-user-interface/monitoring.md) - Observe your cluster
+- [Monitoring app](../07-user-interface/apps/monitoring.md) - Observe your cluster

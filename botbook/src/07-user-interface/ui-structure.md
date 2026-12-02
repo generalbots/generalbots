@@ -288,4 +288,4 @@ Planned improvements include dynamic UI selection based on device capabilities t
 
 - [single.gbui Reference](./single-gbui.md) - Simple chat template
 - [Console Mode](./console-mode.md) - Terminal interface
-- [Monitoring Dashboard](./monitoring.md) - System observability
+- [Monitoring app](./apps/monitoring.md) - System observability

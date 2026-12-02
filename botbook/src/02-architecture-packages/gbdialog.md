@@ -21,7 +21,7 @@ All `.gbdialog` scripts run in a **sandboxed environment** with enforced limits 
 - Excessive API calls return HTTP 429 (Too Many Requests)
 - File operations are restricted to the bot's `.gbdrive` scope
 
-See [System Limits](../09-security/system-limits.md) for complete documentation.
+See [System Limits](../10-configuration-deployment/system-limits.md) for complete documentation.
 
 ## What is .gbdialog?
 

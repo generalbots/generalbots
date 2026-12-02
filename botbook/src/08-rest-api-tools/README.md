@@ -284,7 +284,7 @@ curl -s http://localhost:8080/api/product \
 - [Users API](./users-api.md) — user management
 - [Groups API](./groups-api.md) — groups and membership
 - [Conversations API](./conversations-api.md) — chat sessions
-- [Admin API](./admin-api.md) — administration
+- [Admin routes](./generated/api-admin.md) — the 43 `/api/admin/*` routes, generated from the code
 - [AI API](./ai-api.md) — LLM endpoints
 - [MCP format](./mcp-format.md) and [tool definitions](./tool-definition.md)
 - [Example integrations](./examples.md) — code samples

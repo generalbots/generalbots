@@ -278,4 +278,4 @@ runtime PASS is claimed for this slice.
 
 - [Database Optimization](./database-optimization.md) — indexes and query shapes
 - [Sharding Architecture](./sharding.md) — horizontal scaling and tenant placement
-- [Monitoring Dashboard](../07-user-interface/monitoring.md) — the live panels
+- [Monitoring app](../07-user-interface/apps/monitoring.md) — the live panels

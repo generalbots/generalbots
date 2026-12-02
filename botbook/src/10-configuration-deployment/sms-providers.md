@@ -569,7 +569,7 @@ If webhooks are configured, delivery status is received automatically. Otherwise
 - [Universal Messaging](../04-basic-scripting/universal-messaging.md) — Multi-channel messaging
 - [Secrets Management](./secrets-management.md) — Secure credential storage
 - [WhatsApp Configuration](./whatsapp-channel.md) — WhatsApp setup guide
-- [Teams Configuration](./teams-channel.md) — Microsoft Teams setup guide
+- [Teams Channel](../06-channels/teams-channel.md) — Microsoft Teams setup (owned by the Channels chapter)
 
 ---
 

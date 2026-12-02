@@ -500,7 +500,7 @@ SEND SMS test_phone, "Test message from General Bots"
 
 ## Related Documentation
 
-- [Teams Configuration](./teams-channel.md) — Microsoft Teams setup
+- [Teams Channel](../06-channels/teams-channel.md) — Microsoft Teams setup (owned by the Channels chapter)
 - [SMS Configuration](./sms-providers.md) — SMS provider configuration
 - [Universal Messaging](../04-basic-scripting/universal-messaging.md) — Multi-channel messaging
 - [SEND TEMPLATE Keyword](../04-basic-scripting/keyword-send-template.md) — Template messaging

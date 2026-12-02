@@ -1,247 +1,113 @@
-# Monitoring 🟡 PREVIEW - System Health
+# Monitoring 🟡 PREVIEW
 
-> **Real-time system observability**
+> **System observability for one deployment**
 
-<img src="../../assets/suite/monitoring-screen.svg" alt="Monitoring Dashboard Screen" style="max-width: 100%; height: auto;">
-
----
+<img src="../../assets/suite/monitoring-screen.svg" alt="Monitoring app screen" style="max-width: 100%; height: auto;">
 
 ## Overview
 
-Monitoring is the system health dashboard in General Bots Suite. Track CPU, RAM, disk, and network usage in real time. Monitor service status across BotServer, PostgreSQL, Valkey, OtterIO, and all other components. Investigate logs, configure alerts, and ensure your infrastructure remains healthy.
+Monitoring is the system-health app of the suite
+(`botserver/src/apps/registry/entries_extra.rs`, id `monitoring`). The desktop
+opens `/suite/monitoring/monitoring.html`; every panel is an `hx-get` against
+`/api/monitoring/*`, so the app keeps no state of its own.
 
----
+The shell is small: a title, a view-toggle button and a "last updated" label that
+polls `/api/monitoring/timestamp` every 5 s. The body is one of two partials.
 
-## Features
+## Live and grid view
 
-### Dashboard
+| View | Partial | What it draws |
+|---|---|---|
+| Live | `partials/01_live_view.html` | The deployment as an SVG topology — services on both sides, botserver in the middle — with the session, message and response-time counters and a resource bar strip |
+| Grid | `partials/02_grid_view.html` | The same data as panels: sessions, messages, resources, services with per-service status, and the bot list |
 
-| Metric | Description |
-|--------|-------------|
-| CPU Usage | Real-time processor utilization |
-| RAM Usage | Memory consumption and availability |
-| Disk Usage | Storage capacity and I/O |
-| Network | Bandwidth and connection stats |
-| Uptime | System availability percentage |
+The toolbar button toggles the views; the app binds two keys
+(`botui/ui/suite/monitoring/monitoring.js`):
 
-### Services
+| Key | Action |
+|---|---|
+| `R` | Refresh the current view |
+| `V` | Toggle live and grid view |
 
-| Service | Status Indicators |
-|---------|-------------------|
-| BotServer | Running, stopped, degraded |
-| PostgreSQL | Connection pool, query latency |
-| Valkey | Memory, hit rate, connections |
-| OtterIO | Storage, request throughput |
-| Qdrant | Vector operations, indexing |
-| Zitadel | Authentication, session count |
+## Live-view feeds
 
-### Metrics
+The topology polls one endpoint per counter, so a slow metric never blocks the
+rest of the drawing:
 
-| Chart | Timeframe |
-|-------|-----------|
-| CPU History | Last 1h, 6h, 24h, 7d |
-| Memory Trends | Allocation, garbage collection |
-| Request Rate | Requests per second |
-| Error Rate | 4xx and 5xx responses |
-| Latency | P50, P95, P99 response times |
+| Endpoint | Refresh | Feeds |
+|---|---|---|
+| `/api/monitoring/metric/sessions` | 5 s | Session count |
+| `/api/monitoring/trend/sessions` | 5 s | Session trend indicator |
+| `/api/monitoring/activity/latest` | 5 s | Activity ticker |
+| `/api/monitoring/metric/messages` | 10 s | Message count |
+| `/api/monitoring/rate/messages` | 10 s | Messages per minute |
+| `/api/monitoring/metric/response_time` | 10 s | Average response time |
+| `/api/monitoring/resources/bars` | 15 s | CPU, memory, GPU and disk bars |
 
-### Logs
+The grid view uses the coarser panel endpoints: `/api/monitoring/sessions`,
+`/messages`, `/resources`, `/services`, `/bots` and `/services/status`.
 
-| Filter | Description |
-|--------|-------------|
-| Component | Filter by service name |
-| Level | ERROR, WARN, INFO, DEBUG |
-| Time Range | Last 5m, 15m, 1h, 24h |
-| Search | Full-text search across logs |
-| Export | Download filtered logs as JSON |
+## Panels
 
-### Alerts
+The same fragments are also served individually, which is what a dashboard or a
+terminal client can embed:
 
-| Alert | Threshold | Severity |
-|-------|-----------|----------|
-| High CPU | > 80% for 5 min | Warning |
-| Critical CPU | > 95% for 2 min | Critical |
-| Low Disk | < 20% free | Warning |
-| Memory Pressure | > 90% used | Warning |
-| Service Down | Status != running | Critical |
+| Fragment | Content |
+|---|---|
+| `/api/monitoring/dashboard` | CPU, memory, active sessions and uptime cards; refreshes every 10 s |
+| `/api/monitoring/services` | Service status grid |
+| `/api/monitoring/resources` | System resources overview |
+| `/api/monitoring/logs` | Log list with a level filter and a Clear button |
+| `/api/monitoring/metrics` | Table of collected metrics (name, type, value, category, updated) |
 
----
+`/api/monitoring/llm` returns the LLM metrics view: total requests, cache hit
+rate, average latency and total tokens.
 
-## Keyboard Shortcuts
+Metrics are collected on a 60 s cycle; until the first cycle completes the
+metrics table says so instead of rendering empty rows.
 
-| Shortcut | Action |
-|----------|--------|
-| `R` | Refresh all metrics |
-| `G` then `D` | Go to Dashboard |
-| `G` then `S` | Go to Services |
-| `G` then `L` | Go to Logs |
-| `G` then `A` | Go to Alerts |
-| `F` | Toggle fullscreen chart |
-| `Escape` | Close modal |
+## Logs
 
----
+`/api/monitoring/logs` renders the filter and the log container; the container
+re-reads `/api/monitoring/logs/stream` every 2 s and appends, so the view tails
+without a WebSocket. `/api/monitoring/logs/services` returns the per-service
+variant.
 
-## Monitoring via Chat
+## Health and alerts
 
-### Checking System Health
+Health is split into small fragments under `/api/monitoring/health/`: `status`,
+`overview`, `checks`, `dependencies`, `uptime`, `uptime-percent`,
+`uptime-history`, `response-time`, `last-incident` and `incidents`.
+`/api/monitoring/system/status` is the one-line summary ("All Systems
+Operational", "System Degraded", "System Unavailable") other surfaces poll.
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>System health</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📊 <strong>System Health Report</strong></p>
-      <p>CPU: 42% | RAM: 68% | Disk: 55%</p>
-      <p>✅ BotServer: Running</p>
-      <p>✅ PostgreSQL: Running (3ms avg)</p>
-      <p>✅ Valkey: Running (98% hit rate)</p>
-      <p>✅ OtterIO: Running (12GB used)</p>
-      <p>Uptime: 14 days, 6 hours</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-</div>
+Alerts are served under `/api/monitoring/alerts/`: `active`, `count`, `summary`
+and `history`, plus `history/export`. An operator can acknowledge one alert
+(`POST /api/monitoring/alerts/:id/acknowledge`), acknowledge all
+(`/acknowledge-all`) or silence one (`/silence`). Rules are read with
+`GET /api/monitoring/alerts/rules`, changed by id with `PATCH` and removed with
+`DELETE`; the rules themselves live in the metrics collector's memory, and the
+router registers no create route on the collection.
 
-### Reviewing Logs
+## API
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Show me the logs</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📋 <strong>Recent Logs</strong> (last 5 minutes)</p>
-      <p>🔴 ERROR [BotServer] Connection pool exhausted at 10:28</p>
-      <p>🟡 WARN [PostgreSQL] Slow query detected (2.3s) at 10:27</p>
-      <p>🟢 INFO [DriveMonitor] Bot sync complete at 10:26</p>
-      <p>🟢 INFO [BotServer] Session cleanup at 10:25</p>
-      <p>[View Full Logs] [Export]</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-</div>
+The complete, code-derived list is
+[API / monitoring](../../08-rest-api-tools/generated/api-monitoring.md). Note that
+the generated page is built from the endpoint inventory and therefore shows the
+inventory-listed routes; the live-view counters above are registered from the
+`MonitoringUrls` constants in `botmonitoring/src/lib.rs`.
 
-### Checking a Specific Service
+## Limits of this page
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>How is PostgreSQL performing?</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>🐘 <strong>PostgreSQL Status</strong></p>
-      <p>Status: Running | Uptime: 14d 6h</p>
-      <p>Connections: 12/100 | Pool: Active</p>
-      <p>Avg Query Time: 3ms | Slow Queries: 2</p>
-      <p>Database Size: 2.4 GB | Tables: 18</p>
-      <p>Last Backup: Today at 03:00 AM</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/monitoring/health` | GET | Overall system health |
-| `/api/monitoring/metrics` | GET | Current system metrics |
-| `/api/monitoring/metrics/:service` | GET | Service-specific metrics |
-| `/api/monitoring/logs` | GET | Search and filter logs |
-| `/api/monitoring/services` | GET | List all services and status |
-| `/api/monitoring/services/:name` | GET | Detailed service status |
-| `/api/monitoring/alerts` | GET | Active alerts |
-| `/api/monitoring/alerts` | POST | Create alert rule |
-| `/api/monitoring/alerts/:id` | DELETE | Remove alert rule |
-
-### Health Response
-
-```json
-{
-    "status": "healthy",
-    "uptime_seconds": 1209600,
-    "cpu_percent": 42.5,
-    "memory_percent": 68.2,
-    "disk_percent": 55.1,
-    "services": {
-        "botserver": { "status": "running", "pid": 1234 },
-        "postgresql": { "status": "running", "connections": 12 },
-        "valkey": { "status": "running", "memory_used_mb": 256 },
-        "otterio": { "status": "running", "storage_gb": 12.4 }
-    }
-}
-```
-
-### Logs Query
-
-```json
-{
-    "component": "botserver",
-    "level": "ERROR",
-    "since": "2025-05-15T10:00:00Z",
-    "limit": 50,
-    "search": "connection"
-}
-```
-
----
-
-## Configuration
-
-Monitoring thresholds can be configured in `config.csv`:
-
-```csv
-key,value
-metrics-retention,30d
-log-retention,7d
-alert-cpu-warning,80
-alert-cpu-critical,95
-alert-disk-warning,20
-alert-memory-warning,90
-```
-
----
-
-## Troubleshooting
-
-### Metrics Not Updating
-
-1. Check Valkey connectivity (metrics are cached)
-2. Verify the monitoring service is running
-3. Check for clock drift between services
-4. Refresh the dashboard manually with `R`
-
-### Logs Missing
-
-1. Verify log retention policy hasn't expired entries
-2. Check disk space for log storage
-3. Ensure log level is set appropriately
-4. Check component is writing to expected log path
-
-### Alerts Not Firing
-
-1. Verify alert thresholds are configured
-2. Check notification channels are active
-3. Ensure the alert service is running
-4. Review alert history for suppressed notifications
-
----
+There is no per-bot threshold configuration in `config.csv` and no generic
+`history` or Prometheus endpoint. Historical series exist only as
+`/api/monitoring/charts/cpu` and `/charts/memory`, and alert thresholds are
+fields of an alert rule, not configuration keys.
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
-- [Admin Panel](./admin.md) - System administration
-- [Analytics](./analytics.md) - Business metrics
-- [Enterprise Agent Governance](../../09-security/enterprise-agent-governance.md) - Governance dashboard, kill switches & security auditing
+- [Suite Manual](../suite-manual.md) — the rest of the suite
+- [Analytics](./analytics.md) — business metrics, including the Operations view
+- [Admin](./admin.md) — system administration
+- [System Limits](../../10-configuration-deployment/system-limits.md) — the ceilings the gauges can hit
+- [Operations runbooks](../../10-configuration-deployment/operations/README.md) — what to do when a service is down

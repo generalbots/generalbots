@@ -140,6 +140,61 @@ Drive usage against the tenant quota is reported by `GET /api/files/quota`. The
 quota ceiling itself is `MAX_DRIVE_STORAGE_BYTES` — it is not set per user or per
 bot.
 
+## Rate limiter API
+
+`botlib::limits` exposes the counters so a handler can charge a request and
+answer correctly when the budget is exhausted:
+
+```rust
+use botlib::{format_limit_error_response, RateLimiter, SystemLimits};
+
+let limiter = RateLimiter::new(SystemLimits::default());
+
+match limiter.check_rate_limit(user_id).await {
+    Ok(()) => handle_request(/* … */),
+    Err(exceeded) => {
+        let (status, body) = format_limit_error_response(&exceeded);
+        (StatusCode::from_u16(status), body)
+    }
+}
+```
+
+`format_limit_error_response` returns `429` plus this body
+(`botlib/src/limits/types.rs`):
+
+```json
+{
+  "error": "rate_limit_exceeded",
+  "message": "Limit exceeded for api_calls_minute: 1001 > 1000 (max)",
+  "limit_type": "api_calls_minute",
+  "current": 1001,
+  "maximum": 1000,
+  "retry_after_secs": 60
+}
+```
+
+That JSON body is the whole contract: the limiter does **not** emit
+`X-RateLimit-*` headers, so a client that only reads headers sees a bare `429`.
+
+Scripts are protected by the same constants. `check_loop_limit(iterations, max)`
+returns `LimitExceeded` at the boundary (`iterations >= max`), which is what the
+`WHILE`/`FOR` keyword implementations call before each iteration:
+
+```rust
+use botlib::{check_loop_limit, MAX_LOOP_ITERATIONS};
+
+let mut iterations = 0;
+loop {
+    check_loop_limit(iterations, MAX_LOOP_ITERATIONS)?;
+    iterations += 1;
+    // … loop body, then break when done
+}
+```
+
+The window counters are per process and per key; `cleanup_stale_entries` drops
+entries untouched for 7,200 s (2 hours), so a key that stops calling does not
+leak.
+
 ## What is not configurable
 
 There is no supported way to raise or lower the `SystemLimits` values at runtime:

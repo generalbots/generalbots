@@ -196,5 +196,5 @@ document.querySelectorAll('[data-i18n]').forEach(el => {
 - [Localization (i18n)](../07-user-interface/i18n/README.md) — catalogue, Fluent subset, tooling
 - [i18n Server Surface](../07-user-interface/i18n/server.md) — resolver and error contract
 - [i18n Client Runtime](../07-user-interface/i18n/client.md) — `window.i18n` and attributes
-- [Admin API](./admin-api.md) — System configuration
+- [Admin routes](./generated/api-admin.md) — System configuration
 - [Organizations API](./organizations-api.md) — Organization settings

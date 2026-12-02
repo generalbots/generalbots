@@ -542,4 +542,4 @@ GET  /api/compliance/export                      # CSV report download
 
 - [Legal / LGPD API](./legal-api.md) — data protection and consent
 - [Security API](./security-api.md) — application security endpoints
-- [Audit Logs](./admin-api-full.md) — system-wide audit trails
+- [Audit routes](./generated/api-admin.md) — system-wide audit trails

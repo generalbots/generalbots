@@ -332,6 +332,6 @@ curl -X POST http://localhost:8080/api/admin/migrate/office365 \
 
 ## See Also
 
-- [Admin API](./admin-api.md) — System administration endpoints
+- [Admin routes](./generated/api-admin.md) — System administration endpoints
 - [SCIM API](./scim-api.md) — SCIM 2.0 user and group provisioning
 - [Security API](./security-api.md) — Access control and audit

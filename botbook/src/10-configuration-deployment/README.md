@@ -293,7 +293,7 @@ of these: it uses synthetic stub rows and no live target is contacted.
 - [config.csv Format](./config-csv.md) - Complete reference
 - [LLM Configuration](./llm-config.md) - Language model settings
 - [Parameters](./parameters.md) - All available parameters
-- [System Limits](./system-limits.md) - Rate limits, package sizes, and configurable limits
+- [System Limits](./system-limits.md) - Rate limits, package sizes, and the limits that cannot be changed at runtime
 - [Sources Sync Strategy](./sources-sync-strategy.md) - Gmail, Outlook, Drive sync to vector DB
 - [Secrets Management](./secrets-management.md) - Secure credential storage
 ---

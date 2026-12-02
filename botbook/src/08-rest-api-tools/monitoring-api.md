@@ -549,4 +549,4 @@ Exports all monitoring data (metrics and alerts) within the specified time range
 
 - [Dashboards API](./dashboards-api.md) — custom dashboard creation
 - [Compliance API](./compliance-api.md) — compliance audit trails
-- [Admin API](./admin-api-full.md) — system administration
+- [Admin routes](./generated/api-admin.md) — system administration

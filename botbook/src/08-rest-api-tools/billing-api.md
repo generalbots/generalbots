@@ -794,6 +794,6 @@ GET  /api/billing/invoices/unpaid        # <option> list for payment forms
 
 ## See Also
 
-- [Admin API](./admin-api-full.md) — customer and user management
+- [Admin routes](./generated/api-admin.md) — customer and user management
 - [Tasks API](./tasks-api.md) — task and project billing
 - [Reports API](./reports-api.md) — financial report generation

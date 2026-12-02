@@ -91,6 +91,7 @@ These permissions are enforced during vector search, ensuring users only see con
 - [SOC 2 Compliance](./soc2-compliance.md) - Enterprise compliance controls
 - [Security Matrix Reference](./security-matrix.md) - Complete permission reference tables
 - [Peer Network Privacy Model](../13-ai-os/peer-network.md) - What the opt-in P2P mesh carries, what helpers can observe, and the no-retention guarantees
+- [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) - The enforced limits, the rate-limiter API and the 429 body (owned by the deployment chapter)
 
 ## Quick Links
 
