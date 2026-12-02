@@ -109,7 +109,13 @@ pub async fn search_files(
             if !name_match && content == ContentMatch::None {
                 continue;
             }
-            let rank = if content == ContentMatch::None { 1 } else { 0 };
+            // General Bots Lite keeps the listing order: every hit has the
+            // same rank there, and the sort below is stable.
+            let rank = if content == ContentMatch::None && !cfg!(feature = "gblite") {
+                1
+            } else {
+                0
+            };
             hits.push((
                 rank,
                 FileListItem {
@@ -249,7 +255,9 @@ async fn object_contains_query(
 ) -> ContentMatch {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     let office = matches!(ext.as_str(), "pdf" | "docx" | "xlsx");
-    let layout = is_layout_ext(name);
+    // General Bots Lite has no OCR engine, so the layout parser can add no
+    // hit there: an image is not downloaded and a PDF is read once.
+    let layout = !cfg!(feature = "gblite") && is_layout_ext(name);
     if !is_text_like(&ext) && !office && !layout {
         return ContentMatch::None;
     }

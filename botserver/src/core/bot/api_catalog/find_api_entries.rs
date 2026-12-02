@@ -128,11 +128,16 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
     // inventory, so this table is the surface `api.find` answers from. Each
     // entry carries its parameters and the JSON it answers, and the RBAC
     // filter is the same one every other entry uses.
-    out.extend(
-        migration_matches(state, user_id, &role, query)
-            .into_iter()
-            .take(6),
-    );
+    // General Bots Lite has no importer screen, and `api.exec` refuses a
+    // route outside the endpoint inventory: offering these entries would
+    // only lead a chat turn to a consent card and then an error.
+    if !cfg!(feature = "gblite") {
+        out.extend(
+            migration_matches(state, user_id, &role, query)
+                .into_iter()
+                .take(6),
+        );
+    }
 
     if out.is_empty() {
         // An empty list is a dead end: the model repeats api.find or gives up.

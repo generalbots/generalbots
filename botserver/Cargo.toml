@@ -261,6 +261,7 @@ gblite = [
     "botcore/agent-vm",
     "botcore/gblite",
     "botdrive/desktop-local",
+    "botdrive/gblite",
 ]
 
 # #1925: thin client and mobile variant stubs (no sidecar/local services)

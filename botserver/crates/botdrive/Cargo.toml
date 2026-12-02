@@ -7,6 +7,8 @@ license = "MIT"
 [features]
 default = []
 desktop-local = []
+# General Bots Lite: Drive search keeps its 1.1.0 order and reads no scans.
+gblite = []
 vectordb = []
 sheet = ["dep:calamine"]
 drive = ["dep:pdf-extract"]

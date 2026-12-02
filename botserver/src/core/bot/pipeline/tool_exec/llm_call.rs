@@ -190,7 +190,9 @@ pub async fn run_llm_tool_call(
         // The sandbox is a first-class tool: its command runs on the selected
         // backend through `registry::execute`, and the step is appended to the
         // run log with its backend, exit code, artifacts and wall time.
-        if super::sandbox::is_sandbox_tool(&raw_tool_name) {
+        // General Bots Lite has no sandbox tool: the name is handled like any
+        // other tool the edition does not have, as before.
+        if !cfg!(feature = "gblite") && super::sandbox::is_sandbox_tool(&raw_tool_name) {
             return super::sandbox::run_tool(identity, tool_args).await;
         }
 
