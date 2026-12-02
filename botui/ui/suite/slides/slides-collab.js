@@ -39,14 +39,39 @@ function openSlidesVersions() {
         resourceId: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "",
         title: "Version history — " + title,
         onRestore: function (content) {
-            var host = document.getElementById("slides-content");
-            if (!host) return;
-            host.innerHTML = content;
-            var els = host.querySelectorAll(".sl-element");
-            if (window.SlidesCanvas && window.SlidesCanvas.bindElement) {
-                for (var i = 0; i < els.length; i++) window.SlidesCanvas.bindElement(els[i]);
-            }
-            if (window.recordSlidesEdit) window.recordSlidesEdit();
+            var sid = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "";
+            var applyHtml = function (html) {
+                var host = document.getElementById("slides-content");
+                if (!host) return;
+                host.innerHTML = html;
+                var els = host.querySelectorAll(".sl-element");
+                if (window.SlidesCanvas && window.SlidesCanvas.bindElement) {
+                    for (var i = 0; i < els.length; i++) window.SlidesCanvas.bindElement(els[i]);
+                }
+                if (window.recordSlidesEdit) window.recordSlidesEdit();
+            };
+            // #3058 — a snapshot taken from the deck JSON is restored by writing
+            // it back through the save endpoint, so the server copy (and every
+            // other user) sees the restored deck. Older HTML snapshots keep the
+            // legacy DOM-only path.
+            var deck = null;
+            try { deck = JSON.parse(content); } catch (_) { deck = null; }
+            if (!deck || (!deck.slides && !deck.theme) || !sid) { applyHtml(content); return; }
+            var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
+                ? window.GBSidebarConvos.authHeaders()
+                : {};
+            headers["Content-Type"] = "application/json";
+            fetch("/api/slides/save", {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify({ id: sid, name: deck.name, slides: deck.slides, theme: deck.theme })
+            }).then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                if (window.loadDeckById) window.loadDeckById(sid);
+            }).catch(function (e) {
+                applyHtml(content);
+                if (window.gbToast) window.gbToast("Restore could not be saved: " + e.message);
+            });
         }
     });
 }
@@ -58,15 +83,26 @@ function recordSlidesSnapshot() {
         var host = document.getElementById("slides-content");
         if (!host) return;
         var sid = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "";
-        window.GBCollabVersions.snapshot({
-            resourceType: "slides",
-            resourceId: sid,
-            content: host.innerHTML
-        }).then(function () {
-            if (window.GBOfflineDraft) window.GBOfflineDraft.clear("slides:" + sid);
-        }).catch(function () {
-            if (window.GBOfflineDraft) window.GBOfflineDraft.save("slides:" + sid, host.innerHTML);
-        });
+        var publish = function (content) {
+            window.GBCollabVersions.snapshot({
+                resourceType: "slides",
+                resourceId: sid,
+                content: content
+            }).then(function () {
+                if (window.GBOfflineDraft) window.GBOfflineDraft.clear("slides:" + sid);
+            }).catch(function () {
+                if (window.GBOfflineDraft) window.GBOfflineDraft.save("slides:" + sid, content);
+            });
+        };
+        // #3058 — snapshot the authoritative deck JSON, not the rendered HTML,
+        // so the version can actually be restored into the stored deck.
+        var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
+            ? window.GBSidebarConvos.authHeaders()
+            : {};
+        fetch("/api/slides/" + encodeURIComponent(sid), { headers: headers })
+            .then(function (r) { return r.ok ? r.text() : null; })
+            .then(function (text) { publish(text || host.innerHTML); })
+            .catch(function () { publish(host.innerHTML); });
     }, 1500);
 }
 var _slidesEditTimer = null;
