@@ -172,6 +172,19 @@ async def run(args) -> int:
         allowed_bucket = {"items": []}
         forbidden_bucket = {"items": []}
 
+        recent_requests = []
+
+        def on_request(request):
+            try:
+                headers = request.headers or {}
+            except Exception:
+                headers = {}
+            recent_requests.append({
+                "url": request.url,
+                "auth": "yes" if any(k.lower() == "authorization" for k in headers) else "no",
+            })
+            del recent_requests[:-5]
+
         def on_response(response):
             if response.status == 404:
                 bucket["items"].append(response.url)
@@ -193,6 +206,7 @@ async def run(args) -> int:
                 "source": "pageerror", "text": str(error)[:500],
             })
 
+        page.on("request", on_request)
         page.on("response", on_response)
         page.on("console", on_console)
         page.on("pageerror", on_pageerror)
@@ -305,6 +319,11 @@ async def run(args) -> int:
                     print(f"FAIL: console error/warning in app {app_id}; stopping sweep")
                     for hit in hits:
                         print(f"  {hit['source']}: {hit['text'][:200]}")
+                    # Auth state, never the credential: a synthetic 401 from
+                    # the security pre-flight and a rejected token look alike
+                    # in the console, and only the request says which it was.
+                    for req in recent_requests[-3:]:
+                        print(f"  request: {req['url'][:120]} auth={req['auth']}")
                     print(f"Report: {args.report}")
                     return 1
 
