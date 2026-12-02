@@ -257,7 +257,19 @@ def audit(root: Path) -> list[Check]:
         and "Self::MalwareScannerMissing" in upload_error,
         f"{REL_UPLOAD_ERROR}: unavailable scanner must emit an explicit message",
     ))
-    decision = function_body(hostile, "pub fn malware_decision")
+    # The gate lives in `malware_decision_with`, which takes the "no scanner
+    # installed is accepted" switch explicitly so the decision is testable
+    # without global state; `malware_decision` only forwards the process-wide
+    # presence flag. Both are checked: the wrapper must still delegate.
+    decision = function_body(hostile, "pub fn malware_decision_with")
+    add(Check(
+        "malware.decision_wrapper_delegates",
+        has(
+            function_body(hostile, "pub fn malware_decision"),
+            "malware_decision_with(",
+        ),
+        f"{REL_HOSTILE}: malware_decision must delegate to malware_decision_with",
+    ))
     add(Check(
         "malware.failed_decision_is_error",
         has(decision, "MalwareScanDecision::Failed")
