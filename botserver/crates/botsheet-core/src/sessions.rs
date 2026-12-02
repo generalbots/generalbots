@@ -6,7 +6,9 @@ use std::time::Duration;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
-use super::state::{save_sheet_to_drive, SheetState};
+use super::state::{
+    can_read_sheet, resolve_shared_sheet_access, save_sheet_to_drive, SheetState,
+};
 use crate::dependency_graph::DepGraph;
 use crate::types::Spreadsheet;
 
@@ -144,14 +146,22 @@ pub struct SessionStore {
 
 /// Key of a live session: owner id plus sheet id.
 fn session_key(user_id: &str, sheet_id: &str) -> String {
-    format!("{user_id}:{sheet_id}")
+    // #3051 — a saved workbook has one live session for everyone who can read
+    // it. Keying by owner gave each collaborator a private snapshot, so live
+    // edits never met and the last debounced save overwrote the other's cells.
+    // The unsaved scratch workbook stays private because it has no owner yet.
+    if sheet_id.is_empty() || sheet_id == "current" {
+        format!("{user_id}:{sheet_id}")
+    } else {
+        sheet_id.to_string()
+    }
 }
 
 /// True when `key` belongs to `sheet_id`, whatever owner it was loaded for.
 fn key_targets_sheet(key: &str, sheet_id: &str) -> bool {
     match key.split_once(':') {
         Some((_, id)) => id == sheet_id,
-        None => false,
+        None => key == sheet_id,
     }
 }
 
@@ -220,9 +230,11 @@ impl SessionStore {
     /// Returns the live session for a sheet, loading it from Drive on first
     /// access. Access is denied when the user cannot read the sheet (#789).
     ///
-    /// Sessions are per user (#2127): a cached session is only returned to the
-    /// user id it was created for, so two users can never share the same
-    /// workbook snapshot through the cache.
+    /// One live session per saved workbook (#3051): collaborators share the
+    /// same snapshot so live edits converge and a save writes the merged
+    /// document. A cache hit still re-checks the caller's grant — the collab
+    /// permission store resolves an email invite to the caller's user id —
+    /// so sharing the cache never becomes an access grant (#2127).
     pub async fn get_or_load(
         &self,
         state: &SheetState,
@@ -230,12 +242,25 @@ impl SessionStore {
         sheet_id: &str,
     ) -> Result<Arc<SheetSession>, String> {
         let key = session_key(user_id, sheet_id);
-        {
+        let cached = {
             let map = self.sessions.read().await;
-            if let Some(session) = map.get(&key) {
-                session.touch();
-                return Ok(Arc::clone(session));
+            map.get(&key).map(Arc::clone)
+        };
+        if let Some(session) = cached {
+            session.touch();
+            let mut sheet = session.sheet.write().await;
+            if !can_read_sheet(user_id, &sheet) {
+                match resolve_shared_sheet_access(sheet_id, user_id) {
+                    Some(access) => {
+                        for (key, role) in access.acl {
+                            sheet.acl.insert(key, role);
+                        }
+                    }
+                    None => return Err("Access denied".to_string()),
+                }
             }
+            drop(sheet);
+            return Ok(session);
         }
         let sheet = super::state::load_sheet_by_id(state, user_id, sheet_id).await?;
         if !super::state::can_read_sheet(user_id, &sheet) {
