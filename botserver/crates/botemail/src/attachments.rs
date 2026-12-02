@@ -116,6 +116,10 @@ fn raw_message(
     folder: &str,
     uid: i64,
 ) -> Result<Vec<u8>, String> {
+    if uid <= 0 {
+        // A local copy stored without an IMAP UID has no server-side message.
+        return Err("This copy has no attachments on the server".to_string());
+    }
     #[derive(QueryableByName)]
     struct Endpoint {
         #[diesel(sql_type = diesel::sql_types::Text)]

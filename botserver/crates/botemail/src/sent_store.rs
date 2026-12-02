@@ -98,23 +98,30 @@ fn store_sent_message(
         .map(|value| value.trim().chars().take(500).collect::<String>())
         .filter(|value| !value.is_empty());
 
+    // #3075 — when the server did not report the appended UID, storing
+    // `MIN(uid) - 1` produced a positive id that names no message, so the
+    // attachment route fetched nothing and answered 502. A negative id is
+    // recognised as "stored without an IMAP UID" by list_for_message.
+    let row_id = Uuid::new_v4();
+    let stored_uid = mailbox_uid.unwrap_or_else(|| {
+        let bytes = row_id.as_bytes();
+        let n = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        -i64::from(n % 2_000_000_000) - 1
+    });
+
     let inserted = diesel::sql_query(
         "INSERT INTO email_messages \
          (id, account_id, message_id_header, in_reply_to, subject, normalized_subject, \
           from_address, to_addresses, body_text, body_html, has_attachments, folder, uid, \
           flags, is_read, is_flagged, received_at, synced_at) \
-         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, \
-                COALESCE($13, COALESCE(( \
-                    SELECT MIN(m.uid) FROM email_messages m \
-                    WHERE m.account_id = $2 AND m.folder = $12 \
-                ), 0) - 1), \
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, \
                 '[]'::jsonb, true, false, now(), now() \
          WHERE NOT EXISTS ( \
              SELECT 1 FROM email_messages e \
              WHERE e.account_id = $2 AND e.folder = $12 AND e.message_id_header = $3 \
          )",
     )
-    .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+    .bind::<diesel::sql_types::Uuid, _>(row_id)
     .bind::<diesel::sql_types::Uuid, _>(copy.account_id)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(
         copy.message_id.as_str(),
@@ -134,7 +141,7 @@ fn store_sent_message(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(body_html)
     .bind::<diesel::sql_types::Bool, _>(copy.has_attachments)
     .bind::<diesel::sql_types::Text, _>(crate::imap_folders::SENT_FOLDER)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(mailbox_uid)
+    .bind::<diesel::sql_types::BigInt, _>(stored_uid)
     .execute(conn)
     .map_err(|e| format!("Sent copy insert failed: {e}"))?;
 
