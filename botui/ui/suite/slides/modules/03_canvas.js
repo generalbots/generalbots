@@ -251,7 +251,7 @@ SlideCanvas.insertShape = function (type) {
     }
   });
   if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-    window.GBCollab.send("slide_update", { content: JSON.stringify(payload), slide_index: parseInt(slideId, 10) || 0, element_id: id });
+    window.GBCollab.send("slide_update", { data: { content: JSON.stringify(payload) }, slide_index: parseInt(slideId, 10) || 0, element_id: id });
   }
 };
 
@@ -305,7 +305,7 @@ SlideCanvas.persistElement = function (el, text) {
   if (window.recordSlidesEdit) window.recordSlidesEdit();
   if (window.recordSlidesSnapshot) window.recordSlidesSnapshot();
   if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-    window.GBCollab.send("slide_update", { content: JSON.stringify(payload), slide_index: parseInt(slide, 10) || 0, element_id: el.dataset.id });
+    window.GBCollab.send("slide_update", { data: { content: JSON.stringify(payload) }, slide_index: parseInt(slide, 10) || 0, element_id: el.dataset.id });
   }
 };
 

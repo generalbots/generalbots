@@ -356,11 +356,17 @@ function initCollab() {
       if (window.SlidesPresence) window.SlidesPresence.sync(users);
     },
     onEdit: function (msg) {
-      if (!msg || !msg.content) return;
+      // `content` travels inside `data`, the field the server relays; an older
+      // sibling may still send it at the top level (#3056).
+      var raw = msg && (msg.content || (msg.data && msg.data.content));
+      if (!raw) return;
       try {
-        var update = JSON.parse(msg.content);
+        var update = JSON.parse(raw);
         if (update.element_id && update.x !== undefined && update.y !== undefined) {
-          var el = document.querySelector('[data-id="' + update.element_id + '"]');
+          // The thumbnail rail carries the same [data-id] and comes first
+          // in the DOM; scope the edit to the live canvas (#3056).
+          var el = document.querySelector('#slide-canvas [data-id="' + update.element_id + '"]')
+            || document.querySelector('#slides-content [data-id="' + update.element_id + '"]');
           if (el) {
             el.style.left = update.x + "px";
             el.style.top = update.y + "px";

@@ -7,8 +7,12 @@
 (function () {
     var loaded = false;
 
-    function headers() {
-        return window.authHeaders ? window.authHeaders() : {};
+    // POSTs need `Content-Type: application/json`; `authHeaders` merges an
+    // object, so requesting JSON must pass one (#3077 — a bare true sent no
+    // header, the create dialog answered 415 and the failure was silent).
+    function headers(json) {
+        var extra = json ? { 'Content-Type': 'application/json' } : {};
+        return window.authHeaders ? window.authHeaders(extra) : extra;
     }
 
     function esc(value) {
