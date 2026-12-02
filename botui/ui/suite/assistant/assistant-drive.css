@@ -345,6 +345,16 @@
 }
 .gb-drv-toast-error { border-color: var(--id-danger-line); color: var(--id-danger-text); }
 @keyframes gb-drv-toast-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+/* A link the desktop app could not open: the address stays to copy. */
+.gb-link-notice { padding-right: 36px; text-align: start; }
+.gb-link-notice-url {
+    display: block; margin-top: var(--id-space-1); color: var(--id-ink);
+    font-family: var(--id-font-mono); word-break: break-all; user-select: text; cursor: text;
+}
+.gb-link-notice-x {
+    position: absolute; top: 4px; right: 6px; border: 0; background: none;
+    color: var(--id-muted); font-size: 16px; line-height: 1; padding: 4px; cursor: pointer;
+}
 @media (prefers-reduced-motion: reduce) {
     .gb-drv-toast { animation: none; }
 }

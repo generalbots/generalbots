@@ -247,10 +247,6 @@ function flowParts(el, a) {
       '<div class="gb-set-form-actions" data-role="pastewrap" style="display:none"><input class="gb-of-in" data-paste="' + a.id + '" placeholder="' + esc(g("paste")) + '" autocomplete="off" aria-label="' + esc(g("paste")) + '"/>' +
         '<button type="button" class="gb-of-btn pri" data-send="' + a.id + '">' + esc(g("send")) + '</button></div>' +
       '<div data-role="err"></div>';
-    box.querySelector('[data-role="open"]').addEventListener("click", function (e) {
-      var href = e.currentTarget.getAttribute("href");
-      if (href && openOutside(href)) { e.preventDefault(); }
-    });
     var send = box.querySelector('[data-send="' + a.id + '"]');
     send.addEventListener("click", function () {
       var input = box.querySelector('[data-paste="' + a.id + '"]');
@@ -266,13 +262,10 @@ function flowParts(el, a) {
   return box;
 }
 
-/* The desktop app opens the page in the person's own browser (opener
- * plugin); a plain browser keeps the visible button. */
+/* The desktop app opens the sign-in page in the person's own browser as soon
+ * as it is known (02c_external_links.js); a plain browser keeps the button. */
 function openOutside(url) {
-  var tauri = window.__TAURI_INTERNALS__;
-  if (!tauri || typeof tauri.invoke !== "function" || !/^https:\/\//.test(url)) { return false; }
-  tauri.invoke("plugin:opener|open_url", { url: url }).catch(function () { window.open(url, "_blank", "noopener"); });
-  return true;
+  if (window.__TAURI_INTERNALS__ && A.openExternal && /^https:\/\//.test(url)) { A.openExternal(url); }
 }
 
 /** The sign-in step: link, code to type there, or a box for the code it returns.

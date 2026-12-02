@@ -293,7 +293,7 @@
         var button = panel.querySelector("#gbCheckUpdate");
         button.onclick = async function () {
             if (!tauri || typeof tauri.invoke !== "function") {
-                window.open(releases, "_blank", "noopener,noreferrer");
+                A.openExternal(releases);
                 return;
             }
             A.renderAbout(panel, "checking");
@@ -328,7 +328,10 @@
                     tauri.invoke("open_release_url", { url: url }).then(function () {
                         if (said) { text.textContent = said; }
                     }).catch(function () {
-                        text.textContent = tr("Não foi possível abrir o lançamento.", "Could not open the release.");
+                        A.openExternal(url).then(function (opened) {
+                            if (opened && said) { text.textContent = said; }
+                            else if (!opened) { text.textContent = tr("Não foi possível abrir o lançamento.", "Could not open the release."); }
+                        });
                     });
                 };
                 status.appendChild(button);
