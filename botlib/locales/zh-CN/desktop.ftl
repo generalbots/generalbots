@@ -384,3 +384,13 @@ sidebar-feedback-submit = 创建问题
 sidebar-theme-title = 界面主题
 taskbar-os-popover = 指示器详情
 start-menu-search = 搜索应用
+
+# #3007 round 2 — taskbar clock action, wizard progress, conversation-row actions
+taskbar-open-calendar = 打开日历
+setup-progress-label = 设置进度
+sidebar-conv-lock = 锁定会话
+sidebar-conv-rename = 重命名会话
+sidebar-conv-delete = 删除会话
+
+# #3007 round 2 — conversation search field name
+sidebar-conv-search = 查找会话…

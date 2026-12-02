@@ -14,6 +14,27 @@
   min-width: 0;
 }
 
+/* #3007 — the conversation name is the row's primary action: a real <button>
+   (keyboard reachable, Enter/Space activatable) rendered as plain text so the
+   row keeps its look. The lock/rename/delete buttons stay siblings. */
+.chat-sidebar-conv-open {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  border-radius: 6px;
+}
+
+.chat-sidebar-conv-open .chat-sidebar-conv-name {
+  display: block;
+}
+
 .chat-sidebar-conv-name {
   font-size: var(--text-xs);
   color: var(--text);

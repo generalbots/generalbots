@@ -271,7 +271,7 @@
       // Active + mounted: live-stream into the visible pane (Claude-Code-
       // style parallel agents must stream in their own tab, not appear all
       // at once on completion). The canonical #messages is the pane's inner
-      // <main> while mounted; __mcTabId lives on the outer .chat-pane div, so
+      // log surface while mounted; __mcTabId lives on the outer .chat-pane div, so
       // compare the mounted element to this tab's own message container.
       var mountedMsgs = MC.q("messages");
       var paneMsgs = t.pane ? t.pane.querySelector(".chat-pane-messages") : null;

@@ -44,9 +44,9 @@
     if (!wrap) return;
     // #1283 — the original (stock) surface owns no pane record: the FIRST
     // tab is the stock DOM itself, so switching to it means removing any
-    // mounted parallel pane (restoring ids on the stock <main>) and NO-OPing
+    // mounted parallel pane (restoring ids on the stock log surface) and NO-OPing
     // the mount. Only parallel tabs get pane mount/swap treatment.
-    // NOTE: #messages resolves to the pane's INNER <main>; the __mcPane/
+    // NOTE: #messages resolves to the pane's INNER log surface; the __mcPane/
     // __mcTabId flags live on the pane's OUTER .chat-pane div, so resolve
     // the owner through closest('.chat-pane').
     var mountedEl = MC.q("messages");
@@ -69,28 +69,20 @@
       // Restore the canonical ids on the STOCK surface (they were handed to
       // the parallel pane while it was active).
       // Exactly one stock message area may carry id="messages". A fragment
-      // re-injection or interrupted switch used to leave a second orphan main;
+      // re-injection or interrupted switch used to leave a second orphan log;
       // both then received flex:1 and split the height 50/50, which showed as
       // a half-height chat with a blank first pane.
-      var allMessageMains = wrap.querySelectorAll("main#messages");
-      for (var dup = allMessageMains.length - 1; dup > 0; dup--) {
-        allMessageMains[dup].remove();
+      var duplicateMsgs = wrap.querySelectorAll("#messages");
+      for (var dup = duplicateMsgs.length - 1; dup > 0; dup--) {
+        duplicateMsgs[dup].remove();
       }
-      var stockMsgs = wrap.querySelector("main#messages") ||
-        wrap.querySelector("main[data-mc-stock]");
-      if (!stockMsgs) {
-        var mains = wrap.querySelectorAll("main");
-        for (var mi = 0; mi < mains.length; mi++) {
-          if (!mains[mi].classList.contains("chat-pane-messages") &&
-              mains[mi].id !== "messages") {
-            stockMsgs = mains[mi];
-            break;
-          }
-        }
-      }
-      // Drop any remaining orphan main that is neither the stock area nor a
-      // pane's message list (it would still consume flex space).
-      var leftovers = wrap.querySelectorAll("main");
+      // #3007 — the surface is a <section role="log"> now, not a nested <main>,
+      // so it is identified by id or by the data-chat-messages marker.
+      var stockMsgs = wrap.querySelector("#messages") ||
+        wrap.querySelector("[data-mc-stock][data-chat-messages]");
+      // Drop any remaining orphan message surface that is neither the stock
+      // area nor a pane's message list (it would still consume flex space).
+      var leftovers = wrap.querySelectorAll("[data-chat-messages]");
       for (var li = 0; li < leftovers.length; li++) {
         if (leftovers[li] !== stockMsgs &&
             !leftovers[li].classList.contains("chat-pane-messages") &&
@@ -99,12 +91,18 @@
         }
       }
       if (!stockMsgs) {
-        stockMsgs = document.createElement("main");
+        stockMsgs = document.createElement("section");
+        stockMsgs.setAttribute("data-chat-messages", "stock");
         var footerHost = wrap.querySelector("footer");
         if (footerHost) wrap.insertBefore(stockMsgs, footerHost);
         else wrap.appendChild(stockMsgs);
       }
       stockMsgs.id = "messages";
+      // A legacy cached fragment may still carry <main id="messages">; the log
+      // role keeps the page's single main landmark intact either way.
+      stockMsgs.setAttribute("role", "log");
+      stockMsgs.setAttribute("aria-live", "polite");
+      stockMsgs.setAttribute("data-chat-messages", "stock");
       stockMsgs.removeAttribute("data-mc-stock");
       stockMsgs.style.display = ""; // unhide: the stock surface is active again
       // Switching back to Default must bring its conversation back. The stock
@@ -140,10 +138,12 @@
       return;
     }
     var oldPane = mountedPane;
-    if (!oldPane && mountedEl && mountedEl.tagName === "MAIN") {
+    if (!oldPane && mountedEl) {
       // Stock surface is active: park its ids on data attributes AND hide it,
-      // otherwise the stock <main> and the parallel pane both render as flex
+      // otherwise the stock log and the parallel pane both render as flex
       // rows — the two conversations appear STACKED instead of swapped.
+      // #3007 — identified by "not inside a pane", not by tagName === "MAIN":
+      // the surface is a <section role="log">.
       mountedEl.removeAttribute("id");
       mountedEl.setAttribute("data-mc-stock", "1");
       mountedEl.style.display = "none";

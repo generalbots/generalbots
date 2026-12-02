@@ -6,7 +6,11 @@
   function id(x) { return document.getElementById(x); }
   function headers(extra) {
     var h = Object.assign({ Accept: "application/json" }, extra || {});
-    var tok = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
+    // #3078 — the shell keeps its JWT in `gb-ws-token`; reading only
+    // `gb-access-token` left these calls anonymous in the desktop shell.
+    var tok = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
+      localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") ||
+      localStorage.getItem("gb-ws-token");
     if (tok) h.Authorization = "Bearer " + tok;
     return h;
   }
@@ -16,7 +20,9 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json().catch(function () { return {}; }); });
   }
   function refresh() {
-    json("/apps").then(function (apps) {
+    // #3078 — the caller chains `.then(refresh)`; without the return the value
+    // was undefined and the caller threw a TypeError.
+    return json("/apps").then(function (apps) {
       var el = id("webaSites");
       if (!el) return;
       el.textContent = "";
@@ -67,7 +73,9 @@
   function create() {
     var name = id("webaSiteName"), slug = id("webaSlug");
     if (!name || !name.value.trim() || !slug || !slug.value.trim()) return;
-    var payload = { name: name.value.trim(), slug: slug.value.trim(), description: "", template: {}, status: "draft", config: {} };
+    // #3078 — the API parses `template` as the `WebAppTemplate` enum, so `{}`
+    // answered 400; omitting it takes the enum's default (Blank).
+    var payload = { name: name.value.trim(), slug: slug.value.trim(), description: "" };
     json("/apps", { method: "POST", body: JSON.stringify(payload) })
       .then(function (app) { status(t("weba-created", "Site created: ") + (app.slug || slug.value)); refresh(); })
       .catch(function (e) { status(t("weba-error", "Could not create site: ") + e.message); });

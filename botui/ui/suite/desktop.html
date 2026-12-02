@@ -167,8 +167,10 @@
 <!-- #3061 — the lock button is injected by 08c_os_lock.js only in the
      desktop/ISO edition. Web relies on the server-side auth gate. -->
 </div>
-<div class="taskbar-clock" id="taskbarClock" title="Date &amp; time settings" data-i18n-title="taskbar-datetime" ondblclick="window.openDeepLink &amp;&amp; window.openDeepLink('settings', {})"> <div id="clock-time">00:00</div>
-<div id="clock-date">01/01/2026</div> </div>
+<!-- #3007 — a real button: click, Enter or Space opens the Calendar app (the
+     old double-click-only div was unreachable by keyboard). -->
+<button type="button" class="taskbar-clock" id="taskbarClock" title="Open calendar" data-i18n-title="taskbar-open-calendar" aria-label="Open calendar" data-i18n-aria-label="taskbar-open-calendar" aria-haspopup="dialog" onclick="window.openDeepLink &amp;&amp; window.openDeepLink('calendar', {})"> <span id="clock-time">00:00</span>
+<span id="clock-date">01/01/2026</span> </button>
 </div> </div><!-- /taskbar-shell -->
 <div class="os-tray-popover" id="osTrayPopover" role="dialog" aria-modal="false" aria-label="Indicator details" data-i18n-aria-label="taskbar-os-popover" hidden>
   <div class="os-tray-popover-head">
@@ -189,7 +191,8 @@
 <div class="setup-wizard-modal"> <div class="setup-wizard-header">
 <h2 id="setupWizardTitle" data-i18n="setup-welcome-title">Welcome to General Bots</h2> <p data-i18n="setup-welcome-subtitle">Let's get you set up in a few quick steps</p>
 </div> <div class="setup-progress">
-<div class="setup-progress-bar"> <div class="setup-progress-fill" id="setupProgressFill" style="width: 25%"></div>
+<div class="setup-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25" aria-label="Setup progress" data-i18n-aria-label="setup-progress-label">
+<div class="setup-progress-fill" id="setupProgressFill" style="width: 25%"></div>
 </div> <div class="setup-progress-steps">
 <span class="setup-step active" data-step="1" data-i18n="setup-step-llm">LLM Provider</span> <span class="setup-step" data-step="2" data-i18n="setup-step-profile">User Profile</span>
 <span class="setup-step" data-step="3" data-i18n="setup-step-bot">Bot Config</span> <span class="setup-step" data-step="4" data-i18n="setup-step-training">Training</span>

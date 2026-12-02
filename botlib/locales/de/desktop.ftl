@@ -384,3 +384,13 @@ sidebar-feedback-submit = Issue erstellen
 sidebar-theme-title = Oberflächen-Design
 taskbar-os-popover = Details zum Indikator
 start-menu-search = Apps suchen
+
+# #3007 round 2 — taskbar clock action, wizard progress, conversation-row actions
+taskbar-open-calendar = Kalender öffnen
+setup-progress-label = Einrichtungsfortschritt
+sidebar-conv-lock = Unterhaltung sperren
+sidebar-conv-rename = Unterhaltung umbenennen
+sidebar-conv-delete = Unterhaltung löschen
+
+# #3007 round 2 — conversation search field name
+sidebar-conv-search = Unterhaltung suchen…

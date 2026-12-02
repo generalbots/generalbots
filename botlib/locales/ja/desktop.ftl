@@ -384,3 +384,13 @@ sidebar-feedback-submit = 課題を作成
 sidebar-theme-title = UI テーマ
 taskbar-os-popover = インジケーターの詳細
 start-menu-search = アプリを検索
+
+# #3007 round 2 — taskbar clock action, wizard progress, conversation-row actions
+taskbar-open-calendar = カレンダーを開く
+setup-progress-label = セットアップの進行状況
+sidebar-conv-lock = 会話をロック
+sidebar-conv-rename = 会話の名前を変更
+sidebar-conv-delete = 会話を削除
+
+# #3007 round 2 — conversation search field name
+sidebar-conv-search = 会話を検索…

@@ -110,10 +110,14 @@ function hideSetupWizard() {
 
 function updateProgressBar() {
   var fill = document.getElementById("setupProgressFill");
+  var bar = document.querySelector(".setup-progress-bar");
   var steps = document.querySelectorAll(".setup-step");
   if (fill) {
     var pct = (SetupWizardState.currentStep / SetupWizardState.totalSteps) * 100;
     fill.style.width = pct + "%";
+    // #3007 — the track carries role="progressbar"; keep its value in sync with
+    // the visible fill so assistive tech reports the same progress.
+    if (bar) bar.setAttribute("aria-valuenow", String(Math.round(pct)));
   }
   steps.forEach(function(s) {
     var stepNum = parseInt(s.getAttribute("data-step"), 10);

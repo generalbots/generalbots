@@ -13,8 +13,13 @@
     pane.className = "chat-pane";
     pane.style.cssText =
       "display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;";
-    var msgs = document.createElement("main");
+    // #3007 — the message area is a log region, not a nested <main>; the
+    // surface is found by #messages / [data-chat-messages] (see 03_tabs.js).
+    var msgs = document.createElement("section");
     msgs.className = "chat-pane-messages";
+    msgs.setAttribute("role", "log");
+    msgs.setAttribute("aria-live", "polite");
+    msgs.setAttribute("data-chat-messages", "pane");
     msgs.style.cssText = window.getComputedStyle(MC.q("messages") || pane).cssText;
     // Minimal self-contained styles (computed cssText can be empty pre-layout):
     msgs.style.cssText =

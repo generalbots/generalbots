@@ -384,3 +384,13 @@ sidebar-feedback-submit = 이슈 만들기
 sidebar-theme-title = UI 테마
 taskbar-os-popover = 표시기 세부정보
 start-menu-search = 앱 검색
+
+# #3007 round 2 — taskbar clock action, wizard progress, conversation-row actions
+taskbar-open-calendar = 캘린더 열기
+setup-progress-label = 설정 진행 상황
+sidebar-conv-lock = 대화 잠금
+sidebar-conv-rename = 대화 이름 변경
+sidebar-conv-delete = 대화 삭제
+
+# #3007 round 2 — conversation search field name
+sidebar-conv-search = 대화 찾기…

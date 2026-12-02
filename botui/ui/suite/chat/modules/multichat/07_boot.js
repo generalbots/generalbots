@@ -18,29 +18,37 @@
   // parallel tabs reconnected stale sockets/sessions and produced mixed
   // output, blank panes and ghost tabs. Tabs created after this boot are kept.
   // Guarantee the stock conversation has a message area. A previous pane
-  // switch can remove every <main>, leaving the composer glued under the tabs.
+  // switch can remove every message surface, leaving the composer glued under
+  // the tabs.
   function ensureStockSurface() {
     var wrap = MC.wrapper();
     if (!wrap) return null;
     var footer = wrap.querySelector("footer");
-    var stock = wrap.querySelector("main#messages");
+    // #3007 — the stock surface is a <section role="log">; find it by id or the
+    // data-chat-messages marker (never by tag name).
+    var stock = wrap.querySelector("#messages") ||
+      wrap.querySelector("[data-mc-stock][data-chat-messages]");
     if (!stock) {
-      var mains = wrap.querySelectorAll("main");
-      for (var i = 0; i < mains.length; i++) {
-        if (!mains[i].classList.contains("chat-pane-messages")) {
-          stock = mains[i];
+      var candidates = wrap.querySelectorAll("[data-chat-messages]");
+      for (var i = 0; i < candidates.length; i++) {
+        if (!candidates[i].classList.contains("chat-pane-messages")) {
+          stock = candidates[i];
           break;
         }
       }
     }
     if (!stock) {
-      stock = document.createElement("main");
+      stock = document.createElement("section");
+      stock.setAttribute("data-chat-messages", "stock");
       if (footer) wrap.insertBefore(stock, footer);
       else wrap.appendChild(stock);
     }
     stock.id = "messages";
+    stock.setAttribute("role", "log");
+    stock.setAttribute("aria-live", "polite");
+    stock.setAttribute("data-chat-messages", "stock");
     stock.style.display = "";
-    var all = wrap.querySelectorAll("main");
+    var all = wrap.querySelectorAll("[data-chat-messages]");
     for (var j = 0; j < all.length; j++) {
       if (all[j] !== stock && !all[j].classList.contains("chat-pane-messages")) {
         all[j].remove();

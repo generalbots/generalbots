@@ -6,11 +6,36 @@ function showMentionDropdown() {
 function hideMentionDropdown() {
   var dropdown = document.getElementById("mentionDropdown");
   if (dropdown) dropdown.classList.remove("visible");
+  var input = document.getElementById("messageInput");
+  if (input) input.removeAttribute("aria-activedescendant");
   ChatState.mentionState.active = false;
   ChatState.mentionState.query = "";
   ChatState.mentionState.startPos = -1;
   ChatState.mentionState.selectedIndex = 0;
   ChatState.mentionState.results = [];
+}
+
+// #3007 — the results list is a listbox; the textarea keeps focus, so the
+// highlighted option is announced through aria-activedescendant.
+function syncMentionActiveDescendant(index) {
+  var container = document.getElementById("mentionResults");
+  var input = document.getElementById("messageInput");
+  if (!container) return;
+  var dropdown = document.getElementById("mentionDropdown");
+  var shown = !!(dropdown && dropdown.classList.contains("visible"));
+  var activeId = "";
+  var items = container.querySelectorAll(".mention-item");
+  items.forEach(function (item, idx) {
+    var selected = idx === index;
+    item.classList.toggle("selected", selected);
+    item.setAttribute("aria-selected", selected ? "true" : "false");
+    if (selected) activeId = item.id;
+  });
+  if (!input) return;
+  // A late fetch can resolve after the dropdown was closed; never leave the
+  // composer pointing at an option that is no longer shown.
+  if (activeId && shown) input.setAttribute("aria-activedescendant", activeId);
+  else input.removeAttribute("aria-activedescendant");
 }
 
 function searchEntities(query) {
@@ -151,13 +176,20 @@ function renderMentionResults(results) {
     if (item.disabled) classes += " disabled";
     var subtitle = item.subtitle ? '<span class="mention-item-subtitle">' + escapeHtml(item.subtitle) + "</span>" : "";
     var hint = item.isTypeHint ? '<span class="mention-item-hint">Type : to search</span>' : "";
-    return '<div class="' + classes + '" data-index="' + index + '" data-type="' + item.type +
+    // #3007 — listbox options carry an id + selected state; the composer points
+    // at the highlighted one through aria-activedescendant.
+    return '<div class="' + classes + '" role="option" id="mention-option-' + index + '"' +
+      ' aria-selected="' + (index === ChatState.mentionState.selectedIndex ? "true" : "false") + '"' +
+      (item.disabled ? ' aria-disabled="true"' : "") +
+      ' data-index="' + index + '" data-type="' + item.type +
       '" data-name="' + escapeHtml(item.name) + '" data-is-type="' + item.isTypeHint + '">' +
       '<span class="mention-item-icon">' + item.icon + "</span>" +
       '<span class="mention-item-content">' +
       '<span class="mention-item-name">' + escapeHtml(item.name) + "</span>" +
       subtitle + hint + "</span></div>";
   }).join("");
+
+  syncMentionActiveDescendant(ChatState.mentionState.selectedIndex);
 
   container.querySelectorAll(".mention-item:not(.disabled)").forEach(function (item) {
     item.addEventListener("click", function () {
@@ -232,8 +264,7 @@ function updateMentionSelection(direction) {
   }
 
   ChatState.mentionState.selectedIndex = newIndex;
-  var items = document.querySelectorAll("#mentionResults .mention-item");
-  items.forEach(function (item, idx) { item.classList.toggle("selected", idx === newIndex); });
+  syncMentionActiveDescendant(newIndex);
 
   var selectedItem = document.querySelector("#mentionResults .mention-item.selected");
   if (selectedItem) selectedItem.scrollIntoView({ block: "nearest" });
@@ -289,12 +320,27 @@ function setupMentionClickHandlers(container) {
       }
       navigateToEntity(type, name);
     });
+    // #3007 — a role="link" span gets no Enter/Space activation from the
+    // browser; route both keys through the click handler above.
+    mention.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      e.preventDefault();
+      this.click();
+    });
     mention.addEventListener("mouseenter", function () {
       var type = this.getAttribute("data-type");
       var name = this.getAttribute("data-name");
-      showEntityCard(type, name, e.target);
+      // #3007 — this handler has no event parameter; `e.target` threw a
+      // ReferenceError here, so the entity card never opened.
+      showEntityCard(type, name, this);
+    });
+    mention.addEventListener("focus", function () {
+      var type = this.getAttribute("data-type");
+      var name = this.getAttribute("data-name");
+      showEntityCard(type, name, this);
     });
     mention.addEventListener("mouseleave", function () { hideEntityCard(); });
+    mention.addEventListener("blur", function () { hideEntityCard(); });
   });
 }
 

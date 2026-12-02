@@ -259,7 +259,13 @@
   align-items: flex-end;
   justify-content: center;
   gap: 1px;
-  cursor: default;
+  /* #3007 — now a <button> so it is keyboard reachable; keep the plain text look. */
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
 }
 
 .toolbar-v15 .taskbar-clock #clock-date {

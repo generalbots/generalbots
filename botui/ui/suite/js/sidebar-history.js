@@ -78,8 +78,10 @@
     var search = document.createElement("div");
     search.className = "gb-conv-search";
     search.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-      '<input type="search" id="gbConvSearch" placeholder="Find a conversation…" autocomplete="off">';
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
+      // #3007 — the field is named from the catalogue, not only by placeholder.
+      '<input type="search" id="gbConvSearch" placeholder="' + t("sidebar-conv-search", "Find a conversation…") + '"' +
+      ' aria-label="' + t("sidebar-conv-search", "Find a conversation…") + '" autocomplete="off">';
     host.parentNode.insertBefore(search, host);
     search.querySelector("input").addEventListener("input", function (e) {
       filterValue = e.target.value;

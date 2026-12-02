@@ -384,3 +384,13 @@ sidebar-feedback-submit = Créer un ticket
 sidebar-theme-title = Thème de l'interface
 taskbar-os-popover = Détails de l'indicateur
 start-menu-search = Rechercher des applications
+
+# #3007 round 2 — taskbar clock action, wizard progress, conversation-row actions
+taskbar-open-calendar = Ouvrir le calendrier
+setup-progress-label = Progression de la configuration
+sidebar-conv-lock = Verrouiller la conversation
+sidebar-conv-rename = Renommer la conversation
+sidebar-conv-delete = Supprimer la conversation
+
+# #3007 round 2 — conversation search field name
+sidebar-conv-search = Rechercher une conversation…

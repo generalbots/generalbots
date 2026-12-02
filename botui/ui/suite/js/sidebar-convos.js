@@ -71,10 +71,14 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     var list = document.getElementById("chatConversations");
     if (!list) return;
     list.querySelectorAll(".chat-sidebar-conv-item").forEach(function (el) {
-      el.classList.toggle(
-        "active",
-        el.getAttribute("data-session-id") === sessionId
-      );
+      var match = el.getAttribute("data-session-id") === sessionId;
+      el.classList.toggle("active", match);
+      // #3007 — announce the current conversation to assistive tech as well.
+      var open = el.querySelector(".chat-sidebar-conv-open");
+      if (open) {
+        if (match) open.setAttribute("aria-current", "true");
+        else open.removeAttribute("aria-current");
+      }
     });
   }
 
@@ -90,27 +94,33 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     // Carry the real ISO timestamp so the history grouping/search module
     // can bucket by updated_at even after this node is re-rendered.
     if (session.updated_at) item.setAttribute("data-ts", session.updated_at);
+    // #3007 — the row's primary action is a real <button> (keyboard reachable
+    // and Enter/Space activatable). The lock/rename/delete buttons stay
+    // siblings instead of nesting inside it (axe nested-interactive).
     item.innerHTML =
-      '<div class="chat-sidebar-conv-info">' +
-      '<div class="chat-sidebar-conv-name"></div>' +
-      "</div>" +
-      '<div class="chat-sidebar-conv-time"></div>' +
+      '<button type="button" class="chat-sidebar-conv-info chat-sidebar-conv-open">' +
+      '<span class="chat-sidebar-conv-name"></span>' +
+      "</button>" +
+      '<span class="chat-sidebar-conv-time"></span>' +
        '<button type="button" class="chat-sidebar-conv-lock" ' +
-       'aria-label="Lock conversation" title="Lock conversation">' +
+       'aria-label="' + t("sidebar-conv-lock", "Lock conversation") + '" ' +
+       'title="' + t("sidebar-conv-lock", "Lock conversation") + '">' +
        '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
        '<rect x="4" y="10" width="16" height="10" rx="2"></rect>' +
        '<path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></button>' +
        '<button type="button" class="chat-sidebar-conv-rename" ' +
-       'aria-label="Rename conversation" title="Rename conversation">' +
+       'aria-label="' + t("sidebar-conv-rename", "Rename conversation") + '" ' +
+       'title="' + t("sidebar-conv-rename", "Rename conversation") + '">' +
        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" ' +
-       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
        '<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>' +
        '</svg></button>' +
       '<button type="button" class="chat-sidebar-conv-delete" ' +
-      'aria-label="Delete conversation" title="Delete conversation">' +
+      'aria-label="' + t("sidebar-conv-delete", "Delete conversation") + '" ' +
+      'title="' + t("sidebar-conv-delete", "Delete conversation") + '">' +
        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" ' +
-       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
        '<polyline points="3 6 5 6 21 6"></polyline>' +
        '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>' +
        '<path d="M10 11v6"></path><path d="M14 11v6"></path>' +

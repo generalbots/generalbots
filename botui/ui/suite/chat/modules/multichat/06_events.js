@@ -18,7 +18,7 @@
     if (window.addMessage && !window.addMessage.__mcGuarded) {
       var origAdd = window.addMessage;
       var guarded = function (sender, content, msgId, reasoning) {
-        var stockMain = document.querySelector("main[data-mc-stock]");
+        var stockMain = document.querySelector("[data-mc-stock][data-chat-messages]");
         var parallelActive = MC.activeId && MC.tabs[MC.activeId] &&
           !MC.tabs[MC.activeId].usesStockDom;
         if (!parallelActive || !stockMain) return origAdd.apply(this, arguments);

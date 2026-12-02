@@ -177,15 +177,17 @@
           item.className = "chat-sidebar-conv-item locked";
           item.setAttribute("data-session-id", session.session_id);
           item.innerHTML =
-            '<div class="chat-sidebar-conv-info">' +
-            '<div class="chat-sidebar-conv-name">' +
+            // #3007 — same primary-action button as the history rows so the
+            // locked list is reachable and operable from the keyboard.
+            '<button type="button" class="chat-sidebar-conv-info chat-sidebar-conv-open">' +
+            '<span class="chat-sidebar-conv-name">' +
             '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
             'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<rect x="4" y="10" width="16" height="10" rx="2"></rect>' +
             '<path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>' +
-            " " + t("sidebar-locked-conversation", "Locked conversation") + "</div>" +
-            "</div>" +
-            '<div class="chat-sidebar-conv-time"></div>';
+            " " + t("sidebar-locked-conversation", "Locked conversation") + "</span>" +
+            "</button>" +
+            '<span class="chat-sidebar-conv-time"></span>';
           item.addEventListener("click", function () {
             mod.unlockConversation(session.session_id);
           });

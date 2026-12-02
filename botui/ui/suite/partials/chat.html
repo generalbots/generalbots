@@ -35,10 +35,13 @@
             <span class="connection-status-dot"></span>
             <span class="connection-text" data-i18n="chat-connecting">Connecting...</span>
         </div>
-        <main id="messages" role="log" aria-live="polite" aria-relevant="additions" data-tour="chat.messages">
+        <!-- #3007 — this is the conversation log, not the page's main landmark:
+             #desktop-content stays the only <main>. multichat queries the
+             surface by #messages / [data-chat-messages], never by tag name. -->
+        <section id="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Chat messages" data-i18n-aria-label="a11y-chat-messages" data-chat-messages="stock" data-tour="chat.messages">
             <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="chat-connecting">Connecting…</span></div>
             <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="chat-connection-failed">Connection failed</span></div>
-        </main>
+        </section>
         <footer role="group" aria-label="Message composer" data-i18n-aria-label="chat-message-composer">
             <div class="chat-footer-content">
                 <div class="suggestions-container" id="suggestions"></div>
@@ -51,7 +54,7 @@
                 <div class="mention-header">
                     <span class="mention-title" data-i18n="chat-mention-title">Reference Entity</span>
                 </div>
-                <div class="mention-results" id="mentionResults"></div>
+                <div class="mention-results" id="mentionResults" role="listbox" aria-label="Reference Entity" data-i18n-aria-label="chat-mention-title"></div>
             </div>
             <form class="input-container" id="chatForm" data-tour="chat.composer">
                 <select id="modelPicker" class="gb-model-picker" data-tour="chat.model" data-i18n-title="chat-model-title" data-i18n-aria-label="chat-model-title">
@@ -61,7 +64,7 @@
                     <option value="quality" data-i18n="chat-model-quality">Quality · best, slower</option>
                 </select>
                 <textarea name="content" id="messageInput" rows="1"
-                data-i18n-placeholder="chat-placeholder" aria-label="Type your message" data-i18n-aria-label="a11y-type-message" autofocus autocomplete="off"></textarea>
+                data-i18n-placeholder="chat-placeholder" aria-label="Type your message" data-i18n-aria-label="a11y-type-message" aria-controls="mentionResults" autofocus autocomplete="off"></textarea>
                 <label class="file-btn" id="fileBtn" for="messageFile" role="button" tabindex="0" data-i18n-title="chat-attach" title="Attach file" aria-label="Attach file" data-i18n-aria-label="chat-attach">
                     <input type="file" id="messageFile" style="display:none" multiple />
                     <svg width="18" height="18" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -193,7 +196,7 @@
         <button type="button" class="gb-intake-cancel" data-gb-intake-close data-i18n="gb-intake-cancel">Cancel</button>
     </div>
 </div>
-<div class="entity-card-tooltip" id="entityCardTooltip">
+<div class="entity-card-tooltip" id="entityCardTooltip" role="tooltip">
     <div class="entity-card-header">
         <span class="entity-card-type"></span>
         <span class="entity-card-status"></span>

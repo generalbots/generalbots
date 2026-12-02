@@ -6,7 +6,10 @@ function renderMentionInMessage(content) {
   return content.replace(/@(\w+):([^\s]+)/g, function (match, type, name) {
     var entityType = EntityTypes[type.toLowerCase()];
     if (entityType) {
-      return '<span class="mention-tag" data-type="' + type + '" data-name="' + escapeHtml(name) + '">' +
+      // #3007 — a mention is a navigation target, so it is a link that can be
+      // reached and activated from the keyboard (Enter/Space handled in
+      // setupMentionClickHandlers).
+      return '<span class="mention-tag" role="link" tabindex="0" data-type="' + type + '" data-name="' + escapeHtml(name) + '">' +
         '<span class="mention-icon">' + entityType.icon + "</span>" +
         '<span class="mention-text">@' + type + ":" + escapeHtml(name) + "</span>" +
         "</span>";
