@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel::sql_query;
@@ -374,4 +376,54 @@ mod tests {
         assert_eq!(scope.org_id, Uuid::nil());
         assert_ne!(scope.org_id, Uuid::new_v4());
     }
+}
+
+/// Persists a freshly created live room so the recording/host checks and the
+/// dashboard can see it (#3049).
+///
+/// `POST /api/meet/create` used to keep the room only in the process map: the
+/// recording start then answered 404, and the first participant to join wrote
+/// the database row with *their* id as `created_by`, which locked the real
+/// creator out of recording. The caller's verified identity wins here, and an
+/// existing row (created by a join) is left untouched.
+pub async fn remember_created_room(
+    state: &Arc<AppState>,
+    room_id: &str,
+    name: &str,
+    created_by: Uuid,
+) -> Result<(), String> {
+    let Ok(id) = Uuid::parse_str(room_id) else {
+        return Err(format!("room id '{room_id}' is not a UUID"));
+    };
+    if created_by.is_nil() {
+        return Err("room creator is unknown; not persisting the room".to_string());
+    }
+    let pool = state.conn.clone();
+    let title = name.to_string();
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|e| format!("Failed to acquire a connection: {e}"))?;
+        diesel::sql_query(
+            "INSERT INTO meeting_rooms \
+             (id, org_id, bot_id, room_code, name, description, created_by, \
+              max_participants, is_recording, is_transcribing, status, settings, \
+              started_at, ended_at, created_at, updated_at, branch_id) \
+             VALUES ($1, $2, $3, $4, $5, NULL, $6, 100, false, true, 'active', \
+                     '{}'::jsonb, NULL, NULL, NOW(), NOW(), $7) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<DieselUuid, _>(id)
+        .bind::<DieselUuid, _>(Uuid::nil())
+        .bind::<DieselUuid, _>(Uuid::nil())
+        .bind::<Text, _>(id.to_string())
+        .bind::<Text, _>(title)
+        .bind::<DieselUuid, _>(created_by)
+        .bind::<DieselUuid, _>(Uuid::nil())
+        .execute(&mut conn)
+        .map_err(|e| format!("Failed to persist the room: {e}"))?;
+        Ok::<(), String>(())
+    })
+    .await
+    .map_err(|e| format!("room persistence task failed: {e}"))?
 }

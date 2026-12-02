@@ -255,11 +255,15 @@ impl RecordingService {
             // every start fail with a not-null/FK violation. The room owns both.
             let scope = meeting_rooms::table
                 .filter(meeting_rooms::id.eq(webinar_id))
-                .select((meeting_rooms::org_id, meeting_rooms::branch_id))
-                .first::<(Uuid, Uuid)>(&mut conn)
+                .select((
+                    meeting_rooms::org_id,
+                    meeting_rooms::branch_id,
+                    meeting_rooms::bot_id,
+                ))
+                .first::<(Uuid, Uuid, Uuid)>(&mut conn)
                 .optional()
                 .map_err(|e| RecordingError::DatabaseError(e.to_string()))?;
-            let Some((org_id, branch_id)) = scope else {
+            let Some((org_id, branch_id, bot_id)) = scope else {
                 return Err(RecordingError::NotFound);
             };
 
@@ -269,6 +273,7 @@ impl RecordingService {
                     meeting_recordings::room_id.eq(webinar_id),
                     meeting_recordings::org_id.eq(org_id),
                     meeting_recordings::branch_id.eq(branch_id),
+                    meeting_recordings::bot_id.eq(bot_id),
                     meeting_recordings::recording_type.eq(&quality_str),
                     meeting_recordings::status.eq("recording"),
                     meeting_recordings::started_at.eq(started_at),

@@ -61,9 +61,15 @@ impl RecordingService {
         sessions.insert(recording_id, session);
         drop(sessions);
 
-        // Create database record
-        self.create_recording_record(recording_id, request.webinar_id, &quality, now)
-            .await?;
+        // Create database record. A failure must not leave the in-memory
+        // session behind: the room would answer "Already recording" forever.
+        if let Err(e) = self
+            .create_recording_record(recording_id, request.webinar_id, &quality, now)
+            .await
+        {
+            self.active_sessions.write().await.remove(&recording_id);
+            return Err(e);
+        }
 
         // Broadcast event
         if let Err(e) = self.event_sender.send(RecordingEvent::Started {

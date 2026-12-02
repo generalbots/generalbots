@@ -222,6 +222,21 @@ pub async fn create_meeting(
     {
         Ok(room) => {
             info!("Created meeting room: {}", room.id);
+            // #3049 — the room only lived in the process map, so the recording
+            // start answered 404 and the first joiner owned the persisted row.
+            let creator = botsecurity_core::tenant::user_id_from_claims(&headers)
+                .and_then(|id| uuid::Uuid::parse_str(&id).ok())
+                .unwrap_or_default();
+            if let Err(e) = crate::room_persistence::remember_created_room(
+                &state,
+                &room.id,
+                &room.name,
+                creator,
+            )
+            .await
+            {
+                log::warn!("meeting room {} not persisted: {e}", room.id);
+            }
             if wants_html(&headers) {
                 // #3048 — tell the client the created room id (HX-Trigger) and
                 // keep the existing room UI; swapping #meeting-room with the

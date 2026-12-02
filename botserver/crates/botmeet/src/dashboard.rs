@@ -106,6 +106,7 @@ pub async fn dashboard_list_htmx(
 
 pub async fn create_room_htmx(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
     axum::extract::Form(payload): axum::extract::Form<CreateRoomForm>,
 ) -> impl IntoResponse {
     let name = payload
@@ -120,6 +121,19 @@ pub async fn create_room_htmx(
 
     match meeting_service.create_room(name, created_by, None).await {
         Ok(room) => {
+            let creator = botsecurity_core::tenant::user_id_from_claims(&headers)
+                .and_then(|id| uuid::Uuid::parse_str(&id).ok())
+                .unwrap_or_default();
+            if let Err(e) = room_persistence::remember_created_room(
+                &state,
+                &room.id,
+                &room.name,
+                creator,
+            )
+            .await
+            {
+                log::warn!("meeting room {} not persisted: {e}", room.id);
+            }
             let card = render_meeting_card(&room_persistence::MeetingListItem {
                 id: uuid::Uuid::parse_str(&room.id).unwrap_or_else(|e| {
                     log::warn!("Room id '{}' is not a UUID: {e}", room.id);
