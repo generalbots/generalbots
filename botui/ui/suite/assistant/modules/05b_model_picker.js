@@ -18,11 +18,15 @@
     /* ---- Model name helpers ---- */
     A.shortModelName = function (model) {
         if (!model) { return ""; }
-        /* A linked subscription agent is "sub:<provider>". */
+        /* A linked subscription agent is "sub:<provider>" (its own default,
+           shown by the agent's name) or "sub:<provider>/<model>" (the model's label). */
         if (/^sub:/.test(String(model))) {
-            var id = String(model).slice(4);
+            var rest = String(model).slice(4), cut = rest.indexOf("/");
+            var id = cut >= 0 ? rest.slice(0, cut) : rest, modelId = cut >= 0 ? rest.slice(cut + 1) : "";
+            if (modelId && modelId !== "default") { return A.subscriptionLabel(model); }
             var hit = (A.linkedAgents || []).filter(function (x) { return x.id === id; })[0];
-            return hit ? hit.name : id;
+            var meta = !hit && A._agentMeta ? A._agentMeta(id) : null;
+            return hit ? hit.name : meta ? meta.name : id;
         }
         /* An account model is "acct:<provider>/<model>": show just the model. */
         var s = String(model).replace(/^acct:[^/]+\//, "");

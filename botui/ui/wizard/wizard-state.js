@@ -195,7 +195,7 @@
       if (FREE_PROVIDERS[i].id === provider) { return FREE_PROVIDERS[i].model; }
     }
     switch (provider) {
-      case "claude-code": return "claude-sonnet-4-5";
+      case "claude-code": return "";
       case "chatgpt-plan": return "gpt-5-codex";
       case "openai": return "gpt-5.6-sol";
       case "anthropic": return "claude-sonnet-5-5";

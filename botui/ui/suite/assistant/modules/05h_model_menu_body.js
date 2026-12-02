@@ -3,8 +3,8 @@
  * 05h_model_menu_body.js - What the engine menu ("// Motores") lists.
  *
  * 05b_model_picker.js opens and closes the menu and switches the engine;
- * this module draws it: the engine in use first, then Assinaturas (linked
- * subscription agents), Chaves próprias (one sub-group per provider account
+ * this module draws it: the engine in use first, then Assinaturas (one
+ * sub-group per linked agent: its default and its models), Chaves próprias (one sub-group per provider account
  * with the models switched on in Settings > Modelo, tagged API), Modelos
  * locais (installed models with their size), the free model, and the footer
  * to Settings > Modelo. It draws at once from what is known and again once
@@ -94,16 +94,40 @@
     }
 
     /* ---- Data ---- */
-    function subscriptionItems() {
-        return (A.linkedAgents || []).map(function (x) {
-            var value = "sub:" + x.id;
-            return { value: value, name: x.name, tag: tr("PLANO", "PLAN"), logo: logo(value, "plan"),
-                active: A.selectedModel === value,
-                pick: function (ctx) {
+    /* One group per linked agent: its own default ("sub:<provider>") and the
+       models switched on in Settings > Modelo ("sub:<provider>/<model>"). */
+    function subscriptionGroups(ctx) {
+        var groups = (A.linkedAgents || []).map(function (x) {
+            var base = "sub:" + x.id;
+            var sub = (A.subscriptions || []).filter(function (s) { return s.provider === x.id; })[0] || {};
+            var items = [{ value: base, name: A.agentModelLabel({ id: "default" }) }].concat((sub.models || [])
+                .filter(function (m) { return m.id && m.id !== "default"; })
+                .map(function (m) { return { value: base + "/" + m.id, name: A.agentModelLabel(m) }; }));
+            items.forEach(function (it) {
+                it.tag = tr("PLANO", "PLAN");
+                it.active = A.selectedModel === it.value || (it.value === base && A.selectedModel === base + "/default");
+                it.pick = function (c) {
                     if (typeof A.setAgentEnabled === "function") { A.setAgentEnabled(true); }
-                    ctx.pick(value);
-                } };
+                    c.pick(it.value);
+                };
+            });
+            return { id: x.id, name: x.name, mark: logo(base, "plan"), items: items };
         });
+        var total = groups.reduce(function (n, g) { return n + g.items.length; }, 0);
+        return groups.map(function (g) {
+            var holds = g.items.some(function (it) { return it.active; });
+            g.node = group("sub-" + g.id, g.name, g.mark, g.items.length,
+                g.items.map(function (it) { return row(it, ctx); }), holds || total <= 6, "gb-mm-sub");
+            g.holds = holds;
+            return g;
+        });
+    }
+
+    /* The models switched on for each agent, read again when the menu opens. */
+    function refreshSubscriptions() {
+        return A.apiFetch("/api/chat/models?bot=" + encodeURIComponent(A.botName || "default"))
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { if (d && Array.isArray(d.subscriptions)) { A.subscriptions = d.subscriptions; } });
     }
 
     function accountGroups(ctx) {
@@ -162,9 +186,9 @@
         }
         tierItems().forEach(function (it) { box.appendChild(row(it, ctx)); count++; });
 
-        var subs = subscriptionItems();
+        var subs = subscriptionGroups(ctx);
         if (subs.length) {
-            var subRows = subs.map(function (it) { return row(it, ctx); });
+            var subRows = subs.map(function (g) { return g.node; });
             var runtimeOff = typeof A.agentRuntimeReady === "function" && !A.agentRuntimeReady();
             if (runtimeOff && typeof A.openAgentRuntimeSettings === "function") {
                 var link = el("button", "gb-model-menu-action gb-mm-note", "<span>" + esc(tr("Requer Modo Agente", "Requires Agent Mode")) + "</span>");
@@ -173,8 +197,8 @@
                 subRows.push(link);
             }
             box.appendChild(group("agents", tr("Assinaturas", "Subscriptions"), icon("plan"), subs.length, subRows,
-                subs.some(function (s) { return s.active; })));
-            count += subs.length;
+                subs.some(function (g) { return g.holds; })));
+            count += subs.reduce(function (n, g) { return n + g.items.length; }, 0);
         }
 
         var accts = accountGroups(ctx);
@@ -234,6 +258,7 @@
         var reads = [
             A.refreshAccounts ? A.refreshAccounts() : null,
             A.loadLinkedAgents ? A.loadLinkedAgents() : null,
+            refreshSubscriptions(),
             A.apiFetch("/api/llm/local/models").then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (d) { if (d) { A._localModels = d; } }).catch(function () { /* keeps what it has */ })
         ];
