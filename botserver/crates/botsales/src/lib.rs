@@ -11,6 +11,7 @@ pub mod documents;
 pub mod handlers;
 pub mod leads;
 pub mod leads_quotes;
+pub mod links;
 pub mod models;
 pub mod orders;
 pub mod reconcile;

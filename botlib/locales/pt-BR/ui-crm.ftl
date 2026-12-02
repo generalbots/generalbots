@@ -237,3 +237,5 @@ crm-attachment-delete = Excluir anexo
 crm-quote-new = Novo orçamento
 crm-quote-from-deal = Negócio
 crm-quote-no-deal = Sem negócio
+crm-order-new = Novo pedido
+crm-order-create-failed = Não foi possível criar o documento.

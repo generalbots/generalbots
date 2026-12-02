@@ -235,3 +235,5 @@ crm-attachment-delete = Anhang löschen
 crm-quote-new = Neues Angebot
 crm-quote-from-deal = Deal
 crm-quote-no-deal = Kein Deal
+crm-order-new = Neue Bestellung
+crm-order-create-failed = Das Dokument konnte nicht erstellt werden.

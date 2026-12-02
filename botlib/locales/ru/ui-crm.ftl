@@ -239,3 +239,5 @@ crm-attachment-delete = Удалить вложение
 crm-quote-new = Новое предложение
 crm-quote-from-deal = Сделка
 crm-quote-no-deal = Без сделки
+crm-order-new = Новый заказ
+crm-order-create-failed = Не удалось создать документ.

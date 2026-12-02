@@ -15,6 +15,7 @@ use diesel::{OptionalExtension, RunQueryDsl};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
+use crate::links::{claim_key, find_link};
 use crate::values::{short_id, truncate};
 
 pub(crate) const KIND_QUOTE: &str = "quote";
@@ -169,16 +170,6 @@ pub(crate) fn load_document(
 }
 
 #[derive(diesel::QueryableByName)]
-struct LinkRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    invoice_id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    invoice_number: String,
-    #[diesel(sql_type = diesel::sql_types::Numeric)]
-    total: Decimal,
-}
-
-#[derive(diesel::QueryableByName)]
 struct OrgRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     org_id: Uuid,
@@ -188,48 +179,6 @@ struct OrgRow {
 struct BotRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     id: Uuid,
-}
-
-/// The invoice already linked to a reconciliation key, if any.
-fn find_link(
-    conn: &mut diesel::PgConnection,
-    branch_id: Uuid,
-    deal_key: Uuid,
-) -> Result<Option<LinkRow>, diesel::result::Error> {
-    diesel::sql_query(
-        "SELECT l.invoice_id, i.invoice_number, i.total \
-         FROM sales_billing_links l \
-         JOIN billing_invoices i ON i.id = l.invoice_id \
-         WHERE l.branch_id = $1 AND l.deal_key = $2 LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .bind::<diesel::sql_types::Uuid, _>(deal_key)
-    .get_result::<LinkRow>(conn)
-    .optional()
-}
-
-/// Claims the reconciliation key. Returns `false` when another approval owns it.
-fn claim_key(
-    conn: &mut diesel::PgConnection,
-    branch_id: Uuid,
-    deal_key: Uuid,
-    document: &Document,
-    invoice_id: Uuid,
-) -> Result<bool, diesel::result::Error> {
-    let inserted = diesel::sql_query(
-        "INSERT INTO sales_billing_links \
-            (branch_id, deal_key, deal_id, document_kind, document_id, invoice_id, created_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, NOW()) \
-         ON CONFLICT (branch_id, deal_key) DO NOTHING",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .bind::<diesel::sql_types::Uuid, _>(deal_key)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(document.deal_id)
-    .bind::<diesel::sql_types::Text, _>(document.kind)
-    .bind::<diesel::sql_types::Uuid, _>(document.id)
-    .bind::<diesel::sql_types::Uuid, _>(invoice_id)
-    .execute(conn)?;
-    Ok(inserted == 1)
 }
 
 fn org_of(

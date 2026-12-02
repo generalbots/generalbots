@@ -235,3 +235,5 @@ crm-attachment-delete = 첨부 파일 삭제
 crm-quote-new = 새 견적
 crm-quote-from-deal = 거래
 crm-quote-no-deal = 거래 없음
+crm-order-new = 새 주문
+crm-order-create-failed = 문서를 만들 수 없습니다.

@@ -235,3 +235,5 @@ crm-attachment-delete = 添付ファイルを削除
 crm-quote-new = 新しい見積
 crm-quote-from-deal = 商談
 crm-quote-no-deal = 商談なし
+crm-order-new = 新しい注文
+crm-order-create-failed = ドキュメントを作成できませんでした。

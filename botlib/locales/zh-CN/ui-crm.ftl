@@ -235,3 +235,5 @@ crm-attachment-delete = 删除附件
 crm-quote-new = 新报价
 crm-quote-from-deal = 交易
 crm-quote-no-deal = 无交易
+crm-order-new = 新订单
+crm-order-create-failed = 无法创建文档。

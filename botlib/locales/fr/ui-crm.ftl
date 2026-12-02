@@ -235,3 +235,5 @@ crm-attachment-delete = Supprimer la pièce jointe
 crm-quote-new = Nouveau devis
 crm-quote-from-deal = Affaire
 crm-quote-no-deal = Aucune affaire
+crm-order-new = Nouvelle commande
+crm-order-create-failed = Impossible de créer le document.

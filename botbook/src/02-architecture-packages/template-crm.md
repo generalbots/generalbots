@@ -137,9 +137,9 @@ contact and the account, and approval turns it into a receivable in Billing.
 
 | Step | What happens |
 |------|--------------|
-| Create | `POST /api/crm/quotes` or `POST /api/crm/orders` with `deal_id` (and optionally `product_id`). A `deal_id` that is not visible to the caller's workspace is rejected. |
+| Create | `POST /api/crm/quotes` or `POST /api/crm/orders` with `deal_id` (and optionally `product_id`). A `deal_id` that is not visible to the caller's workspace is rejected. The Quotes & Orders tab exposes a *New quote* and a *New order* form that post to these endpoints. |
 | Inherit | When the caller omits them, the amount comes from the catalog product or the deal value, the currency from the product/deal, and the tax rate from the product. |
-| Approve | `POST /api/crm/{quotes,orders}/:id/approve` marks the document `approved` and raises **one** invoice for its deal. |
+| Approve | `POST /api/crm/{quotes,orders}/:id/approve` reconciles the document and stores `approved` in the same transaction, so it either raises **one** invoice for its deal or leaves the document untouched. |
 | Compare | The Billing dashboard and `/api/billing/stats` report the same figure for every member of the workspace: `invoiced_total` (issued, not voided) reconciles with the approved document; `total_revenue` stays cash received. |
 
 Reconciliation rules:
@@ -148,6 +148,9 @@ Reconciliation rules:
   the same invoice instead of counting the deal twice.
 - **Conflicts are explicit.** Approving a second document for an already invoiced
   deal with a different amount answers `409` instead of silently overwriting.
+  The status write shares the reconciliation transaction, so a refused approval
+  leaves the document in its previous status — the CRM keeps its Approve action
+  and shows the server's reason — rather than approved without an invoice.
 - **Currency and tax are carried, not re-guessed.** The invoice keeps the
   document's currency and tax rate instead of falling back to the billing default.
 - **Tenant scoped.** Quote, order and invoice lists resolve the caller's verified

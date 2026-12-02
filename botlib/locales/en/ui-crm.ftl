@@ -239,3 +239,5 @@ crm-attachment-delete = Delete attachment
 crm-quote-new = New quote
 crm-quote-from-deal = Deal
 crm-quote-no-deal = No deal
+crm-order-new = New order
+crm-order-create-failed = Could not create the document.

@@ -5,6 +5,14 @@
     background: var(--accent-hover, var(--palette-c4e505));
 }
 
+/* #3077 — an inline refusal/creation note next to the action it belongs to.
+   No `display` here: the note is toggled with the `hidden` attribute. */
+.crm-form-error {
+    color: var(--error, var(--palette-ef4444));
+    font-size: 0.875rem;
+    margin: 4px 0 0;
+}
+
 /* Responsive */
 @media (max-width: 1200px) {
     .pipeline-column {

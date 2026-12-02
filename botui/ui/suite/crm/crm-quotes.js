@@ -2,7 +2,11 @@
  *
  * These two read-only lists were the only capability of the standalone "Sales"
  * app, which duplicated the CRM surface (same tabs, same title "Sales CRM").
- * The app is gone; canonical `/api/crm/*` now serves this data (#2540). */
+ * The app is gone; canonical `/api/crm/*` now serves this data (#2540).
+ *
+ * #3077 — approval is what raises the billing invoice for a won deal, so this
+ * file also owns the status cell and the Approve action. Creating the
+ * documents lives in `crm-document-form.js`. */
 "use strict";
 (function () {
     var loaded = false;
@@ -66,8 +70,16 @@
         tbody.innerHTML = rows.map(render).join('');
     }
 
-    /* #3077 — approval is what raises the billing invoice for the linked deal,
-       so the status cell carries the action until the document is approved. */
+    /* HTTP failures carry the server's explanation (a 409 names the invoice
+       that already covers the deal), so surface the body, not just the code. */
+    function failure(res) {
+        return res.text().then(function (text) {
+            throw new Error((text && text.trim()) || 'HTTP ' + res.status);
+        });
+    }
+
+    /* #3077 — approval raises the invoice for the linked deal, so the status
+       cell carries the action until the document is approved. */
     function statusCell(status, kind, id) {
         var value = esc(status || 'draft');
         if (status === 'approved') {
@@ -78,15 +90,42 @@
             t('crm-approve', 'Approve') + '</button>';
     }
 
+    /* #3077 — a refusal must stay readable: the server rolls the approval back,
+       so the list is reloaded from the real status and the reason is shown above
+       it, instead of a row pretending to be approved with no invoice. */
+    function messageSlot() {
+        var view = document.getElementById('crm-quotes-view');
+        if (!view) return null;
+        var slot = document.getElementById('crm-quotes-message');
+        if (!slot) {
+            slot = document.createElement('p');
+            slot.id = 'crm-quotes-message';
+            slot.className = 'crm-form-error';
+            slot.setAttribute('role', 'status');
+            slot.setAttribute('aria-live', 'polite');
+            slot.hidden = true;
+            view.insertBefore(slot, view.firstChild);
+        }
+        return slot;
+    }
+
+    function report(text) {
+        var slot = messageSlot();
+        if (!slot) return;
+        slot.textContent = String(text == null ? '' : text).slice(0, 240);
+        slot.hidden = !slot.textContent;
+    }
+
     function approve(kind, id, button) {
         if (!kind || !id) return;
+        report('');
         button.disabled = true;
         fetch('/api/crm/' + kind + '/' + encodeURIComponent(id) + '/approve', {
             method: 'POST',
             headers: headers(true),
         })
             .then(function (res) {
-                if (!res.ok) throw new Error('HTTP ' + res.status);
+                if (!res.ok) return failure(res);
                 return res.json();
             })
             .then(function (data) {
@@ -101,8 +140,13 @@
             })
             .catch(function (error) {
                 console.error('approve failed', error);
-                button.disabled = false;
-                button.textContent = t('crm-approve-failed', 'Approve failed');
+                report(error && error.message
+                    ? error.message
+                    : t('crm-approve-failed', 'Approve failed'));
+                // The server kept (or released) the document, so read the
+                // stored status back instead of trusting this render.
+                loaded = false;
+                load();
             });
     }
 
@@ -134,166 +178,15 @@
             });
     }
 
-    /* #3077 — a quote is raised from a deal, so the form offers the pipeline
-       and carries the deal/contact/account ids into the created document. */
-    var dealsById = {};
-
-    function field(label, input) {
-        var group = document.createElement('div');
-        group.className = 'crm-form-group';
-        var name = document.createElement('label');
-        name.className = 'crm-form-label';
-        name.textContent = label;
-        group.appendChild(name);
-        group.appendChild(input);
-        return group;
-    }
-
-    function input(type, name) {
-        var el = document.createElement('input');
-        el.type = type;
-        el.name = name;
-        el.className = 'crm-form-input';
-        return el;
-    }
-
-    function buildForm() {
-        var form = document.createElement('form');
-        form.id = 'crm-quote-form';
-        form.className = 'crm-form';
-        form.hidden = true;
-
-        var deal = document.createElement('select');
-        deal.className = 'crm-form-select';
-        deal.name = 'deal_id';
-        var none = document.createElement('option');
-        none.value = '';
-        none.textContent = t('crm-quote-no-deal', 'No deal');
-        deal.appendChild(none);
-        fetch('/api/crm/opportunities', { headers: headers() })
-            .then(function (res) { return res.ok ? res.json() : { items: [] }; })
-            .then(function (data) {
-                items(data).forEach(function (d) {
-                    if (!d || !d.id) return;
-                    dealsById[d.id] = d;
-                    var option = document.createElement('option');
-                    option.value = d.id;
-                    option.textContent = d.name || d.title || d.id;
-                    deal.appendChild(option);
-                });
-            })
-            .catch(function () { /* the select keeps "No deal" */ });
-
-        var customer = input('text', 'customer');
-        var title = input('text', 'title');
-        var amount = input('number', 'amount');
-        amount.step = '0.01';
-        amount.min = '0';
-        var valid = input('date', 'valid_until');
-
-        /* #3077 — a quote line comes from the Products catalog when one is
-           picked; the API resolves unit price, currency and tax server-side. */
-        var product = document.createElement('select');
-        product.className = 'crm-form-select';
-        product.name = 'product_id';
-        var noProduct = document.createElement('option');
-        noProduct.value = '';
-        noProduct.textContent = t('crm-quote-no-product', 'No catalog product');
-        product.appendChild(noProduct);
-        var unitPrices = {};
-        fetch('/api/products/items?limit=100', { headers: headers() })
-            .then(function (res) { return res.ok ? res.json() : []; })
-            .then(function (data) {
-                items(data).forEach(function (p) {
-                    if (!p || !p.id) return;
-                    unitPrices[p.id] = p.price;
-                    var option = document.createElement('option');
-                    option.value = p.id;
-                    option.textContent = (p.name || p.sku || p.id) +
-                        (p.price != null ? ' — ' + p.price : '');
-                    product.appendChild(option);
-                });
-            })
-            .catch(function () { /* the select keeps "No catalog product" */ });
-
-        product.addEventListener('change', function () {
-            var price = unitPrices[product.value];
-            if (price != null && price !== '') amount.value = price;
-        });
-
-        deal.addEventListener('change', function () {
-            var picked = dealsById[deal.value];
-            if (!picked) return;
-            title.value = title.value || picked.name || picked.title || '';
-            amount.value = amount.value || (picked.value != null ? picked.value : '');
-            customer.value = customer.value || picked.contact_id || '';
-        });
-
-        var actions = document.createElement('div');
-        actions.className = 'crm-form-actions';
-        var cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'crm-form-btn secondary';
-        cancel.textContent = t('action-cancel', 'Cancel');
-        cancel.addEventListener('click', function () {
-            form.hidden = true;
-            form.reset();
-        });
-        var submit = document.createElement('button');
-        submit.type = 'submit';
-        submit.className = 'crm-form-btn primary';
-        submit.textContent = t('action-create', 'Create');
-        actions.appendChild(cancel);
-        actions.appendChild(submit);
-
-        form.appendChild(field(t('crm-quote-product', 'Product'), product));
-        form.appendChild(field(t('crm-quote-from-deal', 'Deal'), deal));
-        form.appendChild(field(t('crm-col-customer', 'Customer'), customer));
-        form.appendChild(field(t('label-name', 'Name'), title));
-        form.appendChild(field(t('crm-col-value', 'Value'), amount));
-        form.appendChild(field(t('crm-col-valid-until', 'Valid until'), valid));
-        form.appendChild(actions);
-
-        form.addEventListener('submit', function (event) {
-            event.preventDefault();
-            var picked = dealsById[deal.value] || {};
-            fetch('/api/crm/quotes', {
-                method: 'POST',
-                headers: headers(true),
-                body: JSON.stringify({
-                    deal_id: deal.value || null,
-                    product_id: product.value || null,
-                    contact_id: picked.contact_id || null,
-                    account_id: picked.account_id || null,
-                    customer: customer.value || picked.contact_id || '',
-                    title: title.value || '',
-                    amount: amount.value || '0',
-                    valid_until: valid.value || null,
-                }),
-            })
-                .then(function (res) {
-                    if (!res.ok) throw new Error('HTTP ' + res.status);
-                    form.reset();
-                    form.hidden = true;
-                    loaded = false;
-                    load();
-                })
-                .catch(function (error) {
-                    console.error('quote create failed', error);
-                });
-        });
-        return form;
-    }
-
+    /* Creating a quote or an order lives in `crm-document-form.js`; the form
+       asks this list to reload once the API accepted the document. */
     function wireCreate() {
-        var button = document.getElementById('crm-quote-new-btn');
-        var view = document.getElementById('crm-quotes-view');
-        if (!button || !view || document.getElementById('crm-quote-form')) return;
-        var form = buildForm();
-        view.insertBefore(form, view.querySelector('.crm-table'));
-        button.addEventListener('click', function () {
-            form.hidden = !form.hidden;
-            if (!form.hidden) form.querySelector('input[name="title"]').focus();
+        if (!window.gbCrmDocForm) return;
+        window.gbCrmDocForm.wire({
+            onCreated: function () {
+                loaded = false;
+                load();
+            },
         });
     }
 
