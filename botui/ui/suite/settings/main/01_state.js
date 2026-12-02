@@ -38,7 +38,25 @@ var API_ENDPOINTS = {
 var organizationsData = [];
 
 function getAuthToken() {
-  return localStorage.getItem("gb-access-token");
+  // #3087 — the shell keeps its JWT in `gb-ws-token` (and exposes it through
+  // `getGBAccessToken`); reading only `gb-access-token` made this null, so the
+  // admin-only Settings sections stayed hidden for real admins.
+  try {
+    if (typeof window.getGBAccessToken === "function") {
+      var fromShell = window.getGBAccessToken();
+      if (fromShell) return fromShell;
+    }
+    return (
+      localStorage.getItem("gb-access-token") ||
+      sessionStorage.getItem("gb-access-token") ||
+      localStorage.getItem("gb-ws-token") ||
+      localStorage.getItem("gb_token") ||
+      ""
+    );
+  } catch (e) {
+    window.gbLogError ? gbLogError(e, "settings.getAuthToken") : console.error("settings.getAuthToken", e);
+    return "";
+  }
 }
 
 function apiUrl(endpoint) {

@@ -92,8 +92,27 @@
         }
     }
 
+    // #3087 — `fetch('/api/auth/me')` without the bearer token answers 401 in
+    // the shell (the JWT lives in storage, not a cookie), so an admin was
+    // treated as a non-admin and every `data-admin-only` section — Model,
+    // On-device AI, Users, Bots, DNS — was hidden for both real admins.
+    function settingsAuthHeaders() {
+        if (typeof window.authHeaders === 'function') {
+            try { return window.authHeaders(); } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
+        }
+        var h = {};
+        try {
+            var t = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
+                localStorage.getItem('gb-access-token') ||
+                sessionStorage.getItem('gb-access-token') ||
+                localStorage.getItem('gb-ws-token');
+            if (t) h.Authorization = 'Bearer ' + t;
+        } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
+        return h;
+    }
+
     applySettingsRbac();
-    fetch('/api/auth/me')
+    fetch('/api/auth/me', { headers: settingsAuthHeaders(), credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (me) {
             var u = me && (me.user || me);
