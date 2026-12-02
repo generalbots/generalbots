@@ -43,7 +43,9 @@ async fn upcoming(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Strin
                 let cards = arr.iter().map(|m| {
                     let id = m.get("id").and_then(|v| v.as_str()).unwrap_or("");
                     let title = m.get("title").and_then(|v| v.as_str()).unwrap_or("");
-                    let date = m.get("date").and_then(|v| v.as_str()).unwrap_or("");
+                    let date_full = m.get("date").and_then(|v| v.as_str()).unwrap_or("");
+                    // The card shows a calendar date; the API sends RFC 3339.
+                    let date = date_full.split('T').next().unwrap_or(date_full);
                     let time = m.get("time").and_then(|v| v.as_str()).unwrap_or("");
                     let dur = m.get("duration_minutes").and_then(|v| v.as_u64()).unwrap_or(30);
                     let loc = m.get("location").and_then(|v| v.as_str()).unwrap_or("Online");

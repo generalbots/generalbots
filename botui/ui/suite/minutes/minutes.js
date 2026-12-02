@@ -82,6 +82,32 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         return data;
     }
 
+    // #3042 — htmx.trigger("#min-content","load") never refetched, so a new
+    // row appeared only after Atualizar. Reload the fragment the save affects.
+    function refreshAfterSave(endpoint, id) {
+        if (!window.htmx) return;
+        if (endpoint.indexOf("/attendance/") !== -1 && id) {
+            htmx.ajax("GET", "/suite/minutes/fragments/attendance/" + encodeURIComponent(id), {
+                target: "#min-attendance-modal",
+                swap: "innerHTML",
+            });
+            return;
+        }
+        if (endpoint.indexOf("/document") !== -1) {
+            htmx.ajax("GET", "/suite/minutes/fragments/documents", {
+                target: "#min-documents-body",
+                swap: "innerHTML",
+            });
+            return;
+        }
+        if (endpoint.indexOf("/meeting") !== -1) {
+            htmx.ajax("GET", "/suite/minutes/fragments/upcoming", {
+                target: "#min-content",
+                swap: "innerHTML",
+            });
+        }
+    }
+
     function showMinuteResult(ok, msg) {
         var el = document.getElementById("min-content");
         if (el) {
@@ -120,16 +146,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
                     showMinuteResult(true, "Salvo com sucesso.");
                     form.closest(".min-modal").hidden = true;
                     form.reset();
-                    if (window.htmx) htmx.trigger("#min-content", "load");
-                    // Refresh the list inside the attendance modal so the new
-                    // status is visible without closing and reopening it.
-                    if (endpointPrefix.indexOf("/attendance/") !== -1 && window.htmx) {
-                        htmx.ajax("GET", "/suite/minutes/fragments/attendance/"
-                            + encodeURIComponent(idVal), {
-                            target: "#min-attendance-modal",
-                            swap: "innerHTML",
-                        });
-                    }
+                    refreshAfterSave(endpoint, null);
                 } else {
                     showMinuteResult(false, "Erro: " + ((resp && resp.error) || "falha"));
                 }
@@ -172,7 +189,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
                     showMinuteResult(true, "Salvo com sucesso.");
                     form.closest(".min-modal").hidden = true;
                     form.reset();
-                    if (window.htmx) htmx.trigger("#min-content", "load");
+                    refreshAfterSave(endpointPrefix, idVal);
                 } else {
                     showMinuteResult(false, "Erro: " + ((resp && resp.error) || "falha"));
                 }
