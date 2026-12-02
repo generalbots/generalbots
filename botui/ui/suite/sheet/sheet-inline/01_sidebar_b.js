@@ -42,6 +42,49 @@ function saveSheet(arg) {
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
     });
 }
+// #3052 — the app had no way to delete a workbook, although the API supports
+// it; the only delete affordance removed a worksheet.
+function deleteCurrentSheet(arg) {
+    var ctx = _sheetCtx(arg);
+    var id = getLiveSheetId(ctx);
+    var nameInput = _q(ctx, '#sheetName') || document.getElementById('sheetName');
+    var name = nameInput ? nameInput.value : '';
+    if (!id || id === 'current') {
+        sheetNotify('Save the spreadsheet first, then delete it.', true);
+        return;
+    }
+    var done = function () {
+        fetch('/api/sheet/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        }).then(function (r) {
+            return r.text().then(function (text) {
+                if (!r.ok) {
+                    var reason = text || ('HTTP ' + r.status);
+                    throw new Error(reason.slice(0, 160));
+                }
+                return text;
+            });
+        }).then(function () {
+            sheetNotify((typeof gbT === 'function' ? gbT('sheet-delete-done', 'Workbook deleted') : 'Workbook deleted'), false);
+            window.__LOADED_SHEET = null;
+            window.__SHEET_INITIAL_ID = null;
+            if (window.loadSheetSidebar) window.loadSheetSidebar();
+            else newSheet(ctx);
+        }).catch(function (err) {
+            sheetNotify('Delete failed: ' + (err && err.message ? err.message : 'unknown'), true);
+        });
+    };
+    var prompt = typeof gbT === 'function'
+        ? gbT('sheet-delete-confirm', 'Delete this workbook for everyone it is shared with?')
+        : 'Delete this workbook for everyone it is shared with?';
+    if (window.GBModal && window.GBModal.confirm) {
+        window.GBModal.confirm(prompt, done);
+    } else if (window.confirm(prompt)) {
+        done();
+    }
+}
 document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         var t = e.target;

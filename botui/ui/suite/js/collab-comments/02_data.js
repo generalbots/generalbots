@@ -28,7 +28,18 @@
             S.commentAuthors.push({ author_id: c.author_id, author_name: c.author_name });
           }
         });
+        // #3052 — the API returns a thread as its root plus `replies[]`, but
+        // the list also carried each reply as a flat row, so a reply rendered
+        // twice (nested and as a second root). Render only roots here.
+        var ids = {};
+        all.forEach(function (c) { ids[c.id] = true; });
+        var nested = {};
+        all.forEach(function (c) {
+          (c.replies || []).forEach(function (r) { nested[r.id] = true; });
+        });
         var visible = all.filter(function (c) {
+          if (nested[c.id]) return false;
+          if (c.parent_id && ids[c.parent_id]) return false;
           if (state.filter === "open") return !c.resolved;
           if (state.filter === "resolved") return !!c.resolved;
           return true;

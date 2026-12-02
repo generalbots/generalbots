@@ -864,3 +864,6 @@ crm-approved = 승인됨
 crm-approve-failed = 승인하지 못했습니다
 crm-quote-product = 제품
 crm-quote-no-product = 카탈로그 제품 없음
+sheet-delete-workbook = 통합 문서 삭제
+sheet-delete-confirm = 공유된 모든 사람에게서 이 통합 문서를 삭제할까요?
+sheet-delete-done = 통합 문서가 삭제되었습니다

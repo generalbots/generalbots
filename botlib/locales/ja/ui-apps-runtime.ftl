@@ -669,3 +669,6 @@ crm-approved = 承認済み
 crm-approve-failed = 承認に失敗しました
 crm-quote-product = 製品
 crm-quote-no-product = カタログ製品なし
+sheet-delete-workbook = ブックを削除
+sheet-delete-confirm = 共有している全員からこのブックを削除しますか？
+sheet-delete-done = ブックを削除しました

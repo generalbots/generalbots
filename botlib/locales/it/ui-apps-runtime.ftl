@@ -889,3 +889,6 @@ crm-approved = Approvato
 crm-approve-failed = Approvazione non riuscita
 crm-quote-product = Prodotto
 crm-quote-no-product = Nessun prodotto dal catalogo
+sheet-delete-workbook = Elimina cartella
+sheet-delete-confirm = Eliminare questa cartella per tutti coloro con cui è condivisa?
+sheet-delete-done = Cartella eliminata

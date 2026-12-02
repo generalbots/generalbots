@@ -669,3 +669,6 @@ crm-approved = 已批准
 crm-approve-failed = 批准失败
 crm-quote-product = 产品
 crm-quote-no-product = 无目录产品
+sheet-delete-workbook = 删除工作簿
+sheet-delete-confirm = 为所有共享对象删除此工作簿？
+sheet-delete-done = 工作簿已删除

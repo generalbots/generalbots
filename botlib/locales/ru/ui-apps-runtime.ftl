@@ -889,3 +889,6 @@ crm-approved = Утверждено
 crm-approve-failed = Не удалось утвердить
 crm-quote-product = Товар
 crm-quote-no-product = Нет товара в каталоге
+sheet-delete-workbook = Удалить книгу
+sheet-delete-confirm = Удалить эту книгу для всех, с кем она опубликована?
+sheet-delete-done = Книга удалена

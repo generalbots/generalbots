@@ -882,3 +882,6 @@ crm-approved = Aprobado
 crm-approve-failed = No se pudo aprobar
 crm-quote-product = Producto
 crm-quote-no-product = Sin producto del catálogo
+sheet-delete-workbook = Eliminar hoja de cálculo
+sheet-delete-confirm = ¿Eliminar esta hoja para todos con quienes se compartió?
+sheet-delete-done = Hoja eliminada

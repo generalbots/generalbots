@@ -669,3 +669,6 @@ crm-approved = Approuvé
 crm-approve-failed = Échec de l'approbation
 crm-quote-product = Produit
 crm-quote-no-product = Aucun produit du catalogue
+sheet-delete-workbook = Supprimer le classeur
+sheet-delete-confirm = Supprimer ce classeur pour tous ceux avec qui il est partagé ?
+sheet-delete-done = Classeur supprimé

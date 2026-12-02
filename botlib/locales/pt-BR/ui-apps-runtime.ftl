@@ -888,3 +888,6 @@ crm-approved = Aprovado
 crm-approve-failed = Falha ao aprovar
 crm-quote-product = Produto
 crm-quote-no-product = Sem produto do catálogo
+sheet-delete-workbook = Excluir planilha
+sheet-delete-confirm = Excluir esta planilha para todos com quem foi compartilhada?
+sheet-delete-done = Planilha excluída

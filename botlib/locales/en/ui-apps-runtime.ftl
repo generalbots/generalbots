@@ -889,3 +889,6 @@ crm-approved = Approved
 crm-approve-failed = Approve failed
 crm-quote-product = Product
 crm-quote-no-product = No catalog product
+sheet-delete-workbook = Delete workbook
+sheet-delete-confirm = Delete this workbook for everyone it is shared with?
+sheet-delete-done = Workbook deleted

@@ -669,3 +669,6 @@ crm-approved = Genehmigt
 crm-approve-failed = Genehmigung fehlgeschlagen
 crm-quote-product = Produkt
 crm-quote-no-product = Kein Katalogprodukt
+sheet-delete-workbook = Arbeitsmappe löschen
+sheet-delete-confirm = Diese Arbeitsmappe für alle löschen, mit denen sie geteilt wird?
+sheet-delete-done = Arbeitsmappe gelöscht
