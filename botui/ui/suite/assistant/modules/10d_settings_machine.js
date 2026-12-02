@@ -127,9 +127,10 @@ function card(hw, models) {
       tr("Como medimos", "How we measure")) : '') +
     '<span class="gb-of-sp"></span><span class="gb-of-meta">' + esc(head) + '</span></div><div class="gb-of-hw">';
   html += '<div class="wide"><span class="gb-of-lab">' + tr("PLACA DE VÍDEO", "GRAPHICS CARD") + '</span><span class="v">' + esc(hw.device || tr("nenhuma encontrada", "none found")) + '</span>' +
+    ((A._engineGpu && A._engineGpu.cardLine((A._modelShared && A._modelShared.cfg || {}).local_runtime)) ||
     (hw.cuda_usable && cpuEngine() ? '<span class="s">– ' + esc(tr("O motor local usa o processador: o driver da NVIDIA não informou CUDA 12 ou mais novo", "The local engine uses the processor: the NVIDIA driver did not report CUDA 12 or newer")) + '</span>'
       : hw.cuda_usable ? '<span class="s ok">✓ ' + esc(tr("CUDA disponível: o modelo usa a placa", "CUDA available: the model uses the card")) + '</span>'
-      : '<span class="s">– ' + esc(tr("CUDA indisponível: o modelo usaria o processador", "CUDA unavailable: the model would use the processor")) + '</span>') + '</div>';
+      : '<span class="s">– ' + esc(tr("CUDA indisponível: o modelo usaria o processador", "CUDA unavailable: the model would use the processor")) + '</span>')) + '</div>';
   if (hw.vram_gb) {
     var total = Number(hw.vram_gb) || 0, free = Math.min(total, Number(hw.vram_free_gb) || 0);
     html += '<div class="mem"><span class="gb-of-lab">' + tr("MEMÓRIA DE VÍDEO", "VIDEO MEMORY") + '</span><span class="v">' + esc(gb(total)) + '</span>' +

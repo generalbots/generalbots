@@ -178,6 +178,9 @@ A.renderModelFull = function (panel, keepView) {
     else { cfgError = c.status ? "HTTP " + c.status : (c.error || ""); }
     if (m.data) { modes = m.data.modes || m.data || []; }
     if (rt.data && cfg && !cfg.local_runtime) { cfg.local_runtime = rt.data; }
+    /* The config's own local_runtime does not carry these two (10b, 10o). */
+    if (rt.data && cfg) { ["gpu", "engine_damaged"].forEach(function (k) {
+      if (cfg.local_runtime[k] === undefined && rt.data[k] !== undefined) { cfg.local_runtime[k] = rt.data[k]; } }); }
     renderFull(panel);
   });
 };

@@ -60,7 +60,8 @@ function engineSection(lr) {
   var installing = lr.installing && job;
   var info = lr.install_info || {};
   var size = fmtBytes(info.download_size_bytes), host = info.download_host || "github.com";
-  var state, body = "";
+  var state, body = "", EG = A._engineGpu, cpuOnly = !!(EG && EG.cpuOnly(lr));
+  var gpuHtml = EG && lr.installed && !installing ? EG.engineHtml(lr, size, host) : "";  /* 10o: is the card used? */
   if (installing) {
     state = job.update ? tr("Atualizando", "Updating") : tr("Instalando", "Installing");
     var pct = enginePct(job);
@@ -92,7 +93,7 @@ function engineSection(lr) {
         "Inicia quando você escolhe um modelo deste computador.",
         "Starts when you choose a model on this computer.")) + '</p>';
     }
-    if (lr.update_available) {
+    if (lr.update_available && !cpuOnly) {
       body += '<p class="gb-of-hint">' + esc(lr.engine_damaged ? tr("Os arquivos do motor mudaram desde a instalação. Reinstale-o para usar modelos locais.", "The engine files changed since the install. Reinstall it to use local models.") : tr(
           "Há uma versão mais nova do motor (%n). Modelos recentes, como o Qwen3.5, só abrem com ela. Download de cerca de %s de %h.",
           "A newer version of the engine is available (%n). Recent models, such as Qwen3.5, only open with it. A download of about %s from %h.")
@@ -104,11 +105,12 @@ function engineSection(lr) {
       body += '<p class="gb-of-hint">' + esc(tr("Versão do motor: %n", "Engine version: %n").replace("%n", lr.build)) + '</p>';
     }
   }
+  body += gpuHtml;
   if (!installing && job && job.state === "failed") {
     body += '<p class="gb-set-warn">' + esc(engineFailText(job)) + '</p>';
   }
   var done = !!(job && job.state === "done" && engineDone === job.job_id);
-  return { state: state, body: body, quiet: !installing && lr.installed && !lr.update_available && !done && !(job && job.state === "failed") };
+  return { state: state, body: body, quiet: !installing && lr.installed && !lr.update_available && !gpuHtml && !done && !(job && job.state === "failed") };
 }
 /* The engine is only shown while it needs the person: not installed, an
    update, an install running, one that failed, or one that just ended here
