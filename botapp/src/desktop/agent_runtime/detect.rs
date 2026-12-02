@@ -9,7 +9,10 @@ use std::path::Path;
 
 use super::host::RuntimeHost;
 use super::wsl_gate::{wsl_gate, WslGate};
-use super::state::{DetectionState, ReadyMarker, RuntimeStatus, DISTRO_NAME, MIN_BUILD, PINNED_RUNTIME_VERSION};
+use super::state::{
+    other_runtime_version, DetectionState, ReadyMarker, RuntimeStatus, DISTRO_NAME, MIN_BUILD,
+    PINNED_RUNTIME_VERSION,
+};
 
 /// Full detection result.
 pub(crate) struct Detection {
@@ -109,7 +112,7 @@ pub(crate) fn detect(host: &dyn RuntimeHost, stack: &std::path::Path) -> Detecti
                 needs_reboot: true,
             };
         }
-        gate @ (WslGate::Install | WslGate::Repair | WslGate::Manual) => {
+        gate @ (WslGate::Repair | WslGate::Manual) => {
             return Detection {
                 state: DetectionState::NeedsWsl,
                 detail: Some("WSL2 is not installed".into()),
@@ -123,6 +126,26 @@ pub(crate) fn detect(host: &dyn RuntimeHost, stack: &std::path::Path) -> Detecti
 
     // A restart Windows Update has pending is not ours to ask for: the
     // stamps in state.json decided above.
+
+    // An install (complete or partial) of another runtime version is not
+    // offered as ready: the next install starts over for the pinned one.
+    let marker_path = stack
+        .join("agent-runtime")
+        .join("ready.json");
+    let marker = read_marker(host, &marker_path);
+    let state_version = persisted.as_ref().map(|p| p.runtime_version.as_str());
+    if let Some(old) = other_runtime_version(state_version, marker.as_ref()) {
+        return Detection {
+            state: DetectionState::NotInstalled,
+            detail: Some(format!(
+                "agent runtime {old} is on disk; version {PINNED_RUNTIME_VERSION} must be installed"
+            )),
+            managed: true,
+            runtime_version: Some(old),
+            needs_admin: false,
+            needs_reboot: false,
+        };
+    }
 
     // A persisted state.json short of Done: an installation in progress.
     if let Some(persisted) = persisted {
@@ -150,10 +173,7 @@ pub(crate) fn detect(host: &dyn RuntimeHost, stack: &std::path::Path) -> Detecti
     }
 
     // Check the ready.json marker.
-    let marker_path = stack
-        .join("agent-runtime")
-        .join("ready.json");
-    match read_marker(host, &marker_path) {
+    match marker {
         Some(marker) if marker.is_valid() => Detection {
             state: DetectionState::Ready,
             detail: None,
@@ -203,7 +223,7 @@ pub(crate) fn status_from_detection(d: &Detection) -> RuntimeStatus {
     }
 }
 
-fn read_marker(host: &dyn RuntimeHost, path: &Path) -> Option<ReadyMarker> {
+pub(crate) fn read_marker(host: &dyn RuntimeHost, path: &Path) -> Option<ReadyMarker> {
     if !host.file_exists(path) {
         return None;
     }
@@ -335,28 +355,54 @@ mod tests {
         assert_eq!(d.state, DetectionState::NotInstalled);
     }
 
-    #[test]
-    fn ready_when_distro_and_marker_ok() {
-        let marker = serde_json::to_vec(&ReadyMarker {
+    fn marker_of(version: &str) -> Vec<u8> {
+        serde_json::to_vec(&ReadyMarker {
             schema_version: 1,
-            runtime_version: "1.0.0".into(),
+            runtime_version: version.into(),
             distro: "GeneralBotsLite".into(),
             installed_at: "2026-01-01T00:00:00Z".into(),
-            release_tag: "gbgov-agent-runtime-v1.0.0".into(),
+            release_tag: format!("gbgov-agent-runtime-v{version}"),
             image_fingerprint: "abc".into(),
         })
-        .expect("json");
+        .expect("json")
+    }
 
+    #[test]
+    fn ready_when_distro_and_marker_ok() {
         let host = FakeHost::new()
             .with_arch("x86_64")
             .with_os_build(22000)
             .with_wsl_installed(true)
             .with_distro("GeneralBotsLite", "/stack/agent-runtime/distro")
-            .with_file("/stack/agent-runtime/ready.json", marker);
+            .with_file("/stack/agent-runtime/ready.json", marker_of(PINNED_RUNTIME_VERSION));
         let d = detect(&host, std::path::Path::new("/stack"));
         assert_eq!(d.state, DetectionState::Ready);
         assert!(d.managed);
-        assert_eq!(d.runtime_version.as_deref(), Some("1.0.0"));
+        assert_eq!(d.runtime_version.as_deref(), Some(PINNED_RUNTIME_VERSION));
+    }
+
+    #[test]
+    fn an_install_of_another_runtime_version_is_not_installed() {
+        use crate::desktop::agent_runtime::state::{PersistedState, ProvisionStep};
+        let mut ps = PersistedState::new();
+        ps.completed_step = Some(ProvisionStep::Done);
+        ps.runtime_version = "0.9.0".into();
+        let host = FakeHost::new()
+            .with_wsl_installed(true)
+            .with_distro("GeneralBotsLite", "/stack/agent-runtime/distro")
+            .with_file("/stack/agent-runtime/state.json", ps.to_json().expect("json"))
+            .with_file("/stack/agent-runtime/ready.json", marker_of("0.9.0"));
+        let d = detect(&host, std::path::Path::new("/stack"));
+        assert_eq!(d.state, DetectionState::NotInstalled);
+        assert_eq!(d.runtime_version.as_deref(), Some("0.9.0"));
+        assert!(d.detail.as_deref().is_some_and(|t| t.contains(PINNED_RUNTIME_VERSION)));
+
+        // A marker of another version without a state file says the same.
+        let host = FakeHost::new()
+            .with_wsl_installed(true)
+            .with_distro("GeneralBotsLite", "/stack/agent-runtime/distro")
+            .with_file("/stack/agent-runtime/ready.json", marker_of("0.9.0"));
+        assert_eq!(detect(&host, std::path::Path::new("/stack")).state, DetectionState::NotInstalled);
     }
 
     #[test]

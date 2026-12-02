@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-pub(crate) const PINNED_RUNTIME_VERSION: &str = "1.0.1";
+pub(crate) const PINNED_RUNTIME_VERSION: &str = "1.0.2";
 
 pub(crate) const RELEASE_BASE_URL: &str =
     "https://github.com/generalbots/generalbots/releases/download";
@@ -11,8 +11,8 @@ pub(crate) const DISTRO_NAME: &str = "GeneralBotsLite";
 
 pub(crate) const MIN_BUILD: u32 = 19041;
 
-/// The WSL package installed by the repair step when `wsl --install` itself
-/// fails (microsoft/WSL release 3.0.5, size and SHA-256 as GitHub lists them).
+/// The WSL package the repair step installs whenever WSL does not work
+/// (microsoft/WSL release 3.0.5, size and SHA-256 as GitHub lists them).
 pub(crate) const WSL_MSI_URL: &str =
     "https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi";
 pub(crate) const WSL_MSI_FILE: &str = "wsl.3.0.5.0.x64.msi";
@@ -163,8 +163,9 @@ pub(crate) struct PersistedState {
     /// Unix time the person was last asked to restart Windows for WSL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reboot_requested_at: Option<i64>,
-    /// Exit code of a `wsl --install` that ended with an error: the next
-    /// attempt runs the repair instead.
+    /// Exit code of a failed `wsl --install`, written by versions that still
+    /// ran it.  Kept so their state files load; only logged now, since a
+    /// broken WSL always goes to the repair.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wsl_install_failed: Option<i32>,
     /// WSL was seen broken although it looked installed: the next attempt
@@ -184,6 +185,10 @@ pub(crate) struct PersistedState {
     /// Exit code of the last failed repair script (`wsl_gate::repair_failure`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wsl_repair_last_exit: Option<i32>,
+    /// The state of another runtime version was forgotten: our distro of
+    /// that version must be unregistered once WSL works, before the import.
+    #[serde(default)]
+    pub old_distro_pending: bool,
 }
 
 impl PersistedState {
@@ -204,6 +209,7 @@ impl PersistedState {
             wsl_repaired_at: None,
             wsl_repair_failures: 0,
             wsl_repair_last_exit: None,
+            old_distro_pending: false,
         }
     }
 
@@ -242,6 +248,19 @@ impl ReadyMarker {
             && !self.runtime_version.is_empty()
             && self.distro == DISTRO_NAME
     }
+}
+
+/// The runtime version on disk when it is not the pinned one.  The state
+/// file decides when there is one (a new attempt rewrites it first); the
+/// valid ready marker decides without it.
+pub(crate) fn other_runtime_version(
+    state_version: Option<&str>, marker: Option<&ReadyMarker>,
+) -> Option<String> {
+    let on_disk = match state_version {
+        Some(version) => version,
+        None => marker.filter(|m| m.is_valid()).map(|m| m.runtime_version.as_str())?,
+    };
+    (on_disk != PINNED_RUNTIME_VERSION).then(|| on_disk.to_string())
 }
 
 #[cfg(test)]
@@ -298,6 +317,22 @@ mod tests {
         assert!(!bad_schema.is_valid());
         let bad_distro = ReadyMarker { distro: "Other".into(), ..valid };
         assert!(!bad_distro.is_valid());
+    }
+
+    #[test]
+    fn another_runtime_version_comes_from_the_state_then_from_the_marker() {
+        let marker = |version: &str| ReadyMarker {
+            schema_version: 1,
+            runtime_version: version.into(),
+            distro: DISTRO_NAME.into(),
+            ..ReadyMarker::default()
+        };
+        assert_eq!(other_runtime_version(Some("0.9.0"), None).as_deref(), Some("0.9.0"));
+        assert_eq!(other_runtime_version(Some(PINNED_RUNTIME_VERSION), Some(&marker("0.9.0"))), None);
+        assert_eq!(other_runtime_version(None, Some(&marker("0.9.0"))).as_deref(), Some("0.9.0"));
+        assert_eq!(other_runtime_version(None, Some(&marker(PINNED_RUNTIME_VERSION))), None);
+        assert_eq!(other_runtime_version(None, Some(&ReadyMarker::default())), None);
+        assert_eq!(other_runtime_version(None, None), None);
     }
 
     #[test]

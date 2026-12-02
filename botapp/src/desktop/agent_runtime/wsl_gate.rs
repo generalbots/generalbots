@@ -5,11 +5,16 @@
 //! key (Windows Update sets it too):
 //! - an install or repair launched in the current boot owes a restart, even
 //!   when `wsl --status` already answers;
-//! - WSL broken with no history: launch `wsl --install` (phase A);
-//! - WSL broken after a failed or ineffective phase A, or seen broken by an
-//!   import: download the pinned WSL package and repair (phase B);
-//! - WSL broken after a repair and a restart: stop and name the manual step,
-//!   so an attempt never loops on prompts or restarts.
+//! - WSL broken, or seen broken by an import: download the pinned WSL
+//!   package and repair.  `wsl --install` is never used: it depends on the
+//!   Store stub, which is what is broken on the machines that need it, and
+//!   it cost a prompt and minutes before the package path ran anyway;
+//! - WSL broken after a repair and a restart, or after
+//!   `MAX_REPAIR_FAILURES` failed repairs: stop and name the manual step, so
+//!   an attempt never loops on prompts or restarts.
+//!
+//! `wsl_install_failed` in a state written by an older version only adds
+//! to the log: such a state goes to the repair like any broken WSL.
 
 use std::io;
 
@@ -47,9 +52,6 @@ pub(crate) const MAX_REPAIR_FAILURES: u32 = 2;
 /// `ERROR_CANCELLED`: the administrator prompt was refused or closed.
 const ERROR_CANCELLED: i32 = 1223;
 
-/// Exit codes of `wsl --install` that mean "installed, restart Windows".
-const INSTALL_OK_CODES: [i32; 3] = [0, 3010, 1641];
-
 /// Words in wsl's output that mean WSL itself does not work (not installed,
 /// class not registered, optional feature off, virtualization off).  Error
 /// tags are the same in every Windows language.
@@ -75,9 +77,7 @@ pub(crate) enum WslGate {
     Ready,
     /// An install or repair ran in this boot: Windows must restart first.
     RebootOwed,
-    /// WSL does not work and nothing was tried: run `wsl --install`.
-    Install,
-    /// `wsl --install` failed or did not help: install the WSL package.
+    /// WSL does not work: install the pinned WSL package.
     Repair,
     /// The repair ran and WSL still does not work: only a manual step is left.
     Manual,
@@ -99,10 +99,7 @@ pub(crate) fn wsl_gate(h: &dyn RuntimeHost, st: Option<&PersistedState>) -> WslG
     if repaired || gave_up {
         return WslGate::Manual;
     }
-    if launched.is_some() || st.is_some_and(|s| s.wsl_install_failed.is_some()) {
-        return WslGate::Repair;
-    }
-    WslGate::Install
+    WslGate::Repair
 }
 
 /// The inputs `wsl_gate` used, for the runtime log.
@@ -128,10 +125,6 @@ fn launched_this_boot(h: &dyn RuntimeHost, launched: Option<i64>) -> bool {
         (Some(_), None) => h.wsl_reboot_pending(),
         (None, _) => false,
     }
-}
-
-pub(crate) fn install_succeeded(exit_code: i32) -> bool {
-    INSTALL_OK_CODES.contains(&exit_code)
 }
 
 /// Plain detail for an elevated step that could not run to the end.
@@ -302,9 +295,26 @@ mod tests {
     }
 
     #[test]
-    fn missing_wsl_without_history_installs_even_with_a_pending_restart() {
+    fn missing_wsl_without_history_repairs_even_with_a_pending_restart() {
         let host = FakeHost::new().with_boot_time(1_000).with_wsl_reboot_pending(true);
-        assert_eq!(wsl_gate(&host, None), WslGate::Install);
+        assert_eq!(wsl_gate(&host, None), WslGate::Repair);
+        assert_eq!(wsl_gate(&host, Some(&PersistedState::new())), WslGate::Repair);
+    }
+
+    #[test]
+    fn an_old_state_from_a_failed_wsl_install_goes_to_the_repair() {
+        let state: PersistedState = serde_json::from_str(
+            r#"{"completed_step":null,"rootfs_file":null,"rootfs_sha256":null,
+                "image_file":null,"image_sha256":null,
+                "release_tag":"gbgov-agent-runtime-v1.0.1","runtime_version":"1.0.1",
+                "wsl_install_failed":-1}"#,
+        )
+        .expect("old state loads");
+        assert_eq!(state.wsl_install_failed, Some(-1));
+        let host = FakeHost::new().with_boot_time(5_000);
+        assert_eq!(wsl_gate(&host, Some(&state)), WslGate::Repair);
+        let host = FakeHost::new().with_boot_time(5_000).with_wsl_installed(true);
+        assert_eq!(wsl_gate(&host, Some(&state)), WslGate::Ready);
     }
 
     #[test]
@@ -338,13 +348,6 @@ mod tests {
         assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Repair);
         st.wsl_repaired_at = Some(1_000);
         assert_eq!(wsl_gate(&host, Some(&st)), WslGate::Ready);
-    }
-
-    #[test]
-    fn exit_codes_that_mean_restart_are_success() {
-        assert!(install_succeeded(0));
-        assert!(install_succeeded(3010));
-        assert!(!install_succeeded(1));
     }
 
     #[test]

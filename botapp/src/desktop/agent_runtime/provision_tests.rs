@@ -109,9 +109,17 @@ fn full_install_when_wsl_already_present() {
     assert!(steps.contains(&"finish".to_string()));
 }
 
+/// The WSL package, faked small but reported with its pinned size and hash.
+fn with_msi(host: FakeHost) -> FakeHost {
+    use crate::desktop::agent_runtime::state::{WSL_MSI_SHA256, WSL_MSI_SIZE, WSL_MSI_URL};
+    host.with_download(WSL_MSI_URL, b"msi".to_vec())
+        .with_download_size(WSL_MSI_URL, WSL_MSI_SIZE)
+        .with_sha256_override(WSL_MSI_SHA256)
+}
+
 #[test]
-fn wsl_install_triggers_elevation_and_reboot() {
-    let host = FakeHost::new()
+fn missing_wsl_runs_the_package_repair_and_owes_a_restart() {
+    let host = with_msi(FakeHost::new())
         .with_download(&manifest_url(), manifest_json());
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
@@ -119,7 +127,8 @@ fn wsl_install_triggers_elevation_and_reboot() {
     assert_eq!(result, Err("needs_reboot"));
     let calls = host.elevated_calls();
     assert_eq!(calls.len(), 1);
-    assert!(calls[0].contains("--install"));
+    assert!(calls[0].starts_with("repair "), "{calls:?}");
+    assert!(!calls[0].contains("--install"));
 }
 
 #[test]
@@ -179,7 +188,7 @@ fn offline_when_manifest_unreachable() {
 
 #[test]
 fn uac_denied_reports_wsl_failed() {
-    let host = FakeHost::new().with_elevated_fail();
+    let host = with_msi(FakeHost::new()).with_elevated_fail();
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("wsl_failed"));
@@ -235,11 +244,16 @@ fn import_unregisters_half_made_entry() {
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     assert!(provision::run(&host, Path::new("/stack"), &events, &cancel).is_ok());
+    // A clean reinstall: the entry without its disk is unregistered, then imported.
+    let commands = host.commands();
+    let unregister = commands.iter().position(|c| c == "--unregister GeneralBotsLite");
+    let import = commands.iter().position(|c| c.starts_with("--import GeneralBotsLite"));
+    assert!(unregister.is_some() && import.is_some() && unregister < import, "{commands:?}");
 }
 
 #[test]
 fn last_error_persisted_on_failure() {
-    let host = FakeHost::new().with_elevated_fail();
+    let host = with_msi(FakeHost::new()).with_elevated_fail();
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     assert!(provision::run(&host, Path::new("/stack"), &events, &cancel).is_err());
@@ -279,8 +293,8 @@ fn downloaded_state() -> PersistedState {
 }
 
 #[test]
-fn first_attempt_without_wsl_launches_install_and_owes_a_restart() {
-    let host = FakeHost::new()
+fn first_attempt_without_wsl_launches_the_repair_and_owes_a_restart() {
+    let host = with_msi(FakeHost::new())
         .with_boot_time(now() - 3_600)
         .with_download(&manifest_url(), manifest_json());
     let events = TestEvents::new();
@@ -295,21 +309,21 @@ fn first_attempt_without_wsl_launches_install_and_owes_a_restart() {
 }
 
 #[test]
-fn install_with_non_zero_exit_code_is_wsl_failed_with_the_code() {
-    let host = FakeHost::new().with_elevated_exit(1);
+fn repair_with_non_zero_exit_code_is_wsl_failed_with_the_code() {
+    let host = with_msi(FakeHost::new()).with_repair_exit(13);
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("wsl_failed"));
     let ps = saved_state(&host);
     let error = ps.last_error.expect("error");
     assert_eq!(error.code, "wsl_failed");
-    assert!(error.detail.contains("exit code 1"), "{}", error.detail);
+    assert!(error.detail.contains("exit code 13"), "{}", error.detail);
     assert!(ps.wsl_install_launched_at.is_none());
 }
 
 #[test]
 fn refused_prompt_is_wsl_failed_with_a_plain_reason() {
-    let host = FakeHost::new().with_elevated_fail();
+    let host = with_msi(FakeHost::new()).with_elevated_fail();
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("wsl_failed"));
@@ -337,8 +351,8 @@ fn second_attempt_while_a_restart_is_owed_neither_downloads_nor_imports() {
 }
 
 #[test]
-fn downloaded_rootfs_with_broken_wsl_and_a_windows_update_restart_installs_not_imports() {
-    let host = full_host()
+fn downloaded_rootfs_with_broken_wsl_and_a_windows_update_restart_repairs_not_imports() {
+    let host = with_msi(full_host())
         .with_wsl_installed(false)
         .with_wsl_reboot_pending(true)
         .with_boot_time(now() - 3_600)
@@ -346,12 +360,18 @@ fn downloaded_rootfs_with_broken_wsl_and_a_windows_update_restart_installs_not_i
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
-    assert_eq!(host.elevated_calls(), vec!["wsl --install --no-distribution".to_string()]);
+    assert_eq!(
+        host.elevated_calls(),
+        vec!["repair /stack/agent-runtime/wsl.3.0.5.0.x64.msi".to_string()]
+    );
     assert!(!events.error_codes().contains(&"import_failed".to_string()));
 }
 
 #[path = "provision_wsl_tests.rs"]
 mod wsl;
+
+#[path = "provision_runtime_tests.rs"]
+mod runtime;
 
 #[test]
 fn import_failure_carries_the_first_line_wsl_printed() {

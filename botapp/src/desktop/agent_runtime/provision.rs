@@ -4,6 +4,10 @@
 
 #[path = "provision_helpers.rs"]
 mod helpers;
+#[path = "provision_image.rs"]
+mod image;
+#[path = "provision_reset.rs"]
+mod reset;
 #[path = "provision_wsl.rs"]
 mod wsl_steps;
 
@@ -54,13 +58,13 @@ fn attempt(
     cancel: &AtomicBool,
 ) -> Result<(), &'static str> {
     let dd = rt_dir.join("distro");
-    let mut st = match h.read_file(sp) {
-        Ok(data) => PersistedState::load(&data).unwrap_or_else(|_| PersistedState::new()),
-        Err(_) => PersistedState::new(),
-    };
+    let loaded = h.read_file(sp).ok().and_then(|data| PersistedState::load(&data).ok());
+    let had_state = loaded.is_some();
+    let mut st = loaded.unwrap_or_else(PersistedState::new);
     // Clear last error at the start of an install attempt.
     st.last_error = None;
     save_state(h, sp, &st);
+    reset::forget_other_runtime(h, sp, rt_dir, &dd, had_state, &mut st);
 
     // ── S1: WSL, checked on every attempt ───────────────────────────
     if cancelled(cancel) { return Err("cancelled"); }
@@ -85,12 +89,12 @@ fn attempt(
             });
             return Err("needs_reboot");
         }
-        WslGate::Install => return Err(wsl_steps::install_wsl(h, events, &mut st, sp, cancel)),
         WslGate::Repair => {
             return Err(wsl_steps::repair_wsl(h, events, &mut st, sp, rt_dir, cancel));
         }
         WslGate::Manual => return Err(wsl_steps::manual_only(h, events, &mut st, sp)),
     }
+    reset::unregister_old_distro(h, events, &mut st, sp, &dd)?;
 
     // ── S2: download rootfs ─────────────────────────────────────────
     if st.completed_step < Some(ProvisionStep::RootfsDownload) {
@@ -136,7 +140,7 @@ fn attempt(
 
     // ── S5: download + import workspace image ───────────────────────
     if st.completed_step < Some(ProvisionStep::ImageImport) {
-        step_image_import(h, events, cancel, &mut st, &rt_dir, &sp)?;
+        image::step_image_import(h, events, cancel, &mut st, rt_dir, sp)?;
     }
 
     // ── S6: write ready.json + cleanup ──────────────────────────────
@@ -170,8 +174,10 @@ fn attempt(
 
 /// S3: Handle the case where the distro is already registered (crash during
 /// a previous import).  If the name is registered with a BasePath inside our
-/// folder and the disk file exists, treat the import as done.  If the name
-/// is registered elsewhere, stop.  Otherwise unregister the half-made entry.
+/// folder and the disk file exists, treat the import as done: a distro of
+/// another runtime version was already unregistered by `reset`.  If the
+/// name is registered elsewhere, stop.  Otherwise unregister the half-made
+/// entry.
 fn step_import_distro(
     h: &dyn RuntimeHost,
     events: &dyn ProvisionEvents,
@@ -197,7 +203,9 @@ fn step_import_distro(
                 // Check if the disk file exists (import completed).
                 let vhdx = base.join("ext4.vhdx");
                 if h.file_exists(&vhdx) {
-                    log::info!("agent_runtime: distro already imported (found {})", vhdx.display());
+                    runtime_log::line(h, sp, &format!(
+                        "distro_import: kept, already imported for this runtime ({})", vhdx.display(),
+                    ));
                     emit_progress(events, "distro_import", 0, 0, 100);
                     st.completed_step = Some(ProvisionStep::DistroImport);
                     save_state(h, sp, st);
@@ -253,7 +261,11 @@ fn step_import_distro(
         }
     }
 
-    // Best-effort sparse VHDX.
+    // Best-effort sparse VHDX.  Right after the import the disk is still
+    // attached ("VHD is in use"): stop the distro first; first boot starts
+    // it again.
+    let terminated = h.run_command(&ws, &["--terminate", DISTRO_NAME]);
+    runtime_log::command(h, sp, "wsl --terminate (before set-sparse)", &terminated);
     let sparse = h.run_command(&ws, &["--manage", DISTRO_NAME, "--set-sparse", "true"]);
     runtime_log::command(h, sp, "wsl --manage --set-sparse", &sparse);
 
@@ -311,104 +323,6 @@ fn step_first_boot(
     }
     emit_progress(events, "first_boot", 0, 0, 100);
     st.completed_step = Some(ProvisionStep::FirstBoot);
-    save_state(h, sp, st);
-    Ok(())
-}
-
-fn step_image_import(
-    h: &dyn RuntimeHost,
-    events: &dyn ProvisionEvents,
-    cancel: &AtomicBool,
-    st: &mut PersistedState,
-    rt_dir: &Path,
-    sp: &Path,
-) -> Result<(), &'static str> {
-    if cancelled(cancel) { return Err("cancelled"); }
-    emit_progress(events, "image_download", 0, 0, 0);
-    runtime_log::line(h, sp, "step image_download and image_import");
-    let image_file = st.image_file.as_deref().ok_or("unknown")?;
-    let image_sha = st.image_sha256.as_deref().ok_or("unknown")?;
-    let image_path = rt_dir.join(image_file);
-    let manifest = fetch_manifest(h, events)?;
-    download_and_verify(
-        h, &super::state::asset_url(image_file), &image_path,
-        manifest.workspace_image.size, image_sha,
-        "image_download", events, cancel,
-    )?;
-    emit_progress(events, "image_import", 0, 0, 0);
-
-    // Convert Windows path to WSL path.  After first boot the distro is
-    // running, so use `wslpath -u` for an authoritative answer.
-    let win_path = image_path.to_string_lossy();
-    let wsl = wsl_exe();
-    let ws = wsl.to_string_lossy();
-    let wsl_path = match h.run_command(
-        &ws, &["-d", DISTRO_NAME, "--exec", "wslpath", "-u", &win_path],
-    ) {
-        Ok((0, stdout, _)) if !stdout.trim().is_empty() => stdout.trim().to_string(),
-        _ => {
-            // Fallback to heuristic conversion.
-            helpers::windows_to_wsl_path(&win_path).map_err(|detail| {
-                record_error(st, "image_import", "import_failed", &detail);
-                save_state(h, sp, st);
-                events.error(ErrorEvent {
-                    step: "image_import", code: "import_failed", detail,
-                });
-                "import_failed"
-            })?
-        }
-    };
-
-    // Each argument is a separate argv element -- never through a shell.
-    let result = h.run_command(
-        &ws,
-        &["-d", DISTRO_NAME, "--exec", "incus", "image", "import",
-          &wsl_path, "--alias", "gb-workspace-office"],
-    );
-    runtime_log::command(h, sp, "incus image import", &result);
-    match result {
-        Ok((0, _, _)) => {}
-        Ok((exit, stdout, stderr)) => {
-            log::warn!("agent_runtime: incus image import failed ({exit}): {}", stderr.trim());
-            let detail = wsl_gate::failure_detail("incus image import", exit, &stderr, &stdout);
-            fail_step(h, events, st, sp, "image_import", "import_failed", detail);
-            return Err("import_failed");
-        }
-        Err(e) => {
-            log::warn!("agent_runtime: incus image import failed: {e}");
-            record_error(st, "image_import", "import_failed", "could not run incus image import");
-            save_state(h, sp, st);
-            events.error(ErrorEvent {
-                step: "image_import", code: "import_failed",
-                detail: "could not run incus image import".into(),
-            });
-            return Err("import_failed");
-        }
-    }
-
-    if let Some(fp) = manifest.workspace_image.incus_fingerprint.as_deref() {
-        let result = h.run_command(
-            &ws,
-            &["-d", DISTRO_NAME, "--exec", "incus", "image", "info",
-              "gb-workspace-office"],
-        );
-        runtime_log::command(h, sp, "incus image info", &result);
-        match result {
-            Ok((0, stdout, _)) if stdout.contains(fp) => {}
-            _ => {
-                record_error(st, "image_import", "checksum", "Incus fingerprint mismatch");
-                save_state(h, sp, st);
-                events.error(ErrorEvent {
-                    step: "image_import", code: "checksum",
-                    detail: "Incus fingerprint mismatch".into(),
-                });
-                return Err("checksum");
-            }
-        }
-    }
-
-    emit_progress(events, "image_import", 0, 0, 100);
-    st.completed_step = Some(ProvisionStep::ImageImport);
     save_state(h, sp, st);
     Ok(())
 }

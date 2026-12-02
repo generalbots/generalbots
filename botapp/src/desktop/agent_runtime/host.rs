@@ -82,18 +82,12 @@ pub(crate) trait RuntimeHost: Send + Sync {
         &self, program: &str, args: &[&str],
     ) -> io::Result<(i32, String, String)>;
 
-    /// Run `wsl.exe --install --no-distribution` through a UAC prompt.
-    /// Takes no caller-supplied arguments: the elevated command line is
-    /// fixed so nothing user-controlled can reach it.
-    /// Waits for the install to end and returns its exit code; a refused
-    /// prompt is an error, `cancel` returning true stops the wait with
-    /// `ErrorKind::Interrupted` (the elevated process keeps running).
-    fn run_wsl_install_elevated(&self, cancel: &dyn Fn() -> bool) -> io::Result<i32>;
-
     /// Run the fixed repair script (`wsl_repair_script`) elevated on the
     /// package downloaded at `msi`: it checks the package's SHA-256 again
-    /// after copying it out of the user's reach.  Waits like
-    /// `run_wsl_install_elevated` and returns the script's exit code.
+    /// after copying it out of the user's reach.  Waits for the script to
+    /// end and returns its exit code; a refused prompt is an error, `cancel`
+    /// returning true stops the wait with `ErrorKind::Interrupted` (the
+    /// elevated process keeps running).
     fn run_wsl_repair_elevated(&self, msi: &Path, cancel: &dyn Fn() -> bool) -> io::Result<i32>;
 
     fn download(
@@ -218,14 +212,6 @@ impl RuntimeHost for SystemHost {
         let stdout = super::wsl_gate::decode_output(&output.stdout);
         let stderr = super::wsl_gate::decode_output(&output.stderr);
         Ok((code, stdout, stderr))
-    }
-
-    fn run_wsl_install_elevated(&self, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
-        #[cfg(windows)] { windows_impl::run_wsl_install_elevated(cancel) }
-        #[cfg(not(windows))] {
-            let _ = cancel;
-            Err(io::Error::new(io::ErrorKind::Unsupported, "elevation not available"))
-        }
     }
 
     fn run_wsl_repair_elevated(&self, msi: &Path, cancel: &dyn Fn() -> bool) -> io::Result<i32> {

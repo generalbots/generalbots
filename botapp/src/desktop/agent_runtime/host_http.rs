@@ -105,8 +105,9 @@ pub(super) fn download_with_resume(
         if let Some(location) = response.headers().get("location") {
             let loc = location.to_str().unwrap_or("");
             if host_allowed(loc) {
-                // Retry with the new URL from the start (no resume on redirect).
-                let _ = std::fs::remove_file(dest);
+                // GitHub answers every release download with a redirect to
+                // its CDN: keep the partial file so the CDN request resumes
+                // it (a 200 answer truncates it below).
                 return download_with_resume(loc, dest, expected_size, on_progress, cancel);
             }
         }

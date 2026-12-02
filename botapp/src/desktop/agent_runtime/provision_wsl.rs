@@ -1,10 +1,9 @@
-//! S1 when WSL does not work: the elevated install (phase A), the repair
-//! with the pinned WSL package (phase B), the manual step, and what a
-//! failed `wsl --import` says about WSL itself.
+//! S1 when WSL does not work: the repair with the pinned WSL package, the
+//! manual step, and what a failed `wsl --import` says about WSL itself.
 //!
 //! The launch stamp is written before the elevated wait, so an app closed
 //! during the wait still owes a restart instead of starting a second
-//! install, and is cleared when the elevated step failed.  A failed repair
+//! repair, and is cleared when the elevated step failed.  A failed repair
 //! keeps the downloaded package for the next try and is counted; after
 //! `wsl_gate::MAX_REPAIR_FAILURES` only the manual step is left.
 
@@ -65,29 +64,6 @@ fn remove_package(h: &dyn RuntimeHost, msi: &Path) {
     }
 }
 
-/// Phase A: elevated `wsl --install --no-distribution`.
-pub(super) fn install_wsl(
-    h: &dyn RuntimeHost, events: &dyn ProvisionEvents, st: &mut PersistedState, sp: &Path,
-    cancel: &AtomicBool,
-) -> &'static str {
-    emit_progress(events, "wsl", 0, 0, 0);
-    mark_launched(h, st, sp);
-    let result = h.run_wsl_install_elevated(&|| cancelled(cancel));
-    runtime_log::line(h, sp, &format!("elevated wsl --install --no-distribution: {result:?}"));
-    match result {
-        Ok(exit) if wsl_gate::install_succeeded(exit) => {
-            st.wsl_install_failed = None;
-            restart_owed(h, events, st, sp)
-        }
-        Ok(exit) => {
-            st.wsl_install_launched_at = None;
-            st.wsl_install_failed = Some(exit);
-            failed(h, events, st, sp, format!("the WSL install ended with exit code {exit}"))
-        }
-        Err(e) => elevated_error(h, events, st, sp, &e),
-    }
-}
-
 /// A package kept from an earlier repair, checked again by size and hash.
 /// A full-size file with the wrong hash is removed.
 fn kept_package(h: &dyn RuntimeHost, msi: &Path) -> bool {
@@ -130,8 +106,8 @@ fn fetch_package(
     result
 }
 
-/// Phase B: the pinned WSL package, then one elevated, hidden step
-/// enables Virtual Machine Platform and installs it.
+/// The pinned WSL package, then one elevated, hidden step enables Virtual
+/// Machine Platform and installs it.
 pub(super) fn repair_wsl(
     h: &dyn RuntimeHost, events: &dyn ProvisionEvents, st: &mut PersistedState, sp: &Path,
     rt_dir: &Path, cancel: &AtomicBool,

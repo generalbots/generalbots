@@ -200,14 +200,6 @@ fn wide(text: &OsStr) -> Vec<u16> {
     text.encode_wide().chain(Some(0)).collect()
 }
 
-/// Runs exactly `<System32>\wsl.exe --install --no-distribution` through
-/// a UAC prompt with its console hidden, waits for it and returns its exit
-/// code.  Takes no caller-supplied arguments: the elevated command line is
-/// fixed so nothing user-controlled can reach it.
-pub(super) fn run_wsl_install_elevated(cancel: &dyn Fn() -> bool) -> io::Result<i32> {
-    run_elevated(&wsl_exe_path(), "--install --no-distribution", cancel)
-}
-
 /// Runs the fixed repair script (`wsl_repair_script`) in an elevated,
 /// hidden Windows PowerShell.  The script's only variable is `msi`, quoted
 /// as a PowerShell literal; it re-checks the package's SHA-256 after

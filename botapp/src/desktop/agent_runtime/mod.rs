@@ -41,14 +41,14 @@ pub(crate) mod tests {
         wsl_installed: bool,
         virtualization: bool,
         wsl_reboot_pending: bool,
-        distros: HashMap<String, String>,
+        distros: Mutex<HashMap<String, String>>,
         files: Mutex<HashMap<String, Vec<u8>>>,
         file_sizes: HashMap<String, u64>,
         disk_space: u64,
-        command_results: Mutex<HashMap<String, (i32, String, String)>>,
+        command_results: Mutex<HashMap<String, Vec<(i32, String, String)>>>,
+        commands: Mutex<Vec<String>>,
         elevated_calls: Mutex<Vec<String>>,
         elevated_fail: bool,
-        elevated_exit: i32,
         elevated_blocks: bool,
         repair_exit: i32,
         boot_time: Option<i64>,
@@ -68,14 +68,14 @@ pub(crate) mod tests {
                 wsl_installed: false,
                 virtualization: true,
                 wsl_reboot_pending: false,
-                distros: HashMap::new(),
+                distros: Mutex::new(HashMap::new()),
                 files: Mutex::new(HashMap::new()),
                 file_sizes: HashMap::new(),
                 disk_space: 100 * 1024 * 1024 * 1024,
                 command_results: Mutex::new(HashMap::new()),
+                commands: Mutex::new(Vec::new()),
                 elevated_calls: Mutex::new(Vec::new()),
                 elevated_fail: false,
-                elevated_exit: 0,
                 elevated_blocks: false,
                 repair_exit: 0,
                 boot_time: None,
@@ -108,8 +108,8 @@ pub(crate) mod tests {
         pub(crate) fn with_wsl_reboot_pending(mut self, pending: bool) -> Self {
             self.wsl_reboot_pending = pending; self
         }
-        pub(crate) fn with_distro(mut self, name: &str, base_path: &str) -> Self {
-            self.distros.insert(name.into(), base_path.into()); self
+        pub(crate) fn with_distro(self, name: &str, base_path: &str) -> Self {
+            self.distros.lock().expect("lock").insert(name.into(), base_path.into()); self
         }
         pub(crate) fn with_file(self, path: &str, data: Vec<u8>) -> Self {
             self.files.lock().expect("lock").insert(path.into(), data); self
@@ -121,18 +121,28 @@ pub(crate) mod tests {
         pub(crate) fn with_disk_space(mut self, bytes: u64) -> Self {
             self.disk_space = bytes; self
         }
+        /// Every command whose line (program and arguments joined by spaces)
+        /// contains `key` answers this; the longest matching key wins.
         pub(crate) fn with_command_result(
             self, key: &str, code: i32, stdout: &str, stderr: &str,
         ) -> Self {
-            self.command_results.lock().expect("lock")
-                .insert(key.into(), (code, stdout.into(), stderr.into()));
+            self.with_command_results(key, &[(code, stdout, stderr)])
+        }
+        /// Like `with_command_result`, one answer per call in order; the
+        /// last answer repeats.
+        pub(crate) fn with_command_results(self, key: &str, answers: &[(i32, &str, &str)]) -> Self {
+            let answers = answers.iter()
+                .map(|(code, out, err)| (*code, out.to_string(), err.to_string()))
+                .collect();
+            self.command_results.lock().expect("lock").insert(key.into(), answers);
             self
+        }
+        /// The arguments of every command run, joined by spaces, in order.
+        pub(crate) fn commands(&self) -> Vec<String> {
+            self.commands.lock().expect("lock").clone()
         }
         pub(crate) fn with_elevated_fail(mut self) -> Self {
             self.elevated_fail = true; self
-        }
-        pub(crate) fn with_elevated_exit(mut self, code: i32) -> Self {
-            self.elevated_exit = code; self
         }
         /// The elevated step runs until the cancel flag is set.
         pub(crate) fn with_elevated_blocking(mut self) -> Self {
@@ -189,10 +199,10 @@ pub(crate) mod tests {
         fn boot_time_unix(&self) -> Option<i64> { self.boot_time }
 
         fn distro_registered(&self, name: &str) -> bool {
-            self.distros.contains_key(name)
+            self.distros.lock().expect("lock").contains_key(name)
         }
         fn distro_base_path(&self, name: &str) -> Option<PathBuf> {
-            self.distros.get(name).map(PathBuf::from)
+            self.distros.lock().expect("lock").get(name).map(PathBuf::from)
         }
         fn file_exists(&self, path: &Path) -> bool {
             let key = path.to_string_lossy().replace('\\', "/");
@@ -236,21 +246,38 @@ pub(crate) mod tests {
             Ok(hex::encode(hasher.finalize()))
         }
         fn run_command(
-            &self, program: &str, _args: &[&str],
+            &self, program: &str, args: &[&str],
         ) -> io::Result<(i32, String, String)> {
-            let results = self.command_results.lock().expect("lock");
-            for (key, result) in results.iter() {
-                if program.contains(key) { return Ok(result.clone()); }
+            let joined = args.join(" ");
+            self.commands.lock().expect("lock").push(joined.clone());
+            let line = format!("{program} {joined}");
+            let mut results = self.command_results.lock().expect("lock");
+            let key = results.keys()
+                .filter(|key| line.contains(key.as_str()))
+                .max_by_key(|key| key.len())
+                .cloned();
+            let answers = match key {
+                Some(key) => results.get_mut(&key),
+                None => None,
+            };
+            let result = match answers {
+                Some(answers) if answers.len() > 1 => answers.remove(0),
+                Some(answers) => answers.first().cloned().unwrap_or_default(),
+                None => (0, String::new(), String::new()),
+            };
+            // Unregistering deletes the distro and its disk, as wsl.exe does.
+            if result.0 == 0 && args.len() == 2 && args[0] == "--unregister" {
+                let base = self.distros.lock().expect("lock").remove(args[1]);
+                if let Some(base) = base {
+                    self.files.lock().expect("lock").remove(&format!("{base}/ext4.vhdx"));
+                }
             }
-            Ok((0, String::new(), String::new()))
+            Ok(result)
         }
         fn append_file(&self, path: &Path, data: &[u8]) -> io::Result<()> {
             let key = path.to_string_lossy().replace('\\', "/");
             self.files.lock().expect("lock").entry(key).or_default().extend_from_slice(data);
             Ok(())
-        }
-        fn run_wsl_install_elevated(&self, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
-            self.elevated("wsl --install --no-distribution".into(), self.elevated_exit, cancel)
         }
         fn run_wsl_repair_elevated(&self, msi: &Path, cancel: &dyn Fn() -> bool) -> io::Result<i32> {
             let call = format!("repair {}", msi.to_string_lossy().replace('\\', "/"));

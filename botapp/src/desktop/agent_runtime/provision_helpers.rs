@@ -139,7 +139,22 @@ pub(super) fn windows_to_wsl_path(win_path: &str) -> Result<String, String> {
     }
 }
 
-/// Download an asset with resume, verify size and SHA-256.
+/// Whether `dest` already holds the whole asset: a full-size file with the
+/// expected SHA-256.  A full-size file with another hash is removed, so a
+/// resumed download cannot append to it.
+fn already_downloaded(host: &dyn RuntimeHost, dest: &Path, size: u64, sha: &str) -> bool {
+    if !host.file_len(dest).is_ok_and(|len| len == size) {
+        return false;
+    }
+    if verify_sha256(host, dest, sha) {
+        return true;
+    }
+    let _ = host.remove_file(dest);
+    false
+}
+
+/// Download an asset with resume, verify size and SHA-256.  An asset kept
+/// from an earlier attempt that still verifies is not downloaded again.
 pub(super) fn download_and_verify(
     host: &dyn RuntimeHost,
     url: &str,
@@ -150,6 +165,11 @@ pub(super) fn download_and_verify(
     events: &dyn ProvisionEvents,
     cancel: &AtomicBool,
 ) -> Result<(), &'static str> {
+    if already_downloaded(host, dest, expected_size, expected_sha) {
+        log::info!("agent_runtime: {} already downloaded and verified", dest.display());
+        emit_progress(events, step_name, expected_size, expected_size, 100);
+        return Ok(());
+    }
     let download_result = host.download(
         url,
         dest,

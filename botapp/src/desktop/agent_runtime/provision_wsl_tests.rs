@@ -1,27 +1,17 @@
-//! Tests for S1 when WSL does not work: install, repair, restart, manual
-//! step and the virtualization outcome.
+//! Tests for S1 when WSL does not work: repair, restart, manual step and
+//! the virtualization outcome.
 
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::desktop::agent_runtime::state::{
-    LastError, WSL_MSI_SHA256, WSL_MSI_SIZE, WSL_MSI_URL,
-};
+use crate::desktop::agent_runtime::state::{LastError, WSL_MSI_SHA256, WSL_MSI_SIZE};
 use crate::desktop::agent_runtime::wsl_gate::MANUAL_DETAIL;
 
-const INSTALL: &str = "wsl --install --no-distribution";
 const REPAIR: &str = "repair /stack/agent-runtime/wsl.3.0.5.0.x64.msi";
 const MSI: &str = "/stack/agent-runtime/wsl.3.0.5.0.x64.msi";
 const LOG: &str = "/stack/logs/agent-runtime.log";
 const HCS_FAILURE: &str = "Error: 0x80370102 The virtual machine could not be started.\r\n\
      Error code: Wsl/Service/RegisterDistro/CreateVm/HCS/HCS_E_HYPERV_NOT_INSTALLED\r\n";
-
-/// The WSL package, faked small but reported with its pinned size and hash.
-fn with_msi(host: FakeHost) -> FakeHost {
-    host.with_download(WSL_MSI_URL, b"msi".to_vec())
-        .with_download_size(WSL_MSI_URL, WSL_MSI_SIZE)
-        .with_sha256_override(WSL_MSI_SHA256)
-}
 
 /// The owner's machine: rootfs downloaded, import failed, no stamps.
 fn machine_state() -> PersistedState {
@@ -40,24 +30,18 @@ fn run(host: &FakeHost) -> (Result<(), &'static str>, TestEvents) {
 }
 
 #[test]
-fn this_machine_launches_the_install_at_once_then_repairs_when_it_fails() {
+fn this_machine_goes_straight_to_the_package_repair() {
     let host = with_msi(FakeHost::new())
         .with_boot_time(now() - 3_600)
         .with_wsl_reboot_pending(true)
-        .with_elevated_exit(1)
         .with_file("/stack/agent-runtime/state.json", machine_state().to_json().expect("json"));
     let (result, events) = run(&host);
-    assert_eq!(result, Err("wsl_failed"));
-    assert_eq!(host.elevated_calls(), vec![INSTALL.to_string()]);
-    assert!(!events.error_codes().contains(&"needs_reboot".to_string()));
-    let ps = saved_state(&host);
-    assert_eq!(ps.wsl_install_failed, Some(1));
-    assert!(ps.wsl_install_launched_at.is_none());
-
-    let (result, events) = run(&host);
     assert_eq!(result, Err("needs_reboot"));
-    assert_eq!(host.elevated_calls(), vec![INSTALL.to_string(), REPAIR.to_string()]);
-    assert!(events.progress_steps().contains(&"wsl_download".to_string()));
+    assert_eq!(host.elevated_calls(), vec![REPAIR.to_string()]);
+    let steps = events.progress_steps();
+    let download = steps.iter().position(|s| s == "wsl_download");
+    let elevated = steps.iter().position(|s| s == "wsl");
+    assert!(download.is_some() && download < elevated, "{steps:?}");
     let ps = saved_state(&host);
     assert!(ps.wsl_repaired_at.is_some() && ps.wsl_install_launched_at.is_some());
     assert!(!ps.wsl_repair_wanted && ps.wsl_install_failed.is_none() && ps.last_error.is_none());
@@ -66,7 +50,7 @@ fn this_machine_launches_the_install_at_once_then_repairs_when_it_fails() {
     // The same boot: a restart is owed, nothing elevated runs again.
     let (result, _) = run(&host);
     assert_eq!(result, Err("needs_reboot"));
-    assert_eq!(host.elevated_calls().len(), 2);
+    assert_eq!(host.elevated_calls().len(), 1);
 }
 
 #[test]
@@ -130,9 +114,7 @@ fn a_repair_that_did_not_help_ends_on_the_manual_step_without_prompts() {
 fn a_failed_repair_stays_next_once_then_only_the_manual_step_is_left() {
     let host = with_msi(FakeHost::new())
         .with_boot_time(now() - 3_600)
-        .with_elevated_exit(1)
         .with_repair_exit(11_603);
-    assert_eq!(run(&host).0, Err("wsl_failed"));
 
     // First failed repair: the detail names the Windows Installer code, the
     // package is kept and the repair stays next.
@@ -157,7 +139,7 @@ fn a_failed_repair_stays_next_once_then_only_the_manual_step_is_left() {
     // Third attempt: no administrator prompt, the same manual step.
     assert_eq!(run(&host).0, Err("wsl_failed"));
     assert_eq!(saved_state(&host).last_error.expect("error").detail, manual);
-    assert_eq!(host.elevated_calls(), vec![INSTALL.to_string(), REPAIR.to_string(), REPAIR.to_string()]);
+    assert_eq!(host.elevated_calls(), vec![REPAIR.to_string(), REPAIR.to_string()]);
     let log = String::from_utf8(host.read_file(Path::new(LOG)).expect("log")).expect("utf8");
     assert!(log.contains("wsl repair failed (2 of 2): Windows Installer code 1603"), "{log}");
 }
@@ -254,7 +236,7 @@ fn a_virtual_machine_that_cannot_start_asks_for_the_repair_then_for_the_firmware
 
 #[test]
 fn cancel_during_the_elevated_wait_returns_promptly_and_keeps_the_stamp() {
-    let host = FakeHost::new().with_boot_time(now() - 3_600).with_elevated_blocking();
+    let host = with_msi(FakeHost::new()).with_boot_time(now() - 3_600).with_elevated_blocking();
     let events = TestEvents::new();
     let cancel = AtomicBool::new(false);
     let (result, took) = std::thread::scope(|scope| {
@@ -270,7 +252,7 @@ fn cancel_during_the_elevated_wait_returns_promptly_and_keeps_the_stamp() {
     assert!(took < Duration::from_secs(3), "{took:?}");
     assert!(saved_state(&host).wsl_install_launched_at.is_some());
 
-    // The install may still be running: the next attempt owes a restart.
+    // The repair may still be running: the next attempt owes a restart.
     cancel.store(false, std::sync::atomic::Ordering::SeqCst);
     assert_eq!(provision::run(&host, Path::new("/stack"), &events, &cancel), Err("needs_reboot"));
     assert_eq!(host.elevated_calls().len(), 1);
@@ -278,11 +260,12 @@ fn cancel_during_the_elevated_wait_returns_promptly_and_keeps_the_stamp() {
 
 #[test]
 fn the_attempt_writes_its_own_log() {
-    let host = FakeHost::new().with_boot_time(now() - 3_600).with_elevated_exit(1);
+    let host = with_msi(FakeHost::new()).with_boot_time(now() - 3_600).with_repair_exit(13);
     assert_eq!(run(&host).0, Err("wsl_failed"));
     let log = host.read_file(Path::new("/stack/logs/agent-runtime.log")).expect("log");
     let text = String::from_utf8(log).expect("utf8");
-    assert!(text.contains("wsl gate: Install"), "{text}");
-    assert!(text.contains("elevated wsl --install --no-distribution: Ok(1)"), "{text}");
+    assert!(text.contains("wsl gate: Repair"), "{text}");
+    assert!(text.contains("elevated wsl repair: Ok(13)"), "{text}");
+    assert!(!text.contains("--install"), "{text}");
     assert!(text.contains("attempt ended: Err(\"wsl_failed\")"), "{text}");
 }
