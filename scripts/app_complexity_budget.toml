@@ -296,12 +296,12 @@ loc = 15721
 [apps."sheet"]
 routes = 0
 js_modules = 117
-loc = 28484
+loc = 28513
 
 [apps."slides"]
 routes = 0
 js_modules = 99
-loc = 22174
+loc = 22190
 
 [apps."social"]
 routes = 6

@@ -85,3 +85,4 @@ tax-issue-nfe = NFe 발행
 tax-issue-nfse = NFSe 발행
 tax-issue-cte = CT-e 발행
 docs-share-save-first = 공유하기 전에 문서를 저장하세요.
+sheet-cell-comment-needs-save = 먼저 스프레드시트를 저장한 후 셀에 댓글을 남기세요.

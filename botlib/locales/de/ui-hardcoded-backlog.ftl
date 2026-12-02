@@ -85,3 +85,4 @@ tax-issue-nfe = NFe ausstellen
 tax-issue-nfse = NFSe ausstellen
 tax-issue-cte = CT-e ausstellen
 docs-share-save-first = Speichere das Dokument, bevor du es teilst.
+sheet-cell-comment-needs-save = Speichern Sie zuerst die Tabelle und kommentieren Sie dann eine Zelle.

@@ -99,7 +99,7 @@
     resolveSheetId(function (id) {
       if (!id || id === "current") {
         if (window.GBModal && window.GBModal.alert) {
-          window.GBModal.alert("Save the spreadsheet first, then comment on a cell.");
+          window.GBModal.alert(window.gbT ? window.gbT("sheet-cell-comment-needs-save", "Save the spreadsheet first, then comment on a cell.") : "Save the spreadsheet first, then comment on a cell.");
         }
         return;
       }
