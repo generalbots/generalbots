@@ -1679,7 +1679,7 @@ jobs:
       # `toolcall` free model rejects any request without a tools array, and the
       # bot's first turn carries none.) Re-check the gateway's model list if the
       # UAT starts failing again.
-      LLM_MODEL: nvidia/nemotron-3.5-lightning:free
+      LLM_MODEL: baidu/ernie-5.5-flash-preview:free
       LLM_KEY: ""
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
