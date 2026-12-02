@@ -1803,6 +1803,8 @@ jobs:
             /tmp/opencode/uat-vm-pdf-*.png
             /tmp/botserver-smoke.log
             /tmp/botui-smoke.log
+            /tmp/mock-llm.log
+            /tmp/mock-llm-requests.log
             /tmp/chrome-smoke.log
             /tmp/mock-zitadel.log
           if-no-files-found: ignore

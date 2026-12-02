@@ -129,20 +129,29 @@ def vm_pdf_decision(body: dict[str, Any]) -> tuple[str, str]:
     """One scripted conversation, in the order the chat pipeline asks.
 
     A tool-less turn is an intent/classification call and only needs a short
-    answer; the first tool-bearing turn proposes the command; every later turn
-    has the tool result in the history and reports the file it wrote.
-    Returns ("tool", command) or ("text", reply).
+    answer; the first tool-bearing turn emits the botserver `__tool_call__`
+    JSON for `terminal_run`; every later turn has that call in the history and
+    reports the file the command wrote.
+    Returns ("text", reply) in every case.
     """
     tools = body.get("tools") or []
     messages = body.get("messages") or []
     if not tools:
         return ("text", "ok")
-    if any(
-        isinstance(message, dict) and message.get("role") in ("tool", "function")
-        for message in messages
-    ):
+    if "__tool_call__" in json.dumps(messages):
+        # The tool ran: the pipeline fed its result back into the history.
         return ("text", PDF_REPORT)
-    return ("tool", PDF_COMMAND)
+    # The botserver tool protocol is a JSON object in the assistant's text, not
+    # the OpenAI `tool_calls` field (see tool_exec::parse).
+    call = json.dumps(
+        {
+            "__tool_call__": True,
+            "name": "terminal_run",
+            "arguments": json.dumps({"command": PDF_COMMAND}, separators=(",", ":")),
+        },
+        separators=(",", ":"),
+    )
+    return ("text", call)
 
 
 def _reply_for(user_text: str, digest: str) -> str:
@@ -354,40 +363,7 @@ class Handler(BaseHTTPRequestHandler):
         )
 
         if MODE == "vm_pdf":
-            kind, value = vm_pdf_decision(body)
-            if kind == "text":
-                reply = value
-            else:
-                tool_call = {
-                    "index": 0,
-                    "id": f"call_mock_{digest}",
-                    "type": "function",
-                    "function": {
-                        "name": "terminal_run",
-                        "arguments": json.dumps({"command": value}, separators=(",", ":")),
-                    },
-                }
-                if not stream:
-                    self._send_json(
-                        {
-                            "id": f"chatcmpl-mock-{digest}",
-                            "object": "chat.completion",
-                            "created": created,
-                            "model": req_model,
-                            "choices": [
-                                {
-                                    "index": 0,
-                                    "message": {"role": "assistant", "content": None, "tool_calls": [tool_call]},
-                                    "finish_reason": "tool_calls",
-                                }
-                            ],
-                            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-                        }
-                    )
-                    return
-                self._send_tool_stream(digest, tool_call, created=created, model=req_model)
-                return
-
+            _, reply = vm_pdf_decision(body)
         elif MODE == "tool":
             tool_call = {
                 "index": 0,
@@ -507,15 +483,16 @@ def self_test() -> int:
                 "tools": [{"type": "function", "function": {"name": "terminal_run"}}],
                 "messages": [{"role": "user", "content": "make me a pdf of brazil"}],
             },
-            "tool",
-            PDF_COMMAND,
+            "text",
+            '__tool_call__',
         ),
         (
             {
                 "tools": [{"type": "function", "function": {"name": "terminal_run"}}],
                 "messages": [
                     {"role": "user", "content": "make me a pdf of brazil"},
-                    {"role": "tool", "tool_call_id": "x", "content": "exit code: 0"},
+                    {"role": "assistant", "content": '{"__tool_call__": true, "name": "terminal_run"}'},
+                    {"role": "user", "content": "exit code: 0"},
                 ],
             },
             "text",
@@ -524,6 +501,16 @@ def self_test() -> int:
     ]
     for body, want_kind, want_value in steps:
         kind, value = vm_pdf_decision(body)
+        if want_kind == "text" and want_value == "__tool_call__":
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                print(f"SELFTEST FAIL: the tool turn is not JSON: {value[:80]}")
+                return 1
+            if parsed.get("name") != "terminal_run" or "__tool_call__" not in parsed:
+                print(f"SELFTEST FAIL: not a terminal_run call: {parsed}")
+                return 1
+            want_value = value
         if (kind, value) != (want_kind, want_value):
             print(f"SELFTEST FAIL: {body} -> {kind!r}, wanted {want_kind!r}")
             return 1
