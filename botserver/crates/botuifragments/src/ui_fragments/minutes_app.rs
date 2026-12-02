@@ -230,7 +230,7 @@ async fn transcripts(headers: HeaderMap) -> Result<Html<String>, (StatusCode, St
                 return Ok(Html(r#"<div class="gb-empty">Nenhuma transcrição disponível.</div>"#.to_string()));
             }
             let cards = arr.iter().filter_map(|t| {
-                let meeting = t.get("meeting_id")?.as_str()?.to_string();
+                let meeting = t.get("title").and_then(|v| v.as_str()).filter(|v| !v.trim().is_empty()).or_else(|| t.get("meeting_id").and_then(|v| v.as_str()))?;
                 let content = t.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let created = t.get("created_at").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let wc = t.get("word_count").and_then(|v| v.as_u64()).unwrap_or(0);

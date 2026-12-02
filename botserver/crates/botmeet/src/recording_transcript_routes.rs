@@ -28,10 +28,11 @@ use crate::recording_routes::{
 use crate::stt::{upload_name_for, SttEndpoint};
 use crate::webinar_types::RecordingStatus;
 
-/// The org and bot that own a room, needed by the transcript row's NOT NULL
-/// tenant columns.
-async fn room_owner(state: &Arc<AppState>, room_id: Uuid) -> Result<(Uuid, Uuid), RouteError> {
-    use botschema::meeting_rooms::dsl::{bot_id, id, meeting_rooms, org_id};
+/// The org, bot and branch that own a room, needed by the transcript row's
+/// tenant columns. The branch is also what the Minutes transcripts reader
+/// scopes on (#3049).
+async fn room_owner(state: &Arc<AppState>, room_id: Uuid) -> Result<(Uuid, Uuid, Uuid), RouteError> {
+    use botschema::meeting_rooms::dsl::{bot_id, branch_id, id, meeting_rooms, org_id};
 
     let pool = state.conn.clone();
     let result = tokio::task::spawn_blocking(move || {
@@ -40,8 +41,8 @@ async fn room_owner(state: &Arc<AppState>, room_id: Uuid) -> Result<(Uuid, Uuid)
             .map_err(|e| format!("Failed to acquire connection: {e}"))?;
         meeting_rooms
             .filter(id.eq(room_id))
-            .select((org_id, bot_id))
-            .first::<(Uuid, Uuid)>(&mut conn)
+            .select((org_id, bot_id, branch_id))
+            .first::<(Uuid, Uuid, Uuid)>(&mut conn)
             .optional()
             .map_err(|e| format!("Failed to query room owner: {e}"))
     })
@@ -100,7 +101,7 @@ pub async fn transcribe_recording(
         return Err(not_found("Recording audio not found"));
     }
 
-    let (org_id, bot_id) = room_owner(&state, room_id).await?;
+    let (org_id, bot_id, room_branch) = room_owner(&state, room_id).await?;
     let endpoint = SttEndpoint::resolve(&state, bot_id)
         .ok_or_else(|| unavailable("Speech-to-text is disabled for this bot"))?;
     let result = endpoint
@@ -129,6 +130,14 @@ pub async fn transcribe_recording(
     let pool = state.conn.clone();
     let stored_text = text.clone();
     let stored_language = result.language.clone();
+    // The Minutes "Transcrições" reader is branch-scoped with the caller's
+    // verified JWT claim, so persist that same branch. Rooms created through
+    // `/api/meet/create` keep a nil branch, which is why the room alone cannot
+    // scope the row (#3049).
+    let branch_id = botsecurity::tenant::branch_from_claims(&headers)
+        .filter(|branch| !branch.is_nil())
+        .or((!room_branch.is_nil()).then_some(room_branch))
+        .unwrap_or_else(Uuid::nil);
     let metadata = serde_json::json!({
         "recording_id": recording_id,
         "duration_seconds": recording.duration_seconds,
@@ -140,15 +149,16 @@ pub async fn transcribe_recording(
             .map_err(|e| format!("Failed to acquire connection: {e}"))?;
         diesel::sql_query(
             "INSERT INTO meeting_transcriptions \
-             (id, room_id, recording_id, org_id, bot_id, content, start_time, end_time, \
+             (id, room_id, recording_id, org_id, bot_id, branch_id, content, start_time, end_time, \
               confidence, language, is_final, metadata) \
-             VALUES ($1, $2, $3, $4, $5, $6, 0, 0, NULL, $7, true, $8::jsonb)",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 0, NULL, $8, true, $9::jsonb)",
         )
         .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
         .bind::<diesel::sql_types::Uuid, _>(room_id)
         .bind::<diesel::sql_types::Uuid, _>(recording_id)
         .bind::<diesel::sql_types::Uuid, _>(org_id)
         .bind::<diesel::sql_types::Uuid, _>(bot_id)
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
         .bind::<diesel::sql_types::Text, _>(stored_text)
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(stored_language)
         .bind::<diesel::sql_types::Jsonb, _>(metadata)

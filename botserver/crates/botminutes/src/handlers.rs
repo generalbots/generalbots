@@ -45,6 +45,13 @@ pub async fn list_meetings(headers: HeaderMap) -> Result<Json<serde_json::Value>
     Ok(Json(serde_json::json!({"items": items})))
 }
 
+/// `GET /api/minutes/transcripts` — every final transcript of the caller's
+/// branch, read from both stores that can hold one (#3049): the minutes module
+/// (`minutes_transcripts`) and a Meet recording transcription
+/// (`meeting_transcriptions`). The recording route writes only the Meet table,
+/// so reading a single store left the "Transcrições" tab empty even when a
+/// transcript existed. A row is returned only when a real transcript was
+/// stored — nothing is derived from a recording that has none.
 pub async fn list_transcripts(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
@@ -58,15 +65,33 @@ pub async fn list_transcripts(headers: HeaderMap) -> Result<Json<serde_json::Val
         #[diesel(sql_type = diesel::sql_types::Text)] language: String,
         #[diesel(sql_type = diesel::sql_types::BigInt)] word_count: i64,
         #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
+        #[diesel(sql_type = diesel::sql_types::Text)] source: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)] title: Option<String>,
     }
+    // Meet rows are scoped by the branch written at transcribe time; rows from
+    // before that column was filled fall back to the branch of their room.
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, meeting_id, content, language, word_count, created_at
-         FROM minutes_transcripts WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
+        "SELECT id, meeting_id, content, language, word_count, created_at, source, title FROM ( \
+             SELECT t.id, t.room_id AS meeting_id, t.content, \
+                    COALESCE(t.language, '') AS language, \
+                    CASE WHEN btrim(t.content) = '' THEN 0 \
+                         ELSE array_length(regexp_split_to_array(btrim(t.content), '\\s+'), 1) END::bigint AS word_count, \
+                    t.created_at, 'meet'::text AS source, r.name AS title \
+             FROM meeting_transcriptions t \
+             JOIN meeting_rooms r ON r.id = t.room_id \
+             WHERE t.is_final \
+               AND (t.branch_id = $1 OR (t.branch_id IS NULL AND r.branch_id = $1)) \
+             UNION ALL \
+             SELECT m.id, m.meeting_id, m.content, m.language, m.word_count, m.created_at, \
+                    'minutes'::text AS source, NULL::text AS title \
+             FROM minutes_transcripts m \
+             WHERE m.branch_id = $1 \
+         ) transcripts ORDER BY created_at DESC LIMIT 500",
     ).bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn).map_err(db::map_diesel_err)?;
     let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
         "id": r.id, "meeting_id": r.meeting_id, "content": r.content, "language": r.language,
-        "word_count": r.word_count, "created_at": r.created_at,
+        "word_count": r.word_count, "created_at": r.created_at, "source": r.source, "title": r.title,
     })).collect();
     Ok(Json(serde_json::json!({"items": items})))
 }
