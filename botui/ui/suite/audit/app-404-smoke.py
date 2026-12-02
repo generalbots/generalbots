@@ -293,6 +293,19 @@ async def run(args) -> int:
                     }""")
                 except Exception:
                     pass
+                # A 401 from one app can trigger the shell's logout handler,
+                # which removes the token; the next app then gets the security
+                # gate's synthetic 401 before any request leaves the page. Each
+                # app is an independent case, so re-assert the session.
+                if token:
+                    try:
+                        await page.evaluate(
+                            "(t) => { try { localStorage.setItem('gb-access-token', t);"
+                            " localStorage.setItem('management_token', t); } catch (e) {} }",
+                            token,
+                        )
+                    except Exception:
+                        pass
                 try:
                     await page.evaluate(
                         "([id,t,u]) => WindowManager.launchFromMenu(id,t,u)",
