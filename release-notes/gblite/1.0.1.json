@@ -784,6 +784,84 @@
                 "ko": "'Settings › About'에서 새 버전 확인이 항상 오류로 끝났습니다. 이제 General Bots Lite 버전을 찾아 설치 프로그램 다운로드를 안내합니다.",
                 "ru": "в разделе «Settings › About» поиск новой версии всегда завершался ошибкой; теперь он находит версии General Bots Lite и предлагает скачать установщик."
               }
+            },
+            {
+              "b": {
+                "pt": "Links abrem no navegador:",
+                "en": "Links open in the browser:",
+                "es": "Los enlaces se abren en el navegador:",
+                "fr": "Les liens s'ouvrent dans le navigateur :",
+                "de": "Links öffnen sich im Browser:",
+                "ja": "リンクがブラウザーで開きます：",
+                "zh-cn": "链接会在浏览器中打开：",
+                "it": "I link si aprono nel browser:",
+                "ko": "링크가 브라우저에서 열립니다:",
+                "ru": "Ссылки открываются в браузере:"
+              },
+              "t": {
+                "pt": "\"Abrir página de login\" de um agente por assinatura, os links de Configurações › Sobre e os links das respostas não abriam nada; agora abrem no seu navegador. Se não for possível, o app mostra o endereço para copiar.",
+                "en": "\"Open sign-in page\" of a subscription agent, the links in Settings › About and the links in answers opened nothing; they now open in your browser. If that is not possible, the app shows the address to copy.",
+                "es": "«Open sign-in page» de un agente por suscripción, los enlaces de «Settings › About» y los enlaces de las respuestas no abrían nada; ahora se abren en tu navegador. Si no es posible, la aplicación muestra la dirección para copiarla.",
+                "fr": "« Open sign-in page » d'un agent par abonnement, les liens de « Settings › About » et les liens des réponses n'ouvraient rien ; ils s'ouvrent désormais dans votre navigateur. Si ce n'est pas possible, l'application affiche l'adresse à copier.",
+                "de": "„Open sign-in page“ eines Abo-Agenten, die Links unter „Settings › About“ und die Links in Antworten öffneten nichts; jetzt öffnen sie sich in Ihrem Browser. Ist das nicht möglich, zeigt die App die Adresse zum Kopieren an.",
+                "ja": "サブスクリプションエージェントの「Open sign-in page」、「Settings › About」のリンク、回答内のリンクを押しても何も開きませんでした。お使いのブラウザーで開くようになりました。開けない場合は、コピーできるようにアドレスが表示されます。",
+                "zh-cn": "订阅代理的“Open sign-in page”、“Settings › About”中的链接以及回答中的链接此前点击后没有反应；现在会在你的浏览器中打开。如果无法打开，应用会显示地址供你复制。",
+                "it": "«Open sign-in page» di un agente in abbonamento, i link di «Settings › About» e i link nelle risposte non aprivano nulla; ora si aprono nel tuo browser. Se non è possibile, l'app mostra l'indirizzo da copiare.",
+                "ko": "구독 에이전트의 'Open sign-in page', 'Settings › About'의 링크, 답변 속 링크를 눌러도 아무것도 열리지 않았습니다. 이제 사용 중인 브라우저에서 열립니다. 열 수 없으면 복사할 수 있도록 주소를 표시합니다.",
+                "ru": "«Open sign-in page» агента по подписке, ссылки в разделе «Settings › About» и ссылки в ответах ничего не открывали; теперь они открываются в вашем браузере. Если это невозможно, приложение показывает адрес, чтобы его скопировать."
+              }
+            },
+            {
+              "b": {
+                "pt": "Modo Agente pronto sem fechar o app:",
+                "en": "Agent Mode ready without closing the app:",
+                "es": "Agent Mode listo sin cerrar la aplicación:",
+                "fr": "Agent Mode prêt sans fermer l'application :",
+                "de": "Agent Mode bereit, ohne die App zu schließen:",
+                "ja": "アプリを閉じなくても Agent Mode が使えます：",
+                "zh-cn": "无需关闭应用即可使用 Agent Mode：",
+                "it": "Agent Mode pronto senza chiudere l'app:",
+                "ko": "앱을 닫지 않아도 Agent Mode 사용 가능:",
+                "ru": "Agent Mode готов без закрытия приложения:"
+              },
+              "t": {
+                "pt": "depois de instalar o Modo Agente, a Máquina Virtual e os agentes por assinatura continuavam como indisponíveis até o app ser reiniciado. Agora a tela se atualiza sozinha; se isso não acontecer, Configurações › Modo Agente pede para reiniciar o app e oferece \"Reiniciar agora\".",
+                "en": "after Agent Mode was installed, the Virtual Machine and the subscription agents stayed unavailable until the app was restarted. The screen now updates by itself; if it does not, Settings › Agent Mode asks you to restart the app and offers \"Restart now\".",
+                "es": "después de instalar Agent Mode, la máquina virtual y los agentes por suscripción seguían como no disponibles hasta reiniciar la aplicación. Ahora la pantalla se actualiza sola; si no ocurre, «Settings › Agent Mode» pide reiniciar la aplicación y ofrece «Restart now».",
+                "fr": "après l'installation d'Agent Mode, la machine virtuelle et les agents par abonnement restaient indisponibles jusqu'au redémarrage de l'application. L'écran se met désormais à jour tout seul ; sinon, « Settings › Agent Mode » demande de redémarrer l'application et propose « Restart now ».",
+                "de": "Nach der Installation von Agent Mode blieben die virtuelle Maschine und die Abo-Agenten nicht verfügbar, bis die App neu gestartet wurde. Jetzt aktualisiert sich der Bildschirm von selbst; falls nicht, bittet „Settings › Agent Mode“ um einen Neustart der App und bietet „Restart now“ an.",
+                "ja": "Agent Mode をインストールした後、アプリを再起動するまで仮想マシンとサブスクリプションエージェントが利用不可のままでした。画面が自動的に更新されるようになりました。更新されない場合は、「Settings › Agent Mode」にアプリの再起動の案内と「Restart now」が表示されます。",
+                "zh-cn": "安装 Agent Mode 后，虚拟机和订阅代理在重启应用之前一直显示为不可用。现在界面会自动更新；如果没有更新，“Settings › Agent Mode”会提示重启应用并提供“Restart now”。",
+                "it": "dopo l'installazione di Agent Mode, la macchina virtuale e gli agenti in abbonamento restavano non disponibili fino al riavvio dell'app. Ora la schermata si aggiorna da sola; se non succede, «Settings › Agent Mode» chiede di riavviare l'app e propone «Restart now».",
+                "ko": "Agent Mode를 설치한 뒤에도 앱을 다시 시작할 때까지 가상 머신과 구독 에이전트가 사용할 수 없음으로 표시되었습니다. 이제 화면이 자동으로 갱신됩니다. 갱신되지 않으면 'Settings › Agent Mode'에서 앱을 다시 시작하라고 안내하고 'Restart now'를 제안합니다.",
+                "ru": "после установки Agent Mode виртуальная машина и агенты по подписке оставались недоступными до перезапуска приложения. Теперь экран обновляется сам; если этого не произошло, раздел «Settings › Agent Mode» просит перезапустить приложение и предлагает «Restart now»."
+              }
+            },
+            {
+              "b": {
+                "pt": "Motor local na placa de vídeo:",
+                "en": "Local engine on the graphics card:",
+                "es": "Motor local en la tarjeta gráfica:",
+                "fr": "Moteur local sur la carte graphique :",
+                "de": "Lokale Engine auf der Grafikkarte:",
+                "ja": "ローカルエンジンがグラフィックカードを使用します：",
+                "zh-cn": "本地引擎使用显卡：",
+                "it": "Motore locale sulla scheda grafica:",
+                "ko": "그래픽 카드를 사용하는 로컬 엔진:",
+                "ru": "Локальный движок на видеокарте:"
+              },
+              "t": {
+                "pt": "em computadores com placa NVIDIA e driver recente, o app instalava o motor que usa só o processador, e as respostas ficavam lentas. Agora ele reconhece a placa e instala o motor para ela. Configurações › Modelo mostra se a placa está em uso e, em quem já tem o motor de processador, oferece \"Instalar o motor para a placa de vídeo\".",
+                "en": "on computers with an NVIDIA card and a recent driver, the app installed the engine that uses only the processor, and answers were slow. It now recognises the card and installs the engine for it. Settings › Model shows whether the card is in use and, where the processor engine is already installed, offers \"Install the engine for the graphics card\".",
+                "es": "en equipos con una tarjeta NVIDIA y un controlador reciente, la aplicación instalaba el motor que solo usa el procesador, y las respuestas eran lentas. Ahora reconoce la tarjeta e instala el motor para ella. «Settings › Model» muestra si la tarjeta está en uso y, donde ya está instalado el motor de procesador, ofrece «Install the engine for the graphics card».",
+                "fr": "sur les ordinateurs dotés d'une carte NVIDIA et d'un pilote récent, l'application installait le moteur qui n'utilise que le processeur, et les réponses étaient lentes. Elle reconnaît désormais la carte et installe le moteur qui lui correspond. « Settings › Model » indique si la carte est utilisée et, lorsque le moteur pour processeur est déjà installé, propose « Install the engine for the graphics card ».",
+                "de": "Auf Computern mit NVIDIA-Karte und aktuellem Treiber installierte die App die Engine, die nur den Prozessor nutzt, und die Antworten waren langsam. Jetzt erkennt sie die Karte und installiert die passende Engine. „Settings › Model“ zeigt, ob die Karte verwendet wird, und bietet dort, wo bereits die Prozessor-Engine installiert ist, „Install the engine for the graphics card“ an.",
+                "ja": "NVIDIA カードと新しいドライバーを搭載したパソコンで、プロセッサーだけを使うエンジンがインストールされ、回答が遅くなっていました。カードを認識し、カード用のエンジンをインストールするようになりました。「Settings › Model」にカードが使用中かどうかが表示され、プロセッサー用エンジンがインストール済みの場合は「Install the engine for the graphics card」が表示されます。",
+                "zh-cn": "在配有 NVIDIA 显卡且驱动较新的电脑上，应用此前安装的是只使用处理器的引擎，回答因此很慢。现在应用能识别显卡并安装对应的引擎。“Settings › Model”会显示显卡是否正在使用；如果已安装的是处理器引擎，还会提供“Install the engine for the graphics card”。",
+                "it": "sui computer con una scheda NVIDIA e un driver recente, l'app installava il motore che usa solo il processore, e le risposte erano lente. Ora riconosce la scheda e installa il motore adatto. «Settings › Model» mostra se la scheda è in uso e, dove è già installato il motore per processore, propone «Install the engine for the graphics card».",
+                "ko": "NVIDIA 카드와 최신 드라이버가 있는 컴퓨터에서 프로세서만 사용하는 엔진이 설치되어 답변이 느렸습니다. 이제 카드를 인식하고 카드용 엔진을 설치합니다. 'Settings › Model'에 카드 사용 여부가 표시되며, 프로세서용 엔진이 이미 설치된 경우 'Install the engine for the graphics card'를 제안합니다.",
+                "ru": "на компьютерах с видеокартой NVIDIA и новым драйвером приложение устанавливало движок, использующий только процессор, и ответы были медленными. Теперь оно распознаёт видеокарту и устанавливает движок для неё. Раздел «Settings › Model» показывает, используется ли видеокарта, а если уже установлен движок для процессора, предлагает «Install the engine for the graphics card»."
+              }
             }
           ]
         },
@@ -1007,6 +1085,58 @@
                 "it": "l'avviso appare nella lingua dell'app, invece di un testo tecnico in inglese.",
                 "ko": "영어로 된 기술 문구 대신 앱 언어로 안내가 표시됩니다.",
                 "ru": "уведомление показывается на языке приложения, а не техническим текстом на английском."
+              }
+            },
+            {
+              "b": {
+                "pt": "Claude Code por assinatura volta a responder:",
+                "en": "The Claude Code subscription agent answers again:",
+                "es": "El agente por suscripción Claude Code vuelve a responder:",
+                "fr": "L'agent par abonnement Claude Code répond à nouveau :",
+                "de": "Der Abo-Agent Claude Code antwortet wieder:",
+                "ja": "サブスクリプションエージェントの Claude Code が再び応答します：",
+                "zh-cn": "订阅代理 Claude Code 恢复应答：",
+                "it": "L'agente in abbonamento Claude Code torna a rispondere:",
+                "ko": "구독 에이전트 Claude Code가 다시 응답합니다:",
+                "ru": "Агент по подписке Claude Code снова отвечает:"
+              },
+              "t": {
+                "pt": "toda mensagem terminava em erro, porque o app pedia um modelo que a versão atual do Claude Code não aceita. Agora ele usa o modelo padrão da sua assinatura, e você pode escolher outro no menu de motores.",
+                "en": "every message ended in an error, because the app asked for a model the current Claude Code does not accept. It now uses your subscription's default model, and you can pick another in the engine menu.",
+                "es": "todos los mensajes terminaban en error, porque la aplicación pedía un modelo que la versión actual de Claude Code no acepta. Ahora usa el modelo predeterminado de tu suscripción, y puedes elegir otro en el menú de motores.",
+                "fr": "chaque message se terminait par une erreur, car l'application demandait un modèle que la version actuelle de Claude Code n'accepte pas. Elle utilise désormais le modèle par défaut de votre abonnement, et vous pouvez en choisir un autre dans le menu des moteurs.",
+                "de": "Jede Nachricht endete mit einem Fehler, weil die App ein Modell anforderte, das die aktuelle Version von Claude Code nicht akzeptiert. Jetzt verwendet sie das Standardmodell Ihres Abonnements, und Sie können im Engine-Menü ein anderes wählen.",
+                "ja": "現在の Claude Code が受け付けないモデルをアプリが指定していたため、すべてのメッセージがエラーで終わっていました。サブスクリプションの既定のモデルを使うようになり、エンジンメニューで別のモデルを選ぶこともできます。",
+                "zh-cn": "由于应用请求了当前版本 Claude Code 不接受的模型，每条消息都以错误告终。现在应用使用你订阅的默认模型，你也可以在引擎菜单中选择其他模型。",
+                "it": "ogni messaggio terminava con un errore, perché l'app chiedeva un modello che la versione attuale di Claude Code non accetta. Ora usa il modello predefinito del tuo abbonamento, e puoi sceglierne un altro nel menu dei motori.",
+                "ko": "현재 Claude Code가 받아들이지 않는 모델을 앱이 요청해 모든 메시지가 오류로 끝났습니다. 이제 구독의 기본 모델을 사용하며, 엔진 메뉴에서 다른 모델을 고를 수 있습니다.",
+                "ru": "каждое сообщение завершалось ошибкой, потому что приложение запрашивало модель, которую текущая версия Claude Code не принимает. Теперь используется модель по умолчанию вашей подписки, а другую можно выбрать в меню движков."
+              }
+            },
+            {
+              "b": {
+                "pt": "Modelos das assinaturas no menu de motores:",
+                "en": "Subscription models in the engine menu:",
+                "es": "Modelos de las suscripciones en el menú de motores:",
+                "fr": "Modèles des abonnements dans le menu des moteurs :",
+                "de": "Abo-Modelle im Engine-Menü:",
+                "ja": "エンジンメニューにサブスクリプションのモデルが表示されます：",
+                "zh-cn": "引擎菜单中显示订阅的模型：",
+                "it": "Modelli degli abbonamenti nel menu dei motori:",
+                "ko": "엔진 메뉴에 구독 모델 표시:",
+                "ru": "Модели подписок в меню движков:"
+              },
+              "t": {
+                "pt": "cada agente por assinatura mostra \"Padrão do agente\" e os modelos ligados em Configurações › Modelo, e o que você liga lá aparece no menu sem reabrir o app. Os modelos do Claude aparecem com a versão, por exemplo \"Sonnet 5.5 (latest)\".",
+                "en": "each subscription agent shows \"Agent default\" and the models switched on in Settings › Model, and what you switch on there appears in the menu without reopening the app. Claude models show their version, for example \"Sonnet 5.5 (latest)\".",
+                "es": "cada agente por suscripción muestra «Agent default» y los modelos activados en «Settings › Model», y lo que activas allí aparece en el menú sin reabrir la aplicación. Los modelos de Claude aparecen con su versión, por ejemplo «Sonnet 5.5 (latest)».",
+                "fr": "chaque agent par abonnement affiche « Agent default » et les modèles activés dans « Settings › Model », et ce que vous y activez apparaît dans le menu sans rouvrir l'application. Les modèles Claude s'affichent avec leur version, par exemple « Sonnet 5.5 (latest) ».",
+                "de": "Jeder Abo-Agent zeigt „Agent default“ und die unter „Settings › Model“ eingeschalteten Modelle, und was Sie dort einschalten, erscheint im Menü, ohne die App neu zu öffnen. Claude-Modelle werden mit ihrer Version angezeigt, zum Beispiel „Sonnet 5.5 (latest)“.",
+                "ja": "各サブスクリプションエージェントに「Agent default」と、「Settings › Model」でオンにしたモデルが表示されます。そこでオンにしたモデルは、アプリを開き直さなくてもメニューに表示されます。Claude のモデルは「Sonnet 5.5 (latest)」のようにバージョン付きで表示されます。",
+                "zh-cn": "每个订阅代理都会显示“Agent default”以及在“Settings › Model”中开启的模型；在那里开启的模型无需重新打开应用就会出现在菜单中。Claude 的模型会带有版本号，例如“Sonnet 5.5 (latest)”。",
+                "it": "ogni agente in abbonamento mostra «Agent default» e i modelli attivati in «Settings › Model», e ciò che attivi lì compare nel menu senza riaprire l'app. I modelli di Claude compaiono con la versione, per esempio «Sonnet 5.5 (latest)».",
+                "ko": "각 구독 에이전트에 'Agent default'와 'Settings › Model'에서 켠 모델이 표시되며, 거기서 켠 모델은 앱을 다시 열지 않아도 메뉴에 나타납니다. Claude 모델은 'Sonnet 5.5 (latest)'처럼 버전과 함께 표시됩니다.",
+                "ru": "у каждого агента по подписке отображаются «Agent default» и модели, включённые в разделе «Settings › Model»; то, что вы включаете там, появляется в меню без повторного открытия приложения. Модели Claude показываются с версией, например «Sonnet 5.5 (latest)»."
               }
             }
           ]
@@ -1313,6 +1443,20 @@
                 "it": "Nella 1.0.0, «Check for updates» non trova la 1.0.1: scarica il programma di installazione dalla pagina della versione. L'aggiornamento non è automatico: il browser scarica il programma di installazione e sei tu a eseguirlo.",
                 "ko": "1.0.0의 'Check for updates'는 1.0.1을 찾지 못합니다. 릴리스 페이지에서 설치 프로그램을 내려받으세요. 업데이트는 자동이 아닙니다. 브라우저가 설치 프로그램을 내려받고 사용자가 직접 실행합니다.",
                 "ru": "В версии 1.0.0 «Check for updates» не находит 1.0.1: скачайте установщик со страницы выпуска. Обновление не автоматическое: браузер скачивает установщик, а вы запускаете его."
+              }
+            },
+            {
+              "t": {
+                "pt": "O motor local usa a placa de vídeo apenas em computadores com placa NVIDIA. Com placas AMD ou Intel, ele usa só o processador.",
+                "en": "The local engine uses the graphics card only on computers with an NVIDIA card. With AMD or Intel cards, it uses only the processor.",
+                "es": "El motor local usa la tarjeta gráfica solo en equipos con una tarjeta NVIDIA. Con tarjetas AMD o Intel, usa solo el procesador.",
+                "fr": "Le moteur local n'utilise la carte graphique que sur les ordinateurs dotés d'une carte NVIDIA. Avec les cartes AMD ou Intel, il n'utilise que le processeur.",
+                "de": "Die lokale Engine nutzt die Grafikkarte nur auf Computern mit NVIDIA-Karte. Mit AMD- oder Intel-Karten nutzt sie nur den Prozessor.",
+                "ja": "ローカルエンジンがグラフィックカードを使うのは、NVIDIA カードを搭載したパソコンだけです。AMD または Intel のカードでは、プロセッサーのみを使います。",
+                "zh-cn": "本地引擎仅在配有 NVIDIA 显卡的电脑上使用显卡。使用 AMD 或 Intel 显卡时，它只使用处理器。",
+                "it": "Il motore locale usa la scheda grafica solo sui computer con una scheda NVIDIA. Con schede AMD o Intel, usa solo il processore.",
+                "ko": "로컬 엔진은 NVIDIA 카드가 있는 컴퓨터에서만 그래픽 카드를 사용합니다. AMD 또는 Intel 카드에서는 프로세서만 사용합니다.",
+                "ru": "Локальный движок использует видеокарту только на компьютерах с видеокартой NVIDIA. С видеокартами AMD или Intel он использует только процессор."
               }
             }
           ]
