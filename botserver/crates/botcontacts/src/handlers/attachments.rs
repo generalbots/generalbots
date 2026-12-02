@@ -19,6 +19,15 @@ use crate::CrateState;
 
 const MAX_ATTACHMENT_BYTES: i64 = 100 * 1024 * 1024;
 const MAX_NAME_CHARS: usize = 200;
+/// The registry row may only point at an object the deal owns. `crm/<deal>/`
+/// is the folder the attachment writer uploads to, so anything else would let
+/// a caller attach an unrelated object of the shared bucket to a deal.
+fn is_deal_object_key(deal_id: Uuid, object_key: &str) -> bool {
+    object_key.len() <= 512
+        && object_key
+            .to_ascii_lowercase()
+            .starts_with(&format!("crm/{deal_id}/"))
+}
 
 /// Row shape returned by the attachment routes; public because the handlers
 /// expose it in their response type.
@@ -136,6 +145,12 @@ pub async fn create_attachment(
     {
         return Err((StatusCode::BAD_REQUEST, "invalid attachment path".to_string()));
     }
+    if !is_deal_object_key(deal_id, &object_key) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "attachment path must live under crm/<deal>/".to_string(),
+        ));
+    }
     let size = body.size.unwrap_or(0);
     if !(0..=MAX_ATTACHMENT_BYTES).contains(&size) {
         return Err((
@@ -150,7 +165,12 @@ pub async fn create_attachment(
         .filter(|value| !value.is_empty() && value.len() <= 120)
         .unwrap_or("application/octet-stream")
         .to_string();
-    let uploaded_by = crate::scope::email_from_jwt(&headers).unwrap_or_else(Default::default);
+    // The suite authenticates with an opaque session token, so the signed
+    // SaaS JWT is only present on cloud calls: fall back to the session cache
+    // before giving up, otherwise `uploaded_by` is always blank in the CRM.
+    let uploaded_by = crate::scope::email_from_jwt(&headers)
+        .or_else(|| crate::scope::email_from_session(&headers))
+        .unwrap_or_default();
 
     let mut conn = state.db_pool.get().map_err(db_err)?;
     let branch_id = scope_of(&state, &headers, &mut conn);
@@ -201,4 +221,29 @@ pub async fn delete_attachment(
         return Err((StatusCode::NOT_FOUND, "Attachment not found".to_string()));
     }
     Ok(Json(serde_json::json!({ "success": true })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_deal_object_key;
+    use uuid::Uuid;
+
+    #[test]
+    fn deal_folder_is_accepted() {
+        let deal = Uuid::from_u128(7);
+        assert!(is_deal_object_key(
+            deal,
+            &format!("crm/{deal}/1700000000-proposal.pdf")
+        ));
+    }
+
+    #[test]
+    fn other_deals_and_folders_are_refused() {
+        let deal = Uuid::from_u128(7);
+        let other = Uuid::from_u128(8);
+        assert!(!is_deal_object_key(deal, &format!("crm/{other}/x.pdf")));
+        assert!(!is_deal_object_key(deal, "users/abc/private.pdf"));
+        assert!(!is_deal_object_key(deal, &format!("crm/{deal}")));
+        assert!(!is_deal_object_key(deal, "crm/x/y.pdf"));
+    }
 }

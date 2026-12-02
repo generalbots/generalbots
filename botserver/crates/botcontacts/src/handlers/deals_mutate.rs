@@ -376,6 +376,20 @@ pub async fn delete_deal(
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
 
+    // #3071 — the attachment registry is the only thing pointing at the deal's
+    // Drive objects, and it has no FK to cascade from. Clear it with the deal
+    // so a later id reuse cannot surface stale documents on someone else's
+    // record.
+    if let Err(error) = diesel::sql_query(
+        "DELETE FROM crm_attachments WHERE opportunity_id = $1 AND branch_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .execute(&mut conn)
+    {
+        log::warn!("CRM deal delete: attachment registry cleanup failed for {id}: {error}");
+    }
+
     if let Some(row) = before {
         audit::record(
             &state,

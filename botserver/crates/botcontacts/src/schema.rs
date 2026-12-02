@@ -29,6 +29,11 @@ pub use botschema::crm_audit_logs;
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::crm_deals;
 
+// #3071 — deal-attachment registry (migration 6.9.8-crm-attachments). The
+// handler records a Drive object per deal; the table lives in `botschema` like
+// every other CRM table.
+pub use botschema::crm_attachments;
+
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::marketing_campaigns;
 

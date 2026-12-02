@@ -12,11 +12,15 @@
     var panel = document.getElementById("record-detail-panel");
     if (!panel) return;
 
+    /* Types `/api/files/download-inline` serves as renderable media; anything
+     * else comes back as an opaque attachment (botdrive `transfer.rs`). */
+    var PREVIEWABLE = ["pdf", "png", "jpg", "jpeg", "gif", "webp"];
+
     var mountedId = null;
     var busy = false;
 
-    function t(key, fallback) {
-        return window.gbT ? window.gbT(key, fallback) : fallback;
+    function t(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
 
     function headers(json) {
@@ -38,11 +42,27 @@
         return "/api/crm/opportunities/" + encodeURIComponent(deal.id) + "/attachments";
     }
 
-    function safeName(name) {
-        return String(name || "file")
-            .replace(/[\\/:*?"<>|]+/g, "-")
-            .replace(/^\.+/, "")
-            .slice(0, 120) || "file";
+    function limitName(name) {
+        if (name.length <= 120) return name;
+        var dot = name.lastIndexOf(".");
+        var extension = dot > 0 && name.length - dot <= 12 ? name.slice(dot) : "";
+        return name.slice(0, 120 - extension.length) + extension;
+    }
+
+    /* Mirrors the server's `sanitize_upload_filename`
+     * (botsecurity-core/src/upload_policy.rs): last path component, control
+     * chars and `"'<>|?*` dropped, anything outside [letters digits . - _ space]
+     * becomes `_`, trimmed. `/api/files/write` stores the object under that
+     * sanitized basename, so registering any other spelling records a key that
+     * does not exist — the attachment then 404s on download for every user. */
+    function storedName(name) {
+        var base = String(name || "file").split(/[\\/]/).pop() || "file";
+        var cleaned = base
+            .replace(/[\u0000-\u001f\u007f"'<>|?*]/g, "")
+            .replace(/[^\p{L}\p{N}._\- ]/gu, "_")
+            .trim();
+        if (!cleaned || /^\.+$/.test(cleaned)) return "file";
+        return limitName(cleaned);
     }
 
     function readableSize(bytes) {
@@ -50,6 +70,12 @@
         if (size >= 1048576) return (size / 1048576).toFixed(1) + " MB";
         if (size >= 1024) return Math.round(size / 1024) + " KB";
         return size + " B";
+    }
+
+    function extensionOf(item) {
+        var name = String(item.name || item.object_key || "");
+        var dot = name.lastIndexOf(".");
+        return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
     }
 
     function buildSection() {
@@ -157,14 +183,36 @@
                 return response.json();
             })
             .then(function (items) {
+                showStatus("");
                 renderItems(deal, Array.isArray(items) ? items : []);
             })
             .catch(function (status) {
-                showStatus(t("error-attachment-not-stored", "The file could not be saved in Drive.") + " (" + status + ")");
+                showStatus(t("error-network", "Network error", { message: status }));
             });
     }
 
+    /* Saves a blob under its real name. `download-inline` sends everything
+     * outside PREVIEWABLE as `application/octet-stream`, and a blob URL has no
+     * filename of its own — opening it in a tab yields a blank page or a file
+     * named after the UUID. */
+    function saveBlob(url, name) {
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = name || "attachment";
+        link.rel = "noopener";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }
+
     function openAttachment(item) {
+        var preview = PREVIEWABLE.indexOf(extensionOf(item)) >= 0;
+        /* Opened inside the click gesture: Chrome drops the transient
+         * activation once the awaited fetch resolves, and the tab is then
+         * blocked by the popup guard. */
+        var target = preview ? window.open("about:blank", "_blank") : null;
+        if (target) target.opener = null;
+        showStatus(t("crm-loading", "Loading…"));
         fetch("/api/files/download-inline", {
             method: "POST",
             headers: headers(true),
@@ -175,17 +223,25 @@
                 return response.blob();
             })
             .then(function (blob) {
+                showStatus("");
                 var url = URL.createObjectURL(blob);
-                window.open(url, "_blank", "noopener");
+                if (target && !target.closed) {
+                    target.location.replace(url);
+                } else {
+                    saveBlob(url, item.name);
+                }
                 setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
             })
             .catch(function (status) {
-                showStatus(t("error-attachment-not-read", "The file could not be stored or read.") + " (" + status + ")");
+                if (target && !target.closed) target.close();
+                showStatus(
+                    t("error-file-not-found", "File not found", { filename: item.name }) + " (" + status + ")"
+                );
             });
     }
 
     function attach(deal, file) {
-        var path = "crm/" + deal.id + "/" + Date.now() + "-" + safeName(file.name);
+        var path = "crm/" + deal.id + "/" + Date.now() + "-" + storedName(file.name);
         return fetch("/api/files/write", {
             method: "POST",
             headers: headers(true),
@@ -222,7 +278,9 @@
             var content = dataUrl.indexOf(",") >= 0 ? dataUrl.split(",")[1] : "";
             attach(deal, { name: file.name, type: file.type, size: file.size, data: content })
                 .catch(function (status) {
-                    showStatus(t("error-attachment-not-stored", "The file could not be saved in Drive.") + " (" + (status || "") + ")");
+                    showStatus(
+                        t("error-attachment-not-stored", "The file could not be saved in Drive.") + " (" + (status || "") + ")"
+                    );
                 })
                 .then(function () { busy = false; });
         };
@@ -233,19 +291,7 @@
         reader.readAsDataURL(file);
     }
 
-    function removeAttachment(deal, item) {
-        if (window.GBModal && typeof window.GBModal.confirm === "function") {
-            window.GBModal.confirm(
-                t("crm-attachment-delete", "Delete attachment") + ": " + item.name,
-                function () { deleteAttachment(item.id); },
-                function () {}
-            );
-            return;
-        }
-        if (typeof window.gbLogError === "function") {
-            window.gbLogError(new Error("GBModal unavailable"), "deleteAttachment");
-        }
-        return;
+    function deleteAttachment(deal, item) {
         fetch(apiPath(deal) + "/" + encodeURIComponent(item.id), {
             method: "DELETE",
             headers: headers(),
@@ -255,8 +301,19 @@
                 refresh(deal);
             })
             .catch(function (status) {
-                showStatus(t("error-attachment-not-read", "The file could not be stored or read.") + " (" + status + ")");
+                showStatus(t("error-file-not-found", "File not found", { filename: item.name }) + " (" + status + ")");
             });
+    }
+
+    function removeAttachment(deal, item) {
+        var message = t("crm-attachment-delete", "Delete attachment") + ": " + item.name;
+        if (window.GBModal && typeof window.GBModal.confirm === "function") {
+            window.GBModal.confirm(message, function () { deleteAttachment(deal, item); });
+            return;
+        }
+        /* No modal module on this page: the button is already the explicit
+         * user action, so the row is removed instead of silently ignored. */
+        deleteAttachment(deal, item);
     }
 
     function mount() {
