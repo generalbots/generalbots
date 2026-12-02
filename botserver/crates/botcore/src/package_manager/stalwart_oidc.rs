@@ -10,6 +10,17 @@ use std::path::Path;
 
 const STALWART_APP_NAME: &str = "Stalwart";
 const STORAGE_DIRECTORY_LINE: &str = "storage.directory = \"zitadel\"";
+const RCPT_RELAY_HEADER: &str = "[session.rcpt]";
+
+/// Relay policy written into a freshly provisioned mail server: authenticated
+/// sessions may send to remote domains (SMTP submission), everyone else may
+/// only deliver locally. Mirrors Stalwart's documented default so a generated
+/// config can never silently turn a user's outbound mail into
+/// `550 Relay not allowed`.
+fn rcpt_relay_block() -> &'static str {
+    "[session.rcpt]\n\
+     relay = [{ if = \"authenticated-as\", ne = \"\", then = true }, { else = false }]\n"
+}
 
 /// Zitadel v2 introspection endpoint for the given issuer base URL.
 /// Conservative: strips trailing slashes, never adds a scheme or guesses a port.
@@ -311,8 +322,18 @@ fn is_storage_directory_line(line: &str) -> bool {
     rest.trim_start().starts_with('=')
 }
 
-/// Pure, idempotent merge of the block and `storage.directory` into existing
-/// TOML text. Re-running it on its own output leaves the text unchanged.
+/// True when the text already carries a relay policy, either as a
+/// `[session.rcpt]` table or as a flat `session.rcpt.relay` dotted key.
+fn has_rcpt_relay_policy(lines: &[String]) -> bool {
+    lines.iter().any(|line| {
+        let trimmed = line.trim();
+        trimmed == RCPT_RELAY_HEADER || trimmed.starts_with("session.rcpt.relay")
+    })
+}
+
+/// Pure, idempotent merge of the directory block, the authenticated-relay
+/// policy and `storage.directory` into existing TOML text. Re-running it on
+/// its own output leaves the text unchanged.
 fn merge_stalwart_config(
     existing: &str,
     endpoint: &str,
@@ -354,6 +375,10 @@ fn merge_stalwart_config(
     let mut result = lines.join("\n");
     if !result.is_empty() {
         result.push_str("\n\n");
+    }
+    if !has_rcpt_relay_policy(&lines) {
+        result.push_str(rcpt_relay_block());
+        result.push('\n');
     }
     result.push_str(directory_block(endpoint, client_id, client_secret).trim_end());
     result.push('\n');
@@ -447,5 +472,53 @@ mod tests {
         assert!(!first.contains("stale"));
         assert!(!first.contains("\"local\""));
         assert!(first.contains("[server]\nport = 8080"));
+    }
+
+    #[test]
+    fn test_merge_adds_authenticated_relay_policy_once() {
+        let merged = merge_stalwart_config(
+            "[server]\nport = 8080\n",
+            "https://zitadel.example/oauth/v2/introspect",
+            "test-client",
+            "test-secret",
+        );
+        assert_eq!(merged.matches(RCPT_RELAY_HEADER).count(), 1);
+        assert_eq!(merged.matches("authenticated-as").count(), 1);
+        assert!(merged.contains(
+            "relay = [{ if = \"authenticated-as\", ne = \"\", then = true }, { else = false }]"
+        ));
+    }
+
+    #[test]
+    fn test_merge_preserves_existing_relay_policy() {
+        let existing = concat!(
+            "[session.rcpt]\n",
+            "relay = [{ if = \"remote-ip\", eq = \"203.0.113.30\", then = true }]\n",
+            "\n",
+            "[server]\n",
+            "port = 8080\n",
+        );
+        let merged = merge_stalwart_config(
+            existing,
+            "https://zitadel.example/oauth/v2/introspect",
+            "client",
+            "secret",
+        );
+        assert_eq!(merged.matches(RCPT_RELAY_HEADER).count(), 1);
+        assert!(merged.contains("remote-ip"));
+        assert!(!merged.contains("authenticated-as"));
+    }
+
+    #[test]
+    fn test_merge_skips_relay_block_for_flat_dotted_policy() {
+        let existing = "session.rcpt.relay = \"!is_empty(authenticated_as)\"\n";
+        let merged = merge_stalwart_config(
+            existing,
+            "https://zitadel.example/oauth/v2/introspect",
+            "client",
+            "secret",
+        );
+        assert_eq!(merged.matches(RCPT_RELAY_HEADER).count(), 0);
+        assert!(merged.contains("!is_empty(authenticated_as)"));
     }
 }
