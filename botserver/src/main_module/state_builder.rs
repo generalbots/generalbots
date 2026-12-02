@@ -426,7 +426,16 @@ pub async fn create_app_state(
             }
             #[cfg(feature = "monitoring")]
             ext.insert_blocking(tracing_service.clone());
-            ext.insert_blocking(sandbox_registry);
+            // General Bots Lite shares no sandbox registry. Without it every
+            // sandbox path (the `sandbox_exec` tool call, a terminal request
+            // that names a backend, a code run) reports "unavailable" and
+            // nothing runs on the person's computer or on a remote backend;
+            // agent commands stay inside the agent VM, behind their consent.
+            if cfg!(feature = "gblite") {
+                log::info!("sandbox registry not shared in this edition: sandbox runs report unavailable");
+            } else {
+                ext.insert_blocking(sandbox_registry);
+            }
             ext
         },
         attendant_broadcast: Some(attendant_tx),
