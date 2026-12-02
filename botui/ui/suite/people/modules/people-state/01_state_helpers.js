@@ -63,10 +63,10 @@
         // unauthenticated and the server answered 401. The shared helper
         // resolves the canonical token across every supported store.
         function authHeaders(extra) {
-            if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
-                return window.GBShared.auth.headers(extra);
-            }
-            return Object.assign({}, extra || {});
+            if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") return window.GBShared.auth.headers(extra);
+            const out = Object.assign({}, extra || {});
+            try { const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token"); if (token) out.Authorization = "Bearer " + token; } catch (error) { /* storage disabled */ }
+            return out;
         }
 
         async function apiFetch(path, options = {}) {
