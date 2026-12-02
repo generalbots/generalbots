@@ -15,15 +15,29 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
     // #3042 — the page's fetches carried no Authorization, so the server
     // resolved the nil branch for writes while htmx fragments (which do send
     // the JWT) read the real branch; rows then disappeared for the peer.
+    function isJwt(value) {
+        return typeof value === "string" && value.split(".").length === 3;
+    }
     function minToken() {
+        var candidates = [];
         try {
             if (typeof window.getGBAccessToken === "function") {
-                var t = window.getGBAccessToken();
-                if (t) return t;
+                candidates.push(window.getGBAccessToken());
             }
-        } catch (_) { /* fall through to storage */ }
-        return localStorage.getItem("gb-access-token")
-            || localStorage.getItem("gb-ws-token") || "";
+        } catch (_) { /* accessor may throw before boot */ }
+        try {
+            candidates.push(localStorage.getItem("gb-ws-token"));
+            candidates.push(localStorage.getItem("gb-access-token"));
+        } catch (_) { /* storage may be unavailable */ }
+        // The opaque `gb_<uuid>_<ts>` login token cannot be verified for a
+        // branch; prefer a JWT-shaped token whenever one is stored (#3042).
+        for (var i = 0; i < candidates.length; i += 1) {
+            if (isJwt(candidates[i])) return candidates[i];
+        }
+        for (var j = 0; j < candidates.length; j += 1) {
+            if (candidates[j]) return candidates[j];
+        }
+        return "";
     }
     function minHeaders(extra) {
         var headers = extra || {};
