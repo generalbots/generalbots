@@ -39,6 +39,19 @@
         });
     }
 
+    /* Mirrors the server's upload sanitizer: `/api/files/write` stores the
+       object under the sanitized basename, so the reference must use the same
+       spelling or the document would point at a key that does not exist. */
+    function storedName(name) {
+        var base = String(name || "file").split(/[\\/]/).pop() || "file";
+        var cleaned = base
+            .replace(/[\u0000-\u001f\u007f"'<>|?*]/g, "")
+            .replace(/[^\p{L}\p{N}._\- ]/gu, "_")
+            .trim();
+        if (!cleaned || /^\.+$/.test(cleaned)) return "file";
+        return cleaned.length <= 120 ? cleaned : cleaned.slice(0, 120);
+    }
+
     function headers(json) {
         var base = json ? { "Content-Type": "application/json" } : {};
         return window.authHeaders ? window.authHeaders(base) : base;
@@ -100,10 +113,16 @@
             return '<div class="lead-detail-empty-timeline">' + esc(t("crm-kyc-no-documents", "No identity document on file")) + "</div>";
         }
         var rows = pack.documents.map(function(doc) {
+            var open = doc.image_url
+                ? '<button type="button" class="btn-secondary" data-kyc-open="' + esc(doc.image_url) +
+                  '" data-kyc-name="' + esc(doc.document_number) + '">' +
+                  esc(t("crm-kyc-open-document", "Open file")) + "</button>"
+                : "";
             return '<li class="lead-timeline-item">' +
                 '<span class="lead-timeline-type">' + esc(doc.document_type) + "</span>" +
                 '<span class="lead-timeline-subject">' + esc(doc.document_number) + "</span>" +
                 '<span class="lead-timeline-date">' + esc(doc.status) + "</span>" +
+                open +
                 "</li>";
         }).join("");
         return '<ul class="lead-timeline-list">' + rows + "</ul>";
@@ -124,9 +143,10 @@
             return '<div class="lead-detail-empty-timeline">' + esc(t("crm-kyc-empty", "No KYC case for this contact yet")) + "</div>";
         }
         return pack.cases.map(function(kase) {
-            var decided = kase.reviewed_by_name ?
+            var reviewer = kase.reviewed_by_name || t("crm-kyc-reviewer-unknown", "Reviewer");
+            var decided = kase.decided_at ?
                 '<div class="crm-kyc-meta">' + esc(t("crm-kyc-decided-by", "Decided by")) + ": " +
-                esc(kase.reviewed_by_name) + " · " + esc(dateLabel(kase.decided_at)) + "</div>" : "";
+                esc(reviewer) + " · " + esc(dateLabel(kase.decided_at)) + "</div>" : "";
             var reason = kase.decision_reason ?
                 '<div class="crm-kyc-meta">' + esc(kase.decision_reason) + "</div>" : "";
             return '<div class="crm-kyc-case">' +
@@ -140,9 +160,12 @@
     function renderHistory(pack) {
         if (!pack.decisions || pack.decisions.length === 0) return "";
         var rows = pack.decisions.slice(0, 8).map(function(decision) {
+            /* #3080 — the trail stores the verified subject; only the resolved
+               e-mail/username (or a neutral label) may reach the UI. */
+            var actor = decision.actor_name || t("crm-kyc-reviewer-unknown", "Reviewer");
             return '<li class="lead-timeline-item">' +
                 '<span class="lead-timeline-type">' + esc(decision.to_status) + "</span>" +
-                '<span class="lead-timeline-subject">' + esc(decision.actor) +
+                '<span class="lead-timeline-subject">' + esc(actor) +
                 (decision.reason ? " — " + esc(decision.reason) : "") + "</span>" +
                 '<span class="lead-timeline-date">' + esc(dateLabel(decision.decided_at)) + "</span>" +
                 "</li>";
@@ -168,10 +191,16 @@
             renderDocuments(pack) +
             '<h4 class="lead-detail-subtitle">' + esc(t("crm-kyc-cases", "Checks")) + "</h4>" +
             renderCases(pack) +
-            '<div class="crm-kyc-request"><input type="text" class="crm-form-input" data-kyc-document ' +
-            'placeholder="' + esc(t("crm-kyc-request-document", "Document reference (ID image)")) + '">' +
+            '<div class="crm-kyc-request">' +
+            '<input type="text" class="crm-form-input" data-kyc-document ' +
+            'placeholder="' + esc(t("crm-kyc-request-document", "Document reference (optional)")) + '">' +
+            '<label class="btn-secondary">' + esc(t("crm-kyc-attach-image", "Attach ID image")) +
+            '<input type="file" hidden data-kyc-document-file accept="image/*,application/pdf"></label>' +
             '<button type="button" class="btn-secondary" data-kyc-request>' +
             esc(t("crm-kyc-request", "Request identity check")) + "</button></div>" +
+            '<div class="crm-kyc-meta">' +
+            esc(t("crm-kyc-upload-hint", "The image is stored in the bot Drive and linked to this contact.")) +
+            "</div>" +
             '<div class="crm-kyc-meta">' +
             esc(t("crm-kyc-confirmation-note", "A decision requires explicit confirmation and is recorded in the audit trail.")) +
             "</div>" +
@@ -219,11 +248,11 @@
         load(contactId);
     }
 
-    function requestCheck(contactId, document) {
+    function requestCheck(contactId, document, documentPath) {
         fetch("/api/kyc/contacts/" + encodeURIComponent(contactId) + "/request", {
             method: "POST",
             headers: headers(true),
-            body: JSON.stringify({ document: document || null })
+            body: JSON.stringify({ document: document || null, document_path: documentPath || null })
         })
             .then(function(resp) {
                 if (!resp.ok) throw new Error(String(resp.status));
@@ -231,6 +260,74 @@
             })
             .catch(function() {
                 feedback(host(), t("crm-kyc-request-failed", "Could not request the check."), true);
+            });
+    }
+
+    /* #3080 — the panel has a real upload: the image goes to the bot Drive
+       through the existing `/api/files/write` endpoint, then the returned key
+       is registered with the KYC request (`document_path`), so the reviewer can
+       open the same object later. No binary is invented in the KYC table. */
+    function uploadImage(contactId, file, reference) {
+        return new Promise(function(resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function() {
+                var dataUrl = String(reader.result || "");
+                var content = dataUrl.indexOf(",") >= 0 ? dataUrl.split(",")[1] : "";
+                var path = "kyc/" + contactId + "/" + Date.now() + "-" + storedName(file.name);
+                fetch("/api/files/write", {
+                    method: "POST",
+                    headers: headers(true),
+                    body: JSON.stringify({ scope: "bot", path: path, content: content })
+                })
+                    .then(function(resp) {
+                        if (!resp.ok) throw new Error(String(resp.status));
+                        resolve({ path: path, reference: reference || file.name });
+                    })
+                    .catch(reject);
+            };
+            reader.onerror = function() { reject(new Error("read")); };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function requestWithFile(contactId, section, file, reference) {
+        feedback(section, t("crm-kyc-loading", "Loading KYC data…"), false);
+        uploadImage(contactId, file, reference)
+            .then(function(result) { requestCheck(contactId, result.reference, result.path); })
+            .catch(function() {
+                feedback(host(), t("crm-kyc-upload-failed", "The image could not be uploaded."), true);
+            });
+    }
+
+    /* Opens the Drive object the request registered. The key is fetched with
+       the same session token the attachments module uses. */
+    function openDocument(path, name) {
+        var target = window.open("about:blank", "_blank");
+        if (target) target.opener = null;
+        fetch("/api/files/download-inline", {
+            method: "POST",
+            headers: headers(true),
+            body: JSON.stringify({ scope: "bot", path: path })
+        })
+            .then(function(resp) {
+                if (!resp.ok) throw new Error(String(resp.status));
+                return resp.blob();
+            })
+            .then(function(blob) {
+                var url = URL.createObjectURL(blob);
+                if (target && !target.closed) {
+                    target.location.replace(url);
+                } else {
+                    var link = document.createElement("a");
+                    link.href = url;
+                    link.download = name || "document";
+                    link.click();
+                }
+                setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+            })
+            .catch(function() {
+                if (target && !target.closed) target.close();
+                feedback(host(), t("crm-kyc-open-failed", "The file could not be opened."), true);
             });
     }
 
@@ -283,12 +380,17 @@
     });
 
     document.addEventListener("click", function(event) {
-        var button = event.target.closest("[data-kyc-decision], [data-kyc-request]");
+        var button = event.target.closest("[data-kyc-decision], [data-kyc-request], [data-kyc-open]");
         if (!button) return;
         var section = button.closest(".crm-kyc");
         var panel = document.querySelector("#record-detail-panel .record-detail");
         var contactId = panel ? panel.getAttribute("data-id") : null;
         if (!section || !contactId) return;
+        var opened = button.getAttribute("data-kyc-open");
+        if (opened) {
+            openDocument(opened, button.getAttribute("data-kyc-name"));
+            return;
+        }
         var decision = button.getAttribute("data-kyc-decision");
         if (decision === "approve") {
             askApproval(contactId, button.getAttribute("data-case"));
@@ -296,7 +398,14 @@
             askRejection(contactId, button.getAttribute("data-case"));
         } else {
             var input = section.querySelector("[data-kyc-document]");
-            requestCheck(contactId, input ? input.value : "");
+            var fileInput = section.querySelector("[data-kyc-document-file]");
+            var file = fileInput && fileInput.files ? fileInput.files[0] : null;
+            var reference = input ? String(input.value || "").trim() : "";
+            if (file) {
+                requestWithFile(contactId, section, file, reference);
+            } else {
+                requestCheck(contactId, reference);
+            }
         }
     });
 

@@ -96,10 +96,29 @@ fn timeline_html(rows: Vec<CrmActivity>) -> String {
             .map(|d| d.format("%Y-%m-%d %H:%M").to_string())
             .or_else(|| Some(a.created_at.format("%Y-%m-%d %H:%M").to_string()))
             .unwrap_or_else(|| "-".to_string());
+        // #3080 — a KYC decision carries its reviewer and the risk the reviewer
+        // saw in the description; the row renders it so both users can read who
+        // decided. Other activity types keep their current one-line shape.
+        let detail = if a.activity_type == "kyc" {
+            a.description
+                .as_deref()
+                .map(str::trim)
+                .filter(|description| !description.is_empty())
+                .map(|description| {
+                    format!(
+                        r#"<span class="lead-timeline-description">{}</span>"#,
+                        html_escape(description)
+                    )
+                })
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
         html.push_str(&format!(
-            r#"<li class="lead-timeline-item"><span class="lead-timeline-type">{kind}</span><span class="lead-timeline-subject">{subject}</span><span class="lead-timeline-date">{when}</span></li>"#,
+            r#"<li class="lead-timeline-item"><span class="lead-timeline-type">{kind}</span><span class="lead-timeline-subject">{subject}</span>{detail}<span class="lead-timeline-date">{when}</span></li>"#,
             kind = html_escape(&a.activity_type),
             subject = html_escape(a.subject.as_deref().unwrap_or("")),
+            detail = detail,
             when = html_escape(&when),
         ));
     }

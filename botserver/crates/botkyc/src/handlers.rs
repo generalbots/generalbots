@@ -13,6 +13,8 @@ use uuid::Uuid;
 
 use botbiometry::kyc::KycState;
 
+use crate::actor;
+use crate::approval;
 use crate::db;
 use crate::decisions;
 use crate::lifecycle;
@@ -245,6 +247,14 @@ pub async fn update_verification(
     }
     // Bind the audit actor to the authenticated principal, not to the PUT body.
     let actor = audit_actor_from_claim(botcore::shared::tenant::user_id_from_claims(&headers));
+    // The timeline names the reviewer, so the subject is resolved inside the
+    // branch; the verified e-mail claim is the fallback when the directory row
+    // is not visible yet. A raw UUID is never written to the contact timeline.
+    let reviewer = actor::display_name(&mut conn, branch, Some(&actor))
+        .or_else(|| botcore::shared::tenant::email_from_claims(&headers))
+        .map(|label| label.trim().to_string())
+        .filter(|label| !label.is_empty())
+        .unwrap_or_else(|| "system".to_string());
     decisions::insert(
         &mut conn,
         branch,
@@ -256,9 +266,21 @@ pub async fn update_verification(
         seen.risk_score,
     )
     .map_err(db::map_diesel_err)?;
+    // A terminal decision also persists the facts it decided on: the covered
+    // documents become verified and the risk is recomputed from the new facts
+    // (#3080). Without this the panel kept showing the pre-decision document
+    // state and score.
+    if state.is_terminal() {
+        let mut covered = seen.documents.clone();
+        if let Some(documents) = req.documents.as_ref() {
+            covered.extend(documents.iter().cloned());
+        }
+        approval::apply_decision(&mut conn, branch, seen.user_id, &covered, state.as_status())?;
+    }
     if let Some(contact_id) = seen.contact_id {
         let subject = timeline::subject(state);
-        let description = timeline::description(state, seen.risk_score, reason.as_deref(), &actor);
+        let description =
+            timeline::description(state, seen.risk_score, reason.as_deref(), &reviewer);
         timeline::record(&mut conn, branch, contact_id, subject, &description);
     }
     // Structured biometric audit trail for the state change. The actor is the

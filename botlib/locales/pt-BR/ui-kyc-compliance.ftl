@@ -36,7 +36,13 @@ crm-kyc-no-documents = Nenhum documento de identidade registrado
 crm-kyc-cases = Verificações
 crm-kyc-empty = Ainda não há caso de KYC para este contato
 crm-kyc-request = Solicitar verificação de identidade
-crm-kyc-request-document = Referência do documento (imagem do RG)
+crm-kyc-request-document = Referência do documento (opcional)
+crm-kyc-attach-image = Anexar imagem do documento
+crm-kyc-upload-hint = A imagem é armazenada no Drive do bot e vinculada a este contato.
+crm-kyc-open-document = Abrir arquivo
+crm-kyc-open-failed = Não foi possível abrir o arquivo.
+crm-kyc-upload-failed = Não foi possível enviar a imagem.
+crm-kyc-reviewer-unknown = Revisor
 
 # -----------------------------------------------------------------------------
 # Decision and confirmation gate

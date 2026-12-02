@@ -11,9 +11,14 @@ pub async fn handle_list_checks(
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
 
         // #3080 — same sample as the report, so both scores cover one set.
-        let limit = query.limit.unwrap_or(crate::storage::SCORE_SAMPLE_LIMIT);
-        let offset = query.offset.unwrap_or(0);
+        let limit = query
+            .limit
+            .unwrap_or(crate::storage::SCORE_SAMPLE_LIMIT)
+            .clamp(1, crate::storage::SCORE_SAMPLE_LIMIT);
+        let offset = query.offset.unwrap_or(0).max(0);
         let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
+        let check_type_filter = query.check_type.clone();
+        let status_filter = query.status.clone();
 
         let mut db_query = compliance_checks::table
             .filter(compliance_checks::branch_id.eq(branch_id))
@@ -29,8 +34,7 @@ pub async fn handle_list_checks(
 
         let db_checks: Vec<DbComplianceCheck> = db_query
             .order(compliance_checks::updated_at.desc())
-            .offset(offset)
-            .limit(limit)
+            .limit(limit.saturating_add(offset))
             .load(&mut conn)
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
 
@@ -39,7 +43,27 @@ pub async fn handle_list_checks(
             results.push(db_check_to_result(check, vec![]));
         }
 
-        Ok::<_, ComplianceError>(results)
+        // #3080 — a reviewed customer has no `compliance_checks` row; the KYC
+        // facts are the control. Derived controls are read-only and lead the
+        // list because they describe the current state.
+        let derived = if crate::kyc_controls::includes_kyc(check_type_filter.as_deref()) {
+            crate::kyc_controls::list(
+                &mut conn,
+                branch_id,
+                crate::storage::SCORE_SAMPLE_LIMIT,
+                status_filter.as_deref(),
+            )?
+        } else {
+            Vec::new()
+        };
+        let mut combined = derived;
+        combined.extend(results);
+
+        let start = usize::try_from(offset).unwrap_or(usize::MAX).min(combined.len());
+        let mut page = combined.split_off(start);
+        page.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+
+        Ok::<_, ComplianceError>(page)
     })
     .await
     .map_err(|e| ComplianceError::Internal(e.to_string()))??;
@@ -68,6 +92,14 @@ pub async fn handle_run_check(
             ComplianceFramework::Iso27001 => vec![("a.8.1", "Inventory of Assets", 90.0)],
             ComplianceFramework::Hipaa => vec![("164.312", "Technical Safeguards", 85.0)],
             ComplianceFramework::PciDss => vec![("req_3", "Protect Stored Cardholder Data", 88.0)],
+            // #3080 — KYC controls are derived from the contact record on
+            // read; there is nothing to insert for them.
+            ComplianceFramework::Kyc => {
+                return Err(ComplianceError::Validation(
+                    "KYC controls are derived from the customer record; review the contact instead"
+                        .to_string(),
+                ))
+            }
         };
 
         let mut results = Vec::new();
@@ -129,7 +161,9 @@ pub async fn handle_get_check(
             Some(check) => {
                 Ok::<_, ComplianceError>(Some(db_check_to_result(check, vec![])))
             }
-            None => Ok(None),
+            // #3080 — KYC-derived controls do not live in the table; resolve
+            // them from the contact facts so opening one works.
+            None => Ok(crate::kyc_controls::find(&mut conn, branch_id, check_id)?),
         }
     })
     .await

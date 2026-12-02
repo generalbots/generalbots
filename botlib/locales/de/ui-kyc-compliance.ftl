@@ -36,7 +36,13 @@ crm-kyc-no-documents = Kein Ausweisdokument hinterlegt
 crm-kyc-cases = Prüfungen
 crm-kyc-empty = Noch kein KYC-Fall für diesen Kontakt
 crm-kyc-request = Identitätsprüfung anfordern
-crm-kyc-request-document = Dokumentreferenz (Ausweisbild)
+crm-kyc-request-document = Dokumentreferenz (optional)
+crm-kyc-attach-image = Ausweisbild anhängen
+crm-kyc-upload-hint = Das Bild wird im Drive des Bots gespeichert und mit diesem Kontakt verknüpft.
+crm-kyc-open-document = Datei öffnen
+crm-kyc-open-failed = Die Datei konnte nicht geöffnet werden.
+crm-kyc-upload-failed = Das Bild konnte nicht hochgeladen werden.
+crm-kyc-reviewer-unknown = Prüfer
 
 # -----------------------------------------------------------------------------
 # Decision and confirmation gate

@@ -16,6 +16,9 @@ pub struct DocumentView {
     pub document_number: String,
     pub status: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
+    /// Drive object key of the attached image, when the reviewer attached one.
+    #[serde(default)]
+    pub image_url: Option<String>,
 }
 
 /// Documents listed per contact.
@@ -57,6 +60,8 @@ struct DocumentRow {
     verification_status: String,
     #[diesel(sql_type = diesel::sql_types::Timestamptz)]
     created_at: chrono::DateTime<chrono::Utc>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    front_image_url: Option<String>,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -138,7 +143,8 @@ pub(crate) fn load_documents(
     contact_id: Uuid,
 ) -> Result<Vec<DocumentView>, (StatusCode, String)> {
     let rows: Vec<DocumentRow> = diesel::sql_query(
-        "SELECT d.id, d.document_type, d.document_number, d.verification_status, d.created_at \
+        "SELECT d.id, d.document_type, d.document_number, d.verification_status, d.created_at, \
+                d.front_image_url \
          FROM identity_documents d \
          JOIN identity_profiles p ON p.id = d.profile_id AND p.branch_id = d.branch_id \
          WHERE d.branch_id = $1 AND p.person_id = $2 \
@@ -157,6 +163,7 @@ pub(crate) fn load_documents(
             document_number: row.document_number,
             status: row.verification_status,
             created_at: row.created_at,
+            image_url: row.front_image_url,
         })
         .collect())
 }
@@ -205,19 +212,51 @@ pub(crate) fn ensure_profile(
     })
 }
 
-/// Registers a document reference handed over with the request as a pending
-/// identity document, so the pack lists it and the score moves from
-/// `no_documents` to `documents_pending_verification`.
+/// Validates a Drive object key handed over with the request (#3080).
+///
+/// The key is only a reference the panel opens through `/api/files/*`; it must
+/// stay a relative bot-scope key. Absolute paths, traversal segments,
+/// backslashes and control characters are refused instead of stored.
+pub(crate) fn validate_document_path(path: &str) -> Result<String, (StatusCode, String)> {
+    let trimmed = path.trim();
+    let invalid = trimmed.is_empty()
+        || trimmed.len() > 300
+        || trimmed.starts_with('/')
+        || trimmed.contains("..")
+        || trimmed.contains('\\')
+        || trimmed.chars().any(char::is_control);
+    if invalid {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "document_path must be a relative drive key".to_string(),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+/// Registers a document handed over with the request as a pending identity
+/// document, so the pack lists it and the score moves from `no_documents` to
+/// `documents_pending_verification`.
+///
+/// When the reviewer attached an image first, `document_path` is the Drive key
+/// of that upload and is stored in `front_image_url` (the column the identity
+/// schema already offers). The reference and the binary stay linked without a
+/// new table.
 pub(crate) fn register_document(
     conn: &mut PgConnection,
     branch: Uuid,
     profile_id: Uuid,
     document: &str,
+    document_path: Option<&str>,
 ) -> Result<(), (StatusCode, String)> {
     let number: String = document.trim().chars().take(100).collect();
     if number.is_empty() {
         return Ok(());
     }
+    let image_url = match document_path.map(str::trim).filter(|path| !path.is_empty()) {
+        Some(path) => Some(validate_document_path(path)?),
+        None => None,
+    };
     #[derive(diesel::QueryableByName)]
     struct CountRow {
         #[diesel(sql_type = diesel::sql_types::BigInt)]
@@ -230,16 +269,31 @@ pub(crate) fn register_document(
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Uuid, _>(profile_id)
     .bind::<diesel::sql_types::Text, _>(&number)
-    .get_result(conn)
+    .get_result(&mut *conn)
     .map_err(db::map_diesel_err)?;
     if existing.n > 0 {
+        // A repeated request keeps one row; a newly attached image fills the
+        // gap of a reference registered before the upload existed.
+        if let Some(image_url) = image_url {
+            diesel::sql_query(
+                "UPDATE identity_documents SET front_image_url = $1 \
+                 WHERE branch_id = $2 AND profile_id = $3 AND document_number = $4 \
+                   AND front_image_url IS NULL",
+            )
+            .bind::<diesel::sql_types::Text, _>(image_url)
+            .bind::<diesel::sql_types::Uuid, _>(branch)
+            .bind::<diesel::sql_types::Uuid, _>(profile_id)
+            .bind::<diesel::sql_types::Text, _>(&number)
+            .execute(&mut *conn)
+            .map_err(db::map_diesel_err)?;
+        }
         return Ok(());
     }
     diesel::sql_query(
         "INSERT INTO identity_documents \
          (id, bot_id, profile_id, branch_id, document_type, document_number, \
-          verification_status, created_at) \
-         SELECT $1, b.id, $2, $3, 'other', $4, 'pending', NOW() \
+          front_image_url, verification_status, created_at) \
+         SELECT $1, b.id, $2, $3, 'other', $4, $5, 'pending', NOW() \
          FROM bots b WHERE b.branch_id = $3 AND b.is_active = true \
          ORDER BY b.is_default_for_branch DESC, b.created_at ASC LIMIT 1",
     )
@@ -247,7 +301,8 @@ pub(crate) fn register_document(
     .bind::<diesel::sql_types::Uuid, _>(profile_id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Text, _>(&number)
-    .execute(conn)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(image_url)
+    .execute(&mut *conn)
     .map_err(db::map_diesel_err)?;
     Ok(())
 }

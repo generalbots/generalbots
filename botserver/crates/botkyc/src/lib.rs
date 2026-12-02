@@ -1,3 +1,6 @@
+pub mod actor;
+pub mod approval;
+pub mod compliance;
 pub mod db;
 pub mod decisions;
 pub mod documents;

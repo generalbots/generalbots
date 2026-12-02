@@ -52,6 +52,9 @@ pub struct RequestCheck {
     /// Document handed over with the request (name or reference).
     #[serde(default)]
     pub document: Option<String>,
+    /// Drive key of the uploaded image, when the panel attached one (#3080).
+    #[serde(default)]
+    pub document_path: Option<String>,
 }
 
 /// Builds the pack from the facts already stored for the contact.
@@ -125,12 +128,19 @@ pub async fn handle_request_check(
     let request = body.map(|Json(body)| body).unwrap_or(RequestCheck {
         workflow_name: None,
         document: None,
+        document_path: None,
     });
     let contact = load_contact(&mut conn, branch, contact_id)?;
     let name = contact_name(&contact);
     let profile = ensure_profile(&mut conn, branch, contact_id, &name)?;
     if let Some(document) = request.document.as_deref() {
-        register_document(&mut conn, branch, profile.id, document)?;
+        register_document(
+            &mut conn,
+            branch,
+            profile.id,
+            document,
+            request.document_path.as_deref(),
+        )?;
     }
 
     // Reuse an open case instead of stacking duplicates on repeated clicks.

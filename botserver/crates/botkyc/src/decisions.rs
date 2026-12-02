@@ -9,7 +9,10 @@
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use uuid::Uuid;
+
+use crate::actor;
 
 /// One recorded decision on a KYC case.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,6 +21,11 @@ pub struct KycDecision {
     pub case_id: Uuid,
     /// Verified principal that made the decision (`system` when unknown).
     pub actor: String,
+    /// Display label (e-mail or username) of `actor` inside the caller branch.
+    /// `None` when the subject cannot be resolved — the UI shows a neutral
+    /// label instead of the raw UUID (#3080).
+    #[serde(default)]
+    pub actor_name: Option<String>,
     pub from_status: String,
     pub to_status: String,
     /// Why the reviewer decided this (required for a rejection).
@@ -53,6 +61,7 @@ impl From<DecisionRow> for KycDecision {
             id: row.id,
             case_id: row.case_id,
             actor: row.actor,
+            actor_name: None,
             from_status: row.from_status,
             to_status: row.to_status,
             reason: row.reason,
@@ -79,6 +88,7 @@ pub fn insert(
         id: Uuid::new_v4(),
         case_id,
         actor: actor.to_string(),
+        actor_name: None,
         from_status: from_status.to_string(),
         to_status: to_status.to_string(),
         reason: reason.map(str::to_string),
@@ -104,6 +114,10 @@ pub fn insert(
 }
 
 /// Decisions of one case, newest first. `branch` is the tenant filter.
+///
+/// Each `actor` subject is resolved to a display label of the same branch
+/// (#3080); an unresolvable subject keeps `actor_name = None` and the UI shows
+/// a neutral label.
 pub fn list(
     conn: &mut diesel::PgConnection,
     branch: Uuid,
@@ -116,5 +130,18 @@ pub fn list(
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Uuid, _>(case_id)
     .load(conn)?;
-    Ok(rows.into_iter().map(KycDecision::from).collect())
+    let mut decisions: Vec<KycDecision> = rows.into_iter().map(KycDecision::from).collect();
+    let mut cache: HashMap<String, Option<String>> = HashMap::new();
+    for decision in decisions.iter_mut() {
+        let raw = decision.actor.clone();
+        let label = if let Some(cached) = cache.get(&raw).cloned() {
+            cached
+        } else {
+            let resolved = actor::display_name(conn, branch, Some(&raw));
+            cache.insert(raw, resolved.clone());
+            resolved
+        };
+        decision.actor_name = label;
+    }
+    Ok(decisions)
 }

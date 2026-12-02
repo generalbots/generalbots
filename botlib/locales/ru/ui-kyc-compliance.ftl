@@ -36,7 +36,13 @@ crm-kyc-no-documents = Документ, удостоверяющий лично
 crm-kyc-cases = Проверки
 crm-kyc-empty = Для этого контакта пока нет дела KYC
 crm-kyc-request = Запросить проверку личности
-crm-kyc-request-document = Ссылка на документ (фото удостоверения)
+crm-kyc-request-document = Ссылка на документ (необязательно)
+crm-kyc-attach-image = Прикрепить изображение документа
+crm-kyc-upload-hint = Изображение сохраняется в Drive бота и связывается с этим контактом.
+crm-kyc-open-document = Открыть файл
+crm-kyc-open-failed = Не удалось открыть файл.
+crm-kyc-upload-failed = Не удалось загрузить изображение.
+crm-kyc-reviewer-unknown = Проверяющий
 
 # -----------------------------------------------------------------------------
 # Decision and confirmation gate

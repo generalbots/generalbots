@@ -36,7 +36,13 @@ crm-kyc-no-documents = 本人確認書類が登録されていません
 crm-kyc-cases = 確認
 crm-kyc-empty = この連絡先の KYC ケースはまだありません
 crm-kyc-request = 本人確認を依頼
-crm-kyc-request-document = 書類参照（身分証画像）
+crm-kyc-request-document = 書類の参照（任意）
+crm-kyc-attach-image = 本人確認書類の画像を添付
+crm-kyc-upload-hint = 画像はボットのDriveに保存され、この連絡先にリンクされます。
+crm-kyc-open-document = ファイルを開く
+crm-kyc-open-failed = ファイルを開けませんでした。
+crm-kyc-upload-failed = 画像をアップロードできませんでした。
+crm-kyc-reviewer-unknown = 確認者
 
 # -----------------------------------------------------------------------------
 # Decision and confirmation gate

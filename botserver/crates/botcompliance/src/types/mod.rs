@@ -11,6 +11,8 @@ pub enum ComplianceFramework {
     Iso27001,
     Hipaa,
     PciDss,
+    /// #3080 — controls derived from the customer's KYC facts (read-only).
+    Kyc,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

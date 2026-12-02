@@ -36,7 +36,13 @@ crm-kyc-no-documents = 未登记身份证件
 crm-kyc-cases = 核查
 crm-kyc-empty = 该联系人尚无 KYC 案件
 crm-kyc-request = 申请身份核查
-crm-kyc-request-document = 证件引用（证件照片）
+crm-kyc-request-document = 证件参考（可选）
+crm-kyc-attach-image = 附上证件图片
+crm-kyc-upload-hint = 图片保存在机器人 Drive 中并关联到此联系人。
+crm-kyc-open-document = 打开文件
+crm-kyc-open-failed = 无法打开文件。
+crm-kyc-upload-failed = 无法上传图片。
+crm-kyc-reviewer-unknown = 审核人
 
 # -----------------------------------------------------------------------------
 # Decision and confirmation gate

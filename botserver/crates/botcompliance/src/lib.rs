@@ -15,6 +15,7 @@ pub mod evidence_collection;
 pub mod framework_handlers;
 pub mod handlers;
 pub mod incident_response;
+pub mod kyc_controls;
 pub mod policy_checker;
 pub mod risk_assessment;
 pub mod schema;

@@ -4,11 +4,14 @@
 //! trips: who the customer is, what the risk score is and why, which documents
 //! exist, and who decided last. All of it comes from one branch-scoped query.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::actor;
 use crate::risk;
 
 /// Public shape of one verification case.
@@ -144,6 +147,26 @@ pub fn from_row(row: VerificationRow) -> Verification {
     }
 }
 
+/// Replaces every stored reviewer subject with the branch-scoped display label
+/// (#3080). Names are cached so a page of cases decided by the same person is
+/// one lookup. An unresolvable subject becomes `None`, never the raw UUID.
+fn resolve_reviewers(conn: &mut PgConnection, branch: Uuid, cases: &mut [Verification]) {
+    let mut cache: HashMap<String, Option<String>> = HashMap::new();
+    for case in cases.iter_mut() {
+        let Some(raw) = case.reviewed_by_name.clone() else {
+            continue;
+        };
+        let label = if let Some(cached) = cache.get(&raw).cloned() {
+            cached
+        } else {
+            let resolved = actor::display_name(conn, branch, Some(&raw));
+            cache.insert(raw, resolved.clone());
+            resolved
+        };
+        case.reviewed_by_name = label;
+    }
+}
+
 /// Every case of the tenant branch, newest first.
 pub fn load_for_branch(
     conn: &mut PgConnection,
@@ -158,7 +181,9 @@ pub fn load_for_branch(
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::BigInt, _>(limit)
     .load(conn)?;
-    Ok(rows.into_iter().map(from_row).collect())
+    let mut cases: Vec<Verification> = rows.into_iter().map(from_row).collect();
+    resolve_reviewers(conn, branch, &mut cases);
+    Ok(cases)
 }
 
 /// One case of the tenant branch.
@@ -176,7 +201,12 @@ pub fn load_one(
     .bind::<diesel::sql_types::Uuid, _>(case_id)
     .get_result(conn)
     .optional()?;
-    Ok(row.map(from_row))
+    let mut resolved = row.map(from_row);
+    if let Some(case) = resolved.as_mut() {
+        let label = actor::display_name(conn, branch, case.reviewed_by_name.as_deref());
+        case.reviewed_by_name = label;
+    }
+    Ok(resolved)
 }
 
 /// Cases opened for one CRM contact, newest first.
@@ -195,5 +225,7 @@ pub fn load_for_contact(
     .bind::<diesel::sql_types::Uuid, _>(contact_id)
     .bind::<diesel::sql_types::BigInt, _>(limit)
     .load(conn)?;
-    Ok(rows.into_iter().map(from_row).collect())
+    let mut cases: Vec<Verification> = rows.into_iter().map(from_row).collect();
+    resolve_reviewers(conn, branch, &mut cases);
+    Ok(cases)
 }

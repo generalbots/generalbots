@@ -197,6 +197,7 @@ fn compliance_framework_labels_are_lowercase_and_accept_aliases() {
         (ComplianceFramework::Iso27001, "iso27001"),
         (ComplianceFramework::Hipaa, "hipaa"),
         (ComplianceFramework::PciDss, "pci_dss"),
+        (ComplianceFramework::Kyc, "kyc"),
     ];
     assert_labels(&pairs);
     assert_serde_labels(&pairs);

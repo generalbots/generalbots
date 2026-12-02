@@ -322,11 +322,20 @@ pub async fn handle_run_check_by_id(
         let now = Utc::now();
 
         let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
-        let mut db_check: DbComplianceCheck = compliance_checks::table
+        let db_check: Option<DbComplianceCheck> = compliance_checks::table
             .filter(compliance_checks::id.eq(check_id))
             .filter(compliance_checks::branch_id.eq(branch_id))
             .first(&mut conn)
-            .map_err(|_| ComplianceError::NotFound("Check not found".to_string()))?;
+            .optional()
+            .map_err(|e| ComplianceError::Database(e.to_string()))?;
+
+        // #3080 — a KYC-derived control is recomputed from the contact facts;
+        // "running" it is a fresh read, never a stored state change.
+        let Some(mut db_check) = db_check else {
+            return crate::kyc_controls::find(&mut conn, branch_id, check_id)?.ok_or_else(|| {
+                ComplianceError::NotFound("Check not found".to_string())
+            });
+        };
 
         db_check.checked_at = Some(now);
         db_check.status = Some("in_progress".to_string());

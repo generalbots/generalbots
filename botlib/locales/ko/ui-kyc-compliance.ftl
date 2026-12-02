@@ -36,7 +36,13 @@ crm-kyc-no-documents = 등록된 신분증이 없습니다
 crm-kyc-cases = 확인
 crm-kyc-empty = 이 연락처에 대한 KYC 사례가 아직 없습니다
 crm-kyc-request = 신원 확인 요청
-crm-kyc-request-document = 문서 참조(신분증 이미지)
+crm-kyc-request-document = 문서 참조(선택 사항)
+crm-kyc-attach-image = 신분증 이미지 첨부
+crm-kyc-upload-hint = 이미지는 봇 Drive에 저장되고 이 연락처에 연결됩니다.
+crm-kyc-open-document = 파일 열기
+crm-kyc-open-failed = 파일을 열지 못했습니다.
+crm-kyc-upload-failed = 이미지를 업로드하지 못했습니다.
+crm-kyc-reviewer-unknown = 검토자
 
 # -----------------------------------------------------------------------------
 # Decision and confirmation gate

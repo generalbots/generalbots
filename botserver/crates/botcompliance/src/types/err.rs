@@ -8,6 +8,7 @@ impl std::fmt::Display for ComplianceFramework {
             Self::Iso27001 => "iso27001",
             Self::Hipaa => "hipaa",
             Self::PciDss => "pci_dss",
+            Self::Kyc => "kyc",
         };
         write!(f, "{s}")
     }
@@ -22,6 +23,7 @@ impl std::str::FromStr for ComplianceFramework {
             "iso27001" => Ok(Self::Iso27001),
             "hipaa" => Ok(Self::Hipaa),
             "pci_dss" | "pcidss" => Ok(Self::PciDss),
+            "kyc" => Ok(Self::Kyc),
             _ => Err(format!("Unknown framework: {s}")),
         }
     }

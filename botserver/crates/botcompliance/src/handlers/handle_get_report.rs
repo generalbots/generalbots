@@ -16,6 +16,7 @@ pub async fn handle_get_report(
             .filter(compliance_checks::branch_id.eq(branch_id))
             .into_boxed();
 
+        let check_type_filter = query.check_type.clone();
         if let Some(check_type) = query.check_type {
             db_query = db_query.filter(compliance_checks::check_type.eq(check_type));
         }
@@ -28,17 +29,35 @@ pub async fn handle_get_report(
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
 
         let mut results = Vec::new();
-        let mut compliant_count = 0;
 
         for check in db_checks {
-            if check.status.as_deref() == Some("compliant") {
-                compliant_count += 1;
-            }
-
             results.push(db_check_to_result(check, vec![]));
         }
 
+        // #3080 — the KYC facts of every reviewed customer are controls too.
+        // They are computed from the same assessment the CRM panel shows, so
+        // the report's score and the panel cannot disagree.
+        if crate::kyc_controls::includes_kyc(check_type_filter.as_deref()) {
+            let derived = crate::kyc_controls::list(
+                &mut conn,
+                branch_id,
+                crate::storage::SCORE_SAMPLE_LIMIT,
+                None,
+            )?;
+            // Same sample as the Checks tab: derived controls plus stored rows,
+            // never more than `SCORE_SAMPLE_LIMIT` in total.
+            let room = usize::try_from(crate::storage::SCORE_SAMPLE_LIMIT)
+                .unwrap_or(usize::MAX)
+                .saturating_sub(derived.len());
+            results.truncate(room);
+            results.extend(derived);
+        }
+
         let total_controls = results.len();
+        let compliant_count = results
+            .iter()
+            .filter(|check| check.status == crate::types::ComplianceStatus::Compliant)
+            .count();
         // #3080 — one shared definition, so the report cannot disagree with the
         // Checks tab the reviewer compares it against.
         let score = crate::storage::overall_score(&results);
