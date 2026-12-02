@@ -164,16 +164,10 @@ async fn handle_signaling_socket_inner(
                 ) {
                     log::warn!("Signaling room {room_id}: failed to send participant list: {e}");
                 }
-                broadcast_to_room(
-                    &rooms,
-                    &room_id,
-                    &new_pid,
-                    &serialize_signal(&OutgoingSignal::UserJoined {
-                        participant_id: new_pid.clone(),
-                        participant_name: new_pname.clone(),
-                    }),
-                )
-                .await;
+                // #3046 — notifying the existing peers here made them offer
+                // too, so both sides raced an SDP offer (glare) and ICE never
+                // completed. The newcomer owns the offer; peers learn about it
+                // from the offer itself and answer.
 
                 pid = Some(new_pid);
                 pname = Some(new_pname);

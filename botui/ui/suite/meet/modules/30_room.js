@@ -67,7 +67,10 @@
 
             switch (msg.type) {
                 case 'user_joined':
+                    // The server sends this list only to the newcomer, so this
+                    // side is the single offerer; peers answer the offer.
                     createOffer(msg.participant_id);
+                    break;
                     addChatMessage('System', msg.participant_name + ' joined the meeting');
                     break;
                 case 'offer':

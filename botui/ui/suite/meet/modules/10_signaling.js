@@ -10,7 +10,16 @@
 
     async function fetchIceServers() {
         try {
-            const resp = await fetch(ICE_SERVERS_URL);
+            // #3046 — the handler requires the suite JWT; without it the
+            // request answered 401 and only public STUN was offered.
+            var headers = {};
+            try {
+                var token = typeof window.getGBAccessToken === 'function'
+                    ? window.getGBAccessToken()
+                    : window.localStorage.getItem('gb-access-token');
+                if (token) headers.Authorization = 'Bearer ' + token;
+            } catch (e) { headers = {}; }
+            const resp = await fetch(ICE_SERVERS_URL, { headers: headers });
             if (!resp.ok) return getDefaultIceServers();
             const data = await resp.json();
             return data.ice_servers || getDefaultIceServers();
@@ -100,9 +109,11 @@
     async function handleAnswer(fromId, sdp) {
         const state = window._meetState;
         const pc = state.peerConnections[fromId];
-        if (pc) {
-            await pc.setRemoteDescription(new RTCSessionDescription(sdp));
-        }
+        if (!pc) return;
+        // #3046 — applying an answer outside have-local-offer throws
+        // "Called in wrong state" and poisons the negotiation; ignore it.
+        if (pc.signalingState !== 'have-local-offer') return;
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
     }
 
     async function handleIceCandidate(fromId, candidate) {
