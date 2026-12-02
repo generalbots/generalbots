@@ -114,15 +114,10 @@ function scheduleTasksInit() {
   initTasksApp();
 }
 
-// Every tasks module is a parser-blocking script on this page, so wait for the
-// parse to finish before opening the socket: a `connected` frame delivered mid
-// parse used to call helpers (addAgentLog, updateDetailTerminal, ...) that were
-// not defined yet. The HTMX path already fires after its own swap.
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", scheduleTasksInit);
-} else {
-  setTimeout(scheduleTasksInit, 100);
-}
+// Open the socket only after this page's modules parse: a frame delivered
+// mid-parse called helpers the later modules had not defined yet.
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scheduleTasksInit);
+else setTimeout(scheduleTasksInit, 100);
 
 function initTasksApp() {
   // Only init WebSocket if not already connected
