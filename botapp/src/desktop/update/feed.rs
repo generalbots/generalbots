@@ -1,10 +1,10 @@
 //! Which releases the update check reads.
 //!
 //! The default build follows the project's `releases/latest`. An edition
-//! publishes its own tag line in the same repository (for example
-//! `gbgov-v1.2.0`), so its build lists the releases, keeps only the tags with
-//! the edition's prefix and offers the newest one. Edition releases are
-//! published as pre-releases, so the prefixed channel accepts them.
+//! publishes its own tag line in the same repository (General Bots Lite:
+//! `gblite-v1.2.0`), so its build lists the releases, keeps only the tags with
+//! the edition's prefix and offers the newest one. An edition release may be
+//! published as a pre-release, so the prefixed channel accepts those too.
 //!
 //! The prefix is fixed at build time: `GB_RELEASE_TAG_PREFIX` when it is set,
 //! otherwise the edition's default.
@@ -13,8 +13,11 @@ use super::{parse_version, GitHubRelease, ParsedVersion};
 
 const REPOSITORY_API: &str = "https://api.github.com/repos/generalbots/generalbots";
 
+// General Bots Lite is published as `gblite-vX.Y.Z`. Until 1.0.1 this read
+// `gbgov-v`, the tag line of the edition's old name, which has no release:
+// "Check for updates" always ended in "could not check".
 const EDITION_TAG_PREFIX: Option<&str> = if cfg!(feature = "gblite") {
-    Some("gbgov-v")
+    Some("gblite-v")
 } else {
     None
 };
@@ -119,6 +122,23 @@ mod tests {
         assert!(!update_available("1.2.0", &latest));
         assert!(update_available("1.2.0-1", &latest));
         assert_eq!(tag_version("v7.0.40", None), "7.0.40");
+    }
+
+    #[test]
+    fn the_lite_channel_reads_the_tags_lite_is_published_with() {
+        if cfg!(feature = "gblite") {
+            assert_eq!(super::EDITION_TAG_PREFIX, Some("gblite-v"));
+        }
+        // The agent runtime keeps its own tag line, which is not a version
+        // of the app.
+        let releases = vec![
+            release("gbgov-agent-runtime-v1.0.2", false, true),
+            release("gblite-v1.0.0", false, false),
+            release("gblite-v1.0.1", false, false),
+            release("v7.0.40", false, false),
+        ];
+        let newest = newest_in_channel(releases, "gblite-v").map(|release| release.tag_name);
+        assert_eq!(newest.as_deref(), Some("gblite-v1.0.1"));
     }
 
     #[test]
