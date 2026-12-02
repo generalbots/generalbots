@@ -11,10 +11,16 @@ use botsecurity_core::scope::{branch_from_jwt_pool, email_from_jwt, email_from_s
 use chrono::Utc;
 use diesel::prelude::*;
 use std::collections::HashSet;
+use std::time::Duration;
 use uuid::Uuid;
 
 use crate::models::DbPool;
 use botschema::crm_activities;
+
+/// Bounded retries so a transient database failure still lands the activity
+/// instead of losing it (acceptance: log, then retry the write).
+const WRITE_ATTEMPTS: usize = 3;
+const WRITE_BACKOFF: Duration = Duration::from_millis(100);
 
 #[derive(Debug)]
 pub struct OutboundEmail<'a> {
@@ -78,10 +84,17 @@ fn tenant(conn: &mut PgConnection, branch_id: Uuid) -> Option<TenantRow> {
     // QueryableByName maps result columns by field name — the struct field is
     // `bot_id`, so the bots.id column must be aliased to match it. Without the
     // alias every tenant lookup silently failed and no activity was written.
-    diesel::sql_query("SELECT org_id, id AS bot_id FROM bots WHERE branch_id = $1 LIMIT 1")
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .get_result::<TenantRow>(conn)
-        .ok()
+    // The branch's default bot wins when a workspace has several bots, so the
+    // timeline row lands on the bot the CRM UI reads.
+    diesel::sql_query(
+        "SELECT org_id, id AS bot_id FROM bots \
+         WHERE branch_id = $1 \
+         ORDER BY is_default_for_branch DESC, created_at ASC \
+         LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .get_result::<TenantRow>(conn)
+    .ok()
 }
 
 fn matching_contacts(
@@ -91,10 +104,10 @@ fn matching_contacts(
     viewer_admin: bool,
     viewer_id: Option<Uuid>,
 ) -> Vec<Uuid> {
-    diesel::sql_query(
+    let rows = diesel::sql_query(
         "SELECT c.id FROM crm_contacts c \
          WHERE c.branch_id = $1 AND c.email IS NOT NULL \
-           AND lower(c.email) = lower($2) \
+           AND lower(btrim(c.email)) = lower(btrim($2)) \
            AND ($3 = true \
                 OR c.owner_id IS NULL \
                 OR c.owner_id = $4 \
@@ -107,30 +120,53 @@ fn matching_contacts(
     .bind::<diesel::sql_types::Text, _>(recipient)
     .bind::<diesel::sql_types::Bool, _>(viewer_admin)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(viewer_id)
-    .load::<ContactRow>(conn)
-    .unwrap_or_else(|_| Vec::new())
-    .into_iter()
-    .map(|row| row.id)
-    .collect()
+    .load::<ContactRow>(conn);
+    match rows {
+        Ok(rows) => rows.into_iter().map(|row| row.id).collect(),
+        Err(error) => {
+            log::warn!(
+                "CRM contact match failed for recipient {recipient} in branch {branch_id}: {error}"
+            );
+            Vec::new()
+        }
+    }
+}
+
+/// LIKE pattern matching the message marker in a recorded description. The
+/// message id is the idempotency key of one send, so a retry or duplicate
+/// delivery is recognised even if the subject differs between attempts.
+fn message_marker(message_id: &str) -> String {
+    let escaped = message_id
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    format!("%[message {escaped}]")
 }
 
 fn already_recorded(
     conn: &mut PgConnection,
     branch_id: Uuid,
     contact_id: Uuid,
-    description: &str,
+    message_id: &str,
 ) -> bool {
-    let count: i64 = diesel::sql_query(
+    let count: i64 = match diesel::sql_query(
         "SELECT COUNT(*) AS cnt FROM crm_activities \
          WHERE branch_id = $1 AND contact_id = $2 \
-           AND activity_type = 'email' AND description = $3",
+           AND activity_type = 'email' AND description LIKE $3",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
     .bind::<diesel::sql_types::Uuid, _>(contact_id)
-    .bind::<diesel::sql_types::Text, _>(description)
+    .bind::<diesel::sql_types::Text, _>(message_marker(message_id))
     .get_result::<CountRow>(conn)
-    .map(|row| row.cnt)
-    .unwrap_or(1);
+    {
+        Ok(row) => row.cnt,
+        Err(error) => {
+            // A broken guard must not silently drop the activity: log it and
+            // let the insert attempt run so a transient fault still lands.
+            log::warn!("CRM activity dedupe lookup failed for message {message_id}: {error}");
+            0
+        }
+    };
     count > 0
 }
 
@@ -250,36 +286,49 @@ pub(crate) fn record_outbound(
                 "Outbound e-mail from {} to {} (subject: {}) [message {}]",
                 email.from_email, recipient, subject, email.message_id
             );
-            if already_recorded(&mut conn, branch_id, contact_id, &description) {
+            if already_recorded(&mut conn, branch_id, contact_id, email.message_id) {
                 continue;
             }
             let now = Utc::now();
-            let insert = diesel::insert_into(crm_activities::table)
-                .values((
-                    crm_activities::id.eq(Uuid::new_v4()),
-                    crm_activities::org_id.eq(tenant.org_id),
-                    crm_activities::bot_id.eq(tenant.bot_id),
-                    crm_activities::branch_id.eq(branch_id),
-                    crm_activities::contact_id.eq(Some(contact_id)),
-                    crm_activities::activity_type.eq("email"),
-                    crm_activities::subject.eq(Some(subject.clone())),
-                    crm_activities::description.eq(Some(description)),
-                    // crm_activities.opportunity_id references crm_opportunities,
-                    // not crm_deals. A deal id here violates that FK and drops
-                    // the whole activity; the deal is named in the description.
-                    crm_activities::opportunity_id.eq(None::<Uuid>),
-                    crm_activities::created_at.eq(now),
-                ))
-                .execute(&mut conn);
-            match insert {
-                Ok(_) => written += 1,
-                Err(error) => {
-                    log::warn!(
-                        "CRM activity insert failed for message {}: {}",
-                        email.message_id,
-                        error
-                    );
+            let mut stored = false;
+            for attempt in 1..=WRITE_ATTEMPTS {
+                let insert = diesel::insert_into(crm_activities::table)
+                    .values((
+                        crm_activities::id.eq(Uuid::new_v4()),
+                        crm_activities::org_id.eq(tenant.org_id),
+                        crm_activities::bot_id.eq(tenant.bot_id),
+                        crm_activities::branch_id.eq(branch_id),
+                        crm_activities::contact_id.eq(Some(contact_id)),
+                        crm_activities::activity_type.eq("email"),
+                        crm_activities::subject.eq(Some(subject.clone())),
+                        crm_activities::description.eq(Some(description.clone())),
+                        // Acceptance: the timeline row names the actor.
+                        crm_activities::owner_id.eq(viewer_id),
+                        // crm_activities.opportunity_id references crm_opportunities,
+                        // not crm_deals. A deal id here violates that FK and drops
+                        // the whole activity; the deal is named in the description.
+                        crm_activities::opportunity_id.eq(None::<Uuid>),
+                        crm_activities::created_at.eq(now),
+                    ))
+                    .execute(&mut conn);
+                match insert {
+                    Ok(_) => {
+                        stored = true;
+                        break;
+                    }
+                    Err(error) => {
+                        log::warn!(
+                            "CRM activity insert {attempt}/{WRITE_ATTEMPTS} failed for message {}: {error}",
+                            email.message_id
+                        );
+                        if attempt < WRITE_ATTEMPTS {
+                            std::thread::sleep(WRITE_BACKOFF);
+                        }
+                    }
                 }
+            }
+            if stored {
+                written += 1;
             }
         }
     }
@@ -305,5 +354,23 @@ mod tests {
     fn recipient_addresses_skips_empty_tokens() {
         let result = recipient_addresses("   ", None, None);
         assert!(result.is_empty());
+    }
+
+    #[test]
+    fn message_marker_is_the_idempotency_key_of_the_description() {
+        let message_id = "22564972-cd3e-4f0e-9f69-8a1c4f2a1b77";
+        let description = format!(
+            "Outbound e-mail from a@x.com to b@y.com (subject: Hi) [message {message_id}]"
+        );
+        assert_eq!(
+            message_marker(message_id),
+            format!("%[message {message_id}]")
+        );
+        assert!(description.ends_with(&format!("[message {message_id}]")));
+    }
+
+    #[test]
+    fn message_marker_escapes_like_metacharacters() {
+        assert_eq!(message_marker("100%_x"), "%[message 100\\%\\_x]");
     }
 }

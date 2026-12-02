@@ -18,7 +18,7 @@ use serde::Serialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::{branch_ctx, TermQuery};
+use super::TermQuery;
 use crate::{authz, CrateState};
 
 /// Enough to fill a typeahead without flooding the composer.
@@ -72,6 +72,25 @@ fn display_name(first_name: Option<&str>, last_name: Option<&str>, email: &str) 
     }
 }
 
+/// Branch a suggestion query may read.
+///
+/// A caller whose identity resolves but whose branch does not must see
+/// nothing: falling back to the default bot's branch could expose another
+/// tenant's contacts (the acceptance rule for #3083). Only a caller with no
+/// identity at all — the desktop edition, where no auth is configured — gets
+/// the crate default context.
+fn suggestion_branch(
+    resolved: Option<Uuid>,
+    viewer: authz::Visibility,
+    default_branch: Uuid,
+) -> Option<Uuid> {
+    match resolved {
+        Some(branch_id) => Some(branch_id),
+        None if viewer.user_id.is_none() => Some(default_branch),
+        None => None,
+    }
+}
+
 /// `GET /api/crm/contacts/suggestions?q=<name or address>`
 pub async fn handle_crm_recipient_suggestions(
     State(state): State<Arc<CrateState>>,
@@ -90,8 +109,12 @@ pub async fn handle_crm_recipient_suggestions(
         log::warn!("CRM recipient suggestions: no database connection");
         return Json(Vec::new());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
+    let resolved = crate::scope::branch_from_jwt(&headers, &mut conn);
     let viewer = authz::caller_visibility(&mut conn, &headers);
+    let Some(branch_id) = suggestion_branch(resolved, viewer, state.get_bot_context()) else {
+        log::warn!("CRM recipient suggestions: the caller resolved but has no branch scope");
+        return Json(Vec::new());
+    };
 
     let rows = diesel::sql_query(
         "SELECT c.id, c.first_name, c.last_name, c.email, c.company \
@@ -148,5 +171,25 @@ mod tests {
         assert_eq!(display_name(Some("Ana"), Some("Lima"), "ana@x.com"), "Ana Lima");
         assert_eq!(display_name(None, Some("  "), "ana@x.com"), "ana@x.com");
         assert_eq!(display_name(None, None, "ana@x.com"), "ana@x.com");
+    }
+
+    #[test]
+    fn a_resolved_branch_is_always_used() {
+        let branch = Uuid::new_v4();
+        let viewer = authz::Visibility { is_admin: false, user_id: Some(Uuid::new_v4()) };
+        assert_eq!(suggestion_branch(Some(branch), viewer, Uuid::nil()), Some(branch));
+    }
+
+    #[test]
+    fn a_known_caller_without_a_branch_sees_nothing() {
+        let viewer = authz::Visibility { is_admin: true, user_id: Some(Uuid::new_v4()) };
+        assert_eq!(suggestion_branch(None, viewer, Uuid::new_v4()), None);
+    }
+
+    #[test]
+    fn an_anonymous_caller_falls_back_to_the_default_branch() {
+        let default = Uuid::new_v4();
+        let viewer = authz::Visibility { is_admin: false, user_id: None };
+        assert_eq!(suggestion_branch(None, viewer, default), Some(default));
     }
 }
