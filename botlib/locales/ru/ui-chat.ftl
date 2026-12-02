@@ -460,3 +460,6 @@ chat-engine-error-limit-reached = Вы достигли предела испо�
 chat-engine-error-unsafe-version = Эта версия указания % (%-версия) была заблокирована, потому что она не спрашивала разрешения перед действием. Выберите другую модель.
 chat-engine-error-choose-model = Выберите другую модель
 chat-engine-error-back-at = Он возвращается в %, когда.
+
+# #3007 — region name for the chat composer
+chat-message-composer = Поле сообщения

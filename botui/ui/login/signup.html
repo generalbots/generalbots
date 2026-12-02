@@ -18,7 +18,7 @@
       --input-bg:var(--id-surface-solid);--input-border:var(--id-line);
       --bar-bg:var(--id-ink);--bar-fg:var(--id-muted);--bar-link:var(--id-muted);
       --toggle-bg:var(--id-ink);--toggle-fg:var(--id-surface-solid);
-      --placeholder:var(--id-gray-400);--label:var(--id-text);
+      --placeholder:var(--id-muted);--label:var(--id-text);
       --plan-bg:var(--id-surface-solid);--plan-border:var(--id-line);
       --plan-selected-bg:var(--id-accent-soft);--plan-selected-border:var(--id-accent)}
     /* Dark surfaces reuse the fixed identity neutrals — no bespoke palette. */
@@ -96,6 +96,9 @@
       transition:border-color var(--id-dur-fast),background var(--id-dur-fast);background:var(--plan-bg);
       position:relative}
     .plan-option input{position:absolute;opacity:0;pointer-events:none}
+    /* #3007 — the radio is invisible: without this the keyboard focus ring
+       lands on a 0-opacity input and the user cannot see where they are. */
+    .plan-option:focus-within{border-color:var(--plan-selected-border);box-shadow:var(--id-focus)}
     .plan-option.selected{border-color:var(--plan-selected-border);background:var(--plan-selected-bg)}
     .plan-option:hover{border-color:var(--muted)}
     .plan-option-name{font-weight:700;font-size:.72rem;color:var(--fg)}

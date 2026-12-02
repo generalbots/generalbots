@@ -438,3 +438,6 @@ chat-engine-error-limit-reached = %label のプラン使用量の上限に達し
 chat-engine-error-unsafe-version = %label (%version) は操作前に許可を求めなかったためブロックされました。別のモデルを選んでください。
 chat-engine-error-choose-model = 別のモデルを選ぶ
 chat-engine-error-back-at = %when に戻ります。
+
+# #3007 — region name for the chat composer
+chat-message-composer = メッセージ入力欄

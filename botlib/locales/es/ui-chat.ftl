@@ -438,3 +438,6 @@ chat-engine-error-limit-reached = Has alcanzado el límite de uso de tu plan en 
 chat-engine-error-unsafe-version = Esta versión de %label (%version) se bloqueó porque no pidió permiso antes de actuar. Elige otro modelo.
 chat-engine-error-choose-model = Elegir otro modelo
 chat-engine-error-back-at = Vuelve %when.
+
+# #3007 — region name for the chat composer
+chat-message-composer = Redacción del mensaje

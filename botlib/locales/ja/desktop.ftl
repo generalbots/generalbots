@@ -376,3 +376,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = このドキュメントをエクスポートする権限がありません。
 docs-save-denied = このドキュメントを編集する権限がありません。
+
+# #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
+sidebar-main-apps = メインアプリ
+sidebar-feedback-label = フィードバック
+sidebar-feedback-submit = 課題を作成
+sidebar-theme-title = UI テーマ
+taskbar-os-popover = インジケーターの詳細
+start-menu-search = アプリを検索

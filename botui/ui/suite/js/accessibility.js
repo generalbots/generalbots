@@ -18,10 +18,14 @@
     if (target) target.setAttribute("tabindex", "-1");
     var skip = document.createElement("a");
     skip.id = "gb-skip-nav";
+    skip.className = "gb-skip-nav";
     skip.href = target ? "#desktop-content" : "#messages";
     skip.tabIndex = 0;
     skip.textContent = t("a11y-skip-to-content", "Skip to main content");
-    skip.style.cssText = "position:fixed;top:-100px;left:50%;transform:translateX(-50%);background:#3b82f6;color:#fff;padding:10px 20px;border-radius:0 0 8px 8px;z-index:var(--z-blocker);font-size:14px;font-weight:600;transition:top 0.2s;";
+    // DESIGN-SYSTEM.md: identity tokens only — accent surface, on-accent ink,
+    // identity radius. focus-visible keeps the ring even though the link is
+    // already revealed on focus.
+    skip.style.cssText = "position:fixed;top:-100px;left:50%;transform:translateX(-50%);background:var(--id-accent);color:var(--id-on-accent);padding:var(--id-space-2) var(--id-space-5);border-radius:0 0 var(--id-radius-sm) var(--id-radius-sm);z-index:var(--z-blocker);font-family:var(--id-font-sans);font-size:var(--id-text-sm);font-weight:600;text-decoration:none;transition:top var(--id-dur-fast) var(--id-ease);";
     skip.addEventListener("focus", function () { skip.style.top = "0"; });
     skip.addEventListener("blur", function () { skip.style.top = "-100px"; });
     document.body.insertBefore(skip, document.body.firstChild);
@@ -57,7 +61,24 @@
     }
   }
 
+  // #2439/#3007 — a role="button" element that is not a real <button> gets no
+  // Enter/Space activation from the browser. Without this, the Start launcher,
+  // the collapsed sidebar rail and the Start-menu tiles are mouse-only.
+  function activateRoleButtonsWithKeyboard(e) {
+    if (e.defaultPrevented) return;
+    if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var el = e.target;
+    if (!el || !el.getAttribute || el.getAttribute("role") !== "button") return;
+    var tag = el.tagName;
+    if (tag === "BUTTON" || tag === "A" || tag === "INPUT" || tag === "SUMMARY") return;
+    if (el.getAttribute("aria-disabled") === "true" || el.disabled) return;
+    e.preventDefault();
+    el.click();
+  }
+
   function setupGlobalShortcuts() {
+    document.addEventListener("keydown", activateRoleButtonsWithKeyboard);
     document.addEventListener("keydown", function (e) {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.isContentEditable) return;
 
@@ -78,6 +99,11 @@
       }
 
       if (e.key === "Escape") {
+        if (document.getElementById("keyboard-help-modal")) {
+          e.preventDefault();
+          closeKeyboardHelp();
+          return;
+        }
         var modals = document.querySelectorAll('[id$="-modal"], .gb-artifact-panel, #gb-sandbox-panel');
         if (modals.length > 0) {
           var last = modals[modals.length - 1];
@@ -101,10 +127,14 @@
 
   function showKeyboardHelp() {
     var modal = document.getElementById("keyboard-help-modal");
-    if (modal) { modal.remove(); return; }
+    if (modal) { closeKeyboardHelp(); return; }
+    var returnFocus = document.activeElement;
     modal = document.createElement("div");
     modal.id = "keyboard-help-modal";
-    modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.85);display:flex;align-items:center;justify-content:center;z-index:var(--z-blocker);backdrop-filter:blur(8px);";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "keyboard-help-title");
+    modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:var(--id-overlay-heavy);display:flex;align-items:center;justify-content:center;z-index:var(--z-blocker);";
 
     var shortcuts = [
       ["/", t("a11y-shortcut-focus-chat", "Focus chat input")],
@@ -123,32 +153,57 @@
     ];
 
     var rows = shortcuts.map(function (s) {
-      return '<tr><td style="padding:6px 12px;"><kbd style="background:#0f172a;border:1px solid #334155;border-radius:4px;padding:2px 8px;font-family:monospace;font-size:12px;color:#e2e8f0;">' + s[0] + '</kbd></td><td style="padding:6px 12px;color:#94a3b8;font-size:13px;">' + s[1] + '</td></tr>';
+      return '<tr><td style="padding:var(--id-space-1) var(--id-space-3);"><kbd style="background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:2px var(--id-space-2);font-family:var(--id-font-mono);font-size:var(--id-text-xs);color:var(--id-ink);">' + s[0] + '</kbd></td><td style="padding:var(--id-space-1) var(--id-space-3);color:var(--id-muted);font-size:var(--id-text-xs);">' + s[1] + '</td></tr>';
     }).join("");
 
-    modal.innerHTML = '<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;width:90%;max-width:480px;max-height:80vh;overflow-y:auto;padding:24px;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;"><h3 style="margin:0;color:#f8fafc;">' + t("a11y-keyboard-shortcuts", "Keyboard Shortcuts") + '</h3><button onclick="document.getElementById(\'keyboard-help-modal\').remove()" style="background:none;border:none;color:#94a3b8;font-size:24px;cursor:pointer;">×</button></div>'
+    modal.innerHTML = '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-card);box-shadow:var(--id-shadow-float);width:90%;max-width:480px;max-height:80vh;overflow-y:auto;padding:var(--id-space-6);">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--id-space-4);"><h3 id="keyboard-help-title" style="margin:0;color:var(--id-ink);font-family:var(--id-font-heading);font-size:var(--id-text-lg);">' + t("a11y-keyboard-shortcuts", "Keyboard Shortcuts") + '</h3><button type="button" id="keyboard-help-close" aria-label="' + t("action-close", "Close") + '" style="background:none;border:none;color:var(--id-muted);font-size:var(--id-text-xl);line-height:1;cursor:pointer;padding:var(--id-space-1);">×</button></div>'
       + '<table style="width:100%;border-collapse:collapse;">' + rows + '</table>'
       + '</div>';
-    modal.addEventListener("click", function (e) { if (e.target === modal) modal.remove(); });
     document.body.appendChild(modal);
+    modal.addEventListener("click", function (e) {
+      if (e.target === modal) closeKeyboardHelp();
+      else if (e.target && e.target.id === "keyboard-help-close") closeKeyboardHelp();
+    });
+    modal.__gbReturnFocus = returnFocus;
+    trapFocusInModal(modal);
+  }
+
+  function closeKeyboardHelp() {
+    var modal = document.getElementById("keyboard-help-modal");
+    if (!modal) return;
+    var back = modal.__gbReturnFocus;
+    modal.remove();
+    if (back && typeof back.focus === "function" && document.contains(back)) back.focus();
+  }
+
+  // Re-reads the focusable list on every Tab so a dialog that swaps its own
+  // content (the setup wizard) cannot trap focus on a detached node. Guarded so
+  // repeated opens do not stack listeners.
+  function focusableIn(modal) {
+    var selector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.prototype.filter.call(modal.querySelectorAll(selector), function (el) {
+      return el.getClientRects().length > 0;
+    });
   }
 
   function trapFocusInModal(modal) {
-    if (!modal) return;
-    var focusable = modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-    if (focusable.length === 0) return;
-    var first = focusable[0];
-    var last = focusable[focusable.length - 1];
+    if (!modal || modal.__gbFocusTrap) return;
+    modal.__gbFocusTrap = true;
     modal.addEventListener("keydown", function (e) {
       if (e.key !== "Tab") return;
+      var list = focusableIn(modal);
+      if (list.length === 0) return;
+      var first = list[0];
+      var last = list[list.length - 1];
       if (e.shiftKey) {
         if (document.activeElement === first) { e.preventDefault(); last.focus(); }
-      } else {
-        if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+      } else if (document.activeElement === last) {
+        e.preventDefault(); first.focus();
       }
     });
-    first.focus();
+    var initial = focusableIn(modal)[0];
+    if (initial) initial.focus();
   }
 
   function applyReducedMotion() {
@@ -206,6 +261,7 @@
 
   window.GBAccessibility = {
     showKeyboardHelp: showKeyboardHelp,
+    closeKeyboardHelp: closeKeyboardHelp,
     trapFocus: trapFocusInModal,
   };
 })();

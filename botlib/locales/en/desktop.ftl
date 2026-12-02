@@ -380,3 +380,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = You do not have permission to export this document.
 docs-save-denied = You do not have permission to edit this document.
+
+# #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
+sidebar-main-apps = Main apps
+sidebar-feedback-label = Feedback
+sidebar-feedback-submit = Create issue
+sidebar-theme-title = UI theme
+taskbar-os-popover = Indicator details
+start-menu-search = Search apps

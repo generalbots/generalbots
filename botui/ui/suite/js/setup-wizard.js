@@ -66,7 +66,7 @@ function showSetupWizard() {
     var header = overlay.querySelector(".setup-wizard-header");
     if (header) {
       header.innerHTML =
-        '<h2>' + _t("setup-welcome-title", "Welcome to General Bots") + '</h2>' +
+        '<h2 id="setupWizardTitle">' + _t("setup-welcome-title", "Welcome to General Bots") + '</h2>' +
         '<p>' + _t("setup-welcome-quick-subtitle", "Two quick steps to get started") + '</p>';
     }
     var progressSteps = overlay.querySelector(".setup-progress-steps");
@@ -91,6 +91,12 @@ function showSetupWizard() {
     if (step4) step4.style.display = "none";
   }
   overlay.style.display = "flex";
+  // A blocking first-run dialog must own keyboard focus, not the shell behind
+  // it; the shared trap re-reads the focusable list on every Tab so it follows
+  // the wizard's step changes.
+  if (window.GBAccessibility && typeof window.GBAccessibility.trapFocus === "function") {
+    window.GBAccessibility.trapFocus(overlay);
+  }
   if (window.SetupWizardMedia) window.SetupWizardMedia.load();
 }
 
@@ -138,8 +144,12 @@ function showStep(step) {
 function selectSetupOption(element, category) {
   var parent = element.parentElement;
   var options = parent.querySelectorAll(".setup-option");
-  options.forEach(function(o) { o.classList.remove("selected"); });
+  options.forEach(function(o) {
+    o.classList.remove("selected");
+    o.setAttribute("aria-pressed", "false");
+  });
   element.classList.add("selected");
+  element.setAttribute("aria-pressed", "true");
   SetupWizardState.selections[category] = element.getAttribute("data-value");
 }
 

@@ -460,3 +460,6 @@ chat-conversation-rename-failed = 대화 이름을 변경하지 못했습니다
 chat-conversation-renamed = 대화 이름이 변경되었습니다
 chat-conversation-title = 대화 제목
 chat-conversation-untitled = 제목 없는 대화
+
+# #3007 — region name for the chat composer
+chat-message-composer = 메시지 작성 영역

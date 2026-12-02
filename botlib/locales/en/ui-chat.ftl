@@ -460,3 +460,6 @@ chat-engine-error-limit-reached = You reached your plan's usage limit on %label.
 chat-engine-error-unsafe-version = This version of %label (%version) was blocked because it did not ask permission before acting. Choose another model.
 chat-engine-error-choose-model = Choose another model
 chat-engine-error-back-at = It comes back %when.
+
+# #3007 — region name for the chat composer
+chat-message-composer = Message composer

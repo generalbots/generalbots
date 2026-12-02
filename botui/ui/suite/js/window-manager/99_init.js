@@ -132,6 +132,10 @@ window.toggleChatSidebar = function () {
     return;
   }
   const collapsed = sidebar.classList.toggle("collapsed");
+  const sidebarToggle = sidebar.querySelector(".chat-sidebar-toggle");
+  if (sidebarToggle) {
+    sidebarToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  }
   try {
     localStorage.setItem(SIDEBAR_STATE_KEY, collapsed ? "1" : "0");
   } catch (e) {
@@ -165,6 +169,10 @@ function restoreChatSidebar() {
     /* storage unavailable — leave default */
   }
   sidebar.classList.toggle("collapsed", collapsed !== "0");
+  const restoredToggle = sidebar.querySelector(".chat-sidebar-toggle");
+  if (restoredToggle) {
+    restoredToggle.setAttribute("aria-expanded", collapsed !== "0" ? "false" : "true");
+  }
   // #1433 — the Settings "show sidebar" toggle persists to a separate key;
   // honor it here so a previously-hidden rail stays hidden across reloads.
   let sidebarVisible = "true";

@@ -280,6 +280,7 @@
                 node.hasAttribute("data-i18n-placeholder") ||
                 node.hasAttribute("data-i18n-title") ||
                 node.hasAttribute("data-i18n-aria-label") ||
+                node.hasAttribute("data-i18n-label") ||
                 node.hasAttribute("data-i18n-value"))
             ) {
               window.__gbI18nShared.translateElement(node);

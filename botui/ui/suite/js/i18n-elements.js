@@ -53,6 +53,14 @@
       if (value !== ariaLabelKey) element.setAttribute("aria-label", value);
     }
 
+    // #3007 — <optgroup>/<option> keep their visible text in the `label`
+    // attribute, which data-i18n (textContent) cannot reach.
+    const labelKey = element.getAttribute("data-i18n-label");
+    if (labelKey) {
+      const value = t(labelKey);
+      if (value !== labelKey) element.setAttribute("label", value);
+    }
+
     const valueKey = element.getAttribute("data-i18n-value");
     if (valueKey) {
       const value = t(valueKey);
@@ -64,7 +72,7 @@
     const container = root || document;
 
     const elements = container.querySelectorAll(
-      "[data-i18n], [data-i18n-html], [data-i18n-placeholder], [data-i18n-title], [data-i18n-aria-label], [data-i18n-value]",
+      "[data-i18n], [data-i18n-html], [data-i18n-placeholder], [data-i18n-title], [data-i18n-aria-label], [data-i18n-label], [data-i18n-value]",
     );
 
     elements.forEach(translateElement);

@@ -438,3 +438,6 @@ chat-engine-error-limit-reached = 你已达到 %label 套餐的使用上限。%w
 chat-engine-error-unsafe-version = %label（%version）版本因在操作前未请求许可而被阻止。请选择其他模型。
 chat-engine-error-choose-model = 选择其他模型
 chat-engine-error-back-at = 将于 %when 恢复。
+
+# #3007 — region name for the chat composer
+chat-message-composer = 消息输入区

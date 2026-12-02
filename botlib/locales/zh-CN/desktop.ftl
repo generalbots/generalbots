@@ -376,3 +376,11 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = 您没有权限导出此文档。
 docs-save-denied = 您没有权限编辑此文档。
+
+# #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
+sidebar-main-apps = 主要应用
+sidebar-feedback-label = 反馈
+sidebar-feedback-submit = 创建问题
+sidebar-theme-title = 界面主题
+taskbar-os-popover = 指示器详情
+start-menu-search = 搜索应用

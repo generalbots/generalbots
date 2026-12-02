@@ -382,3 +382,11 @@ share-email-placeholder = nome@exemplo.com
 
 docs-export-denied = Você não tem permissão para exportar este documento.
 docs-save-denied = Você não tem permissão para editar este documento.
+
+# #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
+sidebar-main-apps = Aplicativos principais
+sidebar-feedback-label = Feedback
+sidebar-feedback-submit = Criar issue
+sidebar-theme-title = Tema da interface
+taskbar-os-popover = Detalhes do indicador
+start-menu-search = Pesquisar aplicativos
