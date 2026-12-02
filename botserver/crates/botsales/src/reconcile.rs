@@ -257,7 +257,14 @@ fn bot_of(
     Ok(row.map(|r| r.id))
 }
 
-/// `billing_invoices` requires an owner and a branch that exists (`FK branches`).
+/// `billing_invoices` requires an owner and a branch that exists.
+///
+/// The column is named `org_id` but its enforced constraint is
+/// `FOREIGN KEY (org_id) REFERENCES branches(id)` and every historical invoice
+/// stores the branch there, so the branch id is what must be written. Filling
+/// it with the `organizations.org_id` violated the FK and made every approval
+/// answer 500 in production.
+///
 /// A caller whose branch is not provisioned falls back to the nil branch row
 /// that every deployment seeds, never to another tenant's branch.
 fn billing_scope(
@@ -265,15 +272,14 @@ fn billing_scope(
     branch_id: Uuid,
 ) -> Result<(Uuid, Uuid, Uuid), diesel::result::Error> {
     match org_of(conn, branch_id)? {
-        Some(org_id) => {
+        Some(_org) => {
             let bot_id = bot_of(conn, branch_id)?.unwrap_or(Uuid::nil());
-            Ok((branch_id, org_id, bot_id))
+            Ok((branch_id, branch_id, bot_id))
         }
         None => {
             log::warn!("branch {branch_id} is not provisioned; invoicing under the nil branch");
-            let org_id = org_of(conn, Uuid::nil())?.unwrap_or(Uuid::nil());
             let bot_id = bot_of(conn, Uuid::nil())?.unwrap_or(Uuid::nil());
-            Ok((Uuid::nil(), org_id, bot_id))
+            Ok((Uuid::nil(), Uuid::nil(), bot_id))
         }
     }
 }

@@ -9,7 +9,11 @@ pub async fn record_payment(
     })?;
 
     let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
-    let (org_id, bot_id) = scope_for_branch(&mut conn, branch_id);
+    // The column is named org_id but its constraint is
+    // `FOREIGN KEY (org_id) REFERENCES branches(id)`; writing the
+    // organizations id here fails with a FK violation.
+    let (_org, bot_id) = scope_for_branch(&mut conn, branch_id);
+    let org_id = branch_id;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let payment_number = generate_payment_number(&mut conn, branch_id);
@@ -137,7 +141,11 @@ pub async fn create_quote(
     })?;
 
     let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
-    let (org_id, bot_id) = scope_for_branch(&mut conn, branch_id);
+    // The column is named org_id but its constraint is
+    // `FOREIGN KEY (org_id) REFERENCES branches(id)`; writing the
+    // organizations id here fails with a FK violation.
+    let (_org, bot_id) = scope_for_branch(&mut conn, branch_id);
+    let org_id = branch_id;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let quote_number = generate_quote_number(&mut conn, branch_id);

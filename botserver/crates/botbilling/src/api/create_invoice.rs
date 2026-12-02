@@ -13,7 +13,11 @@ pub async fn create_invoice(
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
     let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
-    let (org_id, bot_id) = scope_for_branch(&mut conn, branch_id);
+    // The column is named org_id but its constraint is
+    // `FOREIGN KEY (org_id) REFERENCES branches(id)`; writing the
+    // organizations id here fails with a FK violation.
+    let (_org, bot_id) = scope_for_branch(&mut conn, branch_id);
+    let org_id = branch_id;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let invoice_number = generate_invoice_number(&mut conn, branch_id);
