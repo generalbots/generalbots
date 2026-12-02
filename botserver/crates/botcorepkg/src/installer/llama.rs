@@ -95,22 +95,47 @@ fn windows_cuda_major() -> Option<u8> {
     if let Some(major) = toolkit.and_then(|out| cuda_major_in(&String::from_utf8_lossy(&out.stdout))) {
         return Some(major);
     }
-    let driver = safe_nvidia_smi()?;
-    cuda_major_in(&String::from_utf8_lossy(&driver.stdout))
+    let summary = safe_nvidia_smi().and_then(|out| cuda_major_in(&String::from_utf8_lossy(&out.stdout)));
+    if summary.is_some() {
+        return summary;
+    }
+    let driver = safe_nvidia_driver_version()?;
+    cuda_major_for_driver(&String::from_utf8_lossy(&driver.stdout))
 }
 
-/// 12 or 13 from `nvcc --version` ("release 13.0") or from `nvidia-smi`
-/// ("CUDA Version: 13.0"). A newer major runs the 13 build; older than 12
-/// has no CUDA build.
+/// 12 or 13 from `nvcc --version` ("release 13.0") or from the `nvidia-smi`
+/// summary: on a line naming CUDA, the first "Version:" after it ("CUDA
+/// Version: 13.0", "CUDA UMD Version: 13.5", any later wording of the same
+/// header). A newer major runs the 13 build; older than 12 has no CUDA build.
 #[cfg(any(test, all(target_os = "windows", target_arch = "x86_64")))]
 fn cuda_major_in(text: &str) -> Option<u8> {
-    let rest = ["release ", "CUDA Version: "]
-        .into_iter()
-        .find_map(|marker| text.split(marker).nth(1))?;
+    let rest = text.split("release ").nth(1).or_else(|| {
+        text.lines().find_map(|line| {
+            let (_, after_cuda) = line.split_once("CUDA")?;
+            after_cuda.split_once("Version:").map(|(_, version)| version.trim_start())
+        })
+    })?;
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     match digits.parse::<u8>().ok()? {
         13.. => Some(13),
         12 => Some(12),
+        _ => None,
+    }
+}
+
+/// The CUDA build for a driver version such as "621.40", used when the
+/// summary names no CUDA version. Minimum Windows drivers per NVIDIA's CUDA
+/// Toolkit release notes ("minor version compatibility" table): CUDA 12.x
+/// needs 528.33, CUDA 13.x needs 580.88. Only the driver's major is read, so
+/// the cut-offs keep a margin (530 and 581): a borderline driver gets the
+/// older runtime, which a newer driver always loads; below 530 there is no
+/// CUDA build.
+#[cfg(any(test, all(target_os = "windows", target_arch = "x86_64")))]
+fn cuda_major_for_driver(text: &str) -> Option<u8> {
+    let major: u32 = text.lines().next()?.trim().split('.').next()?.parse().ok()?;
+    match major {
+        581.. => Some(13),
+        530..=580 => Some(12),
         _ => None,
     }
 }
@@ -179,7 +204,26 @@ mod tests {
         assert_eq!(cuda_major_in("| NVIDIA-SMI 581.15  Driver Version: 581.15  CUDA Version: 13.0 |"), Some(13));
         assert_eq!(cuda_major_in("| NVIDIA-SMI 610.00  Driver Version: 610.00  CUDA Version: 14.1 |"), Some(13));
         assert_eq!(cuda_major_in("| NVIDIA-SMI 470.00  Driver Version: 470.00  CUDA Version: 11.4 |"), None);
+        assert_eq!(
+            cuda_major_in("| NVIDIA-SMI 621.40                 KMD Version: 621.40        CUDA UMD Version: 13.5     |"),
+            Some(13)
+        );
+        assert_eq!(cuda_major_in("| NVIDIA-SMI 700.10  KMD Version: 700.10  CUDA Runtime Version: 14.0 |"), Some(13));
         assert_eq!(cuda_major_in("nvidia-smi has failed"), None);
+        assert_eq!(cuda_major_in("| NVIDIA-SMI 621.40  KMD Version: 621.40 |\n| CUDA support: none |"), None);
+    }
+
+    #[test]
+    fn cuda_major_falls_back_to_the_driver_version() {
+        assert_eq!(cuda_major_in("| NVIDIA-SMI 621.40  KMD Version: 621.40 |"), None);
+        assert_eq!(cuda_major_for_driver("621.40\n"), Some(13));
+        assert_eq!(cuda_major_for_driver("581.57"), Some(13));
+        assert_eq!(cuda_major_for_driver("580.88"), Some(12));
+        assert_eq!(cuda_major_for_driver("551.86"), Some(12));
+        assert_eq!(cuda_major_for_driver("528.33"), None);
+        assert_eq!(cuda_major_for_driver("472.12"), None);
+        assert_eq!(cuda_major_for_driver("garbage"), None);
+        assert_eq!(cuda_major_for_driver(""), None);
     }
 
     #[test]

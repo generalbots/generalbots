@@ -119,6 +119,26 @@ pub fn parse_projected_mib(log_text: &str) -> Option<u64> {
     None
 }
 
+/// Video memory a model on the card takes at least (MiB); less means the
+/// load did not land there.
+const GPU_LOAD_MIN_MIB: u64 = 512;
+
+/// Whether the engine runs on the card, from what it wrote since its start:
+/// `load_backend: loaded CUDA backend from …` (or Vulkan) says yes, only
+/// CPU/RPC backend lines say no; the "offloaded N/M layers to GPU" line is
+/// not used, the CPU build prints it too. Without backend lines, the video
+/// memory the load took decides.
+pub fn gpu_in_use(log_text: &str, used_vram_mib: Option<u64>) -> Option<bool> {
+    let backends: Vec<&str> = log_text.lines().filter(|line| line.contains("load_backend: loaded ")).collect();
+    if backends.iter().any(|line| line.contains("loaded CUDA backend") || line.contains("loaded Vulkan backend")) {
+        return Some(true);
+    }
+    if !backends.is_empty() {
+        return Some(false);
+    }
+    used_vram_mib.map(|mib| mib >= GPU_LOAD_MIN_MIB)
+}
+
 /// The last engine start, for the settings page and the log.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct LaunchRecord {
@@ -135,6 +155,10 @@ pub struct LaunchRecord {
     /// Engine's own projected VRAM usage in MiB.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub projected_vram_mib: Option<u64>,
+    /// The engine loaded a graphics backend (CUDA or Vulkan) at this start;
+    /// `None` until it is loaded or when neither the log nor the video
+    /// memory tells.
+    pub gpu_in_use: Option<bool>,
     /// Engine log byte offset at the moment the engine was spawned.
     #[serde(skip)]
     log_mark: u64,
@@ -184,6 +208,7 @@ pub fn resolve(desired: &super::runtime_ctl::DesiredRuntime) -> super::runtime_c
             placement: Placement::Unknown,
             offloaded_layers: None,
             projected_vram_mib: None,
+            gpu_in_use: None,
             log_mark: super::runtime_ctl::llm_log_len(),
         });
     }
@@ -204,6 +229,7 @@ pub fn record_after_load(model_file: &str) {
     record.offloaded_layers = offloaded.map(|(n, m)| format!("{n}/{m}"));
     record.projected_vram_mib = projected;
     let used = record.vram_free_before_mib.zip(after).map(|(b, a)| b.saturating_sub(a));
+    record.gpu_in_use = gpu_in_use(&engine_log, used);
     log::info!(
         "[launch_plan] loaded model={} offloaded={} projected={} engine_vram={} MiB free_vram_after={} MiB placement={:?}",
         record.model_file,

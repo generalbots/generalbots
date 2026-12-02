@@ -4,6 +4,18 @@ const NINE_B_Q4: u64 = 5_680_522_464;
 const ONE_FIVE_B_Q3: u64 = 924_456_032;
 
 #[test]
+fn the_card_is_in_use_only_when_a_gpu_backend_loaded() {
+    let cpu = "load_backend: loaded RPC backend from C:\\x\\ggml-rpc.dll\nload_backend: loaded CPU backend from C:\\x\\ggml-cpu-haswell.dll\nload_tensors: offloaded 29/29 layers to GPU\n";
+    assert_eq!(gpu_in_use(cpu, Some(4000)), Some(false));
+    let cuda = "load_backend: loaded CUDA backend from C:\\x\\ggml-cuda.dll\nload_backend: loaded CPU backend from C:\\x\\ggml-cpu-haswell.dll\n";
+    assert_eq!(gpu_in_use(cuda, None), Some(true));
+    assert_eq!(gpu_in_use("load_backend: loaded Vulkan backend from x\n", None), Some(true));
+    assert_eq!(gpu_in_use("no backend lines", Some(4200)), Some(true));
+    assert_eq!(gpu_in_use("no backend lines", Some(40)), Some(false));
+    assert_eq!(gpu_in_use("", None), None);
+}
+
+#[test]
 fn the_context_follows_the_free_memory_not_the_card_size() {
     assert_eq!(ctx_for_free_vram(NINE_B_Q4, Some(6100)), 8192);
     assert_eq!(ctx_for_free_vram(NINE_B_Q4, Some(7900)), 8192);

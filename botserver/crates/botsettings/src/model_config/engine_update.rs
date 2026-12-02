@@ -58,12 +58,26 @@ pub(super) fn available_build() -> Option<String> {
     pinned_engine_build()
 }
 
-/// An engine is installed and it is not the pinned build, or its files
-/// changed since the install (a reinstall replaces it).
+/// An engine is installed and it is not the pinned build, or not its GPU
+/// variant, or its files changed since the install (a reinstall replaces it).
 pub(super) fn update_available() -> bool {
-    let installed = server_binary().is_some();
+    let binary = server_binary();
+    let installed = binary.is_some();
+    let engine_folder = binary.as_deref().and_then(Path::parent);
     needs_update(installed, installed_build().as_deref(), available_build().as_deref())
+        || engine_folder.is_some_and(|dir| lacks_cuda_backend(pinned_engine_url().as_deref(), dir))
         || (installed && crate::on_device_ai::engine_integrity::damaged())
+}
+
+/// The CUDA backend library of the llama.cpp CUDA builds.
+const CUDA_BACKEND: &str = "ggml-cuda.dll";
+
+/// The pinned build is a CUDA build but the engine in `dir` has no CUDA
+/// backend: the CPU build of the same release was installed (the GPU was not
+/// recognized then, or the CUDA download failed). The record holds only the
+/// release, the same for both, so the folder tells them apart.
+pub(super) fn lacks_cuda_backend(pinned_url: Option<&str>, dir: &Path) -> bool {
+    pinned_url.is_some_and(|url| url.contains("-cuda-")) && !dir.join(CUDA_BACKEND).is_file()
 }
 
 pub(super) fn needs_update(installed: bool, build: Option<&str>, pinned: Option<&str>) -> bool {
@@ -256,6 +270,20 @@ mod tests {
         assert!(!current.join("bin").exists());
         assert!(!previous.exists());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_cpu_engine_is_replaced_when_the_cuda_build_is_pinned() {
+        let cuda = "https://github.com/ggml-org/llama.cpp/releases/download/b12483/llama-b12483-bin-win-cuda-13.5-x64.zip";
+        let cpu = "https://github.com/ggml-org/llama.cpp/releases/download/b12483/llama-b12483-bin-win-cpu-x64.zip";
+        let dir = std::env::temp_dir().join(format!("gb-engine-variant-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("engine dir");
+        assert!(lacks_cuda_backend(Some(cuda), &dir));
+        assert!(!lacks_cuda_backend(Some(cpu), &dir));
+        assert!(!lacks_cuda_backend(None, &dir));
+        std::fs::write(dir.join(CUDA_BACKEND), b"x").expect("cuda backend");
+        assert!(!lacks_cuda_backend(Some(cuda), &dir));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

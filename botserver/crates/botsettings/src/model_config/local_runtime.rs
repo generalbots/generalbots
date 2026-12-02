@@ -17,6 +17,9 @@ use std::time::Instant;
 
 use super::{api_error, engine_update, require_admin, local_hardware, ApiResult};
 
+#[path = "engine_gpu.rs"]
+pub(super) mod engine_gpu;
+
 // ── runtime status ───────────────────────────────────────────────────────
 
 #[derive(Serialize)]
@@ -42,6 +45,9 @@ pub(super) struct RuntimeStatus {
     pub update_available: bool,
     /// The last start found the engine files changed since the install.
     pub engine_damaged: bool,
+    /// The graphics card, the engine's backend and whether the running
+    /// model uses the card.
+    pub gpu: engine_gpu::GpuStatus,
 }
 
 #[derive(Serialize)]
@@ -95,6 +101,7 @@ pub(super) async fn runtime_status() -> RuntimeStatus {
         available_build: engine_update::available_build(),
         update_available: engine_update::update_available(),
         engine_damaged: installed && crate::on_device_ai::engine_integrity::damaged(),
+        gpu: engine_gpu::status(reachable).await,
     }
 }
 
