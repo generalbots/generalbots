@@ -108,7 +108,8 @@
 .gb-sp-about-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; background: var(--id-paper); color: var(--id-text); }
 .gb-sp-about-foot a { font-size: 13px; }
 .gb-sp-about-foot svg { display: inline-block; vertical-align: -1px; margin-left: 3px; }
-.gb-sp-about-status { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--id-line); }
+.gb-sp-about-status { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--id-line); }
+.gb-sp-about-status > span { flex: 1 1 240px; }
 @media (prefers-reduced-motion: reduce) {
     .gb-sp-toggle::after, .gb-sp-fields, .gb-sp-about-head .gb-sp-btn svg, .gb-sp-btn { transition: none; }
 }

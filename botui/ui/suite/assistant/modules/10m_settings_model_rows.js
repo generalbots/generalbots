@@ -4,9 +4,9 @@
  * Settings > Modelo > Neste computador. Split from 10b_settings_model_local.js
  * for the 450-line limit.
  *
- * A row is the model line, then (only while it applies) a second line inside
- * the same row with the download: bar, bytes, speed, time left and Cancel; or
- * the reason a download failed, with Try again. Then the details line.
+ * A row is the model line, then the details line, then (only while it
+ * applies) a last line inside the same row with the download: bar, bytes,
+ * speed, time left and Cancel; or the reason a download failed, with Try again.
  * Bar widths are set from data-w after the markup is in the page, because the
  * page's content security policy drops style attributes.
  */
@@ -124,12 +124,12 @@ function modelRow(m, lr, hw, ctx) {
     '<div class="gb-of-bar"><i data-w="' + (a.tone === "none" ? 0 : a.pct) + '"></i></div></div><span class="dl">' + esc(size) + '</span></div>' +
     '<div class="gb-of-act">' + act + '</div><button type="button" class="gb-of-chev" data-open="' + esc(m.id) + '" aria-expanded="' + open + '" title="' + esc(tr("Detalhes", "Details")) + '">' +
     (G ? G.svg("m6 9 6 6 6-6", 14, 3) : "") + '</button></div>' +
-    dlLine(m, downloading ? { id: m.job_id, snap: ctx.snap } : null, !downloading && !m.downloaded ? ctx.failure : null) +
     '<div class="gb-of-tr x"' + (open ? '' : ' hidden') + '><div class="gb-of-gt"></div><div class="gb-of-mx"><div class="gb-of-row">' + capsChips(m) + '</div>' +
     (meta ? '<span class="m2">' + esc(meta) + '</span>' : '') +
     (failedHere ? '<p class="gb-set-warn">' + esc(S().errText(lr.last_failure.code)) + '</p>' : '') +
     (m.downloaded && !m.active ? '<div><button type="button" class="gb-of-btn sm dng" data-delete="' + esc(m.id) + '">' + esc(t("remove")) + '</button></div>' : '') +
-    '</div><div class="gb-of-req gb-of-3">' + reqCells(m, hw) + '</div></div></div>';
+    '</div><div class="gb-of-req gb-of-3">' + reqCells(m, hw) + '</div></div>' +
+    dlLine(m, downloading ? { id: m.job_id, snap: ctx.snap } : null, !downloading && !m.downloaded ? ctx.failure : null) + '</div>';
 }
 
 /* Widths from data-w (0-100), set through the style object, which the policy allows. */

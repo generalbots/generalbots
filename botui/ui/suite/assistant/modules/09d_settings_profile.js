@@ -314,17 +314,32 @@
                 status.textContent = tr("Não foi possível procurar atualizações.", "Could not check for updates.");
                 return;
             }
-            status.textContent = tr("Versão disponível: ", "Version available: ") + info.latest_version;
-            var open = document.createElement("button");
-            open.type = "button";
-            open.className = "gb-sp-btn";
-            open.textContent = tr("Abrir lançamento", "Open release");
-            open.onclick = function () {
-                tauri.invoke("open_release_url", { url: info.release_url }).catch(function () {
-                    status.textContent = tr("Não foi possível abrir o lançamento.", "Could not open the release.");
-                });
-            };
-            status.appendChild(open);
+            /* Nothing is installed from inside the app: the installer is
+               downloaded by the browser and the person runs it. */
+            var text = document.createElement("span");
+            text.textContent = tr("Versão disponível: ", "Version available: ") + info.latest_version;
+            status.appendChild(text);
+            function action(label, url, said) {
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "gb-sp-btn";
+                button.textContent = label;
+                button.onclick = function () {
+                    tauri.invoke("open_release_url", { url: url }).then(function () {
+                        if (said) { text.textContent = said; }
+                    }).catch(function () {
+                        text.textContent = tr("Não foi possível abrir o lançamento.", "Could not open the release.");
+                    });
+                };
+                status.appendChild(button);
+            }
+            if (info.download_url) {
+                action(tr("Baixar a atualização", "Download the update") + (info.download_size ? " (" + A.fmtBytes(info.download_size) + ")" : ""),
+                    info.download_url,
+                    tr("O download da versão " + info.latest_version + " abriu no navegador. Quando terminar, feche o General Bots Lite e abra o instalador.",
+                       "The download of version " + info.latest_version + " opened in the browser. When it ends, close General Bots Lite and open the installer."));
+            }
+            action(tr("Ver novidades", "See what’s new"), info.release_url);
         };
     };
 })();
