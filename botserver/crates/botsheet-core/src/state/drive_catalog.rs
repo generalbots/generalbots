@@ -92,6 +92,10 @@ fn workbook_ids(keys: &[String], prefix: &str) -> Vec<(String, bool)> {
 
 /// Minimal view of a workbook written before the listing sidecar existed. Cell
 /// data is skipped without allocation, so a legacy library stays cheap.
+///
+/// `created_at`/`updated_at` are required on purpose: a stray JSON object in the
+/// prefix (a note, an export) must not become a workbook row, and every real
+/// workbook carries both fields (`Spreadsheet` cannot be parsed without them).
 #[derive(serde::Deserialize)]
 struct WorkbookProbe {
     #[serde(default)]
@@ -100,10 +104,8 @@ struct WorkbookProbe {
     name: String,
     #[serde(default)]
     owner_id: String,
-    #[serde(default)]
-    created_at: Option<chrono::DateTime<Utc>>,
-    #[serde(default)]
-    updated_at: Option<chrono::DateTime<Utc>>,
+    created_at: chrono::DateTime<Utc>,
+    updated_at: chrono::DateTime<Utc>,
     #[serde(default)]
     worksheets: Vec<serde::de::IgnoredAny>,
     #[serde(default)]
@@ -124,8 +126,8 @@ fn probe_metadata(probe: WorkbookProbe, fallback_id: &str) -> SpreadsheetMetadat
         },
         id,
         owner_id: probe.owner_id,
-        created_at: probe.created_at.unwrap_or_else(Utc::now),
-        updated_at: probe.updated_at.unwrap_or_else(Utc::now),
+        created_at: probe.created_at,
+        updated_at: probe.updated_at,
         worksheet_count: probe.worksheets.len(),
         acl: probe.acl,
     }
