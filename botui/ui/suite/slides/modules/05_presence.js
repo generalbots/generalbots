@@ -20,8 +20,14 @@
   let onlineUsers = [];      // most recent presence snapshot
   let announcedOnce = false; // skip the initial snapshot (includes self)
 
+  // #3055 — the canvas and the thumbnail rail both carry [data-id], and the
+  // rail sits earlier in the DOM: querying document-wide put every remote
+  // outline on the thumbnail instead of the live slide.
   function elById(id) {
-    return id ? document.querySelector('[data-id="' + id + '"]') : null;
+    if (!id) return null;
+    const inCanvas = document.querySelector('#slide-canvas [data-id="' + id + '"]');
+    if (inCanvas) return inCanvas;
+    return document.querySelector('#slides-content [data-id="' + id + '"]');
   }
 
   function removeCursor(userId) {
@@ -30,7 +36,7 @@
     cursors.delete(userId);
   }
 
-  function showCursor(userId, name, color, elementId) {
+  function showCursor(userId, name, color, elementId, slide) {
     removeCursor(userId);
     const el = elById(elementId);
     if (!el) return;
@@ -47,7 +53,7 @@
       "white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px color-mix(in srgb, var(--id-ink) 40%, transparent);";
     overlay.appendChild(tag);
     el.appendChild(overlay);
-    cursors.set(userId, { overlay: overlay, elementId: elementId });
+    cursors.set(userId, { overlay: overlay, elementId: elementId, slide: slide });
   }
 
   function clearTyping(userId) {
@@ -74,7 +80,7 @@
   window.SlidesPresence = {
     cursor: function (msg) {
       if (!msg || !msg.element_id) { if (msg) removeCursor(msg.user_id); return; }
-      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || "#3b82f6", msg.element_id);
+      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || "#3b82f6", msg.element_id, msg.slide_index);
     },
 
     selection: function (msg) {
@@ -82,7 +88,7 @@
       const ids = Array.isArray(msg.data.element_ids) ? msg.data.element_ids : [];
       if (!ids.length) { removeCursor(msg.user_id); return; }
       // Single-select canvas: anchor on the first selected element.
-      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || "#3b82f6", ids[0]);
+      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || "#3b82f6", ids[0], msg.slide_index);
     },
 
     typing: function (msg) {
@@ -112,11 +118,25 @@
       return onlineUsers.slice();
     },
 
+    // #3055 — follow used to scroll only the thumbnail rail. It now opens the
+    // peer's slide first (thumbnails are the slide-navigation control) and then
+    // brings the peer's element into view on the canvas.
     follow: function (userId) {
       const c = cursors.get(userId);
       if (!c) return;
-      const el = elById(c.elementId);
-      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      const reveal = function () {
+        const el = elById(c.elementId);
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+      const thumb = c.slide !== undefined && c.slide !== null
+        ? document.querySelector('.sl-thumb[data-slide="' + c.slide + '"]')
+        : null;
+      if (thumb && !elById(c.elementId)) {
+        thumb.click();
+        setTimeout(reveal, 450);
+        return;
+      }
+      reveal();
     },
 
     clearAll: function () {
