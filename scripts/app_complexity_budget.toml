@@ -41,7 +41,7 @@ loc = 1163
 [apps."banking"]
 routes = 9
 js_modules = 5
-loc = 969
+loc = 977
 
 [apps."billing"]
 routes = 27
@@ -231,7 +231,7 @@ loc = 4078
 [apps."people"]
 routes = 1
 js_modules = 4
-loc = 1951
+loc = 1956
 
 [apps."photos"]
 routes = 0

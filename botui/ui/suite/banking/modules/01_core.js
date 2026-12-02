@@ -50,8 +50,16 @@ Object.assign(app, {
         else if (view === 'reports') this.loadReports();
     },
 
+    // chat-init purges the legacy `gb_token` key, so reading only that sent
+    // `Bearer null` and every call 401'd (#2964/#2959). Canonical first.
+    authToken() {
+        if (typeof window.getGBAccessToken === 'function') return window.getGBAccessToken() || null;
+        if (window.GBAppKit && window.GBAppKit.getAuthToken) return window.GBAppKit.getAuthToken();
+        try { return localStorage.getItem('gb-access-token') || null; } catch (e) { return null; }
+    },
+
     async api(path, opts) {
-        const token = localStorage.getItem('gb_token');
+        const token = this.authToken();
         const headers = { 'Authorization': 'Bearer ' + token };
         if (opts && opts.body) headers['Content-Type'] = 'application/json';
         const res = await fetch(path, { headers, ...opts });

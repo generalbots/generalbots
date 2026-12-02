@@ -54,9 +54,8 @@
         }
 
         async function apiGetPeople(path) {
-            var token = localStorage.getItem("gb_token");
             var resp = await fetch("/api/people" + path, {
-                headers: { "Authorization": "Bearer " + (token || ""), "Content-Type": "application/json" },
+                headers: scope.authHeaders({ "Content-Type": "application/json" }),
             });
             if (!resp.ok) throw new Error("HTTP " + resp.status);
             var ct = resp.headers.get("content-type") || "";
