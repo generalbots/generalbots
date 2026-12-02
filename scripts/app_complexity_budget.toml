@@ -191,7 +191,7 @@ loc = 5857
 [apps."meet"]
 routes = 13
 js_modules = 10
-loc = 2621
+loc = 2635
 
 [apps."memory"]
 routes = 0
@@ -316,7 +316,7 @@ loc = 425
 [apps."tasks"]
 routes = 0
 js_modules = 26
-loc = 11822
+loc = 11819
 
 [apps."tax"]
 routes = 5
