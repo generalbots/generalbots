@@ -156,7 +156,7 @@ window.GBAssistant = window.GBAssistant || {};
         var keys = [
             "gb-access-token", "management_token", "management_email",
             "management_name", "management_is_admin", "gb_selected_bot",
-            "gb-user-data"
+            "gb-user-data", "gb-ws-token"
         ];
         for (var i = 0; i < keys.length; i++) {
             try { localStorage.removeItem(keys[i]); } catch (e) { /* */ }
@@ -182,7 +182,7 @@ window.GBAssistant = window.GBAssistant || {};
             url.indexOf("/api/chat/history") === 0
         );
         if (isCritical) {
-            var keys = ["gb-access-token", "management_token"];
+            var keys = ["gb-access-token", "gb-ws-token", "management_token"];
             for (var i = 0; i < keys.length; i++) {
                 try { localStorage.removeItem(keys[i]); } catch (e) { /* */ }
             }
