@@ -1671,7 +1671,12 @@ jobs:
       # LLM for z.ai/openai.com/anthropic.com URLs without a key, so this URL
       # is used as-is; the phrase UAT drives the agent through this endpoint.
       LLM_URL: https://api.kilo.ai/api/gateway/chat/completions
-      LLM_MODEL: dots-studio/dots-3-note-preview:free
+      # The endpoint retires free models without notice: the previous pin
+      # (dots-studio/dots-3-note-preview:free) started answering 404
+      # model_not_found, which failed the UAT before any tool was proposed.
+      # This one is a tool-calling model on the same free tier; the gateway's
+      # own list is the source of truth, so re-check it if the UAT 404s again.
+      LLM_MODEL: scaledown/toolcall:free
       LLM_KEY: ""
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
