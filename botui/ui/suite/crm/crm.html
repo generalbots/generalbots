@@ -84,23 +84,26 @@
         <div class="pipeline-container"></div>
 
         <!-- Pipeline Summary — money is rendered in the branch currency by the
-             server fragments (no hardcoded "$", #1441 C4). -->
+             server fragments (no hardcoded "$", #1441 C4). #3081: the same four
+             numbers also hydrate from GET /api/crm/stats (data-summary), so the
+             visible dashboard is traceable to the aggregate the API reports and
+             never falls back to an invented value. -->
         <div class="pipeline-summary">
             <div class="summary-card">
                 <span class="summary-label" data-i18n="crm-total-value">Total Pipeline Value</span>
-                <span class="summary-value" hx-get="/api/crm/stats/pipeline-value" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">—</span>
+                <span class="summary-value" data-summary="pipeline_value" hx-get="/api/crm/stats/pipeline-value" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">—</span>
             </div>
             <div class="summary-card">
                 <span class="summary-label" data-i18n="crm-conversion-rate">Conversion Rate</span>
-                <span class="summary-value" hx-get="/api/crm/stats/conversion-rate" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">0%</span>
+                <span class="summary-value" data-summary="conversion_rate" hx-get="/api/crm/stats/conversion-rate" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">0%</span>
             </div>
             <div class="summary-card">
                 <span class="summary-label" data-i18n="crm-avg-deal">Avg Deal Size</span>
-                <span class="summary-value" hx-get="/api/crm/stats/avg-deal" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">—</span>
+                <span class="summary-value" data-summary="avg_deal_value" hx-get="/api/crm/stats/avg-deal" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">—</span>
             </div>
             <div class="summary-card">
                 <span class="summary-label" data-i18n="crm-this-month">Won This Month</span>
-                <span class="summary-value success" hx-get="/api/crm/stats/won-month" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">—</span>
+                <span class="summary-value success" data-summary="won_this_month_value" hx-get="/api/crm/stats/won-month" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true">—</span>
             </div>
             <!-- #1441 C7 — reporting: weighted forecast + funnel by source. -->
             <div class="summary-card" id="crm-forecast-card" hx-get="/api/ui/crm/stats/forecast" hx-trigger="load" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -411,4 +414,5 @@
 <script src="/suite/crm/crm-stages.js?v=2"></script>
 <script src="/suite/crm/crm-quotes.js?v=2"></script>
 <script src="/suite/crm/crm-revenue.js?v=1"></script>
+<script src="/suite/crm/modules/05_hydrateCrmSummary.js?v=1"></script>
 <script src="/suite/crm/modules/90_revenue_attribution.js?v=1"></script>

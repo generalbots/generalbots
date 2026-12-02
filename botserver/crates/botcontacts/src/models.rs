@@ -355,6 +355,33 @@ pub struct ContactActivity {
     pub created_at: DateTime<Utc>,
 }
 
+/// #3081 — stages that still describe a lead (not yet qualified). The stats
+/// endpoint and the pipeline cards classify a row with this list, so the
+/// counts on the dashboard cannot drift from the kanban semantics.
+pub const LEAD_STAGES: &[&str] = &["new", "lead", "contacted"];
+/// #3081 — stages that describe an opportunity once the lead is qualified.
+pub const OPPORTUNITY_STAGES: &[&str] = &["qualification", "qualified", "proposal", "negotiation"];
+
+/// #3081 — a deal with no stage is a freshly captured lead.
+pub fn is_lead_stage(stage: Option<&str>) -> bool {
+    match stage {
+        None => true,
+        Some(value) => LEAD_STAGES
+            .iter()
+            .any(|candidate| candidate.eq_ignore_ascii_case(value)),
+    }
+}
+
+/// #3081 — a deal is an opportunity when it advanced past the lead stages.
+pub fn is_opportunity_stage(stage: Option<&str>) -> bool {
+    match stage {
+        None => false,
+        Some(value) => OPPORTUNITY_STAGES
+            .iter()
+            .any(|candidate| candidate.eq_ignore_ascii_case(value)),
+    }
+}
+
 pub fn stage_probability(stage: &str) -> i32 {
     match stage {
         "new" => 10,

@@ -145,7 +145,7 @@ pub(super) static CRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
         ApiEndpoint {
             method: "GET",
             path: "/api/crm/stats",
-            summary: "Weighted sales forecast and funnel stats from CRM deals",
+            summary: "Branch-scoped CRM totals from real rows: contacts, accounts, open leads and opportunities, pipeline value, won this month (count and value), average open deal, conversion rate and money currency",
         },
         ApiEndpoint {
             method: "GET",

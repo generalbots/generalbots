@@ -8,11 +8,15 @@ fn internal_error(e: impl std::fmt::Display, context: &str) -> (StatusCode, Stri
 
 pub async fn create_invoice(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Json(req): Json<CreateInvoiceRequest>,
 ) -> Result<Json<BillingInvoice>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — an invoice is created inside the caller's branch, never in the
+    // process-wide default bot's branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     // The column is named org_id but its constraint is
     // `FOREIGN KEY (org_id) REFERENCES branches(id)`; writing the
     // organizations id here fails with a FK violation.
@@ -159,12 +163,16 @@ pub async fn list_invoices(
 }
 pub async fn get_invoice(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<InvoiceWithItems>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    // #2667 — scope every by-id lookup to the caller's verified branch.
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #2667/#3081 — scope every by-id lookup to the caller's verified branch
+    // (the default bot's branch was the process-wide fallback, which let a
+    // second tenant read the first tenant's invoice by id).
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let invoice: BillingInvoice = billing_invoices::table
         .filter(billing_invoices::id.eq(id))
@@ -182,13 +190,15 @@ pub async fn get_invoice(
 }
 pub async fn update_invoice(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateInvoiceRequest>,
 ) -> Result<Json<BillingInvoice>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    // #2667 — scope every by-id lookup to the caller's verified branch.
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #2667/#3081 — scope every by-id write to the caller's verified branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let now = Utc::now();
 
@@ -228,12 +238,14 @@ pub async fn update_invoice(
 }
 pub async fn send_invoice(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<BillingInvoice>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    // #2667 — scope every by-id lookup to the caller's verified branch.
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #2667/#3081 — scope every by-id write to the caller's verified branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let now = Utc::now();
 
@@ -256,12 +268,14 @@ pub async fn send_invoice(
 }
 pub async fn void_invoice(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<BillingInvoice>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    // #2667 — scope every by-id lookup to the caller's verified branch.
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #2667/#3081 — scope every by-id write to the caller's verified branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let now = Utc::now();
 
@@ -284,12 +298,14 @@ pub async fn void_invoice(
 }
 pub async fn delete_invoice(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    // #2667 — delete must be branch-scoped like the other by-id handlers.
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #2667/#3081 — delete must be branch-scoped like the other by-id handlers.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     diesel::delete(
         billing_invoices::table
             .filter(billing_invoices::id.eq(id))

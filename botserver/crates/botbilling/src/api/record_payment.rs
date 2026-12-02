@@ -2,13 +2,17 @@ use super::*;
 
 pub async fn record_payment(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Json(req): Json<RecordPaymentRequest>,
 ) -> Result<Json<BillingPayment>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — a payment is recorded inside the caller's branch; the invoice it
+    // settles must belong to that same branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     // The column is named org_id but its constraint is
     // `FOREIGN KEY (org_id) REFERENCES branches(id)`; writing the
     // organizations id here fails with a FK violation.
@@ -47,10 +51,7 @@ pub async fn record_payment(
     if let Some(invoice_id) = req.invoice_id {
         let invoice: BillingInvoice = billing_invoices::table
             .filter(billing_invoices::id.eq(invoice_id))
-            .filter(billing_invoices::branch_id.eq(get_bot_context(
-                &state.pool,
-                &state.get_default_bot,
-            )))
+            .filter(billing_invoices::branch_id.eq(branch_id))
             .first(&mut conn)
             .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?;
 
@@ -84,13 +85,16 @@ pub async fn record_payment(
 }
 pub async fn list_payments(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<BillingPayment>>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — payments feed the dashboard totals; follow the caller's branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -115,14 +119,16 @@ pub async fn list_payments(
 }
 pub async fn get_payment(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<BillingPayment>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    // #2667 — scope the by-id read to the caller's verified branch.
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #2667/#3081 — scope the by-id read to the caller's verified branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let payment: BillingPayment = billing_payments::table
         .filter(billing_payments::id.eq(id))
@@ -134,13 +140,16 @@ pub async fn get_payment(
 }
 pub async fn create_quote(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Json(req): Json<CreateQuoteRequest>,
 ) -> Result<Json<BillingQuote>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — a quote is created inside the caller's branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     // The column is named org_id but its constraint is
     // `FOREIGN KEY (org_id) REFERENCES branches(id)`; writing the
     // organizations id here fails with a FK violation.
@@ -240,13 +249,16 @@ pub async fn create_quote(
 }
 pub async fn list_quotes(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<BillingQuote>>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — quotes follow the caller's branch, like the billing UI grids.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -280,14 +292,21 @@ pub async fn list_quotes(
 }
 pub async fn get_quote(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<QuoteWithItems>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
+    // #3081 — this read had no branch predicate at all, so any id from any
+    // tenant was served. Scope it to the caller's verified branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
+
     let quote: BillingQuote = billing_quotes::table
         .filter(billing_quotes::id.eq(id))
+        .filter(billing_quotes::branch_id.eq(branch_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Quote not found".to_string()))?;
 

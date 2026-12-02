@@ -12,18 +12,20 @@ use axum::{
 };
 use diesel::dsl::sum;
 use diesel::prelude::*;
+use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use super::lists::or_dash;
 use super::{branch_ctx, format_money, GridQuery};
 use crate::models::html_escape;
-use crate::schema::crm_deals;
+use crate::schema::{crm_deals, crm_pipeline_stages};
 use crate::CrateState;
 
-/// Stage probability fallback used when a deal carries none (the org-configured
-/// stage weights live in `crm_pipeline_stages`; the built-ins mirror
-/// `models::stage_probability`).
+/// Stage probability fallback used only when the branch has no
+/// `crm_pipeline_stages` row for that stage. The org-configured weights are
+/// the source of truth (see `crate::stages`); the built-ins mirror
+/// `models::stage_probability` so a fresh branch still renders.
 fn stage_weight(stage: &str) -> f64 {
     match stage {
         "new" => 0.10,
@@ -36,8 +38,9 @@ fn stage_weight(stage: &str) -> f64 {
 }
 
 /// The currency most used by the branch's open pipeline; falls back to USD so
-/// a card never renders a bare number.
-fn dominant_currency(conn: &mut diesel::PgConnection, branch_id: Uuid) -> String {
+/// a card never renders a bare number. Shared with the JSON aggregate
+/// (`handlers::crm::get_crm_stats`) so every surface reports the same unit.
+pub(crate) fn dominant_currency(conn: &mut diesel::PgConnection, branch_id: Uuid) -> String {
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
@@ -72,13 +75,13 @@ pub async fn handle_crm_stats_pipeline_value(
         return Html(format_money(0.0, Some("USD")));
     };
     let branch_id = branch_ctx(&state, &headers, &mut conn);
-    // `won <> true` is NULL (and therefore excluded) for the many rows that
-    // never set the flag — the open pipeline reported €0.00 while deals were
-    // open. `IS DISTINCT FROM` is NULL-safe: everything that is not explicitly
-    // won counts as open.
+    // #3081 — "open" is `closed_at IS NULL`, the same predicate `/api/crm/stats`
+    // and the weighted forecast use. The previous `won IS DISTINCT FROM true`
+    // also counted closed-lost deals, so this card could never match the
+    // aggregate the API reports.
     let total: Option<f64> = crm_deals::table
         .filter(crm_deals::branch_id.eq(branch_id))
-        .filter(crm_deals::won.is_distinct_from(true))
+        .filter(crm_deals::closed_at.is_null())
         .select(sum(crm_deals::value))
         .get_result(&mut conn)
         .unwrap_or(None);
@@ -107,10 +110,13 @@ pub async fn handle_crm_stats_conversion_rate(
         .get_result(&mut conn)
         .unwrap_or(0);
     let rate = if total > 0 { (won as f64 / total as f64) * 100.0 } else { 0.0 };
-    Html(format!("{rate:.0}%"))
+    // #3081 — one decimal, the same precision `GET /api/crm/stats` returns and
+    // the summary card hydrates with.
+    Html(format!("{rate:.1}%"))
 }
 
-/// `/api/crm/stats/avg-deal` — average value across the branch's deals.
+/// `/api/crm/stats/avg-deal` — average value of open deals, the same ratio
+/// `/api/crm/stats` returns so the card and the aggregate agree.
 pub async fn handle_crm_stats_avg_deal(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
@@ -121,11 +127,13 @@ pub async fn handle_crm_stats_avg_deal(
     let branch_id = branch_ctx(&state, &headers, &mut conn);
     let total: Option<f64> = crm_deals::table
         .filter(crm_deals::branch_id.eq(branch_id))
+        .filter(crm_deals::closed_at.is_null())
         .select(sum(crm_deals::value))
         .get_result(&mut conn)
         .unwrap_or(None);
     let count: i64 = crm_deals::table
         .filter(crm_deals::branch_id.eq(branch_id))
+        .filter(crm_deals::closed_at.is_null())
         .count()
         .get_result(&mut conn)
         .unwrap_or(0);
@@ -177,14 +185,35 @@ pub async fn handle_crm_stats_forecast(
         "forecast stages",
     );
 
+    // #3081 — the weighted forecast used hardcoded 10/25/50/75/100% weights
+    // even when the branch configured its own stage probabilities. Read the
+    // real catalog first and fall back to the built-ins only for stages the
+    // branch has not configured.
+    let stage_rows: Vec<(String, i32)> = crate::default_on_error(
+        crm_pipeline_stages::table
+            .filter(crm_pipeline_stages::branch_id.eq(branch_id))
+            .select((crm_pipeline_stages::name, crm_pipeline_stages::probability))
+            .load(&mut conn),
+        "forecast stage probabilities",
+    );
+    let configured: HashMap<String, f64> = stage_rows
+        .iter()
+        .map(|(name, probability)| (name.to_ascii_lowercase(), f64::from(*probability) / 100.0))
+        .collect();
+
     let currency = dominant_currency(&mut conn, branch_id);
     let mut open_value = 0.0;
     let mut weighted = 0.0;
     let mut open_count = 0i64;
     for (stage, value) in &rows {
         let v = value.unwrap_or(0.0);
+        let key = stage.as_deref().unwrap_or("new").to_ascii_lowercase();
+        let weight = configured
+            .get(&key)
+            .copied()
+            .unwrap_or_else(|| stage_weight(&key));
         open_value += v;
-        weighted += v * stage_weight(stage.as_deref().unwrap_or("new"));
+        weighted += v * weight;
         open_count += 1;
     }
     let confidence = if open_count > 0 {
