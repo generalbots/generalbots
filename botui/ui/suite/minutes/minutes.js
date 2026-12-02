@@ -121,6 +121,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
                     form.closest(".min-modal").hidden = true;
                     form.reset();
                     if (window.htmx) htmx.trigger("#min-content", "load");
+                    // Refresh the list inside the attendance modal so the new
+                    // status is visible without closing and reopening it.
+                    if (endpointPrefix.indexOf("/attendance/") !== -1 && window.htmx) {
+                        htmx.ajax("GET", "/suite/minutes/fragments/attendance/"
+                            + encodeURIComponent(idVal), {
+                            target: "#min-attendance-modal",
+                            swap: "innerHTML",
+                        });
+                    }
                 } else {
                     showMinuteResult(false, "Erro: " + ((resp && resp.error) || "falha"));
                 }

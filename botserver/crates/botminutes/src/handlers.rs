@@ -37,7 +37,9 @@ pub async fn list_meetings(headers: HeaderMap) -> Result<Json<serde_json::Value>
     ).bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn).map_err(db::map_diesel_err)?;
     let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "title": r.title, "date": r.meeting_date, "duration_minutes": r.duration_minutes,
+        "id": r.id, "title": r.title, "date": r.meeting_date,
+        "time": r.meeting_date.format("%H:%M").to_string(),
+        "duration_minutes": r.duration_minutes,
         "participants": r.participants, "status": r.status, "transcript_id": r.transcript_id, "created_at": r.created_at,
     })).collect();
     Ok(Json(serde_json::json!({"items": items})))

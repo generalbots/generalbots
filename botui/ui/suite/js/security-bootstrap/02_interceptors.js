@@ -20,13 +20,27 @@
    * (`public_routes.rs`), so it must never bypass the session gate. */
   var NO_SESSION_PRIVATE = ["/api/i18n/preference"];
 
-  function hasSession() {
+  // #3042 — the shell keeps the live suite JWT in `gb-ws-token` and the
+  // accessor can be empty after a refresh; ignoring it made this gate answer a
+  // synthetic 401 for every private fetch (Minutes forms never left the page).
+  function sessionToken() {
     try {
-      if (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) return true;
-      return !!(window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken());
+      if (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) {
+        return window.getGBAccessToken();
+      }
+      if (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) {
+        return window.GBSecurity.getToken();
+      }
+      return localStorage.getItem("gb-ws-token")
+        || localStorage.getItem("gb-access-token")
+        || "";
     } catch (e) {
-      return false;
+      return "";
     }
+  }
+
+  function hasSession() {
+    return !!sessionToken();
   }
 
   /* #2943 — only API calls can be guaranteed-401. Static suite assets and
