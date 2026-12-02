@@ -28,6 +28,13 @@ All endpoints require a valid session token via `Authorization: Bearer <token>` 
 
 Returns all spreadsheets accessible to the authenticated user.
 
+The listing reads the small `{id}.meta.json` sidecar written next to every
+workbook, in parallel batches, and never deserialises a workbook to build a
+row. Documents written before the sidecar existed are read without their cell
+data. The whole call is bounded (20 s), so a slow Drive answers with a partial
+list instead of holding the request open; when the Drive itself is unreachable
+the endpoint answers `200 []` and logs the failure.
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `folder` | string | No | Filter by folder path |
@@ -201,9 +208,17 @@ Saves spreadsheet changes back to Drive.
 
 Deletes a spreadsheet.
 
+`id: "current"` is resolved to the caller's newest workbook first. Every Drive
+object that belongs to the workbook is removed (`{id}.json`, `{id}.meta.json`,
+`{id}.xlsx`, and any save-back sibling), the live session is closed without
+being persisted, and the prefix is re-read to confirm the objects are gone.
+Deleting a workbook that is not in the caller's namespace answers
+`404 {"error": "Sheet not found"}` instead of a false success, and the endpoint
+never reports success while the workbook still loads.
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `id` | string | Yes | Spreadsheet identifier |
+| `id` | string | Yes | Spreadsheet identifier, or `current` |
 
 **Response:**
 ```json
@@ -1293,7 +1308,6 @@ Endpoints that accept and persist a request but whose effect is not yet visible 
 | `POST /api/sheet/export` | Partial | CSV/TSV/JSON/HTML/Markdown work but emit unformatted values; ODS emits content XML rather than a complete package; PDF returns HTML bytes |
 | `POST /api/sheet/import` | Partial | `.xlsx` import drops defined names, validation, conditional formatting, charts, images, pivot tables, tables, autofilter, hidden rows, hyperlinks, rich text runs, protection and print setup |
 | `POST /api/sheet/share` | Partial | No real ACL is written; see [#789](https://github.com/generalbots/generalbots/issues/789) |
-| `GET /api/sheet/list` | Partial | Fully deserialises every document to build the list |
 
 Full detail and the plan to close each gap: [Sheet Parity Plan](../07-user-interface/apps/sheet-parity-plan.md).
 

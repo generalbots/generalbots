@@ -181,7 +181,7 @@ pub async fn handle_delete_sheet(
     Json(req): Json<LoadQuery>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
-    let id = req
+    let requested = req
         .id
         .as_deref()
         .map(str::trim)
@@ -193,7 +193,34 @@ pub async fn handle_delete_sheet(
             )
         })?;
 
-    if let Err(e) = delete_sheet_from_drive(&state, &user_id, id).await {
+    // #3052 — the grid can delete while bound to the `current` placeholder.
+    // Deleting a literal `current.json` (which never exists) answered success
+    // and left the workbook untouched, so resolve the id first.
+    let id = botsheet_core::state::resolve_sheet_id(&state, &user_id, requested).await;
+    if id.is_empty() || id == "current" {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({
+                "error": botsheet_core::state::SHEET_NOT_FOUND,
+                "code": "sheet_not_found",
+            })),
+        ));
+    }
+
+    // #3052 — close the live session BEFORE deleting: `close` used to persist a
+    // dirty snapshot after the delete, which recreated the workbook in Drive.
+    state.sessions.close(&id).await;
+
+    if let Err(e) = delete_sheet_from_drive(&state, &user_id, &id).await {
+        if e == botsheet_core::state::SHEET_NOT_FOUND {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({
+                    "error": botsheet_core::state::SHEET_NOT_FOUND,
+                    "code": "sheet_not_found",
+                })),
+            ));
+        }
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -201,10 +228,9 @@ pub async fn handle_delete_sheet(
             ),
         ));
     }
-    state.sessions.close(&state, id).await;
 
     Ok(Json(SaveResponse {
-        id: id.to_string(),
+        id,
         success: true,
         message: Some("Sheet deleted".to_string()),
     }))

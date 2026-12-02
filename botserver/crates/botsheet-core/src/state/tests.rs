@@ -130,3 +130,116 @@ async fn delete_removes_sidecar() {
     let map = drive.0.lock().unwrap();
     assert!(map.is_empty(), "delete clears json, sidecar and xlsx");
 }
+
+fn sheet_with(id: &str, name: &str, updated_at: chrono::DateTime<chrono::Utc>) -> Spreadsheet {
+    let mut sheet = sample_sheet("alice");
+    sheet.id = id.to_string();
+    sheet.name = name.to_string();
+    sheet.updated_at = updated_at;
+    sheet
+}
+
+#[tokio::test]
+async fn delete_reports_not_found_when_the_workbook_is_absent() {
+    let drive = Arc::new(MemDrive::default());
+    let state = SheetState {
+        drive: Some(drive.clone()),
+        on_save: None,
+        sessions: SessionStore::default(),
+        metrics_collector: Arc::new(botcore::shared::analytics::MetricsCollector::new()),
+    };
+
+    match delete_sheet_from_drive(&state, "alice", "missing").await {
+        Ok(()) => panic!("a delete of a missing workbook must not report success"),
+        Err(e) => assert_eq!(e, SHEET_NOT_FOUND),
+    }
+    assert!(drive.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_deleted_workbook_is_gone_for_reload_and_current() {
+    let drive = Arc::new(MemDrive::default());
+    let state = SheetState {
+        drive: Some(drive.clone()),
+        on_save: None,
+        sessions: SessionStore::default(),
+        metrics_collector: Arc::new(botcore::shared::analytics::MetricsCollector::new()),
+    };
+    let now = chrono::Utc::now();
+    let older = sheet_with("s1", "Older", now - chrono::Duration::minutes(5));
+    let newer = sheet_with("s2", "Newest", now);
+    save_sheet_to_drive(&state, "alice", &older).await.unwrap();
+    save_sheet_to_drive(&state, "alice", &newer).await.unwrap();
+    assert_eq!(resolve_sheet_id(&state, "alice", "current").await, "s2");
+
+    // A live, dirty session must not resurrect the workbook after the delete.
+    let live = state
+        .sessions
+        .get_or_load(&state, "alice", "s2")
+        .await
+        .expect("s2 loads");
+    live.sheet.write().await.name = "Edited in memory".to_string();
+    state
+        .sessions
+        .record(&live, &state, "alice", "cell", serde_json::json!({}));
+    assert!(
+        live.is_dirty(),
+        "the session is mid-save when delete arrives"
+    );
+
+    state.sessions.close("s2").await;
+    delete_sheet_from_drive(&state, "alice", "s2")
+        .await
+        .unwrap();
+    drop(live);
+
+    assert!(
+        load_sheet_by_id(&state, "alice", "s2").await.is_err(),
+        "a deleted workbook must not load again"
+    );
+    assert_eq!(
+        resolve_sheet_id(&state, "alice", "current").await,
+        "s1",
+        "current must skip the deleted workbook"
+    );
+    let listed = list_sheets_from_drive(&state, "alice").await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id, "s1");
+
+    delete_sheet_from_drive(&state, "alice", "s1")
+        .await
+        .unwrap();
+    assert_eq!(
+        resolve_sheet_id(&state, "alice", "current").await,
+        "",
+        "no workbook is left to resolve as current"
+    );
+}
+
+#[tokio::test]
+async fn listing_skips_objects_that_are_not_workbooks() {
+    let drive = Arc::new(MemDrive::default());
+    let state = SheetState {
+        drive: Some(drive.clone()),
+        on_save: None,
+        sessions: SessionStore::default(),
+        metrics_collector: Arc::new(botcore::shared::analytics::MetricsCollector::new()),
+    };
+    save_sheet_to_drive(&state, "alice", &sample_sheet("alice"))
+        .await
+        .unwrap();
+    let stray = format!("{}/notes.json", get_user_sheets_path("alice"));
+    drive
+        .put_object(
+            "gbo",
+            &stray,
+            br#"{"kind":"note"}"#.to_vec(),
+            "application/json",
+        )
+        .await
+        .unwrap();
+
+    let listed = list_sheets_from_drive(&state, "alice").await.unwrap();
+    assert_eq!(listed.len(), 1, "only the real workbook is listed");
+    assert_eq!(listed[0].id, "s1");
+}

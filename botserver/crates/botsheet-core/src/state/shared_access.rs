@@ -232,6 +232,27 @@ mod tests {
     }
 }
 
+/// Async wrapper for [`resolve_shared_sheet_access`].
+///
+/// The resolver opens a Diesel connection synchronously, so an async caller must
+/// hand it to the blocking pool: blocking a worker thread on a saturated pool
+/// stalls every other request on that worker (#3052).
+pub async fn resolve_shared_sheet_access_async(
+    sheet_id: &str,
+    user_id: &str,
+) -> Option<SharedSheetAccess> {
+    let sheet_id = sheet_id.to_string();
+    let user_id = user_id.to_string();
+    match tokio::task::spawn_blocking(move || resolve_shared_sheet_access(&sheet_id, &user_id))
+        .await
+    {
+        Ok(access) => access,
+        Err(e) => {
+            log::warn!("sheet shared load: resolver task failed: {e}");
+            None
+        }
+    }
+}
 
 /// Persist a share grant in the collab permission store, the one the shared
 /// loader reads (#3051). Owner and grantee are written in one transaction so a

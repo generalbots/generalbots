@@ -149,14 +149,20 @@ pub fn ensure_write_allowed(
     }
 }
 
+mod drive_catalog;
+pub use drive_catalog::{delete_sheet_from_drive, list_sheets_from_drive, SHEET_NOT_FOUND};
+
 mod persistence;
 pub use persistence::{
-    delete_sheet_from_drive, list_sheets_from_drive, load_sheet_by_id, load_sheet_from_drive,
-    persist_sheet_to_drive, resolve_sheet_id, save_sheet_to_drive,
+    load_sheet_by_id, load_sheet_from_drive, persist_sheet_to_drive, resolve_sheet_id,
+    save_sheet_to_drive,
 };
 
 mod shared_access;
-pub use shared_access::{persist_share_grant, resolve_shared_sheet_access, SharedSheetAccess};
+pub use shared_access::{
+    persist_share_grant, resolve_shared_sheet_access, resolve_shared_sheet_access_async,
+    SharedSheetAccess,
+};
 
 #[cfg(test)]
 mod tests;
