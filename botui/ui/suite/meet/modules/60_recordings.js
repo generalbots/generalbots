@@ -17,8 +17,10 @@
         chunks: [],
         audioContext: null
     };
-    function t(key, fallback) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    function t(key, fallback, params) {
+        // #3049 — this local wrapper dropped the params, so a message with a
+        // placeholder rendered it literally ("Transcription failed: { $error }").
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
     function accessToken() {
         try {
