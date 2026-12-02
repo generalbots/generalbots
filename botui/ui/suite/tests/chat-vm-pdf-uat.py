@@ -254,10 +254,18 @@ async def run(args) -> int:
             shot += 1
             await page.screenshot(path=f"/tmp/opencode/uat-vm-pdf-{shot:02d}-consent.png")
 
-            if await page.locator('.gb-consent-card .gb-consent-btn[data-decision="allow"]').count():
-                await page.locator(
-                    '.gb-consent-card .gb-consent-btn[data-decision="allow"]'
-                ).first.click()
+            # Two cards can gate this action. The chat terminal card (a
+            # "run ..." user turn) uses `.gb-consent-btn[data-decision=allow]`
+            # and executes inline; a native `terminal_run` from the model is
+            # rendered by the VM consent card, whose primary button is
+            # `.gb-parity-vm-btn--primary` and whose decision posts to
+            # /api/consent/resolve so the waiting tool call continues.
+            allow = page.locator(
+                '.gb-consent-card .gb-parity-vm-btn--primary, '
+                '.gb-consent-card .gb-consent-btn[data-decision="allow"]'
+            )
+            if await allow.count():
+                await allow.first.click()
 
                 def exec_response():
                     for response in responses:
@@ -275,8 +283,8 @@ async def run(args) -> int:
                 card_outcome = ""
                 try:
                     await page.wait_for_function(
-                        "() => { const e = document.querySelector('.gb-consent-outcome');"
-                        " return e && /exit code:\\s*0/i.test(e.textContent) ? true : false; }",
+                        "() => document.querySelector("
+                        "'.gb-consent-outcome, .gb-parity-vm-outcome') !== null",
                         timeout=args.wait * 1000,
                     )
                 except Exception:
@@ -290,13 +298,28 @@ async def run(args) -> int:
                         posted_status = str(json.loads(result_post[-1].post_data or "{}").get("status", ""))
                     except (ValueError, TypeError):
                         posted_status = "unparseable"
+                # The VM card's proof is the accepted decision plus a card that
+                # did not fail; the terminal card's proof is the exec payload
+                # (either one still has to produce the PDF below).
+                resolve_ok = any(
+                    "/api/consent/resolve" in response.url and response.status == 200
+                    for response in responses
+                )
+                parity_outcome = ""
+                if await page.locator(".gb-parity-vm-outcome").count():
+                    parity_outcome = str(
+                        await page.locator(".gb-parity-vm-outcome").first.inner_text())
+                parity_ok = bool(parity_outcome) and not await page.locator(
+                    ".gb-parity-vm-failed").count()
                 ok_result = (
                     (exec_payload.get("status") == "ok" and exec_payload.get("exit_code") == 0)
                     or "exit code: 0" in card_outcome.lower()
+                    or (resolve_ok and parity_ok)
                 ) and (not posted_status or posted_status == "ok")
                 set_result(results, CRITERIA[2], bool(ok_result),
                            f"exec_status={exec_payload.get('status')} exit={exec_payload.get('exit_code')} "
-                           f"card={card_outcome[:80]!r} result_post={posted_status}")
+                           f"card={card_outcome[:60]!r} vm={parity_outcome[:40]!r} "
+                           f"resolve={resolve_ok} result_post={posted_status}")
             else:
                 set_result(results, CRITERIA[2], False, "no approval button on the consent card")
             shot += 1

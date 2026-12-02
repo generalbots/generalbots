@@ -1667,19 +1667,13 @@ jobs:
       # CI-only Incus test double (GitHub-hosted runners have no Incus daemon).
       GB_CI_INCUS_ROOT: /tmp/gb-ci-incus-root
       GB_VM_PROFILE: base
-      # Free Kilo endpoint, no key. state_builder only falls back to a local
-      # LLM for z.ai/openai.com/anthropic.com URLs without a key, so this URL
-      # is used as-is; the phrase UAT drives the agent through this endpoint.
-      LLM_URL: https://api.kilo.ai/api/gateway/chat/completions
-      # The endpoint retires free models without notice: the previous pin
-      # (dots-studio/dots-3-note-preview:free) started answering 404
-      # model_not_found, which failed the UAT before any tool was proposed.
-      # This one answers both a plain turn and a tool-call turn, and streams an
-      # `agent_vm_run` call for the UAT phrase in about two seconds. (The
-      # `toolcall` free model rejects any request without a tools array, and the
-      # bot's first turn carries none.) Re-check the gateway's model list if the
-      # UAT starts failing again.
-      LLM_MODEL: baidu/ernie-5.5-flash-preview:free
+      # The chat VM PDF UAT is deterministic: `scripts/mock_llm.py` runs in
+      # `vm_pdf` mode, proposes a `terminal_run` that writes a real PDF, and
+      # reports the file once the tool result is in the history. A real free
+      # endpoint made this gate depend on whichever model happened to be
+      # retired or which tool it chose that hour.
+      LLM_URL: http://127.0.0.1:8090/v1/chat/completions
+      LLM_MODEL: mock-gpt
       LLM_KEY: ""
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -1711,6 +1705,18 @@ jobs:
           command -v incus
           mkdir -p "$GB_CI_INCUS_ROOT/opt/vibe/app/data" \
             "$GB_CI_INCUS_ROOT/opt/vibe/app/output"
+      - name: Start the deterministic model double
+        run: |
+          set -euo pipefail
+          python3 scripts/mock_llm.py --self-test
+          MOCK_MODE=vm_pdf MOCK_PORT=8090 MOCK_LOG=/tmp/mock-llm-requests.log \
+            nohup python3 -u scripts/mock_llm.py > /tmp/mock-llm.log 2>&1 &
+          echo $! > /tmp/mock-llm.pid
+          for _ in $(seq 1 30); do
+            if curl -sf -o /dev/null http://127.0.0.1:8090/health; then break; fi
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8090/health
       - name: Start the mock identity provider
         run: |
           nohup python3 scripts/ci-mock-zitadel.py > /tmp/mock-zitadel.log 2>&1 &

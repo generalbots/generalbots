@@ -11,6 +11,9 @@ Hardened for CI reliability (including windows-latest):
 Modes:
     MOCK_MODE=answer   (default) deterministic assistant content, one completion
     MOCK_MODE=tool     one tool_call (MOCK_TOOL, default drive_fetch) then stop
+    MOCK_MODE=vm_pdf   a `terminal_run` that writes a PDF, then a report naming
+                       it. Tool-less (classification) turns get a short answer,
+                       so one scripted conversation covers the chat VM PDF UAT.
 
 Env:
     MOCK_HOST=127.0.0.1   MOCK_PORT=8090
@@ -27,8 +30,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import pathlib
 import signal
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,6 +45,19 @@ PORT = int(os.environ.get("MOCK_PORT", "8090"))
 MODEL = os.environ.get("MOCK_MODEL", "mock-gpt")
 MODE = os.environ.get("MOCK_MODE", "answer")
 TOOL = os.environ.get("MOCK_TOOL", "drive_fetch")
+# `vm_pdf` mode: the command the agent proposes and the reply that reports it.
+PDF_COMMAND = os.environ.get(
+    "MOCK_PDF_COMMAND",
+    "printf '%s\\n' '%PDF-1.4' '1 0 obj' '<</Type/Catalog/Pages 2 0 R>>' 'endobj' "
+    "'2 0 obj' '<</Type/Pages/Kids[3 0 R]/Count 1>>' 'endobj' "
+    "'3 0 obj' '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R>>' 'endobj' "
+    "'4 0 obj' '<</Length 44>>' 'stream' 'BT /F1 12 Tf 20 100 Td (Brazil) Tj ET' 'endstream' 'endobj' "
+    "'trailer' '<</Root 1 0 R>>' '%%EOF' > brazil.pdf && test -s brazil.pdf",
+)
+PDF_REPORT = os.environ.get(
+    "MOCK_PDF_REPORT",
+    "Created `brazil.pdf` in your workspace: [brazil.pdf](vmfile:brazil.pdf)",
+)
 DEFAULT_REPLY = os.environ.get("MOCK_REPLY", "Hello from mock LLM.")
 LOG_PATH = os.environ.get("MOCK_LOG", "").strip()
 
@@ -104,6 +123,26 @@ def _user_text(messages: Any) -> str:
             return "".join(parts)
         return str(content or "")
     return ""
+
+
+def vm_pdf_decision(body: dict[str, Any]) -> tuple[str, str]:
+    """One scripted conversation, in the order the chat pipeline asks.
+
+    A tool-less turn is an intent/classification call and only needs a short
+    answer; the first tool-bearing turn proposes the command; every later turn
+    has the tool result in the history and reports the file it wrote.
+    Returns ("tool", command) or ("text", reply).
+    """
+    tools = body.get("tools") or []
+    messages = body.get("messages") or []
+    if not tools:
+        return ("text", "ok")
+    if any(
+        isinstance(message, dict) and message.get("role") in ("tool", "function")
+        for message in messages
+    ):
+        return ("text", PDF_REPORT)
+    return ("tool", PDF_COMMAND)
 
 
 def _reply_for(user_text: str, digest: str) -> str:
@@ -314,7 +353,42 @@ class Handler(BaseHTTPRequestHandler):
             f"REQ path={path} stream={stream} msgs={len(messages)} digest={digest} mode={MODE} model={req_model}"
         )
 
-        if MODE == "tool":
+        if MODE == "vm_pdf":
+            kind, value = vm_pdf_decision(body)
+            if kind == "text":
+                reply = value
+            else:
+                tool_call = {
+                    "index": 0,
+                    "id": f"call_mock_{digest}",
+                    "type": "function",
+                    "function": {
+                        "name": "terminal_run",
+                        "arguments": json.dumps({"command": value}, separators=(",", ":")),
+                    },
+                }
+                if not stream:
+                    self._send_json(
+                        {
+                            "id": f"chatcmpl-mock-{digest}",
+                            "object": "chat.completion",
+                            "created": created,
+                            "model": req_model,
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "message": {"role": "assistant", "content": None, "tool_calls": [tool_call]},
+                                    "finish_reason": "tool_calls",
+                                }
+                            ],
+                            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                        }
+                    )
+                    return
+                self._send_tool_stream(digest, tool_call, created=created, model=req_model)
+                return
+
+        elif MODE == "tool":
             tool_call = {
                 "index": 0,
                 "id": f"call_mock_{digest}",
@@ -342,7 +416,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_tool_stream(digest, tool_call, created=created, model=req_model)
             return
 
-        reply = _reply_for(user_text, digest)
+        else:
+            reply = _reply_for(user_text, digest)
         if not stream:
             completion_tokens = max(1, len(reply.split()))
             self._send_json(
@@ -423,7 +498,65 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
 
+def self_test() -> int:
+    """Offline proof of the vm_pdf script, without a server or a browser."""
+    steps = [
+        ({"messages": [{"role": "user", "content": "make me a pdf of brazil"}]}, "text", "ok"),
+        (
+            {
+                "tools": [{"type": "function", "function": {"name": "terminal_run"}}],
+                "messages": [{"role": "user", "content": "make me a pdf of brazil"}],
+            },
+            "tool",
+            PDF_COMMAND,
+        ),
+        (
+            {
+                "tools": [{"type": "function", "function": {"name": "terminal_run"}}],
+                "messages": [
+                    {"role": "user", "content": "make me a pdf of brazil"},
+                    {"role": "tool", "tool_call_id": "x", "content": "exit code: 0"},
+                ],
+            },
+            "text",
+            PDF_REPORT,
+        ),
+    ]
+    for body, want_kind, want_value in steps:
+        kind, value = vm_pdf_decision(body)
+        if (kind, value) != (want_kind, want_value):
+            print(f"SELFTEST FAIL: {body} -> {kind!r}, wanted {want_kind!r}")
+            return 1
+    if "brazil.pdf" not in PDF_COMMAND or ".pdf" not in PDF_REPORT:
+        print("SELFTEST FAIL: the command or the report does not name the file")
+        return 1
+
+    with tempfile.TemporaryDirectory() as workdir:
+        run = subprocess.run(
+            ["bash", "-lc", PDF_COMMAND],
+            cwd=workdir,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if run.returncode != 0:
+            print(f"SELFTEST FAIL: command exit {run.returncode}: {run.stderr[:200]}")
+            return 1
+        written = pathlib.Path(workdir) / "brazil.pdf"
+        if not written.is_file():
+            print("SELFTEST FAIL: the command wrote no brazil.pdf")
+            return 1
+        payload = written.read_bytes()
+        if payload[:5] != b"%PDF-" or len(payload) < 200:
+            print(f"SELFTEST FAIL: not a PDF the UAT accepts ({len(payload)} bytes)")
+            return 1
+    print("SELFTEST PASS: vm_pdf decision + a real PDF from the scripted command")
+    return 0
+
+
 def main() -> None:
+    if "--self-test" in sys.argv:
+        raise SystemExit(self_test())
     server = MockServer((HOST, PORT), Handler)
 
     def _shutdown(signum: int, _frame: Any) -> None:
