@@ -8,6 +8,7 @@ var selectedSignDoc=null;
 
 // #2521 — the shared skeleton is js/gb-app-kit.js; this app keeps no copy of it.
 var kit = window.GBAppKit;
+function gbT(key,fallback){ return typeof window.gbT==='function'?window.gbT(key,fallback):fallback; }
 function escapeHtml(str){ return kit.escapeHtml(str); }
 function showFeedback(msg,type){ return kit.showFeedback('kyc', msg, type); }
 function apiCall(url,options){ return kit.apiCall('kyc', url, options); }
@@ -21,10 +22,13 @@ function switchTab(tab,btn){
     });
 }
 
+// #3080 — the API reports the KYC state machine statuses (pending,
+// under_review, incomplete, liveness_required, approved, rejected, expired);
+// counting only 'verified'/'failed' showed 0 regardless of the data.
 function updateStats(){
-    var pending=verifications.filter(function(v){return v.status==='pending'}).length;
-    var verified=verifications.filter(function(v){return v.status==='verified'}).length;
-    var failed=verifications.filter(function(v){return v.status==='failed'}).length;
+    var pending=verifications.filter(function(v){return ['pending','under_review','incomplete','liveness_required'].indexOf(v.status)>=0}).length;
+    var verified=verifications.filter(function(v){return v.status==='approved'}).length;
+    var failed=verifications.filter(function(v){return ['rejected','expired'].indexOf(v.status)>=0}).length;
     var values={
         'kyc-stat-pending': pending,
         'kyc-stat-verified': verified,
@@ -40,20 +44,25 @@ function renderVerifications(){
     if(!grid)return;
     if(verifications.length===0){grid.innerHTML='<div class="kyc-empty"><div class="kyc-empty-icon">🔍</div><h3>No Verifications</h3><p>No pending verifications at this time</p></div>';return}
     grid.innerHTML=verifications.map(function(v){
-        var scoreClass=v.liveness_score>=80?'high':v.liveness_score>=50?'medium':'low';
-        var statusClass=v.status==='pending'?'pending':v.status==='verified'?'verified':'failed';
+        var level=v.risk_level||'low';
+        var statusClass=v.status==='approved'?'verified':(v.status==='rejected'?'failed':'pending');
         var id = escapeHtml(String(v.id == null ? '' : v.id));
+        var reasons=(v.reasons||[]).map(function(code){
+            return '<span class="kyc-badge">'+escapeHtml(gbT('crm-kyc-reason-'+String(code).replace(/_/g,'-'), code))+'</span>';
+        }).join(' ');
+        var documents=(v.documents||[]).length?(v.documents||[]).map(function(name){return escapeHtml(name)}).join(', '):gbT('crm-kyc-no-documents','No identity document on file');
+        var decision=v.reviewed_by_name?('<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('crm-kyc-decided-by','Decided by'))+'</span><span>'+escapeHtml(v.reviewed_by_name)+(v.decision_reason?' — '+escapeHtml(v.decision_reason):'')+'</span></div>'):'';
+        var terminal=['approved','rejected','expired'].indexOf(v.status)>=0;
         return '<div class="kyc-card">'
-            +'<div class="kyc-card-header"><span class="kyc-card-title">'+escapeHtml(v.user_name||'Unknown')+'</span><span class="kyc-badge '+statusClass+'">'+escapeHtml(String(v.status||''))+'</span></div>'
+            +'<div class="kyc-card-header"><span class="kyc-card-title">'+escapeHtml(v.kind||'Identity check')+'</span><span class="kyc-badge '+statusClass+'">'+escapeHtml(String(v.status||''))+'</span></div>'
             +'<div class="kyc-card-body">'
-            +'<div class="kyc-card-row"><span class="label">Document</span><span>'+escapeHtml(v.document_type||'N/A')+'</span></div>'
-            +'<div class="kyc-card-row"><span class="label">Document #</span><span>'+escapeHtml(v.document_number||'N/A')+'</span></div>'
-            +'<div class="kyc-card-row"><span class="label">Selfie</span><span>'+escapeHtml(v.selfie_status||'N/A')+'</span></div>'
-            +'<div class="kyc-card-row"><span class="label">Liveness Score</span><span>'+escapeHtml(v.liveness_score!=null?String(v.liveness_score)+'%':'N/A')+'</span></div>'
-            +(v.liveness_score!=null?'<div class="kyc-score-bar"><div class="kyc-score-fill '+scoreClass+'" style="width:'+escapeHtml(String(Number(v.liveness_score)||0))+'%"></div></div>':'')
+            +'<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('crm-kyc-risk-score','Risk score'))+'</span><span>'+escapeHtml(v.risk_score!=null?String(v.risk_score):'N/A')+' · '+escapeHtml(gbT('crm-kyc-risk-'+level, level))+'</span></div>'
+            +(reasons?'<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('crm-kyc-reasons','Reasons'))+'</span><span>'+reasons+'</span></div>':'')
+            +'<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('crm-kyc-documents','Documents'))+'</span><span>'+documents+'</span></div>'
+            +decision
             +'</div>'
             +'<div class="kyc-card-actions">'
-            +(v.status==='pending'?'<button type="button" class="kyc-btn kyc-btn-success" data-kyc-action="verify" data-kyc-id="'+id+'">Approve</button><button type="button" class="kyc-btn kyc-btn-danger" data-kyc-action="reject" data-kyc-id="'+id+'">Reject</button>':'')
+            +(!terminal?'<button type="button" class="kyc-btn kyc-btn-success" data-kyc-action="verify" data-kyc-id="'+id+'">'+escapeHtml(gbT('crm-kyc-approve','Approve'))+'</button><button type="button" class="kyc-btn kyc-btn-danger" data-kyc-action="reject" data-kyc-id="'+id+'">'+escapeHtml(gbT('crm-kyc-reject','Reject'))+'</button>':'')
             +'</div></div>';
     }).join('');
 }
@@ -112,14 +121,37 @@ async function loadCertificates(){
     if(data){certificates=Array.isArray(data)?data:[];renderCertificates()}
 }
 
+// #3080 — a terminal KYC decision is never implicit: the reviewer confirms,
+// and the request carries `confirmed: true` (the API refuses it otherwise).
+function confirmDecision(message, onConfirm){
+    if(window.GBModal && typeof window.GBModal.confirm==='function'){ window.GBModal.confirm(message, onConfirm); return; }
+    if(window.confirm(message)) onConfirm();
+}
+
 async function verifyUser(id){
-    var data=await apiCall('/api/kyc/verifications/'+id+'/verify',{method:'POST'});
-    if(data){showFeedback('User verified','success');loadVerifications()}
+    confirmDecision(gbT('crm-kyc-confirm-approve','Approve this KYC case? The decision is recorded on the customer timeline.'), async function(){
+        var data=await apiCall('/api/kyc/verifications/'+id+'/verify',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({confirmed:true})
+        });
+        if(data){showFeedback(gbT('crm-kyc-approved','User approved'),'success');loadVerifications()}
+    });
 }
 
 async function rejectUser(id){
-    var data=await apiCall('/api/kyc/verifications/'+id+'/reject',{method:'POST'});
-    if(data){showFeedback('User rejected','success');loadVerifications()}
+    var message=gbT('crm-kyc-reason-prompt','Reason for rejecting this KYC case:');
+    function submit(reason){
+        var value=String(reason==null?'':reason).trim();
+        if(!value){ showFeedback(gbT('crm-kyc-reason-required','A rejection needs a reason.'),'error'); return; }
+        apiCall('/api/kyc/verifications/'+id+'/reject',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({confirmed:true,reason:value})
+        }).then(function(data){ if(data){showFeedback(gbT('crm-kyc-rejected','User rejected'),'success');loadVerifications();} });
+    }
+    if(window.GBModal && typeof window.GBModal.prompt==='function'){ window.GBModal.prompt(message,'',submit); return; }
+    submit(window.prompt(message,''));
 }
 
 function openSignaturePad(docId){

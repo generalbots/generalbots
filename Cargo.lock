@@ -2532,10 +2532,8 @@ dependencies = [
  "chrono",
  "diesel",
  "log",
- "rust_decimal",
  "serde",
  "serde_json",
- "tokio",
  "uuid",
 ]
 

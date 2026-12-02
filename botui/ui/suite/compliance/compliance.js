@@ -33,12 +33,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
         if (panel) panel.classList.add('active');
     }
 
+    // #3080 — one score definition shared with /api/compliance/report: the
+    // mean of the per-check scores. The old passed/total ratio showed a number
+    // that could not match the report (failure signal: "score disagrees with
+    // the Checks tab").
+    function overallScore() {
+        if (checks.length === 0) return 0;
+        var total = 0;
+        checks.forEach(function(c) { total += Number(c.score) || 0; });
+        return Math.round(total / checks.length);
+    }
+
     function updateStats() {
         var total = checks.length;
-        var passed = checks.filter(function(c) { return c.status === 'passed'; }).length;
-        var failed = checks.filter(function(c) { return c.status === 'failed'; }).length;
-        var warnings = checks.filter(function(c) { return c.status === 'warning'; }).length;
-        var score = total > 0 ? Math.round((passed / total) * 100) : 0;
+        var passed = checks.filter(function(c) { return c.status === 'passed' || c.status === 'compliant'; }).length;
+        var failed = checks.filter(function(c) { return c.status === 'failed' || c.status === 'non_compliant'; }).length;
+        var warnings = checks.filter(function(c) { return c.status === 'warning' || c.status === 'partial_compliance'; }).length;
+        var score = overallScore();
         var statTotal = document.getElementById('stat-total');
         var statPassed = document.getElementById('stat-passed');
         var statFailed = document.getElementById('stat-failed');
@@ -85,9 +96,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
 
         var scoreDisplay = document.getElementById('score-display');
         if (scoreDisplay) {
-            var total = checks.length;
-            var passed = checks.filter(function(c) { return c.status === 'passed'; }).length;
-            var score = total > 0 ? Math.round((passed / total) * 100) : 0;
+            var score = overallScore();
             var colorClass = score >= 80 ? 'green' : score >= 50 ? 'yellow' : 'red';
             scoreDisplay.innerHTML = '<div class="compliance-score-circle ' + colorClass + '">' + score + '%</div>'
                 + '<div class="compliance-score-label">' + escapeHtml(t('compliance-overall-compliance-score', 'Overall Compliance Score')) + '</div>';
@@ -121,16 +130,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
         var tbody = document.getElementById('checks-tbody');
         if (!tbody) return;
         if (checks.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="compliance-empty">' + escapeHtml(t('compliance-no-checks-found', 'No checks found')) + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="compliance-empty">' + escapeHtml(t('compliance-no-checks-found', 'No checks found')) + '</td></tr>';
             return;
         }
         tbody.innerHTML = checks.map(function(c) {
+            // The API names the control in control_id/control_name; the old
+            // renderer read id/name and printed blanks (#3080).
+            var controlId = c.control_id || c.id || '';
+            var controlName = c.control_name || c.name || '';
+            var score = (c.score == null) ? '—' : Math.round(Number(c.score)) + '%';
             return '<tr>'
-                + '<td>' + (c.id || '') + '</td>'
-                + '<td>' + (c.name || '') + '</td>'
-                + '<td><span class="compliance-badge ' + (c.framework || '') + '">' + (c.framework || '') + '</span></td>'
-                + '<td><span class="compliance-badge ' + (c.status || '') + '">' + (c.status || '') + '</span></td>'
-                + '<td><button class="compliance-action-btn primary" onclick="window._compliance.runCheck(\'' + (c.id || '') + '\')">' + escapeHtml(t('compliance-action-run', 'Run')) + '</button></td>'
+                + '<td>' + escapeHtml(String(controlId)) + '</td>'
+                + '<td>' + escapeHtml(String(controlName)) + '</td>'
+                + '<td><span class="compliance-badge ' + escapeHtml(String(c.framework || '')) + '">' + escapeHtml(String(c.framework || '')) + '</span></td>'
+                + '<td><span class="compliance-badge ' + escapeHtml(String(c.status || '')) + '">' + escapeHtml(String(c.status || '')) + '</span></td>'
+                + '<td>' + escapeHtml(score) + '</td>'
+                + '<td><button class="compliance-action-btn primary" onclick="window._compliance.runCheck(\'' + escapeHtml(String(c.id || '')) + '\')">' + escapeHtml(t('compliance-action-run', 'Run')) + '</button></td>'
                 + '</tr>';
         }).join('');
     }
@@ -223,7 +238,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
     }
 
     async function loadChecks() {
-        var data = await apiCall('/api/compliance/checks');
+        // #3080 — the report aggregates up to SCORE_SAMPLE_LIMIT (200) rows;
+        // request the same window so both scores cover one set of checks.
+        var data = await apiCall('/api/compliance/checks?limit=200');
         if (data) { checks = Array.isArray(data) ? data : []; updateStats(); renderChecks(); }
     }
 

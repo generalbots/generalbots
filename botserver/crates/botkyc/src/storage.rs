@@ -39,7 +39,37 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
          ADD COLUMN IF NOT EXISTS documents JSONB NOT NULL DEFAULT '[]'::jsonb,
          ADD COLUMN IF NOT EXISTS reviewed_by UUID,
          ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         ADD COLUMN IF NOT EXISTS contact_id UUID,
          ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
+    )
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    // #3080 — a case is reachable from the CRM contact it belongs to.
+    diesel::sql_query(
+        "CREATE INDEX IF NOT EXISTS idx_identity_kyc_workflows_contact
+             ON identity_kyc_workflows (contact_id)",
+    )
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    // #3080 — append-only decision trail (mirrors migration 6.9.13).
+    diesel::sql_query(
+        "CREATE TABLE IF NOT EXISTS identity_kyc_decisions (
+            id UUID PRIMARY KEY,
+            case_id UUID NOT NULL,
+            branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+            actor TEXT NOT NULL,
+            from_status VARCHAR(30) NOT NULL,
+            to_status VARCHAR(30) NOT NULL,
+            reason TEXT,
+            risk_score INTEGER,
+            decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )",
+    )
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    diesel::sql_query(
+        "CREATE INDEX IF NOT EXISTS idx_identity_kyc_decisions_case
+             ON identity_kyc_decisions (branch_id, case_id, decided_at)",
     )
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;

@@ -1,22 +1,35 @@
+//! KYC case endpoints: list the tenant's cases and record a decision on one.
+//!
+//! A terminal status (approved / rejected / expired) is a compliance decision,
+//! so it needs an explicit confirmation and is appended to the decision trail
+//! (`identity_kyc_decisions`) and to the linked contact's CRM timeline (#3080).
+
 use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
+use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use diesel::{OptionalExtension, RunQueryDsl};
+
+use botbiometry::kyc::KycState;
 
 use crate::db;
+use crate::decisions;
+use crate::lifecycle;
 use crate::storage::ensure_schema_sync;
+use crate::timeline;
+use crate::verification::{self, Verification};
 
-use botcore::shared::tenant::branch_from_claims;
+/// Cases returned by the list endpoint.
+const LIST_LIMIT: i64 = 500;
 
-/// Resolves the caller's tenant branch from the JWT claims.
+/// Tenant branch of the caller.
 ///
 /// #2066 — this used to fall back to `Uuid::nil()`, so a request that carried no
 /// valid claims wrote into the global branch instead of being refused. A KYC
 /// write must never be globalized by accident.
-fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    branch_from_claims(headers).ok_or_else(|| {
+pub(crate) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+    botcore::shared::tenant::branch_from_claims(headers).ok_or_else(|| {
         (
             StatusCode::UNAUTHORIZED,
             "missing tenant claims: sign in again".to_string(),
@@ -58,82 +71,99 @@ fn build_state_change_audit(
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Verification {
-    pub id: Uuid,
-    pub user_id: Uuid,
-    pub kind: String,
-    pub status: String,
-    pub documents: Vec<String>,
-    pub reviewed_by: Option<Uuid>,
-    pub created_at: chrono::DateTime<Utc>,
-    pub completed_at: Option<chrono::DateTime<Utc>>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Signature {
-    pub id: Uuid,
-    pub document_id: Uuid,
-    pub signer_name: String,
-    pub signer_email: String,
-    pub status: String,
-    pub signed_at: Option<chrono::DateTime<Utc>>,
-    pub created_at: chrono::DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Certificate {
-    pub id: Uuid,
-    pub subject: String,
-    pub issuer: String,
-    pub serial: String,
-    pub valid_from: chrono::DateTime<Utc>,
-    pub valid_until: chrono::DateTime<Utc>,
-    pub status: String,
-}
-
 /// KYC state-change request wire type (#2873).
 ///
 /// `reviewed_by` was removed on purpose: the audit actor is the verified JWT
 /// subject, never a caller-supplied field echoed back in the response.
+/// #3080 — `confirmed` makes a terminal decision explicit, and `reason` is
+/// mandatory to reject.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct UpdateVerification {
     pub status: String,
+    #[serde(default)]
     pub documents: Option<Vec<String>>,
+    #[serde(default)]
+    pub confirmed: bool,
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
-pub async fn list_verifications(headers: HeaderMap) -> Result<Json<Vec<Verification>>, (StatusCode, String)> {
+/// Validates a requested transition as a decision.
+///
+/// `Err` is the HTTP answer the caller gets; `Ok` is the reason to persist.
+fn validate_decision(
+    case_id: Uuid,
+    state: KycState,
+    req: &UpdateVerification,
+) -> Result<Option<String>, (StatusCode, String)> {
+    if state.is_terminal() && !req.confirmed {
+        return Err((
+            StatusCode::PRECONDITION_REQUIRED,
+            format!(
+                "case {case_id} would become '{}' — resend with \"confirmed\": true",
+                state.as_status()
+            ),
+        ));
+    }
+    let reason = req
+        .reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|reason| !reason.is_empty())
+        .map(str::to_string);
+    if state == KycState::Rejected && reason.is_none() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "a rejection requires a reason".to_string(),
+        ));
+    }
+    Ok(reason)
+}
+
+/// Stored status of one case of the tenant branch.
+fn current_status(
+    conn: &mut PgConnection,
+    branch: Uuid,
+    case_id: Uuid,
+) -> Result<String, (StatusCode, String)> {
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        status: String,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT status FROM identity_kyc_workflows WHERE id = $1 AND branch_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(case_id)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(conn)
+    .map_err(db::map_diesel_err)?;
+    rows.into_iter()
+        .next()
+        .map(|row| row.status)
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                format!("Verification {case_id} not found"),
+            )
+        })
+}
+
+pub async fn list_verifications(
+    headers: HeaderMap,
+) -> Result<Json<Vec<Verification>>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Uuid)] profile_id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] workflow_name: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::Jsonb)] steps_completed: serde_json::Value,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] started_at: chrono::DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)] completed_at: Option<chrono::DateTime<Utc>>,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, profile_id, workflow_name, status, steps_completed, started_at, completed_at
-         FROM identity_kyc_workflows WHERE branch_id = $1 ORDER BY started_at DESC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(Json(rows.into_iter().map(|r| Verification {
-        id: r.id,
-        user_id: r.profile_id,
-        kind: r.workflow_name,
-        status: r.status,
-        documents: crate::lifecycle::documents_from_steps(&r.steps_completed),
-        reviewed_by: None,
-        created_at: r.started_at,
-        completed_at: r.completed_at,
-    }).collect()))
+    let mut conn = pool.get().map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Pool error: {e}"),
+        )
+    })?;
+    let cases =
+        verification::load_for_branch(&mut conn, branch, LIST_LIMIT).map_err(db::map_diesel_err)?;
+    Ok(Json(cases))
 }
 
 pub async fn update_verification(
@@ -145,42 +175,38 @@ pub async fn update_verification(
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
     // The biometric KYC state machine owns the lifecycle (#1502): unknown
     // statuses are rejected here and terminal cases cannot be reopened.
-    let state = crate::lifecycle::resolve_requested(&req.status)
+    let state = lifecycle::resolve_requested(&req.status)
         .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct CurrentRow {
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        status: String,
-    }
-    let current: Vec<CurrentRow> = diesel::sql_query(
-        "SELECT status FROM identity_kyc_workflows WHERE id = $1 AND branch_id = $2",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    let current = match current.into_iter().next() {
-        Some(row) => row.status,
-        None => return Err((StatusCode::NOT_FOUND, format!("Verification {id} not found"))),
-    };
-    if let Err(error) = crate::lifecycle::check_transition(&current, state) {
+    let mut conn = pool.get().map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Pool error: {e}"),
+        )
+    })?;
+    let current = current_status(&mut conn, branch, parsed)?;
+    if let Err(error) = lifecycle::check_transition(&current, state) {
         return Err((StatusCode::CONFLICT, format!("KYC case {id} is {error}")));
     }
+    let reason = validate_decision(parsed, state, &req)?;
+    // Snapshot the facts the reviewer is deciding on: the score stored in the
+    // decision trail must be the one visible *before* the status changes.
+    let seen = verification::load_one(&mut conn, branch, parsed)
+        .map_err(db::map_diesel_err)?
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                format!("Verification {id} not found"),
+            )
+        })?;
     // Server clock drives every timestamp in this handler (completion and audit).
     let now = Utc::now();
-    let completed_at = if state.is_terminal() {
-        Some(now)
-    } else {
-        None
-    };
-    // Bind the audit actor to the authenticated principal, not to the PUT body.
-    let actor = audit_actor_from_claim(botcore::shared::tenant::user_id_from_claims(&headers));
-    let n = diesel::sql_query(
-        "UPDATE identity_kyc_workflows SET status = $1, completed_at = COALESCE($2, completed_at) WHERE id = $3 AND branch_id = $4",
+    let completed_at = if state.is_terminal() { Some(now) } else { None };
+    let updated = diesel::sql_query(
+        "UPDATE identity_kyc_workflows SET status = $1, \
+         completed_at = COALESCE($2, completed_at) WHERE id = $3 AND branch_id = $4",
     )
     .bind::<diesel::sql_types::Text, _>(state.as_status())
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(completed_at)
@@ -188,18 +214,52 @@ pub async fn update_verification(
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
-    if n == 0 { return Err((StatusCode::NOT_FOUND, format!("Verification {id} not found"))); }
+    if updated == 0 {
+        return Err((
+            StatusCode::NOT_FOUND,
+            format!("Verification {id} not found"),
+        ));
+    }
+    // The PUT body used to drop `documents` on the floor; persist them so the
+    // documents the reviewer saw are the documents the next reader sees.
+    if let Some(documents) = req.documents.as_ref() {
+        let value = serde_json::to_value(documents).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Encode documents: {e}"),
+            )
+        })?;
+        diesel::sql_query(
+            "UPDATE identity_kyc_workflows SET steps_completed = $1 WHERE id = $2 AND branch_id = $3",
+        )
+        .bind::<diesel::sql_types::Jsonb, _>(value)
+        .bind::<diesel::sql_types::Uuid, _>(parsed)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .execute(&mut conn)
+        .map_err(db::map_diesel_err)?;
+    }
+    // Bind the audit actor to the authenticated principal, not to the PUT body.
+    let actor = audit_actor_from_claim(botcore::shared::tenant::user_id_from_claims(&headers));
+    decisions::insert(
+        &mut conn,
+        branch,
+        parsed,
+        &actor,
+        &current,
+        state.as_status(),
+        reason.as_deref(),
+        seen.risk_score,
+    )
+    .map_err(db::map_diesel_err)?;
+    if let Some(contact_id) = seen.contact_id {
+        let subject = timeline::subject(state);
+        let description = timeline::description(state, seen.risk_score, reason.as_deref(), &actor);
+        timeline::record(&mut conn, branch, contact_id, subject, &description);
+    }
     // Structured biometric audit trail for the state change. The actor is the
     // verified principal and the timestamp is the server clock — neither can be
     // forged by the request body (#2873).
-    let event = build_state_change_audit(
-        &actor,
-        branch,
-        parsed,
-        &current,
-        state.as_status(),
-        now,
-    );
+    let event = build_state_change_audit(&actor, branch, parsed, &current, state.as_status(), now);
     log::info!(
         "biometric audit: action={:?} id={} tenant={} actor={} payload={}",
         event.action,
@@ -208,239 +268,69 @@ pub async fn update_verification(
         event.actor_id,
         event.payload_json
     );
-    Ok(Json(Verification {
-        id: parsed, user_id: Uuid::nil(), kind: "identity".to_string(), status: state.as_status().to_string(),
-        documents: req.documents.unwrap_or_else(Vec::new), reviewed_by: None,
-        created_at: now, completed_at,
-    }))
-}
-
-pub async fn list_signatures(headers: HeaderMap) -> Result<Json<Vec<Signature>>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers)?;
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Uuid)] document_id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] signature_data: String,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] signed_at: chrono::DateTime<Utc>,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, document_id, signature_data, signed_at
-         FROM identity_signatures WHERE branch_id = $1 ORDER BY signed_at DESC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(Json(rows.into_iter().map(|r| Signature {
-        id: r.id,
-        document_id: r.document_id,
-        signer_name: r.signature_data,
-        signer_email: String::new(),
-        status: "signed".to_string(),
-        signed_at: Some(r.signed_at),
-        created_at: r.signed_at,
-    }).collect()))
-}
-
-pub async fn sign_document(headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Signature>, (StatusCode, String)> {
-    let parsed = Uuid::parse_str(&id)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers)?;
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let now = Utc::now();
-    let n = diesel::sql_query(
-        "UPDATE identity_signatures SET signed_at = $1 WHERE id = $2 AND branch_id = $3",
-    )
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    if n == 0 {
-        return Err((StatusCode::NOT_FOUND, format!("Signature {id} not found")));
-    }
-    Ok(Json(Signature {
-        id: parsed, document_id: Uuid::nil(), signer_name: String::new(), signer_email: String::new(),
-        status: "signed".to_string(), signed_at: Some(now), created_at: now,
-    }))
-}
-
-pub async fn list_certificates(headers: HeaderMap) -> Result<Json<Vec<Certificate>>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers)?;
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    // The identity_certificates table is not created by any migration yet,
-    // so guard with to_regclass and return an empty list instead of 500ing.
-    #[derive(diesel::QueryableByName)]
-    struct RegRow {
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
-        exists: Option<String>,
-    }
-    let rows: Vec<RegRow> = diesel::sql_query(
-        "SELECT to_regclass('public.identity_certificates')::text AS exists",
-    )
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    if rows.is_empty() || rows[0].exists.is_none() {
-        return Ok(Json(Vec::<Certificate>::new()));
-    }
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] subject: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] issuer: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] serial: String,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] valid_from: chrono::DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] valid_until: chrono::DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, subject, issuer, serial, valid_from, valid_until, status
-         FROM identity_certificates WHERE branch_id = $1 ORDER BY subject ASC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(Json(rows.into_iter().map(|r| Certificate {
-        id: r.id, subject: r.subject, issuer: r.issuer, serial: r.serial,
-        valid_from: r.valid_from, valid_until: r.valid_until, status: r.status,
-    }).collect()))
+    let decided = verification::load_one(&mut conn, branch, parsed)
+        .map_err(db::map_diesel_err)?
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                format!("Verification {id} not found"),
+            )
+        })?;
+    Ok(Json(decided))
 }
 
 /// `POST /api/kyc/verifications/:id/verify` — the row-level verb the KYC app
-/// calls. It goes through the same state machine and audit as the PUT.
+/// calls. It goes through the same state machine, gate and audit as the PUT, so
+/// it cannot approve without an explicit `confirmed: true`.
 pub async fn verify_user(
     headers: HeaderMap,
     Path(id): Path<String>,
+    body: Option<Json<UpdateVerification>>,
 ) -> Result<Json<Verification>, (StatusCode, String)> {
+    let request = body.map(|Json(body)| body).unwrap_or(UpdateVerification {
+        status: String::new(),
+        documents: None,
+        confirmed: false,
+        reason: None,
+    });
     update_verification(
         headers,
         Path(id),
         Json(UpdateVerification {
             status: "approved".to_string(),
-            documents: None,
+            documents: request.documents,
+            confirmed: request.confirmed,
+            reason: request.reason,
         }),
     )
     .await
 }
 
-/// `POST /api/kyc/verifications/:id/reject`.
+/// `POST /api/kyc/verifications/:id/reject` — same gate; a reason is required.
 pub async fn reject_user(
     headers: HeaderMap,
     Path(id): Path<String>,
+    body: Option<Json<UpdateVerification>>,
 ) -> Result<Json<Verification>, (StatusCode, String)> {
+    let request = body.map(|Json(body)| body).unwrap_or(UpdateVerification {
+        status: String::new(),
+        documents: None,
+        confirmed: false,
+        reason: None,
+    });
     update_verification(
         headers,
         Path(id),
         Json(UpdateVerification {
             status: "rejected".to_string(),
-            documents: None,
+            documents: request.documents,
+            confirmed: request.confirmed,
+            reason: request.reason,
         }),
     )
     .await
 }
 
-#[derive(Debug, Deserialize)]
-pub struct RenewCertificate {
-    #[serde(default)]
-    pub validity_days: Option<i64>,
-}
-
-/// `POST /api/kyc/certificates/:id/renew` — extends one certificate of the
-/// caller branch. The validity is clamped so a client cannot mint a
-/// century-long certificate.
-pub async fn renew_certificate(
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    Json(req): Json<RenewCertificate>,
-) -> Result<Json<Certificate>, (StatusCode, String)> {
-    let parsed = Uuid::parse_str(&id)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
-    let days = req.validity_days.unwrap_or(365).clamp(1, 3650);
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers)?;
-    let pool = db::pool()?;
-    let mut conn = pool
-        .get()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] subject: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] issuer: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] serial: String,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] valid_from: chrono::DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] valid_until: chrono::DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-    }
-    let row = diesel::sql_query(
-        "UPDATE identity_certificates \
-         SET valid_from = NOW(), valid_until = NOW() + ($1 || ' days')::interval, status = 'valid' \
-         WHERE id = $2 AND branch_id = $3 \
-         RETURNING id, subject, issuer, serial, valid_from, valid_until, status",
-    )
-    .bind::<diesel::sql_types::Text, _>(days.to_string())
-    .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .get_result::<Row>(&mut conn)
-    .optional()
-    .map_err(db::map_diesel_err)?
-    .ok_or_else(|| (StatusCode::NOT_FOUND, format!("Certificate {id} not found")))?;
-    Ok(Json(Certificate {
-        id: row.id,
-        subject: row.subject,
-        issuer: row.issuer,
-        serial: row.serial,
-        valid_from: row.valid_from,
-        valid_until: row.valid_until,
-        status: row.status,
-    }))
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn forged_body_reviewer_is_ignored_and_never_audited() {
-        // An attacker attempts to attribute the approval to an arbitrary UUID.
-        let forged = Uuid::new_v4().to_string();
-        let body = json!({
-            "status": "approved",
-            "reviewed_by": forged,
-            "documents": []
-        });
-        let req: UpdateVerification =
-            serde_json::from_value(body).expect("unknown fields are ignored by serde");
-        // Reviewer is no longer part of the wire contract, so the forged value
-        // cannot be echoed back to the caller either.
-        let echoed = serde_json::to_string(&req).expect("serialize request");
-        assert!(!echoed.contains(&forged), "forged reviewer echoed: {echoed}");
-
-        // The audit actor is derived from the verified claim, not the body.
-        let verified_subject = "verified-user-123";
-        let actor = audit_actor_from_claim(Some(verified_subject.to_string()));
-        assert_eq!(actor, verified_subject, "actor must be the authenticated user");
-        assert_ne!(actor, forged, "forged body actor must never be the audit actor");
-
-        let branch = Uuid::new_v4();
-        let case_id = Uuid::new_v4();
-        let at = Utc::now();
-        let event = build_state_change_audit(&actor, branch, case_id, "pending", "approved", at);
-        assert_eq!(event.actor_id, verified_subject);
-        assert_ne!(event.actor_id, forged);
-        assert_eq!(event.at, at, "audit timestamp must come from the server clock");
-
-        // No (or a blank) verified claim degrades to `system`, never to a value
-        // supplied by the caller.
-        assert_eq!(audit_actor_from_claim(None), "system");
-        assert_eq!(audit_actor_from_claim(Some("  ".to_string())), "system");
-    }
-}
+#[path = "handlers_tests.rs"]
+mod handlers_tests;

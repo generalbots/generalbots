@@ -1,0 +1,199 @@
+//! Read model of a KYC case.
+//!
+//! The case card has to answer the reviewer's questions without extra round
+//! trips: who the customer is, what the risk score is and why, which documents
+//! exist, and who decided last. All of it comes from one branch-scoped query.
+
+use chrono::{DateTime, Utc};
+use diesel::prelude::*;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::risk;
+
+/// Public shape of one verification case.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Verification {
+    pub id: Uuid,
+    /// Identity profile the case belongs to.
+    pub user_id: Uuid,
+    pub kind: String,
+    pub status: String,
+    /// Documents completed in the workflow.
+    pub documents: Vec<String>,
+    /// Reviewer id when the actor is a UUID, otherwise `None`.
+    pub reviewed_by: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+    pub completed_at: Option<DateTime<Utc>>,
+    /// CRM contact this case was opened for, when it came from the CRM.
+    #[serde(default)]
+    pub contact_id: Option<Uuid>,
+    /// Risk score computed from the stored facts.
+    #[serde(default)]
+    pub risk_score: Option<i32>,
+    #[serde(default)]
+    pub risk_level: Option<String>,
+    /// Stable reason codes behind the score.
+    #[serde(default)]
+    pub reasons: Vec<String>,
+    /// Reviewer as recorded by the decision trail (a JWT subject).
+    #[serde(default)]
+    pub reviewed_by_name: Option<String>,
+    #[serde(default)]
+    pub decided_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub decision_reason: Option<String>,
+}
+
+/// Columns of the case read model. `w` is the workflow, `p` its profile.
+pub const SELECT: &str = "\
+    w.id, w.profile_id, w.workflow_name, w.status, w.steps_completed, \
+    w.started_at, w.completed_at, w.contact_id, \
+    p.risk_score, p.legal_name, p.tax_id, \
+    (SELECT count(*) FROM identity_documents d \
+        WHERE d.profile_id = w.profile_id AND d.branch_id = w.branch_id) AS document_count, \
+    (SELECT count(*) FROM identity_documents d \
+        WHERE d.profile_id = w.profile_id AND d.branch_id = w.branch_id \
+          AND d.verification_status = 'pending') AS pending_documents, \
+    EXISTS (SELECT 1 FROM identity_kyc_workflows r \
+        WHERE r.branch_id = w.branch_id AND r.profile_id = w.profile_id \
+          AND r.status = 'rejected' AND r.id <> w.id) AS previously_rejected, \
+    (SELECT d.actor FROM identity_kyc_decisions d \
+        WHERE d.branch_id = w.branch_id AND d.case_id = w.id \
+        ORDER BY d.decided_at DESC LIMIT 1) AS last_actor, \
+    (SELECT d.decided_at FROM identity_kyc_decisions d \
+        WHERE d.branch_id = w.branch_id AND d.case_id = w.id \
+        ORDER BY d.decided_at DESC LIMIT 1) AS last_decided_at, \
+    (SELECT d.reason FROM identity_kyc_decisions d \
+        WHERE d.branch_id = w.branch_id AND d.case_id = w.id \
+        ORDER BY d.decided_at DESC LIMIT 1) AS last_reason";
+
+#[derive(diesel::QueryableByName)]
+pub struct VerificationRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    pub id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    pub profile_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub workflow_name: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub status: String,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    pub steps_completed: serde_json::Value,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    pub started_at: DateTime<Utc>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub completed_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    pub contact_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Integer>)]
+    pub risk_score: Option<i32>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub legal_name: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub tax_id: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub document_count: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub pending_documents: i64,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    pub previously_rejected: bool,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub last_actor: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub last_decided_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub last_reason: Option<String>,
+}
+
+fn positive(value: i64) -> usize {
+    usize::try_from(value.max(0)).unwrap_or(0)
+}
+
+/// Converts one row, deriving the risk assessment from the stored facts.
+pub fn from_row(row: VerificationRow) -> Verification {
+    let assessment = risk::assess(&risk::RiskInput {
+        legal_name: row.legal_name.as_deref(),
+        tax_id: row.tax_id.as_deref(),
+        stored_score: row.risk_score,
+        document_count: positive(row.document_count),
+        pending_documents: positive(row.pending_documents),
+        case_status: Some(row.status.as_str()),
+        previously_rejected: row.previously_rejected,
+    });
+    let reviewed_by = row
+        .last_actor
+        .as_deref()
+        .and_then(|actor| Uuid::parse_str(actor.trim()).ok());
+    Verification {
+        id: row.id,
+        user_id: row.profile_id,
+        kind: row.workflow_name,
+        status: row.status,
+        documents: crate::lifecycle::documents_from_steps(&row.steps_completed),
+        reviewed_by,
+        created_at: row.started_at,
+        completed_at: row.completed_at,
+        contact_id: row.contact_id,
+        risk_score: Some(assessment.score),
+        risk_level: Some(assessment.level.to_string()),
+        reasons: assessment.reasons,
+        reviewed_by_name: row.last_actor,
+        decided_at: row.last_decided_at,
+        decision_reason: row.last_reason,
+    }
+}
+
+/// Every case of the tenant branch, newest first.
+pub fn load_for_branch(
+    conn: &mut PgConnection,
+    branch: Uuid,
+    limit: i64,
+) -> QueryResult<Vec<Verification>> {
+    let rows: Vec<VerificationRow> = diesel::sql_query(format!(
+        "SELECT {SELECT} FROM identity_kyc_workflows w \
+         LEFT JOIN identity_profiles p ON p.id = w.profile_id AND p.branch_id = w.branch_id \
+         WHERE w.branch_id = $1 ORDER BY w.started_at DESC LIMIT $2"
+    ))
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::BigInt, _>(limit)
+    .load(conn)?;
+    Ok(rows.into_iter().map(from_row).collect())
+}
+
+/// One case of the tenant branch.
+pub fn load_one(
+    conn: &mut PgConnection,
+    branch: Uuid,
+    case_id: Uuid,
+) -> QueryResult<Option<Verification>> {
+    let row: Option<VerificationRow> = diesel::sql_query(format!(
+        "SELECT {SELECT} FROM identity_kyc_workflows w \
+         LEFT JOIN identity_profiles p ON p.id = w.profile_id AND p.branch_id = w.branch_id \
+         WHERE w.branch_id = $1 AND w.id = $2"
+    ))
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(case_id)
+    .get_result(conn)
+    .optional()?;
+    Ok(row.map(from_row))
+}
+
+/// Cases opened for one CRM contact, newest first.
+pub fn load_for_contact(
+    conn: &mut PgConnection,
+    branch: Uuid,
+    contact_id: Uuid,
+    limit: i64,
+) -> QueryResult<Vec<Verification>> {
+    let rows: Vec<VerificationRow> = diesel::sql_query(format!(
+        "SELECT {SELECT} FROM identity_kyc_workflows w \
+         LEFT JOIN identity_profiles p ON p.id = w.profile_id AND p.branch_id = w.branch_id \
+         WHERE w.branch_id = $1 AND w.contact_id = $2 ORDER BY w.started_at DESC LIMIT $3"
+    ))
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(contact_id)
+    .bind::<diesel::sql_types::BigInt, _>(limit)
+    .load(conn)?;
+    Ok(rows.into_iter().map(from_row).collect())
+}

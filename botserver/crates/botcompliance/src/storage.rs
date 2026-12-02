@@ -157,6 +157,38 @@ pub struct DbAccessReview {
     pub branch_id: Uuid,
 }
 
+/// How many checks the Checks tab and the report aggregate. One constant keeps
+/// the score the reviewer reads identical to the score the report returns.
+pub const SCORE_SAMPLE_LIMIT: i64 = 200;
+
+/// Control identity stored inside a check's `result` JSON.
+///
+/// `handle_run_check` writes `control_id`/`control_name` there; #3080 found the
+/// reader returning empty strings, so the Checks tab (and the framework page)
+/// showed blank control names and a reviewer could not see which control failed.
+pub fn control_fields(result: Option<&serde_json::Value>) -> (String, String) {
+    fn read(result: Option<&serde_json::Value>, key: &str) -> String {
+        result
+            .and_then(|value| value.get(key))
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+            .to_string()
+    }
+    (read(result, "control_id"), read(result, "control_name"))
+}
+
+/// Overall compliance score: the mean of the per-check scores.
+///
+/// The report and the Checks tab both use this definition, so the number the
+/// reviewer compares can never disagree with the tab (failure signal of #3080).
+pub fn overall_score(checks: &[ComplianceCheckResult]) -> f64 {
+    if checks.is_empty() {
+        return 0.0;
+    }
+    let total: f64 = checks.iter().map(|check| check.score).sum();
+    total / checks.len() as f64
+}
+
 pub fn db_check_to_result(
     db: DbComplianceCheck,
     issues: Vec<ComplianceIssueResult>,
@@ -173,13 +205,14 @@ pub fn db_check_to_result(
         .as_ref()
         .and_then(|r| r.get("score").and_then(|v| v.as_f64()))
         .unwrap_or(0.0);
+    let (control_id, control_name) = control_fields(db.result.as_ref());
     let checked_at = db.checked_at.unwrap_or(db.created_at);
 
     ComplianceCheckResult {
         id: db.id,
         framework,
-        control_id: String::new(),
-        control_name: String::new(),
+        control_id,
+        control_name,
         status,
         score,
         checked_at,
@@ -292,4 +325,82 @@ pub fn db_risk_assessment_to_json(db: DbRiskAssessment) -> serde_json::Value {
         "next_review_date": db.next_review_date,
         "notes": db.notes,
     })
+}
+
+#[cfg(test)]
+mod score_tests {
+    use super::*;
+    use crate::types::ComplianceStatus;
+
+    fn check(score: f64, status: ComplianceStatus) -> ComplianceCheckResult {
+        ComplianceCheckResult {
+            id: Uuid::new_v4(),
+            framework: ComplianceFramework::Gdpr,
+            control_id: "gdpr_7.2".to_string(),
+            control_name: "Data Retention Policy".to_string(),
+            status,
+            score,
+            checked_at: Utc::now(),
+            checked_by: None,
+            issues: Vec::new(),
+            evidence: Vec::new(),
+            notes: None,
+        }
+    }
+
+    #[test]
+    fn the_overall_score_is_the_mean_of_the_check_scores() {
+        let checks = vec![
+            check(90.0, ComplianceStatus::Compliant),
+            check(80.0, ComplianceStatus::PartialCompliance),
+            check(70.0, ComplianceStatus::NonCompliant),
+        ];
+        assert_eq!(overall_score(&checks), 80.0);
+    }
+
+    #[test]
+    fn an_empty_check_set_scores_zero() {
+        assert_eq!(overall_score(&[]), 0.0);
+    }
+
+    #[test]
+    fn a_status_ratio_is_not_the_score() {
+        // Two of three checks compliant would read as 67% as a ratio; the score
+        // is the mean of the per-check scores (80), and the report and the tab
+        // must both show that same number.
+        let checks = vec![
+            check(90.0, ComplianceStatus::Compliant),
+            check(80.0, ComplianceStatus::Compliant),
+            check(70.0, ComplianceStatus::NonCompliant),
+        ];
+        let compliant = checks
+            .iter()
+            .filter(|check| check.status == ComplianceStatus::Compliant)
+            .count();
+        let ratio = (compliant as f64 / checks.len() as f64) * 100.0;
+        assert_ne!(ratio.round() as i64, overall_score(&checks).round() as i64);
+        assert_eq!(overall_score(&checks), 80.0);
+    }
+
+    #[test]
+    fn control_identity_comes_from_the_stored_result() {
+        let result = serde_json::json!({
+            "control_id": "gdpr_7.2",
+            "control_name": "Data Retention Policy",
+            "score": 95.0
+        });
+        let (id, name) = control_fields(Some(&result));
+        assert_eq!(id, "gdpr_7.2");
+        assert_eq!(name, "Data Retention Policy");
+    }
+
+    #[test]
+    fn a_check_without_a_stored_control_keeps_empty_fields() {
+        let (id, name) = control_fields(None);
+        assert!(id.is_empty());
+        assert!(name.is_empty());
+        let (id, name) = control_fields(Some(&serde_json::json!({ "score": 12.0 })));
+        assert!(id.is_empty());
+        assert!(name.is_empty());
+    }
 }

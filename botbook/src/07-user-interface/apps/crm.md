@@ -214,9 +214,53 @@ Hover over a mention to see entity details. Click to navigate to the record.
 
 ---
 
+## KYC and compliance review
+
+Every contact drawer carries a **KYC & compliance** panel, loaded from
+`GET /api/kyc/contacts/{contact_id}`. It answers the reviewer's questions in one
+place:
+
+- **Risk score and reasons** — a deterministic score (0–100) computed from the
+  customer's stored facts: legal name, tax id, documents, the newest case status
+  and any earlier rejection. Each reason code is listed next to the score.
+- **Documents** — the identity documents registered for the customer, with their
+  verification status.
+- **Checks** — every KYC case of the contact, its status, who decided last and
+  why.
+- **Decision history** — the append-only trail of approvals and rejections.
+
+### Requesting a check
+
+*Request identity check* sends `POST /api/kyc/contacts/{id}/request` with an
+optional document reference. It opens a case in `pending`, writes a "KYC check
+requested" entry to the contact timeline and never approves anything. Clicking it
+again reuses the open case instead of creating duplicates.
+
+### Recording a decision
+
+A terminal status (`approved`, `rejected`, `expired`) is a compliance decision
+and needs two things from the reviewer:
+
+1. an explicit confirmation dialog, and
+2. a **reason** when the case is rejected.
+
+The request that records it must carry `confirmed: true`; without it the API
+answers `428 Precondition Required`, and a rejection without a reason answers
+`400 Bad Request`. The decision stores the reviewer (the verified JWT subject,
+never a field from the request body), the transition, the reason and the risk
+score the reviewer saw, and it writes an activity on the contact timeline so the
+customer's owner reads the outcome as well.
+
+KYC mutations are administrative (`POST`/`PUT` under `/api/kyc/**` require the
+Admin or SuperAdmin role); reads are available to any signed-in user of the
+branch, and every query is filtered by the caller's branch.
+
+---
+
 ## See Also
 
 - [Billing](./billing.md) — Create invoices from won opportunities
 - [Products](./products.md) — Add products to quotes and invoices
 - [Analytics](./analytics.md) — CRM reports and dashboards
 - [Tasks](./tasks.md) — Create follow-up tasks from CRM
+- [Compliance](./compliance.md) — Compliance score, controls and issues

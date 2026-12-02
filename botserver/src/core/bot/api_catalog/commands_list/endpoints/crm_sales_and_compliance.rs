@@ -305,6 +305,32 @@ pub(super) static CRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
             path: "/api/compliance/evidence/:evidence_id/approve",
             summary: "Approve attached evidence",
         },
+        // KYC review of a CRM customer (#3080)
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/kyc/contacts/:contact_id",
+            summary: "KYC pack of a CRM contact: risk score with its reasons, documents, cases and decision history",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/kyc/contacts/:contact_id/request",
+            summary: "Open an identity/risk check for a CRM contact (admin) and log it on the contact timeline; never approves",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/kyc/verifications/:id/verify",
+            summary: "Approve a KYC case (admin). Requires {\"confirmed\": true} for an explicit decision",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/kyc/verifications/:id/reject",
+            summary: "Reject a KYC case (admin). Requires {\"confirmed\": true} and a reason",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/kyc/verifications/:id/decisions",
+            summary: "Append-only decision trail of a KYC case (who, from/to status, reason, risk score)",
+        },
         // Search / research
         ApiEndpoint {
             method: "GET",

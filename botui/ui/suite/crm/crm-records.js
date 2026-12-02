@@ -298,6 +298,11 @@
                 panel.setAttribute('aria-live', 'polite');
                 panel.innerHTML = html;
                 if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
+                // #3080 — modules that decorate the drawer (the KYC pack) react
+                // to this event instead of being fetched server-side.
+                document.dispatchEvent(new CustomEvent('crm:record-opened', {
+                    detail: { entity: entity, id: id }
+                }));
             })
             .catch(function(status) {
                 panel.setAttribute('role', 'alert');

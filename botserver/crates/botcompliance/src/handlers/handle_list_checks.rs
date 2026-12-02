@@ -10,7 +10,8 @@ pub async fn handle_list_checks(
             .get()
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
 
-        let limit = query.limit.unwrap_or(50);
+        // #3080 — same sample as the report, so both scores cover one set.
+        let limit = query.limit.unwrap_or(crate::storage::SCORE_SAMPLE_LIMIT);
         let offset = query.offset.unwrap_or(0);
         let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
 
@@ -146,7 +147,8 @@ pub async fn handle_list_issues(
             .get()
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
 
-        let limit = query.limit.unwrap_or(50);
+        // #3080 — same sample as the report, so both scores cover one set.
+        let limit = query.limit.unwrap_or(crate::storage::SCORE_SAMPLE_LIMIT);
         let offset = query.offset.unwrap_or(0);
         let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
 

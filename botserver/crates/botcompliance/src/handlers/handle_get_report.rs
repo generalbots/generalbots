@@ -22,22 +22,15 @@ pub async fn handle_get_report(
 
         let db_checks: Vec<DbComplianceCheck> = db_query
             .order(compliance_checks::updated_at.desc())
-            .limit(100)
+            // #3080 — the same sample the Checks tab reads.
+            .limit(crate::storage::SCORE_SAMPLE_LIMIT)
             .load(&mut conn)
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
 
         let mut results = Vec::new();
-        let mut total_score = 0.0;
         let mut compliant_count = 0;
 
         for check in db_checks {
-            let score: f64 = check
-                .result
-                .as_ref()
-                .and_then(|r| r.get("score").and_then(|v| v.as_f64()))
-                .unwrap_or(0.0);
-            total_score += score;
-
             if check.status.as_deref() == Some("compliant") {
                 compliant_count += 1;
             }
@@ -46,11 +39,9 @@ pub async fn handle_get_report(
         }
 
         let total_controls = results.len();
-        let overall_score = if total_controls > 0 {
-            total_score / total_controls as f64
-        } else {
-            0.0
-        };
+        // #3080 — one shared definition, so the report cannot disagree with the
+        // Checks tab the reviewer compares it against.
+        let score = crate::storage::overall_score(&results);
 
         let all_issues: Vec<DbComplianceIssue> = compliance_issues::table
             .filter(compliance_issues::branch_id.eq(branch_id))
@@ -77,7 +68,7 @@ pub async fn handle_get_report(
 
         Ok::<_, ComplianceError>(ComplianceReport {
             generated_at: now,
-            overall_score,
+            overall_score: score,
             total_controls_checked: total_controls,
             compliant_controls: compliant_count,
             total_issues: all_issues.len(),
