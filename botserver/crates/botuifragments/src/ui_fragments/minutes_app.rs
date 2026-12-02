@@ -278,7 +278,7 @@ async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
                     r##"<tr>
 <td>{title}</td><td>v{v}</td><td><span class="gb-badge {cls}">{status}</span></td><td>{updated}</td>
 <td>
-  <button class="gb-btn" hx-get="/suite/minutes/forms/edit/{id}" hx-target="#min-doc-modal" hx-swap="innerHTML">Editar</button>
+  <button class="gb-btn" hx-get="/suite/minutes/forms/edit/{id}" hx-target="#min-edit-modal" hx-swap="innerHTML">Editar</button>
   <button class="gb-btn gb-btn-success" hx-post="/api/minutes/forms/document/{id}/approve" hx-swap="none" hx-trigger="click" hx-on::after-request="htmx.ajax('GET', '/suite/minutes/fragments/documents', '#min-documents-body')">Aprovar</button>
 </td>
 </tr>"##,
@@ -494,14 +494,28 @@ async fn attendance(
     } else {
         attendees
     };
+    // The modal this fragment feeds is where attendance is recorded, so the
+    // form must be here; the read-only list alone made the card's Presença
+    // button a dead end (#3042).
     Ok(Html(format!(
-        r##"<div class="min-attendance" hx-post="/api/minutes/forms/attendance/{id}" hx-swap="outerHTML">
+        r##"<div class="min-attendance">
   <h3>Confirmação de presença</h3>
+  <form onsubmit="return submitMinuteFormWithId(event, 'min-att-meeting-{id}', '/api/minutes/forms/attendance/')">
+    <input type="hidden" id="min-att-meeting-{id}" value="{id}">
+    <label>Participante <input type="text" name="attendee" required></label>
+    <label>Situação
+      <select name="status">
+        <option value="confirmed">Confirmado</option>
+        <option value="declined">Recusado</option>
+        <option value="tentative">Talvez</option>
+      </select>
+    </label>
+    <footer class="gb-form-actions">
+      <button type="button" class="gb-btn" onclick="document.getElementById('min-attendance-modal').hidden=true">Fechar</button>
+      <button type="submit" class="gb-btn gb-btn-primary">Registrar</button>
+    </footer>
+  </form>
   <ul class="min-att-list">{list}</ul>
-  <footer class="gb-form-actions">
-<button type="button" class="gb-btn" onclick="document.getElementById('min-attendance-modal').style.display='none'">Fechar</button>
-<button type="submit" class="gb-btn gb-btn-primary">Salvar presença</button>
-  </footer>
 </div>"##,
         id = htmx_escape(&id),
         list = list,

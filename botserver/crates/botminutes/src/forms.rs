@@ -187,10 +187,14 @@ pub async fn create_document(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
-    let meeting_id = req
-        .meeting_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok());
+    // A blank meeting is allowed (standalone ata), but a non-empty id that is
+    // not a UUID must not be silently dropped into an orphan document.
+    let meeting_id = match req.meeting_id.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(raw) => Some(Uuid::parse_str(raw).map_err(|_| {
+            (StatusCode::BAD_REQUEST, "Invalid meeting id".to_string())
+        })?),
+    };
     let kind = req.kind.clone().unwrap_or_else(|| "minutes".to_string());
     let content = req.content.unwrap_or_else(String::new);
     diesel::sql_query(
@@ -248,19 +252,37 @@ pub async fn record_attendance(
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let att_id = Uuid::new_v4();
     let status = req.status.clone().unwrap_or_else(|| "confirmed".to_string());
-    diesel::sql_query(
-        "INSERT INTO minutes_attendance (id, meeting_id, attendee, status, created_at, branch_id)
-         VALUES ($1, $2, $3, $4, NOW(), $5)",
+    // #3042 — a repeat confirmation used to append another row, so the same
+    // attendee showed up twice with different statuses. Update the existing
+    // row first and insert only when there is none.
+    let updated = diesel::sql_query(
+        "UPDATE minutes_attendance SET status = $3 \
+         WHERE meeting_id = $1 AND attendee = $2 AND branch_id = $4",
     )
-    .bind::<diesel::sql_types::Uuid, _>(att_id)
     .bind::<diesel::sql_types::Uuid, _>(parsed)
     .bind::<diesel::sql_types::Text, _>(&req.attendee)
     .bind::<diesel::sql_types::Text, _>(&status)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
+    let att_id = if updated > 0 {
+        Uuid::nil()
+    } else {
+        let att_id = Uuid::new_v4();
+        diesel::sql_query(
+            "INSERT INTO minutes_attendance (id, meeting_id, attendee, status, created_at, branch_id)
+             VALUES ($1, $2, $3, $4, NOW(), $5)",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(att_id)
+        .bind::<diesel::sql_types::Uuid, _>(parsed)
+        .bind::<diesel::sql_types::Text, _>(&req.attendee)
+        .bind::<diesel::sql_types::Text, _>(&status)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .execute(&mut conn)
+        .map_err(db::map_diesel_err)?;
+        att_id
+    };
     Ok(Json(serde_json::json!({ "ok": true, "id": att_id })))
 }
 

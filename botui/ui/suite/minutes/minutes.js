@@ -12,10 +12,38 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         if (t) activateTab(t);
     });
 
+    // #3042 — the page's fetches carried no Authorization, so the server
+    // resolved the nil branch for writes while htmx fragments (which do send
+    // the JWT) read the real branch; rows then disappeared for the peer.
+    function minToken() {
+        try {
+            if (typeof window.getGBAccessToken === "function") {
+                var t = window.getGBAccessToken();
+                if (t) return t;
+            }
+        } catch (_) { /* fall through to storage */ }
+        return localStorage.getItem("gb-access-token")
+            || localStorage.getItem("gb-ws-token") || "";
+    }
+    function minHeaders(extra) {
+        var headers = extra || {};
+        var token = minToken();
+        if (token) headers.Authorization = "Bearer " + token;
+        return headers;
+    }
+
     window.openMinModal = function(id) {
         var m = document.getElementById(id);
         if (m) m.hidden = false;
     };
+    // An htmx fragment swapped into a modal does not open it by itself, so
+    // Presença/Editar/+Agendar appeared to do nothing.
+    document.body.addEventListener("htmx:afterSwap", function(e) {
+        var target = e.detail && e.detail.target;
+        if (!target || !target.closest) return;
+        var modal = target.closest(".min-modal");
+        if (modal) modal.hidden = false;
+    });
     window.closeMinModal = function(id) {
         var m = document.getElementById(id);
         if (m) m.hidden = true;
@@ -57,7 +85,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         var data = collectForm(form);
         fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: minHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(data)
         })
             .then(function(r) {
@@ -65,7 +93,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
                     var body = null;
                     try { body = JSON.parse(text); } catch (_) { body = null; }
                     if (!r.ok) {
-                        var reason = (body && (body.error || body.message)) || ("HTTP " + r.status);
+                        var reason = (body && (body.error || body.message))
+                            || (text && text.trim().slice(0, 160))
+                            || ("HTTP " + r.status);
                         throw new Error(reason);
                     }
                     return body || {};
@@ -98,7 +128,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         delete data.document_id;
         fetch(endpointPrefix + encodeURIComponent(idVal), {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: minHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(data)
         })
             .then(function(r) {
@@ -106,7 +136,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
                     var body = null;
                     try { body = JSON.parse(text); } catch (_) { body = null; }
                     if (!r.ok) {
-                        var reason = (body && (body.error || body.message)) || ("HTTP " + r.status);
+                        var reason = (body && (body.error || body.message))
+                            || (text && text.trim().slice(0, 160))
+                            || ("HTTP " + r.status);
                         throw new Error(reason);
                     }
                     return body || {};
