@@ -800,6 +800,20 @@ Settings → Model. It talks to `/api/llm/config`, `/api/llm/config/modes` and
 `/api/llm/config/test`; all three are administrator-gated server-side, so a
 non-administrator sees the read-only notice instead of the controls.
 
+**On-device AI** (administrators):
+- The **local engine** card reports whether the engine that runs local models
+  is installed, installing (with the current stage), ready, outdated or
+  damaged, and offers **Install**, **Reinstall**, **Update** and **Verify
+  files**
+- A failed install or a changed engine keeps the server code visible (for
+  example `engine_integrity_failed`) instead of a generic message
+- The models table downloads, activates and deletes the weights that this
+  machine can run; choosing one installs the engine it needs before the model
+  starts, and a failed verification blocks the start
+- It reads `/api/llm/runtime/status`, `/api/llm/runtime/install`,
+  `/api/llm/runtime/verify` and `/api/llm/runtime/jobs/{id}`, all
+  administrator-gated
+
 **Custom instructions** (every user):
 - What the assistant should know about you, and how it should respond (1500
   characters each)

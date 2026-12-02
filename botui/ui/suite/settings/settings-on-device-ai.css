@@ -111,3 +111,79 @@
     font-size: var(--text-2xs);
     padding: 3px 6px;
 }
+
+/* Local engine card (#3087) — ported from the gblite shell. Every colour,
+   spacing, radius and motion comes from the --id-* identity tokens. */
+#on-device-ai-section .oda-engine-state {
+    font-size: var(--id-text-xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--id-muted);
+}
+
+#on-device-ai-section .oda-engine-state[data-tone="ok"] {
+    color: var(--id-success-text);
+}
+
+#on-device-ai-section .oda-engine-state[data-tone="warn"] {
+    color: var(--id-warn-text);
+}
+
+#on-device-ai-section .oda-engine-state[data-tone="busy"] {
+    color: var(--id-accent-text);
+}
+
+#on-device-ai-section .oda-engine-body {
+    margin-top: var(--id-space-2);
+}
+
+#on-device-ai-section .oda-engine-body p {
+    margin: 0 0 var(--id-space-1);
+}
+
+#on-device-ai-section .oda-engine-body .oda-warn {
+    color: var(--id-warn-text);
+}
+
+#on-device-ai-section .oda-engine-progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    margin-top: var(--id-space-3);
+}
+
+/* `hidden` must win over the display rules above and .oda-actions. */
+#oda-engine-card [hidden] {
+    display: none;
+}
+
+#on-device-ai-section .oda-engine-progress .oda-progress {
+    background: var(--id-line);
+}
+
+#on-device-ai-section .oda-engine-progress .oda-progress span {
+    background: var(--id-accent);
+}
+
+#on-device-ai-section .oda-progress.is-indeterminate span {
+    width: 35%;
+    animation: oda-engine-slide 1.2s var(--id-ease-standard) infinite;
+}
+
+@keyframes oda-engine-slide {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(290%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #on-device-ai-section .oda-progress.is-indeterminate span {
+        width: 100%;
+        animation: none;
+        opacity: 0.6;
+    }
+}

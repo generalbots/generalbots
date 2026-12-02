@@ -11,6 +11,31 @@
         </p>
     </div>
 
+    <div class="setting-card" id="oda-engine-card">
+        <div class="card-header">
+            <h2 data-i18n="settings-engine-title">Local engine</h2>
+            <span class="oda-engine-state" id="oda-engine-state" data-tone="muted" data-i18n="settings-engine-checking">Checking…</span>
+        </div>
+        <div class="oda-engine-body" id="oda-engine-body">
+            <p class="oda-muted" data-i18n="settings-engine-loading">Checking the local engine…</p>
+        </div>
+        <div class="oda-engine-progress" id="oda-engine-progress" hidden>
+            <div class="oda-progress is-indeterminate" id="oda-engine-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+                <span id="oda-engine-bar"></span>
+            </div>
+            <span class="oda-muted" id="oda-engine-stage"></span>
+        </div>
+        <div class="oda-actions" id="oda-engine-actions" hidden>
+            <button type="button" class="btn-primary btn-sm" id="oda-engine-install" data-i18n="settings-engine-install">
+                Install the local engine
+            </button>
+            <button type="button" class="btn-secondary btn-sm" id="oda-engine-verify" data-i18n="settings-engine-verify">
+                Verify files
+            </button>
+        </div>
+        <div class="note" id="oda-engine-status" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>
+
     <div class="setting-card">
         <div class="card-header">
             <h2 data-i18n="settings-this-device">This device</h2>

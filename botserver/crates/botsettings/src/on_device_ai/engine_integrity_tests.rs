@@ -91,6 +91,24 @@ fn a_changed_engine_refuses_to_start_with_the_integrity_code() {
 }
 
 #[test]
+fn a_manual_verification_ignores_the_start_cache_and_clears_the_verdict() {
+    let dir = engine();
+    record(dir.path()).expect("record");
+    forget();
+    std::fs::write(dir.path().join("ggml-cuda.dll"), b"patched").expect("patch");
+    assert!(verify_before_start(dir.path()).is_err());
+    assert!(damaged());
+
+    std::fs::write(dir.path().join("ggml-cuda.dll"), b"cuda").expect("restore");
+    assert_eq!(verify(dir.path()), Ok(Verdict::Intact));
+    assert!(!damaged());
+
+    let fresh = engine();
+    assert_eq!(verify(fresh.path()), Ok(Verdict::Recorded));
+    assert_eq!(verify(fresh.path()), Ok(Verdict::Intact));
+}
+
+#[test]
 fn libraries_under_bin_are_tracked_too() {
     let dir = Scratch::new();
     std::fs::create_dir_all(dir.path().join("bin")).expect("bin");

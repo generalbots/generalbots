@@ -334,7 +334,10 @@
           load();
         })
         .catch(function (error) {
-          say("Cannot activate: " + error.message);
+          var code = window.GBLocalEngine
+            ? window.GBLocalEngine.errorText(error.message)
+            : error.message;
+          say("Cannot activate: " + code);
         });
     };
     var askSwitch = function () {
@@ -399,6 +402,7 @@
   function load() {
     var body = document.getElementById("oda-models");
     if (!body) return;
+    if (window.GBLocalEngine) window.GBLocalEngine.load();
     say("Loading…");
     Promise.all([
       json("/api/llm/local/models"),

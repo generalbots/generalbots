@@ -422,6 +422,7 @@ pub fn configure_routes() -> Router<Arc<AppState>> {
         .route("/api/llm/config/modes", get(handle_modes))
         .route("/api/llm/runtime/status", get(local_runtime::handle_status))
         .route("/api/llm/runtime/install", post(local_runtime::handle_install))
+        .route("/api/llm/runtime/verify", post(local_runtime::handle_verify))
         .route("/api/llm/runtime/jobs/:id", get(local_runtime::handle_job_status))
         .merge(accounts::configure_routes())
 }

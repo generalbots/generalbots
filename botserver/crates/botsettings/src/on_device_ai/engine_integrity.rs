@@ -168,6 +168,34 @@ pub fn verify_before_start(dir: &Path) -> Result<(), String> {
     }
 }
 
+/// Hash the engine in `dir` now, ignoring the start-time cache, and remember
+/// the verdict. Settings shows the result on demand; `Err` carries the
+/// [`CODE_ENGINE_INTEGRITY`] reason a start would get, so the same code is
+/// named in both places. `Ok(Verdict::Recorded)` means there was no record
+/// yet and this call wrote the baseline — the files are not compared to
+/// anything, which the caller must say instead of claiming they matched.
+pub fn verify(dir: &Path) -> Result<Verdict, String> {
+    match check(dir) {
+        Ok(Verdict::Changed(name)) => {
+            remember(dir, false);
+            Err(format!("{CODE_ENGINE_INTEGRITY}: {name} differs from the installed engine"))
+        }
+        Ok(Verdict::Recorded) => {
+            remember(dir, true);
+            log::warn!("[engine_integrity] no record for the engine in {}; recorded it now", dir.display());
+            Ok(Verdict::Recorded)
+        }
+        Ok(Verdict::Intact) => {
+            remember(dir, true);
+            Ok(Verdict::Intact)
+        }
+        Err(reason) => {
+            remember(dir, false);
+            Err(format!("{CODE_ENGINE_INTEGRITY}: {reason}"))
+        }
+    }
+}
+
 /// The last start found the engine changed (Settings offers a reinstall).
 pub fn damaged() -> bool {
     LAST.lock().ok().and_then(|last| last.clone()).is_some_and(|(_, _, intact)| !intact)

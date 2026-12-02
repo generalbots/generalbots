@@ -295,6 +295,64 @@ pub(super) async fn handle_status(
     Ok(Json(json!(status)))
 }
 
+// ── POST /api/llm/runtime/verify ─────────────────────────────────────────
+
+/// Re-hashes the installed engine against the record written at install time.
+/// The answer carries the same `engine_integrity_failed` code a refused start
+/// gets, so Settings can show the result and offer the reinstall (#3087).
+pub(super) async fn handle_verify(
+    Extension(user): Extension<AuthenticatedUser>,
+) -> ApiResult {
+    require_admin(&user)?;
+
+    let dir = engine_update::engine_dir();
+    if engine_update::server_binary_in(&dir).is_none() {
+        return Ok(Json(json!({
+            "installed": false,
+            "intact": false,
+            "recorded": false,
+            "code": "",
+            "reason": "",
+        })));
+    }
+    // Hashing hundreds of megabytes must not hold the async runtime.
+    let verdict = tokio::task::spawn_blocking(move || {
+        crate::on_device_ai::engine_integrity::verify(&dir)
+    })
+    .await
+    .map_err(|err| {
+        log::error!("[model_config] engine verification task failed: {err}");
+        api_error(StatusCode::INTERNAL_SERVER_ERROR, "verify_failed")
+    })?;
+
+    match verdict {
+        Ok(crate::on_device_ai::engine_integrity::Verdict::Recorded) => Ok(Json(json!({
+            "installed": true,
+            "intact": true,
+            "recorded": true,
+            "code": "",
+            "reason": "",
+        }))),
+        Ok(_) => Ok(Json(json!({
+            "installed": true,
+            "intact": true,
+            "recorded": false,
+            "code": "",
+            "reason": "",
+        }))),
+        Err(reason) => {
+            log::warn!("[model_config] engine verification failed: {reason}");
+            Ok(Json(json!({
+                "installed": true,
+                "intact": false,
+                "recorded": false,
+                "code": crate::on_device_ai::engine_integrity::CODE_ENGINE_INTEGRITY,
+                "reason": reason,
+            })))
+        }
+    }
+}
+
 // ── GET /api/llm/runtime/jobs/:id ────────────────────────────────────────
 
 pub(super) async fn handle_job_status(
