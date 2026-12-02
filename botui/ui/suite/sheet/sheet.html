@@ -290,10 +290,13 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/20_select.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/21_presence.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js"></script>
+<!-- #3052 — the per-window binding helpers (01_constants) must exist before
+     the boot block runs: a late boot may never downgrade a bound window to the
+     placeholder id. -->
+<script src="/suite/sheet/js/constants/01_constants.js"></script>
 <script src="/suite/sheet/sheet-inline/02_boot.js"></script>
 <script src="/suite/sheet/sheet-inline/03_deeplink.js"></script>
 <script src="/suite/sheet/sheet-shell.js"></script>
-<script src="/suite/sheet/js/constants/01_constants.js"></script>
 <script src="/suite/sheet/js/constants/02_grid_geometry.js"></script>
 <script src="/suite/sheet/js/constants/03_grid_render.js"></script>
 <script src="/suite/sheet/js/constants/03a_grid_a11y.js"></script>

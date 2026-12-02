@@ -79,10 +79,15 @@ function newSheet(arg) {
     if (ctx.inst) ctx.inst.loadedSheet = null;
     fetch('/api/sheet/new').then(function(r){ return r.json(); }).then(function(s){
         if (ctx.inst) {
-            ctx.inst.loadedSheet = s;
-            ctx.inst.sheetId = s.id;
+            // #3052 — one write path, and the title must follow the new id: the
+            // deleted/previous workbook's name used to stay in #sheetName over
+            // a fresh blank draft.
+            if (window.SheetDefaults && window.SheetDefaults.bindSheet) window.SheetDefaults.bindSheet(ctx.inst, s.id, s);
+            else { ctx.inst.loadedSheet = s; ctx.inst.sheetId = s.id; }
             if (window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
         }
+        var titleField = _q(ctx, '#sheetName') || document.getElementById('sheetName');
+        if (titleField) titleField.value = (s && s.name) || _t('sheet-untitled', 'Untitled Spreadsheet');
         window.__LOADED_SHEET = s;
         window.__SHEET_INITIAL_ID = s.id;
         if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
@@ -161,13 +166,20 @@ function openSheetPanel(panel) {
 }
 function loadSheet(id, cell) {
     var ctx = _sheetCtx();
+    var D = window.SheetDefaults || {};
+    // #3052 — "current"/"loading" are boot placeholders, not documents. A late
+    // caller that resolved one (the post-HTMLX reload path did) reset a window
+    // that already showed a workbook, and every later read then targeted
+    // /api/sheet/current/window. Never load a placeholder into a window.
+    if (typeof D.isRealSheetId === "function" && !D.isRealSheetId(id)) return;
+    var openToken = (typeof D.beginSheetOpen === "function") ? D.beginSheetOpen(ctx.inst, id) : null;
     if (ctx.inst) {
-        ctx.inst.sheetId = id;
+        // #3052 — keep the id monotonic and drop the previous snapshot:
+        // currentSheetId() prefers loadedSheet.id, so keeping it made every read
+        // during the load target the workbook that was being replaced.
+        if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, id, null);
+        else { ctx.inst.sheetId = id; ctx.inst.loadedSheet = null; }
         ctx.inst.worksheetIndex = 0;
-        // #3052 — drop the previous snapshot: currentSheetId() prefers
-        // loadedSheet.id, so keeping it made every read during the load target
-        // the workbook that was being replaced.
-        ctx.inst.loadedSheet = null;
         if (window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
     }
     window.__SHEET_INITIAL_ID = id;
@@ -179,8 +191,19 @@ function loadSheet(id, cell) {
     document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
     var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
     if (host) host.innerHTML = '<div style="padding:20px;color:var(--sheet-muted, var(--id-gray-400));text-align:center;">' + _t('sheet-loading', 'Loading...') + '</div>';
-    fetch('/api/sheet/load?id=' + encodeURIComponent(id)).then(function(r){ return r.json(); }).then(function(sheet){
-        if (ctx.inst) { ctx.inst.loadedSheet = sheet; ctx.inst.sheetId = sheet.id || id; }
+    fetch('/api/sheet/load?id=' + encodeURIComponent(id)).then(function(r){
+        return r.json().then(function(j) {
+            if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+            return j;
+        });
+    }).then(function(sheet){
+        // #3052 — a newer open owns the window now; this reply is stale.
+        if (typeof D.isSheetOpenCurrent === "function" && !D.isSheetOpenCurrent(ctx.inst, openToken)) return;
+        if (ctx.inst) {
+            if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, (sheet && sheet.id) || id, sheet);
+            else { ctx.inst.loadedSheet = sheet; ctx.inst.sheetId = (sheet && sheet.id) || id; }
+        }
+        if (typeof D.endSheetOpen === "function") D.endSheetOpen(ctx.inst, openToken);
         window.__LOADED_SHEET = sheet;
         if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
         var titleInput = _q(ctx, '#sheetName') || document.getElementById('sheetName');
@@ -223,6 +246,8 @@ function loadSheet(id, cell) {
             if (cell) gbSheetGotoCell(cell, ctx.inst || VG);
         }
     }).catch(function(){
+        var De = window.SheetDefaults || {};
+        if (typeof De.endSheetOpen === "function") De.endSheetOpen(ctx.inst, openToken);
         if (host) host.innerHTML = '<div style="padding:20px;color:var(--id-danger-icon);text-align:center;">Error loading sheet.</div>';
     });
 }
@@ -286,67 +311,6 @@ document.addEventListener("htmx:afterRequest", function (event) {
         loadSheet(live);
     }
 });
-function GBSheetRefreshNamedRanges(sheetId) {
-    var ctx = _sheetCtx();
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
-    fetch("/suite/sheet/fragments/named-ranges", {
-        method: "POST",
-        headers: headers,
-        body: JSON.stringify({ id: sheetId || getLiveSheetId(ctx) }),
-    })
-        .then(function (response) { return response.text(); })
-        .then(function (html) {
-            var current = _q(ctx, "#named-ranges-panel") || document.getElementById("named-ranges-panel");
-            if (!current) return;
-            var holder = document.createElement("div");
-            holder.innerHTML = html.trim();
-            var next = holder.firstElementChild;
-            if (next) current.replaceWith(next);
-        })
-        .catch(function (err) {
-            console.debug("[gb-sheet] Named ranges refresh failed:", err);
-        });
-}
-window.GBSheetRefreshNamedRanges = GBSheetRefreshNamedRanges;
-function GBSheetCreateNamedRange(sheetId) {
-    var ctx = _sheetCtx();
-    var name = (window.GBModal||{prompt:prompt}).prompt("Nome do intervalo:", "");
-    if (!name || !name.trim()) return;
-    var sel = window.SheetAdvanced && window.SheetAdvanced.getSelection
-        ? window.SheetAdvanced.getSelection() : null;
-    if (!sel) {
-        sheetNotify("Selecione as células do intervalo primeiro.", true);
-        return;
-    }
-    var inst = ctx.inst || (window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance ? window.SheetDefaults.getActiveSheetInstance() : null);
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
-    fetch("/api/sheet/named-range", {
-        method: "POST",
-        headers: headers,
-        body: JSON.stringify({
-            sheet_id: sheetId || getLiveSheetId(ctx),
-            name: name.trim(),
-            scope: "workbook",
-            worksheet_index: inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : (window.SheetCore ? window.SheetCore.wsIndex() : 0),
-            start_row: sel.startRow,
-            start_col: sel.startCol,
-            end_row: sel.endRow,
-            end_col: sel.endCol,
-        }),
-    })
-        .then(function (response) {
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            GBSheetRefreshNamedRanges(sheetId || getLiveSheetId(ctx));
-        })
-        .catch(function (error) {
-            sheetNotify("Could not create the named range: " + error.message, true);
-        });
-}
-window.GBSheetCreateNamedRange = GBSheetCreateNamedRange;
 /* #3052 — "current" is the boot placeholder, not a workbook. Asking the server
    to resolve it picked the caller's newest workbook, so a panel opened from a
    freshly opened shared workbook acted on the wrong document. Resolve from the

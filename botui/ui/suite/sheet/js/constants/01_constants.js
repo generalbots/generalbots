@@ -143,6 +143,82 @@
   }
   D.isRealSheetId = isRealSheetId;
 
+  /* #3052 — ONE authoritative per-window binding. Three copies of "which
+     workbook is this window showing" existed (inst.sheetId, inst.loadedSheet
+     and the window-scoped globals __LOADED_SHEET/__SHEET_INITIAL_ID), and each
+     async path wrote them on its own. A boot block that ran late (or a second
+     unbound Sheet window) could therefore write the placeholder "current" over
+     the workbook a deep link had already opened, and the next range read went
+     to /api/sheet/current/window. Every binding write now goes through
+     bindSheet, which refuses to replace a real workbook with a placeholder and
+     stamps an epoch so a superseded open cannot land. */
+  function boundSheetId(inst) {
+    if (!inst) return "";
+    return String((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId || "").trim();
+  }
+
+  function mirrorBindingGlobals(inst) {
+    if (!inst || window.__SHEET_ACTIVE_WINDOW_ID__ !== inst.windowId) return;
+    window.__LOADED_SHEET = inst.loadedSheet || null;
+    window.__SHEET_INITIAL_ID = inst.sheetId || null;
+  }
+
+  /* Returns true when the write landed. `loadedSheet` undefined keeps the
+     current snapshot; null drops it (an open is pending). */
+  function bindSheet(inst, sheetId, loadedSheet) {
+    if (!inst) return false;
+    var nextId = String(sheetId == null ? "" : sheetId).trim();
+    var currentId = boundSheetId(inst);
+    // A placeholder must never overwrite a real workbook binding.
+    if (!isRealSheetId(nextId) && isRealSheetId(currentId)) return false;
+    inst.sheetId = nextId;
+    if (loadedSheet !== undefined) inst.loadedSheet = loadedSheet || null;
+    if (isRealSheetId(nextId)) inst.bindEpoch = (inst.bindEpoch || 0) + 1;
+    mirrorBindingGlobals(inst);
+    return true;
+  }
+
+  function clearSheetBinding(inst) {
+    if (!inst) return;
+    inst.loadedSheet = null;
+    inst.sheetId = "";
+    inst.openSeq = (inst.openSeq || 0) + 1;
+    inst.openPending = false;
+    inst.bindEpoch = (inst.bindEpoch || 0) + 1;
+    mirrorBindingGlobals(inst);
+  }
+
+  /* A load started here owns the window until it settles; a later open bumps
+     openSeq, so the earlier reply is recognised as superseded and dropped. */
+  function beginSheetOpen(inst, requestedId) {
+    if (!inst) return null;
+    inst.openSeq = (inst.openSeq || 0) + 1;
+    inst.openPending = true;
+    inst.openTarget = String(requestedId == null ? "" : requestedId);
+    return inst.openSeq;
+  }
+  function isSheetOpenCurrent(inst, token) {
+    if (!inst || token == null) return true;
+    return inst.openSeq === token && inst.openPending === true;
+  }
+  function isSheetOpenPending(inst) {
+    return !!(inst && inst.openPending);
+  }
+  function endSheetOpen(inst, token) {
+    if (!inst || token == null) return;
+    if (inst.openSeq !== token) return;
+    inst.openPending = false;
+    inst.openTarget = "";
+  }
+
+  D.boundSheetId = boundSheetId;
+  D.bindSheet = bindSheet;
+  D.clearSheetBinding = clearSheetBinding;
+  D.beginSheetOpen = beginSheetOpen;
+  D.isSheetOpenCurrent = isSheetOpenCurrent;
+  D.isSheetOpenPending = isSheetOpenPending;
+  D.endSheetOpen = endSheetOpen;
+
 
   function $$(s, r) { return Array.from((r || document).querySelectorAll(s)); }
 

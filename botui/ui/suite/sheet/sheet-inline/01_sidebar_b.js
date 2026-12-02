@@ -42,6 +42,69 @@ function saveSheet(arg) {
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
     });
 }
+/* Named-range helpers split out of 01_sidebar_a.js for the 450-line limit. */
+function GBSheetRefreshNamedRanges(sheetId) {
+    var ctx = _sheetCtx();
+    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
+    var headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    fetch("/suite/sheet/fragments/named-ranges", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({ id: sheetId || getLiveSheetId(ctx) }),
+    })
+        .then(function (response) { return response.text(); })
+        .then(function (html) {
+            var current = _q(ctx, "#named-ranges-panel") || document.getElementById("named-ranges-panel");
+            if (!current) return;
+            var holder = document.createElement("div");
+            holder.innerHTML = html.trim();
+            var next = holder.firstElementChild;
+            if (next) current.replaceWith(next);
+        })
+        .catch(function (err) {
+            console.debug("[gb-sheet] Named ranges refresh failed:", err);
+        });
+}
+window.GBSheetRefreshNamedRanges = GBSheetRefreshNamedRanges;
+function GBSheetCreateNamedRange(sheetId) {
+    var ctx = _sheetCtx();
+    var name = (window.GBModal||{prompt:prompt}).prompt("Nome do intervalo:", "");
+    if (!name || !name.trim()) return;
+    var sel = window.SheetAdvanced && window.SheetAdvanced.getSelection
+        ? window.SheetAdvanced.getSelection() : null;
+    if (!sel) {
+        sheetNotify("Selecione as células do intervalo primeiro.", true);
+        return;
+    }
+    var inst = ctx.inst || (window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance ? window.SheetDefaults.getActiveSheetInstance() : null);
+    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
+    var headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    fetch("/api/sheet/named-range", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({
+            sheet_id: sheetId || getLiveSheetId(ctx),
+            name: name.trim(),
+            scope: "workbook",
+            worksheet_index: inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : (window.SheetCore ? window.SheetCore.wsIndex() : 0),
+            start_row: sel.startRow,
+            start_col: sel.startCol,
+            end_row: sel.endRow,
+            end_col: sel.endCol,
+        }),
+    })
+        .then(function (response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            GBSheetRefreshNamedRanges(sheetId || getLiveSheetId(ctx));
+        })
+        .catch(function (error) {
+            sheetNotify("Could not create the named range: " + error.message, true);
+        });
+}
+window.GBSheetCreateNamedRange = GBSheetCreateNamedRange;
+
 // #3052 — the app had no way to delete a workbook, although the API supports
 // it; the only delete affordance removed a worksheet.
 function deleteCurrentSheet(arg) {
@@ -68,8 +131,14 @@ function deleteCurrentSheet(arg) {
             });
         }).then(function () {
             sheetNotify((typeof gbT === 'function' ? gbT('sheet-delete-done', 'Workbook deleted') : 'Workbook deleted'), false);
+            // #3052 — the window must stop advertising the deleted workbook:
+            // the draft that replaces it kept #sheetName showing the old name.
+            var Dd = window.SheetDefaults || {};
+            if (Dd.clearSheetBinding) Dd.clearSheetBinding(ctx.inst);
+            else if (ctx.inst) { ctx.inst.loadedSheet = null; ctx.inst.sheetId = ""; }
             window.__LOADED_SHEET = null;
             window.__SHEET_INITIAL_ID = null;
+            if (nameInput) nameInput.value = (typeof gbT === 'function' ? gbT('sheet-untitled', 'Untitled Spreadsheet') : 'Untitled Spreadsheet');
             if (window.loadSheetSidebar) window.loadSheetSidebar();
             else newSheet(ctx);
         }).catch(function (err) {

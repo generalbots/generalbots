@@ -14,14 +14,40 @@
   }
   function q(sel) { return bodyEl ? bodyEl.querySelector(sel) : document.querySelector(sel); }
   function setState(obj) {
+    var D = window.SheetDefaults || {};
+    var keepBinding = true;
+    if (inst && ('loadedSheet' in obj || 'sheetId' in obj)) {
+      // #3052 — every binding write goes through bindSheet: a boot block that
+      // runs late (or an unbound sibling window) must never replace a real
+      // workbook with the placeholder "current".
+      var nextId = ('sheetId' in obj) ? obj.sheetId : inst.sheetId;
+      var nextLoaded = ('loadedSheet' in obj) ? obj.loadedSheet : undefined;
+      var landed = true;
+      if (typeof D.bindSheet === 'function') {
+        landed = D.bindSheet(inst, nextId, nextLoaded);
+      } else {
+        // The constants module loads before this one; keep a safe fallback.
+        var realNext = !(nextId === '' || nextId === 'current' || nextId === 'loading' || nextId == null);
+        var realCur = !!(inst.loadedSheet && inst.loadedSheet.id) || !(inst.sheetId === '' || inst.sheetId === 'current' || inst.sheetId === 'loading' || !inst.sheetId);
+        if (!realNext && realCur) landed = false;
+        if (landed) {
+          inst.sheetId = nextId;
+          if (nextLoaded !== undefined) inst.loadedSheet = nextLoaded || null;
+        }
+      }
+      if (!landed) {
+        delete obj.sheetId;
+        delete obj.loadedSheet;
+        keepBinding = false;
+      }
+    }
     if (inst) {
-      if ('loadedSheet' in obj) inst.loadedSheet = obj.loadedSheet;
-      if ('sheetId' in obj) inst.sheetId = obj.sheetId;
       if ('bootPromise' in obj) inst.bootPromise = obj.bootPromise;
       if ('loadError' in obj) inst.loadError = obj.loadError;
       if ('bootCell' in obj) inst.bootCell = obj.bootCell;
       if (D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
     }
+    if (!keepBinding) return;
     if ('loadedSheet' in obj) window.__LOADED_SHEET = obj.loadedSheet;
     if ('sheetId' in obj) window.__SHEET_INITIAL_ID = obj.sheetId;
     if ('bootPromise' in obj) window.__SHEET_BOOT = obj.bootPromise;

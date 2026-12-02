@@ -185,6 +185,7 @@
   // was last active and must never decide another window's read.
   function boundSheetId(inst) {
     if (!inst) return "";
+    if (D.boundSheetId) return D.boundSheetId(inst);
     return (inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId || "";
   }
   D.boundSheetId = boundSheetId;
@@ -198,6 +199,9 @@
       return;
     }
     if (!this.viewportHeight) return;
+    // #3052 — a window with an open in flight must not read anything: the reply
+    // would race the load that owns the window.
+    if (D.isSheetOpenPending && D.isSheetOpenPending(this.instance)) return;
     const range = this.visibleRowRange();
     const cols = this.visibleColRange();
     const rangeKey = range.start + ":" + range.end + "|" + cols.start + ":" + cols.end;
@@ -215,8 +219,13 @@
       .then(function (data) {
         if (seq !== self.requestSeq) return;
         // #3052 — the window may have been rebound to another workbook while
-        // this read was in flight; those cells belong to the old id.
+        // this read was in flight; those cells belong to the old id. A read
+        // issued for a placeholder must never paint over a real binding.
         if (inst && boundSheetId(inst) !== issuedId) return;
+        if (!inst) {
+          var active = D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
+          if (active && boundSheetId(active) !== issuedId) return;
+        }
         // Apply the server's recalculated cells: dependents of an edited
         // cell are already cached locally, so skipping existing keys kept
         // stale values on screen until a reload.

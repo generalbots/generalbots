@@ -416,7 +416,10 @@
         }
         if (window.SheetAdvanced && window.SheetAdvanced.init) {
           var sid = (host.dataset.sheetId || (inst && inst.sheetId) || (loaded && loaded.id) || window.__SHEET_INITIAL_ID || "current");
-          var adv = window.SheetAdvanced.init(host, { sheetId: sid });
+          // #3052 — never hand the placeholder to the modules: SheetAdvanced
+          // stores it in __SHEET_INITIAL_ID, and a late boot that did that made
+          // every id-less reader resolve "current".
+          var adv = window.SheetAdvanced.init(host, D.isRealSheetId && D.isRealSheetId(sid) ? { sheetId: sid } : {});
           if (adv) {
             if (inst) inst.advanced = adv; else window.SheetAdvancedInstance = adv;
           }
