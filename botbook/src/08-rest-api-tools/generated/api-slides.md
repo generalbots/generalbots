@@ -2,7 +2,7 @@
 
 # API / slides
 
-71 routes in the `slides` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+73 routes in the `slides` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -70,6 +70,8 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/slides/selection` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/selections` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/selections` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| GET | `/api/slides/shared/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| POST | `/api/slides/shared/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/add` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/duplicate` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
