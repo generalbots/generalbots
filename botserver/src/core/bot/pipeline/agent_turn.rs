@@ -83,7 +83,10 @@ pub fn workspace_route_allowed(agent_vm_enabled: bool) -> bool {
 #[must_use]
 pub fn command_runs_in_workspace(name: &str, params: &serde_json::Value) -> bool {
     match name {
-        "terminal.run" | "terminal.exec" | "terminal.session.open" | "vibe.project.change"
+        "terminal.run"
+        | "terminal.exec"
+        | "terminal.session.open"
+        | "vibe.project.change"
         | "tasks.autotask.create" => true,
         // `api.exec` reaches any registered endpoint; the workspace ones must
         // stay behind the switch even though the command name looks generic.

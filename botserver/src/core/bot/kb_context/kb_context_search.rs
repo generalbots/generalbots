@@ -104,7 +104,13 @@ pub async fn search_qdrant(
             .await;
         match resp {
             Ok(r) if r.status().is_success() => {
-                let info: serde_json::Value = r.json().await.map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+                let info: serde_json::Value = r.json().await.map_or_else(
+                    |_| {
+                        log::warn!("defaulting after error at {}:{}", file!(), line!());
+                        Default::default()
+                    },
+                    |v| v,
+                );
                 info["result"]["config"]["params"]["vectors"]["size"]
                     .as_u64()
                     .map(|d| d as usize)
@@ -307,7 +313,10 @@ async fn search_qdrant_by_keyword(
         let next_offset = result["result"]["next_page_offset"].clone();
 
         for point in points {
-            let payload = point.get("payload").cloned().map_or_else(Default::default, |v| v);
+            let payload = point
+                .get("payload")
+                .cloned()
+                .map_or_else(Default::default, |v| v);
             let content = payload
                 .get("content")
                 .or_else(|| payload.get("text"))
@@ -400,7 +409,13 @@ pub async fn search_keyword_only(
         bot_id,
     )
     .await
-    .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v)
+    .map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    )
 }
 
 #[cfg(not(any(feature = "research", feature = "llm")))]

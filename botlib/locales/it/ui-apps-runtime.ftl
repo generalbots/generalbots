@@ -523,6 +523,11 @@ campaigns-publishing = Pubblicazione...
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = • Pubblicazione
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Modifica campagna
+campaigns-create-title = Crea campagna
+campaigns-published-totals = Pubblicato: { $sent } inviati, { $failed } non riusciti, { $skipped } saltati su { $channels }.
+campaigns-published-errors = Nessun provider per: { $channels }. Nulla è stato inviato su quei canali.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = Generatore di immagini AI
@@ -844,3 +849,46 @@ artifact-drawing-not-started = Il disegno non è ancora iniziato
 app-kit-api-error = errore API
 app-kit-download-complete = Download completato
 app-kit-download-failed = Download non riuscito
+
+# 3073 campaign approval gate
+campaigns-col-approval = Approvazione
+campaigns-col-recipients = Destinatari
+campaigns-approval-request = Richiedi revisione
+campaigns-approval-approve = Approva
+campaigns-approval-reject = Rifiuta
+campaigns-approval-none = Non richiesto
+campaigns-approval-pending = In attesa di revisione
+campaigns-approval-approved = Approvato
+campaigns-approval-rejected = Rifiutato
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = Richiesta di revisione non riuscita: { $message }
+campaigns-failed-record-approval = Approvazione non registrata: { $message }
+
+slides-deck-prompt-label = Descrivi un deck
+slides-deck-prompt-placeholder = es. logistica portuale, 6 slide
+slides-deck-page-count-placeholder = Slide
+slides-deck-audience-placeholder = es. il consiglio
+slides-deck-generate = Genera
+slides-deck-prompt-needed = Descrivi prima il deck.
+slides-deck-generating = Generazione del deck e del poster…
+slides-deck-generated = Generate {count} slide.
+slides-deck-generated-poster = È stato creato anche un poster.
+slides-deck-error = Non è stato possibile generare il deck.
+slides-deck-refine-label = Modifica una slide
+slides-deck-refine-placeholder = es. rendi la slide 3 un grafico
+slides-deck-refine-apply = Applica
+slides-deck-refine-needed = Scrivi prima il comando di modifica.
+slides-deck-refining = Applicazione della modifica…
+slides-deck-refined = Modifica applicata: {action}
+slides-deck-refine-error = La modifica è stata rifiutata.
+
+# CRM quote/order approval (#3077)
+crm-approve = Approva
+crm-approved = Approvato
+crm-approve-failed = Approvazione non riuscita
+crm-quote-product = Prodotto
+crm-quote-no-product = Nessun prodotto dal catalogo
+sheet-delete-workbook = Elimina cartella
+sheet-delete-confirm = Eliminare questa cartella per tutti coloro con cui è condivisa?
+sheet-delete-done = Cartella eliminata

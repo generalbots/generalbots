@@ -35,6 +35,10 @@ SKIP_PARTS = ("/vendor/", "/node_modules/")
 VH100 = re.compile(r"\b100vh\b")
 HOVER = re.compile(r"\b(?:mouseenter|mouseleave|mouseover|mouseout)\b")
 BP_SPACE = re.compile(r"\(\s*(?:min|max)-width\s*:\s*\d+\s+px")
+# A CSS block comment: dropped before rules are paired, so a comment is
+# never mistaken for a selector carrying the next rule's sizing declarations.
+BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+
 SIZE = re.compile(r"\b(?:min-height|height|min-width|width)\s*:\s*(\d+(?:\.\d+)?)px\b")
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 INTERACTIVE = re.compile(
@@ -67,7 +71,12 @@ def measure(files: list[Path] | None = None) -> dict[str, int]:
         counts["hover_only"] += len(HOVER.findall(text))
         counts["bp_space"] += len(BP_SPACE.findall(text))
         if path.suffix == ".css":
-            for selector, body in RULE.findall(text):
+            # A comment sitting between two rules would otherwise be paired
+            # with the following rule's body, so a sizing declaration in the
+            # next rule gets blamed on the comment's selector. Drop comments
+            # before the rules are paired.
+            css = BLOCK_COMMENT_RE.sub("", text)
+            for selector, body in RULE.findall(css):
                 if not INTERACTIVE.search(selector):
                     continue
                 for value in SIZE.findall(body):

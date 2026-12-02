@@ -82,10 +82,7 @@ pub async fn delete_clip(
 ) -> impl IntoResponse {
     let engine = VideoEngine::new(state.conn.clone());
     match engine.delete_clip(clip_id).await {
-        Ok(()) => (
-            StatusCode::NO_CONTENT,
-            axum::Json(serde_json::json!({})),
-        ),
+        Ok(()) => (StatusCode::NO_CONTENT, axum::Json(serde_json::json!({}))),
         Err(e) => {
             log::error!("Failed to delete clip: {e}");
             (

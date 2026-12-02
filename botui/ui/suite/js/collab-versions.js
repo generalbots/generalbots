@@ -166,7 +166,11 @@
 
   function doRestore(id) {
     var restore = function () {
-      api("/api/collab/versions/" + encodeURIComponent(id))
+      // #3058 — restoring used to fetch the old snapshot and hand it to the app
+      // without ever making it current, so history stayed at N versions and a
+      // reload brought the pre-restore document back. The append-only endpoint
+      // creates the new current version and records the restore in the feed.
+      api("/api/collab/versions/" + encodeURIComponent(id) + "/restore", { method: "POST" })
         .then(function (detail) {
           if (typeof state.onRestore === "function") state.onRestore(detail.content);
           load();

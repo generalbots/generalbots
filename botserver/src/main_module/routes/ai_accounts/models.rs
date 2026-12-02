@@ -24,8 +24,13 @@ fn cli_or_error(
     provider: &str,
 ) -> Result<(&'static str, botagent::cli_models::Cli), ApiError> {
     let provider = provider_or_error(locale, provider)?;
-    let cli = m::cli_for(provider)
-        .ok_or_else(|| err(locale, StatusCode::BAD_REQUEST, "error-ai-account-unknown-provider"))?;
+    let cli = m::cli_for(provider).ok_or_else(|| {
+        err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-ai-account-unknown-provider",
+        )
+    })?;
     Ok((provider, cli))
 }
 

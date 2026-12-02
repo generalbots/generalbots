@@ -104,9 +104,17 @@ pub async fn handle_load_sheet(
         )
     })?;
 
+    let sheet_id = botsheet_core::state::resolve_sheet_id(&state, &user_id, sheet_id).await;
+    if sheet_id.is_empty() {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Sheet not found" })),
+        ));
+    }
+
     let session = state
         .sessions
-        .get_or_load(&state, &user_id, sheet_id)
+        .get_or_load(&state, &user_id, &sheet_id)
         .await
         .map_err(|e| {
             (

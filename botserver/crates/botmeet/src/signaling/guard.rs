@@ -18,7 +18,7 @@ use uuid::Uuid;
 use botcore::shared::state::AppState;
 use botsecurity::auth::AuthenticatedUser;
 
-use super::{handle_authenticated_signaling_socket, new_signaling_rooms, SignalingRooms};
+use super::{handle_authenticated_signaling_socket, shared_signaling_rooms, SignalingRooms};
 
 /// A single `meeting_participants` fact reduced to its two security-relevant
 /// columns: the room and the verified user that belongs to it.
@@ -164,7 +164,7 @@ pub async fn authenticated_signaling_websocket(
         .get::<SignalingRooms>()
         .await
         .map(|arc| (*arc).clone())
-        .unwrap_or_else(new_signaling_rooms);
+        .unwrap_or_else(shared_signaling_rooms);
 
     ws.on_upgrade(move |socket| {
         handle_authenticated_signaling_socket(socket, room_id, state, rooms, identity)

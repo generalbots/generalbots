@@ -2,7 +2,7 @@
 
 # API / connectors
 
-25 routes in the `connectors` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+23 routes in the `connectors` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -20,8 +20,6 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/connectors/search` | schema not modeled | no | `botserver/crates/botconnectors/src/api.rs` |
 | GET | `/connectors` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/connectors` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| DELETE | `/connectors/:param/connect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| GET | `/connectors/:param/connect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/connectors/:param/connect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | DELETE | `/connectors/:param/disconnect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | GET | `/connectors/:param/disconnect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |

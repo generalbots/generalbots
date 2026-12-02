@@ -6,7 +6,9 @@ use std::time::Duration;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
-use super::state::{save_sheet_to_drive, SheetState};
+use super::state::{
+    can_read_sheet, resolve_shared_sheet_access_async, save_sheet_to_drive, SheetState,
+};
 use crate::dependency_graph::DepGraph;
 use crate::types::Spreadsheet;
 
@@ -33,6 +35,9 @@ pub struct SheetSession {
     pub oplog: Mutex<Vec<SheetOp>>,
     pub last_access: AtomicI64,
     dirty: AtomicBool,
+    /// Set by `close` when the workbook is being deleted: a persist that was
+    /// already scheduled must never write it back (#3052).
+    deleted: AtomicBool,
     save_handle: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
@@ -46,6 +51,7 @@ impl SheetSession {
             oplog: Mutex::new(Vec::new()),
             last_access: AtomicI64::new(Utc::now().timestamp()),
             dirty: AtomicBool::new(false),
+            deleted: AtomicBool::new(false),
             save_handle: Mutex::new(None),
         })
     }
@@ -106,6 +112,14 @@ impl SheetSession {
 
     /// Writes the current state to Drive; runs the xlsx save-back hook too.
     pub async fn persist_now(&self, state: &SheetState) -> Result<(), String> {
+        // A deleted workbook must stay deleted: a debounced save scheduled
+        // before the delete used to recreate `.json` + sidecar seconds later,
+        // which is why `delete` reported success while the sheet still loaded
+        // (#3052).
+        if self.deleted.load(Ordering::SeqCst) {
+            log::debug!("sheet session persist skipped: workbook deleted");
+            return Ok(());
+        }
         let owner = {
             let sheet = self.sheet.read().await;
             sheet.owner_id.clone()
@@ -123,6 +137,17 @@ impl SheetSession {
             Err(poisoned) => poisoned.into_inner(),
         };
         log.iter().filter(|op| op.seq > since_seq).cloned().collect()
+    }
+
+    /// Stops a pending debounced save so a deleted workbook cannot be rewritten.
+    fn abort_scheduled_save(&self) {
+        let mut handle = match self.save_handle.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(handle) = handle.take() {
+            handle.abort();
+        }
     }
 
     pub fn is_dirty(&self) -> bool {
@@ -144,14 +169,22 @@ pub struct SessionStore {
 
 /// Key of a live session: owner id plus sheet id.
 fn session_key(user_id: &str, sheet_id: &str) -> String {
-    format!("{user_id}:{sheet_id}")
+    // #3051 — a saved workbook has one live session for everyone who can read
+    // it. Keying by owner gave each collaborator a private snapshot, so live
+    // edits never met and the last debounced save overwrote the other's cells.
+    // The unsaved scratch workbook stays private because it has no owner yet.
+    if sheet_id.is_empty() || sheet_id == "current" {
+        format!("{user_id}:{sheet_id}")
+    } else {
+        sheet_id.to_string()
+    }
 }
 
 /// True when `key` belongs to `sheet_id`, whatever owner it was loaded for.
 fn key_targets_sheet(key: &str, sheet_id: &str) -> bool {
     match key.split_once(':') {
         Some((_, id)) => id == sheet_id,
-        None => false,
+        None => key == sheet_id,
     }
 }
 
@@ -220,9 +253,11 @@ impl SessionStore {
     /// Returns the live session for a sheet, loading it from Drive on first
     /// access. Access is denied when the user cannot read the sheet (#789).
     ///
-    /// Sessions are per user (#2127): a cached session is only returned to the
-    /// user id it was created for, so two users can never share the same
-    /// workbook snapshot through the cache.
+    /// One live session per saved workbook (#3051): collaborators share the
+    /// same snapshot so live edits converge and a save writes the merged
+    /// document. A cache hit still re-checks the caller's grant — the collab
+    /// permission store resolves an email invite to the caller's user id —
+    /// so sharing the cache never becomes an access grant (#2127).
     pub async fn get_or_load(
         &self,
         state: &SheetState,
@@ -230,12 +265,30 @@ impl SessionStore {
         sheet_id: &str,
     ) -> Result<Arc<SheetSession>, String> {
         let key = session_key(user_id, sheet_id);
-        {
+        let cached = {
             let map = self.sessions.read().await;
-            if let Some(session) = map.get(&key) {
-                session.touch();
-                return Ok(Arc::clone(session));
+            map.get(&key).map(Arc::clone)
+        };
+        if let Some(session) = cached {
+            session.touch();
+            let readable = {
+                let sheet = session.sheet.read().await;
+                can_read_sheet(user_id, &sheet)
+            };
+            if !readable {
+                // #3052 — the resolver hits Diesel; run it off the worker and
+                // only take the write lock once the grant is resolved.
+                match resolve_shared_sheet_access_async(sheet_id, user_id).await {
+                    Some(access) => {
+                        let mut sheet = session.sheet.write().await;
+                        for (key, role) in access.acl {
+                            sheet.acl.insert(key, role);
+                        }
+                    }
+                    None => return Err("Access denied".to_string()),
+                }
             }
+            return Ok(session);
         }
         let sheet = super::state::load_sheet_by_id(state, user_id, sheet_id).await?;
         if !super::state::can_read_sheet(user_id, &sheet) {
@@ -249,6 +302,23 @@ impl SessionStore {
         }
         map.insert(key, Arc::clone(&session));
         Ok(session)
+    }
+
+    /// Stores a brand-new in-memory workbook for a user and sheet id.
+    ///
+    /// Used by the Sheet app's unsaved "current" scratch workbook: it never
+    /// touches Drive, so a fresh CI/suite account can open the grid without a
+    /// 404 from `get_or_load`.
+    pub async fn insert(
+        &self,
+        user_id: &str,
+        sheet_id: &str,
+        sheet: Spreadsheet,
+    ) -> Arc<SheetSession> {
+        let key = session_key(user_id, sheet_id);
+        let session = SheetSession::new(sheet);
+        let mut map = self.sessions.write().await;
+        Arc::clone(map.entry(key).or_insert(session))
     }
 
     /// Records an operation on a session and schedules the debounced save.
@@ -266,10 +336,14 @@ impl SessionStore {
         seq
     }
 
-    /// Drops every live session of a sheet immediately, persisting the dirty
-    /// ones (used on sheet delete). All owners are closed because deleting the
-    /// workbook invalidates each user's snapshot of it (#2127).
-    pub async fn close(&self, state: &SheetState, sheet_id: &str) {
+    /// Drops every live session of a sheet immediately (used on sheet delete).
+    /// All owners are closed because deleting the workbook invalidates each
+    /// user's snapshot of it (#2127).
+    ///
+    /// A closed session is never persisted: the caller is about to delete the
+    /// workbook, and the previously scheduled debounced save would otherwise
+    /// write `.json` + sidecar straight back into Drive (#3052).
+    pub async fn close(&self, sheet_id: &str) {
         let removed: Vec<Arc<SheetSession>> = {
             let mut map = self.sessions.write().await;
             let keys: Vec<String> = map
@@ -280,149 +354,15 @@ impl SessionStore {
             keys.into_iter().filter_map(|key| map.remove(&key)).collect()
         };
         for session in removed {
+            session.deleted.store(true, Ordering::SeqCst);
+            session.abort_scheduled_save();
             if session.is_dirty() {
-                if let Err(e) = session.persist_now(state).await {
-                    log::warn!("close: sheet session persist failed: {e}");
-                }
+                log::debug!("close: dropping dirty session for deleted sheet {sheet_id}");
             }
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::state::{save_sheet_to_drive, DriveOps};
-    use crate::types::{Spreadsheet, Worksheet};
-    use std::collections::HashMap;
-    use std::sync::Mutex;
-
-    #[derive(Default)]
-    struct MemDrive(Mutex<HashMap<String, Vec<u8>>>);
-
-    #[async_trait::async_trait]
-    impl DriveOps for MemDrive {
-        async fn put_object(
-            &self,
-            _bucket: &str,
-            key: &str,
-            body: Vec<u8>,
-            _content_type: &str,
-        ) -> Result<(), String> {
-            self.0
-                .lock()
-                .map_err(|_| "poisoned".to_string())?
-                .insert(key.to_string(), body);
-            Ok(())
-        }
-
-        async fn get_object(&self, _bucket: &str, key: &str) -> Result<Vec<u8>, String> {
-            self.0
-                .lock()
-                .map_err(|_| "poisoned".to_string())?
-                .get(key)
-                .cloned()
-                .ok_or_else(|| format!("404 {key}"))
-        }
-
-        async fn list_objects(&self, _bucket: &str, prefix: &str) -> Result<Vec<String>, String> {
-            let map = self.0.lock().map_err(|_| "poisoned".to_string())?;
-            Ok(map
-                .keys()
-                .filter(|key| key.starts_with(prefix))
-                .cloned()
-                .collect())
-        }
-
-        async fn delete_object(&self, _bucket: &str, key: &str) -> Result<(), String> {
-            self.0
-                .lock()
-                .map_err(|_| "poisoned".to_string())?
-                .remove(key);
-            Ok(())
-        }
-    }
-
-    fn sheet(owner: &str) -> Spreadsheet {
-        Spreadsheet {
-            id: "s1".to_string(),
-            name: "Report".to_string(),
-            owner_id: owner.to_string(),
-            worksheets: vec![Worksheet::default()],
-            created_at: chrono::Utc::now(),
-            updated_at: chrono::Utc::now(),
-            named_ranges: None,
-            external_links: None,
-            source_bucket: None,
-            source_path: None,
-            source_bytes: None,
-            acl: HashMap::new(),
-        }
-    }
-
-    fn state() -> SheetState {
-        SheetState {
-            drive: Some(Arc::new(MemDrive::default())),
-            on_save: None,
-            sessions: SessionStore::default(),
-            metrics_collector: Arc::new(botcore::shared::analytics::MetricsCollector::new()),
-        }
-    }
-
-    #[tokio::test]
-    async fn a_cached_session_is_never_handed_to_another_user() {
-        let state = state();
-        save_sheet_to_drive(&state, "u-alice", &sheet("u-alice"))
-            .await
-            .expect("alice's sheet is persisted");
-
-        let first = state
-            .sessions
-            .get_or_load(&state, "u-alice", "s1")
-            .await
-            .expect("alice loads her sheet");
-        let again = state
-            .sessions
-            .get_or_load(&state, "u-alice", "s1")
-            .await
-            .expect("alice reuses her live session");
-        assert!(
-            Arc::ptr_eq(&first, &again),
-            "the owner must keep working on the same live document"
-        );
-
-        let stolen = state.sessions.get_or_load(&state, "u-bob", "s1").await;
-        assert!(
-            stolen.is_err(),
-            "bob must never receive alice's live workbook session (#2127)"
-        );
-    }
-
-    #[tokio::test]
-    async fn closing_a_sheet_drops_its_live_session() {
-        let state = state();
-        save_sheet_to_drive(&state, "u-alice", &sheet("u-alice"))
-            .await
-            .expect("sheet persisted");
-
-        let live = state
-            .sessions
-            .get_or_load(&state, "u-alice", "s1")
-            .await
-            .expect("loaded");
-        live.sheet.write().await.name = "Edited in memory".to_string();
-
-        state.sessions.close(&state, "s1").await;
-
-        let reloaded = state
-            .sessions
-            .get_or_load(&state, "u-alice", "s1")
-            .await
-            .expect("reloaded from drive");
-        assert_eq!(
-            reloaded.sheet.read().await.name,
-            "Report",
-            "close must drop the session so the next load reads Drive again"
-        );
-    }
-}
+#[path = "sessions_tests.rs"]
+mod tests;

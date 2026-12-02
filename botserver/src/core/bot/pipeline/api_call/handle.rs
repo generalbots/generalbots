@@ -31,8 +31,16 @@ fn search_citations(result: &serde_json::Value) -> Vec<serde_json::Value> {
     };
     let mut citations = Vec::new();
     for r in results {
-        let title = r.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let url = r.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let title = r
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let url = r
+            .get("url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         if url.is_empty() {
             continue;
         }
@@ -102,9 +110,7 @@ pub(crate) async fn handle_api_call(
         && !super::super::agent_turn::workspace_route_allowed(identity.agent_vm_enabled)
     {
         let msg = super::super::agent_turn::DISABLED_FOR_PERSON;
-        botlog::safe_info!(
-            "api_call '{name}' refused for session {session_id}: Agent/VM is off"
-        );
+        botlog::safe_info!("api_call '{name}' refused for session {session_id}: Agent/VM is off");
         let channel_name = sink.channel_type().to_string();
         let resp = botlib::models::BotResponse::new(
             bot_uuid.to_string(),
@@ -162,12 +168,10 @@ pub(crate) async fn handle_api_call(
     };
 
     // #2562 — API command activity context.
-    let cmd_run = crate::core::bot::pipeline::event_sink::RunContext::new(
-        &session_id.to_string(),
-        "chat",
-    )
-    .with_state(state.clone())
-    .with_scope(bot_uuid, user_id, None);
+    let cmd_run =
+        crate::core::bot::pipeline::event_sink::RunContext::new(&session_id.to_string(), "chat")
+            .with_state(state.clone())
+            .with_scope(bot_uuid, user_id, None);
 
     #[cfg(feature = "consent")]
     let approved_detail = {
@@ -178,7 +182,12 @@ pub(crate) async fn handle_api_call(
         let action_class = super::consent_class::consent_action_class(&name);
         // #2448 criterion 3 — destructive requests are an explicit confirm
         // gate, not a permission grant; label the activity accordingly.
-        let pending_label = if crate::core::bot::consent_gate::destructive_confirm_required(action_class) { "confirm_pending" } else { "pending" };
+        let pending_label =
+            if crate::core::bot::consent_gate::destructive_confirm_required(action_class) {
+                "confirm_pending"
+            } else {
+                "pending"
+            };
         let gate = crate::core::bot::consent_gate::check_with_context(
             user_id,
             &app_id,
@@ -192,13 +201,20 @@ pub(crate) async fn handle_api_call(
             // #2562 — permission activity: needs_input or denied.
             let perm_act = crate::core::bot::pipeline::activity::Activity::started(
                 crate::core::bot::pipeline::activity::ActivityKind::Permission,
-                crate::core::bot::pipeline::activity::permission_summary(&name, pending_label, gate.pending_request.as_ref().map(|r| r.request_id.as_str())),
+                crate::core::bot::pipeline::activity::permission_summary(
+                    &name,
+                    pending_label,
+                    gate.pending_request.as_ref().map(|r| r.request_id.as_str()),
+                ),
             )
             .with_run_id(&cmd_run.run_id);
             if gate.pending_request.is_some() {
-                let waiting = perm_act.needs_input(
-                    crate::core::bot::pipeline::activity::permission_summary(&name, pending_label, gate.pending_request.as_ref().map(|r| r.request_id.as_str())),
-                );
+                let waiting =
+                    perm_act.needs_input(crate::core::bot::pipeline::activity::permission_summary(
+                        &name,
+                        pending_label,
+                        gate.pending_request.as_ref().map(|r| r.request_id.as_str()),
+                    ));
                 crate::core::bot::pipeline::activity::emit_activity(sink, &cmd_run, &waiting).await;
             } else {
                 let denied = perm_act.completed(
@@ -252,10 +268,15 @@ pub(crate) async fn handle_api_call(
     match api_catalog::execute_command(state, bot_uuid, user_id, &name, &params).await {
         Ok(result) => {
             // #2562 — completed activity with the result summary.
-            let done_summary = if cmd_kind == crate::core::bot::pipeline::activity::ActivityKind::DriveList
+            let done_summary = if cmd_kind
+                == crate::core::bot::pipeline::activity::ActivityKind::DriveList
                 || cmd_kind == crate::core::bot::pipeline::activity::ActivityKind::DriveSearch
             {
-                let path = params.get("path").and_then(|v| v.as_str()).or_else(|| params.get("query").and_then(|v| v.as_str())).unwrap_or("");
+                let path = params
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .or_else(|| params.get("query").and_then(|v| v.as_str()))
+                    .unwrap_or("");
                 let entries: Vec<crate::core::bot::pipeline::activity::DriveEntry> = result
                     .get("files")
                     .or_else(|| result.get("results"))
@@ -264,9 +285,17 @@ pub(crate) async fn handle_api_call(
                         arr.iter()
                             .take(crate::core::bot::pipeline::activity::MAX_LIST_ENTRIES)
                             .map(|e| crate::core::bot::pipeline::activity::DriveEntry {
-                                name: e.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string(),
+                                name: e
+                                    .get("name")
+                                    .and_then(|n| n.as_str())
+                                    .unwrap_or("")
+                                    .to_string(),
                                 size: e.get("size").and_then(|s| s.as_u64()).unwrap_or(0),
-                                kind: e.get("kind").and_then(|k| k.as_str()).unwrap_or("file").to_string(),
+                                kind: e
+                                    .get("kind")
+                                    .and_then(|k| k.as_str())
+                                    .unwrap_or("file")
+                                    .to_string(),
                             })
                             .collect()
                     })
@@ -446,4 +475,3 @@ pub(crate) async fn handle_api_call(
         }
     }
 }
-

@@ -1,11 +1,8 @@
 use super::*;
-use crate::forms::{self, FormSubmitRequest};
-use crate::persistence::FormSubmission;
+use crate::form_endpoints::{submit_form, submit_form_html};
 use crate::render_routes::{embed_app, embed_page, preview_app, render_app, render_page};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
+use axum::http::StatusCode;
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
-use botsecurity_core::error_sanitizer::log_and_sanitize_json;
 
 pub fn configure_routes(state: Arc<WebaState>) -> Router {
     Router::new()
@@ -21,6 +18,7 @@ pub fn configure_routes(state: Arc<WebaState>) -> Router {
         .route("/apps/:id/campaign-link", post(set_campaign_link))
         .route("/apps/:id/campaign-clicks", get(campaign_clicks))
         .route("/apps/:id/unpublish", post(unpublish_app))
+        .route("/apps/:id/submissions", get(list_submissions))
         .route("/apps/:id/preview", get(preview_app))
         .route("/render/:slug", get(render_app))
         .route("/render/:slug/*path", get(render_page))
@@ -129,18 +127,25 @@ pub(super) async fn set_campaign_link(
     Path(id): Path<Uuid>,
     Json(req): Json<CampaignLinkRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    if !req.campaign_id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) {
+    let Some(campaign_id) = crate::forms::campaign_id(&req.campaign_id) else {
         return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({"error":"invalid_campaign"}))));
-    }
+    };
     let link;
     {
         let mut apps = state.apps.write().await;
         let app = apps.get_mut(&id).ok_or((StatusCode::NOT_FOUND, Json(serde_json::json!({"error":"not_found"}))))?;
-        link = format!("/render/{}/{}?utm_campaign={}", app.slug, req.page.trim_start_matches('/'), req.campaign_id);
+        // An empty page means the site index: `/render/{slug}` and not
+        // `/render/{slug}/`, which the published snapshot does not own (#3078).
+        let page = req.page.trim_start_matches('/');
+        link = if page.is_empty() {
+            format!("/render/{}?utm_campaign={}", app.slug, campaign_id)
+        } else {
+            format!("/render/{}/{}?utm_campaign={}", app.slug, page, campaign_id)
+        };
         app.config.campaign_link = Some(link.clone());
     }
     state.persist().await;
-    Ok(Json(serde_json::json!({"link":link,"campaign_id":req.campaign_id})))
+    Ok(Json(serde_json::json!({"link":link,"campaign_id":campaign_id})))
 }
 
 /// #2538 — attributed clicks on campaign links to this site's pages.

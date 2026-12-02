@@ -41,6 +41,14 @@ pub struct FormSubmission {
     pub message: Option<String>,
     pub fields: HashMap<String, String>,
     pub source: String,
+    /// Campaign the visitor arrived from (`utm_campaign`). Persisted with the
+    /// snapshot so the attribution survives a restart (#3078).
+    #[serde(default)]
+    pub campaign_id: Option<String>,
+    /// True once the CRM contact/lead write succeeded. A repeated submit for
+    /// the same e-mail reuses this flag instead of creating a second lead.
+    #[serde(default)]
+    pub crm_synced: bool,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }

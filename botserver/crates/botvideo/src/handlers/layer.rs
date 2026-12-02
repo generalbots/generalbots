@@ -82,10 +82,7 @@ pub async fn delete_layer(
 ) -> impl IntoResponse {
     let engine = VideoEngine::new(state.conn.clone());
     match engine.delete_layer(layer_id).await {
-        Ok(()) => (
-            StatusCode::NO_CONTENT,
-            axum::Json(serde_json::json!({})),
-        ),
+        Ok(()) => (StatusCode::NO_CONTENT, axum::Json(serde_json::json!({}))),
         Err(e) => {
             log::error!("Failed to delete layer: {e}");
             (

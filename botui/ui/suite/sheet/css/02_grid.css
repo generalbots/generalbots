@@ -59,7 +59,7 @@
 
 .formula-input:focus {
     outline: none;
-    border-color: var(--sentient-accent, var(--palette-4285f4));
+    border-color: var(--sentient-accent, var(--id-accent));
 }
 .formula-input::placeholder {
     color: var(--sentient-text-muted, var(--id-muted));
@@ -73,11 +73,11 @@
 }
 
 .column-header.selected {
-    background: var(--sentient-accent, var(--palette-4285f4));
+    background: var(--sentient-accent, var(--id-accent));
     color: white;
 }
 .row-header.selected {
-    background: var(--sentient-accent, var(--palette-4285f4));
+    background: var(--sentient-accent, var(--id-accent));
     color: white;
 }
 
@@ -88,7 +88,7 @@
 }
 
 .ss-row-header.row-selected {
-    background: var(--palette-3b82f6);
+    background: var(--id-accent);
     color: var(--id-surface-solid);
 }
 /* Column header resize handle */
@@ -112,7 +112,7 @@
     cursor: row-resize;
 }
 .cell.selected {
-    outline: 2px solid var(--sentient-accent, var(--palette-4285f4));
+    outline: 2px solid var(--sentient-accent, var(--id-accent));
     outline-offset: -1px;
     z-index: 5;
 }
@@ -127,7 +127,7 @@
    ============================================================================= */
 .selection-box {
     position: absolute;
-    border: 2px solid var(--sentient-accent, var(--palette-4285f4));
+    border: 2px solid var(--sentient-accent, var(--id-accent));
     background: var(--sentient-accent-light, color-mix(in srgb, var(--id-accent) 10%, transparent));
     pointer-events: none;
     z-index: 10;
@@ -173,7 +173,7 @@
 }
 
 .ss-tab-add {
-    background: var(--palette-3b82f6);
+    background: var(--id-accent);
     color: white;
     border: none;
     width: 24px;
@@ -187,7 +187,7 @@
 }
 
 .ss-tab-add:hover {
-    background: var(--palette-2563eb);
+    background: var(--id-accent-hover);
 }
 
 .ss-tab {
@@ -215,7 +215,7 @@
 .ss-tab.ss-tab-active {
     background: var(--sheet-tab-active-bg, var(--sheet-bg-elevated, var(--palette-1e293b)));
     color: var(--sheet-fg, var(--palette-f8fafc));
-    border-color: var(--palette-3b82f6);
+    border-color: var(--id-accent);
     font-weight: 600;
 }
 
@@ -244,7 +244,7 @@
 }
 
 .ss-fill-handle:hover {
-    background: var(--palette-60a5fa);
+    background: var(--id-accent-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

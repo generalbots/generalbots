@@ -27,7 +27,7 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 8080 = botserver API · 3000 = suite · 4000 = cloud · 5000 = login
 - Test suite: http://localhost:3000 | cloud: http://localhost:4000 | login: http://localhost:5000
 - Test login here: http://localhost:5000/login
-- **Login/Signup exclusivity:** `login.pragmatismo.com.br` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
+- **Login/Signup exclusivity:** `login.generalbots.org` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
 
 ### Mandatory Browser Testing
 - 🚨 **ALL bot tests MUST be done via browser (Chrome CDP port 9222).** ❌ FORBIDDEN to use WebSocket (node wscat, direct WS scripts) — only the browser reflects the real state of chat, suggestions, buttons, network errors.
@@ -128,7 +128,7 @@ Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 |------|---------|--------|---------|------|---------|
 | **3000** | Suite (botui) | `localhost:3000` | `botui/ui/suite/*.html` — HTMX apps, chat, desktop | ✅ GB_LOGIN_URL injected | Reverse proxy → botserver `/api/*`, `/ws` |
 | **4000** | Cloud (botui) | `localhost:4000` | `botui/ui/cloud/*.html` — store, dashboard, plans, offers | ❌ No login/signup — redirects → 5000 | URL rewriting (`/store` → `store.html`), GB_LOGIN_URL injected |
-| **5000** | Login (botui) | `login.pragmatismo.com.br` | `botui/ui/login/*.html` — login, signup | ✅ Only domain with auth | Serves CSS/JS/images from cloud via proxy |
+| **5000** | Login (botui) | `login.generalbots.org` | `botui/ui/login/*.html` — login, signup | ✅ Only domain with auth | Serves CSS/JS/images from cloud via proxy |
 | **8080** | API (botserver) | `localhost:8080` | API endpoints + fragments | ✅ Bearer token | `/api/*`, `/cloud/partials/*`, `/ws` |
 | **—** | Desktop (botapp) | Tauri 2 | Shell wrapper | N/A | N/A |
 
@@ -849,9 +849,9 @@ All crates MUST use `Some(...)` when the corresponding feature is active:
 | Domain | Port | Serves | Notes |
 |--------|------|--------|-------|
 | `pragmatismo.com.br` | Caddy → 4000 | Landing + Cloud store/Plans | Static landing + cloud UI via botui |
-| `cloud.pragmatismo.com.br` | Caddy → 4000 | Cloud dashboard, store, plans | Same botui cloud server, different proxy route |
-| `chat.pragmatismo.com.br` | Caddy → 8080 | Bot API, WebSocket | Proxied directly to botserver |
-| `login.pragmatismo.com.br` | Caddy → 5000 | Login, signup | Botui login server |
+| `cloud.generalbots.org` | Caddy → 4000 | Cloud dashboard, store, plans | Same botui cloud server, different proxy route |
+| `chat.generalbots.org` | Caddy → 8080 | Bot API, WebSocket | Proxied directly to botserver |
+| `login.generalbots.org` | Caddy → 5000 | Login, signup | Botui login server |
 
 **Store page** (`/store` or `/cloud/store`): served by botui on port 4000 (`botui/ui/cloud/store.html`); loads products via `GET /api/catalog/products` (public). If the API is offline, `calc.js` uses local estimates (fallback).
 
@@ -906,7 +906,7 @@ Requirements when adding/changing an endpoint or feature:
 6. **RBAC-aware exposure:** mark admin-only capabilities (`admin_only: true` on the command, or a row in `rbac_api_permissions` for endpoint prefixes). The catalog filters admin-only entries for non-admin users via `resolve_user_role` — the injected manifest shortens per role, and the executor enforces the same rule server-side. Never rely on prompt text alone for authorization.
 
 ### Step 6: Document
-Add to the matching chapter under `botbook/src/` if user-facing; module README if developer-facing; inline comments; update API docs.
+Add to the matching chapter under `botbook/src/` if user-facing; module README if developer-facing; inline comments; update API docs. Follow `botbook/STYLE.md` (checked by `python3 scripts/botbook_style.py --check`) for paths, titles, nav depth and `Related` links.
 
 ### Step 7: Commit & Deploy
 ```bash
@@ -1113,7 +1113,6 @@ sshpass -p "$PASS" ssh root@<SRV1_HOST> "sudo incus exec bot -- systemctl stop b
 | alm-ci | Forgejo Runner | - | CI runner |
 | proxy | Caddy | 80/443 | Reverse proxy |
 | dns | CoreDNS | 53 | DNS resolution |
-| webmail | Roundcube | behind proxy | PHP-FPM webmail |
 
 **Important:** ALM (Forgejo) listens on port **4747**, not 3000. Runner token stored in `action_runner_token` table in `PROD-ALM` database.
 
@@ -1168,11 +1167,11 @@ sudo incus exec <container> -- ss -tlnp                         # listening port
 ### Quick Health Check
 ```bash
 sudo incus list --format csv
-for c in dns proxy tables system email webmail alm alm-ci drive; do
+for c in dns proxy tables system email alm alm-ci drive; do
   echo -n "$c: "
   sudo incus exec $c -- pgrep -a $(case $c in
     dns) echo "coredns";; proxy) echo "caddy";; tables) echo "postgres";;
-    system) echo "botserver";; email) echo "stalwart";; webmail) echo "php-fpm";;
+    system) echo "botserver";; email) echo "stalwart";;
     alm) echo "forgejo";; alm-ci) echo "runner";; drive) echo "otterio";;
     esac) >/dev/null && echo OK || echo FAIL
 done
@@ -1200,7 +1199,7 @@ nc -zv <container-ip> <port>                      # port connectivity
 |---------|--------|-----------|
 | **DNS (CoreDNS)** | `/opt/gbo/conf/Corefile` | Zones `/opt/gbo/data/<domain>.zone`; test `dig @<dns-container-ip> <domain>` |
 | **Database (PostgreSQL)** | `/opt/gbo/data` | Backup `pg_dump -U postgres -F c -f /tmp/backup.dump <dbname>`; Restore `pg_restore -U postgres -d <dbname> /tmp/backup.dump` |
-| **Email (Stalwart)** | `/opt/gbo/conf/config.toml` | DKIM: TXT records `selector._domainkey.<domain>`; webmail behind proxy |
+| **Email (Stalwart)** | `/opt/gbo/conf/config.toml` | DKIM: TXT records `selector._domainkey.<domain>` |
 | **Proxy (Caddy)** | `/opt/gbo/conf/config` | Backup before edit; `caddy validate --config`; `caddy reload --config` |
 | **Storage (OtterIO/Drive)** | `/opt/gbo/data` | Console behind proxy; internal API `http://127.0.0.1:9100` (dev stack); buckets `{botname}.gbai`; creds in Vault `secret/gbo/drive` |
 | **Bot System** | `/opt/gbo/bin/botserver` | BotServer + Valkey (port 6379) |

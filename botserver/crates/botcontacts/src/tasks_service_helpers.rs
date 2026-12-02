@@ -56,13 +56,14 @@ pub(crate) fn fetch_task_contacts_db(
     let task_row = tasks::table
         .filter(tasks::id.eq(task_id))
         .select((tasks::id, tasks::assignee_id, tasks::created_at))
-        .first::<(Uuid, Option<Uuid>, DateTime<Utc>)>(&mut conn)
+        .first::<(Uuid, Option<Uuid>, Option<DateTime<Utc>>)>(&mut conn)
         .optional()
         .map_err(|e: diesel::result::Error| TasksIntegrationError::DatabaseError(e.to_string()))?;
 
     let mut task_contacts = Vec::new();
 
     if let Some((tid, assignee_id, created_at)) = task_row {
+        let created_at = created_at.unwrap_or_else(Utc::now);
         if let Some(aid) = assignee_id {
         let person_email: Option<String> = people::table
             .filter(people::id.eq(aid))
@@ -113,8 +114,8 @@ pub(crate) fn fetch_contact_tasks_db(
     struct TaskRow {
         id: Uuid, title: String, description: Option<String>,
         status: String, priority: String, due_date: Option<DateTime<Utc>>,
-        project_id: Option<Uuid>, progress: i32,
-        created_at: DateTime<Utc>, updated_at: DateTime<Utc>,
+        project_id: Option<Uuid>, progress: Option<i32>,
+        created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>,
     }
 
     let rows: Vec<TaskRow> = db_query
@@ -139,7 +140,9 @@ pub(crate) fn fetch_contact_tasks_db(
                 id: row.id, title: row.title, description: row.description,
                 status: row.status, priority: row.priority, due_date: row.due_date,
                 project_id: row.project_id, project_name: None,
-                progress: row.progress as u8, created_at: row.created_at, updated_at: row.updated_at,
+                progress: row.progress.unwrap_or(0) as u8,
+                created_at: row.created_at.unwrap_or_else(Utc::now),
+                updated_at: row.updated_at.unwrap_or_else(Utc::now),
             },
         }
     }).collect())

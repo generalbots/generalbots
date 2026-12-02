@@ -8,6 +8,10 @@ pub async fn handle_save_sheet(
     Json(req): Json<SaveRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let user_name = user
+        .as_deref()
+        .map(|value| value.name.clone())
+        .unwrap_or_else(Default::default);
     // #2530 — every JSON save is gated as `OfficeJsonSave`: a full snapshot
     // carries the whole worksheet set, a rename/flush almost nothing. The
     // typed refusal (413/507/429) is returned verbatim, so no save is silently
@@ -46,6 +50,9 @@ pub async fn handle_save_sheet(
             })?;
         {
             let mut sheet = session.sheet.write().await;
+            if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name) {
+                return Err(acl_denied());
+            }
             sheet.name = name.to_string();
             sheet.updated_at = Utc::now();
         }
@@ -79,6 +86,9 @@ pub async fn handle_save_sheet(
                 })?;
             {
                 let mut sheet = session.sheet.write().await;
+                if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name) {
+                    return Err(acl_denied());
+                }
                 if let Some(name) = req.name.as_deref() {
                     sheet.name = name.to_string();
                 }
@@ -126,7 +136,14 @@ pub async fn handle_save_sheet(
     // source bucket/path/bytes are what lets the save-back patch the opened
     // workbook instead of regenerating one.
     let mut sheet = match load_sheet_from_drive(&state, &user_id, &Some(sheet_id.clone())).await {
-        Ok(existing) => existing,
+        Ok(existing) => {
+            // A view-only or comment-only grant must not become a write just
+            // because the save body is a full snapshot (#3053).
+            if !crate::auth::acl_allows_edit(&existing.owner_id, &existing.acl, &user_id, &user_name) {
+                return Err(acl_denied());
+            }
+            existing
+        }
         Err(_) => crate::storage::create_new_spreadsheet(&user_id),
     };
     sheet.id = sheet_id.clone();
@@ -164,7 +181,7 @@ pub async fn handle_delete_sheet(
     Json(req): Json<LoadQuery>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
-    let id = req
+    let requested = req
         .id
         .as_deref()
         .map(str::trim)
@@ -176,7 +193,34 @@ pub async fn handle_delete_sheet(
             )
         })?;
 
-    if let Err(e) = delete_sheet_from_drive(&state, &user_id, id).await {
+    // #3052 — the grid can delete while bound to the `current` placeholder.
+    // Deleting a literal `current.json` (which never exists) answered success
+    // and left the workbook untouched, so resolve the id first.
+    let id = botsheet_core::state::resolve_sheet_id(&state, &user_id, requested).await;
+    if id.is_empty() || id == "current" {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({
+                "error": botsheet_core::state::SHEET_NOT_FOUND,
+                "code": "sheet_not_found",
+            })),
+        ));
+    }
+
+    // #3052 — close the live session BEFORE deleting: `close` used to persist a
+    // dirty snapshot after the delete, which recreated the workbook in Drive.
+    state.sessions.close(&id).await;
+
+    if let Err(e) = delete_sheet_from_drive(&state, &user_id, &id).await {
+        if e == botsheet_core::state::SHEET_NOT_FOUND {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({
+                    "error": botsheet_core::state::SHEET_NOT_FOUND,
+                    "code": "sheet_not_found",
+                })),
+            ));
+        }
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -184,10 +228,9 @@ pub async fn handle_delete_sheet(
             ),
         ));
     }
-    state.sessions.close(&state, id).await;
 
     Ok(Json(SaveResponse {
-        id: id.to_string(),
+        id,
         success: true,
         message: Some("Sheet deleted".to_string()),
     }))
@@ -245,6 +288,18 @@ pub async fn handle_sheet_ops(
     })))
 }
 
+/// Typed refusal for a caller whose grant does not allow editing (#3053).
+fn acl_denied() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::FORBIDDEN,
+        Json(serde_json::json!({
+            "error": "This share does not allow editing",
+            "code": "sheet_acl_denied",
+            "reason": "insufficient-role",
+        })),
+    )
+}
+
 #[derive(serde::Deserialize, Default)]
 pub struct OpsQuery {
     #[serde(default)]
@@ -258,9 +313,22 @@ pub async fn handle_share_sheet(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
+    // #3052 — the share dialog can post the placeholder id "current" before the
+    // grid knows the saved id; anchor every grant to a real workbook.
+    let resolved_id = botsheet_core::state::resolve_sheet_id(&state, &user_id, &req.sheet_id).await;
+    if resolved_id.is_empty() {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "Save the workbook before sharing it",
+                "code": "sheet_not_saved",
+            })),
+        ));
+    }
+
     let session = state
         .sessions
-        .get_or_load(&state, &user_id, &req.sheet_id)
+        .get_or_load(&state, &user_id, &resolved_id)
         .await
         .map_err(|e| {
             (
@@ -279,14 +347,32 @@ pub async fn handle_share_sheet(
 
     // Share by explicit user id when provided, otherwise key the grant by the
     // email so a future email-to-id resolution can migrate it (#789).
-    let grant_key = req.user_id.unwrap_or_else(|| req.email.clone());
+    let grant_key = req.user_id.clone().unwrap_or_else(|| req.email.clone());
     sheet.acl.insert(grant_key, req.permission.clone());
+    // #3052 — the dialog posts the placeholder id "current"; the grant must be
+    // stored against the workbook's real id or the shared loader never finds it.
+    let real_id = sheet.id.clone();
+
+    // #3051 — the shared loader reads `resource_permissions`, not the workbook
+    // ACL, so sharing here alone left the grantee with 404. Persist the same
+    // grant the Docs/Slides dialog writes, through the sheet-core helper that
+    // owns the diesel dependency.
+    {
+        let sheet_id = real_id.clone();
+        let grantee_id = req.user_id.clone().unwrap_or_else(|| req.email.clone());
+        let role = req.permission.clone();
+        let owner = user_id.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            botsheet_core::state::persist_share_grant(&sheet_id, &owner, &grantee_id, &role);
+        })
+        .await;
+    }
 
     sheet.updated_at = Utc::now();
-    state.sessions.record(&session, &state, &user_id, "share", serde_json::json!({ "sheet_id": req.sheet_id, "email": req.email, "permission": req.permission }));
+    state.sessions.record(&session, &state, &user_id, "share", serde_json::json!({ "sheet_id": real_id, "email": req.email, "permission": req.permission }));
 
     Ok(Json(SaveResponse {
-        id: req.sheet_id,
+        id: real_id,
         success: true,
         message: Some(format!("Shared with {} as {}", req.email, req.permission)),
     }))

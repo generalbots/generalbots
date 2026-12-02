@@ -5,21 +5,14 @@ use diesel::RunQueryDsl;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
+use crate::branch::resolve_branch;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-/// Resolves the caller's tenant branch from the server-minted JWT claims
-/// (issue #734). Falls back to the global nil branch so anonymous/system
-/// callers keep working, but every query is still constrained by the resolved
-/// branch — a tenant can never see another tenant's rows.
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 pub async fn list_deals(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -47,8 +40,8 @@ pub async fn list_deals(headers: HeaderMap) -> Result<Json<serde_json::Value>, (
 
 pub async fn create_deal(headers: HeaderMap, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -71,8 +64,8 @@ pub async fn create_deal(headers: HeaderMap, Json(item): Json<serde_json::Value>
 pub async fn update_deal(headers: HeaderMap, Path(id): Path<String>, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let parsed = Uuid::parse_str(&id).map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     if let Some(stage) = item.get("stage").and_then(|v| v.as_str()) {
         let n = diesel::sql_query("UPDATE sales_deals SET stage = $1 WHERE id = $2 AND branch_id = $3")
@@ -87,8 +80,8 @@ pub async fn update_deal(headers: HeaderMap, Path(id): Path<String>, Json(item):
 
 pub async fn list_contacts(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -110,8 +103,8 @@ pub async fn list_contacts(headers: HeaderMap) -> Result<Json<serde_json::Value>
 
 pub async fn list_activities(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = resolve_branch(&headers, pool);
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
     struct Row {

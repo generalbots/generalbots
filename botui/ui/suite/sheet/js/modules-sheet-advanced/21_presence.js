@@ -141,9 +141,14 @@
     cursor: function (msg) {
       if (!msg) return;
       const cell = resolveCell(msg);
-      if (!cell) return;
+      if (!cell) {
+        // #3050 — a blur sends a cursor frame without a row/col; the peer must
+        // drop the overlay instead of leaving a stale highlight on screen.
+        removeCursor(msg.user_id);
+        return;
+      }
       const name = msg.user_name || msg.userId || "User";
-      const color = msg.user_color || "#3b82f6";
+      const color = msg.user_color || "var(--id-accent, #3b82f6)";
       // textContent is used below, so the name is safe without escaping.
       placeCursor(msg.user_id, name, color, cell.row, cell.col);
     },
@@ -153,7 +158,7 @@
       const cell = resolveCell(msg);
       if (!cell) return;
       const name = msg.user_name || msg.userId || "User";
-      const color = msg.user_color || "#3b82f6";
+      const color = msg.user_color || "var(--id-accent, #3b82f6)";
       showTyping(msg.user_id, name, color, cell.row, cell.col);
     },
 

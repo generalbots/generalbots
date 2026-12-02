@@ -23,7 +23,7 @@ chrono = { workspace = true, features = ["clock", "std"] }
 uuid = { workspace = true, features = ["v4", "serde"] }
 log = { workspace = true }
 anyhow = { workspace = true }
-reqwest = { workspace = true, features = ["rustls-tls", "json"] }
+reqwest = { workspace = true, features = ["rustls-tls", "json", "multipart"] }
 urlencoding = { workspace = true }
 futures = { workspace = true }
 async-trait = { workspace = true }

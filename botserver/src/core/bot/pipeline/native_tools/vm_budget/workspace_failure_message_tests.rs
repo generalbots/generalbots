@@ -4,7 +4,6 @@
 
 use super::*;
 
-
 #[test]
 fn empty_reason_keeps_a_short_call_to_action() {
     let message = workspace_failure_message("   ", 60_000);

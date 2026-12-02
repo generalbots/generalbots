@@ -43,8 +43,16 @@ fn query<T: redis::FromRedisValue>(cmd: &mut redis::Cmd, conn: &mut redis::Conne
 fn auth_is_required_and_checked() {
     let cache = cache();
     let mut anonymous = connect(&format!("redis://{}", cache.addr));
-    let refused = redis::cmd("GET").arg("k").query::<Option<String>>(&mut anonymous);
-    assert_eq!(refused.err().and_then(|e| e.code().map(str::to_string)).as_deref(), Some("NOAUTH"));
+    let refused = redis::cmd("GET")
+        .arg("k")
+        .query::<Option<String>>(&mut anonymous);
+    assert_eq!(
+        refused
+            .err()
+            .and_then(|e| e.code().map(str::to_string))
+            .as_deref(),
+        Some("NOAUTH")
+    );
     let refused_ping = redis::cmd("PING").query::<String>(&mut anonymous);
     assert!(refused_ping.is_err());
 
@@ -52,8 +60,14 @@ fn auth_is_required_and_checked() {
         .and_then(|client| client.get_connection());
     assert!(wrong.is_err());
 
-    let mut with_user = connect(&format!("redis://default:{}@{}", cache.shared.password, cache.addr));
-    assert_eq!(query::<String>(&mut redis::cmd("PING"), &mut with_user), "PONG");
+    let mut with_user = connect(&format!(
+        "redis://default:{}@{}",
+        cache.shared.password, cache.addr
+    ));
+    assert_eq!(
+        query::<String>(&mut redis::cmd("PING"), &mut with_user),
+        "PONG"
+    );
 
     let mut late = connect(&format!("redis://{}", cache.addr));
     let auth: String = query(redis::cmd("AUTH").arg(&cache.shared.password), &mut late);
@@ -66,7 +80,15 @@ fn set_nx_ex_answers_nil_the_second_time() {
     let cache = cache();
     let mut conn = connect(&cache.url());
     let set = |conn: &mut redis::Connection| -> Option<String> {
-        query(redis::cmd("SET").arg("dedup").arg("1").arg("NX").arg("EX").arg(600_i64), conn)
+        query(
+            redis::cmd("SET")
+                .arg("dedup")
+                .arg("1")
+                .arg("NX")
+                .arg("EX")
+                .arg(600_i64),
+            conn,
+        )
     };
     assert_eq!(set(&mut conn).as_deref(), Some("OK"));
     assert_eq!(set(&mut conn), None);
@@ -83,15 +105,34 @@ fn setex_and_px_keys_expire() {
     let _: () = query(redis::cmd("SETEX").arg("token").arg(30).arg("v"), &mut conn);
     let ttl: i64 = query(redis::cmd("TTL").arg("token"), &mut conn);
     assert!((29..=30).contains(&ttl), "ttl {ttl}");
-    let _: () = query(redis::cmd("SET").arg("short").arg("v").arg("PX").arg(60), &mut conn);
+    let _: () = query(
+        redis::cmd("SET").arg("short").arg("v").arg("PX").arg(60),
+        &mut conn,
+    );
     let _: () = query(redis::cmd("SET").arg("forever").arg("v"), &mut conn);
-    assert_eq!(query::<i64>(redis::cmd("TTL").arg("forever"), &mut conn), -1);
+    assert_eq!(
+        query::<i64>(redis::cmd("TTL").arg("forever"), &mut conn),
+        -1
+    );
     thread::sleep(Duration::from_millis(120));
-    assert_eq!(query::<Option<String>>(redis::cmd("GET").arg("short"), &mut conn), None);
-    assert_eq!(query::<i64>(redis::cmd("EXISTS").arg("short").arg("forever"), &mut conn), 1);
-    assert_eq!(query::<i64>(redis::cmd("EXPIRE").arg("forever").arg(100), &mut conn), 1);
+    assert_eq!(
+        query::<Option<String>>(redis::cmd("GET").arg("short"), &mut conn),
+        None
+    );
+    assert_eq!(
+        query::<i64>(redis::cmd("EXISTS").arg("short").arg("forever"), &mut conn),
+        1
+    );
+    assert_eq!(
+        query::<i64>(redis::cmd("EXPIRE").arg("forever").arg(100), &mut conn),
+        1
+    );
     assert!(query::<i64>(redis::cmd("PTTL").arg("forever"), &mut conn) > 99_000);
-    let bad = redis::cmd("SETEX").arg("k").arg(0).arg("v").query::<()>(&mut conn);
+    let bad = redis::cmd("SETEX")
+        .arg("k")
+        .arg(0)
+        .arg("v")
+        .query::<()>(&mut conn);
     assert!(bad.is_err());
 }
 
@@ -99,12 +140,21 @@ fn setex_and_px_keys_expire() {
 fn keys_and_scan_follow_patterns() {
     let cache = cache();
     let mut conn = connect(&cache.url());
-    for key in ["jwt_blacklist:a", "jwt_blacklist:b", "jwt_blacklist:c", "other:a", "sugg[1]"] {
+    for key in [
+        "jwt_blacklist:a",
+        "jwt_blacklist:b",
+        "jwt_blacklist:c",
+        "other:a",
+        "sugg[1]",
+    ] {
         let _: () = query(redis::cmd("SET").arg(key).arg("1"), &mut conn);
     }
     let mut keys: Vec<String> = query(redis::cmd("KEYS").arg("jwt_blacklist:*"), &mut conn);
     keys.sort();
-    assert_eq!(keys, ["jwt_blacklist:a", "jwt_blacklist:b", "jwt_blacklist:c"]);
+    assert_eq!(
+        keys,
+        ["jwt_blacklist:a", "jwt_blacklist:b", "jwt_blacklist:c"]
+    );
     let escaped: Vec<String> = query(redis::cmd("KEYS").arg("sugg\\[1]"), &mut conn);
     assert_eq!(escaped, ["sugg[1]"]);
 
@@ -113,7 +163,12 @@ fn keys_and_scan_follow_patterns() {
     let mut steps = 0;
     loop {
         let (next, batch): (u64, Vec<String>) = query(
-            redis::cmd("SCAN").arg(cursor).arg("MATCH").arg("jwt_blacklist:*").arg("COUNT").arg(2),
+            redis::cmd("SCAN")
+                .arg(cursor)
+                .arg("MATCH")
+                .arg("jwt_blacklist:*")
+                .arg("COUNT")
+                .arg(2),
             &mut conn,
         );
         for key in batch {
@@ -153,7 +208,12 @@ fn scan_i64_cursor_many_keys_with_delete() {
     loop {
         assert!(cursor >= 0, "cursor {cursor} is negative");
         let (next_cursor, keys): (i64, Vec<String>) = query(
-            redis::cmd("SCAN").arg(cursor).arg("MATCH").arg("jwt_blacklist:*").arg("COUNT").arg(10),
+            redis::cmd("SCAN")
+                .arg(cursor)
+                .arg("MATCH")
+                .arg("jwt_blacklist:*")
+                .arg("COUNT")
+                .arg(10),
             &mut conn,
         );
         assert!(next_cursor >= 0, "next_cursor {next_cursor} is negative");
@@ -171,7 +231,12 @@ fn scan_i64_cursor_many_keys_with_delete() {
         }
         assert!(iterations <= key_count, "SCAN did not terminate");
     }
-    assert!(seen.len() >= key_count - 3, "seen {} keys, expected >= {}", seen.len(), key_count - 3);
+    assert!(
+        seen.len() >= key_count - 3,
+        "seen {} keys, expected >= {}",
+        seen.len(),
+        key_count - 3
+    );
     assert!(!seen.contains("other_key"));
 }
 
@@ -179,16 +244,48 @@ fn scan_i64_cursor_many_keys_with_delete() {
 fn sets_and_hashes() {
     let cache = cache();
     let mut conn = connect(&cache.url());
-    assert_eq!(query::<i64>(redis::cmd("SADD").arg("s").arg("a").arg("b").arg("a"), &mut conn), 2);
+    assert_eq!(
+        query::<i64>(
+            redis::cmd("SADD").arg("s").arg("a").arg("b").arg("a"),
+            &mut conn
+        ),
+        2
+    );
     let mut members: Vec<String> = query(redis::cmd("SMEMBERS").arg("s"), &mut conn);
     members.sort();
     assert_eq!(members, ["a", "b"]);
-    assert_eq!(query::<Vec<String>>(redis::cmd("SMEMBERS").arg("none"), &mut conn), Vec::<String>::new());
-    assert_eq!(query::<i64>(redis::cmd("HSET").arg("h").arg("ctx").arg("inactive"), &mut conn), 1);
-    assert_eq!(query::<i64>(redis::cmd("HSET").arg("h").arg("ctx").arg("active"), &mut conn), 0);
-    assert_eq!(query::<Option<String>>(redis::cmd("HGET").arg("h").arg("ctx"), &mut conn).as_deref(), Some("active"));
-    let wrong = redis::cmd("GET").arg("s").query::<Option<String>>(&mut conn);
-    assert_eq!(wrong.err().and_then(|e| e.code().map(str::to_string)).as_deref(), Some("WRONGTYPE"));
+    assert_eq!(
+        query::<Vec<String>>(redis::cmd("SMEMBERS").arg("none"), &mut conn),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        query::<i64>(
+            redis::cmd("HSET").arg("h").arg("ctx").arg("inactive"),
+            &mut conn
+        ),
+        1
+    );
+    assert_eq!(
+        query::<i64>(
+            redis::cmd("HSET").arg("h").arg("ctx").arg("active"),
+            &mut conn
+        ),
+        0
+    );
+    assert_eq!(
+        query::<Option<String>>(redis::cmd("HGET").arg("h").arg("ctx"), &mut conn).as_deref(),
+        Some("active")
+    );
+    let wrong = redis::cmd("GET")
+        .arg("s")
+        .query::<Option<String>>(&mut conn);
+    assert_eq!(
+        wrong
+            .err()
+            .and_then(|e| e.code().map(str::to_string))
+            .as_deref(),
+        Some("WRONGTYPE")
+    );
 }
 
 #[test]
@@ -196,13 +293,30 @@ fn connection_commands_answer_and_unknown_commands_fail() {
     let cache = cache();
     let mut conn = connect(&format!("{}/3", cache.url()));
     assert_eq!(query::<String>(&mut redis::cmd("PING"), &mut conn), "PONG");
-    let setinfo: String = query(redis::cmd("CLIENT").arg("SETINFO").arg("LIB-NAME").arg("x"), &mut conn);
+    let setinfo: String = query(
+        redis::cmd("CLIENT").arg("SETINFO").arg("LIB-NAME").arg("x"),
+        &mut conn,
+    );
     assert_eq!(setinfo, "OK");
-    assert_eq!(query::<String>(redis::cmd("CLIENT").arg("SETNAME").arg("n"), &mut conn), "OK");
-    assert_eq!(query::<String>(redis::cmd("SELECT").arg(0), &mut conn), "OK");
-    assert_eq!(query::<i64>(redis::cmd("PUBLISH").arg("ch").arg("m"), &mut conn), 0);
+    assert_eq!(
+        query::<String>(redis::cmd("CLIENT").arg("SETNAME").arg("n"), &mut conn),
+        "OK"
+    );
+    assert_eq!(
+        query::<String>(redis::cmd("SELECT").arg(0), &mut conn),
+        "OK"
+    );
+    assert_eq!(
+        query::<i64>(redis::cmd("PUBLISH").arg("ch").arg("m"), &mut conn),
+        0
+    );
     assert!(query::<String>(&mut redis::cmd("INFO"), &mut conn).contains("redis_version"));
-    let unknown = redis::cmd("XADD").arg("s").arg("*").arg("f").arg("v").query::<redis::Value>(&mut conn);
+    let unknown = redis::cmd("XADD")
+        .arg("s")
+        .arg("*")
+        .arg("f")
+        .arg("v")
+        .query::<redis::Value>(&mut conn);
     assert!(unknown.is_err_and(|e| e.to_string().contains("unknown command")));
     assert_eq!(query::<String>(&mut redis::cmd("PING"), &mut conn), "PONG");
 }
@@ -278,7 +392,9 @@ async fn async_clients_share_the_keyspace() {
         .await
         .unwrap_or_else(|e| panic!("async SMEMBERS failed: {e}"));
     assert_eq!(members.len(), 16);
-    let unknown = redis::cmd("NOPE").query_async::<redis::Value>(&mut second).await;
+    let unknown = redis::cmd("NOPE")
+        .query_async::<redis::Value>(&mut second)
+        .await;
     assert!(unknown.is_err());
     let pong: String = redis::cmd("PING")
         .query_async(&mut second)
@@ -293,13 +409,22 @@ fn memory_bound_evicts_expired_then_soonest_then_any() {
     let later = std::time::Instant::now() + Duration::from_secs(60);
     let soon = std::time::Instant::now() + Duration::from_secs(5);
     store.put(b"keep".to_vec(), Entry::new(Value::Str(vec![0; 400]), None));
-    store.put(b"later".to_vec(), Entry::new(Value::Str(vec![0; 400]), Some(later)));
-    store.put(b"soon".to_vec(), Entry::new(Value::Str(vec![0; 400]), Some(soon)));
+    store.put(
+        b"later".to_vec(),
+        Entry::new(Value::Str(vec![0; 400]), Some(later)),
+    );
+    store.put(
+        b"soon".to_vec(),
+        Entry::new(Value::Str(vec![0; 400]), Some(soon)),
+    );
     store.put(b"big".to_vec(), Entry::new(Value::Str(vec![0; 700]), None));
     assert!(store.get(b"soon").is_none());
     assert!(store.get(b"big").is_some() && store.get(b"keep").is_some());
     assert!(store.used() <= 2_000);
-    store.put(b"huge".to_vec(), Entry::new(Value::Str(vec![0; 1_800]), None));
+    store.put(
+        b"huge".to_vec(),
+        Entry::new(Value::Str(vec![0; 1_800]), None),
+    );
     assert!(store.get(b"huge").is_some());
     assert_eq!(store.len(), 1);
 }

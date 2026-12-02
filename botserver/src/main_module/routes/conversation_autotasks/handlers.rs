@@ -11,8 +11,7 @@ use uuid::Uuid;
 use super::store::{conversation_bot, load_all_rows, load_rows};
 use super::types::{respond, validate_schedule, AutotaskRow, CreateAutotaskRequest, NewAutotask};
 use super::{
-    api_error, api_error_db, resolve_user, workspace, ApiError, STATUS_FAILED,
-    STATUS_ORPHANED,
+    api_error, api_error_db, resolve_user, workspace, ApiError, STATUS_FAILED, STATUS_ORPHANED,
     STATUS_PENDING, STATUS_RUNNING, STATUS_SCHEDULED, STATUS_STOPPED,
 };
 use botschema::conversation_autotasks as table;
@@ -77,7 +76,11 @@ pub async fn create(
     let title = body.title.trim();
     let command = body.command.trim();
     if title.is_empty() || body.schedule.trim().is_empty() || command.is_empty() {
-        return Err(api_error(&locale, StatusCode::BAD_REQUEST, "error-autotask-fields-required"));
+        return Err(api_error(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-autotask-fields-required",
+        ));
     }
     // #2824: `schedule` is interpolated into a root crontab shell snippet, so
     // only a strictly validated, normalized five-field cron expression may
@@ -93,7 +96,11 @@ pub async fn create(
     let next_run_at = validated.next_run_at;
     let kind = body.kind.as_deref().unwrap_or("cron").to_ascii_lowercase();
     if kind != "cron" && kind != "systemd" {
-        return Err(api_error(&locale, StatusCode::BAD_REQUEST, "error-autotask-kind-invalid"));
+        return Err(api_error(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-autotask-kind-invalid",
+        ));
     }
     let bot_id = conversation_bot(&locale, &state, conversation_id, user_id)?;
     let mut conn = state

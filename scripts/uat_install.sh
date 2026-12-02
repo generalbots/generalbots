@@ -77,7 +77,7 @@ print_plan() {
 # test>, UAT_LOGIN_USER/UAT_LOGIN_PASSWORD for step 11, UAT_SOURCE_ROOT for
 # step 22. Results go to UAT_RESULTS_DIR (default /tmp/opencode/uat-install).
 # Run ONE command at a time; read its output before choosing the next step.
-# Excluded from installation: webmail, news (out of scope #2582).
+# Excluded from installation: news (out of scope #2582).
 scripts/uat_install.sh preflight
 scripts/uat_install.sh step 01
 scripts/uat_install.sh step 02 vault

@@ -213,3 +213,11 @@ mail-signatures-empty-action = Créer une signature
 mail-rules-empty-title = Aucune règle pour le moment
 mail-rules-empty-desc = Une règle classe, marque ou supprime automatiquement le courrier entrant, par exemple tout un expéditeur.
 mail-rules-empty-action = Créer une règle
+
+mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Supprimer la pièce jointe
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = Contient des pièces jointes

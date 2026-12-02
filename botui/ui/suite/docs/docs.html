@@ -255,8 +255,10 @@
                 <button class="sidebar-panel-btn" data-i18n="docs-endnotes" hx-post="/suite/docs/fragments/endnotes" hx-vals='{"id":"current"}' hx-target="#docs-panel-body" hx-swap="innerHTML" style="padding:8px;background:var(--palette-1e293b);color:var(--palette-f8fafc);border:1px solid var(--palette-334155);border-radius:4px;cursor:pointer;text-align:left;font-size:12px;">ⁿ Endnotes</button>
                 <button class="sidebar-panel-btn" data-i18n="docs-toc" hx-post="/suite/docs/fragments/toc" hx-vals='{"id":"current"}' hx-target="#docs-panel-body" hx-swap="innerHTML" style="padding:8px;background:var(--palette-1e293b);color:var(--palette-f8fafc);border:1px solid var(--palette-334155);border-radius:4px;cursor:pointer;text-align:left;font-size:12px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1H3z"/><path d="M3 10h18v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Table of contents</button>
                 <button class="sidebar-panel-btn" data-i18n="docs-ai-panel" hx-post="/suite/docs/fragments/ai" hx-vals='{"id":"current"}' hx-target="#docs-panel-body" hx-swap="innerHTML" style="padding:8px;background:var(--palette-1e293b);color:var(--palette-f8fafc);border:1px solid var(--palette-334155);border-radius:4px;cursor:pointer;text-align:left;font-size:12px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><line x1="12" y1="3" x2="12" y2="8"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><line x1="9" y1="16.5" x2="15" y2="16.5"/></svg> AI panel</button>
+                <button class="sidebar-panel-btn" id="docsTranslationBtn" type="button" data-i18n="docs-translation-workspace" style="padding:8px;background:var(--palette-1e293b);color:var(--palette-f8fafc);border:1px solid var(--palette-334155);border-radius:4px;cursor:pointer;text-align:left;font-size:12px;">Translation workspace</button>
                 <div id="docs-panel-body" style="margin-top:8px;"></div>
                 <div id="docs-nav-pane" class="gb-nav-pane"></div>
+                <div id="docs-translation-workspace" class="gb-translation-workspace" hidden></div>
             </div>
         </aside>
 
@@ -267,6 +269,8 @@
     <div class="docs-status-bar" style="display:flex;justify-content:space-between;padding:6px 16px;background:var(--palette-0f172a);border-top:1px solid var(--palette-334155);color:var(--palette-94a3b8);font-size:var(--text-2xs);">
         <span style="display:flex;align-items:center;gap:12px;">
             <span class="save-status" id="saveStatus" role="status" aria-live="polite" style="color:var(--palette-94a3b8);" data-i18n="docs-all-changes-saved">All changes saved</span>
+            <!-- #3012 — the collaborator typing indicator 05_collab.js fills; the text is catalogued (collab-typing-*), the node itself carries none. -->
+            <span id="typing-indicator" role="status" aria-live="polite" style="color:var(--palette-94a3b8);"></span>
             <span id="pageCount" style="color:var(--palette-94a3b8);">1 page</span>
         </span>
         <span id="doc-stats">Document</span>
@@ -279,6 +283,7 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/docs/docs-htmx-loader.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
+<script src="/suite/js/collab-socket.js"></script>
 <script src="/suite/js/collab.js"></script>
 <script src="/suite/js/offline-draft.js"></script>
 <script src="/suite/js/collab-a11y.js"></script>
@@ -414,3 +419,4 @@
 <link rel="stylesheet" href="/suite/docs/docs-kb-citations.css">
 <link rel="stylesheet" href="/suite/docs/docs-large.css">
 <link rel="stylesheet" href="/suite/docs/docs-theme.css">
+<script src="/suite/docs/modules/40_translation_workspace.js"></script>

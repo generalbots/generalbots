@@ -1,0 +1,12 @@
+<!-- #3093 / #3100 — sandbox backend selector: which backend runs a command,
+     what each backend can do, and the session override. Rendered by
+     settings-sandbox-backends.js from GET /api/sandbox/backends and
+     GET /api/sandbox/selection; PUT /api/sandbox/session stores the override. -->
+<section id="sandbox-section" class="settings-section" data-section="sandbox">
+    <div class="section-header">
+        <h1 data-i18n="settings-sandbox-title">Command sandbox</h1>
+        <p class="subtitle" data-i18n="settings-sandbox-intro">Choose the backend that runs a command, and pin it for this session.</p>
+    </div>
+    <div id="sandbox-backends-card"></div>
+    <p id="sandbox-backends-status" role="status" aria-live="polite"></p>
+</section>

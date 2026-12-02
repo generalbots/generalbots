@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OSV_DIR = ROOT / "security/osv"
 VEX_DIR = ROOT / "security/vex"
 VEX_SOURCE = VEX_DIR / "statements.json"
-SYNC_DOC = ROOT / "botbook/src/09-security/advisory-feeds-osv-nvd.md"
+SYNC_DOC = ROOT / "botbook/src/admin/security/advisory-feeds-osv-nvd.md"
 
 
 def _read_json(path: Path) -> dict:

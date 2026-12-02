@@ -32,6 +32,7 @@ var CONSENT_GATE = "botserver/src/core/bot/consent_gate.rs";
 var CONSENT_UI = "botui/ui/suite/chat/modules/40_consent_cards.js";
 var TRANSFER = "botserver/src/main_module/routes/collab_routes/transfer.rs";
 var SHARED_LINK = "botserver/crates/botdocs/src/shared_link.rs";
+var SHARED_GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 var DTO_TESTS = "botserver/src/main_module/routes/collab_routes/dto/dto_tests.rs";
 
 /** Literal substring assertion — no regex metacharacter escaping needed. */
@@ -215,11 +216,11 @@ h.staticTest("#2448 UndoStore persists to consent_audit with outcome markers and
   contains(gate, "pub mod undo;", "undo module is public");
   contains(gate, "pub fn shared_service()", "undo store shares the process-wide pool");
   var marker = span(gate,
-    "let supplied = request.detail.pointer(\"/params/batch_id\")", "let encoded =");
+    "// #2448 criterion 4 — carry only an explicit batch id", "let encoded =");
   contains(marker, "serde_json::Value::as_str", "batch id must be a string");
   contains(marker, "supplied.filter(|id| !id.trim().is_empty())", "empty batch ids are dropped");
   contains(marker, "payload[\"batch_id\"]", "batch id is carried in the marker payload");
-  ordered(marker, "request.detail.pointer(\"/params/batch_id\")", "payload[\"batch_id\"]",
+  ordered(marker, ".pointer(\"/params/batch_id\")", "payload[\"batch_id\"]",
     "the explicit param must be read before it is emitted");
 
   contains(ui, "function batchIdFrom(req) {", "batch-id resolver ships");
@@ -307,11 +308,12 @@ h.staticTest("#2452 transfer_ownership ships with validated target, owner/admin 
   contains(shared, "pub struct SharedDocument {", "shared document response ships");
   contains(shared, "pub read_only: bool,", "read-only marker ships");
   contains(shared, "read_only: true,", "every shared view is read-only");
-  contains(shared, "fn role_allows_source(role: &str) -> bool {", "role gate ships");
-  contains(shared, '"commenter" | "editor" | "owner"', "only source-capable roles qualify");
-  contains(shared, "fn link_is_expired(", "expiry gate ships as a pure helper");
-  contains(shared, "fn client_ip(addr: Option<&SocketAddr>)", "audit IP comes from the socket");
-  var body = span(shared, "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
+  contains(h.readRepo(SHARED_GATES), "fn role_allows_source(role: &str) -> bool {", "role gate ships");
+  contains(h.readRepo(SHARED_GATES), '"viewer" | "commenter" | "editor" | "owner"',
+    "every role that carries read is source-capable since #3011");
+  contains(h.readRepo(SHARED_GATES), "fn link_is_expired(", "expiry gate ships as a pure helper");
+  contains(h.readRepo(SHARED_GATES), "fn client_ip(addr: Option<&SocketAddr>)", "audit IP comes from the socket");
+  var body = span(h.readRepo(SHARED_GATES), "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
   contains(body, "is_valid_token(token)", "bad tokens fail closed");
   contains(body, "!link_is_expired(expires_at, now)", "expired links fail closed");
   contains(body, "allow_download.unwrap_or(true)", "disabled downloads fail closed");
@@ -323,7 +325,8 @@ h.staticTest("#2452 transfer_ownership ships with validated target, owner/admin 
   contains(shared, "let content = body_for_link(", "handler uses the gated body");
   contains(shared, "record_shared_view_with_ip(", "the view is audited with a socket IP");
   h.assert(countIn(shared, "#[test]") >= 10, "non-vacuity: shared-link tests must ship at least 10 cases");
-  contains(shared, "fn viewer_link_does_not_release_the_editable_source()", "viewer role test ships");
+  contains(shared, "fn download_disabled_viewer_link_releases_no_source()",
+    "the viewer source-denial case ships under the download policy");
   contains(shared, "fn download_disabled_commenter_link_releases_no_source()",
     "download-disabled test ships");
 });

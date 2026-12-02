@@ -369,3 +369,5 @@ chat-drive-list-empty-query = Нет файлов, соответствующи�
 chat-drive-list-heading = Файлы в вашем драйвере (сперва -{ $limit }):
 chat-drive-list-heading-query = Файлы в вашем драйвере совпадают Δ{ $query }▪ (новый, до{ $limit }):
 chat-drive-open = Открыть в движении
+error-collab-comment-denied = Наблюдатель не может комментировать этот ресурс.
+error-collab-link-limit = У этого ресурса уже максимальное число ссылок.

@@ -176,7 +176,10 @@ mod endpoint_prefix_guard {
 
     #[test]
     fn prefix_extraction_matches_the_inventory_shape() {
-        assert_eq!(endpoint_prefix("/api/database/table/:name/row"), "/api/database");
+        assert_eq!(
+            endpoint_prefix("/api/database/table/:name/row"),
+            "/api/database"
+        );
         assert_eq!(endpoint_prefix("/api-keys"), "/api-keys");
         assert_eq!(endpoint_prefix("/conversations/:id"), "/conversations");
         assert_eq!(endpoint_prefix("/cloud/billing"), "/cloud");

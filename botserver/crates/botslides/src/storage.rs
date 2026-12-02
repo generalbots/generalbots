@@ -377,7 +377,9 @@ pub fn create_presentation_with(
 /// Builds a new slide for the layout name the insert dialog sends. Every
 /// layout the dialog offers is built by name (`crate::layouts::LAYOUTS`);
 /// `two_column` used to fall through to a single-column content slide, so the
-/// new slide looked unchanged (UAT SLIDE-02).
+/// new slide looked unchanged (UAT SLIDE-02). `chart` and `poster` are built by
+/// their own trusted components, so an inserted data page or poster carries a
+/// real chart element / poster roles instead of an empty content slide (#3095).
 pub fn create_slide_with_layout(layout: &str, theme: &crate::types::PresentationTheme) -> Slide {
     match layout {
         "title" => create_title_slide(theme),
@@ -385,6 +387,8 @@ pub fn create_slide_with_layout(layout: &str, theme: &crate::types::Presentation
         "two_column" | "two-column" | "twocolumn" => crate::layouts::create_two_column_slide(theme),
         "section" => crate::layouts::create_section_slide(theme),
         "image" => crate::layouts::create_image_slide(theme),
+        "chart" => crate::layouts::create_chart_slide(theme, &crate::layouts::placeholder_chart()),
+        "poster" => crate::layouts::create_poster_slide(theme),
         "blank" => create_blank_slide(theme),
         _ => create_content_slide(theme),
     }

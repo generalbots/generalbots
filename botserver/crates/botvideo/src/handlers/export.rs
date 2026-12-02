@@ -17,7 +17,10 @@ pub async fn start_export(
     axum::Json(req): axum::Json<ExportRequest>,
 ) -> impl IntoResponse {
     let engine = VideoEngine::new(state.conn.clone());
-    match engine.start_export(project_id, req, state.cache.as_ref()).await {
+    match engine
+        .start_export(project_id, req, state.cache.as_ref())
+        .await
+    {
         Ok(export) => (
             StatusCode::OK,
             axum::Json(serde_json::json!({ "export": export })),
@@ -70,7 +73,12 @@ pub async fn add_transition_handler(
 ) -> impl IntoResponse {
     let engine = VideoEngine::new(state.conn.clone());
     match engine
-        .add_transition(from_id, to_id, &req.transition_type, req.duration_ms.unwrap_or(500))
+        .add_transition(
+            from_id,
+            to_id,
+            &req.transition_type,
+            req.duration_ms.unwrap_or(500),
+        )
         .await
     {
         Ok(_) => (

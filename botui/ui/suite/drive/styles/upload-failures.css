@@ -1,0 +1,83 @@
+/* Per-file upload failures for the suite Drive progress toast.
+   Injected on demand by modules/05_files.js; every rule is scoped to
+   #gb-upload-progress so it cannot restyle other Drive or suite components.
+   Colours, spacing, radii, shadows and motion come from the --id-* tokens. */
+
+#gb-upload-progress.is-error {
+    max-width: min(440px, calc(100vw - 48px));
+    padding-right: 44px;
+}
+#gb-upload-progress.is-error #gb-upload-label {
+    color: var(--id-danger-text);
+    font-weight: 600;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+}
+#gb-upload-progress.is-error #gb-upload-bar {
+    display: none;
+}
+
+.gb-upload-reasons {
+    max-height: 180px;
+    overflow-y: auto;
+    margin-bottom: var(--id-space-2);
+}
+.gb-upload-reason {
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+    line-height: 1.5;
+    margin-bottom: var(--id-space-2);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.gb-upload-reason:last-child {
+    margin-bottom: 0;
+}
+.gb-upload-reason-name {
+    display: block;
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.gb-upload-close {
+    position: absolute;
+    top: var(--id-space-2);
+    right: var(--id-space-2);
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--text-lg);
+    line-height: 1;
+    cursor: pointer;
+}
+.gb-upload-close:hover {
+    background: var(--id-line);
+    color: var(--id-ink);
+}
+.gb-upload-close:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.gb-upload-retry {
+    display: block;
+    margin-top: var(--id-space-2);
+    padding: 6px 10px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    font-size: var(--id-text-sm);
+    cursor: pointer;
+}
+.gb-upload-retry:hover {
+    background: var(--id-accent-hover);
+}
+.gb-upload-retry:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}

@@ -8,6 +8,7 @@ pub async fn add_label_to_emails_bulk(
     let user_id = extract_user_from_session(&headers)
         .map_err(|_| EmailError("Authentication required".to_string()))?;
     let pool = state.pool.clone();
+    let default_bot = state.get_default_bot.clone();
 
     tokio::task::spawn_blocking(move || {
         use crate::models::EmailLabelRow;
@@ -26,14 +27,17 @@ pub async fn add_label_to_emails_bulk(
             Some(row) => row.id,
             None => {
                 let new_label_id = Uuid::new_v4();
+                let (branch_id, bot_id) =
+                    crate::models::workspace_ids(&mut db_conn, &default_bot)?;
                 diesel::sql_query(
-                    "INSERT INTO email_labels (id, user_id, bot_id, name, color, is_system, created_at)
-                     VALUES ($1, $2, $3, $4, '#3b82f6', false, NOW())"
+                    "INSERT INTO email_labels (id, user_id, bot_id, name, color, is_system, created_at, branch_id)
+                     VALUES ($1, $2, $3, $4, '#3b82f6', false, NOW(), $5)"
                 )
                 .bind::<diesel::sql_types::Uuid, _>(new_label_id)
                 .bind::<diesel::sql_types::Uuid, _>(user_id)
-                .bind::<diesel::sql_types::Uuid, _>(Uuid::nil())
+                .bind::<diesel::sql_types::Uuid, _>(bot_id)
                 .bind::<diesel::sql_types::Text, _>(&request.label_name)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
                 .execute(&mut db_conn)
                 .map_err(|e| format!("Failed to auto-create label: {e}"))?;
                 new_label_id

@@ -22,8 +22,12 @@ pub(super) fn execute(shared: &Shared, command: &str, args: &[Vec<u8>]) -> Optio
         "SET" => set(store, args),
         "SETEX" => set_with_ttl(store, args, "setex", SECONDS),
         "PSETEX" => set_with_ttl(store, args, "psetex", MILLIS),
-        "DEL" | "UNLINK" if !args.is_empty() => count(args.iter().filter(|k| store.take(k).is_some()).count()),
-        "EXISTS" if !args.is_empty() => count(args.iter().filter(|k| store.get(k).is_some()).count()),
+        "DEL" | "UNLINK" if !args.is_empty() => {
+            count(args.iter().filter(|k| store.take(k).is_some()).count())
+        }
+        "EXISTS" if !args.is_empty() => {
+            count(args.iter().filter(|k| store.get(k).is_some()).count())
+        }
         "DEL" | "UNLINK" | "EXISTS" => arity(&command.to_ascii_lowercase()),
         "EXPIRE" => expire(store, args, "expire", SECONDS),
         "PEXPIRE" => expire(store, args, "pexpire", MILLIS),
@@ -101,7 +105,11 @@ fn set(store: &mut Store, args: &[Vec<u8>]) -> Reply {
             let Some((amount, after)) = tail.split_first() else {
                 return syntax();
             };
-            let unit = if option.eq_ignore_ascii_case(b"EX") { SECONDS } else { MILLIS };
+            let unit = if option.eq_ignore_ascii_case(b"EX") {
+                SECONDS
+            } else {
+                MILLIS
+            };
             match deadline(amount, unit, "set") {
                 Ok(at) => expires_at = Some(at),
                 Err(reply) => return reply,
@@ -121,7 +129,10 @@ fn set(store: &mut Store, args: &[Vec<u8>]) -> Reply {
     if keep_ttl {
         expires_at = current.flatten();
     }
-    store.put(key.clone(), Entry::new(Value::Str(value.clone()), expires_at));
+    store.put(
+        key.clone(),
+        Entry::new(Value::Str(value.clone()), expires_at),
+    );
     Reply::Ok
 }
 
@@ -158,12 +169,21 @@ fn ttl(store: &mut Store, args: &[Vec<u8>], unit: u64) -> Reply {
     };
     let remaining = match store.get(key) {
         None => return Reply::Int(-2),
-        Some(Entry { expires_at: None, .. }) => return Reply::Int(-1),
-        Some(Entry { expires_at: Some(at), .. }) => at.saturating_duration_since(Instant::now()),
+        Some(Entry {
+            expires_at: None, ..
+        }) => return Reply::Int(-1),
+        Some(Entry {
+            expires_at: Some(at),
+            ..
+        }) => at.saturating_duration_since(Instant::now()),
     };
     let millis = remaining.as_millis();
     // Round the same way Redis does in ttlGenericCommand (expire.c).
-    let value = if unit == SECONDS { (millis + 500) / 1000 } else { millis };
+    let value = if unit == SECONDS {
+        (millis + 500) / 1000
+    } else {
+        millis
+    };
     Reply::Int(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
@@ -171,7 +191,10 @@ fn scan(store: &mut Store, args: &[Vec<u8>]) -> Reply {
     let Some((cursor, mut rest)) = args.split_first() else {
         return arity("scan");
     };
-    let Some(cursor) = std::str::from_utf8(cursor).ok().and_then(|c| c.parse::<u64>().ok()) else {
+    let Some(cursor) = std::str::from_utf8(cursor)
+        .ok()
+        .and_then(|c| c.parse::<u64>().ok())
+    else {
         return Reply::error("ERR invalid cursor");
     };
     let mut pattern = None;
@@ -193,7 +216,10 @@ fn scan(store: &mut Store, args: &[Vec<u8>]) -> Reply {
         return syntax();
     }
     let (next, keys) = store.scan(cursor, pattern, batch);
-    Reply::Array(vec![Reply::Bulk(next.to_string().into_bytes()), Reply::bulks(keys)])
+    Reply::Array(vec![
+        Reply::Bulk(next.to_string().into_bytes()),
+        Reply::bulks(keys),
+    ])
 }
 
 type Members = HashSet<Vec<u8>>;
@@ -204,7 +230,10 @@ fn take_set(store: &mut Store, key: &[u8]) -> Result<(Members, Option<Instant>),
         return Err(wrong_type());
     }
     Ok(match store.take(key) {
-        Some(Entry { value: Value::Set(members), expires_at }) => (members, expires_at),
+        Some(Entry {
+            value: Value::Set(members),
+            expires_at,
+        }) => (members, expires_at),
         _ => (Members::new(), None),
     })
 }
@@ -214,7 +243,10 @@ fn take_hash(store: &mut Store, key: &[u8]) -> Result<(Fields, Option<Instant>),
         return Err(wrong_type());
     }
     Ok(match store.take(key) {
-        Some(Entry { value: Value::Hash(fields), expires_at }) => (fields, expires_at),
+        Some(Entry {
+            value: Value::Hash(fields),
+            expires_at,
+        }) => (fields, expires_at),
         _ => (Fields::new(), None),
     })
 }
@@ -324,7 +356,10 @@ fn hdel(store: &mut Store, args: &[Vec<u8>]) -> Reply {
         Ok(found) => found,
         Err(reply) => return reply,
     };
-    let removed = names.iter().filter(|name| fields.remove(name.as_slice()).is_some()).count();
+    let removed = names
+        .iter()
+        .filter(|name| fields.remove(name.as_slice()).is_some())
+        .count();
     if !fields.is_empty() {
         store.put(key.clone(), Entry::new(Value::Hash(fields), expires_at));
     }

@@ -96,3 +96,21 @@ window.addEventListener('localeChanged', loadAboutData);
         img.replaceWith(fallback);
     });
 })();
+
+// #2978 — keep the signing disclosure in step with a locale switch. The
+// markup already carries data-i18n keys for the first paint; gbT() refreshes
+// the same nodes so the text cannot stay in the previous language.
+(function bindLicensingDisclosure() {
+    var section = document.querySelector('.gb-license-disclosure');
+    if (!section) return;
+    function refresh() {
+        Array.prototype.forEach.call(section.querySelectorAll('[data-i18n]'), function (node) {
+            var key = node.getAttribute('data-i18n');
+            var fallback = node.dataset.i18nFallback || node.textContent;
+            node.dataset.i18nFallback = fallback;
+            if (window.gbT) node.textContent = window.gbT(key, fallback);
+        });
+    }
+    refresh();
+    window.addEventListener('localeChanged', refresh);
+})();

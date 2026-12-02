@@ -233,3 +233,34 @@ mod calendar_scope_tests {
         Some((row.org_id, bot.id, row.branch_id))
     }
 }
+
+/// A meeting invitation is only useful when the guest's answer can be
+/// recorded. These guards cover the status vocabulary and the address check
+/// used by both attendee tracking and the RSVP endpoint.
+#[cfg(test)]
+mod invitation_tests {
+    use crate::invitations::{normalized_status, valid_email};
+
+    #[test]
+    fn rsvp_status_accepts_all_client_spellings() {
+        assert_eq!(normalized_status("accept"), Some("accepted"));
+        assert_eq!(normalized_status(" Accepted "), Some("accepted"));
+        assert_eq!(normalized_status("YES"), Some("accepted"));
+        assert_eq!(normalized_status("decline"), Some("declined"));
+        assert_eq!(normalized_status("No"), Some("declined"));
+        assert_eq!(normalized_status("maybe"), Some("tentative"));
+        assert_eq!(normalized_status("unknown"), None);
+    }
+
+    #[test]
+    fn attendee_email_rejects_malformed_addresses() {
+        assert!(valid_email("guest@example.com"));
+        assert!(valid_email("  Guest@Example.COM  "));
+        assert!(!valid_email(""));
+        assert!(!valid_email("guest"));
+        assert!(!valid_email("guest@"));
+        assert!(!valid_email("@example.com"));
+        assert!(!valid_email("guest@com"));
+        assert!(!valid_email("guest@example.com, other@example.com"));
+    }
+}

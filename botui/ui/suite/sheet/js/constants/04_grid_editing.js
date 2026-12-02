@@ -87,6 +87,19 @@
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
       window.GBCollab.sendCursor(row, col);
     }
+    // #3050 — when the grid loses focus, clear the remote cursor instead of
+    // leaving it painted on the collaborator's screen forever.
+    if (this.bodyInner && (this.__blurWiredFor !== this.bodyInner)) {
+      this.__blurWiredFor = this.bodyInner;
+      var grid = this;
+      grid.bodyInner.addEventListener('focusout', function (event) {
+        var next = event.relatedTarget;
+        if (next && grid.bodyInner.contains(next)) return;
+        if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
+          window.GBCollab.sendCursor(null);
+        }
+      });
+    }
   };
 
   VirtualGrid.ensureVisible = function (row, col) {

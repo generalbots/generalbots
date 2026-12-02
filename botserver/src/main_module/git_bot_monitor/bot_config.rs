@@ -105,10 +105,13 @@ async fn drive_config_keys(
         .as_ref()
         .ok_or_else(|| "drive (S3) not available in AppState".to_string())?;
     let live = format!("{branch_prefix}{bot_name}.gbot/");
-    let mut keys = s3
-        .list_objects(bucket, Some(&live))
-        .await
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+    let mut keys = s3.list_objects(bucket, Some(&live)).await.map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    );
     if keys.is_empty() {
         // The archive pass moved the prefix under `archive/{bot}-{stamp}/`;
         // recovery must read it back from there, otherwise the bot keeps
@@ -246,9 +249,21 @@ mod tests {
         assert!(a[0].ends_with(".gbot"));
         assert!(a[1].ends_with("mybot.gbot"));
         assert!(!has_config_in_repo(&tmp, "mybot"));
-        std::fs::create_dir_all(&a[0]).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        std::fs::create_dir_all(&a[0]).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
         assert!(!has_config_in_repo(&tmp, "mybot"));
-        std::fs::write(a[0].join("PROMPT.md"), "hi").map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        std::fs::write(a[0].join("PROMPT.md"), "hi").map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
         assert!(has_config_in_repo(&tmp, "mybot"));
         let _ = std::fs::remove_dir_all(&tmp);
     }

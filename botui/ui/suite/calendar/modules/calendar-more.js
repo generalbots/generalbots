@@ -183,6 +183,17 @@
                 var allDay = eventForm.querySelector('input[name="all_day"]').checked;
                 var location = eventForm.querySelector('input[name="location"]').value;
                 var description = eventForm.querySelector('textarea[name="description"]').value;
+                var attendeesField = eventForm.querySelector('input[name="attendees"]');
+                var attendeesRaw = attendeesField ? attendeesField.value : '';
+                var reminderField = eventForm.querySelector('select[name="reminder"]');
+                var repeatField = eventForm.querySelector('select[name="repeat"]');
+                var reminderValues = { '5m': 5, '15m': 15, '1h': 60, '1d': 1440 };
+                var repeatValues = {
+                    daily: 'FREQ=DAILY', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY'
+                };
+                var attendeeList = window.CalendarInvites
+                    ? window.CalendarInvites.parseAttendees(attendeesRaw)
+                    : [];
 
                 var calendarId = (eventForm.querySelector('input[name="calendar_id"]') || {}).value ||
                     (window.CalendarModule && window.CalendarModule.currentCalendarId) ||
@@ -195,7 +206,10 @@
                     location: location,
                     description: description,
                     organizer: 'user',
-                    calendar_id: null
+                    calendar_id: null,
+                    attendees: attendeeList,
+                    reminder_minutes: reminderField ? (reminderValues[reminderField.value] || null) : null,
+                    recurrence: repeatField ? (repeatValues[repeatField.value] || null) : null
                 };
                 var conflictBody = {
                     calendar_id: calendarId,
@@ -221,15 +235,36 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(body)
                     })
-                        .then(function (r) { return r.json(); })
-                        .then(function () {
+                        .then(function (r) {
+                            if (!r.ok) return Promise.reject(new Error('save failed: ' + r.status));
+                            return r.json();
+                        })
+                        .then(function (event) {
                             var modal = document.getElementById('event-modal');
                             if (modal) modal.classList.add('hidden');
                             eventForm.reset();
                             loadEvents();
+                            if (window.CalendarInvites && attendeeList.length) {
+                                window.CalendarInvites.sendInvites(event, attendeesRaw).then(function (result) {
+                                    var title = window.gbT ? window.gbT('nav-calendar', 'Calendar') : 'Calendar';
+                                    var message = window.gbT
+                                        ? window.gbT('calendar-invites-sent', 'Invitations sent: ' + result.sent, { sent: result.sent, failed: result.failed })
+                                        : 'Invitations sent: ' + result.sent;
+                                    if (window.GBToasts && window.GBToasts.show) {
+                                        window.GBToasts.show(title, message, result.failed ? 'warning' : 'success');
+                                    }
+                                });
+                            }
                         })
                         .catch(function (err) {
                             console.error('Failed to save event:', err);
+                            if (window.GBToasts && window.GBToasts.show) {
+                                window.GBToasts.show(
+                                    window.gbT ? window.gbT('nav-calendar', 'Calendar') : 'Calendar',
+                                    window.gbT ? window.gbT('calendar-save-failed', 'Failed to save event') : 'Failed to save event',
+                                    'error'
+                                );
+                            }
                         });
                 }
 

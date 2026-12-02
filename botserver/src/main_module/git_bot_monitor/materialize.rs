@@ -14,12 +14,7 @@ pub(crate) fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> 
     copy_tree(src, dst, src, dst)
 }
 
-fn copy_tree(
-    src: &Path,
-    dst: &Path,
-    src_root: &Path,
-    dst_root: &Path,
-) -> std::io::Result<()> {
+fn copy_tree(src: &Path, dst: &Path, src_root: &Path, dst_root: &Path) -> std::io::Result<()> {
     // A link occupying the destination directory would redirect every write
     // made below it. Fail closed before create_dir_all follows it.
     if let Ok(meta) = std::fs::symlink_metadata(dst) {
@@ -265,7 +260,10 @@ mod tests {
 
         materialize_checkout(&tmp.join("checkout"), &work_root, "br", "mybot").unwrap();
 
-        assert!(!work_dir.join("leak.bas").exists(), "escaping symlink was materialized");
+        assert!(
+            !work_dir.join("leak.bas").exists(),
+            "escaping symlink was materialized"
+        );
         assert_eq!(
             std::fs::read_to_string(work_dir.join("start.bas")).unwrap(),
             "TALK \"hi\""
@@ -308,7 +306,10 @@ mod tests {
         copy_dir_recursive(&src, &dst).unwrap();
 
         assert!(!dst.join("leak.md").exists(), "escaping symlink was copied");
-        assert_eq!(std::fs::read_to_string(dst.join("PROMPT.md")).unwrap(), "prompt");
+        assert_eq!(
+            std::fs::read_to_string(dst.join("PROMPT.md")).unwrap(),
+            "prompt"
+        );
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

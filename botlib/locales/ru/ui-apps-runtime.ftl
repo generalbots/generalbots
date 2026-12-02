@@ -523,6 +523,11 @@ campaigns-publishing = Издательские...
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = ▪ Публикация
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Изменить кампанию
+campaigns-create-title = Создать кампанию
+campaigns-published-totals = Опубликовано: отправлено { $sent }, сбоев { $failed }, пропущено { $skipped } по { $channels }.
+campaigns-published-errors = Нет провайдера для: { $channels }. По этим каналам ничего не отправлено.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = ▪ Генератор изображений IA
@@ -844,3 +849,46 @@ artifact-drawing-not-started = Рисунок еще не начался
 app-kit-api-error = Ошибка API
 app-kit-download-complete = Загрузка завершена
 app-kit-download-failed = Ошибка загрузки
+
+# 3073 campaign approval gate
+campaigns-col-approval = Одобрение
+campaigns-col-recipients = Получатели
+campaigns-approval-request = Запросить проверку
+campaigns-approval-approve = Одобрить
+campaigns-approval-reject = Отклонить
+campaigns-approval-none = Не запрошено
+campaigns-approval-pending = Ожидает проверки
+campaigns-approval-approved = Одобрено
+campaigns-approval-rejected = Отклонено
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = Не удалось запросить проверку: { $message }
+campaigns-failed-record-approval = Не удалось записать согласование: { $message }
+
+slides-deck-prompt-label = Опишите дек
+slides-deck-prompt-placeholder = напр. портовая логистика, 6 слайдов
+slides-deck-page-count-placeholder = Слайды
+slides-deck-audience-placeholder = напр. совет директоров
+slides-deck-generate = Создать
+slides-deck-prompt-needed = Сначала опишите дек.
+slides-deck-generating = Создание дека и постера…
+slides-deck-generated = Создано слайдов: {count}.
+slides-deck-generated-poster = Постер тоже создан.
+slides-deck-error = Не удалось создать дек.
+slides-deck-refine-label = Изменить один слайд
+slides-deck-refine-placeholder = напр. сделай слайд 3 графиком
+slides-deck-refine-apply = Применить
+slides-deck-refine-needed = Сначала напишите команду изменения.
+slides-deck-refining = Применение изменения…
+slides-deck-refined = Изменение применено: {action}
+slides-deck-refine-error = Изменение отклонено.
+
+# CRM quote/order approval (#3077)
+crm-approve = Утвердить
+crm-approved = Утверждено
+crm-approve-failed = Не удалось утвердить
+crm-quote-product = Товар
+crm-quote-no-product = Нет товара в каталоге
+sheet-delete-workbook = Удалить книгу
+sheet-delete-confirm = Удалить эту книгу для всех, с кем она опубликована?
+sheet-delete-done = Книга удалена

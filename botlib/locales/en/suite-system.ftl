@@ -28,6 +28,11 @@ about-licenses-notice-title = Notice
 about-licenses-record-title = Component record
 about-licenses-loading = Loading license record...
 about-licenses-unavailable = The license record is not available in this build.
+# #2978 — public third-party licensing disclosure
+about-disclosure-title = Third-party licensing disclosure
+about-disclosure-minio = MinIO is AGPL-3.0; its publisher also sells a commercial license.
+about-disclosure-others = Zitadel is AGPL-3.0-only; its publisher also offers commercial licensing options.
+about-disclosure-signing = Third-party binaries may be embedded in the signed application without being signed by us — that is our case.
 about-modular = Modular Design
 about-modular-desc = Feature-gated compilation for minimal binary size and resource usage
 about-multi-agent = Multi-Agent AI

@@ -38,6 +38,32 @@ fn save_payload_bytes(content: &str, title: &str, mode: Option<&str>) -> u64 {
         .saturating_add(mode.map_or(0, str::len) as u64)
 }
 
+/// The namespace a save must write to (#3010, #3014).
+///
+/// A document the caller already owns writes to their own namespace. A
+/// document shared with the caller writes to the owner's namespace — but only
+/// when the caller's grant carries the edit capability. A commenter or a
+/// viewer gets `None` and the handler refuses the write: silently writing a
+/// divergent private copy is not acceptable either, because two
+/// collaborators would then edit two different bodies of one document.
+async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Option<String> {
+    let user_id = user.id().to_string();
+    if load_document_from_drive(state, &user_id, doc_id)
+        .await
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return Some(user_id);
+    }
+    let role = super::export::export_acl::shared_write_role(state, user, doc_id)?;
+    if role.satisfies(crate::access_control::Action::Edit) {
+        super::export::export_acl::shared_owner_namespace(state, user, doc_id)
+    } else {
+        None
+    }
+}
+
 /// Resolution of the title stored with a save. The editor autosave sends only
 /// `{id, content}`; an empty title must keep the existing one instead of
 /// renaming the document to "Untitled Document" on every keystroke.
@@ -47,7 +73,10 @@ async fn effective_title(state: &DocState, user_id: &str, doc_id: &str, requeste
     }
     match load_document_from_drive(state, user_id, doc_id).await {
         Ok(Some(doc)) if !doc.title.trim().is_empty() => doc.title,
-        _ => "Untitled Document".to_string(),
+        // #3014 — a body-only autosave must not downgrade the stored title
+        // just because the read failed or was slow: hand the storage layer
+        // an empty title so it keeps the sidecar's value.
+        _ => String::new(),
     }
 }
 
@@ -81,14 +110,23 @@ pub async fn handle_docs_save(
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs save admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
-    let title = effective_title(&state, &user_id, &doc_id, &req.title).await;
+    // #3010/#3014 — a collaborator writes the shared body in the owner's
+    // namespace only when their grant allows it; a commenter or viewer is
+    // refused rather than rewriting the owner's document.
+    let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
+        return Err(super::export::export_acl::write_denied(
+            super::export::export_acl::shared_write_role(&state, &user, &doc_id)
+                .unwrap_or(crate::access_control::Role::Viewer),
+        ));
+    };
+    let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
     let content =
-        effective_content(&state, &user_id, &doc_id, &req.content, req.mode.as_deref()).await;
+        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
 
     // #1138: archive the previous version before overwriting it.
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
 
-    if let Err(e) = save_document_to_drive(&state, &user_id, &doc_id, &title, &content).await {
+    if let Err(e) = save_document_to_drive(&state, &namespace, &doc_id, &title, &content).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -96,7 +134,7 @@ pub async fn handle_docs_save(
             ),
         ));
     }
-    state.project_to_kb(&user_id, &doc_id, &title, &content);
+    state.project_to_kb(&namespace, &doc_id, &title, &content);
 
     Ok(Json(DocsSaveResponse {
         id: doc_id,
@@ -118,10 +156,23 @@ pub async fn handle_docs_get_by_id(
             super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content).await;
             Ok(Json(doc))
         }
-        Ok(None) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Document not found" })),
-        )),
+        Ok(None) => {
+            // #3014 — a granted collaborator reads the document from the
+            // owner's namespace, never from a widened path of their own.
+            if let Some(owner_id) =
+                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+            {
+                if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
+                    super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
+                        .await;
+                    return Ok(Json(doc));
+                }
+            }
+            Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Document not found" })),
+            ))
+        }
         Err(e) => Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -174,13 +225,56 @@ pub async fn handle_list_documents(
 ) -> Result<Json<Vec<DocumentMetadata>>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = user.id().to_string();
 
-    match list_documents_from_drive(&state, &user_id).await {
-        Ok(docs) => Ok(Json(docs)),
+    let mut docs = match list_documents_from_drive(&state, &user_id).await {
+        Ok(docs) => docs,
         Err(e) => {
-            log::error!("Failed to list documents: {}", e);
-            Ok(Json(Vec::new()))
+            log::error!("Failed to list documents: {e}");
+            Vec::new()
+        }
+    };
+
+    // #3014 — append the documents shared with this caller so a collaborator
+    // has a UI path to open them; the list used to be caller-namespace only.
+    // Each id resolves through the same shared-owner check the load handler
+    // uses, so an unreadable document never reaches the sidebar. The
+    // resolutions run concurrently: every one costs a Drive read, and a
+    // sequential loop made the sidebar wait once per shared document.
+    let doc_ids = super::export::export_acl::shared_document_ids(&state, user.display_name());
+    let mut handles = Vec::with_capacity(doc_ids.len());
+    for doc_id in doc_ids {
+        let state = Arc::clone(&state);
+        let user = user.clone();
+        handles.push(tokio::spawn(async move {
+            let owner_id = super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)?;
+            if owner_id == user.id().to_string() {
+                return None;
+            }
+            let doc = load_document_from_drive(&state, &owner_id, &doc_id)
+                .await
+                .ok()
+                .flatten()?;
+            Some(DocumentMetadata {
+                id: doc.id,
+                title: doc.title,
+                owner_id,
+                created_at: doc.created_at,
+                updated_at: doc.updated_at,
+                word_count: crate::storage_core::count_words(&doc.content),
+                storage_type: "html".to_string(),
+            })
+        }));
+    }
+    for handle in handles {
+        if let Ok(Some(meta)) = handle.await {
+            docs.push(meta);
         }
     }
+    // One entry per document: the caller's own copy wins over the shared one,
+    // so a document the caller both owns and holds a grant on lists once.
+    let mut seen = std::collections::HashSet::new();
+    docs.retain(|doc| seen.insert(doc.id.clone()));
+    docs.sort_by_key(|doc| std::cmp::Reverse(doc.updated_at));
+    Ok(Json(docs))
 }
 
 pub async fn handle_search_documents(
@@ -229,10 +323,25 @@ pub async fn handle_get_document(
             super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content).await;
             Ok(Json(doc))
         }
-        Ok(None) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Document not found" })),
-        )),
+        Ok(None) => {
+            // #3010 — a granted collaborator reads the document from the
+            // owner's namespace, never from a widened path of their own. The
+            // ACL resolver answers only with an explicit grant; without one
+            // this stays the historical 404.
+            if let Some(owner_id) =
+                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+            {
+                if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
+                    super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
+                        .await;
+                    return Ok(Json(doc));
+                }
+            }
+            Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Document not found" })),
+            ))
+        }
         Err(e) => Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -254,16 +363,23 @@ pub async fn handle_save_document(
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs autosave admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
-    let title = effective_title(&state, &user_id, &doc_id, &req.title).await;
+    // #3010/#3014 — the shared body, only for a grant that allows writing.
+    let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
+        return Err(super::export::export_acl::write_denied(
+            super::export::export_acl::shared_write_role(&state, &user, &doc_id)
+                .unwrap_or(crate::access_control::Role::Viewer),
+        ));
+    };
+    let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
     let content =
-        effective_content(&state, &user_id, &doc_id, &req.content, req.mode.as_deref()).await;
+        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
 
     // Autosave is the path the in-editor translate/format flows use; without
     // this snapshot the previous version never reached the undo stack and
     // `POST /api/docs/history` answered 204 (#2256).
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
 
-    if let Err(e) = save_document_to_drive(&state, &user_id, &doc_id, &title, &content).await {
+    if let Err(e) = save_document_to_drive(&state, &namespace, &doc_id, &title, &content).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -271,7 +387,7 @@ pub async fn handle_save_document(
             ),
         ));
     }
-    state.project_to_kb(&user_id, &doc_id, &title, &content);
+    state.project_to_kb(&namespace, &doc_id, &title, &content);
 
     Ok(Json(DocsSaveResponse {
         id: doc_id,
@@ -301,7 +417,19 @@ pub async fn handle_delete_document(
         )
     })?;
 
-    if let Err(e) = delete_document_from_drive(&state, &user_id, &doc_id).await {
+    // #3010 — a delete targets the caller's own namespace unless the caller
+    // holds a write-capable grant on the shared document; a commenter or a
+    // viewer is refused instead of being told "success" for a document they
+    // cannot touch (and whose owner copy would survive anyway).
+    let namespace = save_namespace(&state, &user, &doc_id).await;
+    let Some(namespace) = namespace else {
+        return Err(super::export::export_acl::write_denied(
+            super::export::export_acl::shared_write_role(&state, &user, &doc_id)
+                .unwrap_or(crate::access_control::Role::Viewer),
+        ));
+    };
+
+    if let Err(e) = delete_document_from_drive(&state, &namespace, &doc_id).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(

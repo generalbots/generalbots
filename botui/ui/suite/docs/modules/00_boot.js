@@ -263,6 +263,13 @@
         if (!response.ok) throw new Error("http " + response.status);
         status("All changes saved", false);
         markActiveDocPersisted();
+        // #3014 — a renamed document must show its new name in the sidebar
+        // without a full reload; the card was rendered from the old title.
+        if (typeof window.docsRefreshSidebar === "function") {
+          try { window.docsRefreshSidebar(); } catch (e) {
+            window.gbLogError ? gbLogError(e, "docsRefreshSidebar") : console.error("docsRefreshSidebar", e);
+          }
+        }
       })
       .catch(function () {
         status("Title not saved", true);

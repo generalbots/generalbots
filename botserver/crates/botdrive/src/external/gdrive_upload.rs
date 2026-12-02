@@ -92,7 +92,11 @@ pub fn build_upload(
 }
 
 /// Parses an upload response into the fields the API reports back.
-pub fn parse_upload(json: &Value, fallback_name: &str, bytes: usize) -> (String, String, Option<String>, usize) {
+pub fn parse_upload(
+    json: &Value,
+    fallback_name: &str,
+    bytes: usize,
+) -> (String, String, Option<String>, usize) {
     let remote_id = json
         .get("id")
         .and_then(Value::as_str)
@@ -115,4 +119,3 @@ pub fn parse_upload(json: &Value, fallback_name: &str, bytes: usize) -> (String,
         .unwrap_or(bytes);
     (remote_id, name, link, size)
 }
-

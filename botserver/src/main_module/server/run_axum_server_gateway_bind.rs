@@ -17,7 +17,10 @@ const GATEWAY_PORT: u16 = 5860;
 /// unset, empty or malformed value — keeps the listener on loopback.
 pub(super) fn external_bind_enabled(value: Option<&str>) -> bool {
     matches!(
-        value.map(str::trim).map(|value| value.to_ascii_lowercase()).as_deref(),
+        value
+            .map(str::trim)
+            .map(|value| value.to_ascii_lowercase())
+            .as_deref(),
         Some("1" | "true" | "yes")
     )
 }

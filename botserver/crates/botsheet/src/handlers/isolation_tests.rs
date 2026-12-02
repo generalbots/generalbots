@@ -221,10 +221,14 @@ async fn two_users_cannot_see_each_others_sheets() {
         }),
     )
     .await;
-    assert!(
-        bob_delete.is_ok(),
-        "delete is scoped to bob's own namespace"
-    );
+    match bob_delete {
+        Ok(_) => panic!("a delete outside the caller's namespace must not report success"),
+        Err((status, _)) => assert_eq!(
+            status,
+            StatusCode::NOT_FOUND,
+            "bob's delete names a workbook he cannot see"
+        ),
+    }
 
     let alice_after = handle_list_sheets(State(state), Some(Extension(alice())))
         .await

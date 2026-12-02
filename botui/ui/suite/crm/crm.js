@@ -1,6 +1,7 @@
-/* #1441 — CRM app shell: tab routing, modal, API-driven kanban and the
-   deep-link consumer. Record CRUD lives in crm-records.js, bulk/CSV in
-   crm-bulk.js, stage administration in crm-stages.js. */
+/* #1441 — CRM app shell: tab routing, modal and the deep-link consumer.
+   The pipeline kanban lives in crm-pipeline.js, record CRUD in
+   crm-records.js, bulk/CSV in crm-bulk.js, stage administration in
+   crm-stages.js. */
 "use strict";
 (function() {
     // Tabs — each view is a fragment container loaded by its own module.
@@ -64,120 +65,15 @@
     // Kept local: reads only the legacy `gb-access-token` key (no runtime
     // token fallback); migrating would change precedence. See gb-shared.js.
     function authHeaders(extra) {
-        var token = localStorage.getItem('gb-access-token') || '';
+        // The shell keeps the live token in memory and may clear the storage
+        // copy after boot, so fall back to the shared accessor.
+        var token = localStorage.getItem('gb-access-token')
+            || (typeof window.getGBAccessToken === 'function' ? window.getGBAccessToken() : '')
+            || '';
         var headers = token ? { 'Authorization': 'Bearer ' + token } : {};
         return Object.assign(headers, extra || {});
     }
     window.authHeaders = authHeaders;
-
-    // ── Kanban ──────────────────────────────────────────────────────────────
-    var pipelineRoot = document.getElementById('crm-pipeline-view');
-    if (pipelineRoot) {
-        // Delegated on the container so columns rebuilt from the stages API
-        // (#1441 A4) keep drag-and-drop working.
-        pipelineRoot.addEventListener('dragstart', function(e) {
-            var card = e.target.closest('.pipeline-card');
-            if (!card) return;
-            e.dataTransfer.setData('text/plain', card.dataset.id || '');
-            e.dataTransfer.effectAllowed = 'move';
-            card.classList.add('dragging');
-        });
-        pipelineRoot.addEventListener('dragend', function() {
-            pipelineRoot.querySelectorAll('.pipeline-card.dragging')
-                .forEach(function(c) { c.classList.remove('dragging'); });
-        });
-        pipelineRoot.addEventListener('dragover', function(e) {
-            var column = e.target.closest('.pipeline-cards');
-            if (!column) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            column.classList.add('drag-over');
-        });
-        pipelineRoot.addEventListener('dragleave', function(e) {
-            var column = e.target.closest('.pipeline-cards');
-            if (column && !column.contains(e.relatedTarget)) column.classList.remove('drag-over');
-        });
-        pipelineRoot.addEventListener('drop', function(e) {
-            var column = e.target.closest('.pipeline-cards');
-            if (!column) return;
-            e.preventDefault();
-            column.classList.remove('drag-over');
-            var cardId = e.dataTransfer.getData('text/plain');
-            var card = pipelineRoot.querySelector('.pipeline-card[data-id="' + cardId + '"]');
-            var newStage = column.closest('.pipeline-column').dataset.stage;
-            if (!cardId || !newStage) return;
-            if (card && card.closest('.pipeline-column') === column.closest('.pipeline-column')) return;
-
-            if (card) column.appendChild(card);
-            fetch('/api/crm/leads/' + cardId + '/stage?stage=' + encodeURIComponent(newStage), {
-                method: 'PUT', headers: authHeaders()
-            }).then(function() {
-                document.body.dispatchEvent(new CustomEvent('crm:stage-changed'));
-            })
-              .catch(function (fetchError) {
-                window.gbLogError ? gbLogError(fetchError, "authHeaders")
-                                    : console.error("if", fetchError);
-              });
-        });
-    }
-
-    // Stages are org-configurable (#1441 A4): the kanban renders from
-    // /api/crm/pipeline/stages; the static six columns above are the fallback.
-    window.renderPipelineStages = function(stages) {
-        if (!Array.isArray(stages) || !stages.length) return;
-        var container = document.querySelector('.pipeline-container');
-        if (!container) return;
-        var sorted = stages.slice().sort(function(a, b) { return (a.stage_order || 0) - (b.stage_order || 0); });
-        container.innerHTML =
-            '<div class="stage-toolbar">' +
-            '<button id="stage-add-btn" class="btn-secondary" title="Add a custom stage">+ Add stage</button>' +
-            '<span id="stage-admin-result" class="stage-admin-result" role="status" aria-live="polite" aria-atomic="true"></span>' +
-            '</div>' + sorted.map(function(s, i) {
-                return '<div class="pipeline-column' + (s.name === 'won' ? ' won' : '') +
-                    (s.name === 'lost' ? ' lost' : '') + '" data-stage="' + s.name + '" data-stage-id="' + (s.id || '') + '">' +
-                    '<div class="pipeline-header">' +
-                    '<span class="pipeline-title">' + s.name + '</span>' +
-                    '<span class="stage-actions">' +
-                    '<button class="stage-action" data-action="rename" title="Rename stage">✎</button>' +
-                    '<button class="stage-action" data-action="probability" title="Set probability">%</button>' +
-                    '<button class="stage-action" data-action="delete" title="Delete stage">✕</button>' +
-                    '</span>' +
-                    '<span class="pipeline-count" hx-get="/api/crm/count?stage=' + encodeURIComponent(s.name) + '" hx-trigger="load">0</span>' +
-                    '</div>' +
-                    '<div class="pipeline-cards" hx-get="/api/crm/pipeline?stage=' + encodeURIComponent(s.name) + '" hx-trigger="load" hx-swap="innerHTML"></div>' +
-                    (i === 0 ? '<button class="pipeline-add" data-create="lead">+ Add Lead</button>' : '') +
-                    '</div>';
-            }).join('');
-        window.dispatchEvent(new CustomEvent('crm:stages-rendered'));
-        if (window.htmx) htmx.process(container);
-    };
-
-    function loadStages() {
-        return fetch('/api/crm/pipeline/stages', { headers: authHeaders() })
-            .then(function(r) { return r.ok ? r.json() : Promise.reject(r.status); })
-            .then(function(stages) { window.renderPipelineStages(stages); })
-            .catch(function() { /* keep the static fallback columns */ });
-    }
-    window.loadCrmStages = loadStages;
-    loadStages();
-
-    // Any successful stage write (kanban card button, or a drag that already
-    // dispatched the event itself) refreshes the column counts and the cards.
-    document.body.addEventListener('htmx:afterRequest', function(e) {
-        var path = (e.detail && e.detail.pathInfo && e.detail.pathInfo.requestPath) || '';
-        if (path.indexOf('/stage?stage=') >= 0) {
-            document.body.dispatchEvent(new CustomEvent('crm:stage-changed'));
-        }
-    });
-
-    document.body.addEventListener('crm:stage-changed', function() {
-        document.querySelectorAll('.pipeline-count').forEach(function(el) {
-            if (window.htmx) htmx.trigger(el, 'load');
-        });
-        document.querySelectorAll('.pipeline-cards').forEach(function(el) {
-            if (window.htmx) htmx.trigger(el, 'load');
-        });
-    });
 
     // ── #1437 deep-link consumer ─────────────────────────────────────────────
     function highlightCrmRow(row) {

@@ -1,132 +1,29 @@
 use super::*;
 
 impl RecordingService {
+    /// #3049 — the real transcription is `recording_file_routes::transcribe_recording`,
+    /// which reads the stored audio from drive and calls BotModels. This service
+    /// holds no drive handle, and its simulated loop used to answer with the
+    /// invented sentence "Welcome to this webinar session."; it now fails
+    /// honestly instead of pretending a transcript exists.
     pub(crate) async fn run_transcription(&self, transcription_id: Uuid, recording_id: Uuid) {
-        log::info!("Starting transcription {transcription_id} for recording {recording_id}");
-        // Update status to in progress
+        let reason = "transcription runs over the stored audio (POST recording/…/transcribe)";
+        log::warn!("Transcription {transcription_id} for recording {recording_id}: {reason}");
+
         {
             let mut jobs = self.transcription_jobs.write().await;
             if let Some(job) = jobs.get_mut(&transcription_id) {
-                job.status = TranscriptionStatus::InProgress;
-                job.started_at = Some(Utc::now());
-            }
-        }
-
-        // In production, this would:
-        // 1. Download/access the recording file
-        // 2. Extract audio track
-        // 3. Send to transcription provider (Whisper, Azure, etc.)
-        // 4. Process results with speaker diarization
-        // 5. Store segments in database
-        // 6. Generate VTT/SRT files
-
-        // Simulate transcription progress
-        for progress in (0..=100).step_by(10) {
-            tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
-
-            {
-                let mut jobs = self.transcription_jobs.write().await;
-                if let Some(job) = jobs.get_mut(&transcription_id) {
-                    job.progress_percent = progress as u8;
-                }
-            }
-
-            if let Err(e) = self
-                .event_sender
-                .send(RecordingEvent::TranscriptionProgress {
-                    transcription_id,
-                    progress_percent: progress as u8,
-                })
-            {
-                log::warn!("Transcription {transcription_id}: failed to broadcast progress event: {e}");
-            }
-
-            // Emit segment at 50%
-            if progress == 50 {
-                let segment = TranscriptionSegment {
-                    id: Uuid::new_v4(),
-                    start_time_ms: 0,
-                    end_time_ms: 5000,
-                    text: "Welcome to this webinar session.".to_string(),
-                    speaker_id: Some("speaker_1".to_string()),
-                    speaker_name: Some("Host".to_string()),
-                    confidence: 0.95,
-                    words: vec![
-                        TranscriptionWord {
-                            word: "Welcome".to_string(),
-                            start_time_ms: 0,
-                            end_time_ms: 500,
-                            confidence: 0.98,
-                        },
-                        TranscriptionWord {
-                            word: "to".to_string(),
-                            start_time_ms: 500,
-                            end_time_ms: 700,
-                            confidence: 0.99,
-                        },
-                        TranscriptionWord {
-                            word: "this".to_string(),
-                            start_time_ms: 700,
-                            end_time_ms: 900,
-                            confidence: 0.97,
-                        },
-                        TranscriptionWord {
-                            word: "webinar".to_string(),
-                            start_time_ms: 900,
-                            end_time_ms: 1500,
-                            confidence: 0.96,
-                        },
-                        TranscriptionWord {
-                            word: "session".to_string(),
-                            start_time_ms: 1500,
-                            end_time_ms: 2000,
-                            confidence: 0.94,
-                        },
-                    ],
-                };
-
-                if let Err(e) = self
-                    .event_sender
-                    .send(RecordingEvent::TranscriptionSegmentReady {
-                        transcription_id,
-                        segment,
-                    })
-                {
-                    log::warn!("Transcription {transcription_id}: failed to broadcast segment event: {e}");
-                }
-            }
-        }
-
-        // Mark as completed
-        {
-            let mut jobs = self.transcription_jobs.write().await;
-            if let Some(job) = jobs.get_mut(&transcription_id) {
-                job.status = TranscriptionStatus::Completed;
+                job.status = TranscriptionStatus::Failed;
                 job.completed_at = Some(Utc::now());
-                job.progress_percent = 100;
+                job.error_message = Some(reason.to_string());
             }
         }
 
-        // Create mock transcription data
-        let full_text = "Welcome to this webinar session.".to_string();
-        let segments: Vec<TranscriptionSegment> = vec![];
-
-        // Update database
-        if let Err(e) = self
-            .update_transcription_completed(transcription_id, &full_text, &segments)
-            .await
-        {
-            log::warn!("Transcription {transcription_id}: failed to persist completion: {e}");
-        }
-
-        if let Err(e) = self
-            .event_sender
-            .send(RecordingEvent::TranscriptionCompleted {
-                transcription_id,
-                word_count: 1500,
-            })
-        {
-            log::warn!("Transcription {transcription_id}: failed to broadcast completion event: {e}");
+        if let Err(e) = self.event_sender.send(RecordingEvent::TranscriptionFailed {
+            transcription_id,
+            error: reason.to_string(),
+        }) {
+            log::warn!("Transcription {transcription_id}: failed to broadcast failure event: {e}");
         }
     }
 

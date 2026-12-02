@@ -14,8 +14,7 @@ use super::dns_scope::caller_owns_hostname_in;
 
 /// Upper-cased allow-list of record types this endpoint is able to validate.
 /// Anything outside this list is rejected rather than stored verbatim.
-pub(crate) const ALLOWED_RECORD_TYPES: &[&str] =
-    &["A", "AAAA", "CNAME", "MX", "NS", "PTR", "TXT"];
+pub(crate) const ALLOWED_RECORD_TYPES: &[&str] = &["A", "AAAA", "CNAME", "MX", "NS", "PTR", "TXT"];
 
 const MAX_NAME_LEN: usize = 253;
 const MAX_LABEL_LEN: usize = 63;
@@ -165,7 +164,10 @@ pub(crate) fn validate_ttl(raw: Option<&str>) -> Result<i32, String> {
     if value.trim().is_empty() {
         return Ok(300);
     }
-    let parsed: i64 = value.trim().parse().map_err(|_| "Invalid TTL".to_string())?;
+    let parsed: i64 = value
+        .trim()
+        .parse()
+        .map_err(|_| "Invalid TTL".to_string())?;
     if parsed < MIN_TTL || parsed > MAX_TTL {
         return Err("TTL out of range".to_string());
     }
@@ -313,13 +315,9 @@ mod tests {
             Some("300")
         )
         .is_ok());
-        assert!(validate_dns_record(
-            Some("../etc/passwd"),
-            Some("A"),
-            Some("8.8.8.8"),
-            None
-        )
-        .is_err());
+        assert!(
+            validate_dns_record(Some("../etc/passwd"), Some("A"), Some("8.8.8.8"), None).is_err()
+        );
         assert!(validate_dns_record(
             Some("www.example.com"),
             Some("A; DROP TABLE dns_records"),

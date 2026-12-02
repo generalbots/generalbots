@@ -2,8 +2,8 @@
 //! and the consent URL. Split out to keep `gdrive.rs` focused on the client.
 
 use super::*;
-use serde_json::json;
 use crate::external::SyncError;
+use serde_json::json;
 
 #[test]
 fn files_list_page_is_parsed() {

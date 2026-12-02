@@ -296,6 +296,11 @@ campaigns-publishing = Publication…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 Publier
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Modifier la campagne
+campaigns-create-title = Créer une campagne
+campaigns-published-totals = Publié : { $sent } envoyés, { $failed } échecs, { $skipped } ignorés sur { $channels }.
+campaigns-published-errors = Aucun fournisseur pour : { $channels }. Rien n'a été envoyé sur ces canaux.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 Générateur d'images IA
@@ -624,3 +629,46 @@ tasks-intent-error = Une erreur s'est produite
 tasks-intent-failed = Échec du traitement de la réponse
 
 docs-export-degraded = Exporté sans tableaux/graphiques : données source indisponibles ({count} ignorés)
+
+# 3073 campaign approval gate
+campaigns-col-approval = Approbation
+campaigns-col-recipients = Destinataires
+campaigns-approval-request = Demander une revue
+campaigns-approval-approve = Approuver
+campaigns-approval-reject = Refuser
+campaigns-approval-none = Non demandé
+campaigns-approval-pending = En attente de revue
+campaigns-approval-approved = Approuvé
+campaigns-approval-rejected = Refusé
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = Échec de la demande de révision: { $message }
+campaigns-failed-record-approval = Échec de l'enregistrement de l'approbation: { $message }
+
+slides-deck-prompt-label = Décrivez un diaporama
+slides-deck-prompt-placeholder = ex. logistique portuaire, 6 diapositives
+slides-deck-page-count-placeholder = Diapositives
+slides-deck-audience-placeholder = ex. le conseil
+slides-deck-generate = Générer
+slides-deck-prompt-needed = Décrivez d'abord le diaporama.
+slides-deck-generating = Génération du diaporama et de l'affiche…
+slides-deck-generated = {count} diapositives générées.
+slides-deck-generated-poster = Une affiche a aussi été créée.
+slides-deck-error = Le diaporama n'a pas pu être généré.
+slides-deck-refine-label = Modifier une diapositive
+slides-deck-refine-placeholder = ex. transforme la diapositive 3 en graphique
+slides-deck-refine-apply = Appliquer
+slides-deck-refine-needed = Écrivez d'abord la commande de modification.
+slides-deck-refining = Application de la modification…
+slides-deck-refined = Modification appliquée : {action}
+slides-deck-refine-error = La modification a été refusée.
+
+# CRM quote/order approval (#3077)
+crm-approve = Approuver
+crm-approved = Approuvé
+crm-approve-failed = Échec de l'approbation
+crm-quote-product = Produit
+crm-quote-no-product = Aucun produit du catalogue
+sheet-delete-workbook = Supprimer le classeur
+sheet-delete-confirm = Supprimer ce classeur pour tous ceux avec qui il est partagé ?
+sheet-delete-done = Classeur supprimé

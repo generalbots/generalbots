@@ -244,6 +244,9 @@ meet-new-meeting = New Meeting
 meet-join-meeting = Join Meeting
 meet-active-rooms = Active Rooms
 meet-room-title = Meeting Room
+meet-room-label = Room: { $name }
+meet-connected = Connected
+meet-disconnected = Disconnected
 meet-record = Record
 meet-camera = Camera
 meet-share = Share
@@ -391,6 +394,8 @@ calendar-import-export = Import / Export
 
 # semantic i18n key (#2542)
 calendar-popup-event-title = Event Title
+calendar-delete-confirm = Delete this event?
+calendar-attendees-label = Guests: 
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = Conference Room A
@@ -664,3 +669,20 @@ calendar-state-empty-calendars-desc = A calendar holds your events. Create one t
 calendar-state-empty-upcoming-title = Nothing scheduled
 calendar-state-empty-upcoming-desc = Your next appointments show up here so the day never surprises you.
 calendar-state-empty-upcoming-action = Schedule an event
+
+mail-rsvp-subject = Accepted meeting invitation: {$title}
+mail-rsvp-body = I accept your meeting invitation. When: {$when}
+
+calendar-event-attendees-help = Separate email addresses with commas; each guest receives an invitation.
+calendar-invite-subject = Meeting: {$title}
+calendar-invite-body = You are invited to {$title}. When: {$when}. Location: {$location}. Please accept or decline this invitation. Event ID: {$id}
+calendar-invites-sent = Invitations sent: {$sent}
+calendar-save-failed = Failed to save event
+mail-rsvp-declined-subject = Declined meeting invitation: {$title}
+mail-rsvp-declined-body = I decline your meeting invitation. When: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = Comments
+tasks-comments-select-task = Select a task first to comment on it.
+tasks-comments-title = Task #{$taskId} comments
+tasks-share-button = Share task
+tasks-share-title = Share task #{$taskId}

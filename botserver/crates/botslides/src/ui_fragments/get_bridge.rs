@@ -149,26 +149,30 @@ pub(crate) fn blank_presentation(owner_id: &str, id: &str) -> Presentation {
 ///   so a missing/deleted/foreign id never silently becomes a blank deck.
 pub(super) async fn load_or_blank<D: DriveOps>(
     state: &Arc<SlidesState<D>>,
-    user_id: &str,
+    user: &SlidesUser,
     id: &str,
     transient_new: bool,
 ) -> Result<Presentation, String> {
     let requested = id.trim();
     if requested.is_empty() || requested == "new" || requested == "current" {
         return Ok(blank_presentation(
-            user_id,
+            user.owner_id(),
             &uuid::Uuid::new_v4().to_string(),
         ));
     }
+    let scope = crate::access::resolve_deck_scope(state, requested, user);
+    if !scope.can_read() {
+        return Err("Deck not found".to_string());
+    }
     match state.drive.as_ref() {
         Some(drive) => {
-            match crate::storage::load_presentation_by_id(drive, user_id, requested).await {
+            match crate::storage::load_presentation_by_id(drive, &scope.storage_owner, requested).await {
                 Ok(presentation) => Ok(presentation),
-                Err(_) if transient_new => Ok(blank_presentation(user_id, requested)),
+                Err(_) if transient_new => Ok(blank_presentation(user.owner_id(), requested)),
                 Err(_) => Err("Deck not found".to_string()),
             }
         }
-        None if transient_new => Ok(blank_presentation(user_id, requested)),
+        None if transient_new => Ok(blank_presentation(user.owner_id(), requested)),
         None => Err("Deck not found".to_string()),
     }
 }
@@ -247,7 +251,7 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
                 .or_else(|| query.get("slide"))
                 .and_then(|value| value.parse::<usize>().ok())
                 .unwrap_or(0);
-            match load_or_blank(&state, user_id, &id, transient_new).await {
+            match load_or_blank(&state, &user, &id, transient_new).await {
                 Ok(pres) => Html(super::sidebars::render_presentation_view(
                     &pres,
                     requested_slide,
@@ -260,24 +264,14 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
                 Some(id) => id.clone(),
                 None => String::new(),
             };
-            match load_or_blank(&state, user_id, &id, transient_new).await {
+            match load_or_blank(&state, &user, &id, transient_new).await {
                 Ok(pres) => thumbnails_html(&pres),
                 Err(message) => Html(super::err_fragment(&message)),
             }
         }
         "fragments/presentation-list" => {
-            let items = match state.drive.as_ref() {
-                Some(drive) => {
-                    match crate::storage::list_presentations_from_drive(drive, user_id).await {
-                        Ok(items) => items,
-                        Err(e) => {
-                            log::warn!("slides bridge: failed to list presentations: {e}");
-                            Vec::new()
-                        }
-                    }
-                }
-                None => Vec::new(),
-            };
+            let items =
+                crate::handlers::presentations::list_visible_presentations(&state, &user).await;
             super::sidebars::handle_presentation_list_sidebar(Json(items)).await
         }
         // "+ Nova": mint a fresh unsaved deck with a unique id.

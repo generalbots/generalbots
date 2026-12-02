@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::audit::{audit_terminal, TerminalAuditRow};
 use super::terminal_rules::blocked_pattern;
+use super::terminal_sandbox;
 use super::{api_error, resolve_user, ApiError};
 use crate::core::computer_use;
 
@@ -30,6 +31,11 @@ pub struct TerminalExecRequest {
     /// #1645 — the action whose consent record authorises this execution.
     #[serde(default)]
     pub action_id: Option<Uuid>,
+    /// #3101 — the sandbox backend this run asks for. It wins over the
+    /// session's and the agent's setting and is recorded on the step next to
+    /// the backend that actually ran.
+    #[serde(default)]
+    pub sandbox_backend: Option<String>,
 }
 
 /// POST /api/terminal/exec
@@ -87,7 +93,10 @@ pub async fn terminal_exec(
         .and_then(|value| Uuid::parse_str(value).ok())
     {
         let agent_enabled = crate::core::bot::pipeline::chat_controls::resolve_agent_enabled(
-            &state, session_uuid, user_id, None,
+            &state,
+            session_uuid,
+            user_id,
+            None,
         )
         .await;
         if !agent_enabled {
@@ -153,15 +162,74 @@ pub async fn terminal_exec(
     let container = crate::core::bot::agent_vm_hook::user_vm_name(user_id).await;
     #[cfg(not(feature = "agent-vm"))]
     let container: Option<String> = None;
+    let session_id = body.session_id.as_deref().unwrap_or("");
+    let timeout_ms = body.timeout_ms.unwrap_or(30_000).clamp(1_000, 120_000);
+    let cwd = body
+        .cwd
+        .clone()
+        .filter(|value| value.starts_with('/') && !value.contains(".."))
+        .unwrap_or_else(|| "/opt/vibe/app".to_string());
+    // #3101 — the selection is resolved before anything runs: a run, session or
+    // agent override, then the configured default. When one of them named a
+    // backend the command goes through the registry, so the shared allowlist
+    // and the selected backend's own reachability decide the outcome.
+    let plan = terminal_sandbox::plan(
+        &state,
+        user_id,
+        body.session_id.as_deref(),
+        body.sandbox_backend.as_deref(),
+        container.is_some(),
+    )
+    .await;
+    if plan.through_sandbox {
+        let Some(sandbox_command) = terminal_sandbox::command(command, &cwd, timeout_ms) else {
+            return Err(api_error(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-terminal-command-required",
+            ));
+        };
+        let outcome = terminal_sandbox::execute(
+            &state,
+            &plan,
+            &sandbox_command,
+            user_id,
+            session_id,
+            action_id,
+        )
+        .await;
+        botlog::safe_info!(
+            "terminal exec for {user_id} on the {} sandbox ({}) -> {}",
+            outcome.backend,
+            outcome.selection_scope,
+            outcome.status.as_str()
+        );
+        terminal_sandbox::audit(
+            &state, &outcome, user_id, session_id, action_id, command, &cwd,
+        );
+        let recorded = computer_use::record_terminal(
+            session_id,
+            user_id,
+            json!({
+                "command": command,
+                "cwd": cwd,
+                "timeout_ms": timeout_ms,
+                "sandbox_backend": body.sandbox_backend,
+            }),
+            terminal_sandbox::response(&outcome),
+        )
+        .await;
+        return Ok(Json(recorded.to_json()));
+    }
     let container = container.ok_or_else(|| {
         audit_terminal(
             &state.conn,
             TerminalAuditRow {
                 user_id,
-                session_id: body.session_id.as_deref().unwrap_or(""),
+                session_id,
                 action_id: Some(action_id),
                 command,
-                cwd: body.cwd.as_deref().unwrap_or(""),
+                cwd: &cwd,
                 container: "",
                 decision: "denied",
                 exit_code: None,
@@ -175,12 +243,6 @@ pub async fn terminal_exec(
         )
     })?;
 
-    let cwd = body
-        .cwd
-        .clone()
-        .filter(|value| value.starts_with('/') && !value.contains(".."))
-        .unwrap_or_else(|| "/opt/vibe/app".to_string());
-    let timeout = Duration::from_millis(body.timeout_ms.unwrap_or(30_000).clamp(1_000, 120_000));
     let command_owned = command.to_string();
     let container_for_exec = container.clone();
     let cwd_for_exec = cwd.clone();
@@ -198,7 +260,7 @@ pub async fn terminal_exec(
         guarded.execute()
     });
 
-    let outcome = match tokio::time::timeout(timeout, execution).await {
+    let outcome = match tokio::time::timeout(Duration::from_millis(timeout_ms), execution).await {
         Ok(Ok(Ok(output))) => {
             let stdout = String::from_utf8_lossy(&output.stdout).to_string();
             let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -240,7 +302,7 @@ pub async fn terminal_exec(
         &state.conn,
         TerminalAuditRow {
             user_id,
-            session_id: body.session_id.as_deref().unwrap_or(""),
+            session_id,
             action_id: Some(action_id),
             command,
             cwd: &cwd,
@@ -252,9 +314,9 @@ pub async fn terminal_exec(
     );
 
     let recorded = computer_use::record_terminal(
-        body.session_id.as_deref().unwrap_or(""),
+        session_id,
         user_id,
-        json!({ "command": command, "cwd": cwd, "timeout_ms": timeout.as_millis() }),
+        json!({ "command": command, "cwd": cwd, "timeout_ms": timeout_ms }),
         outcome,
     )
     .await;

@@ -30,7 +30,34 @@ pub async fn handle_document_view_by_id(
             })))
             .await
         }
-        _ => Html(err_fragment("Documento não encontrado")),
+        // #3012 — a shared document listed in the sidebar lives in the
+        // owner's namespace; without this fallback the card opens
+        // "Documento não encontrado" for the granted collaborator.
+        _ => {
+            let owner = crate::handlers_api::export::export_acl::shared_owner_namespace(
+            &state,
+            &user,
+            &doc_id,
+        );
+            match owner {
+                Some(owner_id) => {
+                    match crate::storage_drive::load_document_from_drive(&state, &owner_id, &doc_id)
+                        .await
+                    {
+                        Ok(Some(doc)) => {
+                            handle_document_view(Json(serde_json::json!({
+                                "id": doc.id,
+                                "title": doc.title,
+                                "content": doc.content,
+                            })))
+                            .await
+                        }
+                        _ => Html(err_fragment("Documento não encontrado")),
+                    }
+                }
+                None => Html(err_fragment("Documento não encontrado")),
+            }
+        }
     }
 }
 

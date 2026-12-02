@@ -213,3 +213,11 @@ mail-signatures-empty-action = 서명 만들기
 mail-rules-empty-title = 아직 규칙이 없습니다
 mail-rules-empty-desc = 규칙은 수신 메일을 자동으로 분류, 별표, 삭제합니다. 예를 들어 특정 발신자의 모든 메일입니다.
 mail-rules-empty-action = 규칙 만들기
+
+mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = 첨부파일 삭제
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = 첨부 파일 있음

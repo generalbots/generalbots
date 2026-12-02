@@ -296,6 +296,11 @@ campaigns-publishing = 公開中…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 公開
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = キャンペーンを編集
+campaigns-create-title = キャンペーンを作成
+campaigns-published-totals = 公開しました: { $channels } で送信 { $sent }、失敗 { $failed }、スキップ { $skipped }。
+campaigns-published-errors = プロバイダーがありません: { $channels }。これらのチャネルでは何も送信されていません。
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI 画像ジェネレーター
@@ -624,3 +629,46 @@ tasks-intent-error = 問題が発生しました
 tasks-intent-failed = 応答の処理に失敗しました
 
 docs-export-degraded = 表/グラフなしでエクスポート: 元データが利用できません ({count} 件をスキップ)
+
+# 3073 campaign approval gate
+campaigns-col-approval = 承認
+campaigns-col-recipients = 受信者
+campaigns-approval-request = レビュー依頼
+campaigns-approval-approve = 承認
+campaigns-approval-reject = 拒否
+campaigns-approval-none = 未依頼
+campaigns-approval-pending = レビュー待ち
+campaigns-approval-approved = 承認済み
+campaigns-approval-rejected = 拒否済み
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = レビューをリクエストできませんでした: { $message }
+campaigns-failed-record-approval = 承認を記録できませんでした: { $message }
+
+slides-deck-prompt-label = デッキを説明
+slides-deck-prompt-placeholder = 例 港湾物流、6枚のスライド
+slides-deck-page-count-placeholder = 枚数
+slides-deck-audience-placeholder = 例 取締役会
+slides-deck-generate = 生成
+slides-deck-prompt-needed = まずデッキを説明してください。
+slides-deck-generating = デッキとポスターを生成しています…
+slides-deck-generated = {count} 枚のスライドを生成しました。
+slides-deck-generated-poster = ポスターも作成されました。
+slides-deck-error = デッキを生成できませんでした。
+slides-deck-refine-label = 1枚のスライドを修正
+slides-deck-refine-placeholder = 例 3枚目のスライドをグラフに
+slides-deck-refine-apply = 適用
+slides-deck-refine-needed = まず修正コマンドを入力してください。
+slides-deck-refining = 修正を適用しています…
+slides-deck-refined = 修正を適用しました: {action}
+slides-deck-refine-error = 修正は拒否されました。
+
+# CRM quote/order approval (#3077)
+crm-approve = 承認
+crm-approved = 承認済み
+crm-approve-failed = 承認に失敗しました
+crm-quote-product = 製品
+crm-quote-no-product = カタログ製品なし
+sheet-delete-workbook = ブックを削除
+sheet-delete-confirm = 共有している全員からこのブックを削除しますか？
+sheet-delete-done = ブックを削除しました

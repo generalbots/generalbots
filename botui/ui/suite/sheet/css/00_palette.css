@@ -20,7 +20,7 @@
     --sheet-fg: var(--palette-f8fafc);
     --sheet-muted: var(--palette-94a3b8);
     --sheet-border: var(--palette-334155);
-    --sheet-selection: var(--palette-3b82f6);
+    --sheet-selection: var(--id-accent);
     --sheet-selection-wash: color-mix(in srgb, var(--id-accent) 8%, transparent);
 }
 
@@ -30,7 +30,7 @@
     --sheet-fg: var(--palette-1f2328);
     --sheet-muted: var(--palette-59636e);
     --sheet-border: var(--palette-d0d7de);
-    --sheet-selection: var(--palette-0969da);
+    --sheet-selection: var(--id-accent);
     --sheet-selection-wash: color-mix(in srgb, var(--id-accent) 10%, transparent);
 }
 

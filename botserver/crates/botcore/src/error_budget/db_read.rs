@@ -1,6 +1,6 @@
 //! Typed outcome for DB reads under the issue #2543 error-budget ratchet.
 //!
-//! The old pattern `.load(..).unwrap_or_default()` silently turned a failed
+//! The old pattern `.load(..).unwrap_or_else(Default::default)` silently turned a failed
 //! query into an empty `Vec`, so a broken DB was indistinguishable from an
 //! empty table. The replacement is a `match` that logs the error and returns
 //! a typed empty result. This module is the pure, DB-independent core of that

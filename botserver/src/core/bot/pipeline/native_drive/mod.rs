@@ -17,8 +17,8 @@ use uuid::Uuid;
 use super::types::SessionIdentity;
 pub mod attached;
 mod outcome;
-pub(crate) use outcome::DriveOutcome;
 use crate::core::bot::{agent_vm_hook, drive_bridge};
+pub(crate) use outcome::DriveOutcome;
 
 const TEXT_EXTENSIONS: &[&str] = &[
     "csv", "tsv", "xlsx", "xls", "docx", "doc", "pdf", "txt", "md", "json", "pptx", "ppt", "png",

@@ -170,21 +170,37 @@ mod tests {
             OneDriveBase::Root,
         );
         assert_eq!(target.method, "PUT");
-        assert!(target.url.contains("/me/drive/root:/Relat%C3%B3rios%202026/pib.xlsx:/content"));
+        assert!(target
+            .url
+            .contains("/me/drive/root:/Relat%C3%B3rios%202026/pib.xlsx:/content"));
         assert_eq!(target.content_type, "application/vnd.ms-excel");
         assert_eq!(target.body, b"x");
     }
 
     #[test]
     fn replacing_uses_the_item_endpoint_and_ignores_the_path() {
-        let target = build_upload("ignored", "pib.xlsx", "", b"y", Some("item-42"), OneDriveBase::Root);
+        let target = build_upload(
+            "ignored",
+            "pib.xlsx",
+            "",
+            b"y",
+            Some("item-42"),
+            OneDriveBase::Root,
+        );
         assert!(target.url.ends_with("/me/drive/items/item-42/content"));
         assert_eq!(target.content_type, "application/octet-stream");
     }
 
     #[test]
     fn an_app_folder_grant_writes_inside_the_app_folder() {
-        let target = build_upload("artifacts", "pib.xlsx", "text/plain", b"z", None, OneDriveBase::AppFolder);
+        let target = build_upload(
+            "artifacts",
+            "pib.xlsx",
+            "text/plain",
+            b"z",
+            None,
+            OneDriveBase::AppFolder,
+        );
         assert!(target
             .url
             .contains("/me/drive/special/approot:/artifacts/pib.xlsx:/content"));

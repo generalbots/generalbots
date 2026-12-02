@@ -105,7 +105,9 @@ async fn run(user_id: Uuid, provider: &str, vm_name: &str) {
         _ => return,
     };
     match outcome {
-        Ok(()) => botlog::safe_info!("engine pre-check: {provider} in {vm_name} asks before acting"),
+        Ok(()) => {
+            botlog::safe_info!("engine pre-check: {provider} in {vm_name} asks before acting")
+        }
         Err(error) => botlog::safe_warn!("engine pre-check: {provider} in {vm_name}: {error}"),
     }
 }

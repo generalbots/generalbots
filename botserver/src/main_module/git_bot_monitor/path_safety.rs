@@ -130,7 +130,10 @@ mod tests {
         let outside = tmp.join("outside.bas");
         std::fs::write(&outside, "SECRET").unwrap();
         std::os::unix::fs::symlink(&outside, root.join("leak.bas")).unwrap();
-        assert_eq!(classify_entry(&root, &root.join("leak.bas")), EntryKind::Refuse);
+        assert_eq!(
+            classify_entry(&root, &root.join("leak.bas")),
+            EntryKind::Refuse
+        );
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -143,7 +146,10 @@ mod tests {
         std::fs::write(tmp.join("box/outside.bas"), "SECRET").unwrap();
         // From checkout/, `../outside.bas` lands in box/ — outside root.
         std::os::unix::fs::symlink("../outside.bas", root.join("leak.bas")).unwrap();
-        assert_eq!(classify_entry(&root, &root.join("leak.bas")), EntryKind::Refuse);
+        assert_eq!(
+            classify_entry(&root, &root.join("leak.bas")),
+            EntryKind::Refuse
+        );
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -155,7 +161,10 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("start.bas"), "TALK \"hi\"").unwrap();
         std::os::unix::fs::symlink("start.bas", root.join("alias.bas")).unwrap();
-        assert_eq!(classify_entry(&root, &root.join("alias.bas")), EntryKind::File);
+        assert_eq!(
+            classify_entry(&root, &root.join("alias.bas")),
+            EntryKind::File
+        );
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -171,7 +180,10 @@ mod tests {
             classify_entry(&root, &root.join("dangling.bas")),
             EntryKind::Refuse
         );
-        assert_eq!(classify_entry(&root, &root.join("dirlink")), EntryKind::Refuse);
+        assert_eq!(
+            classify_entry(&root, &root.join("dirlink")),
+            EntryKind::Refuse
+        );
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

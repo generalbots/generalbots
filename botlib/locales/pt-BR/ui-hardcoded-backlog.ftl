@@ -84,3 +84,5 @@ docs-shared-notice = Este documento foi compartilhado como um link somente leitu
 tax-issue-nfe = Emitir NFe
 tax-issue-nfse = Emitir NFSe
 tax-issue-cte = Emitir CT-e
+docs-share-save-first = Salve o documento antes de compartilhá-lo.
+sheet-cell-comment-needs-save = Salve a planilha primeiro e depois comente em uma célula.

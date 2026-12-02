@@ -213,3 +213,11 @@ mail-signatures-empty-action = Crear una firma
 mail-rules-empty-title = Todavía no hay reglas
 mail-rules-empty-desc = Una regla archiva, marca o elimina correos entrantes automáticamente, por ejemplo todo lo de un remitente.
 mail-rules-empty-action = Crear una regla
+
+mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Eliminar archivo adjunto
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = Tiene adjuntos

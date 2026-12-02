@@ -40,8 +40,7 @@ pub enum FallbackResult {
 
 /// Process-wide record of the last replacement time, used to prevent
 /// infinite replacement loops (e.g. when the picked model also 404s).
-static LAST_REPLACEMENT: std::sync::Mutex<Option<std::time::Instant>> =
-    std::sync::Mutex::new(None);
+static LAST_REPLACEMENT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 /// Sessions that retried with the configured model recently: one such retry
 /// per session within the cooldown, so a turn whose own choice keeps
@@ -141,7 +140,12 @@ pub async fn try_replace_if_free(
         .and_then(|g| g.map(|t| t.elapsed().as_secs()));
     match pick_free_model(&excluded).await {
         Some(replacement) => {
-            if !should_replace(current_model, &replacement, secs_since, REPLACEMENT_COOLDOWN_SECS) {
+            if !should_replace(
+                current_model,
+                &replacement,
+                secs_since,
+                REPLACEMENT_COOLDOWN_SECS,
+            ) {
                 log::warn!("[free_fallback] replacement blocked (same model or cooldown)");
                 return FallbackResult::Unavailable;
             }
@@ -285,7 +289,9 @@ pub fn pick_from_list(data: &[serde_json::Value], excluded: &[String]) -> Option
 /// replacement model.  The endpoint and provider stay the same.
 pub async fn apply_replacement(_state: &Arc<AppState>, new_model: &str) {
     use botcoresecrets::SecretsManager;
-    let Ok(secrets) = SecretsManager::get_clone() else { return };
+    let Ok(secrets) = SecretsManager::get_clone() else {
+        return;
+    };
 
     // Central map (`gbo/llm`).
     let mut central: std::collections::HashMap<String, String> = secrets
@@ -301,14 +307,14 @@ pub async fn apply_replacement(_state: &Arc<AppState>, new_model: &str) {
     // Per-bot mirror.
     let nil = uuid::Uuid::nil();
     let bot_path = format!("gbo/{nil}/{nil}/{nil}");
-    let mut per_bot: std::collections::HashMap<String, String> = secrets
-        .get_secret(&bot_path)
-        .await
-        .unwrap_or_else(|e| { log::debug!("using default for per-bot vault secret: {e}"); Default::default() });
+    let mut per_bot: std::collections::HashMap<String, String> =
+        secrets.get_secret(&bot_path).await.unwrap_or_else(|e| {
+            log::debug!("using default for per-bot vault secret: {e}");
+            Default::default()
+        });
     per_bot.insert("llm-model".into(), new_model.to_string());
     per_bot.insert("llm-provider".into(), FREE_PROVIDER.into());
-    if let Err(write_err) = secrets.put_secret(&bot_path, per_bot).await
-    {
+    if let Err(write_err) = secrets.put_secret(&bot_path, per_bot).await {
         log::debug!("per-bot vault write failed: {write_err}");
     }
 

@@ -59,17 +59,29 @@
             return out;
         }
 
+        // No sign-in writes the legacy `gb_token` key, so the calls went out
+        // unauthenticated and the server answered 401. The shared helper
+        // resolves the canonical token across every supported store.
+        function authHeaders(extra) {
+            const out = Object.assign({}, extra || {});
+            try { const token = (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) || localStorage.getItem("gb-access-token") || localStorage.getItem("management_token") || sessionStorage.getItem("gb-access-token"); if (token) out.Authorization = "Bearer " + token; } catch (error) { /* storage disabled */ }
+            if (!out.Authorization && window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") return window.GBShared.auth.headers(extra);
+            return out;
+        }
+
         async function apiFetch(path, options = {}) {
             const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
-            const token = localStorage.getItem("gb_token");
             const opts = {
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(token ? { "Authorization": `Bearer ${token}` } : {}),
-                },
                 ...options,
+                headers: authHeaders({ "Content-Type": "application/json" }),
             };
-            const resp = await fetch(url, opts);
+            let resp = await fetch(url, opts);
+            if (resp.status === 401) {
+                // The shell installs the bearer during boot; an app launched in
+                // that window must not render an outage for a recoverable call.
+                await new Promise((resolve) => setTimeout(resolve, 400));
+                resp = await fetch(url, { ...opts, headers: authHeaders({ "Content-Type": "application/json" }) });
+            }
             if (!resp.ok) {
                 const text = await resp.text();
                 throw new Error(`HTTP ${resp.status}: ${text || resp.statusText}`);
@@ -172,7 +184,7 @@
         }
 
         window.__peopleScope = {
-            state: state, API_BASE: API_BASE, apiFetch: apiFetch,
+            state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
             toSnakeBody: toSnakeBody, normalizeContact: normalizeContact,
             applyFilters: applyFilters, applyLetter: applyLetter,
             escapeHtml: escapeHtml, escapeAttr: escapeAttr,

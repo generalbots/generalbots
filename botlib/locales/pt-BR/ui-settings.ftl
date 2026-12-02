@@ -976,6 +976,8 @@ weba-created = Site created:
 weba-published = Site published.
 weba-unpublished = Site unpublished.
 weba-error = Could not load sites: 
+weba-submissions-count = Envios: 
+weba-submissions-campaign = Campanha: 
 theme-high-contrast = Alto contraste
 
 # Shell switching (assistant / windowed suite)
@@ -1028,3 +1030,38 @@ lim-limit = Limite %n
 lim-renew = RENOVA %s
 lim-renews-midnight = RENOVA À MEIA-NOITE
 lim-renews-today = RENOVA ÀS %s
+
+# #3099 — learned skills (agent-authored badge, review, accept)
+settings-skills-unavailable = Habilidades indisponíveis
+settings-skills-unavailable-hint = O serviço de fontes não respondeu.
+settings-skills-load-failed = Não foi possível carregar as habilidades: { $error }
+settings-skills-empty = Nenhuma habilidade instalada
+settings-skills-empty-hint = Cole um pacote SKILL.md acima para ensinar um procedimento reutilizável a este bot.
+settings-skills-count = { $installed } habilidades instaladas, { $learned } aprendidas nas execuções
+settings-skills-paste-first = Cole um documento SKILL.md primeiro
+settings-skills-importing = Importando…
+settings-skills-imported = { $name } importada
+settings-skills-import-failed = Falha na importação: { $error }
+settings-skill-agent-authored = Escrita pelo agente
+settings-skill-run = Aprendida na execução { $run }
+settings-skill-version = Versão { $version }
+settings-skill-review = Revisar
+settings-skill-review-title = Revisar habilidade aprendida
+settings-skill-draft = Documento da habilidade aprendida
+settings-skill-diff-summary = { $added } adicionadas, { $removed } removidas
+settings-skill-diff-truncated = … mais { $count } linhas
+settings-skill-accept = Aceitar alterações
+settings-skill-accepted = { $name } aceita como versão { $version }
+settings-skill-accept-failed = Não foi possível aceitar a revisão: { $error }
+settings-skill-enabled = Ativada
+settings-skill-disabled = Desativada
+settings-skill-enable = Ativar
+settings-skill-disable = Desativar
+settings-skill-remove = Remover
+settings-skill-delete = Excluir
+settings-skill-remove-confirm = Excluir a habilidade { $name }? Não é possível desfazer.
+settings-skill-confirm-title = Confirmar
+settings-skill-removed = Habilidade { $name } removida
+settings-skill-remove-failed = Falha ao remover a habilidade: { $error }
+settings-skill-update-failed = Falha ao atualizar a habilidade: { $error }
+settings-skill-close = Fechar

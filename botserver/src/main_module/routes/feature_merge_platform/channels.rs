@@ -5,10 +5,7 @@ use axum::Router;
 use botcore::shared::state::AppState;
 use std::sync::Arc;
 
-pub(super) async fn merge_channels(
-    app_state: &Arc<AppState>,
-    sub_router: &mut Router<()>,
-) {
+pub(super) async fn merge_channels(app_state: &Arc<AppState>, sub_router: &mut Router<()>) {
     #[cfg(feature = "whatsapp")]
     {
         *sub_router = sub_router

@@ -31,15 +31,13 @@ pub struct CameraCreateResponse {
 }
 
 fn default_cameras() -> Vec<Camera> {
-    vec![
-        Camera {
-            id: Uuid::nil(),
-            name: "Main Entrance".to_string(),
-            stream_url: "/api/video/stream/main".to_string(),
-            status: "online".to_string(),
-            last_seen: chrono::Utc::now().to_rfc3339(),
-        },
-    ]
+    vec![Camera {
+        id: Uuid::nil(),
+        name: "Main Entrance".to_string(),
+        stream_url: "/api/video/stream/main".to_string(),
+        status: "online".to_string(),
+        last_seen: chrono::Utc::now().to_rfc3339(),
+    }]
 }
 
 pub async fn list_cameras(

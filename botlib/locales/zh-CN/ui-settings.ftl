@@ -976,6 +976,8 @@ weba-created = Site created:
 weba-published = Site published.
 weba-unpublished = Site unpublished.
 weba-error = Could not load sites: 
+weba-submissions-count = 提交: 
+weba-submissions-campaign = 活动: 
 theme-high-contrast = 高对比度
 
 # Shell switching (assistant / windowed suite)
@@ -1028,3 +1030,38 @@ lim-limit = 上限 %n
 lim-renew = 更新 %s
 lim-renews-midnight = 午夜更新
 lim-renews-today = %s 更新
+
+# #3099 — learned skills (agent-authored badge, review, accept)
+settings-skills-unavailable = 技能不可用
+settings-skills-unavailable-hint = 来源服务没有响应。
+settings-skills-load-failed = 无法加载技能：{ $error }
+settings-skills-empty = 尚未安装技能
+settings-skills-empty-hint = 在上方粘贴 SKILL.md 包，即可教这个机器人一个可复用的流程。
+settings-skills-count = 已安装技能 { $installed } 个，从运行中学到 { $learned } 个
+settings-skills-paste-first = 请先粘贴 SKILL.md 文档
+settings-skills-importing = 正在导入…
+settings-skills-imported = 已导入 { $name }
+settings-skills-import-failed = 导入失败：{ $error }
+settings-skill-agent-authored = 智能体撰写
+settings-skill-run = 从运行 { $run } 学到
+settings-skill-version = 版本 { $version }
+settings-skill-review = 审阅
+settings-skill-review-title = 审阅学到的技能
+settings-skill-draft = 学到的技能文档
+settings-skill-diff-summary = 新增 { $added } 行，删除 { $removed } 行
+settings-skill-diff-truncated = … 还有 { $count } 行
+settings-skill-accept = 接受更改
+settings-skill-accepted = 已接受 { $name } 为版本 { $version }
+settings-skill-accept-failed = 无法接受这次审阅：{ $error }
+settings-skill-enabled = 已启用
+settings-skill-disabled = 已停用
+settings-skill-enable = 启用
+settings-skill-disable = 停用
+settings-skill-remove = 移除
+settings-skill-delete = 删除
+settings-skill-remove-confirm = 删除技能 { $name }？此操作无法撤销。
+settings-skill-confirm-title = 确认
+settings-skill-removed = 已移除技能 { $name }
+settings-skill-remove-failed = 删除技能失败：{ $error }
+settings-skill-update-failed = 更新技能失败：{ $error }
+settings-skill-close = 关闭

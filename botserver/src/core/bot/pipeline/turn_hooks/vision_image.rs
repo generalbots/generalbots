@@ -20,7 +20,9 @@ pub(crate) fn prepare(data: &[u8], media_type: &str) -> Option<(Vec<u8>, &'stati
         "image/jpeg" => ImageFormat::Jpeg,
         "image/gif" => ImageFormat::Gif,
         // WebP is not decoded here; small files go as they are.
-        "image/webp" => return (data.len() <= PASS_THROUGH_BYTES).then(|| (data.to_vec(), "image/webp")),
+        "image/webp" => {
+            return (data.len() <= PASS_THROUGH_BYTES).then(|| (data.to_vec(), "image/webp"))
+        }
         _ => return None,
     };
     let picture = image::load_from_memory_with_format(data, format).ok()?;
@@ -65,7 +67,9 @@ mod tests {
     fn jpeg(w: u32, h: u32) -> Vec<u8> {
         let img = RgbImage::from_fn(w, h, |x, y| Rgb([(x % 256) as u8, (y % 256) as u8, 128]));
         let mut out = Cursor::new(Vec::new());
-        DynamicImage::ImageRgb8(img).write_to(&mut out, ImageFormat::Jpeg).unwrap_or_default();
+        DynamicImage::ImageRgb8(img)
+            .write_to(&mut out, ImageFormat::Jpeg)
+            .unwrap_or_default();
         out.into_inner()
     }
 
@@ -73,7 +77,9 @@ mod tests {
     fn a_large_picture_is_cut_to_the_long_edge() {
         let (bytes, mt) = prepare(&jpeg(4000, 2000), "image/jpeg").unwrap_or_default();
         assert_eq!(mt, "image/jpeg");
-        let out = image::load_from_memory(&bytes).map(|i| i.dimensions()).unwrap_or((0, 0));
+        let out = image::load_from_memory(&bytes)
+            .map(|i| i.dimensions())
+            .unwrap_or((0, 0));
         assert_eq!(out, (LONG_EDGE, LONG_EDGE / 2));
     }
 

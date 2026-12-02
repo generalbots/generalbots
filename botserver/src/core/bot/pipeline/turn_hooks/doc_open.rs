@@ -13,7 +13,10 @@ use uuid::Uuid;
 
 use super::super::types::SessionIdentity;
 
-pub(in crate::core::bot::pipeline) async fn maybe_open_document(identity: &SessionIdentity<'_>, user_text: &str) -> bool {
+pub(in crate::core::bot::pipeline) async fn maybe_open_document(
+    identity: &SessionIdentity<'_>,
+    user_text: &str,
+) -> bool {
     let Some(query) = extract_doc_query(user_text) else {
         return false;
     };
@@ -68,9 +71,19 @@ pub(in crate::core::bot::pipeline) async fn maybe_open_document(identity: &Sessi
 
 fn extract_doc_query(text: &str) -> Option<String> {
     let lower = text.to_lowercase();
-    let has_open = ["open", "abrir", "show", "mostrar", "find", "encontrar", "localizar", "busque", "buscar"]
-        .iter()
-        .any(|k| lower.contains(k));
+    let has_open = [
+        "open",
+        "abrir",
+        "show",
+        "mostrar",
+        "find",
+        "encontrar",
+        "localizar",
+        "busque",
+        "buscar",
+    ]
+    .iter()
+    .any(|k| lower.contains(k));
     let has_doc = ["document", "documento", "doc", "file", "arquivo"]
         .iter()
         .any(|k| lower.contains(k));
@@ -120,7 +133,11 @@ fn extract_doc_query(text: &str) -> Option<String> {
         .trim_matches(|c: char| c == '"' || c == '\'' || c == '.' || c == '?' || c == '!')
         .trim()
         .to_string();
-    if query.is_empty() { None } else { Some(query) }
+    if query.is_empty() {
+        None
+    } else {
+        Some(query)
+    }
 }
 
 struct DocHit {
@@ -155,7 +172,10 @@ async fn search_docs(state: &Arc<AppState>, user_id: Uuid, query: &str) -> Vec<D
         let Ok(meta) = serde_json::from_slice::<Value>(&bytes) else {
             continue;
         };
-        let title = meta.get("title").and_then(|v| v.as_str()).unwrap_or("Untitled");
+        let title = meta
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Untitled");
         let title_lower = title.to_lowercase();
         if !title_lower.contains(&q_lower) {
             // also try matching individual query words
@@ -164,7 +184,11 @@ async fn search_docs(state: &Arc<AppState>, user_id: Uuid, query: &str) -> Vec<D
                 continue;
             }
         }
-        let id = meta.get("id").and_then(|v| v.as_str()).map_or_else(Default::default, |v| v).to_string();
+        let id = meta
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map_or_else(Default::default, |v| v)
+            .to_string();
         if id.is_empty() {
             continue;
         }
@@ -174,7 +198,11 @@ async fn search_docs(state: &Arc<AppState>, user_id: Uuid, query: &str) -> Vec<D
             .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
             .map(|d| d.with_timezone(&Utc))
             .unwrap_or_else(Utc::now);
-        hits.push(DocHit { id, title: title.to_string(), updated_at });
+        hits.push(DocHit {
+            id,
+            title: title.to_string(),
+            updated_at,
+        });
     }
     hits.sort_by_key(|h| std::cmp::Reverse(h.updated_at));
     hits

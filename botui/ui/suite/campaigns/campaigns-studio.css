@@ -221,6 +221,28 @@
     color: var(--text-secondary, var(--palette-888888));
     padding-top: 8px;
 }
+/* #3073 — approval state badge (identity tokens only). */
+.campaign-approval {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-sm, 4px);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+.campaign-approval.approved {
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+.campaign-approval.rejected {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+.studio-m-recipients {
+    font-variant-numeric: tabular-nums;
+    color: var(--id-text);
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -15,9 +15,9 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 mod model_only;
+use model_only::model_only;
 #[cfg(feature = "agent-vm")]
 pub(super) use model_only::ModelOnly;
-use model_only::model_only;
 #[cfg(feature = "agent-vm")]
 mod program_repair;
 #[cfg(feature = "agent-vm")]
@@ -142,7 +142,12 @@ pub(super) async fn send(identity: &SessionIdentity<'_>, message: &str) {
 /// The Agent (VM) switch is off: the model reads why in English, the person
 /// reads it in the edition's language (outside a model-only scope).
 pub(super) async fn refuse_vm_off(identity: &SessionIdentity<'_>) {
-    send_split(identity, super::agent_turn::DISABLED_MESSAGE, super::agent_turn::DISABLED_FOR_PERSON).await;
+    send_split(
+        identity,
+        super::agent_turn::DISABLED_MESSAGE,
+        super::agent_turn::DISABLED_FOR_PERSON,
+    )
+    .await;
     let request = super::turn_events::request_of(identity.session_id);
     let frame = super::turn_events::agent_enable_frame(super::turn_events::AGENT_REASON, &request);
     super::turn_events::emit(identity, super::turn_events::AGENT_ENABLE_REQUEST, frame).await;

@@ -14,14 +14,17 @@ use super::tasks_types::*;
 
 pub fn tasks_integration_routes() -> Router<Arc<crate::CrateState>> {
     Router::new()
-        .route("/tasks/:task_id/contacts", get(get_task_contacts_handler).post(assign_contact_handler))
-        .route("/tasks/:task_id/contacts/bulk", post(bulk_assign_contacts_handler))
-        .route("/tasks/:task_id/contacts/:contact_id", delete(unassign_contact_handler).post(update_task_contact_handler))
-        .route("/tasks/:task_id/contacts/suggestions", get(get_task_suggestions_handler))
-        .route("/contacts/:contact_id/tasks", get(get_contact_tasks_handler))
-        .route("/contacts/:contact_id/tasks/stats", get(get_contact_task_stats_handler))
-        .route("/contacts/:contact_id/tasks/workload", get(get_contact_workload_handler))
-        .route("/contacts/:contact_id/tasks/create", post(create_task_for_contact_handler))
+        // #3069 — the suite proxies only /api/* to botserver. Without this
+        // prefix the contact-task integration routes exist in the router but
+        // are unreachable from both the desktop shell and HTTP clients.
+        .route("/api/tasks/:task_id/contacts", get(get_task_contacts_handler).post(assign_contact_handler))
+        .route("/api/tasks/:task_id/contacts/bulk", post(bulk_assign_contacts_handler))
+        .route("/api/tasks/:task_id/contacts/:contact_id", delete(unassign_contact_handler).post(update_task_contact_handler))
+        .route("/api/tasks/:task_id/contacts/suggestions", get(get_task_suggestions_handler))
+        .route("/api/contacts/:contact_id/tasks", get(get_contact_tasks_handler))
+        .route("/api/contacts/:contact_id/tasks/stats", get(get_contact_task_stats_handler))
+        .route("/api/contacts/:contact_id/tasks/workload", get(get_contact_workload_handler))
+        .route("/api/contacts/:contact_id/tasks/create", post(create_task_for_contact_handler))
 }
 
 async fn get_task_contacts_handler(

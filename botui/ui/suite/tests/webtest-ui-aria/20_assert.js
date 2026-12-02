@@ -56,30 +56,44 @@ var metrics = require("./10_scan").metrics;
 // +14 declarations, +23 role=status and +21 data-i18n attrs. Every drifted
 // counter grew or stayed equal — no announcement fixture was removed. The
 // four documented gaps and all a11y invariants are unchanged.
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): +35 scanned files (+5 HTML, +30 JS) and every live-region, i18n and dynamic-write counter grew (+22 live-region mentions, +26 role=status, +43 data-i18n attrs, +7 gbT calls, +93 dynamic writes). No counter fell — no announcement fixture or a11y region was removed. Characterization, not a target.
 var EXPECTED = {
-  filesScanned: 1632,
-  htmlFiles: 215,
-  jsFiles: 1417,
+  filesScanned: 1667,
+  htmlFiles: 220,
+  jsFiles: 1447,
   vendorFiles: 290,
   topSegments: 94,
-  ariaLiveMentions: 744,
-  ariaLiveFiles: 266,
-  ariaLiveDeclarations: 694,
-  livePolite: 624,
-  liveAssertive: 69,
+  ariaLiveMentions: 766,
+  ariaLiveFiles: 281,
+  ariaLiveDeclarations: 715,
+  livePolite: 644,
+  liveAssertive: 70,
   liveOff: 1,
-  roleStatus: 568,
-  roleAlert: 115,
+  roleStatus: 594,
+  roleAlert: 117,
   roleLog: 12,
-  roleStatusAlertFiles: 275,
-  dataI18nAttrs: 5893,
-  htmlWithI18n: 204,
-  gbTCalls: 390, // relock note above: -1 from prior lock, see e216103e1
-  jsWithGbt: 126,
-  dynamicWrites: 4537,
-  writesInRegionFiles: 1406,
-  writesOutsideRegionFiles: 3131,
-  filesWithWritesNoRegion: 628,
+  roleStatusAlertFiles: 293,
+  dataI18nAttrs: 5936,
+  htmlWithI18n: 209,
+  // Re-observed 2026-12-02: the meet room header/status labels moved off
+  // literals onto `meet-room-label`, `meet-connected` and `meet-disconnected`
+  // (+2 calls, +2 dynamic writes, +2 outside a region — the room status node
+  // declares no live region, same as the label beside it).
+  gbTCalls: 403,
+  jsWithGbt: 129,
+  dynamicWrites: 4633,
+  // Re-observed 2026-12-01 again: the meet room label and the assistant engine
+  // labels moved off Portuguese literals onto gbT (+4 calls, +2 files, +1 write).
+  // Re-observed 2026-12-01 after the GB7 450-line debt split moved the collab
+  // presence renderers (`renderAvatars`, `renderTypingIndicator`) from
+  // collab.js into collab-socket.js, which declares no live region of its own:
+  // three writes the scanner used to credit to a region now read as outside
+  // one, and one more file carries a write with no region. The region itself
+  // (`role="status" aria-live="polite"`, collab.js STATUS_ID) did not move and
+  // was not removed, so no announcement was lost.
+  writesInRegionFiles: 1476,
+  writesOutsideRegionFiles: 3157,
+  filesWithWritesNoRegion: 633,
 };
 
 Object.keys(EXPECTED).forEach(function (key) {

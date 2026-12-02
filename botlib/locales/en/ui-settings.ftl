@@ -976,6 +976,8 @@ weba-created = Site created:
 weba-published = Site published.
 weba-unpublished = Site unpublished.
 weba-error = Could not load sites: 
+weba-submissions-count = Submissions: 
+weba-submissions-campaign = Campaign: 
 theme-high-contrast = High contrast
 
 # Shell switching (assistant / windowed suite)
@@ -1028,3 +1030,38 @@ lim-limit = Limit %n
 lim-renew = RENEWS %s
 lim-renews-midnight = RENEWS AT MIDNIGHT
 lim-renews-today = RENEWS AT %s
+
+# #3099 — learned skills (agent-authored badge, review, accept)
+settings-skills-unavailable = Skills unavailable
+settings-skills-unavailable-hint = The sources service did not respond.
+settings-skills-load-failed = Could not load skills: { $error }
+settings-skills-empty = No skills installed
+settings-skills-empty-hint = Paste a SKILL.md package above to teach this bot a reusable procedure.
+settings-skills-count = { $installed } skills installed, { $learned } learned from runs
+settings-skills-paste-first = Paste a SKILL.md document first
+settings-skills-importing = Importing…
+settings-skills-imported = Imported { $name }
+settings-skills-import-failed = Import failed: { $error }
+settings-skill-agent-authored = Authored by agent
+settings-skill-run = Learned from run { $run }
+settings-skill-version = Version { $version }
+settings-skill-review = Review
+settings-skill-review-title = Review learned skill
+settings-skill-draft = Learned skill document
+settings-skill-diff-summary = { $added } added, { $removed } removed
+settings-skill-diff-truncated = … { $count } more lines
+settings-skill-accept = Accept changes
+settings-skill-accepted = Accepted { $name } as version { $version }
+settings-skill-accept-failed = Could not accept the review: { $error }
+settings-skill-enabled = Enabled
+settings-skill-disabled = Disabled
+settings-skill-enable = Enable
+settings-skill-disable = Disable
+settings-skill-remove = Remove
+settings-skill-delete = Delete
+settings-skill-remove-confirm = Delete skill { $name }? This cannot be undone.
+settings-skill-confirm-title = Confirm
+settings-skill-removed = Skill { $name } removed
+settings-skill-remove-failed = Skill removal failed: { $error }
+settings-skill-update-failed = Skill update failed: { $error }
+settings-skill-close = Close

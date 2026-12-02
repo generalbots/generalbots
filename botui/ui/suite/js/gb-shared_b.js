@@ -12,17 +12,12 @@
   var isDesktop = _I.isDesktop;
   var download = _I.download;
   var saveBlob = _I.saveBlob;
-  var gbFormatDate = _I.gbFormatDate;
-  var gbFormatTime = _I.gbFormatTime;
-  var gbFormatDateTime = _I.gbFormatDateTime;
-  var gbFormatNumber = _I.gbFormatNumber;
-  var gbFormatCurrency = _I.gbFormatCurrency;
 
   // Shared internals for split module (#2305).
   _I = window.__GBSharedInternal = window.__GBSharedInternal || {};
   // Re-export what gb-shared_a.js (if loaded) provided, without referencing
   // undeclared identifiers that would abort this module and break gbLog.
-  ["escapeHtml","storeGet","copyText","printHtml","format","read","runtimeToken","token","headers","isDesktop","tauriInvoke","absoluteUrl","notify","anchorDownload","reportSaved","download","saveBlob","gbFormatDate","gbFormatTime","gbFormatDateTime","gbFormatNumber","gbFormatCurrency"].forEach(function (k) {
+  ["escapeHtml","storeGet","copyText","printHtml","format","read","runtimeToken","token","headers","isDesktop","tauriInvoke","absoluteUrl","notify","anchorDownload","reportSaved","download","saveBlob"].forEach(function (k) {
     if (_I[k] == null) {
       try { if (typeof eval(k) !== "undefined") _I[k] = eval(k); } catch (_e) { window.gbLogError ? gbLogError(_e, "js") : console.error("js", _e); }
     }
@@ -37,11 +32,110 @@
   isDesktop = isDesktop || _I.isDesktop;
   download = download || _I.download;
   saveBlob = saveBlob || _I.saveBlob;
-  gbFormatDate = gbFormatDate || _I.gbFormatDate;
-  gbFormatTime = gbFormatTime || _I.gbFormatTime;
-  gbFormatDateTime = gbFormatDateTime || _I.gbFormatDateTime;
-  gbFormatNumber = gbFormatNumber || _I.gbFormatNumber;
-  gbFormatCurrency = gbFormatCurrency || _I.gbFormatCurrency;
+
+  /* #2329 — suite-wide date/time/number formatters.
+   *
+   * Raw locale-formatting API calls outside formatter modules make the same
+   * record render differently per browser/collaborator. These helpers use the
+   * suite locale (gb-locale / i18n / navigator) and GBDateTime preferences by
+   * default; callers may pass explicit Intl options and/or locale overrides.
+   * Raw Intl formatting is intentionally centralized in formatter modules.
+   */
+  function suiteLocale() {
+    try {
+      return (window.i18n && typeof window.i18n.getLocale === "function" && window.i18n.getLocale()) ||
+        localStorage.getItem("gb-locale") ||
+        navigator.language ||
+        "en";
+    } catch (e) {
+      return "en";
+    }
+  }
+
+  function toDate(value) {
+    return value instanceof Date ? value : new Date(value);
+  }
+
+  function resolveLocale(opts) {
+    if (opts && opts.locale) return opts.locale;
+    return suiteLocale();
+  }
+
+  function intlDateTime(value, opts, kind) {
+    var date = toDate(value);
+    if (!date || isNaN(date.getTime())) return "";
+    var o = opts ? Object.assign({}, opts) : {};
+    var loc = o.locale;
+    delete o.locale;
+    var hasOpts = Object.keys(o).length > 0;
+    if (!hasOpts && !loc) {
+      if (window.GBDateTime) {
+        if (kind === "time") return window.GBDateTime.formatTime(date);
+        if (kind === "datetime") return window.GBDateTime.formatDateTime(date);
+        return window.GBDateTime.formatDate(date);
+      }
+      if (kind === "time") o = { hour: "2-digit", minute: "2-digit" };
+      else if (kind === "datetime") o = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" };
+      else o = { year: "numeric", month: "2-digit", day: "2-digit" };
+    } else if (!hasOpts) {
+      if (kind === "time") o = { hour: "2-digit", minute: "2-digit" };
+      else if (kind === "datetime") o = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" };
+      else o = { year: "numeric", month: "2-digit", day: "2-digit" };
+    }
+    try {
+      return new Intl.DateTimeFormat(loc || suiteLocale(), o).format(date);
+    } catch (e) {
+      if (kind === "time") return date.toTimeString().slice(0, 5);
+      if (kind === "datetime") return date.toDateString() + " " + date.toTimeString().slice(0, 5);
+      return date.toDateString();
+    }
+  }
+
+  function gbFormatDate(value, opts) {
+    return intlDateTime(value, opts, "date");
+  }
+
+  function gbFormatTime(value, opts) {
+    return intlDateTime(value, opts, "time");
+  }
+
+  function gbFormatDateTime(value, opts) {
+    if (opts && Object.keys(opts).length > 0) return intlDateTime(value, opts, "datetime");
+    var date = toDate(value);
+    if (!date || isNaN(date.getTime())) return "";
+    if (window.GBDateTime) return window.GBDateTime.formatDateTime(date);
+    return intlDateTime(value, opts, "datetime");
+  }
+
+  function gbFormatNumber(value, opts, locale) {
+    var n = typeof value === "number" ? value : Number(value);
+    if (!isFinite(n)) return String(value == null ? "" : value);
+    var loc = locale || (opts && opts.locale) || suiteLocale();
+    var o = opts ? Object.assign({}, opts) : {};
+    delete o.locale;
+    try {
+      return new Intl.NumberFormat(loc, o).format(n);
+    } catch (e) {
+      return String(n);
+    }
+  }
+
+  function gbFormatCurrency(value, currency, locale) {
+    var n = typeof value === "number" ? value : Number(value);
+    if (!isFinite(n)) n = 0;
+    var loc = locale || suiteLocale();
+    var cur = currency || "USD";
+    try {
+      return new Intl.NumberFormat(loc, { style: "currency", currency: cur }).format(n);
+    } catch (e) {
+      return String(n);
+    }
+  }
+
+  var _F = window.__GBSharedInternal = window.__GBSharedInternal || {};
+  ["suiteLocale","toDate","resolveLocale","intlDateTime","gbFormatDate","gbFormatTime","gbFormatDateTime","gbFormatNumber","gbFormatCurrency"].forEach(function (k) {
+    try { if (typeof eval(k) !== "undefined") _F[k] = eval(k); } catch (_e) { /* formatter not loaded */ }
+  });
 
   function gbDebugEnabled() {
     try {

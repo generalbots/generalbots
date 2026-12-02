@@ -112,3 +112,57 @@
 .docs-lang-gloss-row button { margin-left: auto; }
 
 .docs-lang-status { min-height: 16px; color: var(--palette-94a3b8); font-size: var(--text-2xs) }
+
+/* #3100 — translation workspace: identity tokens only. */
+.gb-translation-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3, 0.75rem);
+  margin-top: var(--id-space-2, 0.5rem);
+  padding: var(--id-space-3, 0.75rem);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-border, currentColor);
+  border-radius: var(--id-radius-md, 0.375rem);
+}
+.gb-translation-workspace[hidden] { display: none; }
+.gb-translation-form { display: flex; flex-direction: column; gap: var(--id-space-2, 0.5rem); }
+.gb-translation-field { display: flex; flex-direction: column; gap: var(--id-space-1, 0.25rem); }
+.gb-translation-label { color: var(--id-ink); font-size: var(--id-font-size-sm, 0.875rem); }
+.gb-translation-input,
+.gb-translation-edit {
+  padding: var(--id-space-2, 0.5rem);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-border, currentColor);
+  border-radius: var(--id-radius-md, 0.375rem);
+  color: var(--id-ink);
+  font-family: inherit;
+}
+.gb-translation-btn {
+  padding: var(--id-space-2, 0.5rem) var(--id-space-3, 0.75rem);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-border, currentColor);
+  border-radius: var(--id-radius-md, 0.375rem);
+  color: var(--id-ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+.gb-translation-primary { background: var(--id-accent); color: var(--id-on-accent); border-color: var(--id-accent); }
+.gb-translation-status,
+.gb-translation-empty {
+  color: var(--id-ink-secondary, var(--id-ink));
+  font-size: var(--id-font-size-sm, 0.875rem);
+}
+.gb-translation-segments { display: flex; flex-direction: column; gap: var(--id-space-3, 0.75rem); }
+.gb-translation-segment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1, 0.25rem);
+  padding: var(--id-space-2, 0.5rem);
+  border: 1px solid var(--id-border, currentColor);
+  border-radius: var(--id-radius-md, 0.375rem);
+}
+.gb-translation-source { color: var(--id-ink-secondary, var(--id-ink)); font-size: var(--id-font-size-sm, 0.875rem); }
+.gb-translation-target { color: var(--id-ink); }
+.gb-translation-versions { display: flex; flex-direction: column; gap: var(--id-space-1, 0.25rem); }
+.gb-translation-version { color: var(--id-ink-secondary, var(--id-ink)); font-size: var(--id-font-size-sm, 0.875rem); }
+.gb-translation-actions { display: flex; gap: var(--id-space-2, 0.5rem); }

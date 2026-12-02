@@ -523,6 +523,11 @@ campaigns-publishing = Publicando…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 Publicar
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Editar campaña
+campaigns-create-title = Crear campaña
+campaigns-published-totals = Publicado: { $sent } enviados, { $failed } fallidos, { $skipped } omitidos en { $channels }.
+campaigns-published-errors = Sin proveedor para: { $channels }. No se envió nada en esos canales.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 Generador de imágenes con IA
@@ -837,3 +842,46 @@ artifact-drawing-not-started = El dibujo aún no ha comenzado.
 app-kit-api-error = Error de API
 app-kit-download-complete = Descarga completada
 app-kit-download-failed = Error en la descarga
+
+# 3073 campaign approval gate
+campaigns-col-approval = Aprobación
+campaigns-col-recipients = Destinatarios
+campaigns-approval-request = Solicitar revisión
+campaigns-approval-approve = Aprobar
+campaigns-approval-reject = Rechazar
+campaigns-approval-none = No solicitado
+campaigns-approval-pending = Pendiente de revisión
+campaigns-approval-approved = Aprobado
+campaigns-approval-rejected = Rechazado
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = No se pudo solicitar la revisión: { $message }
+campaigns-failed-record-approval = No se pudo registrar la aprobación: { $message }
+
+slides-deck-prompt-label = Describe una presentación
+slides-deck-prompt-placeholder = ej. logística portuaria, 6 diapositivas
+slides-deck-page-count-placeholder = Diapositivas
+slides-deck-audience-placeholder = ej. la junta
+slides-deck-generate = Generar
+slides-deck-prompt-needed = Describe primero la presentación.
+slides-deck-generating = Generando la presentación y el póster…
+slides-deck-generated = {count} diapositivas generadas.
+slides-deck-generated-poster = También se creó un póster.
+slides-deck-error = No se pudo generar la presentación.
+slides-deck-refine-label = Refinar una diapositiva
+slides-deck-refine-placeholder = ej. convierte la diapositiva 3 en gráfico
+slides-deck-refine-apply = Aplicar
+slides-deck-refine-needed = Escribe primero el comando de refinado.
+slides-deck-refining = Aplicando el refinado…
+slides-deck-refined = Refinado aplicado: {action}
+slides-deck-refine-error = El refinado fue rechazado.
+
+# CRM quote/order approval (#3077)
+crm-approve = Aprobar
+crm-approved = Aprobado
+crm-approve-failed = No se pudo aprobar
+crm-quote-product = Producto
+crm-quote-no-product = Sin producto del catálogo
+sheet-delete-workbook = Eliminar hoja de cálculo
+sheet-delete-confirm = ¿Eliminar esta hoja para todos con quienes se compartió?
+sheet-delete-done = Hoja eliminada

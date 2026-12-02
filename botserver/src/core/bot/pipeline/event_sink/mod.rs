@@ -23,6 +23,9 @@ pub use context::RunContext;
 pub use emit::{can_emit, emit, emit_custom};
 pub use lifecycle::{run_error, run_finished, run_started};
 pub use redactor::{enabled, observe_persisted_seq};
+// #3101 — the sandbox ledger frame is appended through the SAME pipeline, so a
+// second sequencer can never mint duplicate sequence numbers for one thread.
+pub(crate) use redactor::pipeline;
 pub use steps::{
     step_finished, step_finished_with, step_started, step_started_with, text_delta, text_end,
     tool_result, tool_started,

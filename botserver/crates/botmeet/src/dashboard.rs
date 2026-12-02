@@ -8,7 +8,6 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 use crate::room_persistence;
-use crate::{service::DefaultTranscriptionService, service::MeetingService};
 use botcore::shared::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -107,6 +106,7 @@ pub async fn dashboard_list_htmx(
 
 pub async fn create_room_htmx(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
     axum::extract::Form(payload): axum::extract::Form<CreateRoomForm>,
 ) -> impl IntoResponse {
     let name = payload
@@ -115,11 +115,25 @@ pub async fn create_room_htmx(
         .unwrap_or_else(|| format!("Meeting {}", chrono::Utc::now().format("%H:%M")));
     let created_by = payload.created_by.unwrap_or_else(|| "user".into());
 
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
+    // The room must outlive this request: the rooms list and the join call
+    // read it back from the same process-wide service (#3045).
+    let meeting_service = crate::service::shared_meeting_service(&state);
 
     match meeting_service.create_room(name, created_by, None).await {
         Ok(room) => {
+            let creator = botsecurity_core::tenant::user_id_from_claims(&headers)
+                .and_then(|id| uuid::Uuid::parse_str(&id).ok())
+                .unwrap_or_default();
+            if let Err(e) = room_persistence::remember_created_room(
+                &state,
+                &room.id,
+                &room.name,
+                creator,
+            )
+            .await
+            {
+                log::warn!("meeting room {} not persisted: {e}", room.id);
+            }
             let card = render_meeting_card(&room_persistence::MeetingListItem {
                 id: uuid::Uuid::parse_str(&room.id).unwrap_or_else(|e| {
                     log::warn!("Room id '{}' is not a UUID: {e}", room.id);

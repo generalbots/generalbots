@@ -4,6 +4,7 @@ use crate::persistence::{
     CampaignClick, DbStore, FileStore, FormSubmission, MemoryStore, PublishedSite, WebaSnapshot,
     WebaStore,
 };
+use crate::weba_scope::{adopt_unscoped_snapshot, resolve_branch_from_db};
 use std::path::PathBuf;
 
 /// Runtime state plus its durable backing store (#2538).
@@ -18,6 +19,9 @@ pub struct WebaState {
     pub(crate) clicks: RwLock<Vec<CampaignClick>>,
     pub(crate) publish_counter: std::sync::atomic::AtomicI64,
     pub(crate) rate_limiter: crate::forms::RateLimiter,
+    /// One async lock per `(slug, e-mail)`, so two simultaneous posts of the
+    /// same form are serialized instead of both creating a CRM lead (#3078).
+    pub(crate) submission_locks: std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     pub(crate) branch_id: Uuid,
     store: Arc<dyn WebaStore>,
     save_lock: tokio::sync::Mutex<()>,
@@ -28,9 +32,24 @@ impl WebaState {
     /// environment and reloads the branch snapshot before the first request.
     #[must_use]
     pub fn new() -> Self {
-        let branch_id = branch_from_environment();
+        // #3078 — a nil store cannot own a form: `resolve_form_branch` rejects
+        // it, so every published form answered 409 `site_not_bound`. Resolve
+        // the branch from the environment, then from the default bot, and say
+        // so once at boot when neither exists.
+        let mut branch_id = branch_from_environment();
+        if branch_id.is_nil() {
+            branch_id = resolve_branch_from_db().unwrap_or_else(Uuid::nil);
+        }
+        if branch_id.is_nil() {
+            log::error!(
+                "WEBA has no owning branch: set WEBA_BRANCH_ID or create a default bot; \
+                 published forms will refuse submissions until then"
+            );
+        }
         if let Some(store) = DbStore::try_default() {
-            return Self::with_store(Arc::new(store), branch_id);
+            let store: Arc<dyn WebaStore> = Arc::new(store);
+            adopt_unscoped_snapshot(store.as_ref(), branch_id);
+            return Self::with_store(store, branch_id);
         }
         if let Some(directory) = std::env::var_os("WEBA_SNAPSHOT_DIR") {
             return Self::with_store(Arc::new(FileStore::new(PathBuf::from(directory))), branch_id);
@@ -68,6 +87,7 @@ impl WebaState {
             clicks: RwLock::new(snapshot.clicks),
             publish_counter: std::sync::atomic::AtomicI64::new(counter),
             rate_limiter: crate::forms::RateLimiter::new(5, 1.0 / 60.0),
+            submission_locks: std::sync::Mutex::new(HashMap::new()),
             branch_id,
             store,
             save_lock: tokio::sync::Mutex::new(()),
@@ -294,6 +314,7 @@ mod tests {
             message: None,
             fields: HashMap::new(),
             website: None,
+            campaign: None,
         }
     }
 
@@ -359,9 +380,9 @@ mod tests {
     #[tokio::test]
     async fn submissions_dedupe_by_email() {
         let state = WebaState::with_memory(Uuid::nil());
-        let first = upsert_submission(None, Uuid::nil(), &request(), "site");
+        let first = upsert_submission(None, Uuid::nil(), &request(), "site", None);
         state.record_submission(first.clone()).await;
-        let updated = upsert_submission(Some(&first), Uuid::nil(), &request(), "site");
+        let updated = upsert_submission(Some(&first), Uuid::nil(), &request(), "site", None);
         state.record_submission(updated).await;
         assert_eq!(state.submissions.read().await.len(), 1);
     }

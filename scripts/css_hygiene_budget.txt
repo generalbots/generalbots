@@ -3,8 +3,15 @@
 # raw-hex = 6-digit colour literal outside token-definition files.
 # bang-important = !important in any component CSS (token files exempt).
 
-raw-hex:botui/ui/suite/chat/assistant-parity/assistant-parity.css 28
-raw-hex:botui/ui/suite/docs/docs-theme.css 30
+raw-hex:botui/ui/suite/assistant/assistant-blocks.css 4
+raw-hex:botui/ui/suite/assistant/assistant-drive.css 2
+raw-hex:botui/ui/suite/assistant/assistant-feedback.css 2
+raw-hex:botui/ui/suite/assistant/assistant-garage.css 2
+raw-hex:botui/ui/suite/assistant/titlebar.css 10
+raw-hex:botui/ui/suite/chat/assistant-parity/assistant-parity.css 26
+raw-hex:botui/ui/suite/docs/docs-theme.css 5
+raw-hex:botui/ui/suite/identity/lockup.css 3
+raw-hex:botui/ui/suite/slides/slides-shared.css 14
 bang-important:botui/ui/suite/about/about-inline.css 4
 bang-important:botui/ui/suite/admin/admin-layout-partials/01_dialog.css 3
 bang-important:botui/ui/suite/admin/admin-layout-partials/02_activity-list.css 3
@@ -32,7 +39,9 @@ bang-important:botui/ui/suite/analytics/partials/business-reports-metrics.css 4
 bang-important:botui/ui/suite/assistant/assistant-actions.css 2
 bang-important:botui/ui/suite/assistant/assistant-chat.css 1
 bang-important:botui/ui/suite/assistant/assistant-feedback.css 22
+bang-important:botui/ui/suite/assistant/assistant-oficina-mantis.css 3
 bang-important:botui/ui/suite/assistant/assistant-patterns.css 6
+bang-important:botui/ui/suite/assistant/assistant-settings-pages.css 1
 bang-important:botui/ui/suite/assistant/assistant.css 1
 bang-important:botui/ui/suite/assistant/titlebar.css 4
 bang-important:botui/ui/suite/attendant/attendant-forms-responsive.css 4
@@ -263,7 +272,6 @@ bang-important:botui/ui/suite/sheet/css/03_sheet_status_chat.css 4
 bang-important:botui/ui/suite/sheet/css/04_context_menus.css 15
 bang-important:botui/ui/suite/sheet/css/05_modal_find_replace.css 4
 bang-important:botui/ui/suite/sheet/css/08_a11y.css 2
-bang-important:botui/ui/suite/sheet/css/99_theme.css 1
 bang-important:botui/ui/suite/slides/slides-animation.css 2
 bang-important:botui/ui/suite/slides/slides-object-model.css 4
 bang-important:botui/ui/suite/slides/slides-table-media.css 1

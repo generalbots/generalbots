@@ -1,5 +1,5 @@
-use super::*;
 use super::command_auth::{authorize_admin_command, requires_admin, resolve_gated_role};
+use super::*;
 
 /// Executes a catalog command in-process against the backend state. Enforces
 /// the RBAC matrix: admin-only commands and admin-only endpoints are denied
@@ -106,9 +106,9 @@ pub async fn execute_command(
                 })).collect::<Vec<_>>(),
             }))
         }
-        "apps.find" => {
-            Ok(json!({ "apps": find_apps(str_of("query").map_or_else(Default::default, |v| v).as_str()) }))
-        }
+        "apps.find" => Ok(
+            json!({ "apps": find_apps(str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
+        ),
         // #2063 — the prompt advertises `name: description`; the body is on demand.
         #[cfg(feature = "sources")]
         "skills.list" => super::skills::list_skills(state, bot_uuid),
@@ -116,7 +116,9 @@ pub async fn execute_command(
         "skills.find" => super::skills::find_skills(
             state,
             bot_uuid,
-            str_of("query").map_or_else(Default::default, |v| v).as_str(),
+            str_of("query")
+                .map_or_else(Default::default, |v| v)
+                .as_str(),
         ),
         "api.find" => Ok(
             json!({ "matches": find_api_entries(state, user_id, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
@@ -161,8 +163,14 @@ pub async fn execute_command(
             let entries: Vec<(&str, String)> = vec![
                 ("Server", server),
                 ("Name", database),
-                ("Username", str_of("username").map_or_else(Default::default, |v| v)),
-                ("Password", str_of("password").map_or_else(Default::default, |v| v)),
+                (
+                    "Username",
+                    str_of("username").map_or_else(Default::default, |v| v),
+                ),
+                (
+                    "Password",
+                    str_of("password").map_or_else(Default::default, |v| v),
+                ),
                 ("Port", str_of("port").map_or_else(Default::default, |v| v)),
                 (
                     "Driver",
@@ -200,7 +208,10 @@ pub async fn execute_command(
             // auto-project) instead of the project the user typed.
             let intent_text = str_of("intent").map_or_else(Default::default, |v| v);
             let (project_id, project_name) = match str_of("project_id") {
-                Some(pid) => (pid, str_of("project_name").map_or_else(Default::default, |v| v)),
+                Some(pid) => (
+                    pid,
+                    str_of("project_name").map_or_else(Default::default, |v| v),
+                ),
                 None => match mentioned_project(state, &bot_uuid, &intent_text)? {
                     Some((pid, name)) => (pid, name),
                     None => {
@@ -362,12 +373,11 @@ pub async fn execute_command(
         // name a foreign scope or batch. The route itself is consent-gated.
         #[cfg(feature = "consent")]
         "docs.undo" => {
-            let result =
-                crate::main_module::routes::collab_routes::undo_last_batch_for_chat(
-                    state, user_id, bot_uuid,
-                )
-                .await
-                .map_err(|error| error.to_string())?;
+            let result = crate::main_module::routes::collab_routes::undo_last_batch_for_chat(
+                state, user_id, bot_uuid,
+            )
+            .await
+            .map_err(|error| error.to_string())?;
             serde_json::to_value(result).map_err(|error| error.to_string())
         }
         "monitoring.health" => Ok(json!({ "health": "ok", "note": "suite services running" })),

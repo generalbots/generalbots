@@ -95,6 +95,9 @@ pub async fn handle_sheet_connection(
     {
         let mut presence = get_presence().write().await;
         let users = presence.entry(sheet_id.clone()).or_default();
+        // #3050 — reconnects pushed a second entry per user (the roster showed
+        // duplicates); update the existing presence instead.
+        users.retain(|member| member.user_id != user_id);
         users.push(UserPresence {
             user_id: user_id.clone(),
             user_name: user_name.clone(),
@@ -125,6 +128,37 @@ pub async fn handle_sheet_connection(
         log::error!("Failed to broadcast join: {e}");
     }
 
+    // #3050 — the broadcast above only reaches sockets that subscribed before
+    // this one, so a late joiner never learned who was already in the room
+    // (the presence list was one-sided). Replay the roster to the newcomer as
+    // join frames on its own socket.
+    {
+        let presence = get_presence().read().await;
+        if let Some(users) = presence.get(&sheet_id) {
+            for member in users.iter().filter(|member| member.user_id != user_id) {
+                let snapshot = CollabMessage {
+                    msg_type: "join".to_string(),
+                    sheet_id: sheet_id.clone(),
+                    user_id: member.user_id.clone(),
+                    user_name: member.user_name.clone(),
+                    user_color: member.user_color.clone(),
+                    row: None,
+                    col: None,
+                    value: None,
+                    content: None,
+                    worksheet_index: None,
+                    seq: None,
+                    timestamp: Utc::now(),
+                };
+                if let Ok(text) = serde_json::to_string(&snapshot) {
+                    if sender.send(Message::Text(text)).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     let broadcast_tx_clone = broadcast_tx.clone();
     let user_id_clone = user_id.clone();
     let sheet_id_clone = sheet_id.clone();
@@ -144,6 +178,21 @@ pub async fn handle_sheet_connection(
                         collab_msg.timestamp = Utc::now();
                         if collab_msg.value.is_none() {
                             collab_msg.value = collab_msg.content.clone();
+                        }
+
+                        // #3050 — the client heartbeat was ignored, so an idle
+                        // user's `last_active` aged past the 75 s TTL and the
+                        // roster swept a connected participant.
+                        if collab_msg.msg_type == "ping" {
+                            let mut presence = get_presence().write().await;
+                            if let Some(users) = presence.get_mut(&sheet_id_clone) {
+                                for user in users.iter_mut() {
+                                    if user.user_id == user_id_clone {
+                                        user.last_active = Utc::now();
+                                    }
+                                }
+                            }
+                            continue;
                         }
 
                         match collab_msg.msg_type.as_str() {
@@ -268,6 +317,25 @@ pub async fn handle_sheet_connection(
                                             continue;
                                         }
                                     };
+                                    // A live edit is a write: a view-only
+                                    // grant must not be able to mutate cells
+                                    // over the socket (#3053).
+                                    let allowed = {
+                                        let sheet = session.sheet.read().await;
+                                        crate::auth::acl_allows_edit(
+                                            &sheet.owner_id,
+                                            &sheet.acl,
+                                            &user_id_clone,
+                                            &user_name_clone,
+                                        )
+                                    };
+                                    if !allowed {
+                                        log::warn!(
+                                            "refusing sheet edit {row},{col} from {}: grant does not allow editing",
+                                            user_id_clone
+                                        );
+                                        continue;
+                                    }
                                     let ws_idx = {
                                         let sheet = session.sheet.read().await;
                                         let max = sheet.worksheets.len().saturating_sub(1);

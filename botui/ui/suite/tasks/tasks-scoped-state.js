@@ -106,7 +106,7 @@ function scheduleTasksInit() {
       }
     });
   }
-  if (typeof rt.setupListeners !== "function") {
+  if (typeof rt.setupListeners !== "function" || typeof addAgentLog !== "function") {
     if (rt.initRetries++ < 40) setTimeout(scheduleTasksInit, 50);
     return;
   }
@@ -128,7 +128,7 @@ function initTasksApp() {
   setupKeyboardShortcuts();
   setupIntentInputHandlers();
   setupHtmxListeners();
-  scrollAgentLogToBottom();
+  if (typeof scrollAgentLogToBottom === "function") scrollAgentLogToBottom();
   gbLog.debug("[Tasks] Initialized");
 }
 

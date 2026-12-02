@@ -160,9 +160,50 @@ pub struct CollabMessage {
     pub length: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// #3013 — how many characters a deletion delta removes. The browser
+    /// sends `removeLength`; without this field serde dropped it and the
+    /// re-broadcast frame carried only `position`, so every remote Backspace
+    /// was a silent no-op on the peer.
+    #[serde(
+        default,
+        rename = "removeLength",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remove_length: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
+    /// #3012 — the suite (`collab.js::send`) sends epoch millis; an RFC 3339
+    /// string was the only accepted shape, so `serde_json::from_str` failed on
+    /// every browser frame and cursor/selection/typing/edit messages were
+    /// silently dropped instead of broadcast. Both shapes now deserialize,
+    /// and an omitted value defaults instead of failing the frame.
+    #[serde(default = "Utc::now", deserialize_with = "deserialize_ws_timestamp")]
     pub timestamp: DateTime<Utc>,
+}
+
+/// Deserialize a WebSocket timestamp sent as RFC3339 text or epoch millis
+/// (the same contract the sheet server accepts, #2447).
+fn deserialize_ws_timestamp<'de, D>(deserializer: D) -> Result<DateTime<Utc>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum WsTimestamp {
+        Rfc3339(String),
+        EpochMillis(i64),
+    }
+
+    match WsTimestamp::deserialize(deserializer) {
+        Ok(WsTimestamp::Rfc3339(value)) => DateTime::parse_from_rfc3339(&value)
+            .map(|parsed| parsed.with_timezone(&Utc))
+            .map_err(D::Error::custom),
+        Ok(WsTimestamp::EpochMillis(ms)) => DateTime::from_timestamp_millis(ms)
+            .ok_or_else(|| D::Error::custom("invalid epoch millisecond timestamp")),
+        Err(error) => Err(error),
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -336,4 +377,38 @@ pub struct LoadQuery {
 pub struct LoadFromDriveRequest {
     pub bucket: String,
     pub path: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CollabMessage;
+
+    /// #3012 — the exact frame `collab.js::send` emits (epoch-millis
+    /// `timestamp`) must deserialize, or the server drops every
+    /// cursor/selection/typing/edit message without a word.
+    #[test]
+    fn the_browser_collab_frame_deserializes() {
+        let frame = r##"{"msg_type":"cursor","doc_id":"d9816ebc","user_id":"u-1",
+            "user_name":"Eric","user_color":"#F7DC6F","timestamp":1796125408089,
+            "position":12,"length":0}"##;
+        let msg: CollabMessage = match serde_json::from_str(frame) {
+            Ok(msg) => msg,
+            Err(error) => panic!("the browser frame must deserialize: {error}"),
+        };
+        assert_eq!(msg.msg_type, "cursor");
+        assert_eq!(msg.doc_id, "d9816ebc");
+        assert_eq!(msg.position, Some(12));
+        assert_eq!(msg.timestamp.timestamp_millis(), 1796125408089);
+    }
+
+    #[test]
+    fn a_legacy_rfc3339_frame_still_deserializes() {
+        let frame = r##"{"msg_type":"hello","doc_id":"d-1","user_id":"u",
+            "user_name":"n","user_color":"#fff","timestamp":"2026-11-29T12:00:00Z"}"##;
+        let msg: CollabMessage = match serde_json::from_str(frame) {
+            Ok(msg) => msg,
+            Err(error) => panic!("the legacy frame must deserialize: {error}"),
+        };
+        assert_eq!(msg.timestamp.to_rfc3339(), "2026-11-29T12:00:00+00:00");
+    }
 }

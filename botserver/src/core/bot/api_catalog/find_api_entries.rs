@@ -19,7 +19,11 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             }
             let hay = format!("{} {}", cmd.name.to_lowercase(), cmd.summary.to_lowercase());
             let score = score_tokens(&hay, &q);
-            if score > 0 { Some((score, *cmd)) } else { None }
+            if score > 0 {
+                Some((score, *cmd))
+            } else {
+                None
+            }
         })
         .collect();
     scored_cmds.sort_by_key(|a| std::cmp::Reverse(a.0));
@@ -56,7 +60,11 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
         .filter_map(|c| {
             let hay = format!("{} {}", c.name.to_lowercase(), c.summary.to_lowercase());
             let score = score_tokens(&hay, &q);
-            if score > 0 { Some((score, c)) } else { None }
+            if score > 0 {
+                Some((score, c))
+            } else {
+                None
+            }
         })
         .collect();
     scored_dc.sort_by_key(|a| std::cmp::Reverse(a.0));
@@ -94,7 +102,11 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
                 ep.summary.to_lowercase()
             );
             let score = score_tokens(&hay, &q);
-            if score > 0 { Some((score, ep)) } else { None }
+            if score > 0 {
+                Some((score, ep))
+            } else {
+                None
+            }
         })
         .collect();
     // first occurrence wins (curated list precedes the auto inventory)
@@ -112,6 +124,16 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             "status": ep.status,
         }));
     }
+    // #3104 — the importer's routes are mounted but not in the endpoint
+    // inventory, so this table is the surface `api.find` answers from. Each
+    // entry carries its parameters and the JSON it answers, and the RBAC
+    // filter is the same one every other entry uses.
+    out.extend(
+        migration_matches(state, user_id, &role, query)
+            .into_iter()
+            .take(6),
+    );
+
     if out.is_empty() {
         // An empty list is a dead end: the model repeats api.find or gives up.
         // Hand back the vocabulary that actually matches this catalog.

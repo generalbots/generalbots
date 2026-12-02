@@ -62,6 +62,36 @@
     </div>
   </div>
 
+  <section class="panel image-to-video" aria-labelledby="imageToVideoTitle">
+    <div class="panel-header">
+      <h3 id="imageToVideoTitle" data-i18n="video-image-to-video-title">Image to video</h3>
+      <button class="btn btn-sm" id="btnRefreshTemplates" data-i18n="action-refresh">Refresh</button>
+    </div>
+    <p class="image-to-video-hint" data-i18n="video-image-to-video-hint">Pick a motion template, attach a still image and describe the clip.</p>
+    <div class="template-grid" id="templateGrid">
+      <div class="loading" data-i18n="video-image-to-video-loading-templates">Loading motion templates…</div>
+    </div>
+    <form class="image-to-video-form" id="imageToVideoForm">
+      <div class="form-group">
+        <label for="i2vPrompt" data-i18n="video-image-to-video-prompt">Clip prompt</label>
+        <input type="text" id="i2vPrompt" data-i18n-placeholder="video-image-to-video-prompt-placeholder">
+      </div>
+      <div class="form-group">
+        <label for="i2vImage" data-i18n="video-image-to-video-image">Still image</label>
+        <input type="file" id="i2vImage" accept="image/*" required>
+      </div>
+      <div class="form-group">
+        <label for="i2vDuration" data-i18n="video-image-to-video-duration">Clip length (seconds)</label>
+        <input type="number" id="i2vDuration" min="1" max="60" step="1">
+      </div>
+      <button type="submit" class="btn btn-primary" id="btnSubmitImageToVideo" data-i18n="video-image-to-video-submit">Generate clip</button>
+    </form>
+    <div class="image-to-video-status" id="i2vStatus" role="status" aria-live="polite"></div>
+    <div class="image-to-video-result" id="i2vResult" hidden>
+      <a class="btn btn-sm" id="i2vDownload" href="#" download data-i18n="video-image-to-video-download">Download clip</a>
+    </div>
+  </section>
+
   <div class="modal-overlay" id="addCameraModal" role="dialog" aria-modal="true" aria-labelledby="addCameraModalTitle">
     <div class="modal">
       <div class="modal-header">
@@ -92,5 +122,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </div>
+  <script src="/suite/video/modules/10_image_to_video.js"></script>
   <script src="/suite/video/video.js?v=2"></script>
 

@@ -343,3 +343,5 @@ mod people_skills_tables;
 pub use people_skills_tables::*;
 mod marketing_campaign_events_tables;
 pub use marketing_campaign_events_tables::*;
+mod crm_attachments_tables;
+pub use crm_attachments_tables::*;

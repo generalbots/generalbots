@@ -127,6 +127,23 @@ pub async fn delete_file(
         None,
         &user,
     )?;
+    // A permanent delete on another owner's tree needs an explicit `write`
+    // grant, exactly like a move or a trash action (#3031).
+    let caller_id = get_user_id(&user);
+    if let Some(requested_owner) = req.user_id.as_deref() {
+        if !requested_owner.eq_ignore_ascii_case(&caller_id) && !is_platform_admin(&state, &user) {
+            let mut conn = state
+                .conn
+                .get()
+                .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
+            if !caller_may_write_shared(&mut conn, &uid, &user, &bucket, &req.path) {
+                return Err(err(
+                    StatusCode::FORBIDDEN,
+                    "This share does not allow editing",
+                ));
+            }
+        }
+    }
     let prefix = resolve_scope_prefix(&scope, &uid);
     let key = scoped_key(&prefix, &req.path);
 
@@ -139,6 +156,7 @@ pub async fn delete_file(
             &format!("Delete failed: {e}"),
         )
     })?;
+    remove_shares_for_key(&state, &bucket, &key);
     invalidate_quota();
 
     botlog::safe_info!("File deleted: {key} from bucket {bucket}");

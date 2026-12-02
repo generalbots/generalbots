@@ -2,7 +2,7 @@ use axum::{
     extract::{Form, Path, State},
     http::StatusCode,
     response::{Html, IntoResponse, Json},
-    routing::{delete, get, post},
+    routing::{get, post},
     Router,
 };
 use futures::{SinkExt, StreamExt};
@@ -16,6 +16,7 @@ use botcore::urls::ApiUrls;
 use botcore::shared::state::AppState;
 
 pub mod transcription;
+pub mod stt;
 pub mod minutes;
 pub mod conversations;
 pub mod conversation_types;
@@ -25,8 +26,11 @@ pub mod conversation_calls;
 pub mod dashboard;
 pub mod recording;
 pub(crate) mod recording_access;
+pub mod recording_file_routes;
 pub mod recording_routes;
+pub mod recording_transcript_routes;
 pub mod room_persistence;
+pub mod join_membership;
 pub mod service;
 pub mod signaling;
 pub mod token;
@@ -41,7 +45,6 @@ pub mod whiteboard_export;
 pub mod trunks;
 
 use room_persistence::ScheduleMeetingRequest;
-use service::{DefaultTranscriptionService, MeetingService};
 use signaling::SignalingRooms;
 
 #[derive(Debug, Deserialize)]

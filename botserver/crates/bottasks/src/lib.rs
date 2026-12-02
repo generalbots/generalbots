@@ -20,15 +20,15 @@ use task_api::ui_fragments::*;
 
 pub const TASKS_LIST: &str = "/api/tasks";
 pub const TASKS_CREATE: &str = "/api/tasks";
-pub const TASKS_BY_ID: &str = "/api/tasks/{id}";
-pub const TASKS_EXECUTE: &str = "/api/tasks/{id}/execute";
-pub const TASKS_CANCEL: &str = "/api/tasks/{id}/cancel";
-pub const TASKS_COMPLETE: &str = "/api/tasks/{id}/complete";
-pub const TASKS_REOPEN: &str = "/api/tasks/{id}/reopen";
-pub const TASKS_MANIFEST: &str = "/api/tasks/{id}/manifest";
-pub const TASKS_CARDS: &str = "/api/tasks/{id}/cards";
-pub const TASKS_TERMINAL: &str = "/api/tasks/{id}/terminal";
-pub const TASKS_LOG: &str = "/api/tasks/{id}/log";
+pub const TASKS_BY_ID: &str = "/api/tasks/:id";
+pub const TASKS_EXECUTE: &str = "/api/tasks/:id/execute";
+pub const TASKS_CANCEL: &str = "/api/tasks/:id/cancel";
+pub const TASKS_COMPLETE: &str = "/api/tasks/:id/complete";
+pub const TASKS_REOPEN: &str = "/api/tasks/:id/reopen";
+pub const TASKS_MANIFEST: &str = "/api/tasks/:id/manifest";
+pub const TASKS_CARDS: &str = "/api/tasks/:id/cards";
+pub const TASKS_TERMINAL: &str = "/api/tasks/:id/terminal";
+pub const TASKS_LOG: &str = "/api/tasks/:id/log";
 
 pub use botlib::db_pool::DbPool;
 

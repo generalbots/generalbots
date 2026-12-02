@@ -195,8 +195,7 @@ TALK response
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         debug!("Uploading to {}/{}", bucket, path);
 
-        let temp_file = std::env::temp_dir()
-            .join(format!("upload_{}", Uuid::new_v4()));
+        let temp_file = std::env::temp_dir().join(format!("upload_{}", Uuid::new_v4()));
         std::fs::write(&temp_file, content)?;
         let temp_str = temp_file.to_string_lossy();
 
@@ -343,5 +342,7 @@ pub async fn get_bot_config(
         );
     }
 
-    Ok(axum::Json(serde_json::to_value(&map).unwrap_or(Default::default())))
+    Ok(axum::Json(
+        serde_json::to_value(&map).unwrap_or(Default::default()),
+    ))
 }

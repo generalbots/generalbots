@@ -374,3 +374,9 @@ git-commit-placeholder = Сообщение (Ctrl+Inter to dection)
 collab-typing-one = { $name }Напечатает...
 collab-typing-two = { $first }и{ $second }- Напечатает...
 collab-typing-many = { $name }и{ $count }другие печатают...
+collab-presence-viewing = просматривают: { $names }
+collab-presence-typing = печатают: { $names }
+share-email-placeholder = name@example.com
+
+docs-export-denied = У вас нет разрешения на экспорт этого документа.
+docs-save-denied = У вас нет разрешения на редактирование этого документа.

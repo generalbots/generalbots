@@ -79,8 +79,8 @@ pub(super) async fn run_show_app(identity: &SessionIdentity<'_>, args: &str) {
     // listener that is not up opened a blank app window with no error. Fall
     // back to the inline payload the client already renders in an opaque frame
     // whenever nothing is actually serving that origin.
-    let sandbox_ready = !origin.is_empty()
-        && crate::core::bot::sandbox::routes::sandbox_listener_ready();
+    let sandbox_ready =
+        !origin.is_empty() && crate::core::bot::sandbox::routes::sandbox_listener_ready();
     let hash = crate::core::bot::sandbox::sign::hash_of(&html);
     // #2028 — the sandbox origin is the *bot container's* loopback
     // (`http://127.0.0.1:8081`), which a browser elsewhere (prod,

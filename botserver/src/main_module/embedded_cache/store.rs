@@ -154,7 +154,11 @@ impl Store {
 
     fn drop_if_expired(&mut self, key: &[u8]) {
         let now = Instant::now();
-        if self.entries.get(key).is_some_and(|entry| entry.expired(now)) {
+        if self
+            .entries
+            .get(key)
+            .is_some_and(|entry| entry.expired(now))
+        {
             self.take_raw(key);
         }
     }
@@ -220,7 +224,9 @@ pub(super) fn glob_match(pattern: &[u8], text: &[u8]) -> bool {
                     glob_match(
                         rest,
                         text.get(i..).unwrap_or_else(|| {
-                            log::debug!("glob_match: index {i} is past the text; using an empty slice");
+                            log::debug!(
+                                "glob_match: index {i} is past the text; using an empty slice"
+                            );
                             &[] as &[u8]
                         }),
                     )

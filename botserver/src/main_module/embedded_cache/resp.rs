@@ -142,5 +142,8 @@ fn parse_len(digits: &[u8]) -> io::Result<i64> {
 }
 
 fn protocol(reason: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("Protocol error: {reason}"))
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("Protocol error: {reason}"),
+    )
 }

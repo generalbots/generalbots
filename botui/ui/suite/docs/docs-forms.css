@@ -52,6 +52,29 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
   min-height: 80px; font-size: var(--text-2xs); overflow: auto;
 }
 
+/* Server-rendered template picker (ui_fragments modals.rs). Shares the gallery
+   palette so the modal and the local gallery look the same (#3019). */
+.dc-template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; }
+.dc-template-card {
+  padding: 20px; background: var(--palette-0f172a); border: 1px solid var(--palette-334155);
+  border-radius: 6px; color: var(--palette-f8fafc); cursor: pointer; text-align: left;
+}
+.dc-template-card:hover { border-color: var(--palette-60a5fa); }
+.dc-template-card-title { display: block; font-weight: 600; }
+.dc-template-card-desc { display: block; margin-top: 4px; font-size: var(--text-2xs); color: var(--palette-94a3b8); }
+
+/* Server-rendered toolbar form (template picker select path). */
+.dc-form { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.dc-form-label { color: var(--palette-f8fafc); font-size: var(--text-2xs); }
+.dc-form-select {
+  width: 100%; padding: 8px; margin-top: 4px; background: var(--palette-0f172a);
+  border: 1px solid var(--palette-334155); border-radius: 4px; color: var(--palette-f8fafc);
+}
+.dc-form-primary {
+  background: var(--palette-3b82f6); color: var(--palette-f8fafc); border: none;
+  padding: 10px; border-radius: 4px; cursor: pointer; font-weight: 600;
+}
+
 /* Content controls + inspector */
 .gb-forms-control-list { margin: 10px 0; }
 .gb-forms-control-row { margin: 4px 0; }

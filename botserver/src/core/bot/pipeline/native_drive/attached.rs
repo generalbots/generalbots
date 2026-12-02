@@ -53,7 +53,10 @@ pub fn staged_for(session_id: Uuid) -> Vec<StagedFile> {
         .lock()
         .ok()
         .and_then(|map| map.get(&session_id).cloned())
-        .unwrap_or_else(|| { log::debug!("using default for staged files"); Default::default() })
+        .unwrap_or_else(|| {
+            log::debug!("using default for staged files");
+            Default::default()
+        })
 }
 
 /// Forgets the previous message's attachments.
@@ -168,7 +171,11 @@ pub(super) fn workspace_note(copied: &[(String, String, u64)], failed: &[String]
     note
 }
 
-async fn read_inbox(state: &Arc<AppState>, scope: &drive_bridge::DriveScope, name: &str) -> Option<Vec<u8>> {
+async fn read_inbox(
+    state: &Arc<AppState>,
+    scope: &drive_bridge::DriveScope,
+    name: &str,
+) -> Option<Vec<u8>> {
     let key = format!("{}inbox/{name}", scope.bot_prefix);
     if let Some(bytes) = drive_bridge::read_object(state, scope, &key).await {
         return Some(bytes);
@@ -191,7 +198,10 @@ pub(super) async fn stage_attachments(
     if names.is_empty() {
         return 0;
     }
-    log::info!("drive bridge: {} attachments for the workspace", names.len());
+    log::info!(
+        "drive bridge: {} attachments for the workspace",
+        names.len()
+    );
     let Some(scope) = drive_bridge::scope(state, &bot_uuid, user_id) else {
         botlog::safe_warn!("drive bridge: no Drive scope for bot {bot_uuid}");
         return 0;
@@ -219,7 +229,8 @@ pub(super) async fn stage_attachments(
         };
         let size = bytes.len() as u64;
         total += size;
-        if size > drive_bridge::MAX_FETCH_BYTES || total > botagent::transfer::MAX_TURN_BYTES as u64 {
+        if size > drive_bridge::MAX_FETCH_BYTES || total > botagent::transfer::MAX_TURN_BYTES as u64
+        {
             failed.push(format!("\"{name}\" (too large)"));
             continue;
         }
@@ -230,19 +241,27 @@ pub(super) async fn stage_attachments(
         used_names.push(file_name.clone());
         copies.push((name, file_name, bytes));
     }
-    let written = futures::future::join_all(copies.iter().map(|(_, file_name, bytes)| async move {
-        let local = format!("data/{file_name}");
-        let ticket = crate::core::bot::pipeline::vm_consent::VmConsent::for_person_request(session_id, &local);
-        agent_vm_hook::write_session_file(ticket, user_id, session_id, &local, bytes).await.map(|_| local)
-    }))
-    .await;
+    let written =
+        futures::future::join_all(copies.iter().map(|(_, file_name, bytes)| async move {
+            let local = format!("data/{file_name}");
+            let ticket = crate::core::bot::pipeline::vm_consent::VmConsent::for_person_request(
+                session_id, &local,
+            );
+            agent_vm_hook::write_session_file(ticket, user_id, session_id, &local, bytes)
+                .await
+                .map(|_| local)
+        }))
+        .await;
     let mut copied: Vec<(String, String, u64)> = Vec::new();
     let mut staged_files = Vec::new();
     for ((name, file_name, bytes), result) in copies.into_iter().zip(written) {
         match result {
             Ok(local) => {
                 let vm_path = conversation_path(session_id, &local);
-                staged_files.push(StagedFile { vm_path: vm_path.clone(), image: is_image(&file_name) });
+                staged_files.push(StagedFile {
+                    vm_path: vm_path.clone(),
+                    image: is_image(&file_name),
+                });
                 copied.push((name, vm_path, bytes.len() as u64));
             }
             Err(error) => {

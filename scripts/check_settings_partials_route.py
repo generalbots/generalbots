@@ -3,14 +3,14 @@
 
 Two modes:
 
-* Offline (default): pin the source chain that decides whether the ten
+* Offline (default): pin the source chain that decides whether the thirteen
   ``/suite/settings/partials/*.html`` requests are 200 or 404 in a deployment:
-  the eleven shipped files, the exact clean URLs in the Settings boot document,
+  the thirteen shipped files, the exact clean URLs in the Settings boot document,
   the botui ``/suite/:dir/partials/*path`` proxy to botserver, the botserver
   ``ServeDir`` rooted at ``BOTUI_PATH``, and the whole-suite-tree release
   packaging. A stale/unset ``BOTUI_PATH`` on a host is the documented root
   cause of the source-vs-host gap; the offline checks make that chain visible.
-* Live (``--base-url``): request the same eleven URLs over HTTP and require 200
+* Live (``--base-url``): request the same thirteen URLs over HTTP and require 200
   with ``text/html`` (zero 404s) — the smoke test CI runs against a started
   suite. Requests go through botui, exercising the proxy chain end to end.
 
@@ -44,8 +44,10 @@ AXUM = ROOT / "botserver/src/main_module/server/run_axum_server.rs"
 LINUX_PKG = ROOT / "desktop/linux/package.sh"
 RELEASE = ROOT / ".github/workflows/release.yml"
 
-# The exact ten URLs from issue #2935 (browser console on the host).
+# The issue #2935 URLs plus the gbgov limits, gblite agent/licences tabs and
+# the sidebar shell the boot document swaps in on load.
 BOOT_PARTIALS = (
+    "00_sidebar.html",
     "01_profile_security.html",
     "06_dialogs.html",
     "07_os.html",
@@ -57,6 +59,9 @@ BOOT_PARTIALS = (
     "14_shortcuts.html",
     "15_os_appliance.html",
     "16_protection.html",
+    "18_agent_runtime.html",
+    "19_licenses.html",
+    "20_sandbox.html",
 )
 BOOT_PREFIX = "/suite/settings/partials/"
 
@@ -98,7 +103,7 @@ def count_in(src: str, needle: str) -> int:
 
 
 def check_shipped_files() -> None:
-    check("#2935 the issue names ten partials plus the gbgov limits tab", len(BOOT_PARTIALS) == 11)
+    check("#2935 the issue partials plus the gbgov/gblite tabs", len(BOOT_PARTIALS) == 15)
     for name in BOOT_PARTIALS:
         path = PARTIAL_DIR / name
         if not path.is_file():
@@ -114,8 +119,8 @@ def check_boot_urls() -> None:
     index = read(INDEX)
     refs = partial_refs(index)
     expected = [BOOT_PREFIX + name for name in BOOT_PARTIALS]
-    check("#2935 boot document issues exactly eleven partial requests",
-          len(refs) == 11, f"found {len(refs)}: {refs}")
+    check("#2935 boot document issues exactly fifteen partial requests",
+          len(refs) == 15, f"found {len(refs)}: {refs}")
     check("#2935 boot document requests each partial once",
           len(set(refs)) == len(refs))
     for url in expected:
@@ -186,7 +191,7 @@ def check_packaging() -> None:
 
 
 def check_live(base_url: str) -> None:
-    """GET the ten partials through the suite and require 200 text/html."""
+    """GET the thirteen partials through the suite and require 200 text/html."""
     base = base_url.rstrip("/") + "/"
     for name in BOOT_PARTIALS:
         path = BOOT_PREFIX + name
@@ -216,7 +221,7 @@ def main() -> int:
     parser.add_argument(
         "--base-url",
         metavar="URL",
-        help="suite origin (port 3000) to smoke-test the ten partial URLs live",
+        help="suite origin (port 3000) to smoke-test the thirteen partial URLs live",
     )
     args = parser.parse_args()
 

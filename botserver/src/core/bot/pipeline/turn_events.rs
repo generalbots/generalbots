@@ -35,12 +35,18 @@ fn events() -> MutexGuard<'static, HashMap<Uuid, Map<String, Value>>> {
 
 /// Keeps `frame` under `key` for the answer this turn stores next.
 pub(crate) fn record(session_id: Uuid, key: &str, frame: Value) {
-    events().entry(session_id).or_default().insert(key.to_string(), frame);
+    events()
+        .entry(session_id)
+        .or_default()
+        .insert(key.to_string(), frame);
 }
 
 /// The events waiting for this session's answer; empty when none.
 pub(crate) fn take(session_id: Uuid) -> Map<String, Value> {
-    events().remove(&session_id).unwrap_or_else(|| { log::debug!("using default for session events"); Default::default() })
+    events().remove(&session_id).unwrap_or_else(|| {
+        log::debug!("using default for session events");
+        Default::default()
+    })
 }
 
 /// Sends `frame` to the shell and keeps it for the stored answer.
@@ -81,18 +87,63 @@ pub(crate) const AGENT_REASON: &str =
 pub(crate) fn needs_vm(text: &str) -> bool {
     let lower = text.to_lowercase();
     let asks = [
-        "gere ", "gera ", "gerar ", "crie ", "cria ", "criar ", "faça ", "faz ", "fazer ",
-        "monte ", "exporte ", "converta ", "execute ", "executa ", "executar ", "rode ", "roda ",
-        "rodar ", "instale ", "compile ", "salve ", "generate ", "create ", "make ", "export ",
-        "convert ", "run ", "execute ", "install ", "build ", "save ",
+        "gere ",
+        "gera ",
+        "gerar ",
+        "crie ",
+        "cria ",
+        "criar ",
+        "faça ",
+        "faz ",
+        "fazer ",
+        "monte ",
+        "exporte ",
+        "converta ",
+        "execute ",
+        "executa ",
+        "executar ",
+        "rode ",
+        "roda ",
+        "rodar ",
+        "instale ",
+        "compile ",
+        "salve ",
+        "generate ",
+        "create ",
+        "make ",
+        "export ",
+        "convert ",
+        "run ",
+        "execute ",
+        "install ",
+        "build ",
+        "save ",
     ];
     let things = [
-        "pdf", "docx", "xlsx", "pptx", "planilha", "arquivo", "documento word", "apresentação",
-        "gráfico", "imagem png", "csv", "zip", "script", "comando", "código", "programa",
-        "spreadsheet", "file", "chart", "command", "code", "program",
+        "pdf",
+        "docx",
+        "xlsx",
+        "pptx",
+        "planilha",
+        "arquivo",
+        "documento word",
+        "apresentação",
+        "gráfico",
+        "imagem png",
+        "csv",
+        "zip",
+        "script",
+        "comando",
+        "código",
+        "programa",
+        "spreadsheet",
+        "file",
+        "chart",
+        "command",
+        "code",
+        "program",
     ];
-    asks.iter().any(|ask| lower.contains(ask))
-        && things.iter().any(|thing| lower.contains(thing))
+    asks.iter().any(|ask| lower.contains(ask)) && things.iter().any(|thing| lower.contains(thing))
 }
 
 static REQUESTS: OnceLock<Mutex<HashMap<Uuid, String>>> = OnceLock::new();
@@ -112,7 +163,10 @@ pub(crate) fn note_request(session_id: Uuid, text: &str) {
 
 /// The person's message of this session's current turn ("" when unknown).
 pub(crate) fn request_of(session_id: Uuid) -> String {
-    requests().get(&session_id).cloned().unwrap_or_else(|| { log::debug!("using default for session request"); Default::default() })
+    requests().get(&session_id).cloned().unwrap_or_else(|| {
+        log::debug!("using default for session request");
+        Default::default()
+    })
 }
 
 /// Merges `extra` into a stored meta object's fields.
@@ -129,12 +183,25 @@ mod tests {
     #[test]
     fn memory_outcomes_become_the_agreed_frames() {
         let user = Uuid::new_v4();
-        let saved = memory_frame(user, &MemoryTurn::Saved("Prefiro respostas curtas".into())).unwrap_or_default();
+        let saved = memory_frame(user, &MemoryTurn::Saved("Prefiro respostas curtas".into()))
+            .unwrap_or_default();
         assert_eq!(saved["type"], "memory_saved");
         assert_eq!(saved["value"], "Prefiro respostas curtas");
-        assert_eq!(saved["key"], json!(botsettings::memory_store::fact_key(user, "Prefiro respostas curtas")));
-        assert_eq!(memory_frame(user, &MemoryTurn::Forgot(2)).unwrap_or_default(), json!({"type": "memory_forgot", "count": 2}));
-        assert_eq!(memory_frame(user, &MemoryTurn::Off).unwrap_or_default(), json!({"type": "memory_off"}));
+        assert_eq!(
+            saved["key"],
+            json!(botsettings::memory_store::fact_key(
+                user,
+                "Prefiro respostas curtas"
+            ))
+        );
+        assert_eq!(
+            memory_frame(user, &MemoryTurn::Forgot(2)).unwrap_or_default(),
+            json!({"type": "memory_forgot", "count": 2})
+        );
+        assert_eq!(
+            memory_frame(user, &MemoryTurn::Off).unwrap_or_default(),
+            json!({"type": "memory_off"})
+        );
         assert!(memory_frame(user, &MemoryTurn::Untouched).is_none());
         assert!(memory_frame(user, &MemoryTurn::Failed).is_none());
     }
@@ -143,7 +210,11 @@ mod tests {
     fn recorded_events_are_taken_once() {
         let session = Uuid::new_v4();
         record(session, MEMORY_EVENT, json!({"type": "memory_off"}));
-        record(session, AGENT_ENABLE_REQUEST, agent_enable_frame("r", "Gere um PDF"));
+        record(
+            session,
+            AGENT_ENABLE_REQUEST,
+            agent_enable_frame("r", "Gere um PDF"),
+        );
         let taken = take(session);
         assert_eq!(taken.len(), 2);
         assert_eq!(taken[AGENT_ENABLE_REQUEST]["request"], "Gere um PDF");
@@ -167,7 +238,10 @@ mod tests {
         let mut fields = Map::new();
         fields.insert("a".into(), json!(1));
         let mut extra = Map::new();
-        extra.insert(FILES_PRODUCED.into(), json!({"type": "files_produced", "files": []}));
+        extra.insert(
+            FILES_PRODUCED.into(),
+            json!({"type": "files_produced", "files": []}),
+        );
         merge_into(&mut fields, extra);
         assert_eq!(fields.len(), 2);
     }

@@ -145,7 +145,7 @@ pub(super) static CRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
         ApiEndpoint {
             method: "GET",
             path: "/api/crm/stats",
-            summary: "Weighted sales forecast and funnel stats from CRM deals",
+            summary: "Branch-scoped CRM totals from real rows: contacts, accounts, open leads and opportunities, pipeline value, won this month (count and value), average open deal, conversion rate and money currency",
         },
         ApiEndpoint {
             method: "GET",
@@ -156,6 +156,26 @@ pub(super) static CRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
             method: "GET",
             path: "/api/crm/orders",
             summary: "List CRM orders (former /api/sales/orders)",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/quotes",
+            summary: "Create a quote from a deal (deal_id, product_id, amount, currency) — amount/currency/tax inherit from the product or deal",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/orders",
+            summary: "Create an order from a deal (deal_id, product_id, total, currency) — total/currency/tax inherit from the product or deal",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/quotes/:id/approve",
+            summary: "Approve a quote and raise one billing invoice for its deal (idempotent; 409 when the deal is already invoiced for another amount)",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/orders/:id/approve",
+            summary: "Approve an order and raise one billing invoice for its deal (idempotent; 409 when the deal is already invoiced for another amount)",
         },
         // Marketing campaigns, lists and templates
         ApiEndpoint {
@@ -284,6 +304,32 @@ pub(super) static CRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
             method: "POST",
             path: "/api/compliance/evidence/:evidence_id/approve",
             summary: "Approve attached evidence",
+        },
+        // KYC review of a CRM customer (#3080)
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/kyc/contacts/:contact_id",
+            summary: "KYC pack of a CRM contact: risk score with its reasons, documents, cases and decision history",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/kyc/contacts/:contact_id/request",
+            summary: "Open an identity/risk check for a CRM contact (admin) and log it on the contact timeline; never approves",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/kyc/verifications/:id/verify",
+            summary: "Approve a KYC case (admin). Requires {\"confirmed\": true} for an explicit decision",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/kyc/verifications/:id/reject",
+            summary: "Reject a KYC case (admin). Requires {\"confirmed\": true} and a reason",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/kyc/verifications/:id/decisions",
+            summary: "Append-only decision trail of a KYC case (who, from/to status, reason, risk score)",
         },
         // Search / research
         ApiEndpoint {

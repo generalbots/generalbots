@@ -213,3 +213,11 @@ mail-signatures-empty-action = Создать подпись
 mail-rules-empty-title = Пока никаких правил.
 mail-rules-empty-desc = Файлы правил, звезды или удаляет входящую почту автоматически, например, все от отправителя.
 mail-rules-empty-action = Создать правило
+
+mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Удалить вложение
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = Есть вложения

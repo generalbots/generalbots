@@ -362,6 +362,58 @@
     white-space: nowrap;
 }
 
+/* #3075 D4 — attachment rows in the message pane. The name is the button
+   label; the size is secondary. Both come from the server fragment. */
+.mail-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 1rem 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
+}
+
+.mail-attachment {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    max-width: 100%;
+    padding: 6px 10px;
+    font-size: var(--text-xs, 0.8125rem);
+    color: var(--text, var(--id-text));
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.mail-attachment:hover {
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 6%, transparent));
+}
+
+.mail-attachment-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.mail-attachment-size {
+    flex: none;
+    color: var(--text-muted, var(--palette-94a3b8));
+}
+
+/* A message with no HTML alternative keeps its line breaks. */
+.mail-body-plain {
+    white-space: pre-wrap;
+}
+
+.mail-item-attachment {
+    margin-left: 6px;
+    font-size: var(--text-2xs, 0.75rem);
+    color: var(--text-muted, var(--palette-94a3b8));
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

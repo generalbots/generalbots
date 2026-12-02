@@ -86,7 +86,10 @@ struct Shared {
 
 impl Shared {
     fn update<R>(&self, change: impl FnOnce(&mut Progress) -> R) -> Option<R> {
-        self.progress.lock().ok().map(|mut progress| change(&mut *progress))
+        self.progress
+            .lock()
+            .ok()
+            .map(|mut progress| change(&mut *progress))
     }
 }
 
@@ -97,7 +100,12 @@ tokio::task_local! {
 fn enter_stage(name: &'static str, limit: Duration) {
     let logged = CURRENT.try_with(|shared| {
         let spent = shared.update(|progress| progress.enter(name, limit, Instant::now()));
-        let spent_ms = spent.unwrap_or_else(|| { log::debug!("using default for stage progress"); Default::default() }).as_millis();
+        let spent_ms = spent
+            .unwrap_or_else(|| {
+                log::debug!("using default for stage progress");
+                Default::default()
+            })
+            .as_millis();
         let session_id = shared.session_id;
         botlog::safe_info!("turn stage: {name} session={session_id} previous_ms={spent_ms}");
     });
@@ -131,7 +139,10 @@ pub async fn bounded<F: Future>(step: &'static str, limit: Duration, wait: F) ->
     match tokio::time::timeout(limit, wait).await {
         Ok(output) => Some(output),
         Err(_) => {
-            log::warn!("turn step timed out: step={step} limit_ms={}", limit.as_millis());
+            log::warn!(
+                "turn step timed out: step={step} limit_ms={}",
+                limit.as_millis()
+            );
             None
         }
     }
@@ -162,8 +173,13 @@ impl TurnWatch {
 
     /// Runs one turn. `None` when it stalled before the model call: the turn
     /// was dropped and the client received a `timeout` error frame.
-    pub async fn run<F: Future>(&self, identity: &SessionIdentity<'_>, turn: F) -> Option<F::Output> {
-        self.shared.update(|progress| *progress = Progress::new(Instant::now()));
+    pub async fn run<F: Future>(
+        &self,
+        identity: &SessionIdentity<'_>,
+        turn: F,
+    ) -> Option<F::Output> {
+        self.shared
+            .update(|progress| *progress = Progress::new(Instant::now()));
         let mut watched = Box::pin(CURRENT.scope(self.shared.clone(), turn));
         let mut ticker = tokio::time::interval(POLL_INTERVAL);
         let (stage, quiet) = loop {
@@ -183,8 +199,12 @@ impl TurnWatch {
             "turn stalled before the model call: stage={stage} quiet_s={} session={session_id}",
             quiet.as_secs()
         );
-        super::llm::stream_errors::send_classified_error(identity.sink, identity, LlmErrorCode::Timeout)
-            .await;
+        super::llm::stream_errors::send_classified_error(
+            identity.sink,
+            identity,
+            LlmErrorCode::Timeout,
+        )
+        .await;
         None
     }
 }
@@ -197,7 +217,8 @@ pub struct WatchedSink<'a> {
 
 impl WatchedSink<'_> {
     fn sent(&self) {
-        self.shared.update(|progress| progress.frame(Instant::now()));
+        self.shared
+            .update(|progress| progress.frame(Instant::now()));
     }
 }
 
@@ -246,7 +267,9 @@ mod tests {
     fn a_fresh_turn_is_not_stalled_before_the_limit() {
         let start = Instant::now();
         let progress = Progress::new(start);
-        assert!(progress.stalled(start + STAGE_LIMIT - Duration::from_secs(1)).is_none());
+        assert!(progress
+            .stalled(start + STAGE_LIMIT - Duration::from_secs(1))
+            .is_none());
     }
 
     #[test]
@@ -288,7 +311,12 @@ mod tests {
 
     #[tokio::test]
     async fn bounded_names_a_step_that_never_finishes() {
-        let stuck = bounded("never", Duration::from_millis(10), std::future::pending::<()>()).await;
+        let stuck = bounded(
+            "never",
+            Duration::from_millis(10),
+            std::future::pending::<()>(),
+        )
+        .await;
         assert!(stuck.is_none());
         let done = bounded("ready", Duration::from_secs(1), async { 7 }).await;
         assert_eq!(done, Some(7));

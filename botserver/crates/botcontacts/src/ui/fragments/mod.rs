@@ -7,6 +7,7 @@
 pub mod campaigns;
 pub mod lists;
 pub mod pipeline_lists;
+pub mod recipient_suggestions;
 pub mod record_detail;
 pub mod search;
 pub mod stats;

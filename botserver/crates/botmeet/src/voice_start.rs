@@ -1,5 +1,10 @@
 use super::*;
 
+use axum::body::Bytes;
+use axum::extract::Query;
+use axum::http::HeaderMap;
+use service::shared_meeting_service;
+
 pub async fn voice_start(
     State(data): State<Arc<AppState>>,
     Json(info): Json<Value>,
@@ -66,20 +71,187 @@ pub async fn voice_stop(
         }
     }
 }
+
+/// Decodes an `application/x-www-form-urlencoded` body.
+///
+/// HTMX posts forms urlencoded by default, so the endpoint must read the same
+/// contract the markup emits instead of answering 422 (#3045).
+fn form_fields(body: &[u8]) -> HashMap<String, String> {
+    let text = String::from_utf8_lossy(body);
+    let mut out = HashMap::new();
+    for pair in text.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        let decode = |raw: &str| {
+            urlencoding::decode(raw)
+                .map(|decoded| decoded.into_owned())
+                .unwrap_or_else(|_| raw.replace('+', " "))
+        };
+        out.insert(decode(key), decode(value));
+    }
+    out
+}
+
+fn is_json(headers: &HeaderMap) -> bool {
+    headers
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.starts_with("application/json"))
+        .unwrap_or(false)
+}
+
+/// `true` unless the caller explicitly sent JSON: an HTML form post is the
+/// default for this endpoint.
+fn wants_html(headers: &HeaderMap) -> bool {
+    !is_json(headers)
+}
+
+struct ParsedCreate {
+    name: String,
+    created_by: String,
+    settings: Option<service::MeetingSettings>,
+}
+
+fn parse_create_request(headers: &HeaderMap, body: &[u8]) -> Result<ParsedCreate, String> {
+    if is_json(headers) {
+        let req: CreateMeetingRequest = serde_json::from_slice(body)
+            .map_err(|e| format!("invalid JSON body: {e}"))?;
+        return Ok(ParsedCreate {
+            name: req.name,
+            created_by: req.created_by,
+            settings: req.settings,
+        });
+    }
+    let fields = form_fields(body);
+    let name = fields
+        .get("title")
+        .or_else(|| fields.get("name"))
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+        .ok_or_else(|| "title is required".to_string())?;
+    let created_by = fields
+        .get("created_by")
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| "user".to_string());
+    // An unchecked checkbox is simply absent from the form body.
+    let settings = service::MeetingSettings {
+        enable_transcription: fields.get("transcription").is_some(),
+        enable_recording: fields.get("recording").is_some(),
+        bot_enabled: fields.get("ai_assistant").is_some(),
+        waiting_room: fields.get("waiting_room").is_some(),
+        ..service::MeetingSettings::default()
+    };
+    Ok(ParsedCreate {
+        name,
+        created_by,
+        settings: Some(settings),
+    })
+}
+
+fn escape(value: &str) -> String {
+    crate::dashboard::escape_html(value)
+}
+
+fn render_room_fragment(room: &service::MeetingRoom) -> String {
+    let participants = if room.participants.is_empty() {
+        String::from("<span class=\"participant-name\">Waiting for others…</span>")
+    } else {
+        room.participants
+            .iter()
+            .map(|participant| {
+                let mute = if participant.has_audio {
+                    "Unmuted"
+                } else {
+                    "Muted"
+                };
+                format!(
+                    "<span class=\"participant-name\" data-participant-id=\"{id}\">{name} · {mute}</span>",
+                    id = escape(&participant.id),
+                    name = escape(&participant.name),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("")
+    };
+    format!(
+        r##"<div class="meeting-room" id="meeting-room" data-room-id="{room_id}">
+  <header class="room-header">
+    <div class="room-info">
+      <h2 id="room-title">{title}</h2>
+      <span class="room-id" id="room-id">{room_id}</span>
+      <span class="connection-status" id="connection-status">Connected</span>
+    </div>
+    <div class="room-controls-top">
+      <button class="control-btn" type="button" onclick="leaveMeeting()">Leave</button>
+    </div>
+    <input type="hidden" id="room-id-input" name="room_id" value="{room_id}" />
+  </header>
+  <div class="video-grid" id="video-grid">
+    <div class="video-tile local-video">
+      <div class="video-overlay">{participants}</div>
+    </div>
+  </div>
+</div>"##,
+        room_id = escape(&room.id),
+        title = escape(&room.name),
+    )
+}
+
 pub async fn create_meeting(
     State(state): State<Arc<AppState>>,
-    Json(payload): Json<CreateMeetingRequest>,
-) -> impl IntoResponse {
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
+    headers: HeaderMap,
+    body: Bytes,
+) -> axum::response::Response {
+    let payload = match parse_create_request(&headers, &body) {
+        Ok(payload) => payload,
+        Err(message) => {
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({ "error": message })),
+            )
+                .into_response();
+        }
+    };
 
-    match meeting_service
+    match shared_meeting_service(&state)
         .create_room(payload.name, payload.created_by, payload.settings)
         .await
     {
         Ok(room) => {
             info!("Created meeting room: {}", room.id);
-            (StatusCode::OK, Json(serde_json::json!(room)))
+            // #3049 — the room only lived in the process map, so the recording
+            // start answered 404 and the first joiner owned the persisted row.
+            let creator = botsecurity_core::tenant::user_id_from_claims(&headers)
+                .and_then(|id| uuid::Uuid::parse_str(&id).ok())
+                .unwrap_or_default();
+            if let Err(e) = crate::room_persistence::remember_created_room(
+                &state,
+                &room.id,
+                &room.name,
+                creator,
+            )
+            .await
+            {
+                log::warn!("meeting room {} not persisted: {e}", room.id);
+            }
+            if wants_html(&headers) {
+                // #3048 — tell the client the created room id (HX-Trigger) and
+                // keep the existing room UI; swapping #meeting-room with the
+                // create fragment deleted the chat/participants sidebar.
+                let trigger = format!(r#"{{"gb-meet-joined":{{"room_id":"{}"}}}}"#, room.id);
+                let header = axum::http::HeaderValue::from_str(&trigger)
+                    .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}"));
+                (
+                    [(axum::http::header::HeaderName::from_static("hx-trigger"), header)],
+                    Html(render_room_fragment(&room)),
+                )
+                    .into_response()
+            } else {
+                Json(serde_json::json!(room)).into_response()
+            }
         }
         Err(e) => {
             error!("Failed to create meeting room: {e}");
@@ -89,14 +261,13 @@ pub async fn create_meeting(
                     serde_json::json!({"error": botsecurity::error_sanitizer::log_and_sanitize_json(&e.to_string(), "botmeet::voice_start", None)}),
                 ),
             )
+                .into_response()
         }
     }
 }
-pub async fn list_rooms(State(state): State<Arc<AppState>>) -> Html<String> {
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
 
-    let rooms = meeting_service.rooms.read().await;
+pub async fn list_rooms(State(state): State<Arc<AppState>>) -> Html<String> {
+    let rooms = shared_meeting_service(&state).list_rooms().await;
 
     if rooms.is_empty() {
         return Html(
@@ -110,7 +281,7 @@ pub async fn list_rooms(State(state): State<Arc<AppState>>) -> Html<String> {
     }
 
     let mut html = String::new();
-    for room in rooms.values() {
+    for room in &rooms {
         let participant_count = room.participants.len();
         html.push_str(&format!(
             r##"<div class="room-card" data-room-id="{id}">
@@ -121,23 +292,20 @@ pub async fn list_rooms(State(state): State<Arc<AppState>>) -> Html<String> {
                 </div>
                 <button class="btn-join" hx-post="/api/meet/rooms/{id}/join" hx-target="#meeting-room" hx-swap="outerHTML">Join</button>
             </div>"##,
-            id = room.id,
-            name = room.name,
+            id = escape(&room.id),
+            name = escape(&room.name),
             count = participant_count,
         ));
     }
 
     Html(html)
 }
+
 pub async fn get_room(
     State(state): State<Arc<AppState>>,
     Path(room_id): Path<String>,
 ) -> impl IntoResponse {
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
-
-    let rooms = meeting_service.rooms.read().await;
-    match rooms.get(&room_id) {
+    match shared_meeting_service(&state).get_room(&room_id).await {
         Some(room) => (StatusCode::OK, Json(serde_json::json!(room))),
         None => (
             StatusCode::NOT_FOUND,
@@ -145,16 +313,40 @@ pub async fn get_room(
         ),
     }
 }
+
+/// Resolves a join name from a JSON body, a urlencoded body, or no body at
+/// all (the room card's `hx-post` sends none).
+fn parse_join_request(headers: &HeaderMap, body: &[u8]) -> (String, Option<String>) {
+    if is_json(headers) {
+        if let Ok(req) = serde_json::from_slice::<JoinRoomRequest>(body) {
+            return (req.participant_name, req.participant_id);
+        }
+        return ("Guest".to_string(), None);
+    }
+    let fields = form_fields(body);
+    let name = fields
+        .get("participant_name")
+        .or_else(|| fields.get("user_name"))
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| "Guest".to_string());
+    let id = fields
+        .get("participant_id")
+        .filter(|value| !value.trim().is_empty())
+        .cloned();
+    (name, id)
+}
+
 pub async fn join_room(
     State(state): State<Arc<AppState>>,
     Path(room_id): Path<String>,
-    Json(payload): Json<JoinRoomRequest>,
+    headers: HeaderMap,
+    body: Bytes,
 ) -> impl IntoResponse {
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
+    let (participant_name, participant_id) = parse_join_request(&headers, &body);
 
-    match meeting_service
-        .join_room(&room_id, payload.participant_name, payload.participant_id)
+    match shared_meeting_service(&state)
+        .join_room(&room_id, participant_name, participant_id)
         .await
     {
         Ok(participant) => {
@@ -172,6 +364,57 @@ pub async fn join_room(
         }
     }
 }
+
+/// Query for the participants fragment (`hx-include="#room-id-input"`).
+#[derive(Debug, Deserialize, Default)]
+pub struct ParticipantsQuery {
+    #[serde(default)]
+    pub room_id: Option<String>,
+}
+
+/// Renders the live participant list of a room with each participant's mute
+/// state (#3047). Reads the same process-wide service the join path writes to,
+/// so both users appear as soon as the second one joins.
+pub async fn all_participants(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<ParticipantsQuery>,
+) -> Html<String> {
+    let room = match query.room_id.as_deref() {
+        Some(room_id) if !room_id.is_empty() => {
+            shared_meeting_service(&state).get_room(room_id).await
+        }
+        _ => None,
+    };
+    let Some(room) = room else {
+        return Html(
+            r##"<div class="empty-state">
+        <p>No participants</p>
+    </div>"##
+                .to_string(),
+        );
+    };
+    let rows = room
+        .participants
+        .iter()
+        .map(|participant| {
+            let mute_class = if participant.has_audio { "unmuted" } else { "muted" };
+            let mute_label = if participant.has_audio { "Unmuted" } else { "Muted" };
+            format!(
+                r##"<div class="participant-row" data-participant-id="{id}">
+            <span class="participant-name">{name}</span>
+            <span class="participant-mute {mute_class}">{mute_label}</span>
+        </div>"##,
+                id = escape(&participant.id),
+                name = escape(&participant.name),
+            )
+        })
+        .collect::<String>();
+    Html(format!(
+        r##"<div class="participants-list-inner" data-room-id="{room_id}">{rows}</div>"##,
+        room_id = escape(&room.id),
+    ))
+}
+
 pub async fn leave_room(
     State(state): State<Arc<AppState>>,
     Path(room_id): Path<String>,

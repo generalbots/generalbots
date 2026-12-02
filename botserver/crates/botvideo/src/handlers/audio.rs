@@ -57,10 +57,7 @@ pub async fn delete_audio_track(
 ) -> impl IntoResponse {
     let engine = VideoEngine::new(state.conn.clone());
     match engine.delete_audio_track(track_id).await {
-        Ok(()) => (
-            StatusCode::NO_CONTENT,
-            axum::Json(serde_json::json!({})),
-        ),
+        Ok(()) => (StatusCode::NO_CONTENT, axum::Json(serde_json::json!({}))),
         Err(e) => {
             log::error!("Failed to delete audio track: {e}");
             (

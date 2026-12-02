@@ -40,7 +40,6 @@ const PROTECTED: &[&str] = &[
     "proxy",
     "dns",
     "email",
-    "webmail",
     "meet",
     "vectordb",
     "llm",

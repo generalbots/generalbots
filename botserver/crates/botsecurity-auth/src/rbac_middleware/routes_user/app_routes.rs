@@ -153,7 +153,19 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/calendar/**", "GET", ""),
         RoutePermission::new("/api/calendar/**", "POST", ""),
         RoutePermission::new("/api/calendar/**", "PUT", ""),
+        // The Calendar edit popup PATCHes the event; without this rule
+        // default-deny returned 403 for both owner and attendee (#3043).
+        RoutePermission::new("/api/calendar/**", "PATCH", ""),
         RoutePermission::new("/api/calendar/**", "DELETE", ""),
+
+        // Notes (#3038) — server-backed sticky notes are created, listed,
+        // edited and deleted through the generic collab grants. Without these
+        // rules default-deny rejected every call with "No matching route
+        // permission found" before the handler could run.
+        RoutePermission::new("/api/notes/**", "GET", ""),
+        RoutePermission::new("/api/notes/**", "POST", ""),
+        RoutePermission::new("/api/notes/**", "PATCH", ""),
+        RoutePermission::new("/api/notes/**", "DELETE", ""),
 
         // Tasks
         RoutePermission::new("/api/tasks/**", "GET", ""),

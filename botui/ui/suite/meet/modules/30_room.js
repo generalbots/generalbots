@@ -26,11 +26,29 @@
         }
 
         var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        var wsUrl = protocol + '//' + window.location.host + '/ws/meet/' + roomId;
+        var wsUrl = protocol + '//' + window.location.host + '/ws/meet/' + encodeURIComponent(roomId);
+        // #3046/#3048 — the guarded socket authenticates from the suite JWT,
+        // and a browser cannot set an Authorization header on a WebSocket
+        // upgrade; the server accepts the token as a query parameter.
+        var meetToken = '';
+        try {
+            // The shell migrates the token out of storage into GBSecurity's
+            // memory on boot, so a reloaded page has no localStorage copy.
+            if (typeof window.getGBAccessToken === 'function') {
+                meetToken = window.getGBAccessToken() || '';
+            }
+            if (!meetToken) {
+                meetToken = window.localStorage.getItem('gb-access-token') ||
+                    window.sessionStorage.getItem('gb-access-token') || '';
+            }
+        } catch (e) { meetToken = ''; }
+        if (meetToken) wsUrl += '?token=' + encodeURIComponent(meetToken);
 
         state.signalingSocket = new WebSocket(wsUrl);
 
         state.signalingSocket.onopen = function() {
+            var statusEl = document.getElementById('connection-status');
+            if (statusEl) statusEl.textContent = window.gbT ? window.gbT('meet-connected', 'Connected') : 'Connected';
             sendSignal({
                 type: 'join',
                 room_id: roomId,
@@ -49,7 +67,10 @@
 
             switch (msg.type) {
                 case 'user_joined':
+                    // The server sends this list only to the newcomer, so this
+                    // side is the single offerer; peers answer the offer.
                     createOffer(msg.participant_id);
+                    break;
                     addChatMessage('System', msg.participant_name + ' joined the meeting');
                     break;
                 case 'offer':
@@ -87,6 +108,8 @@
         };
 
         state.signalingSocket.onclose = function() {
+            var statusEl = document.getElementById('connection-status');
+            if (statusEl) statusEl.textContent = window.gbT ? window.gbT('meet-disconnected', 'Disconnected') : 'Disconnected';
             gbLog.debug('Signaling socket closed');
         };
 
@@ -136,8 +159,38 @@
         if (meetMain) meetMain.classList.add('hidden');
         if (meetHeader) meetHeader.classList.add('hidden');
         if (meetingRoom) meetingRoom.classList.remove('hidden');
+        // #3046/#3048 — the room UI is already in the DOM; joining must open
+        // the signaling socket for the code the user typed. Nothing called
+        // joinRoom() before, so the room was never actually connected and the
+        // in-meeting chat stayed local.
+        var codeEl = document.getElementById('meeting-code');
+        var nameEl = document.getElementById('user-name');
+        var roomId = (window._meetState && window._meetState.pendingRoomId) ||
+            (codeEl && codeEl.value ? codeEl.value.trim() : '') ||
+            (window._meetState && window._meetState.roomId) || '';
+        var participant = (nameEl && nameEl.value ? nameEl.value.trim() : '') || 'Guest';
+        var hidden = document.getElementById('room-id-input');
+        if (hidden && roomId) hidden.value = roomId;
+        var label = document.getElementById('room-id');
+        if (label && roomId) label.textContent = window.gbT ? window.gbT('meet-room-label', 'Room: { $name }', { name: roomId }) : 'Room: ' + roomId;
+        var socket = window._meetState.signalingSocket;
+        var socketDead = !socket || socket.readyState > 1;
+        if (roomId && !window._meetState.joining && socketDead &&
+            typeof window.joinRoom === 'function') {
+            window._meetState.joining = true;
+            Promise.resolve(window.joinRoom(roomId, participant)).finally(function () {
+                window._meetState.joining = false;
+            });
+        }
         startTimer();
     };
+
+    document.body.addEventListener('gb-meet-joined', function (event) {
+        var detail = (event && event.detail) || {};
+        if (!detail.room_id) return;
+        window._meetState.pendingRoomId = detail.room_id;
+        window.enterMeeting();
+    });
 
     window.leaveMeeting = function() {
         window.leaveRoom();

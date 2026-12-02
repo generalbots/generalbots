@@ -366,9 +366,62 @@ fn html_export_of_an_empty_deck_is_still_a_document() {
     assert!(!html.contains("class=\"slide\""));
 }
 
+// #3095 — the PNG export is a real image, not the SVG bytes under a PNG name.
 #[test]
-fn the_png_placeholder_is_the_svg_bytes() {
+fn the_png_export_is_a_png_file() {
     let s = slide(vec![text("x", None)]);
-    let png = export_slide_to_png_placeholder(&s, 32, 32);
-    assert_eq!(png, export_to_svg(&s, 32, 32).into_bytes());
+    let png = export_slide_to_png(&s, 64).expect("png export");
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    assert!(
+        png.len() > 57,
+        "a PNG carries its header and one IDAT chunk"
+    );
+    assert!(
+        png.windows(4).any(|window| window == b"IEND"),
+        "the file carries the IEND chunk"
+    );
+    assert_ne!(png, export_to_svg(&s, 64, 36).into_bytes());
+}
+
+// #3095 — a generated chart slide must survive the PDF export.
+#[test]
+fn the_pdf_export_keeps_the_chart_data() {
+    let chart = crate::deckgen::parse::parse_prompt("a deck about freight: 12%, 18%, 9%");
+    let spec = crate::deckgen::outline::build_outline(&chart, 6);
+    let deck =
+        crate::deckgen::layout::slides_from_spec(&spec, &crate::deckgen::layout::theme_of(&spec));
+    let pdf = export_to_pdf(&presentation("Freight", deck)).expect("pdf");
+    assert_eq!(&pdf[..5], b"%PDF-");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("Point 1: 12"),
+        "the first chart point is in the PDF"
+    );
+    assert!(
+        text.contains("Point 3: 9"),
+        "the last chart point is in the PDF"
+    );
+}
+
+// #3095 — an ODP export is a package; a chart is flattened into readable lines
+// inside its content.xml.
+#[test]
+fn the_odp_export_keeps_the_chart_data() {
+    use std::io::{Cursor, Read};
+    use zip::ZipArchive;
+
+    let brief = crate::deckgen::parse::parse_prompt("a deck about freight: 12%, 18%, 9%");
+    let spec = crate::deckgen::outline::build_outline(&brief, 6);
+    let deck =
+        crate::deckgen::layout::slides_from_spec(&spec, &crate::deckgen::layout::theme_of(&spec));
+    let odp = crate::ui::export_to_odp(&presentation("Freight", deck)).expect("odp");
+    let mut archive = ZipArchive::new(Cursor::new(odp)).expect("odp package");
+    let mut content = String::new();
+    archive
+        .by_name("content.xml")
+        .expect("content.xml")
+        .read_to_string(&mut content)
+        .expect("content.xml text");
+    assert!(content.contains("Point 1: 12"));
+    assert!(content.contains("Point 3: 9"));
 }

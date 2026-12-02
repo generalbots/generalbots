@@ -40,7 +40,12 @@ pub struct SkillQuery {
     pub bot_id: Option<String>,
 }
 
-fn bot_uuid(conn: &mut diesel::PgConnection, bot_ref: &str) -> Result<uuid::Uuid, String> {
+/// Resolves a bot reference (uuid or name) to its id. Shared with the
+/// learning-loop handlers so every skill query resolves a bot the same way.
+pub(crate) fn bot_uuid(
+    conn: &mut diesel::PgConnection,
+    bot_ref: &str,
+) -> Result<uuid::Uuid, String> {
     use botschema::bots::dsl::*;
     if let Ok(parsed) = uuid::Uuid::parse_str(bot_ref) {
         return Ok(parsed);
@@ -51,7 +56,9 @@ fn bot_uuid(conn: &mut diesel::PgConnection, bot_ref: &str) -> Result<uuid::Uuid
         .map_err(|error| format!("unknown bot {bot_ref}: {error}"))
 }
 
-fn db_error(context: &str, error: String) -> (StatusCode, Json<Value>) {
+/// Logs the real cause and answers with a fixed message, so a storage failure
+/// never leaks internals. Shared with the learning-loop handlers.
+pub(crate) fn db_error(context: &str, error: String) -> (StatusCode, Json<Value>) {
     log::error!("Skills {context}: {error}");
     (
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -156,6 +163,10 @@ struct SkillRow {
     version: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Bool)]
     enabled: bool,
+    /// #3090 — the stored document carries the learned-skill markers, so the
+    /// list can tell an agent-authored skill from an imported one.
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    content: String,
 }
 
 /// `GET /api/sources/skills` — installed skills for one bot.
@@ -178,8 +189,9 @@ pub async fn handle_list_skills(
         }
     };
     let rows: Vec<SkillRow> = match diesel::sql_query(
-        "SELECT skill_id, name, description, content_hash, version, enabled
-         FROM bot_skills WHERE bot_id = $1 ORDER BY name ASC",
+        "SELECT skill_id, name, description, content_hash, version, enabled,
+                 COALESCE(content, '') AS content
+          FROM bot_skills WHERE bot_id = $1 ORDER BY name ASC",
     )
     .bind::<diesel::sql_types::Uuid, _>(bot_id)
     .load(&mut conn)
@@ -190,6 +202,9 @@ pub async fn handle_list_skills(
     let skills: Vec<Value> = rows
         .into_iter()
         .map(|row| {
+            // #3090 — a learned skill advertises itself as agent-authored, so
+            // the provenance shows up in the same list as the imports.
+            let agent_authored = crate::skills_learning::is_agent_authored(&row.content);
             json!({
                 "id": row.skill_id,
                 "name": row.name,
@@ -197,10 +212,15 @@ pub async fn handle_list_skills(
                 "hash": row.content_hash.unwrap_or_else(String::new),
                 "version": row.version.unwrap_or_else(String::new),
                 "enabled": row.enabled,
+                "agent_authored": agent_authored,
+                "author": if agent_authored { "agent" } else { "human" },
             })
         })
         .collect();
-    (StatusCode::OK, Json(json!({ "ok": true, "skills": skills })))
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "skills": skills })),
+    )
 }
 
 /// `POST /api/sources/skills/:id/enable|disable`.
@@ -223,13 +243,12 @@ pub async fn handle_set_skill_enabled(
             )
         }
     };
-    let result = diesel::sql_query(
-        "UPDATE bot_skills SET enabled = $1 WHERE bot_id = $2 AND skill_id = $3",
-    )
-    .bind::<diesel::sql_types::Bool, _>(enabled)
-    .bind::<diesel::sql_types::Uuid, _>(bot_id)
-    .bind::<diesel::sql_types::Text, _>(&skill_id)
-    .execute(&mut conn);
+    let result =
+        diesel::sql_query("UPDATE bot_skills SET enabled = $1 WHERE bot_id = $2 AND skill_id = $3")
+            .bind::<diesel::sql_types::Bool, _>(enabled)
+            .bind::<diesel::sql_types::Uuid, _>(bot_id)
+            .bind::<diesel::sql_types::Text, _>(&skill_id)
+            .execute(&mut conn);
     match result {
         Ok(0) => (
             StatusCode::NOT_FOUND,
@@ -315,9 +334,7 @@ pub fn render_for_prompt(conn: &mut diesel::PgConnection, bot_id: uuid::Uuid) ->
 /// from the query so the shape and the size bound are unit-testable without a
 /// database (#2063).
 #[must_use]
-pub fn render_skill_lines(
-    skills: impl Iterator<Item = (String, Option<String>)>,
-) -> String {
+pub fn render_skill_lines(skills: impl Iterator<Item = (String, Option<String>)>) -> String {
     let mut block = String::new();
     let mut count = 0usize;
     for (name, description) in skills {

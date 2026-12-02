@@ -167,10 +167,14 @@ When planning `__ui_plan__` steps, follow the natural flow of the target app:
 
 These hints describe how each app loads and where its actions live, so your
 plan should navigate the app realistically instead of guessing buttons.
+
+### Migration import (web only)
+{migration_notes}
 "##,
         apps = apps.join("\n"),
         deep_links = deep_links.join("\n"),
         seq_hints = seq_hints.join("\n"),
+        migration_notes = crate::main_module::migration::automation_instructions().join("\n"),
     )
 }
 #[cfg(test)]
@@ -190,6 +194,22 @@ mod tests {
                 "{} is missing from the UI automation catalogue",
                 app.id
             );
+        }
+    }
+
+    /// #3092/#3104 — the importer's own instructions reach the web-channel
+    /// prompt: a plan that uploads a bundle must name the real routes, so the
+    /// lines are merged from the module that owns them instead of being
+    /// hand-copied here (a copy drifts).
+    #[test]
+    fn the_migration_importer_instructions_reach_the_prompt() {
+        let prompt = ui_automation_instructions(None);
+        assert!(
+            prompt.contains("### Migration import (web only)"),
+            "the merged section is missing"
+        );
+        for line in crate::main_module::migration::automation_instructions() {
+            assert!(prompt.contains(line.trim()), "missing: {line}");
         }
     }
 

@@ -1,4 +1,8 @@
 
+// A `connected` frame can arrive before tasks-scoped-decisions.js parses; this
+// stub is replaced by that file's `function addAgentLog` when it loads.
+if (typeof addAgentLog !== "function") var addAgentLog = function () {};
+
 function handleWebSocketMessage(data) {
   gbLog.debug("[Tasks WS] handleWebSocketMessage called with type:", data.type);
 

@@ -2,7 +2,7 @@
 
 # API / kyc
 
-11 routes in the `kyc` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+17 routes in the `kyc` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,6 +10,8 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/kyc/certificates` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/certificates` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/certificates/:param/renew` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/signatures` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/signatures` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/signatures/:param/sign` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
@@ -20,5 +22,9 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/kyc/verifications/:param` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/verifications/:param` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | PUT | `/api/kyc/verifications/:param` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
+| GET | `/api/kyc/verifications/:param/reject` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/verifications/:param/reject` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| GET | `/api/kyc/verifications/:param/verify` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/verifications/:param/verify` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 
 [All families](./README.md)

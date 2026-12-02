@@ -72,10 +72,17 @@ fn classification_is_case_insensitive() {
 
 #[test]
 fn is_kb_extension_accepts_the_documented_set() {
-    for ext in ["txt", "md", "pdf", "docx", "csv", "html", "json", "yaml", "log", "sql"] {
+    for ext in [
+        "txt", "md", "pdf", "docx", "csv", "html", "json", "yaml", "log", "sql",
+    ] {
         assert!(is_kb_extension(&format!("a.{ext}")), "ext={ext}");
     }
-    for ext in ["exe", "zip", "png", "mp4", "bas", ""] {
+    // #3102 — a scan or a photo is knowledge once it sits in a knowledge
+    // folder: the layout parser supplies the text the plain extractor cannot.
+    for ext in ["png", "apng", "jpg", "jpeg", "tif", "tiff", "bmp", "webp", "gif"] {
+        assert!(is_kb_extension(&format!("a.{ext}")), "ext={ext}");
+    }
+    for ext in ["exe", "zip", "mp4", "bas", ""] {
         assert!(!is_kb_extension(&format!("a.{ext}")), "ext={ext}");
     }
     assert!(is_kb_extension("A.PDF"));

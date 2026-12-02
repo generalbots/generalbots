@@ -30,7 +30,7 @@ use export_docx::html_to_docx_full;
 // handler module stays below the 450-line limit. It reuses the `decide()` ACL
 // and the `resource_permissions` role source of the AST read.
 #[path = "export_acl.rs"]
-mod export_acl;
+pub(crate) mod export_acl;
 use export_acl::{acl_denied, denial_code, export_decision};
 
 /// #2459 — emit export duration under a sanitized format token.
@@ -217,10 +217,29 @@ async fn load_export_document(
             .await;
             Ok(d)
         }
-        Ok(None) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Document not found" })),
-        )),
+        // #3018 — the ACL above already resolved the caller's role on the
+        // shared document, so a granted editor/viewer reads the body from the
+        // owner's namespace exactly like the load and save paths do; without
+        // this fallback the export answered a generic 404 for the collaborator
+        // even though the gate had just allowed it.
+        Ok(None) => {
+            if let Some(owner_id) = export_acl::shared_owner_namespace(state, user, &query.id) {
+                if let Ok(Some(mut d)) = load_document_from_drive(state, &owner_id, &query.id).await {
+                    let dlp_user = uuid::Uuid::parse_str(user_id).ok();
+                    d.content = botsecurity_core::dlp::redact_text(
+                        &d.content,
+                        botsecurity_core::dlp::ScanDirection::Outbound,
+                        dlp_user,
+                    )
+                    .await;
+                    return Ok(d);
+                }
+            }
+            Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Document not found" })),
+            ))
+        }
         Err(e) => Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(

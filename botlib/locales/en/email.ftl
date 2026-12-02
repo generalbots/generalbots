@@ -213,3 +213,11 @@ mail-signatures-empty-action = Create a signature
 mail-rules-empty-title = No rules yet
 mail-rules-empty-desc = A rule files, stars or deletes incoming mail automatically, for example everything from a given sender.
 mail-rules-empty-action = Create a rule
+
+mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = Remove attachment
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = Has attachments

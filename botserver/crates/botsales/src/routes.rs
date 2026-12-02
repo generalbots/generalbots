@@ -8,11 +8,14 @@
 //! (the CRM Quotes & Orders tab) and no CRM equivalent, so their existing,
 //! unchanged handlers are re-mounted under the canonical `/api/crm/quotes`
 //! and `/api/crm/orders` paths before the old aliases are retired.
+//!
+//! `POST /api/crm/{quotes,orders}/:id/approve` moves a document to `approved`
+//! and raises exactly one billing invoice for its deal (#3077).
 
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{any, get},
+    routing::{any, get, post},
     Json, Router,
 };
 use serde_json::{json, Value};
@@ -59,6 +62,15 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route(
             "/api/crm/orders",
             get(leads_quotes::list_orders).post(leads_quotes::create_order),
+        )
+        // #3077 — approval is what raises the billing invoice for a won deal.
+        .route(
+            "/api/crm/quotes/:id/approve",
+            post(leads_quotes::approve_quote),
+        )
+        .route(
+            "/api/crm/orders/:id/approve",
+            post(leads_quotes::approve_order),
         )
         .route("/api/sales/deals", any(deals))
         .route("/api/sales/deals/:id", any(deal))

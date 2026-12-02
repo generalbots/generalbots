@@ -205,7 +205,12 @@ async fn probe(result: &mut WebSearchResult) -> Probe {
         .with_max_bytes(PROBE_PREFIX_BYTES)
         .with_timeout(PROBE_TIMEOUT)
         .with_user_agent(USER_AGENT);
-    let fetched = match botsecurity_core::validation::ssrf_fetch::fetch_user_url(&result.url, &policy).await {
+    let fetched = match botsecurity_core::validation::ssrf_fetch::fetch_user_url(
+        &result.url,
+        &policy,
+    )
+    .await
+    {
         Ok(f) => f,
         Err(_) => return Probe::Keep,
     };
@@ -235,7 +240,10 @@ fn site(address: &str) -> String {
     url::Url::parse(address)
         .ok()
         .and_then(|parsed| parsed.host_str().map(str::to_string))
-        .unwrap_or_else(|| { log::debug!("using default for hit host"); Default::default() })
+        .unwrap_or_else(|| {
+            log::debug!("using default for hit host");
+            Default::default()
+        })
 }
 
 /// Removes index pages and repeated stories, then fills in the publish date of
@@ -247,7 +255,10 @@ pub async fn refine(results: Vec<WebSearchResult>) -> Vec<WebSearchResult> {
     for result in results {
         let url = result.url.trim().to_string();
         if url.is_empty() || is_index_page(&url) {
-            log::info!("web context: skipped index or empty source site={}", site(&url));
+            log::info!(
+                "web context: skipped index or empty source site={}",
+                site(&url)
+            );
             continue;
         }
         let key = headline_key(&result.title);

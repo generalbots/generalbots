@@ -43,7 +43,7 @@
   font-size: var(--text-2xs);
   font-weight: 600;
   background: var(--sheet-accent-soft, color-mix(in srgb, var(--id-accent) 14%, transparent));
-  color: var(--sheet-accent, var(--palette-2563eb));
+  color: var(--sheet-accent, var(--id-accent-hover));
   cursor: help;
 }
 
@@ -85,8 +85,8 @@
   cursor: pointer;
 }
 .sheet-audit-tab[aria-selected="true"] {
-  border-bottom-color: var(--sheet-accent, var(--palette-2563eb));
-  color: var(--sheet-accent, var(--palette-2563eb));
+  border-bottom-color: var(--sheet-accent, var(--id-accent-hover));
+  color: var(--sheet-accent, var(--id-accent-hover));
   font-weight: 600;
 }
 
@@ -149,7 +149,7 @@
 }
 .sheet-audit-btn-small { padding: 3px 7px; font-size: var(--text-2xs) }
 .sheet-audit-btn:hover,
-.sheet-audit-btn-small:hover { border-color: var(--sheet-accent, var(--palette-2563eb)); }
+.sheet-audit-btn-small:hover { border-color: var(--sheet-accent, var(--id-accent-hover)); }
 
 .sheet-audit-hint,
 .sheet-audit-note,
@@ -224,7 +224,7 @@
   overflow-wrap: anywhere;
 }
 .sheet-audit-code-active {
-  background: var(--sheet-accent, var(--palette-2563eb));
+  background: var(--sheet-accent, var(--id-accent-hover));
   color: var(--palette-ffffff);
   border-radius: 3px;
   padding: 1px 2px;
@@ -264,7 +264,7 @@
 
 /* View-only formula swap. The workbook cell data is untouched. */
 .sheet-audit-formula-view {
-  color: var(--sheet-accent, var(--palette-2563eb));
+  color: var(--sheet-accent, var(--id-accent-hover));
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--text-2xs)
 }
@@ -283,12 +283,12 @@
 }
 .sheet-audit-arrow {
   fill: none;
-  stroke: var(--palette-2563eb);
+  stroke: var(--id-accent-hover);
   stroke-width: 1.6;
   opacity: 0.85;
 }
 .sheet-audit-arrow.is-dependent { stroke: var(--palette-dc2626); }
-.sheet-audit-arrowhead { fill: var(--palette-2563eb); }
+.sheet-audit-arrowhead { fill: var(--id-accent-hover); }
 
 @media (max-width: 640px) {
   .sheet-audit-dialog {

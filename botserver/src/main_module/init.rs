@@ -320,10 +320,7 @@ pub async fn init_database(
                             // otherwise the UAT grids render "No products yet"
                             // over an existing catalogue (#2204). Still gated by
                             // GB_ALLOW_SAMPLEDATA, so production never seeds.
-                            botproducts::seed::seed_default_products(
-                                &mut conn,
-                                uuid::Uuid::nil(),
-                            );
+                            botproducts::seed::seed_default_products(&mut conn, uuid::Uuid::nil());
                         } else {
                             info!("botsampledata: product sample-catalog seeding skipped (GB_ALLOW_SAMPLEDATA not set)");
                         }
@@ -372,7 +369,8 @@ pub async fn load_config(
         })
     });
     refreshed_cfg.server.host =
-        super::bind_policy::effective_bind_ip(super::bind_policy::product_no_security()).to_string();
+        super::bind_policy::effective_bind_ip(super::bind_policy::product_no_security())
+            .to_string();
     let config = std::sync::Arc::new(refreshed_cfg.clone());
     info!(
         "Server configured to listen on {}:{}",

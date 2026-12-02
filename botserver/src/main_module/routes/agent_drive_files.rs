@@ -45,8 +45,13 @@ fn refuse(status: StatusCode, code: &str) -> Response {
 }
 
 fn internal(error: &(impl std::fmt::Display + ?Sized)) -> Response {
-    let body = crate::security::error_sanitizer::log_and_sanitize_json(error, "agent drive files", None);
-    (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": body }))).into_response()
+    let body =
+        crate::security::error_sanitizer::log_and_sanitize_json(error, "agent drive files", None);
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(json!({ "error": body })),
+    )
+        .into_response()
 }
 
 fn caller(headers: &HeaderMap) -> Result<Uuid, Response> {
@@ -57,11 +62,16 @@ fn caller(headers: &HeaderMap) -> Result<Uuid, Response> {
         .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "token_missing"))?;
     let (claims_user, _) = crate::main_module::routes::anonymous_auth::resolve_token_user(token)
         .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "token_invalid"))?;
-    Ok(crate::security::user_role::derive_stable_user_uuid(&claims_user))
+    Ok(crate::security::user_role::derive_stable_user_uuid(
+        &claims_user,
+    ))
 }
 
 /// The caller's sessions, grouped by bot.
-fn owned_sessions(state: &AppState, user_id: Uuid) -> Result<BTreeMap<Uuid, Vec<OwnedSession>>, Response> {
+fn owned_sessions(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<BTreeMap<Uuid, Vec<OwnedSession>>, Response> {
     use diesel::sql_types::{BigInt, Text};
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -86,7 +96,10 @@ fn owned_sessions(state: &AppState, user_id: Uuid) -> Result<BTreeMap<Uuid, Vec<
     .map_err(|e| internal(&e))?;
     let mut by_bot: BTreeMap<Uuid, Vec<OwnedSession>> = BTreeMap::new();
     for row in rows {
-        let (Ok(id), Ok(bot_id)) = (Uuid::parse_str(row.id.trim()), Uuid::parse_str(row.bot_id.trim())) else {
+        let (Ok(id), Ok(bot_id)) = (
+            Uuid::parse_str(row.id.trim()),
+            Uuid::parse_str(row.bot_id.trim()),
+        ) else {
             continue;
         };
         by_bot.entry(bot_id).or_default().push(OwnedSession {
@@ -99,20 +112,33 @@ fn owned_sessions(state: &AppState, user_id: Uuid) -> Result<BTreeMap<Uuid, Vec<
     Ok(by_bot)
 }
 
-fn location(state: &AppState, bot_id: Uuid) -> Result<botbasic_core::utils::BotDriveLocation, Response> {
+fn location(
+    state: &AppState,
+    bot_id: Uuid,
+) -> Result<botbasic_core::utils::BotDriveLocation, Response> {
     let mut conn = state.conn.get().map_err(|e| internal(&e))?;
-    Ok(botbasic_core::utils::bot_drive_location_for(&mut conn, bot_id))
+    Ok(botbasic_core::utils::bot_drive_location_for(
+        &mut conn, bot_id,
+    ))
 }
 
 /// RFC 3339 when the store's date can be read, the store's text otherwise.
 fn normalized_time(raw: Option<String>) -> Option<String> {
     let raw = raw?;
-    let parsed = chrono::DateTime::parse_from_rfc3339(&raw).or_else(|_| chrono::DateTime::parse_from_rfc2822(&raw));
-    Some(parsed.map(|time| time.with_timezone(&chrono::Utc).to_rfc3339()).unwrap_or(raw))
+    let parsed = chrono::DateTime::parse_from_rfc3339(&raw)
+        .or_else(|_| chrono::DateTime::parse_from_rfc2822(&raw));
+    Some(
+        parsed
+            .map(|time| time.with_timezone(&chrono::Utc).to_rfc3339())
+            .unwrap_or(raw),
+    )
 }
 
 /// `GET /api/agent/drive/conversations`.
-pub async fn list_conversation_folders(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+pub async fn list_conversation_folders(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Response {
     let user_id = match caller(&headers) {
         Ok(user_id) => user_id,
         Err(response) => return response,
@@ -126,23 +152,34 @@ pub async fn list_conversation_folders(State(state): State<Arc<AppState>>, heade
     };
     // The person's own folders first: when a conversation also has an older
     // copy in a bot's area, the merged entry keeps the person's folder.
-    let mut found: Vec<(String, String, OwnedFolder)> = person_area::list(&drive, user_id, &by_bot).await;
+    let mut found: Vec<(String, String, OwnedFolder)> =
+        person_area::list(&drive, user_id, &by_bot).await;
     for (bot_id, sessions) in &by_bot {
         let place = match location(&state, *bot_id) {
             Ok(place) => place,
             Err(response) => return response,
         };
         let prefix = place.key_for(&format!("{CONVERSATIONS}/"));
-        let objects = match drive.list_objects_with_metadata(&place.bucket, Some(&prefix)).await {
+        let objects = match drive
+            .list_objects_with_metadata(&place.bucket, Some(&prefix))
+            .await
+        {
             Ok(objects) => objects,
             Err(e) => {
-                botlog::safe_warn!("agent drive files: listing conversations of bot {bot_id} failed: {e}");
+                botlog::safe_warn!(
+                    "agent drive files: listing conversations of bot {bot_id} failed: {e}"
+                );
                 continue;
             }
         };
         let relative: Vec<(String, u64)> = objects
             .into_iter()
-            .filter_map(|object| object.key.strip_prefix(&prefix).map(|rest| (rest.to_string(), object.size)))
+            .filter_map(|object| {
+                object
+                    .key
+                    .strip_prefix(&prefix)
+                    .map(|rest| (rest.to_string(), object.size))
+            })
             .collect();
         for folder in group(&relative, sessions) {
             found.push((place.bucket.clone(), place.key_prefix.clone(), folder));
@@ -252,7 +289,9 @@ pub async fn conversation_file(
         return refuse(StatusCode::SERVICE_UNAVAILABLE, "drive_unavailable");
     };
     match drive.get_object_metadata(&bucket, &key).await {
-        Ok(Some(meta)) if meta.size > MAX_SERVED_BYTES => return refuse(StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
+        Ok(Some(meta)) if meta.size > MAX_SERVED_BYTES => {
+            return refuse(StatusCode::PAYLOAD_TOO_LARGE, "too_large")
+        }
         Ok(Some(_)) => {}
         _ => return refuse(StatusCode::NOT_FOUND, "not_found"),
     }
@@ -288,13 +327,19 @@ pub async fn conversation_file(
         };
     }
     let mut extra: Vec<(HeaderName, String)> = vec![
-        (header::CONTENT_TYPE, drive_bridge::content_type(&name).to_string()),
+        (
+            header::CONTENT_TYPE,
+            drive_bridge::content_type(&name).to_string(),
+        ),
         (header::CONTENT_DISPOSITION, disposition(&name)),
         (header::CACHE_CONTROL, "private, max-age=60".to_string()),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
     ];
     if is_active_content(&name) {
-        extra.push((header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:".to_string()));
+        extra.push((
+            header::CONTENT_SECURITY_POLICY,
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:".to_string(),
+        ));
     }
     let mut response = bytes.into_response();
     for (header_name, value) in extra {
@@ -311,8 +356,14 @@ mod tests {
 
     #[test]
     fn the_file_name_is_sent_percent_encoded() {
-        assert_eq!(disposition("memorando vacinação.docx"), "inline; filename*=UTF-8''memorando%20vacina%C3%A7%C3%A3o.docx");
-        assert_eq!(disposition("a\"b\r\n.txt"), "inline; filename*=UTF-8''a%22b%0D%0A.txt");
+        assert_eq!(
+            disposition("memorando vacinação.docx"),
+            "inline; filename*=UTF-8''memorando%20vacina%C3%A7%C3%A3o.docx"
+        );
+        assert_eq!(
+            disposition("a\"b\r\n.txt"),
+            "inline; filename*=UTF-8''a%22b%0D%0A.txt"
+        );
     }
 
     #[test]

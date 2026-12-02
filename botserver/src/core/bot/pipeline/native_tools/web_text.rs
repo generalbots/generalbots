@@ -13,8 +13,30 @@ const SKIPPED: [&str; 9] = [
 
 /// Elements that start a new line in the readable text.
 const BLOCKS: [&str; 24] = [
-    "p", "div", "br", "li", "ul", "ol", "tr", "table", "section", "article", "main", "header",
-    "footer", "nav", "aside", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "dd",
+    "p",
+    "div",
+    "br",
+    "li",
+    "ul",
+    "ol",
+    "tr",
+    "table",
+    "section",
+    "article",
+    "main",
+    "header",
+    "footer",
+    "nav",
+    "aside",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "blockquote",
+    "pre",
+    "dd",
 ];
 
 fn address_re() -> Option<&'static regex::Regex> {
@@ -73,7 +95,10 @@ pub(super) fn readable_text(html: &str) -> (String, String) {
         .ok()
         .and_then(|selector| document.select(&selector).next())
         .map(|element| collapse(&element.text().collect::<String>()))
-        .unwrap_or_else(|| { log::debug!("using default for page title"); Default::default() });
+        .unwrap_or_else(|| {
+            log::debug!("using default for page title");
+            Default::default()
+        });
     let mut raw = String::new();
     for node in document.root_element().descendants() {
         match node.value() {
@@ -147,7 +172,10 @@ mod tests {
 
     #[test]
     fn the_site_ignores_www_and_case() {
-        assert_eq!(site_of("https://WWW.Example.org/a").as_deref(), Some("example.org"));
+        assert_eq!(
+            site_of("https://WWW.Example.org/a").as_deref(),
+            Some("example.org")
+        );
         assert_eq!(site_of("not a url"), None);
     }
 
@@ -166,6 +194,9 @@ mod tests {
         let long = "a".repeat(MAX_PAGE_CHARS + 10);
         let cut = plain_text(&long);
         assert!(cut.ends_with("[...]"));
-        assert_eq!(cut.chars().count(), MAX_PAGE_CHARS + "\n[...]".chars().count());
+        assert_eq!(
+            cut.chars().count(),
+            MAX_PAGE_CHARS + "\n[...]".chars().count()
+        );
     }
 }

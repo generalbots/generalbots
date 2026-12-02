@@ -91,7 +91,12 @@ function refreshDocsShareState() {
   var btn = document.getElementById("shareBtn");
   if (!btn || docsIsReadOnly()) return;
   if (!window.GBCollabShare || typeof window.GBCollabShare.links !== "function") return;
-  var article = document.querySelector("#docs-content article");
+  // #3011 — the active window's article, not the first one in the DOM: the
+  // desktop can host several Docs windows, and the Share control must answer
+  // for the document the user is looking at (#3010).
+  var article = typeof docsActiveArticle === "function"
+    ? docsActiveArticle()
+    : document.querySelector("#docs-content article");
   var docId = article && article.dataset ? article.dataset.docId : "";
   if (!docId || docId === "current") return;
   window.GBCollabShare.links("docs", String(docId)).then(function (links) {

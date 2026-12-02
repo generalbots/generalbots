@@ -1,5 +1,6 @@
 pub mod accounts;
 pub mod activities;
+pub mod attachments;
 pub mod bulk_csv;
 pub mod contacts;
 pub mod contacts_csv;

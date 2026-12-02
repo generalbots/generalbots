@@ -3,13 +3,28 @@ use axum::extract::{Extension, Query};
 use axum::http::HeaderMap;
 use botsecurity::auth::AuthenticatedUser;
 
-pub async fn handle_mute_all(Form(payload): Form<MuteAllRequest>) -> impl IntoResponse {
-    let room = payload.room_id.unwrap_or_else(|| "default".to_string());
-    info!("Muting all participants in room {room}");
-    (
-        StatusCode::OK,
-        Json(serde_json::json!({ "status": "muted", "room_id": room })),
-    )
+pub async fn handle_mute_all(
+    State(state): State<Arc<AppState>>,
+    Form(payload): Form<MuteAllRequest>,
+) -> impl IntoResponse {
+    let room = payload
+        .room_id
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "default".to_string());
+    // #3047 — a real state change, not a blind acknowledgement: an unknown room
+    // is a 404 and the roster reflects the muted participants.
+    if service::shared_meeting_service(&state).mute_all(&room).await {
+        info!("Muted all participants in room {room}");
+        (
+            StatusCode::OK,
+            Json(serde_json::json!({ "status": "muted", "room_id": room })),
+        )
+    } else {
+        (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Room not found", "room_id": room })),
+        )
+    }
 }
 pub async fn handle_voice_toggle() -> impl IntoResponse {
     Json(serde_json::json!({ "status": "toggled" }))
@@ -18,8 +33,7 @@ pub async fn start_transcription(
     State(state): State<Arc<AppState>>,
     Path(room_id): Path<String>,
 ) -> impl IntoResponse {
-    let transcription_service = Arc::new(DefaultTranscriptionService);
-    let meeting_service = MeetingService::new(state.clone(), transcription_service);
+    let meeting_service = service::shared_meeting_service(&state);
 
     match meeting_service.start_transcription(&room_id).await {
         Ok(()) => {
@@ -286,14 +300,6 @@ pub async fn list_meetings_htmx(
         }
         Err(e) => Html(format!("<div class='error'>Error: {e}</div>")),
     }
-}
-pub async fn all_participants(State(_state): State<Arc<AppState>>) -> Html<String> {
-    Html(
-        r##"<div class="empty-state">
-        <p>No participants</p>
-    </div>"##
-            .to_string(),
-    )
 }
 pub async fn recent_meetings(State(_state): State<Arc<AppState>>) -> Html<String> {
     Html(

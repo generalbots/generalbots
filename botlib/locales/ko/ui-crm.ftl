@@ -224,3 +224,16 @@ crm-revenue-note-unknown = Some events use an unrecognised type.
 crm-revenue-note-incomplete-money = Revenue is omitted because deal values are incomplete or mixed.
 crm-revenue-note-no-cohort = Conversion rate is unavailable without a deal cohort.
 crm-revenue-note-roi = ROI is not reported because campaign budget is not reconciled.
+
+# #3071 — deal attachments.
+crm-attachments = 첨부 파일
+crm-attachment-add = 파일 추가
+crm-attachment-empty = 아직 첨부 파일이 없습니다
+crm-attachment-delete = 첨부 파일 삭제
+
+# #3077 — quote raised from a deal.
+crm-quote-new = 새 견적
+crm-quote-from-deal = 거래
+crm-quote-no-deal = 거래 없음
+crm-order-new = 새 주문
+crm-order-create-failed = 문서를 만들 수 없습니다.

@@ -132,9 +132,13 @@ pub(super) async fn handle_revenue_month(
         let now = Utc::now();
         let month_start = now.date_naive().with_day(1)?.and_hms_opt(0, 0, 0)?;
 
+        // #3081 — "Revenue This Month" is cash received, the same definition
+        // `/api/billing/stats` reports. The old query summed every invoice
+        // *issued* this month (drafts and unpaid included), which inflated it.
         let totals: Vec<BigDecimal> = billing_invoices::table
             .filter(billing_invoices::branch_id.eq(branch_id))
-            .filter(billing_invoices::created_at.ge(month_start))
+            .filter(billing_invoices::status.eq("paid"))
+            .filter(billing_invoices::paid_at.ge(month_start))
             .select(billing_invoices::total)
             .load(&mut conn)
             .ok()?;
@@ -163,10 +167,12 @@ pub(super) async fn handle_paid_month(
         let now = Utc::now();
         let month_start = now.date_naive().with_day(1)?.and_hms_opt(0, 0, 0)?;
 
+        // #3081 — "Paid This Month" counts completed payments whose `paid_at`
+        // falls in the month, like `/api/billing/stats.paid_this_month`.
         let totals: Vec<BigDecimal> = billing_payments::table
             .filter(billing_payments::branch_id.eq(branch_id))
             .filter(billing_payments::status.eq("completed"))
-            .filter(billing_payments::created_at.ge(month_start))
+            .filter(billing_payments::paid_at.ge(month_start))
             .select(billing_payments::amount)
             .load(&mut conn)
             .ok()?;
@@ -192,9 +198,15 @@ pub(super) async fn handle_overdue(
         let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
             .unwrap_or_else(|| crate::get_bot_context(&pool, &get_default_bot));
 
+        // #3081 — overdue is derived from the due date, exactly as
+        // `/api/billing/stats` computes it. Waiting for a stored status column
+        // that no write path ever sets made the card always read $0.00.
+        let today = Utc::now().date_naive();
         let totals: Vec<BigDecimal> = billing_invoices::table
             .filter(billing_invoices::branch_id.eq(branch_id))
-            .filter(billing_invoices::status.eq("overdue"))
+            .filter(billing_invoices::status.ne("paid"))
+            .filter(billing_invoices::status.ne("voided"))
+            .filter(billing_invoices::due_date.lt(today))
             .select(billing_invoices::amount_due)
             .load(&mut conn)
             .ok()?;

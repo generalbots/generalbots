@@ -126,8 +126,7 @@ pub(crate) fn make_saas_router(app_state: &Arc<AppState>) -> Router<()> {
                                         &config_path,
                                         serde_json::to_string_pretty(&json)
                                             .unwrap_or(content.clone()),
-                                    )
-                                    {
+                                    ) {
                                         log::debug!("service token file write failed: {e}");
                                     }
                                 }

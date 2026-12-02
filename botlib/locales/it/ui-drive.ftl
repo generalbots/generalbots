@@ -89,3 +89,16 @@ drive-shared-empty-title = Nessun file condiviso
 drive-shared-empty-desc = I file condivisi con te appaiono qui. Condividi uno dei tuoi per iniziare una recensione.
 drive-list-error-title = Impossibile caricare questo elenco
 drive-list-error-desc = Drive non ha risposto in tempo. Controlli la connessione e riprovi.
+drive-file-too-big = exceeds the 75 MB per-file Drive limit
+drive-upload-summary-failed = {done} uploaded, {failed} failed
+drive-upload-not-completed = Upload not completed
+drive-close = Close
+
+# Shared folder grant (#3033, #3100)
+drive-recipient-email = Email del destinatario
+drive-permission = Autorizzazione
+drive-shared-with = Condiviso con { $recipient } come { $role }.
+
+# Shared folder grant roles (#3033, #3100)
+drive-can-edit = Può modificare
+drive-can-view = Può visualizzare

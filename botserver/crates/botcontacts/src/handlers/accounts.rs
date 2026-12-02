@@ -75,6 +75,28 @@ pub async fn create_account(
         return Ok(Json(existing));
     }
 
+    // #3064 — the same domain under a different display name used to create
+    // a second account in the branch. Treat the normalized host as the
+    // business identity and return the existing record instead.
+    if let Some(existing) =
+        find_by_website_domain(&mut conn, branch_id, req.website.as_deref()).await
+    {
+        audit::record(
+            &state,
+            audit::AuditRecord {
+                headers: &headers,
+                branch_id,
+                entity: "account",
+                entity_id: Some(existing.id),
+                action: "create_deduplicated_domain",
+                before: None,
+                after: Some(serde_json::json!({ "website": existing.website })),
+                detail: None,
+            },
+        );
+        return Ok(Json(existing));
+    }
+
     let id = Uuid::new_v4();
     let now = Utc::now();
     let account = CrmAccount {
@@ -134,6 +156,48 @@ async fn find_by_name(
         .filter(crm_accounts::name.ilike(name))
         .first::<CrmAccount>(conn)
         .ok()
+}
+
+fn normalize_domain(website: &str) -> Option<String> {
+    let lower = website.trim().to_ascii_lowercase();
+    let without_scheme = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
+        .unwrap_or(lower.as_str());
+    let host = without_scheme
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .split('?')
+        .next()
+        .unwrap_or("");
+    let host = host.strip_prefix("www.").unwrap_or(host).trim_end_matches('.');
+    if host.is_empty() || !host.contains('.') {
+        return None;
+    }
+    Some(host.to_string())
+}
+
+async fn find_by_website_domain(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    website: Option<&str>,
+) -> Option<CrmAccount> {
+    let domain = normalize_domain(website?)?;
+    crm_accounts::table
+        .filter(crm_accounts::branch_id.eq(branch_id))
+        .filter(crm_accounts::website.is_not_null())
+        .load::<CrmAccount>(conn)
+        .ok()?
+        .into_iter()
+        .find(|account| {
+            account
+                .website
+                .as_deref()
+                .and_then(normalize_domain)
+                .as_deref()
+                == Some(domain.as_str())
+        })
 }
 
 pub async fn list_accounts(

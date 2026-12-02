@@ -127,7 +127,12 @@ async fn provision_component(
     // carry.
     #[cfg(windows)]
     if already_installed && !pm.is_running(component.id) {
-        progress(component.id, "starting", &format!("Preparing {} configuration", component.label.to_lowercase()), started);
+        progress(
+            component.id,
+            "starting",
+            &format!("Preparing {} configuration", component.label.to_lowercase()),
+            started,
+        );
         if let Err(e) = pm.prepare_installed_windows_component(component.id) {
             log::warn!("Pre-install commands for {} failed: {e}", component.id);
         }
@@ -181,18 +186,18 @@ async fn provision_component(
             started,
         );
         match pm.start(component.id) {
-          Ok(child) => spawned_child = Some(child),
-          Err(e) => {
-            let message = e.to_string();
-            let already_running = message.contains("Already running")
-                || message.contains("already running")
-                || message.contains("be running");
-            if !already_running {
-                let reason = format!("{} could not be started: {e}", component.label);
-                progress(component.id, "failed", &reason, started);
-                return Err(reason);
+            Ok(child) => spawned_child = Some(child),
+            Err(e) => {
+                let message = e.to_string();
+                let already_running = message.contains("Already running")
+                    || message.contains("already running")
+                    || message.contains("be running");
+                if !already_running {
+                    let reason = format!("{} could not be started: {e}", component.label);
+                    progress(component.id, "failed", &reason, started);
+                    return Err(reason);
+                }
             }
-          }
         }
     }
 
@@ -201,7 +206,14 @@ async fn provision_component(
         if pm.is_running(component.id) {
             if component.id == "vault" {
                 let stack = std::path::PathBuf::from(botlib::security::get_stack_path());
-                let waiting = || progress(component.id, "starting", "Finishing local vault setup", started);
+                let waiting = || {
+                    progress(
+                        component.id,
+                        "starting",
+                        "Finishing local vault setup",
+                        started,
+                    )
+                };
                 if let Err(reason) = vault_gate::confirm(&stack, waiting).await {
                     progress(component.id, "failed", &reason, started);
                     return Err(reason);
@@ -280,7 +292,9 @@ async fn apply_llm_choice() {
     // the assistant's first boot, which happens after provisioning. The Vault
     // root token is already on disk from the install, so use it here instead of
     // silently dropping the model choice.
-    let stack = std::path::PathBuf::from(std::env::var("BOTSERVER_STACK_PATH").unwrap_or(Default::default()));
+    let stack = std::path::PathBuf::from(
+        std::env::var("BOTSERVER_STACK_PATH").unwrap_or(Default::default()),
+    );
     if std::env::var("VAULT_TOKEN")
         .map(|v| v.trim().is_empty())
         .unwrap_or(true)
@@ -322,8 +336,9 @@ async fn apply_llm_choice() {
         // credentials land in the stack .env during the assistant's first
         // boot). Persist the choice on disk; the boot applies it before the
         // LLM provider is built, so the very first message already uses it.
-        let stack =
-            std::path::PathBuf::from(std::env::var("BOTSERVER_STACK_PATH").unwrap_or(Default::default()));
+        let stack = std::path::PathBuf::from(
+            std::env::var("BOTSERVER_STACK_PATH").unwrap_or(Default::default()),
+        );
         let path = stack.join("conf/system/model-choice.json");
         let payload = serde_json::json!({ "url": url, "model": model, "api_key": std::env::var("GB_WIZARD_LLM_KEY").unwrap_or(Default::default()) });
         if let Some(parent) = path.parent() {
@@ -379,7 +394,8 @@ pub async fn run() -> std::io::Result<()> {
         .map_err(|e| std::io::Error::other(format!("package manager: {e}")))?;
 
     let stack_root = botlib::security::get_stack_path();
-    for failure in super::stack_layout::ensure_standard_conf_dirs(std::path::Path::new(&stack_root)) {
+    for failure in super::stack_layout::ensure_standard_conf_dirs(std::path::Path::new(&stack_root))
+    {
         eprintln!("provision: could not create a stack folder: {failure}");
     }
 
@@ -390,16 +406,12 @@ pub async fn run() -> std::io::Result<()> {
     // returns before logging starts, so info!() calls inside
     // ProductConfig::load are lost).
     {
-        let product = botcore::product::PRODUCT_CONFIG
-            .read()
-            .ok();
-        let source = product
-            .as_ref()
-            .and_then(|c| c.source_path.as_deref());
+        let product = botcore::product::PRODUCT_CONFIG.read().ok();
+        let source = product.as_ref().and_then(|c| c.source_path.as_deref());
         let services_off: Vec<String> = product
             .as_ref()
             .map(|c| c.get_services_off())
-            .unwrap_or_default();
+            .unwrap_or_else(Vec::new);
         match source {
             Some(path) => eprintln!("provision: product file loaded: {path}"),
             None => eprintln!("provision: no product file found, using built-in defaults"),
@@ -422,8 +434,9 @@ pub async fn run() -> std::io::Result<()> {
     // Vault finishes initialization a few seconds after its process reports
     // ready; wait for the init file so the model choice can actually be saved.
     for _ in 0..120 {
-        let stack =
-            std::path::PathBuf::from(std::env::var("BOTSERVER_STACK_PATH").unwrap_or(Default::default()));
+        let stack = std::path::PathBuf::from(
+            std::env::var("BOTSERVER_STACK_PATH").unwrap_or(Default::default()),
+        );
         if stack.join("conf/vault/init.json").exists() {
             break;
         }

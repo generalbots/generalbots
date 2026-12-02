@@ -161,9 +161,8 @@ pub(super) async fn resume(
     if budget > 0 {
         spawn_goal_runner(&state, id.clone(), interval, resumed.instruction, budget);
     }
-    let run = load_run(&mut conn, &id).map_err(|e| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e)
-    })?;
+    let run = load_run(&mut conn, &id)
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(json!({ "run": run_json(&run) })))
 }
 

@@ -38,3 +38,22 @@ video-placeholder-location = Например, здание A - наземный
 # Chat header / app chrome (#2542)
 label-location = Место проведения
 video-add-camera-dialog = Добавить камеру
+
+video-image-to-video-title = Изображение в видео
+video-image-to-video-hint = Выберите шаблон движения, прикрепите изображение и опишите клип.
+video-image-to-video-loading-templates = Загрузка шаблонов движения…
+video-image-to-video-no-templates = Шаблоны движения ещё не опубликованы.
+video-image-to-video-templates-error = Не удалось загрузить шаблоны движения.
+video-image-to-video-prompt = Запрос клипа
+video-image-to-video-prompt-placeholder = напр. медленный зум над портом в сумерках
+video-image-to-video-image = Изображение
+video-image-to-video-duration = Длительность клипа (секунды)
+video-image-to-video-submit = Создать клип
+video-image-to-video-selected = Выбранный шаблон: {name}
+video-image-to-video-need-template = Сначала выберите шаблон движения.
+video-image-to-video-need-image = Прикрепите изображение.
+video-image-to-video-running = Создание клипа…
+video-image-to-video-done = Клип готов: {name}
+video-image-to-video-failed = Не удалось создать клип.
+video-image-to-video-error = Запрос клипа отклонён.
+video-image-to-video-download = Скачать клип

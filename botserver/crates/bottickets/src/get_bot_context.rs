@@ -1,5 +1,43 @@
 use super::*;
 
+/// #3076 — a linked contact lives in `custom_fields.contact_id`; mirror each
+/// ticket event onto that contact's CRM timeline so both users see it there.
+fn linked_contact_id(ticket: &SupportTicket) -> Option<Uuid> {
+    ticket
+        .custom_fields
+        .get("contact_id")
+        .and_then(|value| value.as_str())
+        .and_then(|raw| Uuid::parse_str(raw).ok())
+}
+
+pub(super) fn record_contact_activity(
+    conn: &mut diesel::PgConnection,
+    ticket: &SupportTicket,
+    branch_id: Uuid,
+    activity_type: &str,
+    subject: String,
+) {
+    let Some(contact_id) = linked_contact_id(ticket) else {
+        return;
+    };
+    if let Err(e) = diesel::insert_into(crm_activities::table)
+        .values((
+            crm_activities::id.eq(Uuid::new_v4()),
+            crm_activities::org_id.eq(ticket.org_id),
+            crm_activities::bot_id.eq(ticket.bot_id),
+            crm_activities::branch_id.eq(branch_id),
+            crm_activities::contact_id.eq(Some(contact_id)),
+            crm_activities::activity_type.eq(activity_type),
+            crm_activities::subject.eq(Some(subject)),
+            crm_activities::description.eq(ticket.description.clone()),
+            crm_activities::created_at.eq(Utc::now()),
+        ))
+        .execute(conn)
+    {
+        log::warn!("could not mirror ticket {} on contact timeline: {e}", ticket.ticket_number);
+    }
+}
+
 pub(super) fn get_bot_context(state: &Arc<TicketsState>) -> Uuid {
     let Ok(mut conn) = state.pool.get() else {
         return Uuid::nil();
@@ -72,6 +110,11 @@ pub async fn create_ticket(
         None => Vec::new(),
     };
 
+    let mut custom_fields = serde_json::json!({});
+    if let Some(contact_id) = req.contact_id {
+        custom_fields["contact_id"] = serde_json::json!(contact_id.to_string());
+    }
+
     let ticket = SupportTicket {
         id,
         org_id,
@@ -95,7 +138,7 @@ pub async fn create_ticket(
         satisfaction_rating: None,
         record_type: req.record_type.clone().unwrap_or_else(|| "ticket".to_string()),
         tags: tags.into_iter().map(Some).collect(),
-        custom_fields: serde_json::json!({}),
+        custom_fields,
         created_at: now,
         updated_at: now,
         branch_id: Some(branch_id),
@@ -105,6 +148,14 @@ pub async fn create_ticket(
         .values(&ticket)
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
+
+    record_contact_activity(
+        &mut conn,
+        &ticket,
+        branch_id,
+        "ticket",
+        format!("Ticket #{} opened: {}", ticket.ticket_number, ticket.subject),
+    );
 
     Ok(Json(ticket))
 }
@@ -212,11 +263,33 @@ pub async fn update_ticket(
     let now = Utc::now();
 
     // 404 before any write: a ticket from another branch is not addressable.
-    if scoped_ticket(id, branch_id)
+    let existing = scoped_ticket(id, branch_id)
         .first::<SupportTicket>(&mut conn)
-        .is_err()
-    {
-        return Err((StatusCode::NOT_FOUND, "Ticket not found".to_string()));
+        .map_err(|_| (StatusCode::NOT_FOUND, "Ticket not found".to_string()))?;
+
+    // #3076 — `status` was accepted by the request but never persisted.
+    if let Some(status) = req.status.clone() {
+        let resolved_at = if status == "resolved" || status == "closed" {
+            Some(now)
+        } else {
+            None
+        };
+        diesel::update(scoped_ticket(id, branch_id))
+            .set((
+                support_tickets::status.eq(status.clone()),
+                support_tickets::resolved_at.eq(resolved_at),
+            ))
+            .execute(&mut conn)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+        let mut updated = existing.clone();
+        updated.status = status.clone();
+        record_contact_activity(
+            &mut conn,
+            &updated,
+            branch_id,
+            "ticket",
+            format!("Ticket #{} status → {status}", updated.ticket_number),
+        );
     }
 
     diesel::update(scoped_ticket(id, branch_id))

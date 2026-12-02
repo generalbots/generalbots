@@ -5,13 +5,15 @@ use crate::collaboration::{
 };
 use crate::handlers::{
     handle_add_element, handle_add_media, handle_add_slide, handle_apply_theme,
-    handle_apply_transition_to_all, handle_create_presentation, handle_delete_element,
-    handle_delete_media, handle_delete_presentation, handle_delete_slide, handle_duplicate_slide,
-    handle_end_presenter, handle_export_presentation, handle_get_presentation_by_id,
-    handle_get_presenter_notes, handle_import_presentation, handle_list_cursors, handle_list_media,
-    handle_list_presentations, handle_list_selections, handle_load_presentation,
-    handle_new_presentation, handle_remove_transition, handle_reorder_slides,
-    handle_save_presentation, handle_search_presentations, handle_set_transition, handle_slides_ai,
+    handle_apply_transition_to_all, handle_create_presentation, handle_deck_history,
+    handle_delete_element, handle_delete_media, handle_delete_presentation, handle_delete_slide,
+    handle_duplicate_slide, handle_end_presenter, handle_export_presentation, handle_generate_deck,
+    handle_get_presentation_by_id, handle_get_presenter_notes, handle_import_presentation,
+    handle_list_cursors, handle_list_media, handle_list_presentations, handle_list_selections,
+    handle_load_presentation, handle_new_presentation, handle_refine_deck,
+    handle_remove_transition, handle_rename_presentation, handle_reorder_slides,
+    handle_save_presentation, handle_search_presentations, handle_set_transition,
+    handle_shared_presentation, handle_slides_ai,
     handle_start_presenter, handle_update_cursor, handle_update_element, handle_update_media,
     handle_update_presenter, handle_update_selection, handle_update_slide_notes,
 };
@@ -26,6 +28,12 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
 {
     Router::new()
         .merge(crate::ui_fragments::configure())
+        // #3059 — the share-link reader is unauthenticated and must be
+        // registered before `/api/slides/:id`, or axum treats "shared" as an id.
+        .route(
+            "/api/slides/shared/:token",
+            get(handle_shared_presentation::<D>),
+        )
         .route("/api/slides/list", get(handle_list_presentations::<D>))
         .route("/api/slides/search", get(handle_search_presentations::<D>))
         .route("/api/slides/load", get(handle_load_presentation::<D>))
@@ -35,12 +43,18 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
                 upload_policy::UploadClass::PresentationImport,
             )),
         )
+        .route("/api/slides/rename", post(handle_rename_presentation::<D>))
         .route("/api/slides/delete", post(handle_delete_presentation::<D>))
         .route(
             "/api/slides/new",
             get(handle_new_presentation::<D>).post(handle_create_presentation::<D>),
         )
         .route("/api/slides/ai", post(handle_slides_ai::<D>))
+        // #3095 — one prompt yields a deck and a poster; a refinement command
+        // applies to one slide and is recorded in the deck history.
+        .route("/api/slides/generate", post(handle_generate_deck::<D>))
+        .route("/api/slides/refine", post(handle_refine_deck::<D>))
+        .route("/api/slides/history", get(handle_deck_history::<D>))
         .route("/api/slides/:id", get(handle_get_presentation_by_id::<D>))
         .route(
             "/api/slides/:id/collaborators",

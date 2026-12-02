@@ -35,6 +35,12 @@ pub fn configure_billing_routes() -> Router<Arc<BillingApiState>> {
         .route("/api/admin/billing/quotas", put(handle_admin_billing_quotas))
         .route("/api/admin/billing/alerts", put(handle_admin_billing_alerts))
 }
+/// `/api/ui/billing/dashboard/metrics` — the billing dashboard cards.
+///
+/// #3081 — every figure is computed from rows of the caller's branch. The
+/// previous version invented a `$4000` budget and a `-12% vs last period`
+/// trend, and "Current Period" summed every invoice the branch had ever
+/// issued. A number that has no row behind it is now omitted, never faked.
 pub(super) async fn handle_dashboard_metrics(
     State(state): State<Arc<BillingApiState>>,
     headers: HeaderMap,
@@ -46,41 +52,64 @@ pub(super) async fn handle_dashboard_metrics(
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
 
-    // 1. Current Period Spending (Sum of invoices total for branch_id)
-    let total_spent = billing_invoices::table
-        .filter(billing_invoices::branch_id.eq(branch_id))
-        .select(diesel::dsl::sum(billing_invoices::total))
-        .first::<Option<BigDecimal>>(&mut conn)
-        .unwrap_or(None)
-        .unwrap_or_else(|| BigDecimal::from(0));
+    let today = Utc::now().date_naive();
+    let month_start = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap_or(today);
+    let (previous_year, previous_month) = if today.month() == 1 {
+        (today.year() - 1, 12)
+    } else {
+        (today.year(), today.month() - 1)
+    };
+    let previous_start =
+        NaiveDate::from_ymd_opt(previous_year, previous_month, 1).unwrap_or(month_start);
 
-    let total_spent_f = bd_to_f64(&total_spent);
+    let mut period_total = |from: NaiveDate, until: Option<NaiveDate>| -> f64 {
+        let mut query = billing_invoices::table
+            .filter(billing_invoices::branch_id.eq(branch_id))
+            .filter(billing_invoices::status.ne("voided"))
+            .filter(billing_invoices::issue_date.ge(from))
+            .into_boxed::<diesel::pg::Pg>();
+        if let Some(until) = until {
+            query = query.filter(billing_invoices::issue_date.lt(until));
+        }
+        let total: Option<BigDecimal> = query
+            .select(diesel::dsl::sum(billing_invoices::total))
+            .first(&mut conn)
+            .unwrap_or(None);
+        bd_to_f64(&total.unwrap_or_else(|| BigDecimal::from(0)))
+    };
 
-    // 2. Projected (Total spent + sum of monthly recurring subscriptions amount)
-    let total_recurring = billing_recurring::table
+    let current_period = period_total(month_start, None);
+    let previous_period = period_total(previous_start, Some(month_start));
+
+    // Projected = issued this period + the active recurring plans the branch
+    // has configured; both sides are real rows.
+    let recurring: Option<BigDecimal> = billing_recurring::table
         .filter(billing_recurring::branch_id.eq(branch_id))
+        .filter(billing_recurring::status.eq("active"))
         .select(diesel::dsl::sum(billing_recurring::amount))
-        .first::<Option<BigDecimal>>(&mut conn)
-        .unwrap_or(None)
-        .unwrap_or_else(|| BigDecimal::from(0));
+        .first(&mut conn)
+        .unwrap_or(None);
+    let projected = current_period + bd_to_f64(&recurring.unwrap_or_else(|| BigDecimal::from(0)));
 
-    let total_recurring_f = bd_to_f64(&total_recurring);
-    let projected_f = total_spent_f + total_recurring_f;
-
-    // 3. Budget (Default Limit: $4000.00)
-    let budget_limit = 4000.0;
-    let budget_used_pct = if budget_limit <= 0.0 { 0.0 } else { (total_spent_f / budget_limit) * 100.0 };
-    let budget_remaining = (budget_limit - total_spent_f).max(0.0);
-
-    // 4. Savings (Sum of discount_amount for branch_id)
-    let total_savings = billing_invoices::table
+    // Savings = discounts actually granted on this period's invoices.
+    let savings: Option<BigDecimal> = billing_invoices::table
         .filter(billing_invoices::branch_id.eq(branch_id))
+        .filter(billing_invoices::status.ne("voided"))
+        .filter(billing_invoices::issue_date.ge(month_start))
         .select(diesel::dsl::sum(billing_invoices::discount_amount))
-        .first::<Option<BigDecimal>>(&mut conn)
-        .unwrap_or(None)
-        .unwrap_or_else(|| BigDecimal::from(0));
+        .first(&mut conn)
+        .unwrap_or(None);
+    let savings = bd_to_f64(&savings.unwrap_or_else(|| BigDecimal::from(0)));
 
-    let total_savings_f = bd_to_f64(&total_savings);
+    // A trend line exists only when the previous period has a real total;
+    // otherwise the card would state a percentage nobody measured.
+    let trend = if previous_period > 0.0 {
+        let change = (current_period - previous_period) / previous_period * 100.0;
+        let class = if change < 0.0 { "negative" } else { "positive" };
+        format!(r#"<span class="metric-trend {class}">{change:+.1}% vs previous period</span>"#)
+    } else {
+        String::new()
+    };
 
     let html = format!(
         r#"<div class="metric-card spending">
@@ -88,42 +117,31 @@ pub(super) async fn handle_dashboard_metrics(
                 <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
             <div class="metric-content">
-                <span class="metric-value">${:.2}</span>
+                <span class="metric-value">${current_period:.2}</span>
                 <span class="metric-label">Current Period</span>
             </div>
-            <span class="metric-trend positive">-12% vs last period</span>
+            {trend}
         </div>
         <div class="metric-card forecast">
             <div class="metric-icon">
                 <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
             </div>
             <div class="metric-content">
-                <span class="metric-value">${:.2}</span>
+                <span class="metric-value">${projected:.2}</span>
                 <span class="metric-label">Projected</span>
             </div>
             <span class="metric-trend">End of period</span>
-        </div>
-        <div class="metric-card budget">
-            <div class="metric-icon">
-                <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-            </div>
-            <div class="metric-content">
-                <span class="metric-value">{:.1}%</span>
-                <span class="metric-label">Budget Used</span>
-            </div>
-            <span class="metric-trend">${:.2} remaining</span>
         </div>
         <div class="metric-card savings">
             <div class="metric-icon">
                 <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"></path><path d="M2 9v1c0 1.1.9 2 2 2h1"></path></svg>
             </div>
             <div class="metric-content">
-                <span class="metric-value">${:.2}</span>
+                <span class="metric-value">${savings:.2}</span>
                 <span class="metric-label">Savings</span>
             </div>
-            <span class="metric-trend positive">This month</span>
-        </div>"#,
-        total_spent_f, projected_f, budget_used_pct, budget_remaining, total_savings_f
+            <span class="metric-trend positive">This period</span>
+        </div>"#
     );
     Html(html)
 }

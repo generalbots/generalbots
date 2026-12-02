@@ -154,11 +154,22 @@ pub async fn update_deal(
 
         if stage == "won" || stage == "lost" {
 
+            // #3068 — the dashboard and conversion filters read `won`, not
+            // the stage string. Without this, a won deal stayed worth $0 in
+            // "Won this month" and never counted as a conversion.
             diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
 
                 .filter(crm_deals::branch_id.eq(branch_id)))
 
-                .set(crm_deals::closed_at.eq(Some(now)))
+                .set((
+
+                    crm_deals::closed_at.eq(Some(now)),
+
+                    crm_deals::actual_close_date.eq(Some(now.date_naive())),
+
+                    crm_deals::won.eq(Some(stage == "won")),
+
+                ))
 
                 .execute(&mut conn)
 
@@ -201,6 +212,37 @@ pub async fn update_deal(
     }
 
 
+
+    // #3082 — a lead converted into a deal must be linkable to the CRM
+    // contact/account it came from. The request fields existed but were
+    // silently ignored, so converted deals never appeared on the timeline.
+    if let Some(contact_id) = req.contact_id {
+
+        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
+
+                .filter(crm_deals::branch_id.eq(branch_id)))
+
+            .set(crm_deals::contact_id.eq(Some(contact_id)))
+
+            .execute(&mut conn)
+
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+
+    }
+
+    if let Some(account_id) = req.account_id {
+
+        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
+
+                .filter(crm_deals::branch_id.eq(branch_id)))
+
+            .set(crm_deals::account_id.eq(Some(account_id)))
+
+            .execute(&mut conn)
+
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+
+    }
 
     if let Some(lost_reason) = req.lost_reason {
 
@@ -266,6 +308,20 @@ pub async fn update_deal(
 
 
 
+    // #3068 — the form sends `YYYY-MM-DD`, but the update handler ignored
+    // this field entirely, so an expected close date never persisted.
+    if let Some(date) = req.expected_close_date {
+        let parsed = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d").ok();
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::expected_close_date.eq(parsed))
+        .execute(&mut conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    }
+
     let after: CrmDeal = crm_deals::table
 
         .filter(crm_deals::id.eq(id))
@@ -319,6 +375,20 @@ pub async fn delete_deal(
                 .filter(crm_deals::branch_id.eq(branch_id)))
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
+
+    // #3071 — the attachment registry is the only thing pointing at the deal's
+    // Drive objects, and it has no FK to cascade from. Clear it with the deal
+    // so a later id reuse cannot surface stale documents on someone else's
+    // record.
+    if let Err(error) = diesel::sql_query(
+        "DELETE FROM crm_attachments WHERE opportunity_id = $1 AND branch_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .execute(&mut conn)
+    {
+        log::warn!("CRM deal delete: attachment registry cleanup failed for {id}: {error}");
+    }
 
     if let Some(row) = before {
         audit::record(

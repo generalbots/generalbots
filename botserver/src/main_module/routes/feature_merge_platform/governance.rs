@@ -4,10 +4,7 @@ use axum::Router;
 use botcore::shared::state::AppState;
 use std::sync::Arc;
 
-pub(super) async fn merge_governance(
-    app_state: &Arc<AppState>,
-    sub_router: &mut Router<()>,
-) {
+pub(super) async fn merge_governance(app_state: &Arc<AppState>, sub_router: &mut Router<()>) {
     #[cfg(feature = "legal")]
     {
         let legal_pool = app_state.conn.clone();
@@ -131,15 +128,14 @@ pub(super) async fn merge_governance(
 
                 // LLM
                 {
-                    let url = match std::env::var("LLM_URL")
-                        .or_else(|_| std::env::var("OLLAMA_HOST"))
-                    {
-                        Ok(v) => Some(v),
-                        Err(e) => {
-                            log::debug!("LLM URL env lookup failed: {e}");
-                            None
-                        }
-                    };
+                    let url =
+                        match std::env::var("LLM_URL").or_else(|_| std::env::var("OLLAMA_HOST")) {
+                            Ok(v) => Some(v),
+                            Err(e) => {
+                                log::debug!("LLM URL env lookup failed: {e}");
+                                None
+                            }
+                        };
                     let start = Instant::now();
                     let healthy = url
                         .and_then(|u| crate::monitoring::host_port_from_url(&u, 8081))

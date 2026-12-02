@@ -43,25 +43,50 @@ pub(crate) async fn run_drive_fetch(
         ..
     } = *identity;
     if reference.is_empty() {
-        return refuse(identity, "Tell me which Drive file to fetch (`path`).", reason::NOT_FOUND).await;
+        return refuse(
+            identity,
+            "Tell me which Drive file to fetch (`path`).",
+            reason::NOT_FOUND,
+        )
+        .await;
     }
     if !identity.agent_vm_enabled {
-        return refuse(identity, "Agent/VM is disabled for this conversation", reason::VM_OFF).await;
+        return refuse(
+            identity,
+            "Agent/VM is disabled for this conversation",
+            reason::VM_OFF,
+        )
+        .await;
     }
     agent_vm_hook::ensure_agent_vm(session_id, user_id, bot_uuid).await;
 
     let scope = match drive_bridge::scope(state, &bot_uuid, user_id) {
         Some(scope) => scope,
         None => {
-            return refuse(identity, "Drive is not available for this workspace.", reason::DRIVE_UNAVAILABLE).await;
+            return refuse(
+                identity,
+                "Drive is not available for this workspace.",
+                reason::DRIVE_UNAVAILABLE,
+            )
+            .await;
         }
     };
     let found = drive_bridge::find_object(state, &scope, &reference).await;
     let Some((key, relative)) = found else {
-        return refuse(identity, &format!("I could not find `{reference}` in your Drive."), reason::NOT_FOUND).await;
+        return refuse(
+            identity,
+            &format!("I could not find `{reference}` in your Drive."),
+            reason::NOT_FOUND,
+        )
+        .await;
     };
     let Some(bytes) = drive_bridge::read_object(state, &scope, &key).await else {
-        return refuse(identity, &format!("Could not download `{relative}` from Drive."), reason::FETCH_FAILED).await;
+        return refuse(
+            identity,
+            &format!("Could not download `{relative}` from Drive."),
+            reason::FETCH_FAILED,
+        )
+        .await;
     };
     if bytes.len() as u64 > drive_bridge::MAX_FETCH_BYTES {
         let size = human_size(bytes.len() as u64);
@@ -74,7 +99,8 @@ pub(crate) async fn run_drive_fetch(
         .map(sanitize_name)
         .unwrap_or_else(|| sanitize_name(&relative));
     let target = format!("data/{name}");
-    let written = agent_vm_hook::write_session_file(ticket, user_id, session_id, &target, &bytes).await;
+    let written =
+        agent_vm_hook::write_session_file(ticket, user_id, session_id, &target, &bytes).await;
     let outcome = match &written {
         Ok(_) => DriveOutcome::done(vec![target.clone()]),
         Err(_) => DriveOutcome::refused(reason::FETCH_FAILED),
@@ -138,14 +164,24 @@ pub(crate) async fn run_drive_save(identity: &SessionIdentity<'_>, args: &str) -
             Vec::new()
         });
     if files.is_empty() {
-        return refuse(identity, "There are no generated files in `output/` to save.", reason::NOTHING_TO_SAVE).await;
+        return refuse(
+            identity,
+            "There are no generated files in `output/` to save.",
+            reason::NOTHING_TO_SAVE,
+        )
+        .await;
     }
     let selected: Vec<(String, u64)> = files
         .into_iter()
         .filter(|(name, _)| requested.is_empty() || requested.contains(name))
         .collect();
     if selected.is_empty() {
-        return refuse(identity, "None of the named files exist in `output/`.", reason::NOTHING_TO_SAVE).await;
+        return refuse(
+            identity,
+            "None of the named files exist in `output/`.",
+            reason::NOTHING_TO_SAVE,
+        )
+        .await;
     }
     let folder = if folder.is_empty() {
         drive_bridge::conversation_title(state, session_id).await
@@ -166,7 +202,9 @@ pub(crate) async fn run_drive_save(identity: &SessionIdentity<'_>, args: &str) -
                     failed.push(format!("{name} (turn limit)"));
                     continue;
                 }
-                match person_drive::save_conversation_file(state, user_id, &folder, name, bytes).await {
+                match person_drive::save_conversation_file(state, user_id, &folder, name, bytes)
+                    .await
+                {
                     Some(path) => {
                         saved.push(person_file_link(name, &path));
                         stored.push(format!("output/{name}"));

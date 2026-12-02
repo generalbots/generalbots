@@ -17,16 +17,20 @@ pub(crate) fn init_llm_provider(
     };
 
     if let Some(ref cache) = redis_client {
-        let bot_id = Uuid::parse_str(default_bot_id).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        let bot_id = Uuid::parse_str(default_bot_id).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
         let embedding_url = config_manager
             .get_config(&bot_id, "embedding-url", Some(""))
             .unwrap_or_else(|_| "".to_string());
         let embedding_model = config_manager
             .get_config(&bot_id, "embedding-model", Some("all-MiniLM-L6-v2"))
             .unwrap_or_else(|_| "all-MiniLM-L6-v2".to_string());
-        let embedding_key = match config_manager
-            .get_config(&bot_id, "embedding-key", None)
-        {
+        let embedding_key = match config_manager.get_config(&bot_id, "embedding-key", None) {
             Ok(v) => Some(v),
             Err(e) => {
                 log::debug!("embedding key config lookup failed: {e}");

@@ -214,14 +214,18 @@ mod tests {
     #[test]
     fn a_long_pasted_text_arrives_whole() {
         let pasted = "linha do texto colado\n".repeat(4_000);
-        let excerpt = extract_excerpt("texto-colado.txt", pasted.as_bytes()).expect("text must extract");
+        let excerpt =
+            extract_excerpt("texto-colado.txt", pasted.as_bytes()).expect("text must extract");
         assert!(!excerpt.contains("truncated"));
         assert_eq!(excerpt.lines().count(), 4_000);
     }
 
     #[test]
     fn blank_lines_collapse() {
-        assert_eq!(normalize("a\n\n\n\nb\n", super::MAX_EXCERPT_CHARS), "a\n\nb");
+        assert_eq!(
+            normalize("a\n\n\n\nb\n", super::MAX_EXCERPT_CHARS),
+            "a\n\nb"
+        );
     }
 
     #[test]

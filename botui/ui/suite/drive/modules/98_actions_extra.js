@@ -3,6 +3,10 @@
 
 // ── Extended file operations (enterprise drive) ─────────────────────────
 
+function driveT(key, fallback, params) {
+  return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+}
+
 function duplicateItem(path, bucket) {
     const fileName = path.split("/").pop() || "file";
     const dot = fileName.lastIndexOf(".");
@@ -123,12 +127,12 @@ function uploadClipboardFiles(fileList) {
     });
 }
 
-// #1866 — Shared folder / drop box foundation.
-// A drop box lets a user publish a folder so others can upload files into it
-// without a full account. The P2P relay (botpublic crate) that will mint the
-// URL and enforce the upload-only policy is tracked in #1866. This stub shows
-// the user where the feature will appear so the surface is not a surprise when
-// it ships.
+// #3033 / #3031 — Shared folder grant.
+// `POST /api/files/share` already persists a `drive_shares` row keyed by
+// (owner, recipient, bucket, path) with permission `read` or `write`; the
+// modal used to be a "coming soon" placeholder, so no recipient could ever be
+// added from the UI. The form below records the real grant and reports the
+// permission the recipient will see in their Shared tab.
 function shareFolder(path, bucket) {
     var folderName = path.split("/").pop() || "folder";
     var modal = document.getElementById("share-folder-modal");
@@ -137,23 +141,115 @@ function shareFolder(path, bucket) {
     modal.id = "share-folder-modal";
     modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:color-mix(in srgb, var(--palette-0f172a) 85%, transparent);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);backdrop-filter:blur(8px);";
     var container = document.createElement("div");
-    container.style.cssText = "background:var(--palette-1e293b);border:1px solid #334155;border-radius:12px;width:90%;max-width:480px;padding:24px;box-shadow:0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 50%, transparent);";
-    container.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
-        '<h3 style="margin:0;color:var(--palette-f8fafc);font-size:1.25rem;">Share folder &ldquo;' + folderName.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + '&rdquo;</h3>' +
-        '<button onclick="document.getElementById(\'share-folder-modal\').remove()" style="background:none;border:none;color:var(--palette-94a3b8);font-size:24px;cursor:pointer;">×</button></div>' +
-        '<div style="border:1px solid #334155;border-radius:8px;padding:16px;background:var(--palette-0f172a);margin-bottom:16px;">' +
-        '<p style="margin:0 0 8px;color:var(--palette-94a3b8);font-size:13px;line-height:1.5;">' +
-        '<strong style="color:var(--palette-f8fafc);">Drop box link</strong> &mdash; a URL others can visit to upload files into this folder without signing in. ' +
-        'Your files stay private; they can only add, not read.</p>' +
-        '<p style="margin:0;color:var(--palette-64748b);font-size:12px;">Sharing coming soon &mdash; link will appear here once the botpublic relay ships (#1866).</p>' +
-        '</div>' +
-        '<div style="display:flex;justify-content:flex-end;">' +
-        '<button onclick="document.getElementById(\'share-folder-modal\').remove()" style="background:#334155;border:none;border-radius:6px;color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size:13px;">Close</button>' +
-        '</div>';
+    container.style.cssText = "background:var(--palette-1e293b);border:1px solid var(--palette-334155);border-radius:12px;width:90%;max-width:480px;padding:24px;box-shadow:0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 50%, transparent);";
+
+    var header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;";
+    var title = document.createElement("h3");
+    title.style.cssText = "margin:0;color:var(--palette-f8fafc);font-size:1.25rem;";
+    title.textContent = "Share folder \u201c" + folderName + "\u201d";
+    var close = document.createElement("button");
+    close.type = "button";
+    close.setAttribute("aria-label", driveT("action-close", "Close"));
+    close.style.cssText = "background:none;border:none;color:var(--palette-94a3b8);font-size:24px;cursor:pointer;";
+    close.textContent = "\u00d7";
+    close.addEventListener("click", function () { modal.remove(); });
+    header.appendChild(title);
+    header.appendChild(close);
+
+    var form = document.createElement("form");
+    form.id = "share-folder-form";
+    form.style.cssText = "display:flex;flex-direction:column;gap:12px;";
+
+    var emailLabel = document.createElement("label");
+    emailLabel.textContent = driveT("drive-recipient-email", "Recipient email");
+    emailLabel.style.cssText = "color:var(--palette-94a3b8);font-size:12px;";
+    var email = document.createElement("input");
+    email.type = "email";
+    email.name = "email";
+    email.required = true;
+    email.placeholder = "colleague@example.com";
+    email.style.cssText = "width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
+
+    var roleLabel = document.createElement("label");
+    roleLabel.textContent = driveT("drive-permission", "Permission");
+    roleLabel.style.cssText = "color:var(--palette-94a3b8);font-size:12px;";
+    var role = document.createElement("select");
+    role.name = "permission";
+    role.id = "share-role";
+    role.style.cssText = "width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
+    [ ["read", driveT("drive-can-view", "Can view")], ["write", driveT("drive-can-edit", "Can edit")] ].forEach(function (option) {
+        var item = document.createElement("option");
+        item.value = option[0];
+        item.textContent = option[1];
+        role.appendChild(item);
+    });
+
+    var status = document.createElement("p");
+    status.id = "share-folder-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.style.cssText = "margin:0;font-size:12px;color:var(--palette-94a3b8);";
+
+    var actions = document.createElement("div");
+    actions.style.cssText = "display:flex;justify-content:flex-end;gap:8px;";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = driveT("action-close", "Close");
+    cancel.style.cssText = "background:var(--palette-334155);border:none;border-radius:6px;color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size:13px;";
+    cancel.addEventListener("click", function () { modal.remove(); });
+    var submit = document.createElement("button");
+    submit.type = "submit";
+    submit.textContent = driveT("action-share", "Share");
+    submit.style.cssText = "background:var(--palette-3b82f6);border:none;border-radius:6px;color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size:13px;";
+    actions.appendChild(cancel);
+    actions.appendChild(submit);
+
+    form.appendChild(emailLabel);
+    form.appendChild(email);
+    form.appendChild(roleLabel);
+    form.appendChild(role);
+    form.appendChild(status);
+    form.appendChild(actions);
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var recipient = email.value.trim();
+        if (!recipient) return;
+        submit.disabled = true;
+        status.textContent = "Sharing\u2026";
+        apiRequest("/share", {
+            method: "POST",
+            body: JSON.stringify({
+                bucket: bucket,
+                path: path,
+                recipient_id: recipient,
+                permissions: role.value,
+                scope: "user"
+            })
+        }).then(function () {
+            var roleText = role.value === "write"
+              ? driveT("drive-can-edit", "Can edit")
+              : driveT("drive-can-view", "Can view");
+            status.textContent = driveT(
+              "drive-shared-with",
+              "Shared with " + recipient + " as " + roleText + ".",
+              { recipient: recipient, role: roleText }
+            );
+            email.value = "";
+            if (typeof loadFiles === "function") loadFiles();
+        }).catch(function (err) {
+            status.textContent = err && err.body && err.body.error ? err.body.error : "Could not share the folder.";
+        }).then(function () {
+            submit.disabled = false;
+        });
+    });
+
+    container.appendChild(header);
+    container.appendChild(form);
     modal.appendChild(container);
-    modal.addEventListener("click", function(e) { if (e.target === modal) modal.remove(); });
+    modal.addEventListener("click", function (e) { if (e.target === modal) modal.remove(); });
     document.body.appendChild(modal);
+    email.focus();
 }
 
 var _cachedRecentFiles = [];

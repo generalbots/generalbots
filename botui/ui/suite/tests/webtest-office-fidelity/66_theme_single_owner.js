@@ -23,6 +23,11 @@ var OWNER = "botui/ui/suite/js/theme-manager.js";
 var SCHEME = "botui/ui/suite/js/theme-scheme.js";
 var IDENTITY = "botui/ui/suite/identity/theme.js";
 var LEGACY = "botui/ui/suite/js/base/02_theme.js";
+// #2995 — Settings modules are theme consumers, never writers.
+var SETTINGS_LEGACY = "botui/ui/suite/settings/main/05_ui_bindings.js";
+var SETTINGS_PREFS = "botui/ui/suite/settings/settings-preferences.js";
+var LIGHT_CSS = "botui/ui/suite/public/themes/light.css";
+var BEVEL_THEME_CSS = "botui/ui/suite/public/themes/3dbevel.css";
 var TOKENS_CSS = "botui/ui/suite/css/base/01_root-themes.css";
 var ROOT_CSS = "botui/ui/suite/css/base/01_root.css";
 var BEVEL_CSS = "botui/ui/suite/css/base/02_theme_3dbevel.css";
@@ -95,6 +100,37 @@ h.staticTest("#2930 exactly one authoritative writer of data-theme, in ThemeMana
     "the standalone adapter applies the state-free colour-scheme axis instead");
   contains(h.readRepo(LEGACY), "window.addEventListener(eventName",
     "the legacy fragment subscribes to owner events");
+
+  [SETTINGS_LEGACY, SETTINGS_PREFS].forEach(function (path) {
+    var src = h.readRepo(path);
+    h.assertEqual(countIn(src, 'setAttribute("data-theme"'), 0,
+      path + " must not write data-theme (go through ThemeManager)");
+    h.assertEqual(countIn(src, '.dataset.theme = "') +
+      countIn(src, ".dataset.theme = '"), 0,
+      path + " must not write the theme via dataset");
+  });
+});
+
+// #2995 — the two themes named in the regression must have a visible shape,
+// not just a different accent. Light paints white; 3D Bevel paints hard edges.
+h.staticTest("#2995 Light is white and 3D Bevel has bevelled edges", function () {
+  var light = h.readRepo(LIGHT_CSS);
+  var bevel = h.readRepo(BEVEL_THEME_CSS);
+  contains(light, "--background: 0 0% 100%;",
+    "Light's background triplet is pure white (bridge paints the shell from it)");
+  contains(light, "--card: 0 0% 100%;", "Light's cards are white too");
+  contains(bevel, "--win-radius: 0px;", "3D Bevel drops the rounded window radius");
+  contains(bevel, "--win-border-width: 3px;", "3D Bevel has a thick raised border");
+  contains(bevel, "--win-shadow: 2px 2px 0 0 var(--id-line);",
+    "3D Bevel's shadow is an identity-token hard edge, not a new palette");
+  contains(bevel, ':root[data-theme="3dbevel"] .window-element-glass {',
+    "the chrome partial's fixed 12px radius is overridden by a scoped bevel rule");
+  contains(bevel, "border-radius: 0;", "the scoped rule squares the window");
+  var base = h.readRepo("botui/ui/suite/css/base/02_theme_3dbevel.css");
+  contains(base, "--id-radius-control: 0px;",
+    "the shared base squares controls for the bevel theme");
+  var owner = h.readRepo(OWNER);
+  contains(owner, "?v=3", "theme CSS cache is busted after the treatment change");
 });
 
 // (b) One key and one vocabulary: the attribute carries theme ids, the

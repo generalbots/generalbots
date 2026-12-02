@@ -250,13 +250,30 @@ impl RecordingService {
                 .get()
                 .map_err(|e| RecordingError::DatabaseError(e.to_string()))?;
 
-            let branch_id = Uuid::nil();
+            // #3049 — `meeting_recordings.org_id` and `branch_id` are NOT NULL
+            // (the latter with a foreign key), so the previous nil branch made
+            // every start fail with a not-null/FK violation. The room owns both.
+            let scope = meeting_rooms::table
+                .filter(meeting_rooms::id.eq(webinar_id))
+                .select((
+                    meeting_rooms::org_id,
+                    meeting_rooms::branch_id,
+                    meeting_rooms::bot_id,
+                ))
+                .first::<(Uuid, Uuid, Uuid)>(&mut conn)
+                .optional()
+                .map_err(|e| RecordingError::DatabaseError(e.to_string()))?;
+            let Some((org_id, branch_id, bot_id)) = scope else {
+                return Err(RecordingError::NotFound);
+            };
 
             diesel::insert_into(meeting_recordings::table)
                 .values((
                     meeting_recordings::id.eq(recording_id),
                     meeting_recordings::room_id.eq(webinar_id),
+                    meeting_recordings::org_id.eq(org_id),
                     meeting_recordings::branch_id.eq(branch_id),
+                    meeting_recordings::bot_id.eq(bot_id),
                     meeting_recordings::recording_type.eq(&quality_str),
                     meeting_recordings::status.eq("recording"),
                     meeting_recordings::started_at.eq(started_at),
@@ -306,11 +323,11 @@ impl RecordingService {
         .map_err(|e| RecordingError::DatabaseError(e.to_string()))?
     }
 
-    pub(crate) async fn update_recording_processed(
+    /// Publishes the stream URL while the audio is still being uploaded.
+    pub(crate) async fn update_recording_file_url(
         &self,
         recording_id: Uuid,
         file_url: &str,
-        _download_url: &str,
     ) -> Result<(), RecordingError> {
         let pool = self.pool.clone();
         let file_url = file_url.to_string();
@@ -324,8 +341,38 @@ impl RecordingService {
                 meeting_recordings::table.filter(meeting_recordings::id.eq(recording_id)),
             )
             .set((
-                meeting_recordings::status.eq("ready"),
+                meeting_recordings::status.eq("processing"),
                 meeting_recordings::file_url.eq(&file_url),
+                meeting_recordings::updated_at.eq(Utc::now()),
+            ))
+            .execute(&mut conn)
+            .map_err(|e| RecordingError::DatabaseError(e.to_string()))?;
+
+            Ok(())
+        })
+        .await
+        .map_err(|e| RecordingError::DatabaseError(e.to_string()))?
+    }
+
+    /// Marks the recording `ready` once the client's upload reached drive.
+    pub(crate) async fn update_recording_uploaded(
+        &self,
+        recording_id: Uuid,
+        file_size_bytes: u64,
+    ) -> Result<(), RecordingError> {
+        let pool = self.pool.clone();
+
+        tokio::task::spawn_blocking(move || {
+            let mut conn = pool
+                .get()
+                .map_err(|e| RecordingError::DatabaseError(e.to_string()))?;
+
+            diesel::update(
+                meeting_recordings::table.filter(meeting_recordings::id.eq(recording_id)),
+            )
+            .set((
+                meeting_recordings::status.eq("ready"),
+                meeting_recordings::file_size.eq(file_size_bytes as i64),
                 meeting_recordings::processed_at.eq(Utc::now()),
                 meeting_recordings::updated_at.eq(Utc::now()),
             ))

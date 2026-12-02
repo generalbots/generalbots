@@ -9,11 +9,7 @@ use crate::core::bot::runs::goal_runner::progress_percent;
 pub(super) type ApiError = (StatusCode, Json<Value>);
 
 /// Localized API error (#2094) — `code` stays machine-readable.
-pub(super) fn api_error(
-    locale: &botcore::i18n::Locale,
-    status: StatusCode,
-    key: &str,
-) -> ApiError {
+pub(super) fn api_error(locale: &botcore::i18n::Locale, status: StatusCode, key: &str) -> ApiError {
     (status, Json(botcore::i18n::error_body(locale, key)))
 }
 
@@ -24,7 +20,11 @@ pub(super) fn api_error_db<E: std::fmt::Display>(
     status: StatusCode,
     error: E,
 ) -> ApiError {
-    log::warn!("api error ({}) at {}: {error}", status.as_u16(), module_path!());
+    log::warn!(
+        "api error ({}) at {}: {error}",
+        status.as_u16(),
+        module_path!()
+    );
     (
         status,
         Json(botcore::i18n::error_body(locale, "error-db-unavailable")),

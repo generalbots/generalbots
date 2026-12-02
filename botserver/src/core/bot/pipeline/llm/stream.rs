@@ -16,7 +16,16 @@ pub async fn stream_llm_response(
     user_text: &str,
     model_preference: &str,
 ) -> PipelineResult<()> {
-    stream_llm_response_inner(identity, rx, messages, user_text, model_preference, 0, false).await
+    stream_llm_response_inner(
+        identity,
+        rx,
+        messages,
+        user_text,
+        model_preference,
+        0,
+        false,
+    )
+    .await
 }
 
 async fn stream_llm_response_inner(
@@ -41,7 +50,8 @@ async fn stream_llm_response_inner(
     #[cfg(feature = "agent-vm")]
     if tool_depth == 0 {
         if let Err(refusal) =
-            super::super::workspace_start::before_subscription_turn(identity, model_preference).await
+            super::super::workspace_start::before_subscription_turn(identity, model_preference)
+                .await
         {
             super::stream_errors::send_refusal_error(sink, identity, &refusal).await;
             return Ok(());
@@ -174,9 +184,15 @@ async fn stream_llm_response_inner(
                 .await;
                 let (full_response, mut content_buffer, reasoning_accumulated) = match outcome {
                     AttemptOutcome::Stopped | AttemptOutcome::Capped => return Ok(()),
-                    AttemptOutcome::Refused(refusal) => return super::stream_errors::refuse(sink, identity, &refusal).await,
+                    AttemptOutcome::Refused(refusal) => {
+                        return super::stream_errors::refuse(sink, identity, &refusal).await
+                    }
                     AttemptOutcome::Failed { code, detail } => {
-                        log::warn!("LLM attempt {}/{} failed: {code:?} — {detail}", attempt + 1, LLM_RETRY_MAX + 1);
+                        log::warn!(
+                            "LLM attempt {}/{} failed: {code:?} — {detail}",
+                            attempt + 1,
+                            LLM_RETRY_MAX + 1
+                        );
                         // ModelUnreachable: inline recovery before normal retry.
                         #[cfg(feature = "gblite")]
                         if matches!(code, super::error_classify::LlmErrorCode::ModelUnreachable)
@@ -184,8 +200,12 @@ async fn stream_llm_response_inner(
                             && attempt < LLM_RETRY_MAX
                         {
                             if super::local_recovery::try_recover_with_progress(
-                                identity, state, &session_id_s,
-                            ).await {
+                                identity,
+                                state,
+                                &session_id_s,
+                            )
+                            .await
+                            {
                                 local_recovered = true;
                                 continue;
                             }
@@ -197,15 +217,26 @@ async fn stream_llm_response_inner(
                         ).await {
                             super::free_model_fallback::FallbackResult::Replaced => {
                                 return Box::pin(stream_llm_response_inner(
-                                    identity, rx, messages, user_text, model_preference, tool_depth, final_round,
-                                )).await;
+                                    identity,
+                                    rx,
+                                    messages,
+                                    user_text,
+                                    model_preference,
+                                    tool_depth,
+                                    final_round,
+                                ))
+                                .await;
                             }
                             super::free_model_fallback::FallbackResult::Unavailable => {
-                                super::stream_errors::send_refusal_error(sink, identity,
+                                super::stream_errors::send_refusal_error(
+                                    sink,
+                                    identity,
                                     &super::refusal::RefusalError::new(
                                         super::refusal::FREE_MODEL_UNAVAILABLE,
                                         "The free model is unavailable right now.",
-                                    )).await;
+                                    ),
+                                )
+                                .await;
                                 return Ok(());
                             }
                             super::free_model_fallback::FallbackResult::NotApplicable => {}
@@ -265,8 +296,7 @@ async fn stream_llm_response_inner(
                     // JSON fragments emitted before the trigger was complete)
                     // is finalized and replaced by an honest answer.
                     log::warn!("api-call block detected but not executed; refusing to render");
-                    let locale =
-                        botcore::i18n::locale_for_user_pool(&state.conn, user_id);
+                    let locale = botcore::i18n::locale_for_user_pool(&state.conn, user_id);
                     let err_msg = super::llm_empty_message(&locale);
                     {
                         let mut sm = state.session_manager.lock().await;
@@ -358,11 +388,14 @@ async fn stream_llm_response_inner(
 
                 if !has_tool_call && !content_buffer.is_empty() {
                     // #2108 — enforce the SVG drawing contract.
-                    let drawing_turn =
-                        super::super::system_prompt::wants_drawing(user_text);
-                    let content =
-                        super::svg_contract::enforce(&content_buffer, drawing_turn);
-                    super::turn_end::send_text(identity, for_shell(&content), &reasoning_accumulated).await;
+                    let drawing_turn = super::super::system_prompt::wants_drawing(user_text);
+                    let content = super::svg_contract::enforce(&content_buffer, drawing_turn);
+                    super::turn_end::send_text(
+                        identity,
+                        for_shell(&content),
+                        &reasoning_accumulated,
+                    )
+                    .await;
                 }
 
                 if has_tool_call {
@@ -409,7 +442,12 @@ async fn stream_llm_response_inner(
                     } else {
                         #[cfg(feature = "agent-vm")]
                         crate::core::bot::pipeline::native_tools::vm_turn_engine::remember(
-                            session_id, llm, llm_model, llm_key, engine_type, user_text,
+                            session_id,
+                            llm,
+                            llm_model,
+                            llm_key,
+                            engine_type,
+                            user_text,
                         );
                         match super::stream_tools::execute_and_prepare_followup(
                             identity,
@@ -423,9 +461,15 @@ async fn stream_llm_response_inner(
                         {
                             Some((follow_messages, next_final)) => {
                                 return Box::pin(stream_llm_response_inner(
-                                    identity, rx, &follow_messages,
-                                    user_text, model_preference, tool_depth + 1, next_final,
-                                )).await;
+                                    identity,
+                                    rx,
+                                    &follow_messages,
+                                    user_text,
+                                    model_preference,
+                                    tool_depth + 1,
+                                    next_final,
+                                ))
+                                .await;
                             }
                             None => {}
                         }

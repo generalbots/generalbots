@@ -325,6 +325,7 @@ people-empty-desc = 最初の連絡先を追加して始めましょう
 
 # semantic i18n key (#2542)
 crm-status-prospect = 見込み客
+crm-email-consent = メール配信同意
 
 # semantic i18n key (#2542)
 crm-lost-reason = 失注理由

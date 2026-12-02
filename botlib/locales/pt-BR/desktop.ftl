@@ -376,3 +376,9 @@ git-commit-placeholder = Mensagem (Ctrl+Enter para confirmar)
 collab-typing-one = { $name } está digitando…
 collab-typing-two = { $first } e { $second } estão digitando…
 collab-typing-many = { $name } e mais { $count } estão digitando…
+collab-presence-viewing = visualizando: { $names }
+collab-presence-typing = digitando: { $names }
+share-email-placeholder = nome@exemplo.com
+
+docs-export-denied = Você não tem permissão para exportar este documento.
+docs-save-denied = Você não tem permissão para editar este documento.

@@ -1,0 +1,134 @@
+//! #3059 — read a deck through a share link, without a session.
+//!
+//! A `resource_links` row minted by `/api/collab/links` names the deck and the
+//! owner whose Drive prefix holds it. This handler resolves the token alone —
+//! the URL never carries a deck id a reader could swap — and answers the same
+//! `Presentation` JSON the authenticated loader returns, so the read-only viewer
+//! renders the owner's copy.
+//!
+//! Fail-closed: an unknown token, a revoked link, an expired link, a link for
+//! another resource type or an unresolvable owner is a plain `404`; no deck
+//! bytes are read before every check passes.
+
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::Json;
+use diesel::prelude::*;
+use diesel::sql_types::{Nullable, Text, Timestamptz};
+
+use crate::storage::{load_presentation_from_drive, DriveOps};
+use crate::types::Presentation;
+use crate::SlidesState;
+
+/// One live link joined to the deck it names.
+#[derive(QueryableByName)]
+struct LinkRow {
+    #[diesel(sql_type = Text)]
+    resource_type: String,
+    #[diesel(sql_type = Text)]
+    resource_id: String,
+    #[diesel(sql_type = Nullable<Text>)]
+    owner_id: Option<String>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    expires_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// The historical "share link not found" answer — never leaks whether the token
+/// existed, expired or names a different resource type.
+fn not_found() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::NOT_FOUND,
+        Json(serde_json::json!({ "error": "Link not found" })),
+    )
+}
+
+/// `GET /api/slides/shared/:token` — the deck behind a share link.
+pub async fn handle_shared_presentation<D: DriveOps>(
+    State(state): State<Arc<SlidesState<D>>>,
+    Path(token): Path<String>,
+) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
+    let token = token.trim();
+    if token.is_empty() || token.len() > 64 || !token.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(not_found());
+    }
+
+    let mut conn = state.conn.get().map_err(|e| {
+        log::warn!("slides shared link: connection unavailable: {e}");
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": "Storage unavailable" })),
+        )
+    })?;
+
+    let link = diesel::sql_query(
+        "SELECT resource_type, resource_id, owner_id, expires_at \
+         FROM resource_links WHERE token = $1",
+    )
+    .bind::<Text, _>(token)
+    .get_result::<LinkRow>(&mut conn)
+    .optional()
+    .map_err(|e| {
+        log::warn!("slides shared link: lookup failed: {e}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "Link unavailable" })),
+        )
+    })?
+    .ok_or_else(not_found)?;
+
+    if !link.resource_type.eq_ignore_ascii_case("slides") {
+        return Err(not_found());
+    }
+    if link.expires_at.is_some_and(|d| d <= chrono::Utc::now()) {
+        return Err(not_found());
+    }
+
+    // A link minted before `owner_id` existed still has to name a deck owner;
+    // read it from the owner grant instead of guessing a namespace.
+    let owner_id = match link.owner_id {
+        Some(owner) if !owner.trim().is_empty() => owner,
+        _ => {
+            #[derive(QueryableByName)]
+            struct OwnerRow {
+                #[diesel(sql_type = Text)]
+                grantee_id: String,
+            }
+            diesel::sql_query(
+                "SELECT grantee_id FROM resource_permissions \
+                 WHERE resource_type = 'slides' AND resource_id = $1 AND role = 'owner' \
+                 LIMIT 1",
+            )
+            .bind::<Text, _>(&link.resource_id)
+            .get_result::<OwnerRow>(&mut conn)
+            .optional()
+            .map_err(|e| {
+                log::warn!("slides shared link: owner lookup failed: {e}");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": "Link unavailable" })),
+                )
+            })?
+            .map(|row| row.grantee_id)
+            .ok_or_else(not_found)?
+        }
+    };
+
+    let drive = state.drive.as_ref().ok_or_else(|| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": "Drive not configured" })),
+        )
+    })?;
+
+    let presentation =
+        load_presentation_from_drive(drive, &owner_id, &Some(link.resource_id)).await;
+    match presentation {
+        Ok(deck) => Ok(Json(deck)),
+        Err(e) => {
+            log::warn!("slides shared link: deck load failed: {e}");
+            Err(not_found())
+        }
+    }
+}

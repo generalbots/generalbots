@@ -28,7 +28,18 @@
             S.commentAuthors.push({ author_id: c.author_id, author_name: c.author_name });
           }
         });
+        // #3052 — the API returns a thread as its root plus `replies[]`, but
+        // the list also carried each reply as a flat row, so a reply rendered
+        // twice (nested and as a second root). Render only roots here.
+        var ids = {};
+        all.forEach(function (c) { ids[c.id] = true; });
+        var nested = {};
+        all.forEach(function (c) {
+          (c.replies || []).forEach(function (r) { nested[r.id] = true; });
+        });
         var visible = all.filter(function (c) {
+          if (nested[c.id]) return false;
+          if (c.parent_id && ids[c.parent_id]) return false;
           if (state.filter === "open") return !c.resolved;
           if (state.filter === "resolved") return !!c.resolved;
           return true;
@@ -62,7 +73,9 @@
         if (!items || !items.length) { S.presenceEl.style.display = "none"; S.presenceEl.textContent = ""; return; }
         var typing = items.filter(function (p) { return p.typing; });
         var names = items.map(function (p) { return p.user_name; });
-        S.presenceEl.textContent = typing.length ? "typing: " + names.join(", ") : "viewing: " + names.join(", ");
+        S.presenceEl.textContent = typing.length
+          ? T("collab-presence-typing", "typing: { $names }", { names: names.join(", ") })
+          : T("collab-presence-viewing", "viewing: { $names }", { names: names.join(", ") });
         S.presenceEl.style.display = "inline-block";
       })
       .catch(function (err) {
@@ -100,9 +113,11 @@
     if (!S.inputEl) return;
     var body = S.inputEl.value.trim();
     if (!body) return;
+    var parentId = state.replyTo || null;
     S.inputEl.value = "";
     S.typingSent = false;
-    addComment(body, null)
+    if (state.replyTo) setReplyTarget(null);
+    addComment(body, parentId)
       .then(function () {
         load();
         if (window.GBCollabA11y) {
@@ -144,24 +159,21 @@
     }
   }
 
+  // #3052 — replying used to raise a floating prompt from inside a click that
+  // immediately dismissed it, so a reply could never be typed. The reply target
+  // is now a state of the panel's own composer: the input focuses and its
+  // placeholder names the target until the reply is posted or cancelled.
+  function setReplyTarget(commentId) {
+    state.replyTo = commentId || null;
+    if (!S.inputEl) return;
+    S.inputEl.placeholder = commentId
+      ? T("comments-reply-prompt", "Reply to comment:")
+      : T("comments-input-placeholder", "Add a comment…");
+    if (commentId) S.inputEl.focus();
+  }
+
   function reply(commentId) {
-    var done = function (body) {
-      if (!body) return;
-      addComment(body.trim(), commentId).then(load).catch(function (e) {
-        notify(T("comments-reply-failed", "Reply failed: " + e.message, { error: e.message }), "error");
-      });
-    };
-    if (window.WindowManager && window.WindowManager.promptFloating) {
-      window.WindowManager.promptFloating(
-        T("comments-reply-title", "Reply"),
-        T("comments-reply-prompt", "Reply to comment:"),
-        "",
-        done
-      );
-    } else {
-      done((window.GBModal || { prompt: prompt }).prompt(
-        T("comments-reply-prompt", "Reply to comment:")));
-    }
+    setReplyTarget(commentId);
   }
 
   function resolve(commentId, resolved) {
@@ -301,6 +313,7 @@
   N.react = react;
   N.del = del;
   N.reply = reply;
+  N.setReplyTarget = setReplyTarget;
   N.resolve = resolve;
   N.markRead = markRead;
   N.notify = notify;

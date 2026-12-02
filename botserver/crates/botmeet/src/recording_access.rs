@@ -34,7 +34,6 @@ impl CallerScope {
 /// The tenant columns of the room that owns a recording.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RoomScope {
-    pub(crate) room_id: Uuid,
     pub(crate) org_id: Uuid,
     pub(crate) branch_id: Uuid,
 }
@@ -75,14 +74,9 @@ mod tests {
 
     #[test]
     fn scope_predicate_confines_verified_claims() {
-        let room_id = Uuid::new_v4();
         let org_id = Uuid::new_v4();
         let branch_id = Uuid::new_v4();
-        let room = RoomScope {
-            room_id,
-            org_id,
-            branch_id,
-        };
+        let room = RoomScope { org_id, branch_id };
         let owner = CallerScope {
             org_id: Some(org_id),
             branch_id: Some(branch_id),
@@ -99,7 +93,6 @@ mod tests {
         };
         assert!(!room_in_scope(&foreign_branch, &room));
         let legacy = RoomScope {
-            room_id,
             org_id: Uuid::nil(),
             branch_id: Uuid::nil(),
         };

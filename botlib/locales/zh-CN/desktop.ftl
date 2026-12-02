@@ -370,3 +370,9 @@ git-commit-placeholder = 消息（Ctrl+Enter 提交）
 collab-typing-one = { $name } 正在输入…
 collab-typing-two = { $first } 和 { $second } 正在输入…
 collab-typing-many = { $name } 和其他 { $count } 人正在输入…
+collab-presence-viewing = 正在查看: { $names }
+collab-presence-typing = 正在输入: { $names }
+share-email-placeholder = name@example.com
+
+docs-export-denied = 您没有权限导出此文档。
+docs-save-denied = 您没有权限编辑此文档。

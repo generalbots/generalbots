@@ -150,7 +150,10 @@ pub(super) fn sanitize_step(step: &UiStep) -> Result<UiStep, String> {
                 serde_json::Value::Bool(flag) => flag.to_string(),
                 _ => return Err(format!("open step param '{key}' must be a scalar")),
             };
-            clean.insert(key.clone(), serde_json::Value::String(sanitize_value(&text)));
+            clean.insert(
+                key.clone(),
+                serde_json::Value::String(sanitize_value(&text)),
+            );
         }
         out.params = Some(serde_json::Value::Object(clean));
     }

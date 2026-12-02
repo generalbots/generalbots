@@ -14,6 +14,7 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
     Router::new()
         .route("/api/email/accounts", get(accounts::list_email_accounts))
         .route("/api/email/accounts/add", post(accounts::add_email_account))
+        .route("/api/email/accounts/:account_id/oauth", post(accounts::connect_account_oauth))
         .route("/api/email/accounts/:account_id", delete(accounts::delete_email_account))
         // Mailbox OAuth2 consent flow (Microsoft 365, Outlook.com, Gmail). The
         // callback is reached by a browser redirect from the provider and is
@@ -43,6 +44,11 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/ui/email/folders", get(htmx::list_folders_htmx))
         .route("/api/ui/email/compose", get(htmx::compose_email_htmx))
         .route("/api/ui/email/content/:id", get(htmx::get_email_content_htmx))
+        // #3075 D4 — downloads the stored part of a received or sent message.
+        .route(
+            "/api/ui/email/:id/attachment/:index",
+            get(crate::attachments::download_attachment),
+        )
         .route("/api/ui/email/:id/delete", delete(htmx::delete_email_htmx))
         .route("/api/ui/email/labels", get(htmx::list_labels_htmx))
         .route("/api/ui/email/templates", get(htmx::list_templates_htmx))

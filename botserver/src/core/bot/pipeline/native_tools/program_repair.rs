@@ -32,7 +32,12 @@ pub(super) async fn repair_program(
 ) -> Result<String, Option<String>> {
     let turn = vm_turn_engine::current(session_id);
     let (provider, model, key, request) = match turn.as_ref() {
-        Some(turn) => (turn.provider.clone(), turn.model.clone(), turn.key.clone(), turn.request.clone()),
+        Some(turn) => (
+            turn.provider.clone(),
+            turn.model.clone(),
+            turn.key.clone(),
+            turn.request.clone(),
+        ),
         None => {
             let Some(provider) = state.llm_provider.clone() else {
                 botlog::safe_warn!("program repair skipped: no LLM provider");
@@ -50,7 +55,10 @@ pub(super) async fn repair_program(
     }
     let expected = expected_outputs(code);
     let prompt = repair_prompt(session_id, &request, language, code, error, &expected);
-    let reply = match provider.generate(&prompt, &serde_json::json!({}), &model, &key).await {
+    let reply = match provider
+        .generate(&prompt, &serde_json::json!({}), &model, &key)
+        .await
+    {
         Ok(text) => text,
         Err(e) => {
             botlog::safe_warn!("program repair LLM call failed: {e}");
@@ -124,12 +132,18 @@ fn expected_outputs(code: &str) -> Vec<String> {
 /// Refuses a rewrite that writes outside `output/` or drops an expected file.
 fn check_outputs(program: &str, expected: &[String]) -> Result<(), String> {
     if program.contains("__file__") {
-        return Err("the rewrite builds its paths from the script folder (program/) instead of output/".into());
+        return Err(
+            "the rewrite builds its paths from the script folder (program/) instead of output/"
+                .into(),
+        );
     }
     if !program.contains("output") {
         return Err("the rewrite does not write into output/".into());
     }
-    match expected.iter().find(|name| !program.contains(name.as_str())) {
+    match expected
+        .iter()
+        .find(|name| !program.contains(name.as_str()))
+    {
         Some(name) => Err(format!("the rewrite no longer writes output/{name}")),
         None => Ok(()),
     }
@@ -166,7 +180,10 @@ mod tests {
     fn deliverable_names_are_read_from_string_literals() {
         let code = "OUT = 'output'\nprs.save(os.path.join(OUT, \"Apresentação.pptx\"))\n\
                     doc.save('output/memo.docx')\nopen(f'{name}.csv')\nimport run.py";
-        assert_eq!(expected_outputs(code), vec!["Apresentação.pptx", "memo.docx"]);
+        assert_eq!(
+            expected_outputs(code),
+            vec!["Apresentação.pptx", "memo.docx"]
+        );
     }
 
     #[test]
@@ -175,7 +192,9 @@ mod tests {
         let script_folder = "BASE = os.path.dirname(os.path.abspath(__file__))\ndoc.save(os.path.join(BASE, 'output', 'memo.docx'))";
         assert!(check_outputs(script_folder, &expected).is_err());
         let renamed = "doc.save('output/documento.docx')";
-        assert!(check_outputs(renamed, &expected).unwrap_err().contains("memo.docx"));
+        assert!(check_outputs(renamed, &expected)
+            .unwrap_err()
+            .contains("memo.docx"));
         assert!(check_outputs("doc.save('output/memo.docx')", &expected).is_ok());
         assert!(check_outputs("doc.save('memo.docx')", &[]).is_err());
     }
@@ -183,7 +202,14 @@ mod tests {
     #[test]
     fn the_prompt_carries_the_request_and_the_output_folder() {
         let session = uuid::Uuid::nil();
-        let prompt = repair_prompt(session, "Um memorando em Word", "python", "x = (", "SyntaxError", &["memo.docx".to_string()]);
+        let prompt = repair_prompt(
+            session,
+            "Um memorando em Word",
+            "python",
+            "x = (",
+            "SyntaxError",
+            &["memo.docx".to_string()],
+        );
         assert!(prompt.starts_with("The person asked:\n\nUm memorando em Word"));
         assert!(prompt.contains(&format!("/opt/vibe/conversations/{session}/output/")));
         assert!(prompt.contains("Keep these file names: memo.docx."));

@@ -121,7 +121,10 @@ impl DriveMonitor {
         }
 
         if let Err(e) = std::fs::remove_file(&temp_path) {
-            log::warn!("Failed to remove temporary KB file {}: {e}", temp_path.display());
+            log::warn!(
+                "Failed to remove temporary KB file {}: {e}",
+                temp_path.display()
+            );
         }
         self.files_being_indexed.write().await.remove(full_key);
     }

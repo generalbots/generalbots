@@ -9,8 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::email_bulk::{plain_param, render_personalized, render_plain};
-use crate::schema::{marketing_campaigns, marketing_contacts, marketing_recipients, marketing_templates};
+use crate::schema::marketing_campaigns;
 use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
@@ -42,6 +41,10 @@ pub struct CrmCampaign {
 #[derive(Debug, Deserialize)]
 pub struct CreateCampaignRequest {
     pub name: String,
+    /// `channel` is accepted as an alias: the CRM modal used to post the select
+    /// under that name, so a cached/older client must still persist the channel
+    /// it chose instead of silently creating an e-mail campaign (#3078).
+    #[serde(default, alias = "channel")]
     pub campaign_type: Option<String>,
     pub scheduled_at: Option<String>,
     pub budget: Option<f64>,
@@ -52,10 +55,49 @@ pub struct CreateCampaignRequest {
 pub struct UpdateCampaignRequest {
     pub name: Option<String>,
     pub status: Option<String>,
+    #[serde(default, alias = "channel")]
     pub campaign_type: Option<String>,
     pub scheduled_at: Option<String>,
     pub budget: Option<f64>,
     pub metrics: Option<serde_json::Value>,
+}
+
+/// Storage spelling of a campaign channel (`campaign_type`).
+///
+/// Publish and the campaign worker compare this string case-sensitively
+/// (`"whatsapp"`, `"multi"`), so `"WhatsApp"` must not be stored verbatim: it
+/// would pass the API round-trip and then fan out as e-mail. Empty and
+/// oversized values are rejected so a UI default can never overwrite a stored
+/// channel (#3078).
+fn normalize_campaign_type(raw: &str) -> Option<String> {
+    let value = raw.trim().to_ascii_lowercase();
+    if value.is_empty() || value.len() > 32 {
+        return None;
+    }
+    Some(value)
+}
+
+/// Parses the two schedule shapes the suite sends: full RFC3339 from Campaign
+/// Studio and the bare `datetime-local` value (`YYYY-MM-DDTHH:MM[:SS]`) from
+/// the CRM modal. The latter used to be dropped by `parse_from_rfc3339` and,
+/// on update, silently cleared an existing `starts_at` (#3078).
+fn parse_scheduled_at(raw: &str) -> Option<DateTime<Utc>> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return None;
+    }
+    if let Ok(parsed) = DateTime::parse_from_rfc3339(value) {
+        return Some(parsed.with_timezone(&Utc));
+    }
+    [
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+    ]
+    .iter()
+    .find_map(|format| chrono::NaiveDateTime::parse_from_str(value, format).ok())
+    .map(|naive| naive.and_utc())
 }
 
 pub async fn list_campaigns(
@@ -81,6 +123,7 @@ pub async fn list_campaigns(
 
 pub async fn get_campaign(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<CrmCampaign>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
@@ -91,8 +134,27 @@ pub async fn get_campaign(
         .filter(marketing_campaigns::id.eq(id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
+    authorize_campaign(&campaign, &mut conn, &headers)?;
 
     Ok(Json(campaign))
+}
+
+/// Refuses a campaign that belongs to another tenant.
+///
+/// The campaign routes are mounted on the authenticated API, so a caller from
+/// one org must not read, mutate, publish or send another org's campaign by
+/// guessing its UUID. Mirrors `campaign_approval::load_campaign` (#3078).
+pub(crate) fn authorize_campaign(
+    campaign: &CrmCampaign,
+    conn: &mut diesel::PgConnection,
+    headers: &HeaderMap,
+) -> Result<(), (StatusCode, String)> {
+    if let Some(branch) = crate::scope::branch_from_jwt(headers, conn) {
+        if campaign.branch_id != branch {
+            return Err((StatusCode::NOT_FOUND, "Campaign not found".to_string()));
+        }
+    }
+    Ok(())
 }
 
 pub async fn create_campaign(
@@ -110,9 +172,12 @@ pub async fn create_campaign(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let starts_at = req.scheduled_at.and_then(|s| {
-        DateTime::parse_from_rfc3339(&s).ok().map(|d| d.with_timezone(&Utc))
-    });
+    let starts_at = req.scheduled_at.as_deref().and_then(parse_scheduled_at);
+    let campaign_type = req
+        .campaign_type
+        .as_deref()
+        .and_then(normalize_campaign_type)
+        .unwrap_or_else(|| "email".to_string());
 
     // Campaign content (subject/body) and counters live in the metrics
     // jsonb payload (Campaign Studio WYSIWYG editor persists content here).
@@ -140,7 +205,7 @@ pub async fn create_campaign(
         status: Some("draft".to_string()),
         content_template: Some(serde_json::json!({})),
         sent_at: None,
-        campaign_type: req.campaign_type.unwrap_or_else(|| "email".to_string()),
+        campaign_type,
         starts_at,
         ends_at: None,
         budget: req.budget.map(|b| bigdecimal::BigDecimal::try_from(b).unwrap_or_else(|_| bigdecimal::BigDecimal::from(0))),
@@ -166,6 +231,7 @@ pub async fn create_campaign(
 
 pub async fn update_campaign(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateCampaignRequest>,
 ) -> Result<Json<CrmCampaign>, (StatusCode, String)> {
@@ -174,6 +240,11 @@ pub async fn update_campaign(
     })?;
 
     let now = Utc::now();
+    let existing: CrmCampaign = marketing_campaigns::table
+        .filter(marketing_campaigns::id.eq(id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
+    authorize_campaign(&existing, &mut conn, &headers)?;
 
     diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
         .set(marketing_campaigns::updated_at.eq(now))
@@ -192,20 +263,26 @@ pub async fn update_campaign(
             .execute(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
-    if let Some(campaign_type) = req.campaign_type {
+    if let Some(campaign_type) = req.campaign_type.as_deref().and_then(normalize_campaign_type) {
         diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
             .set(marketing_campaigns::campaign_type.eq(campaign_type))
             .execute(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
-    if let Some(scheduled) = req.scheduled_at {
-        let dt = DateTime::parse_from_rfc3339(&scheduled)
-            .ok()
-            .map(|d| d.with_timezone(&Utc));
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-            .set(marketing_campaigns::starts_at.eq(dt))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    if let Some(scheduled) = req.scheduled_at.as_deref() {
+        // A value the server cannot parse must not wipe the stored schedule:
+        // keep `starts_at` and say so, instead of writing NULL (#3078).
+        match parse_scheduled_at(scheduled) {
+            Some(starts_at) => {
+                diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
+                    .set(marketing_campaigns::starts_at.eq(Some(starts_at)))
+                    .execute(&mut conn)
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+            }
+            None => log::warn!(
+                "Campaign {id}: ignoring unparseable scheduled_at {scheduled:?}; keeping the stored value"
+            ),
+        }
     }
     if let Some(budget) = req.budget {
         diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
@@ -233,217 +310,75 @@ pub async fn update_campaign(
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
 
-    get_campaign(State(state), Path(id)).await
+    get_campaign(State(state), headers, Path(id)).await
 }
 
 pub async fn delete_campaign(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    diesel::delete(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
+    let existing: CrmCampaign = marketing_campaigns::table
+        .filter(marketing_campaigns::id.eq(id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
+    authorize_campaign(&existing, &mut conn, &headers)?;
+
+    let removed = diesel::delete(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
+    if removed == 0 {
+        return Err((StatusCode::NOT_FOUND, "Campaign not found".to_string()));
+    }
 
     Ok(Json(serde_json::json!({ "status": "deleted" })))
 }
 
-#[derive(Debug, Deserialize)]
-pub struct SendCampaignRequest {
-    pub list_id: Option<Uuid>,
-    pub contact_ids: Option<Vec<Uuid>>,
-    pub template_id: Option<Uuid>,
-}
+pub use crate::campaign_send::send_campaign;
 
-#[derive(Debug, Clone, Serialize)]
-pub struct CampaignSendResult {
-    pub campaign_id: Uuid,
-    pub total_recipients: i32,
-    pub sent: i32,
-    pub failed: i32,
-    pub pending: i32,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-pub async fn send_campaign(
-    State(state): State<Arc<AppState>>,
-    Path(campaign_id): Path<Uuid>,
-    body: Option<Json<SendCampaignRequest>>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let req = body.map(|Json(r)| r).unwrap_or(SendCampaignRequest {
-        list_id: None,
-        contact_ids: None,
-        template_id: None,
-    });
-    let mut conn = state.conn.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
-
-    let campaign: CrmCampaign = marketing_campaigns::table
-        .filter(marketing_campaigns::id.eq(campaign_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
-
-    let campaign_type = campaign.campaign_type.clone();
-    let (_, _, bot_id) = state.get_scope();
-
-    // Resolve recipients: explicit contact ids, then an explicit list id,
-    // then whatever is already linked to this campaign. #2537: consent and
-    // CRM suppression are applied even if list membership is stale.
-    let suppressed = crate::segment::suppressed_crm_emails(&mut conn, campaign.branch_id)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
-    let contacts: Vec<(Uuid, String, String)> = if let Some(ids) = &req.contact_ids {
-        let query = marketing_contacts::table
-            .filter(marketing_contacts::id.eq_any(ids))
-            .select((marketing_contacts::id, marketing_contacts::email, marketing_contacts::name, marketing_contacts::subscribed, marketing_contacts::metadata))
-            .load::<(Uuid, String, Option<String>, Option<bool>, Option<serde_json::Value>)>(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-        crate::segment::resolve_send_contacts(query, &suppressed)
-    } else if let Some(list_id) = req.list_id {
-        let query = marketing_contacts::table
-            .filter(marketing_contacts::list_id.eq(list_id))
-            .select((marketing_contacts::id, marketing_contacts::email, marketing_contacts::name, marketing_contacts::subscribed, marketing_contacts::metadata))
-            .load::<(Uuid, String, Option<String>, Option<bool>, Option<serde_json::Value>)>(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-        crate::segment::resolve_send_contacts(query, &suppressed)
-    } else {
-        let query = marketing_recipients::table
-            .filter(marketing_recipients::campaign_id.eq(campaign_id))
-            .select((
-                marketing_recipients::contact_id,
-                marketing_recipients::email,
-                marketing_recipients::name,
-            ))
-            .load::<(Option<Uuid>, Option<String>, Option<String>)>(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-        let linked: Vec<(Uuid, String, String)> = query
-            .into_iter()
-            .map(|(rcid, email, name)| (rcid.unwrap_or_else(Uuid::new_v4), email.unwrap_or_else(String::new), name.unwrap_or_else(String::new)))
-            .collect();
-        crate::segment::drop_suppressed(linked, &suppressed)
-    };
-
-    if contacts.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "No recipients resolved for campaign".to_string(),
-        ));
+    #[test]
+    fn normalizes_the_channel_to_its_storage_spelling() {
+        assert_eq!(normalize_campaign_type(" WhatsApp ").as_deref(), Some("whatsapp"));
+        assert_eq!(normalize_campaign_type("MULTI").as_deref(), Some("multi"));
+        // A UI default must never overwrite a stored channel with nothing.
+        assert_eq!(normalize_campaign_type("   "), None);
+        assert_eq!(normalize_campaign_type(&"x".repeat(33)), None);
     }
 
-    // Resolve a template (subject + body) when requested; otherwise use the
-    // campaign's stored settings payload.
-    let (subject, body_html) = if let Some(template_id) = req.template_id {
-        let row: Option<(Option<String>, Option<String>)> = marketing_templates::table
-            .filter(marketing_templates::id.eq(template_id))
-            .select((marketing_templates::subject, marketing_templates::body))
-            .first(&mut conn)
-            .optional()
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-        row.map(|(s, b)| (s.unwrap_or_else(String::new), b))
-            .unwrap_or_else(|| ("Newsletter".to_string(), None))
-    } else {
-        let default_metrics = serde_json::json!({});
-        let template_data = campaign.metrics.as_ref().unwrap_or(&default_metrics);
-        let subject = template_data
-            .get("subject")
-            .and_then(|s| s.as_str())
-            .unwrap_or("Newsletter")
-            .to_string();
-        let body_html = template_data.get("body").and_then(|b| b.as_str()).map(String::from);
-        (subject, body_html)
-    };
-
-    let mut sent = 0i32;
-    let mut failed = 0i32;
-
-    let is_whatsapp = campaign_type == "whatsapp";
-
-    for (contact_id, email, name) in contacts {
-        if is_whatsapp {
-            let message = render_plain(body_html.as_deref().unwrap_or(""), &name, &email);
-            let safe_name = plain_param(&name);
-            match (state.send_whatsapp)(bot_id, &email, &message, Some(safe_name.as_str()), None) {
-                Ok(_) => {
-                    if let Err(e) =
-                        set_recipient_status(&mut conn, campaign_id, contact_id, "sent", None)
-                    {
-                        log::warn!("Failed to record sent status for campaign recipient: {e}");
-                    }
-                    sent += 1;
-                }
-                Err(e) => {
-                    if let Err(status_err) =
-                        set_recipient_status(&mut conn, campaign_id, contact_id, "failed", Some(e))
-                    {
-                        log::warn!("Failed to record failed status: {status_err}");
-                    }
-                    failed += 1;
-                }
-            }
-        } else {
-            let personalized_body =
-                body_html.as_ref().map(|html| render_personalized(html, &name, &email));
-            let payload = crate::email::EmailCampaignPayload {
-                to: email.clone(),
-                subject: subject.clone(),
-                body_html: personalized_body,
-                body_text: None,
-                campaign_id: Some(campaign_id),
-                recipient_id: Some(contact_id),
-            };
-            let result = crate::email::send_campaign_email(&state, bot_id, payload)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-            if result.success {
-                sent += 1;
-            } else {
-                failed += 1;
-            }
-        }
+    #[test]
+    fn accepts_both_schedule_shapes_the_suite_sends() {
+        let local = parse_scheduled_at("2026-12-24T18:30").expect("datetime-local parses");
+        assert_eq!(local.to_rfc3339(), "2026-12-24T18:30:00+00:00");
+        assert_eq!(
+            parse_scheduled_at("2026-12-24T18:30:15").map(|value| value.to_rfc3339()),
+            Some("2026-12-24T18:30:15+00:00".to_string())
+        );
+        assert_eq!(
+            parse_scheduled_at("2026-12-24T18:30:00Z").map(|value| value.to_rfc3339()),
+            Some("2026-12-24T18:30:00+00:00".to_string())
+        );
+        assert_eq!(parse_scheduled_at("  "), None);
+        assert_eq!(parse_scheduled_at("next tuesday"), None);
     }
 
-    let metrics = serde_json::json!({ "sent": sent, "failed": failed, "status": "sent" });
-    if let Err(e) =
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(campaign_id)))
-            .set(marketing_campaigns::metrics.eq(Some(metrics)))
-            .execute(&mut conn)
-    {
-        log::warn!("Failed to persist campaign metrics: {e}");
+    /// The two request structs are what the browser actually posts; an older
+    /// modal sent `channel`, and it must land in `campaign_type` (#3078).
+    #[test]
+    fn accepts_channel_as_an_alias_for_campaign_type() {
+        let created: CreateCampaignRequest =
+            serde_json::from_str(r#"{"name":"Promo","channel":"WHATSAPP"}"#)
+                .expect("request deserializes");
+        assert_eq!(created.campaign_type.as_deref(), Some("WHATSAPP"));
+        let updated: UpdateCampaignRequest =
+            serde_json::from_str(r#"{"channel":"instagram"}"#).expect("request deserializes");
+        assert_eq!(updated.campaign_type.as_deref(), Some("instagram"));
     }
-
-    Ok(Json(serde_json::json!({
-        "campaign_id": campaign_id,
-        "total": sent + failed,
-        "sent": sent,
-        "failed": failed,
-        "status": "completed"
-    })))
-}
-
-/// Marks a campaign recipient as sent or failed, recording the error message
-/// and timestamp when relevant.
-fn set_recipient_status(
-    conn: &mut diesel::PgConnection,
-    campaign_id: Uuid,
-    contact_id: Uuid,
-    status: &str,
-    error_message: Option<String>,
-) -> diesel::QueryResult<usize> {
-    diesel::update(
-        marketing_recipients::table
-            .filter(marketing_recipients::campaign_id.eq(campaign_id))
-            .filter(marketing_recipients::contact_id.eq(contact_id)),
-    )
-    .set((
-        marketing_recipients::status.eq(status),
-        marketing_recipients::failed_at.eq(if status == "failed" {
-            Some(chrono::Utc::now())
-        } else {
-            None
-        }),
-        marketing_recipients::error_message.eq(error_message),
-    ))
-    .execute(conn)
 }

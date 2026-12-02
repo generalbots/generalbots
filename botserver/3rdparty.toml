@@ -176,13 +176,6 @@ filename_win = "coredns_1.15.0_windows_amd64.tgz"
 sha256 = "2495c5b8f3fab6d0a336c397f1227b75406d86e6ec7125744a29df9e936ab8cd"
 sha256_win = "94d21843a17d13d32e8eb122b4410ef5c68c549a623cf9340896759252f940bd"
 
-[components.webmail]
-name = "Roundcube Webmail"
-url = "https://github.com/roundcube/roundcubemail/releases/download/1.7.5/roundcubemail-1.7.5-complete.tar.gz"
-filename = "roundcubemail-1.7.5-complete.tar.gz"
-note = "Windows: Use Docker or Windows Subsystem for Linux (WSL) for webmail."
-sha256 = ""
-
 [components.meet]
 name = "LiveKit Media Server"
 url = "https://github.com/livekit/livekit/releases/download/v1.13.11/livekit_1.13.11_linux_amd64.tar.gz"

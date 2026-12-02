@@ -38,3 +38,22 @@ video-placeholder-location = e.g. Building A - Ground Floor
 # Chat header / app chrome (#2542)
 label-location = Location
 video-add-camera-dialog = Add Camera
+
+video-image-to-video-title = Image to video
+video-image-to-video-hint = Pick a motion template, attach a still image and describe the clip.
+video-image-to-video-loading-templates = Loading motion templates…
+video-image-to-video-no-templates = No motion template is published yet.
+video-image-to-video-templates-error = Could not load the motion templates.
+video-image-to-video-prompt = Clip prompt
+video-image-to-video-prompt-placeholder = e.g. slow zoom over the harbour at dusk
+video-image-to-video-image = Still image
+video-image-to-video-duration = Clip length (seconds)
+video-image-to-video-submit = Generate clip
+video-image-to-video-selected = Selected template: {name}
+video-image-to-video-need-template = Pick a motion template first.
+video-image-to-video-need-image = Attach a still image.
+video-image-to-video-running = Generating the clip…
+video-image-to-video-done = Clip ready: {name}
+video-image-to-video-failed = The clip could not be generated.
+video-image-to-video-error = The clip request was refused.
+video-image-to-video-download = Download clip

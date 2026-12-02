@@ -11,7 +11,9 @@ pub(crate) async fn turn_llm_url(
     bot_uuid: Uuid,
     model_preference: &str,
 ) -> String {
-    if let Some(choice) = botsettings::model_config::accounts::resolve_choice(model_preference).await {
+    if let Some(choice) =
+        botsettings::model_config::accounts::resolve_choice(model_preference).await
+    {
         return choice.url;
     }
     let from_vault = botcore::config::ConfigManager::new(state.conn.clone())
@@ -41,29 +43,54 @@ pub(crate) async fn resolve_bot_llm_provider(
     user_id: Uuid,
     session_id: Uuid,
     model_preference: &str,
-) -> Result<Option<(Arc<dyn botlib::traits::LLMProvider>, String, String)>, super::super::llm::refusal::RefusalError> {
+) -> Result<
+    Option<(Arc<dyn botlib::traits::LLMProvider>, String, String)>,
+    super::super::llm::refusal::RefusalError,
+> {
     use super::super::llm::refusal::{self, RefusalError};
     use botcore::config::ConfigManager;
     let cfg = ConfigManager::new(state.conn.clone());
-    let mut llm_url = cfg
-        .get_config(&bot_uuid, "llm-url", Some(""))
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
-    let mut llm_key = cfg
-        .get_config(&bot_uuid, "llm-key", Some(""))
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+    let mut llm_url = cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    );
+    let mut llm_key = cfg.get_config(&bot_uuid, "llm-key", Some("")).map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    );
     let configured_model = cfg
         .get_config(&bot_uuid, "llm-model", Some(""))
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
     let configured_provider = cfg
         .get_config(&bot_uuid, "llm-provider", Some(""))
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
 
     // A connected subscription agent picked in the chat's menu
     // (`sub:<provider>` or `sub:<provider>/<model>`) answers this turn; the
     // bot's default stays as it is.
     #[cfg(feature = "agent-vm")]
     let (mut llm_provider, mut llm_model) = {
-        if let Some((agent, model)) = crate::core::ai_accounts::models::parse_choice(model_preference) {
+        if let Some((agent, model)) =
+            crate::core::ai_accounts::models::parse_choice(model_preference)
+        {
             if crate::core::ai_accounts::is_subscription_provider(agent) {
                 let resolved_model = match model {
                     Some(model) => {
@@ -97,14 +124,19 @@ pub(crate) async fn resolve_bot_llm_provider(
     // Part B: when the preference is `acct:<provider>/<model>` but the account
     // is missing or the model is not switched on, refuse with a stable code
     // instead of falling through to the bot's default model.
-    if let Some((acct_id, acct_model)) = botsettings::model_config::accounts::parse_preference(model_preference) {
+    if let Some((acct_id, acct_model)) =
+        botsettings::model_config::accounts::parse_preference(model_preference)
+    {
         match botsettings::model_config::accounts::resolve_choice(model_preference).await {
             Some(choice) => {
                 let host = url::Url::parse(&choice.url)
                     .ok()
                     .and_then(|u| u.host_str().map(str::to_string))
                     .unwrap_or_else(|| "<unparseable>".to_string());
-                botlog::safe_info!("BOT {bot_uuid} account model: host=[{host}] model=[{}]", choice.model);
+                botlog::safe_info!(
+                    "BOT {bot_uuid} account model: host=[{host}] model=[{}]",
+                    choice.model
+                );
                 let provider = crate::llm::provider_factory::create_llm_provider_from_url(
                     &choice.url,
                     Some(choice.model.clone()),
@@ -141,7 +173,10 @@ pub(crate) async fn resolve_bot_llm_provider(
     // any HTTP provider is built. `choose_for_request` refuses to fall back
     // when the requested provider is a subscription and no account is linked.
     #[cfg(not(feature = "agent-vm"))]
-    if matches!(llm_provider.trim(), "claude-code" | "chatgpt-plan" | "codex-cli" | "antigravity") {
+    if matches!(
+        llm_provider.trim(),
+        "claude-code" | "chatgpt-plan" | "codex-cli" | "antigravity"
+    ) {
         let label = crate::core::ai_accounts::provider_label(&llm_provider);
         botlog::safe_warn!(
             "Subscription turn refused: code=agent_unavailable provider=[{llm_provider}] user={user_id}, session={session_id}"
@@ -213,9 +248,13 @@ pub(crate) async fn resolve_bot_llm_provider(
     let tier = model_preference.trim().to_lowercase();
     if matches!(tier.as_str(), "fast" | "balanced" | "quality") {
         let tier_key = format!("llm-model-{tier}");
-        let tier_model = cfg
-            .get_config(&bot_uuid, &tier_key, Some(""))
-            .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        let tier_model = cfg.get_config(&bot_uuid, &tier_key, Some("")).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
         if !tier_model.is_empty() {
             botlog::safe_info!("BOT {bot_uuid} model tier '{tier}' -> model=[{tier_model}]");
             llm_model = tier_model;

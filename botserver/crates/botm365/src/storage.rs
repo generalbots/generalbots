@@ -1,9 +1,39 @@
 use axum::http::StatusCode;
 use diesel::RunQueryDsl;
 
+/// The DDL below runs once per process. The Graph settings page opens five
+/// endpoints at once and each called this; two concurrent
+/// `CREATE TABLE IF NOT EXISTS` statements for the same name race on the
+/// table's implicit row type and the loser fails with `type "m365_teams"
+/// already exists`, which surfaced as a 500 on `/api/o365/teams`.
+static SCHEMA_READY: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+static SCHEMA_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
+    if SCHEMA_READY.get().is_some() {
+        return Ok(());
+    }
+    // One creator at a time; a failed attempt is retried by the next request
+    // rather than being cached for the life of the process.
+    let _guard = SCHEMA_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if SCHEMA_READY.get().is_some() {
+        return Ok(());
+    }
+    create_schema()?;
+    let _ = SCHEMA_READY.set(());
+    Ok(())
+}
+
+fn create_schema() -> Result<(), (StatusCode, String)> {
     let pool = crate::db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool.get().map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Pool error: {e}"),
+        )
+    })?;
 
     diesel::sql_query(
         "CREATE TABLE IF NOT EXISTS m365_sharepoint_items (

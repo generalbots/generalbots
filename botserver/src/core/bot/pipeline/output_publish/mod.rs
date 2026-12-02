@@ -123,7 +123,9 @@ impl PublishReport {
         let mut message = String::new();
         if !self.published.is_empty() {
             let folder = self.folder.as_str();
-            message.push_str(&format!("**Arquivos salvos no seu Drive** (`conversations/{folder}/`)\n"));
+            message.push_str(&format!(
+                "**Arquivos salvos no seu Drive** (`conversations/{folder}/`)\n"
+            ));
             for artifact in &self.published {
                 let link = artifact.link.as_str();
                 message.push_str(&format!("- {link}\n"));
@@ -169,7 +171,10 @@ fn ledger() -> &'static Mutex<BoundedMap<Uuid, HashMap<String, PublishedFile>>> 
 
 pub(super) fn snapshot(session_id: Uuid) -> HashMap<String, PublishedFile> {
     match ledger().lock() {
-        Ok(mut map) => map.get(&session_id).cloned().map_or_else(Default::default, |v| v),
+        Ok(mut map) => map
+            .get(&session_id)
+            .cloned()
+            .map_or_else(Default::default, |v| v),
         Err(error) => {
             botlog::safe_warn!("output publish: ledger lock failed: {error}");
             HashMap::new()
@@ -311,7 +316,9 @@ pub async fn publish_candidates(
 /// workspace cannot be listed.
 async fn fresh_output(identity: &SessionIdentity<'_>) -> Option<Vec<OutputFile>> {
     let SessionIdentity {
-        user_id, session_id, ..
+        user_id,
+        session_id,
+        ..
     } = *identity;
     let listing: Vec<OutputFile> =
         agent_vm_hook::list_session_folder_meta(user_id, session_id, "output")

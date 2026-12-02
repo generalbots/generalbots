@@ -2,7 +2,7 @@
 //! No server, database, browser or network is needed.
 
 use chrono::{DateTime, TimeZone, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{
@@ -188,7 +188,7 @@ fn destructive_marker_carries_only_an_explicit_batch_id() {
         let encoded = marker.split("GB-CONSENT-REQUEST:").nth(1).unwrap_or("");
         let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(encoded.trim())
-            .unwrap_or_default();
+            .unwrap_or_else(|_| Vec::new());
         serde_json::from_slice(&bytes).unwrap_or(Value::Null)
     };
     let mut request = botconsent::PendingRequest {
@@ -206,15 +206,19 @@ fn destructive_marker_carries_only_an_explicit_batch_id() {
     assert_eq!(payload["batch_id"], json!("batch-9"));
 
     request.action_class = "read".to_string();
-    assert!(decode(&super::super::marker_content(&request))
-        .get("batch_id")
-        .is_none());
+    assert!(
+        decode(&super::super::marker_content(&request))
+            .get("batch_id")
+            .is_none()
+    );
 
     request.action_class = "delete".to_string();
     request.detail = json!({ "command": "docs.rows.delete", "params": { "ids": [1] } });
-    assert!(decode(&super::super::marker_content(&request))
-        .get("batch_id")
-        .is_none());
+    assert!(
+        decode(&super::super::marker_content(&request))
+            .get("batch_id")
+            .is_none()
+    );
 }
 
 #[test]

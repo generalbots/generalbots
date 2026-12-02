@@ -52,6 +52,7 @@ Verified from the app's own toolbar and module layout (`botui/ui/suite/slides/`)
 | **Questions & answers** | Attendees ask questions; the presenter marks them answered or reopens them |
 | Comments | Annotations attached to an element on a slide |
 | Collaborators & follow | Who is in the deck, and following their position |
+| Sharing | A deck shared through the collab dialog loads from the owner's namespace after an explicit grant; `editor` may write, while `viewer`/`commenter` are read-only |
 | Activity log / Version history | What changed, and the ability to go back |
 
 ## What changed in this page

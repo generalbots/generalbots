@@ -84,3 +84,5 @@ docs-shared-notice = このドキュメントは読み取り専用リンクと�
 tax-issue-nfe = NFe を発行
 tax-issue-nfse = NFSe を発行
 tax-issue-cte = CT-e を発行
+docs-share-save-first = 共有する前にドキュメントを保存してください。
+sheet-cell-comment-needs-save = 先にスプレッドシートを保存してから、セルにコメントしてください。

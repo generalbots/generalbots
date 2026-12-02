@@ -156,7 +156,7 @@ impl VmLifecycle {
     pub fn is_protected_container_name(name: &str) -> bool {
         const PROTECTED: &[&str] = &[
             "bot", "system", "tables", "cache", "drive", "vault", "directory",
-            "proxy", "dns", "email", "webmail", "meet", "vectordb", "llm", "alm",
+            "proxy", "dns", "email", "meet", "vectordb", "llm", "alm",
             "alm-ci", "table-editor", "vibe", "vibe-runner", "host", "incus",
         ];
         let lower = name.to_ascii_lowercase();

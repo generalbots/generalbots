@@ -251,6 +251,11 @@ pub fn router(
         // Attach a generated database schema to the bot's `tables.bas`.
         .route("/api/autotask/tables", post(crate::source_edit::attach_tables))
         .route("/api/autotask/tasks", get(crate::handlers::list_tasks))
+        // The Tasks app opens one "needs input" item by id.
+        .route(
+            "/api/pending-info/:id",
+            get(crate::handlers::get_pending_info),
+        )
         .route("/api/autotask/stats", get(crate::handlers::get_stats))
         .route("/api/autotask/tasks/:task_id/approve", post(crate::handlers::approve_task))
         .route("/api/autotask/tasks/:task_id/cancel", post(crate::handlers::cancel_task))

@@ -21,10 +21,7 @@ pub async fn transcribe_handler(
         .transcribe_audio(project_id, req.clip_id, req.language)
         .await
     {
-        Ok(transcription) => (
-            StatusCode::OK,
-            axum::Json(serde_json::json!(transcription)),
-        ),
+        Ok(transcription) => (StatusCode::OK, axum::Json(serde_json::json!(transcription))),
         Err(e) => {
             log::error!("Failed to transcribe: {e}");
             (
@@ -153,7 +150,13 @@ pub async fn auto_reframe_handler(
     }
 
     match engine
-        .auto_reframe(project_id, clip.id, req.target_width, req.target_height, &output_dir)
+        .auto_reframe(
+            project_id,
+            clip.id,
+            req.target_width,
+            req.target_height,
+            &output_dir,
+        )
         .await
     {
         Ok(url) => (

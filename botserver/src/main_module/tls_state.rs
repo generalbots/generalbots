@@ -67,7 +67,10 @@ impl std::fmt::Display for TlsGuardError {
 /// shape used by the other security overrides (`GB_ALLOW_LAN`, JWT dev secret).
 pub(crate) fn plain_http_override_enabled(value: Option<&str>) -> bool {
     matches!(
-        value.map(str::trim).map(|value| value.to_ascii_lowercase()).as_deref(),
+        value
+            .map(str::trim)
+            .map(|value| value.to_ascii_lowercase())
+            .as_deref(),
         Some("1" | "true" | "yes" | "on")
     )
 }
@@ -108,7 +111,10 @@ pub(crate) fn record(mode: TlsMode) {
 
 /// Effective mode as a secret-free string for health/status output.
 pub(crate) fn snapshot() -> &'static str {
-    EFFECTIVE_MODE.get().map(|mode| mode.as_str()).unwrap_or("unknown")
+    EFFECTIVE_MODE
+        .get()
+        .map(|mode| mode.as_str())
+        .unwrap_or("unknown")
 }
 
 #[cfg(test)]

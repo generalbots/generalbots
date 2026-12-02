@@ -26,18 +26,14 @@ fn memory_prompt_block(state: &AppState, user_id: Uuid, bot_uuid: Uuid) -> Strin
     if !botsettings::memory_store::is_enabled(&mut conn, user_id) {
         return String::new();
     }
-    let rows = match botsettings::memory_store::list(
-        &mut conn,
-        user_id,
-        Some(bot_uuid),
-        MAX_ENTRIES,
-    ) {
-        Ok(rows) => rows,
-        Err(error) => {
-            log::warn!("user memory could not be read for the prompt: {error}");
-            return String::new();
-        }
-    };
+    let rows =
+        match botsettings::memory_store::list(&mut conn, user_id, Some(bot_uuid), MAX_ENTRIES) {
+            Ok(rows) => rows,
+            Err(error) => {
+                log::warn!("user memory could not be read for the prompt: {error}");
+                return String::new();
+            }
+        };
     let mut block = String::new();
     for entry in rows {
         let line = if botsettings::memory_store::is_entry_key(&entry.key) {
@@ -177,12 +173,12 @@ pub(super) fn build(
 
 mod blocks;
 
+use blocks::{api_catalog_enabled, today_block};
 pub use blocks::{
     canvas_drawing_block, capability_block, client_locale, delivery_policy_block,
     response_language_block,
 };
 pub(crate) use blocks::{wants_drawing, with_structured_tools};
-use blocks::{api_catalog_enabled, today_block};
 
 #[cfg(test)]
 mod tests;

@@ -89,3 +89,16 @@ drive-shared-empty-title = 没有共享文件
 drive-shared-empty-desc = 与您共享的文件会显示在这里。共享您的文件即可开始评审。
 drive-list-error-title = 无法加载此列表
 drive-list-error-desc = Drive 未能及时响应。请检查网络连接后重试。
+drive-file-too-big = exceeds the 75 MB per-file Drive limit
+drive-upload-summary-failed = {done} uploaded, {failed} failed
+drive-upload-not-completed = Upload not completed
+drive-close = Close
+
+# Shared folder grant (#3033, #3100)
+drive-recipient-email = 收件人电子邮件
+drive-permission = 权限
+drive-shared-with = 已与 { $recipient } 以 { $role } 身份共享。
+
+# Shared folder grant roles (#3033, #3100)
+drive-can-edit = 可编辑
+drive-can-view = 可查看

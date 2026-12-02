@@ -76,7 +76,6 @@ run alongside or beneath General Bots.
 | **CoreDNS** | The Kubernetes Authors / CNCF | DNS server |
 | **LiveKit** | LiveKit, Inc. | Real-time audio/video ("Meet") |
 | **Qdrant** | Qdrant Solutions GmbH | Vector database |
-| **Roundcube** | The Roundcube Project | Webmail |
 | **Vector** | Datadog, Inc. | Log aggregation |
 | **InfluxDB** | InfluxData, Inc. | Time-series database |
 | **HashiCorp Vault** | HashiCorp, Inc. | Secrets management |

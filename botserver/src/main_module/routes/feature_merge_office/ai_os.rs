@@ -39,7 +39,10 @@ pub(super) async fn merge_office_ai_os(
     {
         *api_router = api_router
             .clone()
-            .merge(crate::main_module::routes::computer_use_routes::router());
+            .merge(crate::main_module::routes::computer_use_routes::router())
+            // #3101 — the sandbox settings surface: what this node can run and
+            // which backend a conversation picked.
+            .merge(crate::main_module::routes::sandbox_routes::router());
     }
 
     #[cfg(feature = "automations")]

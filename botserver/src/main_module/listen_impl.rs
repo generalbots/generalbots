@@ -34,7 +34,9 @@ pub(crate) async fn listen(app: Router, port: u16, no_security: bool) -> std::io
     // and shell binds) never exposes that cleartext on the network, so it counts
     // as a safe context alongside the explicit development override.
     let explicit_override = tls_state::plain_http_override_enabled(
-        std::env::var(tls_state::ALLOW_PLAIN_HTTP_ENV).ok().as_deref(),
+        std::env::var(tls_state::ALLOW_PLAIN_HTTP_ENV)
+            .ok()
+            .as_deref(),
     );
     let is_production = botsecurity_core::jwt_secret::is_production_env();
     let plain_http_override = explicit_override || ip.is_loopback();
@@ -137,7 +139,12 @@ mod connect_info_tests {
             let addr: SocketAddr = format!("{ip}:12345").parse().expect("addr");
             let svc = make.call(addr).await.expect("make service");
             let res = svc
-                .oneshot(Request::builder().uri("/who").body(Body::empty()).expect("request"))
+                .oneshot(
+                    Request::builder()
+                        .uri("/who")
+                        .body(Body::empty())
+                        .expect("request"),
+                )
                 .await
                 .expect("response");
             let body = axum::body::to_bytes(res.into_body(), usize::MAX)

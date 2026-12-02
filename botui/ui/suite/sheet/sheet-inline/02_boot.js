@@ -52,7 +52,10 @@
     return;
   }
 
-  var qs = window.__SHEET_URL_PARAMS || window.location.search;
+  // #3052 — the per-window params come first: the desktop URL keeps the deep
+  // link of whichever file was opened through the route, so a second window
+  // reading location.search would adopt the first window's workbook.
+  var qs = (sheetData && sheetData.urlParams) || window.__SHEET_URL_PARAMS || window.location.search;
   if (qs && !qs.startsWith('?')) qs = '?' + qs;
   var gp = window.__gbAppParams__ || {};
   var params = new URLSearchParams(qs);
@@ -82,6 +85,10 @@
   }
 
   if (!bucket || !path) {
+    // #3052 — no workbook was named: the window stays UNBOUND. "current" is the
+    // app placeholder, not a document, so this state must not trigger a read:
+    // a deep link into a shared workbook names the real id moments later, and
+    // the grid skips its first range read until then (02_grid_geometry.js).
     setState({ sheetId: "current", bootPromise: Promise.resolve() });
     setTimeout(function () { if (typeof loadSidebar === 'function') loadSidebar(bodyEl || inst); }, 100);
     return;

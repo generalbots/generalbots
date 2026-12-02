@@ -16,7 +16,7 @@
 use super::undo::{before_version_id, undo_error, verified_scope};
 use super::*;
 use crate::core::bot::consent_gate::undo::{
-    shared_pool_store, BatchKey, UndoBatch, UndoError, UndoOperation, UndoScope, UndoStore,
+    BatchKey, UndoBatch, UndoError, UndoOperation, UndoScope, UndoStore, shared_pool_store,
 };
 
 /// Client-supplied payload: a batch id plus typed before-states. Identity
@@ -146,7 +146,7 @@ pub async fn seed_undo_batch(
 mod tests {
     use super::super::undo::undo_plan_for;
     use super::*;
-    use crate::core::bot::consent_gate::undo::{consume_latest, InMemoryUndoStore};
+    use crate::core::bot::consent_gate::undo::{InMemoryUndoStore, consume_latest};
     use serde_json::json;
     use uuid::Uuid;
 

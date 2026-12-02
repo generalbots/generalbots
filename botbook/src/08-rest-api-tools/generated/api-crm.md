@@ -2,7 +2,7 @@
 
 # API / crm
 
-172 routes in the `crm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+184 routes in the `crm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -37,12 +37,16 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/crm/campaigns/:param` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/crm/campaigns/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | PUT | `/api/crm/campaigns/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| GET | `/api/crm/campaigns/:param/approval` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| POST | `/api/crm/campaigns/:param/approval` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/crm/campaigns/:param/control/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/crm/campaigns/:param/control/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/crm/campaigns/:param/events` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/crm/campaigns/:param/events` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/crm/campaigns/:param/publish` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/crm/campaigns/:param/publish` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| GET | `/api/crm/campaigns/:param/recipients` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| POST | `/api/crm/campaigns/:param/recipients` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/crm/campaigns/:param/send` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/crm/campaigns/:param/send` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/crm/campaigns/worker/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
@@ -55,7 +59,6 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/crm/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | DELETE | `/api/crm/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/contacts/:param` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| POST | `/api/crm/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | PUT | `/api/crm/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/contacts/bulk` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | POST | `/api/crm/contacts/bulk` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
@@ -66,10 +69,12 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/crm/contacts/import` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | POST | `/api/crm/contacts/import` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | PUT | `/api/crm/contacts/import` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
-| DELETE | `/api/crm/contacts/search` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/contacts/search` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | POST | `/api/crm/contacts/search` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
-| PUT | `/api/crm/contacts/search` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| DELETE | `/api/crm/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| GET | `/api/crm/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| POST | `/api/crm/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| PUT | `/api/crm/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/count` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | DELETE | `/api/crm/deals` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/deals` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
@@ -139,10 +144,17 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/crm/opportunities/:param` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | POST | `/api/crm/opportunities/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | PUT | `/api/crm/opportunities/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| DELETE | `/api/crm/opportunities/:param/attachments` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| GET | `/api/crm/opportunities/:param/attachments` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| POST | `/api/crm/opportunities/:param/attachments` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| PUT | `/api/crm/opportunities/:param/attachments` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| DELETE | `/api/crm/opportunities/:param/attachments/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| GET | `/api/crm/opportunities/:param/attachments/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| POST | `/api/crm/opportunities/:param/attachments/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| PUT | `/api/crm/opportunities/:param/attachments/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | DELETE | `/api/crm/opportunities/:param/close` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/opportunities/:param/close` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | POST | `/api/crm/opportunities/:param/close` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| PUT | `/api/crm/opportunities/:param/close` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/opportunities/search` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | ANY | `/api/crm/orders` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | GET | `/api/crm/orders` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |

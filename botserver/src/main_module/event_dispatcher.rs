@@ -191,7 +191,7 @@ async fn run_tool(state: &Arc<AppState>, pool: &DbPool, event: &PendingEvent, to
         }
     })
     .await
-   {
+    {
         log::debug!("[event_dispatcher] worker task failed: {e}");
     }
 }

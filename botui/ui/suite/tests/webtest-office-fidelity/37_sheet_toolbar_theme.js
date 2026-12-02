@@ -91,9 +91,9 @@ h.staticTest("Sheet toolbar and both rows resolve the suite.css !important surfa
   var scope = between(THEME_CSS, ".sheet-app.sheet-app {", ".sheet-app.sheet-app .sheet-toolbar {");
   spanHas(scope, "#theme", "suite.css toolbar theming rationale is documented");
   ordered(scope, [
-    "--surface: var(--palette-0f172a);",
-    "--surface-raised: var(--palette-111827);",
-    "--surface-hover: var(--palette-1e293b);"
+    "--surface: var(--id-surface);",
+    "--surface-raised: var(--id-surface-solid);",
+    "--surface-hover: var(--id-fill);"
   ], "scoped office surface tokens");
 
   // Non-vacuity: both row classes ship in the base toolbar stylesheet.
@@ -105,7 +105,7 @@ h.staticTest("Sheet toolbar and both rows resolve the suite.css !important surfa
   ordered(rows, [
     ".sheet-app.sheet-app .sheet-toolbar-row-main,",
     ".sheet-app.sheet-app .sheet-toolbar-row-format {",
-    "background: var(--surface-raised, var(--palette-111827));"
+    "background: var(--surface-raised, var(--id-surface-solid));"
   ], "themed row override");
 });
 
@@ -113,7 +113,7 @@ h.staticTest("Sheet toolbar and both rows resolve the suite.css !important surfa
 //     first-row rule has no background of its own to reintroduce near-white.
 h.staticTest("No hardcoded near-white background remains on the sheet's first toolbar row", function () {
   var rows = between(THEME_CSS, ROW_OVERRIDE_START, ROW_OVERRIDE_END);
-  spanHas(rows, "background: var(--surface-raised, var(--palette-111827));",
+  spanHas(rows, "background: var(--surface-raised, var(--id-surface-solid));",
     "row background is the themed office surface token");
   absent(rows, ["#fff", "#ffffff", "white", "--palette-ffffff", "--palette-f1f5f9", "--palette-f8fafc"],
     "hardcoded near-white fill in the themed row override");

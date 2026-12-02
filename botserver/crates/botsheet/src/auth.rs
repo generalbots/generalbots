@@ -55,6 +55,38 @@ pub fn unauthenticated() -> SheetError {
     )
 }
 
+/// Decides whether a caller may write to a workbook.
+///
+/// The owner always may. A workbook with no grants is legacy/open work and
+/// stays writable, matching the pre-#789 behaviour for unshared files. Once a
+/// workbook is shared, only an explicit `edit`/`editor`/`write`/`owner` grant
+/// on the caller's id or display name allows a write: `view`, `comment` and
+/// `viewer`/`commenter` are read-only (#3053).
+///
+/// Keys are matched against both the server-derived id and the display name,
+/// because a grant may have been recorded by email before the id was resolved.
+pub fn acl_allows_edit(
+    owner_id: &str,
+    acl: &std::collections::HashMap<String, String>,
+    user_id: &str,
+    user_name: &str,
+) -> bool {
+    if owner_id == user_id || owner_id == "default-user" {
+        return true;
+    }
+    if acl.is_empty() {
+        return true;
+    }
+    let role = acl
+        .get(user_id)
+        .or_else(|| acl.get(user_name))
+        .map(|role| role.trim().to_ascii_lowercase());
+    matches!(
+        role.as_deref(),
+        Some("edit" | "editor" | "write" | "owner")
+    )
+}
+
 /// Resolves the effective owner id from a handler's optional extension.
 ///
 /// Returns `401` instead of inventing an identity: a missing extension, an
@@ -77,6 +109,60 @@ pub fn resolve_user_name(user: Option<&SheetUser>) -> Result<String, SheetError>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn grants(pairs: &[(&str, &str)]) -> std::collections::HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(key, role)| ((*key).to_string(), (*role).to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn the_owner_can_always_edit() {
+        let acl = grants(&[("bob", "view")]);
+        assert!(acl_allows_edit("alice", &acl, "alice", "Alice"));
+    }
+
+    #[test]
+    fn an_unshared_workbook_stays_open() {
+        assert!(acl_allows_edit("alice", &grants(&[]), "bob", "Bob"));
+    }
+
+    #[test]
+    fn editor_grants_by_id_or_name_can_write() {
+        assert!(acl_allows_edit(
+            "alice",
+            &grants(&[("u-bob", "editor")]),
+            "u-bob",
+            "Bob"
+        ));
+        assert!(acl_allows_edit(
+            "alice",
+            &grants(&[("bob@example.com", "write")]),
+            "u-bob",
+            "bob@example.com"
+        ));
+    }
+
+    #[test]
+    fn view_and_commenter_grants_cannot_write() {
+        for role in ["view", "viewer", "comment", "commenter"] {
+            assert!(
+                !acl_allows_edit("alice", &grants(&[("u-bob", role)]), "u-bob", "Bob"),
+                "role {role} must not grant a write"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stranger_with_no_grant_cannot_write_a_shared_workbook() {
+        assert!(!acl_allows_edit(
+            "alice",
+            &grants(&[("u-bob", "editor")]),
+            "u-eve",
+            "Eve"
+        ));
+    }
 
     #[test]
     fn a_missing_extension_is_unauthorized() {

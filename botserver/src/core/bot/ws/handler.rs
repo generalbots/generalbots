@@ -354,7 +354,8 @@ mod tests {
     #[test]
     fn test_token_alias_deserialises() {
         let json = r#"{"token":"gb_abc123","session_id":"","user_id":""}"#;
-        let parsed: WsQuery = serde_json::from_str(json).expect("deserialise WsQuery with token alias");
+        let parsed: WsQuery =
+            serde_json::from_str(json).expect("deserialise WsQuery with token alias");
         assert_eq!(parsed.access_token.as_deref(), Some("gb_abc123"));
     }
 
@@ -376,35 +377,27 @@ mod tests {
     #[test]
     fn test_handshake_user_precedence() {
         // Stale cookie (returns None), valid query token -> query wins.
-        let result = handshake_user_with(
-            Some("stale_cookie"),
-            Some("valid_query"),
-            |token| {
-                if token == "valid_query" {
-                    Some(("user-123".to_string(), vec![]))
-                } else {
-                    None
-                }
-            },
-        );
+        let result = handshake_user_with(Some("stale_cookie"), Some("valid_query"), |token| {
+            if token == "valid_query" {
+                Some(("user-123".to_string(), vec![]))
+            } else {
+                None
+            }
+        });
         assert_eq!(result.as_deref(), Some("user-123"));
     }
 
     #[test]
     fn test_handshake_user_cookie_wins_when_valid() {
-        let result = handshake_user_with(
-            Some("good_cookie"),
-            Some("good_query"),
-            |token| {
-                if token == "good_cookie" {
-                    Some(("cookie-user".to_string(), vec![]))
-                } else if token == "good_query" {
-                    Some(("query-user".to_string(), vec![]))
-                } else {
-                    None
-                }
-            },
-        );
+        let result = handshake_user_with(Some("good_cookie"), Some("good_query"), |token| {
+            if token == "good_cookie" {
+                Some(("cookie-user".to_string(), vec![]))
+            } else if token == "good_query" {
+                Some(("query-user".to_string(), vec![]))
+            } else {
+                None
+            }
+        });
         assert_eq!(result.as_deref(), Some("cookie-user"));
     }
 

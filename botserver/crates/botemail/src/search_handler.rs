@@ -132,8 +132,7 @@ pub async fn search_emails(
         let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
 
         let accounts: Vec<EmailAccountBasicRow> = diesel::sql_query(
-            "SELECT id, email, display_name, is_primary \
-             FROM user_email_accounts WHERE user_id = $1 AND is_active = true",
+            crate::models::ACTIVE_ACCOUNT_SELECT,
         )
         .bind::<diesel::sql_types::Uuid, _>(user_id)
         .load(&mut db)

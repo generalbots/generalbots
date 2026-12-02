@@ -55,16 +55,33 @@
     // the submit is handled by delegation: elements returned by
     // getElementById/querySelector in the desktop shell are wrapped and do not
     // reliably expose their methods.
-    var campaignDraft = { id: null, campaign_type: 'outreach' };
+    var campaignDraft = { id: null, campaign_type: 'email' };
 
     function campaignPayload(form) {
-        var data = { campaign_type: campaignDraft.campaign_type };
+        var data = {};
         var fd = new FormData(form);
+        // #3078 — the form names the channel `channel`, the API field is
+        // `campaign_type`. It used to be overwritten with the draft default, so
+        // the channel picked in the modal was never persisted.
         fd.forEach(function (value, key) {
             if (!value) return;
-            data[key] = key === 'budget' ? parseFloat(value) : value;
+            if (key === 'channel') { data.campaign_type = value; return; }
+            // `datetime-local` is local wall-clock time; the API stores an
+            // instant. Convert here (the server cannot know the visitor's
+            // offset) instead of sending a value the API had to drop.
+            if (key === 'scheduled_at') { data.scheduled_at = localToIso(value); return; }
+            if (key === 'budget') { data.budget = parseFloat(value); return; }
+            data[key] = value;
         });
+        if (!data.campaign_type) {
+            data.campaign_type = campaignDraft.campaign_type || 'email';
+        }
         return data;
+    }
+
+    function localToIso(value) {
+        var date = new Date(value);
+        return isNaN(date.getTime()) ? value : date.toISOString();
     }
 
     onClick('campaign-new-btn', function() {
@@ -72,7 +89,7 @@
         var content = document.getElementById('crm-modal-content');
         content.innerHTML = '';
         content.appendChild(tpl.content.cloneNode(true));
-        campaignDraft = { id: null, campaign_type: 'outreach' };
+        campaignDraft = { id: null, campaign_type: 'email' };
         window.openCrmModal();
     });
 
@@ -100,6 +117,26 @@
     });
 
     // Campaign edit — same modal and same delegated submit, with the id seeded.
+    // #3078 — the template only lists the channels it can label. A campaign
+    // stored with another value (`multi`, `instagram`, …) must still round-trip:
+    // setting `.value` to a missing option blanks the select, so add the real
+    // value as an option instead of silently showing "no channel".
+    function selectStoredChannel(form, value) {
+        var select = form.querySelector('[name="channel"]');
+        var channel = value || 'email';
+        var known = Array.prototype.some.call(select.options, function (option) {
+            return option.value === channel;
+        });
+        if (!known) {
+            var option = document.createElement('option');
+            option.value = channel;
+            option.textContent = channel;
+            select.appendChild(option);
+        }
+        select.value = channel;
+        return channel;
+    }
+
     document.addEventListener('click', function(e) {
         var edit = e.target.closest('[data-action="edit"][data-entity="campaign"]');
         if (!edit) return;
@@ -113,9 +150,9 @@
                 content.appendChild(tpl.content.cloneNode(true));
                 var form = content.querySelector('#campaignForm');
                 form.querySelector('[name="name"]').value = campaign.name || '';
-                form.querySelector('[name="channel"]').value = campaign.channel || 'email';
+                var channel = selectStoredChannel(form, campaign.campaign_type || campaign.channel);
                 if (campaign.budget != null) form.querySelector('[name="budget"]').value = campaign.budget;
-                campaignDraft = { id: id, campaign_type: campaign.campaign_type || 'outreach' };
+                campaignDraft = { id: id, campaign_type: channel };
                 window.openCrmModal();
             })
             .catch(function(status) { notice('campaigns', 'Campaign unavailable (' + status + ')'); });
@@ -147,11 +184,13 @@
                 .then(function(data) {
                     var box = document.getElementById('campaign-result');
                     if (box) {
+                        // #3078 — the endpoint returns `sent/delivered/opened/
+                        // clicked`; reading `total_*` always showed zero.
                         var metrics = {
-                            sent: data.total_sent || 0,
-                            delivered: data.total_delivered || 0,
-                            opened: data.total_opened || 0,
-                            clicked: data.total_clicked || 0
+                            sent: data.sent !== undefined ? data.sent : (data.total_sent || 0),
+                            delivered: data.delivered !== undefined ? data.delivered : (data.total_delivered || 0),
+                            opened: data.opened !== undefined ? data.opened : (data.total_opened || 0),
+                            clicked: data.clicked !== undefined ? data.clicked : (data.total_clicked || 0)
                         };
                         box.textContent = t(
                             'crm-campaign-metrics-sent',

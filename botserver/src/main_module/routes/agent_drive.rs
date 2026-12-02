@@ -192,7 +192,9 @@ pub async fn save_output(
         let path = format!("output/{name}");
         match agent_vm_hook::read_session_file(user_id, req.conversation_id, &path).await {
             Ok(bytes) => {
-                match person_drive::save_conversation_file(&state, user_id, &folder, &name, bytes).await {
+                match person_drive::save_conversation_file(&state, user_id, &folder, &name, bytes)
+                    .await
+                {
                     Some(drive_path) => saved.push(json!({ "name": name, "path": drive_path })),
                     None => failed.push(name),
                 }

@@ -1,4 +1,4 @@
-use axum::{routing::{get, post, put}, Router};
+use axum::{routing::{delete, get, post, put}, Router};
 use std::sync::Arc;
 
 use crate::handlers;
@@ -11,6 +11,8 @@ pub fn configure_crm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/crm/contacts", get(handlers::contacts::list_contacts).post(handlers::contacts::create_contact))
         .route("/api/crm/contacts/:id", get(handlers::contacts::get_contact).put(handlers::contacts::update_contact).delete(handlers::contacts::delete_contact))
         .route("/api/crm/contacts/search", get(ui::crm_ui::handle_crm_contacts_search))
+        // #3083 — JSON recipient suggestions, branch- and visibility-scoped.
+        .route("/api/crm/contacts/suggestions", get(ui::crm_ui::handle_crm_recipient_suggestions))
         .route("/api/crm/accounts", get(handlers::accounts::list_accounts).post(handlers::accounts::create_account))
         .route("/api/crm/accounts/:id", get(handlers::accounts::get_account).put(handlers::accounts::update_account).delete(handlers::accounts::delete_account))
         .route("/api/crm/leads", get(handlers::deals::list_leads).post(handlers::deals::create_lead_form))
@@ -27,6 +29,9 @@ pub fn configure_crm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/crm/opportunities", get(handlers::opportunities::list_opportunities).post(handlers::opportunities::create_opportunity))
         .route("/api/crm/opportunities/:id", get(handlers::opportunities::get_opportunity).put(handlers::opportunities::update_opportunity).delete(handlers::opportunities::delete_opportunity))
         .route("/api/crm/opportunities/:id/close", post(handlers::opportunities::close_opportunity))
+        // #3071 — deal documents registered against a Drive object.
+        .route("/api/crm/opportunities/:id/attachments", get(handlers::attachments::list_attachments).post(handlers::attachments::create_attachment))
+        .route("/api/crm/opportunities/:id/attachments/:attachment_id", delete(handlers::attachments::delete_attachment))
         .route("/api/crm/deals", get(handlers::crm::list_deals).post(handlers::crm::create_deal))
         .route("/api/crm/deals/:id", get(handlers::crm::get_deal).put(handlers::deals_mutate::update_deal).delete(handlers::deals_mutate::delete_deal))
         .route("/api/crm/activities", get(handlers::activities::list_activities).post(handlers::activities::create_activity))

@@ -1,7 +1,5 @@
 use super::*;
 
-use super::*;
-
 const PRESETS: [&str; 9] = [
     "corporate",
     "creative",

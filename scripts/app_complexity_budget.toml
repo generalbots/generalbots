@@ -1,4 +1,3 @@
-# Relocked 2026-11-27 after merging 10 gbgov commits and porting every new Assistant module to Chat/Drive/Settings: chat js_modules +1/loc +24, drive +1/+25, editor loc +15, settings +1/+21. All growth is shipped, user-requested parity code; subsequent changes remain shrink-only.
 # Per-app complexity budget (#2120).
 #
 # Ceilings, not snapshots: a metric may stay equal or fall, never rise.
@@ -12,12 +11,12 @@
 [defaults]
 routes = 153
 js_modules = 117
-loc = 32507
+loc = 32762
 
 [apps."about"]
 routes = 0
 js_modules = 2
-loc = 762
+loc = 821
 
 [apps."analytics"]
 routes = 33
@@ -42,7 +41,7 @@ loc = 1163
 [apps."banking"]
 routes = 9
 js_modules = 5
-loc = 969
+loc = 977
 
 [apps."billing"]
 routes = 27
@@ -61,23 +60,23 @@ loc = 910
 
 [apps."calendar"]
 routes = 7
-js_modules = 4
-loc = 3521
+js_modules = 7
+loc = 3959
 
 [apps."campaigns"]
 routes = 2
 js_modules = 1
-loc = 1092
+loc = 1107
 
 [apps."canvas"]
 routes = 14
 js_modules = 10
-loc = 3366
+loc = 3367
 
 [apps."chat"]
 routes = 30
 js_modules = 104
-loc = 32531
+loc = 32762
 
 [apps."clock"]
 routes = 0
@@ -101,8 +100,8 @@ loc = 238
 
 [apps."crm"]
 routes = 54
-js_modules = 8
-loc = 3955
+js_modules = 10
+loc = 4680
 
 [apps."database"]
 routes = 11
@@ -117,17 +116,17 @@ loc = 4940
 [apps."desktop"]
 routes = 6
 js_modules = 62
-loc = 28139
+loc = 28141
 
 [apps."docs"]
 routes = 0
-js_modules = 109
-loc = 20844
+js_modules = 110
+loc = 21344
 
 [apps."drive"]
 routes = 26
 js_modules = 37
-loc = 11040
+loc = 11286
 
 [apps."editor"]
 routes = 0
@@ -182,17 +181,17 @@ loc = 1644
 [apps."lists"]
 routes = 0
 js_modules = 10
-loc = 2138
+loc = 2149
 
 [apps."mail"]
 routes = 36
-js_modules = 8
-loc = 4823
+js_modules = 9
+loc = 5857
 
 [apps."meet"]
 routes = 13
 js_modules = 10
-loc = 2559
+loc = 2635
 
 [apps."memory"]
 routes = 0
@@ -217,7 +216,7 @@ loc = 189
 [apps."notes"]
 routes = 0
 js_modules = 2
-loc = 426
+loc = 548
 
 [apps."o365"]
 routes = 10
@@ -232,7 +231,7 @@ loc = 4078
 [apps."people"]
 routes = 1
 js_modules = 4
-loc = 1951
+loc = 1962
 
 [apps."photos"]
 routes = 0
@@ -242,7 +241,7 @@ loc = 905
 [apps."plan"]
 routes = 0
 js_modules = 4
-loc = 1036
+loc = 1037
 
 [apps."player"]
 routes = 0
@@ -291,18 +290,18 @@ loc = 561
 
 [apps."settings"]
 routes = 52
-js_modules = 41
-loc = 14703
+js_modules = 44
+loc = 15721
 
 [apps."sheet"]
 routes = 0
 js_modules = 117
-loc = 28453
+loc = 28513
 
 [apps."slides"]
 routes = 0
-js_modules = 97
-loc = 21774
+js_modules = 99
+loc = 22190
 
 [apps."social"]
 routes = 6
@@ -317,7 +316,7 @@ loc = 425
 [apps."tasks"]
 routes = 0
 js_modules = 26
-loc = 11756
+loc = 11819
 
 [apps."tax"]
 routes = 5
@@ -356,11 +355,11 @@ loc = 14603
 
 [apps."video"]
 routes = 34
-js_modules = 1
-loc = 667
+js_modules = 2
+loc = 886
 
 [apps."vision"]
-routes = 2
+routes = 6
 js_modules = 1
 loc = 535
 

@@ -21,11 +21,7 @@ use super::web_text::{addresses_in, site_of};
 /// Whether this turn's engine can call the native tools (`web_fetch`).
 /// A subscription agent, chosen in the menu or as the bot's provider,
 /// cannot; an API engine can.
-fn engine_calls_tools(
-    state: &Arc<AppState>,
-    bot_uuid: Uuid,
-    model_preference: &str,
-) -> bool {
+fn engine_calls_tools(state: &Arc<AppState>, bot_uuid: Uuid, model_preference: &str) -> bool {
     #[cfg(feature = "agent-vm")]
     if let Some((agent, _)) = crate::core::ai_accounts::models::parse_choice(model_preference) {
         return !crate::core::ai_accounts::is_subscription_provider(agent);
@@ -35,7 +31,10 @@ fn engine_calls_tools(
     }
     let provider = botcore::config::ConfigManager::new(state.conn.clone())
         .get_config(&bot_uuid, "llm-provider", Some(""))
-        .unwrap_or_else(|e| { log::debug!("using default for llm-provider config: {e}"); Default::default() });
+        .unwrap_or_else(|e| {
+            log::debug!("using default for llm-provider config: {e}");
+            Default::default()
+        });
     !crate::core::ai_accounts::is_subscription_provider(&provider)
 }
 
@@ -93,8 +92,12 @@ async fn read_named_pages(
         return;
     }
     for address in addresses {
-        let site = site_of(&address).unwrap_or_else(|| { log::debug!("using default for address site"); Default::default() });
-        let step = super::web_steps::WebStep::begin(identity, super::web_steps::FETCH, &address).await;
+        let site = site_of(&address).unwrap_or_else(|| {
+            log::debug!("using default for address site");
+            Default::default()
+        });
+        let step =
+            super::web_steps::WebStep::begin(identity, super::web_steps::FETCH, &address).await;
         let (status, title, text) = read_page(&address, &site).await;
         if let Some(step) = step {
             step.end(identity.sink, status == "ok", &[]).await;
@@ -123,8 +126,11 @@ mod tests {
 
     #[test]
     fn a_note_starts_with_the_site() {
-        assert!(page_note("example.com", true, "Title: Example").starts_with("[Página lida: example.com]\n"));
-        assert!(page_note("example.com", false, "erro").starts_with("[Página não lida: example.com]"));
+        assert!(page_note("example.com", true, "Title: Example")
+            .starts_with("[Página lida: example.com]\n"));
+        assert!(
+            page_note("example.com", false, "erro").starts_with("[Página não lida: example.com]")
+        );
     }
 
     #[test]

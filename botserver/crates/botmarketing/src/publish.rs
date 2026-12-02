@@ -7,7 +7,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use diesel::prelude::*;
@@ -26,7 +26,10 @@ use crate::publish_support::{
     channel_failure, hydrate_gate, log_state_result, merge_metrics, plain_text, publish_instagram,
     record_skip_event, set_recipient_state,
 };
-use crate::schema::{marketing_campaigns, marketing_contacts, marketing_recipients};
+use crate::schema::{
+    crm_contacts, marketing_campaigns, marketing_contacts, marketing_list_contacts,
+    marketing_recipients,
+};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -37,6 +40,7 @@ pub struct PublishRequest {
 
 pub async fn publish_campaign(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(campaign_id): Path<Uuid>,
     Json(req): Json<PublishRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -49,6 +53,7 @@ pub async fn publish_campaign(
         .filter(marketing_campaigns::id.eq(campaign_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
+    crate::campaigns::authorize_campaign(&campaign, &mut conn, &headers)?;
 
     let (_, _, bot_id) = state.get_scope();
     let metrics = campaign.metrics.clone().unwrap_or_else(|| serde_json::json!({}));
@@ -67,7 +72,7 @@ pub async fn publish_campaign(
     // Resolve recipients from the list's marketing_contacts rows. #2537:
     // consent and CRM suppression are applied here, at send time, so stale
     // membership rows can never resurrect an opted-out recipient.
-    let contact_rows: Vec<(
+    let mut contact_rows: Vec<(
         Uuid,
         String,
         Option<String>,
@@ -86,6 +91,49 @@ pub async fn publish_campaign(
         ))
         .load(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
+
+    // #3074 — a segment list materializes membership into
+    // marketing_list_contacts, not marketing_contacts. Fall back to the CRM
+    // rows behind that membership so a saved segment can actually be sent.
+    if contact_rows.is_empty() {
+        let member_ids: Vec<Uuid> = marketing_list_contacts::table
+            .filter(marketing_list_contacts::list_id.eq(list_id))
+            .select(marketing_list_contacts::contact_id)
+            .load(&mut conn)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
+        let rows: Vec<(
+            Uuid,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<Value>,
+        )> = crm_contacts::table
+            .filter(crm_contacts::id.eq_any(member_ids))
+            .filter(crm_contacts::branch_id.eq(campaign.branch_id))
+            .select((
+                crm_contacts::id,
+                crm_contacts::email,
+                crm_contacts::first_name,
+                crm_contacts::phone,
+                crm_contacts::custom_fields,
+            ))
+            .load(&mut conn)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
+        contact_rows = rows
+            .into_iter()
+            .map(|(id, email, name, phone, custom)| {
+                let subscribed = crate::segment::consent_flags(custom.as_ref()).email;
+                (
+                    id,
+                    email.unwrap_or_else(Default::default),
+                    name,
+                    phone,
+                    subscribed,
+                    custom,
+                )
+            })
+            .collect();
+    }
 
     let suppressed = crate::segment::suppressed_crm_emails(&mut conn, campaign.branch_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;

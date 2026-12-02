@@ -17,8 +17,11 @@ impl CalendarEvent {
 
         event.add_property("ORGANIZER", format!("mailto:{}", self.organizer));
 
+        // ATTENDEE is a multi-valued property: `add_property` overwrites the
+        // previous value, so an event with two guests exported only the last
+        // one. `append_multi_property` keeps every guest in the .ics file.
         for attendee in &self.attendees {
-            event.add_property("ATTENDEE", format!("mailto:{attendee}"));
+            event.add_multi_property("ATTENDEE", &format!("mailto:{attendee}"));
         }
 
         if let Some(ref rrule) = self.recurrence {

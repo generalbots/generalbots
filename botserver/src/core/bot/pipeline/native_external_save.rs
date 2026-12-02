@@ -36,7 +36,10 @@ fn sanitize_name(raw: &str) -> String {
 }
 
 fn mime_for(name: &str) -> &'static str {
-    match name.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()) {
+    match name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase())
+    {
         Some(ext) if ext == "pdf" => "application/pdf",
         Some(ext) if ext == "docx" => {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -57,10 +60,17 @@ fn mime_for(name: &str) -> &'static str {
 }
 
 /// Tells the model why nothing was uploaded; the step shows `reason`.
-async fn refuse(identity: &SessionIdentity<'_>, text: &str, reason: Option<&'static str>) -> DriveOutcome {
+async fn refuse(
+    identity: &SessionIdentity<'_>,
+    text: &str,
+    reason: Option<&'static str>,
+) -> DriveOutcome {
     send(identity, text).await;
     persist(identity.state, identity.session_id, identity.user_id, text).await;
-    DriveOutcome { reason, ..DriveOutcome::default() }
+    DriveOutcome {
+        reason,
+        ..DriveOutcome::default()
+    }
 }
 
 /// Runs the tool. `provider` is `gdrive` or `onedrive`; `files` selects names
@@ -189,19 +199,18 @@ pub async fn run(identity: &SessionIdentity<'_>, args: &str) -> DriveOutcome {
             return refuse(identity, message, Some(reason::DRIVE_UNAVAILABLE)).await;
         }
     };
-    let token = match engine::connection_access_token(&http, &state.conn, branch_id, &connection)
-        .await
-    {
-        Ok(token) => token,
-        Err(error) => {
-            botlog::safe_warn!("external save: token unavailable: {error}");
-            let message = format!(
-                "Could not authorise the {} upload; reconnect the account and try again.",
-                provider.display_name()
-            );
-            return refuse(identity, &message, Some(reason::EXTERNAL_NOT_CONNECTED)).await;
-        }
-    };
+    let token =
+        match engine::connection_access_token(&http, &state.conn, branch_id, &connection).await {
+            Ok(token) => token,
+            Err(error) => {
+                botlog::safe_warn!("external save: token unavailable: {error}");
+                let message = format!(
+                    "Could not authorise the {} upload; reconnect the account and try again.",
+                    provider.display_name()
+                );
+                return refuse(identity, &message, Some(reason::EXTERNAL_NOT_CONNECTED)).await;
+            }
+        };
 
     let mut saved = Vec::new();
     let mut saved_files = Vec::new();
@@ -255,10 +264,7 @@ pub async fn run(identity: &SessionIdentity<'_>, args: &str) -> DriveOutcome {
                         parent_remote_id: None,
                     };
                     if let Err(error) = botdrive::external::files::upsert_file(
-                        &mut conn,
-                        branch_id,
-                        provider,
-                        &mirror,
+                        &mut conn, branch_id, provider, &mirror,
                     ) {
                         botlog::safe_warn!("external save: mirror failed for {name}: {error}");
                     }

@@ -97,6 +97,38 @@ async fn handle_slides_connection(
         log::error!("Failed to broadcast join: {}", e);
     }
 
+    // #3055 — a socket only receives frames broadcast after it subscribed, so
+    // the joining client never learned who was already in the room: the avatar
+    // bar stayed empty and follow had nobody to list. Hand this socket the
+    // current roster as ordinary join frames before the send task takes it.
+    {
+        let presence = get_presence().read().await;
+        if let Some(users) = presence.get(&presentation_id) {
+            for peer in users.iter() {
+                if peer.user_id == user_id {
+                    continue;
+                }
+                let roster_msg = SlideMessage {
+                    msg_type: "join".to_string(),
+                    presentation_id: presentation_id.clone(),
+                    user_id: peer.user_id.clone(),
+                    user_name: peer.user_name.clone(),
+                    user_color: peer.user_color.clone(),
+                    slide_index: peer.current_slide,
+                    element_id: peer.current_element.clone(),
+                    data: None,
+                    timestamp: chrono::Utc::now(),
+                };
+                let Ok(json) = serde_json::to_string(&roster_msg) else {
+                    continue;
+                };
+                if sender.send(Message::Text(json)).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+
     let broadcast_tx_clone = broadcast_tx.clone();
     let user_id_clone = user_id.clone();
     let presentation_id_clone = presentation_id.clone();

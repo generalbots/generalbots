@@ -6,9 +6,9 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
+use super::rows::ForecastDealRow;
 use crate::core::bot::api_catalog::branch_scope;
 use serde_json::{json, Value};
-use super::rows::ForecastDealRow;
 
 /// #1441 P3 — weighted pipeline forecast for the chat surface. Reuses the
 /// branch's open opportunities with the same stage weights the suite forecast

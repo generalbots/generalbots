@@ -146,11 +146,14 @@
         }
       },
       function () {
+        if (global.GBOSLock && !global.GBOSLock.isOsEdition()) return;
         if (global.ControlCenter && typeof global.ControlCenter.init === "function") {
           global.ControlCenter.init();
         }
       },
       function () {
+        // #3061 — no simulated lock on the web build; use the auth gate.
+        if (global.GBOSLock && !global.GBOSLock.isOsEdition()) return;
         if (global.LockScreen && typeof global.LockScreen.init === "function") {
           global.LockScreen.init();
         }

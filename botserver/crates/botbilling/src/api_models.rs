@@ -260,6 +260,9 @@ pub struct BillingStats {
     pub invoice_count: i64,
     pub payment_count: i64,
     pub overdue_count: i64,
+    /// Sum of every non-voided invoice (issued, whether paid or not).
+    /// Reconciles against approved quotes/orders; `total_revenue` is cash only.
+    pub invoiced_total: f64,
 }
 
 #[derive(Debug, Serialize)]

@@ -52,7 +52,9 @@ pub(super) fn apply_middleware(
 
     let app = app
         .layer(axum::middleware::from_fn({
-            let name = app_state.config.as_ref()
+            let name = app_state
+                .config
+                .as_ref()
                 .map(|c| format!("botserver:{}", c.server.host))
                 .unwrap_or_else(|| "botserver".to_string());
             move |req, next| {
@@ -80,7 +82,9 @@ pub(super) fn apply_middleware(
         .layer(axum::middleware::from_fn(
             move |req: axum::http::Request<axum::body::Body>, next: axum::middleware::Next| {
                 let rbac = rbac_manager.clone();
-                async move { crate::security::rbac_middleware::rbac_middleware_fn(req, next, rbac).await }
+                async move {
+                    crate::security::rbac_middleware::rbac_middleware_fn(req, next, rbac).await
+                }
             },
         ))
         // Resolves DB-backed roles (rbac_user_groups) for cloud-JWT/Zitadel
@@ -100,12 +104,17 @@ pub(super) fn apply_middleware(
         .layer(axum::middleware::from_fn(move |req, next| {
             let config = panic_config.clone();
             async move {
-                crate::security::panic_handler::panic_handler_middleware_with_config(req, next, &config).await
+                crate::security::panic_handler::panic_handler_middleware_with_config(
+                    req, next, &config,
+                )
+                .await
             }
         }))
         .layer(axum::Extension(app_state))
         .layer(cors)
-        .layer(axum::middleware::from_fn(crate::security::cors::strip_proxy_cors_middleware))
+        .layer(axum::middleware::from_fn(
+            crate::security::cors::strip_proxy_cors_middleware,
+        ))
         .layer(TraceLayer::new_for_http());
 
     // IMP-09: the header layer is outermost so every response leaving the
@@ -157,7 +166,17 @@ pub(super) fn add_mail_routes(r: Router, s: &Arc<AppState>) -> Router {
             .map(|r| (r.branch_id, "default".to_string()))
             .unwrap_or_else(|_| (uuid::Uuid::nil(), "default".to_string()))
         }),
-        secrets_provider: Arc::new(|_key: &str| Err("secrets not available".to_string())),
+        // Read receipts need the pixel producer to know whether it is enabled
+        // and which first-party host serves the 1x1 image. A stub provider
+        // silently disabled every receipt; `EMAIL_READ_PIXEL=false` opts out.
+        secrets_provider: Arc::new(|key: &str| match key {
+            "email-read-pixel" => {
+                Ok(std::env::var("EMAIL_READ_PIXEL").unwrap_or_else(|_| "true".to_string()))
+            }
+            "server-url" => Ok(std::env::var("GB_PUBLIC_URL")
+                .unwrap_or_else(|_| "https://chat.generalbots.org".to_string())),
+            _ => Err(format!("secret {key} is not configured for mail")),
+        }),
     };
     crate::email::poller::spawn_imap_sync_worker(s.conn.clone());
     r.merge(crate::email::routes::configure(Arc::new(email_state)))
@@ -295,10 +314,6 @@ pub(super) fn add_attendant_routes(r: Router, s: &Arc<AppState>) -> Router {
         )),
     )
 }
-pub(crate) async fn listen(
-    app: Router,
-    port: u16,
-    no_security: bool,
-) -> std::io::Result<()> {
+pub(crate) async fn listen(app: Router, port: u16, no_security: bool) -> std::io::Result<()> {
     crate::main_module::listen_impl::listen(app, port, no_security).await
 }

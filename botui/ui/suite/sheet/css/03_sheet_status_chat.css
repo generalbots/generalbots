@@ -63,7 +63,7 @@
 }
 
 .chat-message.user .message-bubble {
-    background: var(--sentient-accent, var(--palette-4285f4));
+    background: var(--sentient-accent, var(--id-accent));
     color: white;
     border-bottom-right-radius: 4px;
 }
@@ -112,7 +112,7 @@
 
 .chat-input:focus {
     outline: none;
-    border-color: var(--sentient-accent, var(--palette-4285f4));
+    border-color: var(--sentient-accent, var(--id-accent));
 }
 
 .chat-input::placeholder {

@@ -18,7 +18,7 @@ var h = require("./00_harness");
 
 var MOD = "botserver/src/main_module/routes/collab_routes/mod.rs";
 var INVENTORY = "botserver/src/main_module/routes/collab_routes/link_inventory.rs";
-var PERMISSIONS = "botserver/src/main_module/routes/collab_routes/permissions.rs";
+var LINKS = "botserver/src/main_module/routes/collab_routes/links.rs";
 var EN_ERRORS = "botlib/locales/en/errors.ftl";
 
 /** Literal substring assertion — no regex metacharacter escaping needed. */
@@ -100,7 +100,7 @@ h.staticTest("#2452 GET /api/collab/links/all is registered before /links/:token
 
 h.staticTest("#2452 admin+org joins user_organizations; ordinary callers see only own links; admin without org fails closed 403", function () {
   var inv = h.readRepo(INVENTORY);
-  var permissions = h.readRepo(PERMISSIONS);
+  var permissions = h.readRepo(LINKS);
   var errors = h.readRepo(EN_ERRORS);
 
   // Non-vacuity: scope enum/function and both SQL statements ship.
@@ -153,7 +153,10 @@ h.staticTest("#2452 admin+org joins user_organizations; ordinary callers see onl
   contains(handler, "\"error-collab-owner-only\"", "403 reuses the existing collab error key");
   ordered(handler, "link_inventory_scope(is_admin, user.organization_id, &created_by)",
     "StatusCode::FORBIDDEN,", "scope projection must precede the 403");
-  contains(permissions, "StatusCode::FORBIDDEN, \"error-collab-owner-only\"",
+  // Every handler routes its refusal through the shared `err` helper, so the
+  // key is asserted as the argument the helper receives rather than as a
+  // hand-written tuple.
+  contains(h.readRepo(LINKS), 'err(\n            locale,\n            StatusCode::FORBIDDEN,\n            "error-collab-owner-only",',
     "the same 403 key is used by the existing collab handlers");
   contains(errors, "error-collab-owner-only = Only the owner can do this.",
     "the 403 key is present in the English catalog");

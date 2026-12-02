@@ -9,7 +9,10 @@ pub(crate) fn args_summary(tool: &str, args: &str) -> String {
     let site = if tool == web_fetch::TOOL {
         web_fetch::site_in_args(args)
             .map(|site| format!(" site={site}"))
-            .unwrap_or_else(|| { log::debug!("using default for tool site"); Default::default() })
+            .unwrap_or_else(|| {
+                log::debug!("using default for tool site");
+                Default::default()
+            })
     } else {
         String::new()
     };
@@ -31,6 +34,9 @@ mod tests {
     #[test]
     fn other_tools_log_only_the_size() {
         let args = r#"{"command":"cat /home/user/notas.txt"}"#;
-        assert_eq!(args_summary("terminal_run", args), format!("args_bytes={}", args.len()));
+        assert_eq!(
+            args_summary("terminal_run", args),
+            format!("args_bytes={}", args.len())
+        );
     }
 }

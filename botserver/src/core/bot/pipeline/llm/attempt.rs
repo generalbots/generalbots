@@ -153,7 +153,11 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
             log::warn!("attempt: init frame not delivered: {e}");
         }
     } else {
-        log::warn!("LLM attempt {}/{} (retry)", attempt + 1, super::LLM_RETRY_MAX + 1);
+        log::warn!(
+            "LLM attempt {}/{} (retry)",
+            attempt + 1,
+            super::LLM_RETRY_MAX + 1
+        );
     }
 
     // #1700 — first content chunk latency for this attempt.
@@ -169,8 +173,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
             // What was on screen stays in the conversation as the answer of
             // this turn. With nothing stored, the next question reached the
             // model together with the stopped one, and it answered both.
-            let kept =
-                super::message_meta::stopped_answer(&content_buffer, &attempt_reasoning);
+            let kept = super::message_meta::stopped_answer(&content_buffer, &attempt_reasoning);
             {
                 let mut sm = state.session_manager.lock().await;
                 if let Err(e) = sm.save_message(session_id, user_id, 2, &kept, 2) {

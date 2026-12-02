@@ -1,20 +1,58 @@
 use super::*;
 use axum::body::Bytes;
-use axum::http::{header, HeaderMap};
+use axum::http::{HeaderMap, header};
+
+#[derive(QueryableByName)]
+struct ViewerIdRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+}
+
+#[derive(QueryableByName)]
+struct OwnerNameRow {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+}
 
 pub async fn list_objectives(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Query(query): Query<ListObjectivesQuery>,
 ) -> Result<Json<Vec<Objective>>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
+    // #3037 — `private` objectives must stay visible only to their owner.
+    // The list used to be org/branch scoped only, so any colleague could read
+    // another user's private objective.
+    let mut viewer_ids = vec![user.user_id];
+    // The cloud JWT subject and the `users` primary key are different ids for
+    // directory-backed accounts. Include the row resolved from the verified
+    // email so an objective owned by that row still counts as "mine".
+    if let Some(email) = user.email.as_deref() {
+        if let Ok(mut conn) = pool.get() {
+            let ids = diesel::sql_query("SELECT id FROM users WHERE lower(email) = lower($1)")
+                .bind::<diesel::sql_types::Text, _>(email)
+                .load::<ViewerIdRow>(&mut conn)
+                .unwrap_or_else(|_| Vec::new())
+                .into_iter()
+                .map(|row| row.id);
+            viewer_ids.extend(ids);
+        }
+    }
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
         let mut db_query = okr_objectives::table
             .filter(okr_objectives::org_id.eq(org_id))
             .filter(okr_objectives::branch_id.eq(branch_id))
+            .filter(
+                okr_objectives::visibility
+                    .ne("private")
+                    .or(okr_objectives::owner_id.eq_any(viewer_ids)),
+            )
             .into_boxed();
 
         if let Some(owner_id) = query.owner_id {
@@ -50,14 +88,35 @@ pub async fn list_objectives(
             db_query = db_query.offset(offset);
         }
 
-        db_query
+        let records = db_query
             .load::<ObjectiveRecord>(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
+        // #3037 — record_to_objective has no pool access, so every list row
+        // came back with owner_name None ("Unassigned"). Resolve it here.
+        let mut named = Vec::with_capacity(records.len());
+        for record in records {
+            let name = diesel::sql_query(
+                "SELECT COALESCE(username, email) AS name FROM users WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(record.owner_id)
+            .load::<OwnerNameRow>(&mut conn)
+            .ok()
+            .and_then(|rows| rows.into_iter().next().map(|row| row.name));
+            named.push((record, name));
+        }
+        Ok(named)
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
-    let objectives: Vec<Objective> = result.into_iter().map(record_to_objective).collect();
+    let objectives: Vec<Objective> = result
+        .into_iter()
+        .map(|(record, owner_name)| {
+            let mut obj = record_to_objective(record);
+            obj.owner_name = owner_name;
+            obj
+        })
+        .collect();
     Ok(Json(objectives))
 }
 /// #2032 — `q2-2026` has a legacy twin (`Q2`) written before the year became
@@ -142,7 +201,12 @@ pub async fn create_objective(
         period_end: req.period_end,
         status: "draft".to_string(),
         progress: BigDecimal::from(0),
-        visibility: req.visibility.as_ref().map(|v| v.to_str()).unwrap_or("team").to_string(),
+        visibility: req
+            .visibility
+            .as_ref()
+            .map(|v| v.to_str())
+            .unwrap_or("team")
+            .to_string(),
         weight: BigDecimal::from(1),
         tags,
         created_at: now,
@@ -153,7 +217,9 @@ pub async fn create_objective(
     let record = new_objective.clone();
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         diesel::insert_into(okr_objectives::table)
             .values(&new_objective)
             .execute(&mut conn)
@@ -175,7 +241,9 @@ pub async fn get_objective(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         okr_objectives::table
             .find(objective_id)
             .first::<ObjectiveRecord>(&mut conn)
@@ -198,7 +266,9 @@ pub async fn update_objective(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
         let mut objective = okr_objectives::table
             .find(objective_id)
@@ -250,7 +320,9 @@ pub async fn delete_objective(
     let (pool, _) = state;
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         let deleted = diesel::delete(okr_objectives::table.find(objective_id))
             .execute(&mut conn)
             .map_err(|e| GoalsError::Database(e.to_string()))?;
@@ -274,7 +346,9 @@ pub async fn list_key_results(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         okr_key_results::table
             .filter(okr_key_results::objective_id.eq(objective_id))
             .order(okr_key_results::created_at.asc())
@@ -311,10 +385,12 @@ pub async fn create_key_result(
         description: req.description.clone(),
         metric_type: req.metric_type.to_str().to_string(),
         start_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
-        target_value: BigDecimal::try_from(req.target_value).unwrap_or_else(|_| BigDecimal::from(0)),
+        target_value: BigDecimal::try_from(req.target_value)
+            .unwrap_or_else(|_| BigDecimal::from(0)),
         current_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
         unit: req.unit.clone(),
-        weight: BigDecimal::try_from(req.weight.unwrap_or(1.0) as f64).unwrap_or_else(|_| BigDecimal::from(1)),
+        weight: BigDecimal::try_from(req.weight.unwrap_or(1.0) as f64)
+            .unwrap_or_else(|_| BigDecimal::from(1)),
         status: "not_started".to_string(),
         due_date: req.due_date,
         scoring_type: "linear".to_string(),
@@ -326,7 +402,9 @@ pub async fn create_key_result(
     let record = new_kr.clone();
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         diesel::insert_into(okr_key_results::table)
             .values(&new_kr)
             .execute(&mut conn)

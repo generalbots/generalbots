@@ -93,3 +93,4 @@ botserver/src/core/bot/kb_context/kb_context_search.rs # Qdrant health URL from 
 botserver/src/jukebox/mod.rs # BotModels endpoint from configuration
 botserver/src/main_module/git_bot_monitor/loop_ops.rs # ALM (Forgejo) health URL built from botcoresecrets::alm_config() (Vault), never from a request
 botserver/src/core/bot/pipeline/llm/free_model_fallback.rs # Kilo model-list URL derived from the FREE_ENDPOINT compile-time constant (api.kilo.ai); no caller input reaches the host
+botserver/src/core/sandbox/serverless.rs # serverless sandbox execution endpoint (GB_SANDBOX_SERVERLESS_URL, env/Vault, operator-set); the health path is a server-side env var too, so no request, script or LLM can choose the host

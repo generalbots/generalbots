@@ -232,7 +232,9 @@
                 btn.setAttribute('data-theme', id);
                 btn.innerHTML = '<span>' + label + '</span>';
                 btn.addEventListener('click', function () {
-                    tm.loadTheme(id);
+                    // #2995 — set() persists the preference before loading;
+                    // loadTheme() alone would revert the choice on reload.
+                    tm.set(id);
                     Array.prototype.forEach.call(grid.children, function (other) {
                         other.classList.toggle('active', other === btn);
                     });

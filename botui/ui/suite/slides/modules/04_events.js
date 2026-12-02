@@ -307,6 +307,19 @@ document.addEventListener("htmx:configRequest", function (event) {
   }
 });
 
+// #3055 — the socket used to be opened during boot, before the deck id was
+// known, so it joined a freshly minted UUID room and two people on the same
+// deck never met. The boot flow now connects after the id is resolved, and a
+// later deep link rebinds the socket to the deck it opens.
+function rebindCollab() {
+  if (!window.GBCollab) return;
+  var id = getSlidesPresentationId();
+  if (!id || id === "current" || id === "new") return;
+  if (window.GBCollab.docId === id) return;
+  initCollab();
+}
+window.gbSlidesRebindCollab = rebindCollab;
+
 function initCollab() {
   if (!window.GBCollab) return;
   window.GBCollab.connect({
@@ -343,11 +356,17 @@ function initCollab() {
       if (window.SlidesPresence) window.SlidesPresence.sync(users);
     },
     onEdit: function (msg) {
-      if (!msg || !msg.content) return;
+      // `content` travels inside `data`, the field the server relays; an older
+      // sibling may still send it at the top level (#3056).
+      var raw = msg && (msg.content || (msg.data && msg.data.content));
+      if (!raw) return;
       try {
-        var update = JSON.parse(msg.content);
+        var update = JSON.parse(raw);
         if (update.element_id && update.x !== undefined && update.y !== undefined) {
-          var el = document.querySelector('[data-id="' + update.element_id + '"]');
+          // The thumbnail rail carries the same [data-id] and comes first
+          // in the DOM; scope the edit to the live canvas (#3056).
+          var el = document.querySelector('#slide-canvas [data-id="' + update.element_id + '"]')
+            || document.querySelector('#slides-content [data-id="' + update.element_id + '"]');
           if (el) {
             el.style.left = update.x + "px";
             el.style.top = update.y + "px";
@@ -356,6 +375,15 @@ function initCollab() {
             if (update.rotation !== undefined) {
               el.dataset.rotation = update.rotation;
               el.style.transform = "rotate(" + update.rotation + "deg)";
+            }
+            // #3056 — text edits must reach the peer too. The server already
+            // persisted them, so a peer that ignored this payload showed stale
+            // copy until it reloaded. Only the text container is replaced so
+            // the element's inline geometry and children stay intact.
+            if (typeof update.text === "string") {
+              var textHost = el.querySelector(".sl-text, p, span");
+              if (textHost) textHost.textContent = update.text;
+              else el.textContent = update.text;
             }
           }
         }

@@ -28,12 +28,16 @@
 }
 
 /* Drag feedback (#1298) */
-.pipeline-card.dragging {
+.pipeline-card.dragging,
+.deal-card.dragging {
     opacity: 0.45;
     border-style: dashed;
 }
 
-.pipeline-card {
+/* #3067 — `.deal-card` is the board contract added by crm-pipeline.js on top
+   of the server `.pipeline-card` fragment; both names share the card skin. */
+.pipeline-card,
+.deal-card {
     padding: 12px;
     background: var(--bg, var(--palette-0a0a0a));
     border: 1px solid var(--border, var(--palette-2a2a2a));
@@ -42,14 +46,48 @@
     transition: all 0.15s ease;
 }
 
-.pipeline-card:hover {
+.pipeline-card:hover,
+.deal-card:hover {
     border-color: var(--accent, var(--palette-d4f505));
     transform: translateY(-2px);
     box-shadow: 0 4px 12px var(--id-overlay);
 }
 
-.pipeline-card:active {
+.pipeline-card:active,
+.deal-card:active {
     cursor: grabbing;
+}
+
+/* Server card body (/api/crm/pipeline?stage=): title, amount and contact. */
+.lead-title,
+.deal-title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text, var(--palette-f8fafc));
+}
+
+.lead-value,
+.deal-amount {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--accent, var(--palette-d4f505));
+}
+
+.lead-probability {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--palette-888888));
+}
+
+.lead-contact,
+.deal-contact {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--palette-888888));
+}
+
+/* The contact is the card's link: the whole card opens the record panel. */
+.deal-card:hover .deal-contact {
+    color: var(--accent, var(--palette-d4f505));
+    text-decoration: underline;
 }
 
 .pipeline-card-header {

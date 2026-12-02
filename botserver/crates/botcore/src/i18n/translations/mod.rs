@@ -32,7 +32,12 @@ pub fn get_translations_json(locale: &Locale) -> serde_json::Value {
     let mut translations = serde_json::Map::new();
 
     for key in translation_keys() {
-        let value = t(locale, &key);
+        // #3016 — serve the raw template: the browser substitutes
+        // `{ $param }` at render time, so an interpolated value would arrive
+        // with its placeholders already stripped ("Version " instead of
+        // "Version { $n }"). The interpolated `t()` value stays the fallback
+        // for a key the bundle does not carry as a template.
+        let value = botlib::i18n::template(locale, &key).unwrap_or_else(|| t(locale, &key));
         if value.contains('[') && value == format!("[{key}]") {
             log::warn!(
                 "i18n: Missing translation for key: {} in locale: {:?}",

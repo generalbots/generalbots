@@ -2,6 +2,12 @@
 
 window.CampStudio = window.CampStudio || {};
 
+function campaignsT(key, fallback, params) {
+  return typeof window.gbT === "function"
+    ? window.gbT(key, fallback, params)
+    : fallback;
+}
+
 window.CampStudio.actions = {
 
   showModal(id) {
@@ -10,7 +16,11 @@ window.CampStudio.actions = {
     if (!modal) return;
     var title = document.getElementById("campaign-modal-title");
     st.editingId = id || null;
-    if (title) title.textContent = id ? "Edit Campaign" : "Create Campaign";
+    if (title) {
+      title.textContent = id
+        ? campaignsT("campaigns-edit-title", "Edit Campaign")
+        : campaignsT("campaigns-create-title", "Create Campaign");
+    }
     modal.style.display = "flex";
     document.body.style.overflow = "hidden";
 
@@ -121,7 +131,7 @@ window.CampStudio.actions = {
     if (!dialog || !listSel) return;
 
     try {
-      var resp = await fetch("/api/crm/lists");
+      var resp = await fetch("/api/crm/lists", { headers: window.CampStudio.authHeaders() });
       if (!resp.ok) throw new Error("Failed to load lists: " + resp.status);
       var lists = await resp.json();
       listSel.innerHTML = lists.map(function (l) {
@@ -166,18 +176,60 @@ window.CampStudio.actions = {
     try {
       var resp = await fetch("/api/crm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ list_id: listId, channels: channels }),
       });
       var data = await resp.json();
       if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
       if (status) status.style.display = "none";
       this.closePublish();
-      GBModal.alert("Published: " + data.sent + " sent, " + data.failed + " failed across " + channels.join(", ") + ".");
+      // #3078 — report every counter the server sent back. A channel that only
+      // skipped recipients (no consent, no provider) must never read as sent.
+      var totals = { sent: 0, failed: 0, skipped: 0 };
+      Object.keys(data.channels || {}).forEach(function (name) {
+        var row = data.channels[name] || {};
+        totals.sent += Number(row.sent) || 0;
+        totals.failed += Number(row.failed) || 0;
+        totals.skipped += Number(row.skipped) || 0;
+      });
+      var summary = campaignsT(
+        "campaigns-published-totals",
+        "Published: {sent} sent, {failed} failed, {skipped} skipped across {channels}.",
+        { sent: totals.sent, failed: totals.failed, skipped: totals.skipped, channels: channels.join(", ") }
+      );
+      var failedChannels = Object.keys(data.channel_errors || {});
+      if (failedChannels.length) {
+        summary += "\n" + campaignsT(
+          "campaigns-published-errors",
+          "No provider for: {channels}. Nothing was sent on those channels.",
+          { channels: failedChannels.join(", ") }
+        );
+      }
+      GBModal.alert(summary);
       window.CampStudio.monitor.load();
     } catch (err) {
       console.error("Publish error:", err);
       if (status) { status.style.display = "block"; status.textContent = "Error: " + err.message; }
+    }
+  },
+
+  // #3073 — draft approval gate. A draft is requested by its author and
+  // decided by another user; the server refuses a send until it is approved.
+  async requestApproval(id) {
+    try {
+      await window.CampStudio.api.approval(decodeURIComponent(id), "request");
+      window.CampStudio.monitor.load();
+    } catch (err) {
+      GBModal.alert(campaignsT("campaigns-failed-request-review", "Failed to request review: " + err.message, { message: err.message }));
+    }
+  },
+
+  async decideApproval(id, action) {
+    try {
+      await window.CampStudio.api.approval(decodeURIComponent(id), action);
+      window.CampStudio.monitor.load();
+    } catch (err) {
+      GBModal.alert(campaignsT("campaigns-failed-record-approval", "Failed to record approval: " + err.message, { message: err.message }));
     }
   },
 

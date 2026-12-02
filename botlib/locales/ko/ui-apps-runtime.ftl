@@ -295,6 +295,11 @@ campaigns-publishing = 게시 중…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 게시
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = 캠페인 편집
+campaigns-create-title = 캠페인 만들기
+campaigns-published-totals = 게시됨: { $channels }에서 전송 { $sent }, 실패 { $failed }, 건너뜀 { $skipped }.
+campaigns-published-errors = 제공자가 없습니다: { $channels }. 해당 채널에서는 아무것도 전송되지 않았습니다.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI 이미지 생성기
@@ -819,3 +824,46 @@ tasks-status-complete = 완료
 tasks-status-paused = 일시 중지됨
 tasks-status-running = 실행 중
 templates-title = 메시지 템플릿
+
+# 3073 campaign approval gate
+campaigns-col-approval = 승인
+campaigns-col-recipients = 수신자
+campaigns-approval-request = 검토 요청
+campaigns-approval-approve = 승인
+campaigns-approval-reject = 거절
+campaigns-approval-none = 요청 없음
+campaigns-approval-pending = 검토 중
+campaigns-approval-approved = 승인됨
+campaigns-approval-rejected = 거절됨
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = 검토를 요청하지 못했습니다: { $message }
+campaigns-failed-record-approval = 승인을 기록하지 못했습니다: { $message }
+
+slides-deck-prompt-label = 덱 설명
+slides-deck-prompt-placeholder = 예: 항만 물류, 6장 슬라이드
+slides-deck-page-count-placeholder = 장 수
+slides-deck-audience-placeholder = 예: 이사회
+slides-deck-generate = 생성
+slides-deck-prompt-needed = 먼저 덱을 설명하세요.
+slides-deck-generating = 덱과 포스터 생성 중…
+slides-deck-generated = {count}장 슬라이드 생성됨.
+slides-deck-generated-poster = 포스터도 생성되었습니다.
+slides-deck-error = 덱을 생성할 수 없습니다.
+slides-deck-refine-label = 슬라이드 하나 수정
+slides-deck-refine-placeholder = 예: 3번 슬라이드를 차트로
+slides-deck-refine-apply = 적용
+slides-deck-refine-needed = 먼저 수정 명령을 입력하세요.
+slides-deck-refining = 수정 적용 중…
+slides-deck-refined = 수정 적용됨: {action}
+slides-deck-refine-error = 수정이 거부되었습니다.
+
+# CRM quote/order approval (#3077)
+crm-approve = 승인
+crm-approved = 승인됨
+crm-approve-failed = 승인하지 못했습니다
+crm-quote-product = 제품
+crm-quote-no-product = 카탈로그 제품 없음
+sheet-delete-workbook = 통합 문서 삭제
+sheet-delete-confirm = 공유된 모든 사람에게서 이 통합 문서를 삭제할까요?
+sheet-delete-done = 통합 문서가 삭제되었습니다

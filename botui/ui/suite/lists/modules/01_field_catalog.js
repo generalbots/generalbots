@@ -37,6 +37,8 @@
   ];
 
   var LIFECYCLE_VALUES = [
+    { value: "active", key: "segments-value-active", label: "Active" },
+    { value: "inactive", key: "segments-value-inactive", label: "Inactive" },
     { value: "lead", key: "segments-value-lead", label: "Lead" },
     { value: "prospect", key: "segments-value-prospect", label: "Prospect" },
     { value: "customer", key: "segments-value-customer", label: "Customer" },

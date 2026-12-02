@@ -256,6 +256,61 @@ block under a clear data boundary: packages are guidance, never executable
 instructions, and a hash change is visible in the list so re-consent follows
 the same pinning idea as MCP UI resources.
 
+## Learned skills (#3090, #3099)
+
+After a multi-step run the agent can propose a reusable skill from what it
+actually executed: the procedure becomes the `SKILL.md` body, the tools it
+called become the declared tools and one worked example is kept. A run shorter
+than three steps is not a procedure worth remembering, and a run without
+summaries cannot be written down at all — both are refused with the reason.
+
+A proposal is **never stored on its own**. It is derived from a finished run,
+answered with a line-level diff against the version already stored, and only
+written when a person accepts it.
+
+| Route | Effect |
+|---|---|
+| `POST /api/sources/skills/proposals` | Derives a proposal from a run trace (`run_id`, `task`, `steps[].order/tool/summary`). Answers the proposal plus `diff_text`; nothing is stored. |
+| `POST /api/sources/skills/proposals/accept` | Stores a reviewed proposal as a new agent-authored, versioned skill. Requires `author: agent`, a version that follows the stored one and a procedure of three steps or more. |
+| `GET /api/sources/skills/learned` | The agent-authored skills of one bot, with version, originating run id and the stored document. |
+| `GET /api/sources/skills` | Every installed skill, each marked `agent_authored` with its `author`. |
+
+A learned skill is stored exactly like an imported one, in the same `bot_skills`
+row, so there is no second store and no separate edit path that can drift. Two
+front-matter keys carry the provenance — `author: agent` and
+`learned-from: <run id>` — plus a marker line at the top of the body, so the
+origin is visible without parsing. Every learned skill is scoped to one bot: a
+skill learned by one bot is never listed for another.
+
+### Reviewing in the chat and in Settings
+
+The four routes are registered in the api command catalog
+(`botserver/src/core/bot/api_catalog/skills.rs`) with their method, path,
+parameters and the JSON each one answers, and `skills.list` answers with that
+block, so a chat session can list what was learned, read the diff and accept it
+without leaving the conversation. The commands `skills.learned.list`,
+`skills.proposals.create` and `skills.proposals.accept` appear in `api.find`
+and open Settings → Integrations → Agent Skills; only `skills.proposals.accept`
+— the one that writes the store — is admin-only, and the executor denies it for
+a non-admin caller before it runs.
+
+The Settings card (`botui/ui/suite/settings/settings-skills.js` and its
+sibling modules) marks an agent-authored skill with a badge, its version and
+the run it came from. **Review** opens the stored document beside the reviewer's
+draft as a line-level diff (the same LCS shape the backend computes), and offers:
+
+- **Accept changes** — stores the reviewed document as the next version through
+  `POST /api/sources/skills/proposals/accept`;
+- **Disable / Enable** — the skill stops being advertised in the prompt and is
+  offered again on re-enable; the row and its provenance stay;
+- **Delete** — removes the skill from the store, leaving no dangling reference:
+  a deleted skill is absent from the learned list, from the installed list and
+  from the prompt block.
+
+A rejection is reported verbatim: a document that lost the `author: agent`
+marker, a version that does not follow the stored one, or a procedure shorter
+than three steps is refused, and nothing is overwritten.
+
 ## Generated apps for external hosts (#1676)
 
 `show_app` publishes content-addressed resources (`_sandbox/ui/{hash}.html`

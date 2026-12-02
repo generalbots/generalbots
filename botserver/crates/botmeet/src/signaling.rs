@@ -1,17 +1,11 @@
-use axum::extract::ws::{Message, WebSocket};
-use futures::{SinkExt, StreamExt};
-use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use botcore::shared::state::AppState;
-
 mod guard;
 
 pub use guard::authenticated_signaling_websocket;
-use guard::{target_in_room, ParticipantIdentity};
 
 pub const MAX_PARTICIPANTS_PER_ROOM: usize = 25;
 
@@ -124,6 +118,19 @@ pub struct RoomState {
 }
 
 pub type SignalingRooms = Arc<RwLock<HashMap<String, RoomState>>>;
+
+/// Process-wide signaling rooms. The authenticated upgrade reads the map from
+/// `AppState.extensions`, but nothing inserted it, so every connection built a
+/// fresh empty map and two participants of one room could never see or message
+/// each other (#3047/#3048).
+static SHARED_SIGNALING_ROOMS: std::sync::OnceLock<SignalingRooms> = std::sync::OnceLock::new();
+
+/// The one map every signaling connection must share.
+pub fn shared_signaling_rooms() -> SignalingRooms {
+    SHARED_SIGNALING_ROOMS
+        .get_or_init(new_signaling_rooms)
+        .clone()
+}
 
 pub fn new_signaling_rooms() -> SignalingRooms {
     Arc::new(RwLock::new(HashMap::new()))

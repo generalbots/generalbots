@@ -163,7 +163,10 @@ pub async fn handle_chat_message_htmx(
 pub async fn handle_chat_context(
     Form(payload): Form<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let context_id = payload.get("context_id").cloned().map_or_else(Default::default, |v| v);
+    let context_id = payload
+        .get("context_id")
+        .cloned()
+        .map_or_else(Default::default, |v| v);
     Html(format!(
         "<span class=\"context-active\" data-context-id=\"{}\">Context set</span>",
         html_escape(&context_id)
@@ -327,7 +330,13 @@ pub async fn handle_chat_models(
     let cfg = botcore::config::ConfigManager::new(state.conn.clone());
     let mut default_model = cfg
         .get_config(&bot_uuid, "llm-model", Some(""))
-        .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
     if default_model.is_empty() {
         default_model = std::env::var("LLM_MODEL").unwrap_or(Default::default());
     }
@@ -338,16 +347,25 @@ pub async fn handle_chat_models(
         .ok()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| {
-            cfg.get_config(&bot_uuid, "llm-url", Some(""))
-                .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v)
+            cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
+                |_| {
+                    log::warn!("defaulting after error at {}:{}", file!(), line!());
+                    Default::default()
+                },
+                |v| v,
+            )
         });
     let destination = super::chat_destination::destination_json(&endpoint);
 
     let tier = |id: &str, label: &str, tradeoff: &str| {
         let key = format!("llm-model-{id}");
-        let tier_model = cfg
-            .get_config(&bot_uuid, &key, Some(""))
-            .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        let tier_model = cfg.get_config(&bot_uuid, &key, Some("")).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
         let inherits_default = tier_model.trim().is_empty();
         let model = if inherits_default {
             default_model.clone()

@@ -135,7 +135,10 @@ impl<K: Eq + Hash + Clone, V> BoundedMap<K, V> {
 
     /// Marks entries that must survive eviction, e.g. in-flight run threads.
     #[must_use]
-    pub fn protecting(mut self, predicate: impl Fn(&K, &V) -> bool + Send + Sync + 'static) -> Self {
+    pub fn protecting(
+        mut self,
+        predicate: impl Fn(&K, &V) -> bool + Send + Sync + 'static,
+    ) -> Self {
         self.protect = Some(Arc::new(predicate));
         self
     }
@@ -174,7 +177,14 @@ impl<K: Eq + Hash + Clone, V> BoundedMap<K, V> {
         let now = now_ms();
         self.evict(now, reserve);
         let seq = self.bump();
-        self.entries.insert(key, Entry { value, seq, touched_ms: now });
+        self.entries.insert(
+            key,
+            Entry {
+                value,
+                seq,
+                touched_ms: now,
+            },
+        );
     }
 
     pub fn remove(&mut self, key: &K) -> Option<V> {
@@ -267,7 +277,11 @@ mod tests {
 
     #[test]
     fn cap_reached_evicts_oldest_insertion() {
-        let entries = vec![candidate("a", 1, 100), candidate("b", 2, 100), candidate("c", 3, 100)];
+        let entries = vec![
+            candidate("a", 1, 100),
+            candidate("b", 2, 100),
+            candidate("c", 3, 100),
+        ];
         assert_eq!(eviction_plan(&entries, 0, 100, 0, 2), vec!["a"]);
     }
 

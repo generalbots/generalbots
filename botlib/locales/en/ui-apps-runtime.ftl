@@ -523,6 +523,11 @@ campaigns-publishing = Publishing…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 Publish
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Edit Campaign
+campaigns-create-title = Create Campaign
+campaigns-published-totals = Published: { $sent } sent, { $failed } failed, { $skipped } skipped across { $channels }.
+campaigns-published-errors = No provider for: { $channels }. Nothing was sent on those channels.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI Image Generator
@@ -844,3 +849,46 @@ artifact-drawing-not-started = The drawing has not started yet
 app-kit-api-error = API error
 app-kit-download-complete = Download complete
 app-kit-download-failed = Download failed
+
+# 3073 campaign approval gate
+campaigns-col-approval = Approval
+campaigns-col-recipients = Recipients
+campaigns-approval-request = Request review
+campaigns-approval-approve = Approve
+campaigns-approval-reject = Reject
+campaigns-approval-none = Not requested
+campaigns-approval-pending = Pending review
+campaigns-approval-approved = Approved
+campaigns-approval-rejected = Rejected
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = Failed to request review: { $message }
+campaigns-failed-record-approval = Failed to record approval: { $message }
+
+slides-deck-prompt-label = Describe a deck
+slides-deck-prompt-placeholder = e.g. harbour logistics, 6 slides
+slides-deck-page-count-placeholder = Slides
+slides-deck-audience-placeholder = e.g. the board
+slides-deck-generate = Generate
+slides-deck-prompt-needed = Describe the deck first.
+slides-deck-generating = Generating the deck and the poster…
+slides-deck-generated = Generated {count} slides.
+slides-deck-generated-poster = A poster was created too.
+slides-deck-error = The deck could not be generated.
+slides-deck-refine-label = Refine one slide
+slides-deck-refine-placeholder = e.g. make slide 3 a chart
+slides-deck-refine-apply = Apply
+slides-deck-refine-needed = Write the refinement command first.
+slides-deck-refining = Applying the refinement…
+slides-deck-refined = Refinement applied: {action}
+slides-deck-refine-error = The refinement was refused.
+
+# CRM quote/order approval (#3077)
+crm-approve = Approve
+crm-approved = Approved
+crm-approve-failed = Approve failed
+crm-quote-product = Product
+crm-quote-no-product = No catalog product
+sheet-delete-workbook = Delete workbook
+sheet-delete-confirm = Delete this workbook for everyone it is shared with?
+sheet-delete-done = Workbook deleted

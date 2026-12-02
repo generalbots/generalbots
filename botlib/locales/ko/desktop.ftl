@@ -370,3 +370,9 @@ git-commit-placeholder = 메시지 (Ctrl+Enter로 커밋)
 collab-typing-one = { $name }님이 입력 중…
 collab-typing-two = { $first }님과 { $second }님이 입력 중…
 collab-typing-many = { $name }님 외 { $count }명이 입력 중…
+collab-presence-viewing = 열람 중: { $names }
+collab-presence-typing = 입력 중: { $names }
+share-email-placeholder = name@example.com
+
+docs-export-denied = 이 문서를 내보낼 권한이 없습니다.
+docs-save-denied = 이 문서를 편집할 권한이 없습니다.

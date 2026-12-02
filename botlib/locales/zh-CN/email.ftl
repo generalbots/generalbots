@@ -213,3 +213,11 @@ mail-signatures-empty-action = 创建签名
 mail-rules-empty-title = 还没有规则
 mail-rules-empty-desc = 规则会自动归档、加星或删除来信，例如某个发件人的所有邮件。
 mail-rules-empty-action = 创建规则
+
+mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = 移除附件
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = 包含附件

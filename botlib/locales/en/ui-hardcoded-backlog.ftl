@@ -84,3 +84,5 @@ docs-shared-notice = This document was shared as a read-only link.
 tax-issue-nfe = Issue NFe
 tax-issue-nfse = Issue NFSe
 tax-issue-cte = Issue CT-e
+docs-share-save-first = Save the document before sharing it.
+sheet-cell-comment-needs-save = Save the spreadsheet first, then comment on a cell.

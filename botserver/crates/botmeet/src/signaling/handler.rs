@@ -164,16 +164,10 @@ async fn handle_signaling_socket_inner(
                 ) {
                     log::warn!("Signaling room {room_id}: failed to send participant list: {e}");
                 }
-                broadcast_to_room(
-                    &rooms,
-                    &room_id,
-                    &new_pid,
-                    &serialize_signal(&OutgoingSignal::UserJoined {
-                        participant_id: new_pid.clone(),
-                        participant_name: new_pname.clone(),
-                    }),
-                )
-                .await;
+                // #3046 — notifying the existing peers here made them offer
+                // too, so both sides raced an SDP offer (glare) and ICE never
+                // completed. The newcomer owns the offer; peers learn about it
+                // from the offer itself and answer.
 
                 pid = Some(new_pid);
                 pname = Some(new_pname);
@@ -249,6 +243,14 @@ async fn handle_signaling_socket_inner(
                         }
                     }
                     drop(guard);
+                    // #3047 — the HTMX roster reads the meeting service, not
+                    // the signaling socket map; mirror the state so a
+                    // participant's own mute shows up for everyone.
+                    if let Some(ref name) = pname {
+                        crate::service::shared_meeting_service(&state)
+                            .set_audio_by_name(&room_id, name, !muted)
+                            .await;
+                    }
                     broadcast_to_room(
                         &rooms,
                         &room_id,
@@ -307,6 +309,14 @@ async fn handle_signaling_socket_inner(
                 info!("Room {room_id} empty, removed");
             }
         }
+        // #3046 — broadcast_to_room takes rooms.read(); holding the write guard
+        // here deadlocked signaling for the whole process on the first leave.
+        drop(guard);
+        // #3047 — also drop the row from the meeting-service roster the HTMX
+        // participant list renders; leaving used to keep a ghost participant.
+        crate::service::shared_meeting_service(&state)
+            .leave_room(&room_id, p)
+            .await;
         broadcast_to_room(
             &rooms,
             &room_id,

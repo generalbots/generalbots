@@ -246,7 +246,7 @@
     if (!host || typeof host.innerHTML === "undefined") return;
     if (!state.rules.length) { host.textContent = t("label-no-data", "No validation rules defined"); return; }
     var rowStyle = "display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--sheet-border,#334155);font-size:12px;";
-    var idStyle = "font-family:monospace;color:#93c5fd;min-width:44px;";
+    var idStyle = "font-family:monospace;color:var(--id-accent-text,#93c5fd);min-width:44px;";
     var btn = "margin-left:auto;padding:4px 8px;border:1px solid var(--sheet-border,#334155);border-radius:4px;background:transparent;color:#fca5a5;cursor:pointer;font-size:11px;";
     host.innerHTML = state.rules.map(function (rule) {
       return '<div style="' + rowStyle + '"><span style="' + idStyle + '">' + esc(rule.id) + '</span>' +

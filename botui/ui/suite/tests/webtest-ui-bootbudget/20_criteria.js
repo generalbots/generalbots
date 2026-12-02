@@ -37,11 +37,11 @@ var CHAT_DEFERRED = [
 
 test("[STATIC] chat defers optional modules while desktop keeps its boot graph", function () {
   equal(measure(DESKTOP).deferAsync, 0, "desktop deferAsync");
-  equal(measure(CHAT).deferAsync, 13, "chat deferAsync");
+  equal(measure(CHAT).deferAsync, 15, "chat deferAsync");
 });
 
 test("[STATIC] progressive defer adoption is present across shipped suite HTML", function () {
-  equal(all().total.deferAsync, 13, "suite-wide deferAsync");
+  equal(all().total.deferAsync, 15, "suite-wide deferAsync");
   assert(all().total.blockingScriptSrc < all().total.scriptSrc,
     "deferred scripts must not be counted as blocking");
 });
@@ -113,7 +113,7 @@ test("[STATIC][GAP] no content hashing on stylesheet refs (only ?v=N cache-busti
   equal(measure(DESKTOP).hashedCss, 0, "desktop hashed refs");
   equal(measure(CHAT).hashedCss, 0, "chat hashed refs");
   assert(all().total.versionedCss > 0, "expected version-query refs to be present");
-  assert(measure(DESKTOP).versionedCss === 31 && measure(CHAT).versionedCss === 22,
+  assert(measure(DESKTOP).versionedCss === 31 && measure(CHAT).versionedCss === 23,
     "entry-page version-query refs changed");
 });
 

@@ -42,18 +42,20 @@ var DESKTOP = "desktop.html";
 var CHAT = "partials/chat.html";
 var PROJECTOR = "chat/projector.html";
 
-test("[BASELINE-OBSERVE] 215 shipped suite HTML files scanned, tests/ excluded", function () {
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): three new shipped suite HTML files. Characterization, not a target.
+test("[BASELINE-OBSERVE] 220 shipped suite HTML files scanned, tests/ excluded", function () {
   var a = all();
-  equal(a.files.length, 215, "HTML file count");
+  equal(a.files.length, 220, "HTML file count");
   assert(a.files.every(function (rel) { return rel.indexOf("tests/") !== 0 && rel.indexOf("tests/") < 0; }),
     "tests/ leaked into the scan set");
 });
 
-test("[BASELINE-OBSERVE] desktop.html: 104 script tags, 103 src, 103 blocking, 1 inline, 0 defer/async", function () {
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): desktop.html gained two blocking script tags (+2 scripts, +2 src, +2 blocking). Characterization, not a target.
+test("[BASELINE-OBSERVE] desktop.html: 106 script tags, 105 src, 105 blocking, 1 inline, 0 defer/async", function () {
   var d = measure(DESKTOP);
-  equal(d.scripts, 104, "scripts");
-  equal(d.scriptSrc, 103, "scriptSrc");
-  equal(d.blockingScriptSrc, 103, "blockingScriptSrc");
+  equal(d.scripts, 106, "scripts");
+  equal(d.scriptSrc, 105, "scriptSrc");
+  equal(d.blockingScriptSrc, 105, "blockingScriptSrc");
   equal(d.inlineScript, 1, "inlineScript");
   equal(d.deferAsync, 0, "deferAsync");
 });
@@ -62,17 +64,17 @@ test("[BASELINE-OBSERVE] desktop.html: 43 stylesheet links", function () {
   equal(measure(DESKTOP).stylesheet, 43, "stylesheet");
 });
 
-test("[BASELINE-OBSERVE] partials/chat.html: 66 script tags, 65 src, 52 blocking, 1 inline, 13 defer/async", function () {
+test("[BASELINE-OBSERVE] partials/chat.html: 68 script tags, 67 src, 52 blocking, 1 inline, 15 defer/async", function () {
   var c = measure(CHAT);
-  equal(c.scripts, 66, "scripts");
-  equal(c.scriptSrc, 65, "scriptSrc");
+  equal(c.scripts, 68, "scripts");
+  equal(c.scriptSrc, 67, "scriptSrc");
   equal(c.blockingScriptSrc, 52, "blockingScriptSrc");
   equal(c.inlineScript, 1, "inlineScript");
-  equal(c.deferAsync, 13, "deferAsync");
+  equal(c.deferAsync, 15, "deferAsync");
 });
 
-test("[BASELINE-OBSERVE] partials/chat.html: 24 stylesheet links", function () {
-  equal(measure(CHAT).stylesheet, 24, "stylesheet");
+test("[BASELINE-OBSERVE] partials/chat.html: 25 stylesheet links", function () {
+  equal(measure(CHAT).stylesheet, 25, "stylesheet");
 });
 
 test("[BASELINE-OBSERVE] chat/projector.html: 2 script tags, 2 blocking, 3 stylesheets", function () {
@@ -85,14 +87,15 @@ test("[BASELINE-OBSERVE] chat/projector.html: 2 script tags, 2 blocking, 3 style
   equal(p.stylesheet, 3, "stylesheet");
 });
 
-test("[BASELINE-OBSERVE] suite totals: 1220 scripts, 1167 src, 1154 blocking, 53 inline, 527 stylesheets, 13 defer/async", function () {
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): suite-wide totals grew — +23 scripts, +23 src, +23 blocking and +4 stylesheet links; inline and defer/async unchanged. Characterization, not a target.
+test("[BASELINE-OBSERVE] suite totals: 1260 scripts, 1207 src, 1192 blocking, 53 inline, 534 stylesheets, 15 defer/async", function () {
   var t = all().total;
-  equal(t.scripts, 1220, "scripts");
-  equal(t.scriptSrc, 1167, "scriptSrc");
-  equal(t.blockingScriptSrc, 1154, "blockingScriptSrc");
+  equal(t.scripts, 1260, "scripts");
+  equal(t.scriptSrc, 1207, "scriptSrc");
+  equal(t.blockingScriptSrc, 1192, "blockingScriptSrc");
   equal(t.inlineScript, 53, "inlineScript");
-  equal(t.stylesheet, 527, "stylesheet");
-  equal(t.deferAsync, 13, "deferAsync");
+  equal(t.stylesheet, 534, "stylesheet");
+  equal(t.deferAsync, 15, "deferAsync");
 });
 
 test("[BASELINE-OBSERVE] entry-page graph is a subset of the suite-wide graph", function () {
@@ -108,14 +111,15 @@ test("[BASELINE-OBSERVE] entry-page graph is a subset of the suite-wide graph", 
     "script tag decomposition is inconsistent");
 });
 
-test("[BASELINE-OBSERVE] issue-era figures (86/32 desktop, 81/19 chat) drifted from today's 103/43 and 52/24", function () {
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): desktop blocking scripts 103 -> 105, stylesheets and chat counts unchanged. Characterization, not a target.
+test("[BASELINE-OBSERVE] issue-era figures (86/32 desktop, 81/19 chat) drifted from today's 105/43 and 52/25", function () {
   var d = measure(DESKTOP);
   var c = measure(CHAT);
   assert(d.blockingScriptSrc !== 86 || d.stylesheet !== 32,
     "desktop counts unexpectedly match the 2025 issue snapshot exactly");
   assert(c.blockingScriptSrc !== 81 || c.stylesheet !== 19,
     "chat counts unexpectedly match the 2025 issue snapshot exactly");
-  assert(d.blockingScriptSrc === 103 && d.stylesheet === 43 &&
-         c.blockingScriptSrc === 52 && c.stylesheet === 24,
+  assert(d.blockingScriptSrc === 105 && d.stylesheet === 43 &&
+         c.blockingScriptSrc === 52 && c.stylesheet === 25,
     "current measured counts changed — update this observation deliberately");
 });

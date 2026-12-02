@@ -244,6 +244,9 @@ meet-new-meeting = 新会议
 meet-join-meeting = 加入会议
 meet-active-rooms = 活动室
 meet-room-title = 会议室
+meet-room-label = 会议室：{ $name }
+meet-connected = 已连接
+meet-disconnected = 已断开
 meet-record = 录制
 meet-camera = 相机
 meet-share = 分享
@@ -391,6 +394,8 @@ calendar-import-export = 导入 / 导出
 
 # semantic i18n key (#2542)
 calendar-popup-event-title = 活动标题
+calendar-delete-confirm = 删除此活动？
+calendar-attendees-label = 参与者：
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = 会议室 A
@@ -650,3 +655,20 @@ calendar-state-empty-calendars-desc = 日历用来存放日程。创建一个即
 calendar-state-empty-upcoming-title = 没有安排
 calendar-state-empty-upcoming-desc = 接下来的日程会显示在这里，让您不会措手不及。
 calendar-state-empty-upcoming-action = 安排日程
+
+mail-rsvp-subject = 已接受会议邀请: {$title}
+mail-rsvp-body = 我接受您的会议邀请。时间：{$when}
+
+calendar-event-attendees-help = 用逗号分隔电子邮件地址；每位受邀者都会收到邀请。
+calendar-invite-subject = 会议: {$title}
+calendar-invite-body = 邀请您参加 {$title}。时间: {$when}。地点: {$location}。请接受或拒绝此邀请。 Event ID: {$id}.
+calendar-invites-sent = 已发送邀请: {$sent}
+calendar-save-failed = 保存事件失败
+mail-rsvp-declined-subject = 已拒绝会议邀请: {$title}
+mail-rsvp-declined-body = 我拒绝您的会议邀请。时间: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = 评论
+tasks-comments-select-task = 请先选择要评论的任务。
+tasks-comments-title = 任务 #{$taskId} 评论
+tasks-share-button = 共享任务
+tasks-share-title = 共享任务 #{$taskId}

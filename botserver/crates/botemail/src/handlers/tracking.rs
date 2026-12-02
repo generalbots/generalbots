@@ -117,7 +117,9 @@ pub async fn serve_tracking_pixel(
             log::warn!("Tracking status update task failed for {tracking_id}: {e}");
         }
 
-        info!("Email read tracked: tracking_id={}, ip={:?}", tracking_id, client_ip);
+        // The reader's IP is stored with the receipt but never logged: logs
+        // must not contain internal addresses (AGENTS.md, Secrets & IPs).
+        info!("Email read tracked: tracking_id={tracking_id}");
     } else {
         warn!("Invalid tracking ID received: {}", tracking_id);
     }
@@ -222,6 +224,17 @@ pub async fn list_sent_emails_tracking(
     Ok(Json(ApiResponse { success: true, data: Some(result), message: None }))
 }
 
+/// The account filter, LIMIT and OFFSET are bound in that order. Keeping the
+/// SQL in one place lets the offline guard verify the placeholder count.
+pub(crate) fn tracking_list_sql(read_filter: &str) -> String {
+    format!(
+        "SELECT tracking_id, to_email, subject, sent_at, is_read, read_at, read_count \
+         FROM sent_email_tracking \
+         WHERE (account_id = $1 OR $1 = '00000000-0000-0000-0000-000000000000'::uuid){read_filter} \
+         ORDER BY sent_at DESC LIMIT $2 OFFSET $3"
+    )
+}
+
 fn list_tracking_records(
     pool: Arc<crate::models::DbPool>,
     query: ListTrackingQuery,
@@ -248,13 +261,24 @@ fn list_tracking_records(
         read_count: i32,
     }
 
-    let base_query = match query.filter.as_deref() {
-        Some("read") => "SELECT tracking_id, to_email, subject, sent_at, is_read, read_at, read_count FROM sent_email_tracking WHERE account_id = $1 AND is_read = true ORDER BY sent_at DESC LIMIT $2 OFFSET $3",
-        Some("unread") => "SELECT tracking_id, to_email, subject, sent_at, is_read, read_at, read_count FROM sent_email_tracking WHERE account_id = $1 AND is_read = false ORDER BY sent_at DESC LIMIT $2 OFFSET $3",
-        _ => "SELECT tracking_id, to_email, subject, sent_at, is_read, read_at, read_count FROM sent_email_tracking WHERE account_id = $1 ORDER BY sent_at DESC LIMIT $2 OFFSET $3",
+    // The query has three placeholders: $1 is the account filter, $2/$3 are
+    // LIMIT/OFFSET. Binding only two values made Postgres compare the LIMIT
+    // bigint with `account_id` and answer HTTP 500 (#3029). A nil UUID is the
+    // explicit "no account filter" sentinel instead of an extra SQL variant.
+    let account_id = query
+        .account_id
+        .as_deref()
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .unwrap_or_else(Uuid::nil);
+    let read_filter = match query.filter.as_deref() {
+        Some("read") => " AND is_read = true",
+        Some("unread") => " AND is_read = false",
+        _ => "",
     };
+    let base_query = tracking_list_sql(read_filter);
 
     let rows: Vec<TrackingRow> = diesel::sql_query(base_query)
+        .bind::<diesel::sql_types::Uuid, _>(account_id)
         .bind::<diesel::sql_types::BigInt, _>(limit)
         .bind::<diesel::sql_types::BigInt, _>(offset)
         .load(&mut db_conn)

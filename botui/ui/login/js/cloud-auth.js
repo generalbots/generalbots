@@ -156,6 +156,11 @@ async function handleLogin(e) {
   const liveEl = document.getElementById('login-live');
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
+  // OIDC relying parties land here with Zitadel's auth request ID. It is an
+  // opaque request identifier, never a token, and is sent only in the POST
+  // body — never in a URL or fragment.
+  var authParams = new URLSearchParams(window.location.search);
+  var authRequest = authParams.get('authRequestID') || authParams.get('authRequest') || '';
   const signingIn = _t('login-signing-in', 'Signing in…');
   const progress  = _t('login-auth-progress', 'Signing in, please wait…');
   const submitLabel = _t('login-submit', 'Sign In');
@@ -178,10 +183,16 @@ async function handleLogin(e) {
       headers: { 'Content-Type': 'application/json' },
       // #2090 — carry the chosen locale so the first dashboard render can
       // already be localized (the server ignores unknown fields today).
-      body: JSON.stringify({ email, password, locale: currentLocale() }),
+      body: JSON.stringify({
+        email,
+        password,
+        locale: currentLocale(),
+        ...(authRequest ? { authRequest } : {}),
+      }),
     });
     let res = await attempt(API_BASE);
-    if (res.status === 404) {
+    // The desktop fallback does not speak OIDC; never downgrade an OIDC flow.
+    if (res.status === 404 && !authRequest) {
       res = await attempt('/api');
     }
     const text = await res.text();
@@ -189,6 +200,18 @@ async function handleLogin(e) {
     try { data = JSON.parse(text); } catch (_) { data = { detail: text }; }
     if (!res.ok) {
       showFormError(errEl, liveEl, data.detail || data.error || _t('login-error-failed', 'Login failed. Check your credentials.'));
+      return;
+    }
+    // OIDC completion: the backend used the verified Zitadel session to
+    // finalize the auth request and returned only the callback URL. No
+    // session token or bearer token is ever placed in a URL.
+    if (data.redirect) {
+      if (!/^https:\/\//i.test(data.redirect)) {
+        showFormError(errEl, liveEl, _t('login-error-failed', 'Login failed. Check your credentials.'));
+        return;
+      }
+      succeeded = true;
+      window.location.assign(data.redirect);
       return;
     }
     const token = data.token || data.access_token;

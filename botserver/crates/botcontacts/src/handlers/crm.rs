@@ -229,35 +229,73 @@ pub async fn get_crm_stats(
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    let total_leads: i64 = crm_deals::table
-        .filter(crm_deals::branch_id.eq(branch_id))
-        .filter(crm_deals::closed_at.is_null())
+    // #3081 — one classifier for both counts. `total_leads` used to be every
+    // open deal and `total_opportunities` every deal whose `won` flag was
+    // still NULL, so the same rows were reported twice under two labels.
+    // Leads are open deals in a lead stage; opportunities are open deals that
+    // already advanced (or were converted from a lead).
+    let lead_stages: Vec<&str> = LEAD_STAGES.to_vec();
+    let opportunity_stages: Vec<&str> = OPPORTUNITY_STAGES.to_vec();
+
+    let open_deals = || {
+        crm_deals::table
+            .filter(crm_deals::branch_id.eq(branch_id))
+            .filter(crm_deals::closed_at.is_null())
+            .into_boxed::<diesel::pg::Pg>()
+    };
+    let won_deals = |since: Option<chrono::DateTime<Utc>>| {
+        let mut query = crm_deals::table
+            .filter(crm_deals::branch_id.eq(branch_id))
+            .filter(crm_deals::won.eq(true))
+            .into_boxed::<diesel::pg::Pg>();
+        if let Some(cutoff) = since {
+            query = query.filter(crm_deals::closed_at.ge(cutoff));
+        }
+        query
+    };
+
+    let total_leads: i64 = open_deals()
+        .filter(crm_deals::stage.is_null().or(crm_deals::stage.eq_any(lead_stages)))
         .count()
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    let total_opportunities: i64 = crm_deals::table
-        .filter(crm_deals::branch_id.eq(branch_id))
-        .filter(crm_deals::won.is_null())
+    let total_opportunities: i64 = open_deals()
+        .filter(
+            crm_deals::stage
+                .eq_any(opportunity_stages)
+                .or(crm_deals::lead_id.is_not_null()),
+        )
         .count()
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    let won_this_month: i64 = crm_deals::table
-        .filter(crm_deals::branch_id.eq(branch_id))
-        .filter(crm_deals::won.eq(Some(true)))
-        .filter(crm_deals::closed_at.ge(Utc::now() - chrono::Duration::days(31)))
+    // #3081 — the card compares against "Won This Month" as money, so the
+    // aggregate now carries both the count and the value of the same rows.
+    let month_cutoff = Utc::now() - chrono::Duration::days(31);
+    let won_this_month: i64 = won_deals(Some(month_cutoff))
         .count()
         .get_result(&mut conn)
         .unwrap_or(0);
-
-    // #1441 C7 — the summary card reported 0.0 regardless of the real pipeline.
-    let pipeline_value: Option<f64> = crm_deals::table
-        .filter(crm_deals::branch_id.eq(branch_id))
-        .filter(crm_deals::closed_at.is_null())
+    let won_this_month_value: Option<f64> = won_deals(Some(month_cutoff))
         .select(diesel::dsl::sum(crm_deals::value))
         .get_result(&mut conn)
         .unwrap_or(None);
+
+    // #1441 C7 — the summary card reported 0.0 regardless of the real pipeline.
+    // #3081 — pipeline is exactly the open set the card and the forecast show.
+    let pipeline_value: Option<f64> = open_deals()
+        .select(diesel::dsl::sum(crm_deals::value))
+        .get_result(&mut conn)
+        .unwrap_or(None);
+    let open_count: i64 = open_deals().count().get_result(&mut conn).unwrap_or(0);
+
+    let total_deals: i64 = crm_deals::table
+        .filter(crm_deals::branch_id.eq(branch_id))
+        .count()
+        .get_result(&mut conn)
+        .unwrap_or(0);
+    let won_deals_total: i64 = won_deals(None).count().get_result(&mut conn).unwrap_or(0);
 
     let total_campaigns: i64 = crate::schema::marketing_campaigns::table
         .filter(crate::schema::marketing_campaigns::branch_id.eq(branch_id))
@@ -265,19 +303,32 @@ pub async fn get_crm_stats(
         .get_result(&mut conn)
         .unwrap_or(0);
 
+    let pipeline_value = pipeline_value.unwrap_or(0.0);
+    let avg_deal_value = if open_count > 0 {
+        pipeline_value / open_count as f64
+    } else {
+        0.0
+    };
+
     let stats = CrmStats {
         total_contacts,
         total_accounts,
         total_leads,
         total_opportunities,
         total_campaigns,
-        pipeline_value: pipeline_value.unwrap_or(0.0),
+        pipeline_value,
         won_this_month,
-        conversion_rate: if total_leads > 0 {
-            (won_this_month as f64 / total_leads as f64) * 100.0
+        won_this_month_value: won_this_month_value.unwrap_or(0.0),
+        avg_deal_value,
+        // #3081 — won deals over all deals, the ratio the conversion card
+        // renders. The old month-only ratio divided by open leads, so it
+        // disagreed with the card by construction.
+        conversion_rate: if total_deals > 0 {
+            (won_deals_total as f64 / total_deals as f64) * 100.0
         } else {
             0.0
         },
+        currency: crate::ui::fragments::stats::dominant_currency(&mut conn, branch_id),
     };
 
     Ok(Json(stats))

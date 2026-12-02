@@ -32,8 +32,18 @@ impl DocDeltaEnvelope {
     pub fn finalize(file: impl Into<String>, app: impl Into<String>, rev: u64) -> Self {
         Self::new(file, app, rev, vec![serde_json::json!({"op":"finalize"})])
     }
-    pub fn error(file: impl Into<String>, app: impl Into<String>, rev: u64, message: impl Into<String>) -> Self {
-        Self::new(file, app, rev, vec![serde_json::json!({"op":"error","message": message.into()})])
+    pub fn error(
+        file: impl Into<String>,
+        app: impl Into<String>,
+        rev: u64,
+        message: impl Into<String>,
+    ) -> Self {
+        Self::new(
+            file,
+            app,
+            rev,
+            vec![serde_json::json!({"op":"error","message": message.into()})],
+        )
     }
 }
 
@@ -63,7 +73,13 @@ pub async fn emit(
 
 /// Infer target app id from a generated filename.
 pub fn app_for_filename(name: &str) -> &'static str {
-    match name.rsplit('.').next().unwrap_or("").to_lowercase().as_str() {
+    match name
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_lowercase()
+        .as_str()
+    {
         "docx" | "doc" | "odt" | "rtf" => "docs",
         "xlsx" | "xls" | "ods" | "csv" => "sheet",
         "pptx" | "ppt" | "odp" => "slides",
@@ -83,7 +99,11 @@ const MAX_CONTENT_BLOCKS: usize = 400;
 /// need a document parser and stay finalize-only for now.
 pub fn is_text_artifact(name: &str) -> bool {
     matches!(
-        name.rsplit('.').next().unwrap_or("").to_lowercase().as_str(),
+        name.rsplit('.')
+            .next()
+            .unwrap_or("")
+            .to_lowercase()
+            .as_str(),
         "md" | "markdown" | "txt"
     )
 }

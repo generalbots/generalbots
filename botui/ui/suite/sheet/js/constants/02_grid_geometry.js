@@ -180,7 +180,23 @@
     return { start: start, end: Math.min(this.totalCols, end) };
   };
 
+  // #3052 — the id this grid is bound to, read from its own instance only:
+  // the globals (__LOADED_SHEET/__SHEET_INITIAL_ID) belong to whichever window
+  // was last active and must never decide another window's read.
+  function boundSheetId(inst) {
+    if (!inst) return "";
+    return (inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId || "";
+  }
+  D.boundSheetId = boundSheetId;
+
   VirtualGrid.requestRange = function (afterApply) {
+    // #3052 — the window may boot before it is bound to a workbook. Never read
+    // a range for the placeholder id: the deep-link load owns that first read,
+    // and a reply for "current" used to paint over the workbook it opened.
+    if (this.skipFirstRange) {
+      this.skipFirstRange = false;
+      return;
+    }
     if (!this.viewportHeight) return;
     const range = this.visibleRowRange();
     const cols = this.visibleColRange();
@@ -191,11 +207,16 @@
     // Render row numbers IMMEDIATELY — don't wait for API
     this.renderRowHeaders(range);
 
+    const inst = this.instance;
+    const issuedId = boundSheetId(inst);
     const seq = ++this.requestSeq;
     var self = this;
     D.SheetAPI.getRange(range.start, cols.start, range.end - 1, cols.end - 1, this.instance || this)
       .then(function (data) {
         if (seq !== self.requestSeq) return;
+        // #3052 — the window may have been rebound to another workbook while
+        // this read was in flight; those cells belong to the old id.
+        if (inst && boundSheetId(inst) !== issuedId) return;
         // Apply the server's recalculated cells: dependents of an edited
         // cell are already cached locally, so skipping existing keys kept
         // stale values on screen until a reload.

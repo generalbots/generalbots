@@ -3,6 +3,7 @@ pub mod audio;
 pub mod cctv;
 pub mod clip;
 pub mod export;
+pub mod image_to_video;
 pub mod keyframe;
 pub mod layer;
 pub mod media;

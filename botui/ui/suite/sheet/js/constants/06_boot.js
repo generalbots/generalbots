@@ -246,6 +246,10 @@
     }
   }
   window.initToolbar = initToolbar;
+  // #3050 — a workbook loads after boot, so the collab transport connected at
+  // boot with the placeholder id "current". The sidebar calls this hook after a
+  // load so presence and cursors are scoped to the real workbook.
+  window.__gbSheetInitCollab = initCollab;
 
   window.addEventListener("resize", function () {
     var g = activeGrid();
@@ -375,6 +379,15 @@
         }
         if (!grid) return;
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
+        // #3052 — a window that boots with the placeholder id ("current") or no
+        // id at all must not read a range yet: a deep link into a shared
+        // workbook arrives moments later, and the late reply for the
+        // placeholder painted another workbook over it. The load re-inits the
+        // grid with the real id, which reads the range normally.
+        var bootId = (inst && inst.loadedSheet && inst.loadedSheet.id) ||
+          (inst && inst.sheetId) || (myData && myData.loadedSheet && myData.loadedSheet.id) || "";
+        var realBoot = D.isRealSheetId ? D.isRealSheetId(bootId) : (bootId && bootId !== "current" && bootId !== "loading");
+        if (inst && !realBoot) grid.skipFirstRange = true;
         grid.init(host);
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
 

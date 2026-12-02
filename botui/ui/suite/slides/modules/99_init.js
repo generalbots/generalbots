@@ -31,6 +31,7 @@ function pointDeckAt(id) {
     id = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || id;
   }
   window.__SLIDES_PRESENTATION_ID = id;
+  if (window.gbSlidesRebindCollab) window.gbSlidesRebindCollab();
   var titleEl = slidesScope().querySelector('#presTitle');
   if (titleEl) {
     titleEl.setAttribute('hx-vals', JSON.stringify({ id: id, action: 'rename' }));
@@ -183,7 +184,6 @@ function slidesInit() {
   injectCanvasStyles();
   initSidebar();
   initAuth();
-  initCollab();
   window.SlidesCanvas = SlideCanvas;
   if (window.SlidesPresenter && window.SlidesPresenter.refreshPresenterStatus) {
     window.SlidesPresenter.refreshPresenterStatus();
@@ -215,6 +215,9 @@ function slidesInit() {
     // No specific deck requested: start a fresh blank deck with a unique id.
     loadNewBlankDeck();
   }
+  // #3055 — connect only once a deck id exists; the blank path minted one above
+  // and the load paths set it synchronously before their fetch.
+  initCollab();
   if (!window.__gbSlidesDeepLinkBound) {
     window.__gbSlidesDeepLinkBound = true;
     document.addEventListener('gb:deep-link', function (event) {

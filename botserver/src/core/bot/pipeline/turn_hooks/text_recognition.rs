@@ -149,7 +149,10 @@ mod platform {
         stream.Seek(0)?;
         let decoder = BitmapDecoder::CreateAsync(stream)?.get()?;
         let largest = f64::from(OcrEngine::MaxImageDimension()?);
-        let (width, height) = (f64::from(decoder.PixelWidth()?), f64::from(decoder.PixelHeight()?));
+        let (width, height) = (
+            f64::from(decoder.PixelWidth()?),
+            f64::from(decoder.PixelHeight()?),
+        );
         // The engine refuses an image larger than its maximum on either side.
         let scale = scale.min(largest / width.max(height).max(1.0));
         let transform = BitmapTransform::new()?;

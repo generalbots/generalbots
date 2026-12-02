@@ -133,6 +133,9 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     // and answers a read-only body. The link grants a view, never a write, so
     // no mutating Docs route is declared here.
     routes.capability("/api/docs/shared/:token");
+    // #3059 — the same read-only capability for a shared deck: the token names
+    // exactly one presentation and the handler never writes.
+    routes.capability("/api/slides/shared/:token");
 
     // ── Inbound provider webhooks (handler verifies the call) ───────────────
     // Meta verification challenge (GET) and message delivery (POST, signed
@@ -149,6 +152,11 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.webhook(Method::POST, "/webhook/telegram/:bot_name");
 
     // ── Browser redirects authenticated by a signed state ───────────────────
+    // A read receipt is a 1x1 image fetched by the recipient's mail client,
+    // which has no session. The only identifier is an unguessable UUID and the
+    // response is a fixed GIF; no tenant data is returned. The handler records
+    // the read timestamp and address server-side.
+    routes.webhook(Method::GET, "/api/email/tracking/pixel/:tracking_id");
     routes.webhook(Method::GET, "/api/email/oauth/callback");
     routes.webhook(Method::GET, "/api/integrations/oauth/:provider/callback");
     routes.webhook(Method::GET, "/api/bots/:bot_id/integrations/oauth/:provider/callback");
@@ -435,6 +443,8 @@ mod tests {
         assert!(!is_public(Method::POST, "/api/docs/save"));
         assert!(!is_public(Method::POST, "/api/docs/autosave"));
         assert!(!is_public(Method::GET, "/api/docs/list"));
+        assert!(is_public(Method::GET, "/api/slides/shared/abcd"));
+        assert!(!is_public(Method::POST, "/api/slides/shared/abcd"));
     }
 
     #[test]

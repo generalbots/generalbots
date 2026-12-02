@@ -1,0 +1,209 @@
+[
+  {
+    "id": "ken-burns-in",
+    "name": "Ken Burns In",
+    "description": "Slow cinematic push into the still image.",
+    "thumbnail": "/video/templates/ken-burns-in.svg",
+    "category": "cinematic",
+    "prompt_pattern": "Slow push into {subject}, soft light, gentle camera drift",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.002,
+    "motion": {
+      "filter": "zoompan=z='min(zoom+0.0012,1.35)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 5000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  },
+  {
+    "id": "ken-burns-out",
+    "name": "Ken Burns Out",
+    "description": "Pull back from a tight crop to reveal the full frame.",
+    "thumbnail": "/video/templates/ken-burns-out.svg",
+    "category": "cinematic",
+    "prompt_pattern": "Pull back from {subject}, reveal the full frame, steady light",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.002,
+    "motion": {
+      "filter": "zoompan=z='if(eq(on,0),1.35,max(zoom-0.0012,1.0))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 5000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  },
+  {
+    "id": "pan-right",
+    "name": "Pan Right",
+    "description": "Horizontal camera move to the right across the image.",
+    "thumbnail": "/video/templates/pan-right.svg",
+    "category": "camera",
+    "prompt_pattern": "Pan right across {subject}, even pacing",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.002,
+    "motion": {
+      "filter": "zoompan=z='1.2':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 6000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  },
+  {
+    "id": "pan-left",
+    "name": "Pan Left",
+    "description": "Horizontal camera move to the left across the image.",
+    "thumbnail": "/video/templates/pan-left.svg",
+    "category": "camera",
+    "prompt_pattern": "Pan left across {subject}, even pacing",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.002,
+    "motion": {
+      "filter": "zoompan=z='1.2':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 6000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  },
+  {
+    "id": "pan-up",
+    "name": "Pan Up",
+    "description": "Vertical camera move from the bottom of the frame upward.",
+    "thumbnail": "/video/templates/pan-up.svg",
+    "category": "camera",
+    "prompt_pattern": "Tilt up over {subject}, smooth motion",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.002,
+    "motion": {
+      "filter": "zoompan=z='1.2':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*(1-on/{frames})':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 6000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  },
+  {
+    "id": "pan-down",
+    "name": "Pan Down",
+    "description": "Vertical camera move from the top of the frame downward.",
+    "thumbnail": "/video/templates/pan-down.svg",
+    "category": "camera",
+    "prompt_pattern": "Tilt down over {subject}, smooth motion",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.002,
+    "motion": {
+      "filter": "zoompan=z='1.2':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*on/{frames}':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 6000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  },
+  {
+    "id": "diagonal-drift",
+    "name": "Diagonal Drift",
+    "description": "Diagonal camera drift combining a horizontal and vertical move.",
+    "thumbnail": "/video/templates/diagonal-drift.svg",
+    "category": "camera",
+    "prompt_pattern": "Drift diagonally across {subject}, calm handheld feel",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.0025,
+    "motion": {
+      "filter": "zoompan=z='1.25':x='(iw-iw/zoom)*on/{frames}':y='(ih-ih/zoom)*(1-on/{frames})':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 6000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  },
+  {
+    "id": "portrait-push",
+    "name": "Portrait Push",
+    "description": "Vertical 9:16 push for social stories and reels.",
+    "thumbnail": "/video/templates/portrait-push.svg",
+    "category": "social",
+    "prompt_pattern": "Vertical push into {subject}, story-ready framing",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.0025,
+    "motion": {
+      "filter": "zoompan=z='min(zoom+0.0015,1.3)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={fps}",
+      "fps": 30,
+      "width": 1080,
+      "height": 1920
+    },
+    "limits": {
+      "default_duration_ms": 5000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 2160,
+      "max_output_height": 3840
+    }
+  },
+  {
+    "id": "soft-fade",
+    "name": "Soft Fade",
+    "description": "Still image with a gentle fade in and fade out.",
+    "thumbnail": "/video/templates/soft-fade.svg",
+    "category": "subtle",
+    "prompt_pattern": "Hold {subject} still, fade in and out gently",
+    "base_cost_usd": 0.0,
+    "cost_per_second_usd": 0.001,
+    "motion": {
+      "filter": "fade=t=in:st=0:d=1,fade=t=out:st={fade_out_st}:d=1",
+      "fps": 30,
+      "width": 1920,
+      "height": 1080
+    },
+    "limits": {
+      "default_duration_ms": 4000,
+      "min_duration_ms": 2000,
+      "max_duration_ms": 15000,
+      "max_output_width": 3840,
+      "max_output_height": 2160
+    }
+  }
+]

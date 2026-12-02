@@ -976,6 +976,8 @@ weba-created = Site created:
 weba-published = Site published.
 weba-unpublished = Site unpublished.
 weba-error = Could not load sites: 
+weba-submissions-count = Envois : 
+weba-submissions-campaign = Campagne : 
 theme-high-contrast = Contraste élevé
 
 # Shell switching (assistant / windowed suite)
@@ -1028,3 +1030,38 @@ lim-limit = Limite %n
 lim-renew = RENOUVELLE %s
 lim-renews-midnight = RENOUVELLE À MINUIT
 lim-renews-today = RENOUVELLE À %s
+
+# #3099 — learned skills (agent-authored badge, review, accept)
+settings-skills-unavailable = Compétences indisponibles
+settings-skills-unavailable-hint = Le service de sources n'a pas répondu.
+settings-skills-load-failed = Impossible de charger les compétences : { $error }
+settings-skills-empty = Aucune compétence installée
+settings-skills-empty-hint = Collez un paquet SKILL.md ci-dessus pour apprendre à ce bot une procédure réutilisable.
+settings-skills-count = { $installed } compétences installées, { $learned } apprises des exécutions
+settings-skills-paste-first = Collez d'abord un document SKILL.md
+settings-skills-importing = Importation…
+settings-skills-imported = { $name } importée
+settings-skills-import-failed = Échec de l'importation : { $error }
+settings-skill-agent-authored = Écrite par l'agent
+settings-skill-run = Apprise de l'exécution { $run }
+settings-skill-version = Version { $version }
+settings-skill-review = Examiner
+settings-skill-review-title = Examiner la compétence apprise
+settings-skill-draft = Document de la compétence apprise
+settings-skill-diff-summary = { $added } ajouts, { $removed } suppressions
+settings-skill-diff-truncated = … { $count } lignes de plus
+settings-skill-accept = Accepter les modifications
+settings-skill-accepted = { $name } acceptée en version { $version }
+settings-skill-accept-failed = Impossible d'accepter la révision : { $error }
+settings-skill-enabled = Activée
+settings-skill-disabled = Désactivée
+settings-skill-enable = Activer
+settings-skill-disable = Désactiver
+settings-skill-remove = Retirer
+settings-skill-delete = Supprimer
+settings-skill-remove-confirm = Supprimer la compétence { $name } ? Action irréversible.
+settings-skill-confirm-title = Confirmer
+settings-skill-removed = Compétence { $name } supprimée
+settings-skill-remove-failed = Échec de la suppression de la compétence : { $error }
+settings-skill-update-failed = Échec de la mise à jour de la compétence : { $error }
+settings-skill-close = Fermer

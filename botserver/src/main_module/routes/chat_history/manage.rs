@@ -8,7 +8,7 @@ use diesel::prelude::*;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::{HandlerError, bearer_user, db_error};
+use super::{bearer_user, db_error, HandlerError};
 
 #[derive(Deserialize)]
 struct RenameSessionBody {

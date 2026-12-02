@@ -7,7 +7,10 @@ use axum::http::HeaderMap;
 use crate::db;
 use botminutes::handlers as minutes;
 
-use super::minutes_app_forms::{complete_action, ensure_actions_table, update_document};
+use super::minutes_app_forms::{
+    apply_template, approve_document, complete_action, edit_document, ensure_actions_table,
+    meeting_modal, save_document, update_document,
+};
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
@@ -19,49 +22,58 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/suite/minutes/fragments/templates", get(templates))
         .route("/suite/minutes/fragments/signatures", get(signatures))
         .route("/suite/minutes/fragments/attendance/:id", get(attendance))
+        .route("/suite/minutes/forms/meeting-modal", get(meeting_modal))
+        .route("/suite/minutes/forms/edit/:id", get(edit_document))
+        .route("/api/minutes/forms/document/:id/approve", post(approve_document))
+        .route("/api/minutes/forms/document/:id/save", post(save_document))
+        .route("/api/minutes/forms/template/:name", post(apply_template))
         .route("/api/minutes/forms/action/:id/done", post(complete_action))
         .route("/api/minutes/forms/document/:id", post(update_document))
 }
 
-async fn upcoming() -> Result<Html<String>, (StatusCode, String)> {
-    match minutes::list_meetings(HeaderMap::new()).await {
+async fn upcoming(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    match minutes::list_meetings(headers).await {
         Ok(Json(value)) => {
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             if let Some(arr) = items.as_array() {
                 if arr.is_empty() {
                     return Ok(Html(render_meetings_empty()));
                 }
-                let cards = arr.iter().filter_map(|m| {
-                    let id = m.get("id")?.as_str()?.to_string();
-                    let title = m.get("title")?.as_str().unwrap_or("").to_string();
-                    let date = m.get("date")?.as_str().unwrap_or("").to_string();
-                    let time = m.get("time")?.as_str().unwrap_or("").to_string();
+                let count = arr.len();
+                let cards = arr.iter().map(|m| {
+                    let id = m.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    let title = m.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                    let date_full = m.get("date").and_then(|v| v.as_str()).unwrap_or("");
+                    // The card shows a calendar date; the API sends RFC 3339.
+                    let date = date_full.split('T').next().unwrap_or(date_full);
+                    let time = m.get("time").and_then(|v| v.as_str()).unwrap_or("");
                     let dur = m.get("duration_minutes").and_then(|v| v.as_u64()).unwrap_or(30);
-                    let loc = m.get("location").and_then(|v| v.as_str()).unwrap_or("Online").to_string();
-                    let status = m.get("status").and_then(|v| v.as_str()).unwrap_or("scheduled").to_string();
+                    let loc = m.get("location").and_then(|v| v.as_str()).unwrap_or("Online");
+                    let status = m.get("status").and_then(|v| v.as_str()).unwrap_or("scheduled");
                     let parts: Vec<String> = m.get("participants")
                         .and_then(|v| v.as_array())
                         .map(|a| a.iter().filter_map(|p| p.get("name").and_then(|n| n.as_str()).map(String::from)).collect())
                         .unwrap_or_else(Vec::new);
-                    Some(render_meeting_card(&MeetingCard {
-                        id: &id,
-                        title: &title,
-                        date: &date,
-                        time: &time,
+                    render_meeting_card(&MeetingCard {
+                        id,
+                        title,
+                        date,
+                        time,
                         duration_minutes: dur,
                         location: &loc,
                         status: &status,
                         participants: &parts,
-                    }))
+                    })
                 }).collect::<String>();
                 Ok(Html(format!(
-                    r##"<div class="min-upcoming" hx-get="/suite/minutes/fragments/upcoming" hx-trigger="every 60s" hx-swap="outerHTML">
+                    r##"<div class="min-upcoming" data-count="{count}" hx-get="/suite/minutes/fragments/upcoming" hx-trigger="every 60s" hx-swap="outerHTML">
   <header class="gb-toolbar">
 <button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/meeting-modal" hx-target="#min-meeting-modal" hx-swap="innerHTML">+ Agendar reunião</button>
   </header>
   <div class="min-meeting-grid">{cards}</div>
 </div>"##,
                     cards = cards,
+                    count = count,
                 )))
             } else {
                 Ok(Html(render_meetings_empty()))
@@ -138,40 +150,79 @@ fn render_meeting_card(card: &MeetingCard<'_>) -> String {
     )
 }
 
-async fn live() -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(r##"<section class="min-live" hx-get="/suite/minutes/fragments/live" hx-trigger="every 5s" hx-swap="outerHTML">
+/// #3049 — the live panel shows the branch's real in-progress meeting. The
+/// previous fragment hard-coded a rehearsal (Alice/Bruno, fake transcript and
+/// AI summary), which read as data that never existed.
+async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let empty = Html(
+        r##"<section class="min-live" hx-get="/suite/minutes/fragments/live" hx-trigger="every 30s" hx-swap="outerHTML">
+  <div class="gb-empty">Nenhuma reunião em andamento.</div>
+</section>"##
+            .to_string(),
+    );
+    let Ok(Json(value)) = minutes::list_meetings(headers).await else {
+        return Ok(empty);
+    };
+    let arr = value
+        .get("items")
+        .and_then(|items| items.as_array())
+        .cloned()
+        .unwrap_or_else(Default::default);
+    let Some(meeting) = arr.iter().find(|m| {
+        matches!(
+            m.get("status").and_then(|s| s.as_str()),
+            Some("in_progress" | "live" | "recording")
+        )
+    }) else {
+        return Ok(empty);
+    };
+    let title = htmx_escape(
+        meeting
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Reunião em andamento"),
+    );
+    let started = meeting
+        .get("date")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let participants: String = meeting
+        .get("participants")
+        .and_then(|v| v.as_array())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|p| p.get("name").and_then(|n| n.as_str()))
+                .map(|name| format!("<li class=\"online\">{}</li>", htmx_escape(name)))
+                .collect::<Vec<_>>()
+                .join("")
+        })
+        .unwrap_or_else(Default::default);
+    Ok(Html(format!(
+        r##"<section class="min-live" hx-get="/suite/minutes/fragments/live" hx-trigger="every 30s" hx-swap="outerHTML">
   <header class="min-live-header">
-<h3>Reunião em andamento</h3>
+<h3>{title}</h3>
 <span class="min-rec-dot"></span>
-<span id="min-timer">00:00</span>
-<button class="gb-btn" hx-post="/api/minutes/forms/recording/toggle" hx-swap="none">Pausar</button>
+<span id="min-timer">{started}</span>
   </header>
   <div class="min-live-grid">
 <article class="min-live-transcript">
-  <p><time>14:02</time> Alice: Vamos começar pela revisão do Q2.</p>
-  <p><time>14:03</time> Bruno: Os números de maio ficaram 12% acima da meta.</p>
-  <p class="min-live-placeholder">… transcrição em tempo real</p>
+  <p class="min-live-placeholder">A transcrição aparece na aba Transcrições quando a reunião terminar.</p>
 </article>
 <aside class="min-live-side">
   <h4>Participantes</h4>
-  <ul class="min-participants-list">
-    <li class="online">Alice Silva</li>
-    <li class="online">Bruno Costa</li>
-    <li class="muted">Carla Souza</li>
-  </ul>
-  <h4>Resumo IA</h4>
-  <ul class="min-ai-actions">
-    <li>Definir meta de Q2</li>
-    <li>Revisar budget de marketing</li>
-    <li>Escalar caso PR-1234</li>
-  </ul>
+  <ul class="min-participants-list">{participants}</ul>
 </aside>
   </div>
-</section>"##.to_string()))
+</section>"##,
+        title = title,
+        started = htmx_escape(&started),
+        participants = participants,
+    )))
 }
 
-async fn transcripts() -> Result<Html<String>, (StatusCode, String)> {
-    match minutes::list_transcripts(HeaderMap::new()).await {
+async fn transcripts(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    match minutes::list_transcripts(headers).await {
         Ok(Json(value)) => {
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             let arr = items.as_array().cloned().unwrap_or_else(Vec::new);
@@ -179,7 +230,7 @@ async fn transcripts() -> Result<Html<String>, (StatusCode, String)> {
                 return Ok(Html(r#"<div class="gb-empty">Nenhuma transcrição disponível.</div>"#.to_string()));
             }
             let cards = arr.iter().filter_map(|t| {
-                let meeting = t.get("meeting_id")?.as_str()?.to_string();
+                let meeting = t.get("title").and_then(|v| v.as_str()).filter(|v| !v.trim().is_empty()).or_else(|| t.get("meeting_id").and_then(|v| v.as_str()))?;
                 let content = t.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let created = t.get("created_at").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let wc = t.get("word_count").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -210,8 +261,8 @@ async fn transcripts() -> Result<Html<String>, (StatusCode, String)> {
     }
 }
 
-async fn documents() -> Result<Html<String>, (StatusCode, String)> {
-    match minutes::list_documents(HeaderMap::new()).await {
+async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    match minutes::list_documents(headers).await {
         Ok(Json(value)) => {
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             let arr = items.as_array().cloned().unwrap_or_else(Vec::new);
@@ -229,7 +280,7 @@ async fn documents() -> Result<Html<String>, (StatusCode, String)> {
                     r##"<tr>
 <td>{title}</td><td>v{v}</td><td><span class="gb-badge {cls}">{status}</span></td><td>{updated}</td>
 <td>
-  <button class="gb-btn" hx-get="/suite/minutes/forms/edit/{id}" hx-target="#min-doc-modal" hx-swap="innerHTML">Editar</button>
+  <button class="gb-btn" hx-get="/suite/minutes/forms/edit/{id}" hx-target="#min-edit-modal" hx-swap="innerHTML">Editar</button>
   <button class="gb-btn gb-btn-success" hx-post="/api/minutes/forms/document/{id}/approve" hx-swap="none" hx-trigger="click" hx-on::after-request="htmx.ajax('GET', '/suite/minutes/fragments/documents', '#min-documents-body')">Aprovar</button>
 </td>
 </tr>"##,
@@ -356,30 +407,119 @@ async fn templates() -> Result<Html<String>, (StatusCode, String)> {
 </div>"##.to_string()))
 }
 
-async fn signatures() -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(r##"<div class="gb-table-wrapper"><table class="gb-table">
-<thead><tr><th>Documento</th><th>Signatários</th><th>Status</th><th>Ações</th></tr></thead>
-<tbody>
-<tr><td>Ata Q1 2025</td><td>alice, bruno, carla</td><td><span class="gb-badge warn">pendente</span></td><td><button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/sign-pad/doc-001" hx-target="#min-sign-modal" hx-swap="innerHTML">Assinar</button></td></tr>
-<tr><td>Ata Q4 2024</td><td>alice, bruno</td><td><span class="gb-badge ok">assinado</span></td><td>—</td></tr>
-</tbody></table></div>"##.to_string()))
+/// #3049 — the signature list comes from `minutes_signatures` for the
+/// caller's branch; the old fragment rendered two invented minutes.
+async fn signatures(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let empty = Html(r#"<div class="gb-empty">Nenhuma assinatura registrada.</div>"#.to_string());
+    let Ok(Json(value)) = minutes::list_signatures(headers).await else {
+        return Ok(empty);
+    };
+    let arr = value
+        .get("items")
+        .and_then(|items| items.as_array())
+        .cloned()
+        .unwrap_or_else(Default::default);
+    if arr.is_empty() {
+        return Ok(empty);
+    }
+    let rows: String = arr
+        .iter()
+        .map(|row| {
+            let title = row
+                .get("document_title")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Documento");
+            let signer = row.get("signer").and_then(|v| v.as_str()).unwrap_or("");
+            let signed = row
+                .get("signed_at")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            format!(
+                "<tr><td>{}</td><td>{}</td><td><span class=\"gb-badge ok\">assinado</span></td><td>{}</td></tr>",
+                htmx_escape(title),
+                htmx_escape(signer),
+                htmx_escape(signed),
+            )
+        })
+        .collect();
+    Ok(Html(format!(
+        "<div class=\"gb-table-wrapper\"><table class=\"gb-table\">\
+         <thead><tr><th>Documento</th><th>Signatário</th><th>Status</th><th>Assinado em</th></tr></thead>\
+         <tbody>{rows}</tbody></table></div>"
+    )))
 }
 
-async fn attendance(Path(id): Path<String>) -> Result<Html<String>, (StatusCode, String)> {
+/// #3049 — attendance lists the meeting's recorded attendees instead of the
+/// four invented names the fragment used to ship.
+async fn attendance(
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Html<String>, (StatusCode, String)> {
+    let Ok(meeting_id) = uuid::Uuid::parse_str(&id) else {
+        return Ok(Html(format!(
+            "<div class=\"gb-empty\">Reunião inválida: {}</div>",
+            htmx_escape(&id)
+        )));
+    };
+    let attendees = match minutes::list_attendance(headers, meeting_id).await {
+        Ok(Json(value)) => value
+            .get("items")
+            .and_then(|items| items.as_array())
+            .cloned()
+            .unwrap_or_else(Default::default)
+            .iter()
+            .map(|row| {
+                let name = row.get("attendee").and_then(|v| v.as_str()).unwrap_or("");
+                let status = row.get("status").and_then(|v| v.as_str()).unwrap_or("confirmed");
+                let checked = if status == "confirmed" { " checked" } else { "" };
+                let label = match status {
+                    "confirmed" => "Confirmado",
+                    "declined" => "Recusado",
+                    "tentative" => "Talvez",
+                    other => other,
+                };
+                format!(
+                    "<li class=\"min-att-{}\"><label><input type=\"checkbox\" name=\"{}\"{}> {} <span class=\"min-att-status\">{}</span></label></li>",
+                    htmx_escape(status),
+                    htmx_escape(name),
+                    checked,
+                    htmx_escape(name),
+                    htmx_escape(label),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(""),
+        Err(_) => String::new(),
+    };
+    let list = if attendees.is_empty() {
+        "<li class=\"gb-empty\">Nenhum participante registrado.</li>".to_string()
+    } else {
+        attendees
+    };
+    // The modal this fragment feeds is where attendance is recorded, so the
+    // form must be here; the read-only list alone made the card's Presença
+    // button a dead end (#3042).
     Ok(Html(format!(
-        r##"<div class="min-attendance" hx-post="/api/minutes/forms/attendance/{id}" hx-swap="outerHTML">
+        r##"<div class="min-attendance">
   <h3>Confirmação de presença</h3>
-  <ul class="min-att-list">
-<li><label><input type="checkbox" name="alice" checked> Alice Silva</label></li>
-<li><label><input type="checkbox" name="bruno" checked> Bruno Costa</label></li>
-<li><label><input type="checkbox" name="carla"> Carla Souza</label></li>
-<li><label><input type="checkbox" name="diego"> Diego Lima</label></li>
-  </ul>
-  <footer class="gb-form-actions">
-<button type="button" class="gb-btn" onclick="document.getElementById('min-attendance-modal').style.display='none'">Fechar</button>
-<button type="submit" class="gb-btn gb-btn-primary">Salvar presença</button>
-  </footer>
+  <form onsubmit="return submitMinuteFormWithId(event, 'min-att-meeting-{id}', '/api/minutes/forms/attendance/')">
+    <input type="hidden" id="min-att-meeting-{id}" value="{id}">
+    <label>Participante <input type="text" name="attendee" required></label>
+    <label>Situação
+      <select name="status">
+        <option value="confirmed">Confirmado</option>
+        <option value="declined">Recusado</option>
+        <option value="tentative">Talvez</option>
+      </select>
+    </label>
+    <footer class="gb-form-actions">
+      <button type="button" class="gb-btn" onclick="document.getElementById('min-attendance-modal').hidden=true">Fechar</button>
+      <button type="submit" class="gb-btn gb-btn-primary">Registrar</button>
+    </footer>
+  </form>
+  <ul class="min-att-list">{list}</ul>
 </div>"##,
         id = htmx_escape(&id),
+        list = list,
     )))
 }

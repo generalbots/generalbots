@@ -173,7 +173,9 @@ fn build_query(source: &EntitySource, org_clause: Option<&str>) -> String {
         .filter
         .map(|f| format!(" AND ({f})"))
         .unwrap_or(Default::default());
-    let org = org_clause.map(|c| format!(" AND {c}")).unwrap_or(Default::default());
+    let org = org_clause
+        .map(|c| format!(" AND {c}"))
+        .unwrap_or(Default::default());
     format!(
         "SELECT {id} AS id, {title} AS title, {subtitle} AS subtitle \
          FROM {table} \
@@ -292,7 +294,13 @@ pub async fn handle_unified_search(
         out
     })
     .await
-    .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+    .map_or_else(
+        |_| {
+            log::warn!("defaulting after error at {}:{}", file!(), line!());
+            Default::default()
+        },
+        |v| v,
+    );
 
     Json(json!({ "results": results }))
 }

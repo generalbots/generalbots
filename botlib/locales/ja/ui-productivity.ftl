@@ -244,6 +244,9 @@ meet-new-meeting = 新しい会議
 meet-join-meeting = ミーティングに参加する
 meet-active-rooms = アクティブルーム
 meet-room-title = 会議室
+meet-room-label = 会議室: { $name }
+meet-connected = 接続済み
+meet-disconnected = 切断済み
 meet-record = 録画
 meet-camera = カメラ
 meet-share = シェアする
@@ -391,6 +394,8 @@ calendar-import-export = インポート / エクスポート
 
 # semantic i18n key (#2542)
 calendar-popup-event-title = イベントタイトル
+calendar-delete-confirm = このイベントを削除しますか？
+calendar-attendees-label = 参加者: 
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = 会議室A
@@ -650,3 +655,20 @@ calendar-state-empty-calendars-desc = カレンダーは予定を保持します
 calendar-state-empty-upcoming-title = 予定はありません
 calendar-state-empty-upcoming-desc = 次の予定がここに表示されるので、急な予定に慌てません。
 calendar-state-empty-upcoming-action = 予定を作成
+
+mail-rsvp-subject = 会議の招待を受け付けました: {$title}
+mail-rsvp-body = 会議の招待を受け付けました。日時: {$when}
+
+calendar-event-attendees-help = メールアドレスをカンマで区切ります。各招待者に招待状が送信されます。
+calendar-invite-subject = 会議: {$title}
+calendar-invite-body = {$title} に招待されました。日時: {$when}。場所: {$location}。この招待を受け付けるか拒否してください。 Event ID: {$id}.
+calendar-invites-sent = 送信した招待: {$sent}
+calendar-save-failed = イベントを保存できませんでした
+mail-rsvp-declined-subject = 会議の招待を拒否しました: {$title}
+mail-rsvp-declined-body = 会議の招待を拒否しました。日時: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = コメント
+tasks-comments-select-task = コメントするタスクを先に選択してください。
+tasks-comments-title = タスク #{$taskId} のコメント
+tasks-share-button = タスクを共有
+tasks-share-title = タスク #{$taskId} を共有

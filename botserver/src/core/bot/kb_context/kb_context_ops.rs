@@ -7,7 +7,11 @@ use botlib::kb_scope::KbTenantScope;
 
 use super::{KbContext, RagMode, SessionKbAssociation, SessionWebsiteAssociation};
 
-pub fn get_active_kbs(db_pool: &DbPool, session_id: Uuid, bot_id: Uuid) -> Vec<SessionKbAssociation> {
+pub fn get_active_kbs(
+    db_pool: &DbPool,
+    session_id: Uuid,
+    bot_id: Uuid,
+) -> Vec<SessionKbAssociation> {
     let mut conn = match db_pool.get() {
         Ok(c) => c,
         Err(e) => {

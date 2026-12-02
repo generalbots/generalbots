@@ -18,6 +18,38 @@ pub type GetDefaultBotFn = Arc<dyn Fn(&mut PgConnection) -> (Uuid, String) + Sen
 
 pub type SecretsProvider = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 
+/// Every reader that loads `EmailAccountBasicRow` must select all five
+/// columns. Dropping `last_error` made Diesel answer "Column `last_error` was
+/// not present in query" and turned search/threading into HTTP 500.
+pub const ACTIVE_ACCOUNT_SELECT: &str =
+    "SELECT id, email, display_name, is_primary, last_error \
+     FROM user_email_accounts WHERE user_id = $1 AND is_active = true";
+
+/// Resolve the `(branch_id, bot_id)` pair required by every `email_labels`
+/// insert. Both columns are NOT NULL / foreign-keyed, so inserting nils made
+/// label creation and bulk auto-create answer HTTP 500.
+pub fn workspace_ids(
+    conn: &mut diesel::PgConnection,
+    default_bot: &GetDefaultBotFn,
+) -> Result<(Uuid, Uuid), String> {
+    let (branch_id, _) = default_bot(conn);
+    #[derive(diesel::QueryableByName)]
+    #[diesel(check_for_backend(diesel::pg::Pg))]
+    struct BotIdRow {
+        #[diesel(sql_type = DieselUuid)]
+        id: Uuid,
+    }
+    let bot_id = diesel::sql_query(
+        "SELECT id FROM bots WHERE branch_id = $1 AND is_active = true \
+         ORDER BY is_default_for_branch DESC, created_at ASC LIMIT 1",
+    )
+    .bind::<DieselUuid, _>(branch_id)
+    .get_result::<BotIdRow>(conn)
+    .map(|row| row.id)
+    .map_err(|_| "No active bot for this workspace".to_string())?;
+    Ok((branch_id, bot_id))
+}
+
 #[derive(Clone)]
 pub struct AppState {
     pub pool: Arc<DbPool>,
@@ -234,6 +266,10 @@ pub struct EmailSummary {
     pub date: String,
     #[diesel(sql_type = Bool)]
     pub read: bool,
+    /// Whether the message carries parts; the list renders a paperclip so an
+    /// attachment is visible before opening the message (#3075 D4).
+    #[diesel(sql_type = Bool)]
+    pub has_attachments: bool,
 }
 
 pub struct EmailContent {
@@ -245,6 +281,9 @@ pub struct EmailContent {
     pub body: String,
     pub date: String,
     pub read: bool,
+    /// RFC 5322 Message-ID of this message; a reply carries it in
+    /// `In-Reply-To` so the answer stays in the same conversation (#3075).
+    pub message_id: Option<String>,
 }
 
 /// Maps a raw identity subject to the stable database UUID used for mail

@@ -218,16 +218,34 @@ pub async fn handle_get_range(
 ) -> Result<Json<RangeResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
-    let session = state
+    let session = match state
         .sessions
         .get_or_load(&state, &user_id, &req.sheet_id)
         .await
-        .map_err(|e| {
-            (
+    {
+        Ok(session) => session,
+        Err(_) if req.sheet_id == "current" => {
+            // The Sheet app boots an unsaved scratch workbook with the
+            // sentinel id "current". It has no Drive object yet, so a plain
+            // load 404s and the grid logs a console error on first paint.
+            // Give the user an in-memory workbook instead; saves persist it.
+            log::debug!("creating in-memory scratch sheet for user {user_id}");
+            state
+                .sessions
+                .insert(
+                    &user_id,
+                    &req.sheet_id,
+                    crate::storage::import::create_new_spreadsheet(&user_id),
+                )
+                .await
+        }
+        Err(e) => {
+            return Err((
                 StatusCode::NOT_FOUND,
                 Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+            ))
+        }
+    };
 
     let sheet = session.sheet.read().await;
 

@@ -370,3 +370,9 @@ git-commit-placeholder = メッセージ（Ctrl+Enter でコミット）
 collab-typing-one = { $name } が入力中…
 collab-typing-two = { $first } と { $second } が入力中…
 collab-typing-many = { $name } と他の { $count } 人が入力中…
+collab-presence-viewing = 表示中: { $names }
+collab-presence-typing = 入力中: { $names }
+share-email-placeholder = name@example.com
+
+docs-export-denied = このドキュメントをエクスポートする権限がありません。
+docs-save-denied = このドキュメントを編集する権限がありません。

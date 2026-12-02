@@ -64,10 +64,17 @@ fn the_note_names_every_exact_path_and_the_failures() {
 #[test]
 fn staged_files_last_until_the_next_message() {
     let session = Uuid::new_v4();
-    let file = StagedFile { vm_path: "/opt/vibe/conversations/c/data/a.png".to_string(), image: true };
+    let file = StagedFile {
+        vm_path: "/opt/vibe/conversations/c/data/a.png".to_string(),
+        image: true,
+    };
     record(session, vec![file.clone()]);
     assert_eq!(staged_for(session), vec![file.clone()]);
-    assert_eq!(staged_for(session), vec![file], "a retried attempt still sees them");
+    assert_eq!(
+        staged_for(session),
+        vec![file],
+        "a retried attempt still sees them"
+    );
     clear(session);
     assert!(staged_for(session).is_empty());
     assert!(is_image("A.JPG") && !is_image("a.pdf"));

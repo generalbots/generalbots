@@ -74,8 +74,9 @@ function familyCount(facts, prefix) {
   return { documented: documented, registered: registered };
 }
 
-test("[BASELINE-OBSERVE] 9 documented entries have no static registration", function () {
-  equal(FACTS.missing.length, 9, "documented-without-registration count");
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): DELETE /api/tasks/{id} is now documented without a static registration (9 -> 10). Characterization, not a target.
+test("[BASELINE-OBSERVE] 10 documented entries have no static registration", function () {
+  equal(FACTS.missing.length, 10, "documented-without-registration count");
   var sorted = FACTS.missing.slice().sort();
   assert(sorted.indexOf("POST /api/canvas/ai/design") >= 0, "stale canvas entry missing");
   assert(sorted.indexOf("POST /api/vibe/run/{run_id}/approve") >= 0, "stale vibe entry missing");
@@ -122,7 +123,8 @@ test("[BASELINE-OBSERVE] 16 duplicate method+path groups, 5 of them documented",
 });
 
 // Re-locked for the reviewed #2537 segment-preview change: one new /api/crm route.
-test("[BASELINE-OBSERVE] /api/\u0073ales is undocumented with 70 registrations; /api/crm has 60/94", function () {
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): CRM registrations 94 -> 100 (+6); documented counts and the retired sales tombstone are unchanged. Characterization, not a target.
+test("[BASELINE-OBSERVE] /api/\u0073ales is undocumented with 70 registrations; /api/crm has 60/100", function () {
   var sales = familyCount(FACTS, "/api/" + "sales");
   var crm = familyCount(FACTS, "/api/crm");
   var attendance = familyCount(FACTS, "/api/attendance");
@@ -130,7 +132,7 @@ test("[BASELINE-OBSERVE] /api/\u0073ales is undocumented with 70 registrations; 
   equal(sales.documented, 0, "documented /api/\u0073ales routes");
   equal(sales.registered, 70, "registered /api/\u0073ales routes");
   equal(crm.documented, 60, "documented /api/crm routes");
-  equal(crm.registered, 94, "registered /api/crm routes");
+  equal(crm.registered, 100, "registered /api/crm routes");
   equal(attendance.documented, 19, "documented /api/attendance routes");
   equal(attendant.documented, 17, "documented /api/attendant routes");
   observe("sales documented/registered", sales.documented + "/" + sales.registered);

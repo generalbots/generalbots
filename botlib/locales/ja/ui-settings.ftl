@@ -976,6 +976,8 @@ weba-created = Site created:
 weba-published = Site published.
 weba-unpublished = Site unpublished.
 weba-error = Could not load sites: 
+weba-submissions-count = 送信: 
+weba-submissions-campaign = キャンペーン: 
 theme-high-contrast = ハイコントラスト
 
 # Shell switching (assistant / windowed suite)
@@ -1028,3 +1030,38 @@ lim-limit = 上限 %n
 lim-renew = 更新 %s
 lim-renews-midnight = 午前0時に更新
 lim-renews-today = %s に更新
+
+# #3099 — learned skills (agent-authored badge, review, accept)
+settings-skills-unavailable = スキルを利用できません
+settings-skills-unavailable-hint = ソースサービスが応答しませんでした。
+settings-skills-load-failed = スキルを読み込めませんでした: { $error }
+settings-skills-empty = スキルはインストールされていません
+settings-skills-empty-hint = 上に SKILL.md パッケージを貼り付けると、このボットに再利用できる手順を教えられます。
+settings-skills-count = インストール済みスキル { $installed } 件、実行から学習したスキル { $learned } 件
+settings-skills-paste-first = まず SKILL.md ドキュメントを貼り付けてください
+settings-skills-importing = インポート中…
+settings-skills-imported = { $name } をインポートしました
+settings-skills-import-failed = インポートに失敗しました: { $error }
+settings-skill-agent-authored = エージェント作成
+settings-skill-run = 実行 { $run } から学習
+settings-skill-version = バージョン { $version }
+settings-skill-review = レビュー
+settings-skill-review-title = 学習したスキルのレビュー
+settings-skill-draft = 学習したスキルのドキュメント
+settings-skill-diff-summary = 追加 { $added } 行、削除 { $removed } 行
+settings-skill-diff-truncated = … ほか { $count } 行
+settings-skill-accept = 変更を承認
+settings-skill-accepted = { $name } をバージョン { $version } として承認しました
+settings-skill-accept-failed = レビューを承認できませんでした: { $error }
+settings-skill-enabled = 有効
+settings-skill-disabled = 無効
+settings-skill-enable = 有効にする
+settings-skill-disable = 無効にする
+settings-skill-remove = 削除
+settings-skill-delete = 削除
+settings-skill-remove-confirm = スキル { $name } を削除しますか？元に戻せません。
+settings-skill-confirm-title = 確認
+settings-skill-removed = スキル { $name } を削除しました
+settings-skill-remove-failed = スキルの削除に失敗しました: { $error }
+settings-skill-update-failed = スキルの更新に失敗しました: { $error }
+settings-skill-close = 閉じる

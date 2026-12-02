@@ -20,6 +20,12 @@ use super::evaluate::{
     candidate_matches, consent_flags, is_suppressed, ConsentFlags, SegmentCandidate,
     SUPPRESSED_STATUSES,
 };
+
+/// #3079 — a contact whose stored email opt-in is explicitly `false` is a
+/// suppression, even when its CRM lifecycle status is still active.
+fn email_opted_out(custom_fields: Option<&Value>) -> bool {
+    consent_flags(custom_fields).email == Some(false)
+}
 use super::model::{Segment, SegmentError, SegmentMeta};
 use super::validate::{compile_legacy_query, parse_segment, segment_fingerprint};
 
@@ -369,15 +375,23 @@ pub fn suppressed_crm_emails(
     conn: &mut PgConnection,
     branch_id: Uuid,
 ) -> Result<HashSet<String>, diesel::result::Error> {
-    let rows: Vec<Option<String>> = crm_contacts::table
+    let rows: Vec<(Option<String>, Option<Value>, String)> = crm_contacts::table
         .filter(crm_contacts::branch_id.eq(branch_id))
-        .filter(crm_contacts::status.eq_any(SUPPRESSED_STATUSES.to_vec()))
-        .select(crm_contacts::email)
-        .load::<Option<String>>(conn)?;
+        .select((
+            crm_contacts::email,
+            crm_contacts::custom_fields,
+            crm_contacts::status,
+        ))
+        .load::<(Option<String>, Option<Value>, String)>(conn)?;
     Ok(rows
         .into_iter()
-        .flatten()
-        .map(|email| email.trim().to_lowercase())
+        .filter_map(|(email, custom_fields, status)| {
+            let status_blocked = SUPPRESSED_STATUSES.contains(&status.trim().to_lowercase().as_str());
+            if !status_blocked && !email_opted_out(custom_fields.as_ref()) {
+                return None;
+            }
+            email.map(|address| address.trim().to_lowercase())
+        })
         .collect())
 }
 

@@ -55,7 +55,10 @@ fn in_process_with_feature(name: &str) -> bool {
         "banking.diagnosis" | "banking.import" => cfg!(feature = "banking"),
         "web.search" => cfg!(any(feature = "research", feature = "web-search")),
         "integrations.decline" => cfg!(feature = "integrations"),
-        "tasks.autotask.create" | "tasks.autotask.run" | "automations.create" | "automations.run" => {
+        "tasks.autotask.create"
+        | "tasks.autotask.run"
+        | "automations.create"
+        | "automations.run" => {
             cfg!(feature = "automations")
         }
         _ => false,
@@ -91,7 +94,13 @@ mod tests {
 
     #[test]
     fn in_process_commands_are_offered() {
-        for name in ["api.find", "api.exec", "apps.find", "drive.list", "drive.search"] {
+        for name in [
+            "api.find",
+            "api.exec",
+            "apps.find",
+            "drive.list",
+            "drive.search",
+        ] {
             assert!(is_chat_executable(name), "{name}");
         }
     }

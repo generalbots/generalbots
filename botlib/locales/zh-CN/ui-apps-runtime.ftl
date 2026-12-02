@@ -296,6 +296,11 @@ campaigns-publishing = 正在发布…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 发布
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = 编辑活动
+campaigns-create-title = 创建活动
+campaigns-published-totals = 已发布：{ $channels } 发送 { $sent }、失败 { $failed }、跳过 { $skipped }。
+campaigns-published-errors = 没有可用的服务商：{ $channels }。这些渠道没有发送任何内容。
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI 图像生成器
@@ -624,3 +629,46 @@ tasks-intent-error = 出错了
 tasks-intent-failed = 处理响应失败
 
 docs-export-degraded = 导出时未包含表格/图表：源数据不可用（已跳过 {count} 项）
+
+# 3073 campaign approval gate
+campaigns-col-approval = 审批
+campaigns-col-recipients = 收件人
+campaigns-approval-request = 请求审核
+campaigns-approval-approve = 批准
+campaigns-approval-reject = 拒绝
+campaigns-approval-none = 未请求
+campaigns-approval-pending = 审核中
+campaigns-approval-approved = 已批准
+campaigns-approval-rejected = 已拒绝
+
+# Campaign review actions (#3100)
+campaigns-failed-request-review = 请求审核失败：{ $message }
+campaigns-failed-record-approval = 记录审批失败：{ $message }
+
+slides-deck-prompt-label = 描述幻灯片
+slides-deck-prompt-placeholder = 例如：港口物流，6 页幻灯片
+slides-deck-page-count-placeholder = 页数
+slides-deck-audience-placeholder = 例如：董事会
+slides-deck-generate = 生成
+slides-deck-prompt-needed = 请先描述幻灯片。
+slides-deck-generating = 正在生成幻灯片和海报…
+slides-deck-generated = 已生成 {count} 页幻灯片。
+slides-deck-generated-poster = 海报也已创建。
+slides-deck-error = 无法生成幻灯片。
+slides-deck-refine-label = 修改一页幻灯片
+slides-deck-refine-placeholder = 例如：把第 3 页改成图表
+slides-deck-refine-apply = 应用
+slides-deck-refine-needed = 请先输入修改命令。
+slides-deck-refining = 正在应用修改…
+slides-deck-refined = 已应用修改：{action}
+slides-deck-refine-error = 修改被拒绝。
+
+# CRM quote/order approval (#3077)
+crm-approve = 批准
+crm-approved = 已批准
+crm-approve-failed = 批准失败
+crm-quote-product = 产品
+crm-quote-no-product = 无目录产品
+sheet-delete-workbook = 删除工作簿
+sheet-delete-confirm = 为所有共享对象删除此工作簿？
+sheet-delete-done = 工作簿已删除

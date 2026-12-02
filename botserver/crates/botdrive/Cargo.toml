@@ -16,6 +16,7 @@ llm = []
 [dependencies]
 botlog = { workspace = true }
 botcore = { workspace = true }
+botvision = { workspace = true }
 dirs = { workspace = true }
 botemail = { workspace = true }
 botcoresecrets = { workspace = true }

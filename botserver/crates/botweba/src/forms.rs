@@ -8,6 +8,9 @@
 
 use super::persistence::FormSubmission;
 use super::*;
+use crate::campaign_attr::attribute_campaign;
+
+pub use crate::campaign_attr::{campaign_id, request_campaign, request_from_form};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -31,6 +34,10 @@ pub struct FormSubmitRequest {
     /// Honeypot: real browsers leave it empty; bots tend to fill every input.
     #[serde(default)]
     pub website: Option<String>,
+    /// Campaign attribution carried by the page (`utm_campaign`). A published
+    /// page renders it into the form's hidden `campaign` input (#3078).
+    #[serde(default)]
+    pub campaign: Option<String>,
 }
 
 /// Stable validation result. `None` means the payload is acceptable.
@@ -203,17 +210,26 @@ pub async fn sync_crm(
     )
     .await
     {
-        Ok(_) => Ok(()),
+        Ok(_) => {
+            if let Some(campaign_id) = submission.campaign_id.as_deref() {
+                attribute_campaign(branch, campaign_id, submission);
+            }
+            Ok(())
+        }
         Err((status, detail)) => Err(format!("CRM status {} detail {detail}", status.as_u16())),
     }
 }
 
 /// Builds a fresh submission or updates the existing one for the same e-mail.
+///
+/// `campaign` is the already-validated attribution; `None` keeps whatever the
+/// stored submission carried so an unrelated later submit cannot erase it.
 pub fn upsert_submission(
     existing: Option<&FormSubmission>,
     site_id: Uuid,
     request: &FormSubmitRequest,
     slug: &str,
+    campaign: Option<&str>,
 ) -> FormSubmission {
     let now = chrono::Utc::now();
     let source = format!("site:{slug}");
@@ -227,6 +243,10 @@ pub fn upsert_submission(
             message: request.message.clone().or_else(|| previous.message.clone()),
             fields: request.fields.clone(),
             source,
+            campaign_id: campaign
+                .map(str::to_string)
+                .or_else(|| previous.campaign_id.clone()),
+            crm_synced: previous.crm_synced,
             created_at: previous.created_at,
             updated_at: now,
         },
@@ -239,6 +259,8 @@ pub fn upsert_submission(
             message: request.message.clone(),
             fields: request.fields.clone(),
             source,
+            campaign_id: campaign.map(str::to_string),
+            crm_synced: false,
             created_at: now,
             updated_at: now,
         },
@@ -256,6 +278,7 @@ mod tests {
             message: None,
             fields: HashMap::new(),
             website: None,
+            campaign: None,
         }
     }
 
@@ -273,10 +296,36 @@ mod tests {
 
     #[test]
     fn dedupes_by_email() {
-        let first = upsert_submission(None, Uuid::nil(), &request("a@example.com"), "signup");
-        let updated = upsert_submission(Some(&first), Uuid::nil(), &request("a@example.com"), "signup");
+        let first = upsert_submission(None, Uuid::nil(), &request("a@example.com"), "signup", None);
+        let updated = upsert_submission(
+            Some(&first),
+            Uuid::nil(),
+            &request("a@example.com"),
+            "signup",
+            None,
+        );
         assert_eq!(first.id, updated.id);
         assert_eq!(first.email, updated.email);
+    }
+
+    #[test]
+    fn keeps_the_campaign_attribution_on_resubmit() {
+        let first = upsert_submission(
+            None,
+            Uuid::nil(),
+            &request("a@example.com"),
+            "signup",
+            Some("spring-promo"),
+        );
+        let resubmit = upsert_submission(
+            Some(&first),
+            Uuid::nil(),
+            &request("a@example.com"),
+            "signup",
+            None,
+        );
+        assert_eq!(resubmit.campaign_id.as_deref(), Some("spring-promo"));
+        assert!(!resubmit.crm_synced);
     }
 
     #[test]

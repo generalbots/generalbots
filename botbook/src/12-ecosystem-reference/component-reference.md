@@ -255,7 +255,7 @@ download is not hash-verified; x86_64 keeps the b7345 pin above.
 
 **Download URL:**
 ```
-https://github.com/stalwartlabs/mail-server/releases/download/v1.0.3/stalwart-mail-x86_64-linux.tar.gz
+https://github.com/stalwartlabs/mail-server/releases/download/v1.0.3/stalwart-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 **Purpose:**
@@ -263,6 +263,10 @@ https://github.com/stalwartlabs/mail-server/releases/download/v1.0.3/stalwart-ma
 - Email sending and receiving
 - Spam filtering
 - DKIM/SPF/DMARC support
+- SMTP submission relay policy: authenticated sessions may send to remote domains;
+  unauthenticated sessions may deliver only to local domains. The installer writes
+  this `[session.rcpt]` rule when provisioning the component
+  (`botserver/crates/botcore/src/package_manager/stalwart_oidc.rs`).
 
 **Alternatives:**
 | Alternative | License | Notes |

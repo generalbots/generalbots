@@ -1,5 +1,14 @@
 "use strict";
-/* Sticky Notes (#1154): colorful notes persisted in localStorage. */
+/* Sticky Notes (#1154, #3038): colorful notes persisted on the server.
+ *
+ * Notes used to live only in `localStorage['gb-sticky-notes']`, so a colleague
+ * could never see one. The board now reads and writes `/api/notes`: the owner's
+ * notes plus every note shared with the caller through a collab grant. The
+ * localStorage copy stays as an offline cache and as the fallback when the API
+ * is unreachable.
+ *
+ * Roles: owner/editor may edit; viewer/commenter see the note read-only.
+ */
 
 (function () {
   if (window.GBNotes) return;
@@ -7,7 +16,11 @@
   const KEY = "gb-sticky-notes";
   const COLORS = ["#fef3c7", "#fde68a", "#d9f99d", "#a7f3d0", "#bfdbfe", "#fbcfe8"];
 
-  function read() {
+  let serverMode = false;
+  let serverNotes = [];
+  const patchTimers = {};
+
+  function readLocal() {
     try {
       return gbStoreGet(KEY, []);
     } catch (e) {
@@ -15,21 +28,62 @@
     }
   }
 
-  function write(list) {
+  function writeLocal(list) {
     try {
       localStorage.setItem(KEY, JSON.stringify(list));
     } catch (e) { window.gbLogError ? gbLogError(e, "write") : console.error("write", e); }
   }
 
+  function authHeaders() {
+    const headers = { "Content-Type": "application/json" };
+    const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
+    if (token) headers.Authorization = "Bearer " + token;
+    return headers;
+  }
+
+  function api(path, options) {
+    const opts = Object.assign({ headers: authHeaders() }, options || {});
+    return fetch(path, opts).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    });
+  }
+
+  function list() {
+    return serverMode ? serverNotes : readLocal();
+  }
+
+  function canEdit(note) {
+    if (!serverMode) return true;
+    return note.role === "owner" || note.role === "editor" || note.mine === true;
+  }
+
+  function entryKey(note) {
+    return note && note.id ? String(note.id) : String(note.ts);
+  }
+
+  function syncFromServer() {
+    return api("/api/notes")
+      .then(function (data) {
+        serverNotes = Array.isArray(data.notes) ? data.notes : [];
+        serverMode = true;
+        render();
+      })
+      .catch(function (err) {
+        // Offline or unauthenticated: keep the local board usable.
+        serverMode = false;
+        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: server sync failed: " + err) : null;
+        render();
+      });
+  }
+
   function render() {
     const board = document.getElementById("notesBoard") || document.getElementById("notes-list") || document.querySelector(".notes-list.notes-board, .notes-list#gb-notes .notes-board, #gb-notes .notes-list");
     if (!board) return;
-    const list = read();
+    const items = list();
     const count = document.getElementById("notesCount");
-    if (count) count.textContent = list.length + " note" + (list.length === 1 ? "" : "s");
-    if (!list.length) {
-      /* #2328 — an explanatory empty state with the primary action, instead of
-       * a bare sentence that leaves the user hunting for the button. */
+    if (count) count.textContent = items.length + " note" + (items.length === 1 ? "" : "s");
+    if (!items.length) {
       board.style.position = "";
       board.style.minHeight = "";
       if (window.gbStates) {
@@ -54,78 +108,100 @@
       }
       return;
     }
-    const hasPos = list.some(function (n) { return n && typeof n.x === "number" && typeof n.y === "number"; });
-    if (hasPos) {
-      board.style.position = "relative";
-      board.style.minHeight = "600px";
-    } else {
-      board.style.position = "";
-      board.style.minHeight = "";
-    }
-    board.innerHTML = list
+    const hasPos = items.some(function (n) { return n && typeof n.x === "number" && typeof n.y === "number"; });
+    board.style.position = hasPos ? "relative" : "";
+    board.style.minHeight = hasPos ? "600px" : "";
+    board.innerHTML = items
       .map(function (n, i) {
-        var posStyle = "";
-        if (n && typeof n.x === "number" && typeof n.y === "number") {
-          posStyle = "position:absolute;left:" + n.x + "px;top:" + n.y + "px;width:220px;z-index:" + (10 + i) + ";cursor:grab;";
+        const key = entryKey(n);
+        const editable = canEdit(n);
+        let posStyle = "";
+        if (typeof n.x === "number" && typeof n.y === "number") {
+          posStyle = "position:absolute;left:" + n.x + "px;top:" + n.y + "px;width:220px;z-index:" + (10 + i) + ";" + (editable ? "cursor:grab;" : "");
         }
-        var tsStr = String(n.ts);
-        var notePreview = String(n.text || "").slice(0, 30).replace(/"/g, '&quot;');
-        var deltaAttr = n && n._deltaId ? ' data-delta-id="' + escapeHtml(String(n._deltaId)) + '"' : '';
+        const tsStr = String(n.ts);
+        const notePreview = String(n.text || "").slice(0, 30).replace(/"/g, "&quot;");
+        const keyAttr = ' data-key="' + escapeHtml(key) + '" data-ts="' + tsStr + '"';
+        const shareBtn = serverMode && n.mine && window.GBCollabShare
+          ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="Share" aria-label="Share note: ' + escapeHtml(notePreview) + '">↗</button>'
+          : "";
+        const readonlyAttr = editable ? "" : " readonly";
         return (
-          '<div class="note-card" style="background:' + n.color + ';' + posStyle + '" data-ts="' + tsStr + '"' + deltaAttr + '>' +
-          '<textarea data-ts="' + tsStr + '" data-gb-field="text" placeholder="Write…">' + escapeHtml(n.text) + "</textarea>" +
+          '<div class="note-card" style="background:' + escapeHtml(n.color || COLORS[0]) + ";" + posStyle + '"' + keyAttr + '>' +
+          '<textarea data-key="' + escapeHtml(key) + '" data-gb-field="text" placeholder="Write…"' + readonlyAttr + ">" + escapeHtml(n.text) + "</textarea>" +
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
-          '<button class="note-del" data-del-ts="' + tsStr + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">✕</button>' +
+          shareBtn +
+          (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">✕</button>' : "") +
           "</div>" +
           "</div>"
         );
       })
       .join("");
-    Array.from(board.querySelectorAll("textarea[data-ts]")).forEach(function (ta) {
+
+    Array.from(board.querySelectorAll("textarea[data-key]")).forEach(function (ta) {
       ta.addEventListener("input", function () {
-        const key = ta.dataset.ts;
-        const list2 = read();
-        const at = indexOfKey(list2, key);
-        if (at === -1) return; // note removed out of band
-        list2[at].text = ta.value;
-        write(list2);
+        const key = ta.dataset.key;
+        const value = ta.value;
+        if (!serverMode) {
+          const local = readLocal();
+          const at = indexOfKey(local, key);
+          if (at === -1) return;
+          local[at].text = value;
+          writeLocal(local);
+          return;
+        }
+        clearTimeout(patchTimers[key]);
+        patchTimers[key] = setTimeout(function () {
+          api("/api/notes/" + encodeURIComponent(key), {
+            method: "PATCH",
+            body: JSON.stringify({ text: value }),
+          }).catch(function (err) {
+            window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
+          });
+        }, 600);
       });
     });
-    Array.from(board.querySelectorAll("[data-del-ts]")).forEach(function (btn) {
+
+    Array.from(board.querySelectorAll("[data-del-key]")).forEach(function (btn) {
       btn.addEventListener("click", function () {
-        const key = btn.dataset.delTs;
-        // #2297 — GBModal falls back to the native dialog on its own, so the
-        // branch on window.GBModal.confirm here was dead weight.
-        window.GBModal.confirm((typeof window.gbT === "function" ? window.gbT("notepad-delete-confirm", "Delete this note?") : "Delete this note?"), function () {
-          remove(key);
+        const key = btn.dataset.delKey;
+        window.GBModal.confirm(
+          typeof window.gbT === "function" ? window.gbT("notepad-delete-confirm", "Delete this note?") : "Delete this note?",
+          function () { remove(key); }
+        );
+      });
+    });
+
+    Array.from(board.querySelectorAll("[data-share-key]")).forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        window.GBCollabShare.open({
+          resourceType: "note",
+          resourceId: btn.dataset.shareKey,
+          title: "Share note",
         });
       });
     });
+
     Array.from(board.querySelectorAll(".note-card")).forEach(function (card) {
+      if (card.querySelector("textarea[readonly]")) return;
       card.addEventListener("pointerdown", function (e) {
         if (e.target.closest("textarea") || e.target.closest("button")) return;
         e.preventDefault();
-        // #2261 — address the note by its `ts` key, never by its index in the
-        // list snapshot: a note added/removed by the chat delta path while the
-        // drag is in flight would otherwise be resurrected or deleted when the
-        // snapshot was written back.
-        var key = card.getAttribute("data-ts");
-        var start = read();
-        var idx = indexOfKey(start, key);
+        const key = card.getAttribute("data-key");
+        const start = list();
+        const idx = indexOfKey(start, key);
         if (idx === -1) return;
-        var rect = card.getBoundingClientRect();
-        var brect = board.getBoundingClientRect();
-        // Absolute coordinates are relative to the board's padding box, so the
-        // border width must be subtracted or the card jumps on the first drag.
+        const rect = card.getBoundingClientRect();
+        const brect = board.getBoundingClientRect();
         if (typeof start[idx].x !== "number" || typeof start[idx].y !== "number") {
           start[idx].x = Math.max(0, rect.left - brect.left - board.clientLeft + board.scrollLeft);
           start[idx].y = Math.max(0, rect.top - brect.top - board.clientTop + board.scrollTop);
         }
-        var startX = e.clientX;
-        var startY = e.clientY;
-        var origX = start[idx].x;
-        var origY = start[idx].y;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origX = start[idx].x;
+        const origY = start[idx].y;
         board.style.position = "relative";
         board.style.minHeight = "600px";
         card.style.position = "absolute";
@@ -135,16 +211,8 @@
         card.style.zIndex = "var(--z-dropdown)";
         card.style.cursor = "grabbing";
         try { card.setPointerCapture(e.pointerId); } catch (err) { window.gbLogError ? gbLogError(err, "render") : console.error("render", err); }
-        function moveTo(x, y) {
-          const list2 = read();
-          const at = indexOfKey(list2, key);
-          if (at === -1) return;
-          list2[at].x = Math.max(0, x);
-          list2[at].y = Math.max(0, y);
-          write(list2);
-        }
-        var lastX = origX;
-        var lastY = origY;
+        let lastX = origX;
+        let lastY = origY;
         function onMove(ev) {
           lastX = Math.max(0, origX + (ev.clientX - startX));
           lastY = Math.max(0, origY + (ev.clientY - startY));
@@ -156,10 +224,25 @@
           card.removeEventListener("pointerup", onUp);
           card.removeEventListener("pointercancel", onUp);
           card.style.cursor = "grab";
-          // Persisted on release (not only as a transient inline style) and
-          // merged into the current list so the position survives a reload.
-          moveTo(lastX, lastY);
-          render();
+          if (serverMode) {
+            const note = serverNotes[indexOfKey(serverNotes, key)];
+            if (note) { note.x = lastX; note.y = lastY; }
+            api("/api/notes/" + encodeURIComponent(key), {
+              method: "PATCH",
+              body: JSON.stringify({ x: Math.round(lastX), y: Math.round(lastY) }),
+            }).catch(function (err) {
+              window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: move failed: " + err) : null;
+            });
+          } else {
+            const local = readLocal();
+            const at = indexOfKey(local, key);
+            if (at !== -1) {
+              local[at].x = lastX;
+              local[at].y = lastY;
+              writeLocal(local);
+            }
+            render();
+          }
         }
         card.addEventListener("pointermove", onMove);
         card.addEventListener("pointerup", onUp);
@@ -169,59 +252,95 @@
   }
 
   function add(text, color) {
-    // #2225 — callers include a bare click listener and chat/automation hooks;
-    // only a string is note text (a click Event must never become the body).
     const body = typeof text === "string" ? text : "";
-    // NOTE-01: honor a requested color name when present in the phrase.
-    var chosen = (typeof color === "string") ? color : null;
+    let chosen = (typeof color === "string") ? color : null;
     if (!chosen && body) {
-      var m = body.match(/(?:^|\s)(yellow|blue|green|pink|amber|cyan|purple)(?:\s|$)/i);
+      const m = body.match(/(?:^|\s)(yellow|blue|green|pink|amber|cyan|purple)(?:\s|$)/i);
       if (m) {
-        var map = { yellow: "#fef3c7", blue: "#bfdbfe", green: "#d9f99d", pink: "#fbcfe8", amber: "#fde68a", cyan: "#a7f3d0", purple: "#fbcfe8" };
+        const map = { yellow: "#fef3c7", blue: "#bfdbfe", green: "#d9f99d", pink: "#fbcfe8", amber: "#fde68a", cyan: "#a7f3d0", purple: "#fbcfe8" };
         chosen = map[m[1].toLowerCase()] || null;
       }
     }
-    const list = read();
-    // Two notes created in the same millisecond must stay distinguishable:
-    // the timestamp doubles as the note key for patch/delete.
-    const newest = list.reduce(function (max, n) { return Math.max(max, Number(n.ts) || 0); }, 0);
+    const clean = body.replace(/(?:^|\s)(yellow|blue|green|pink|amber|cyan|purple)(?:\s|$)/i, " ").trim();
+    const pick = chosen || COLORS[Math.floor(Math.random() * COLORS.length)];
+    if (serverMode) {
+      api("/api/notes", {
+        method: "POST",
+        body: JSON.stringify({ text: clean, color: pick }),
+      }).then(function (created) {
+        serverNotes.unshift({
+          id: created.id,
+          ts: created.ts,
+          text: clean,
+          color: pick,
+          role: "owner",
+          mine: true,
+        });
+        render();
+      }).catch(function (err) {
+        window.gbLogError ? gbLogError(err, "add") : console.error("add", err);
+      });
+      return null;
+    }
+    const local = readLocal();
+    const newest = local.reduce(function (max, n) { return Math.max(max, Number(n.ts) || 0); }, 0);
     const ts = Math.max(Date.now(), newest + 1);
-    list.unshift({
-      text: body.replace(/(?:^|\s)(yellow|blue|green|pink|amber|cyan|purple)(?:\s|$)/i, " ").trim(),
-      color: chosen || COLORS[Math.floor(Math.random() * COLORS.length)],
-      ts: ts,
-    });
-    write(list);
+    local.unshift({ text: clean, color: pick, ts: ts });
+    writeLocal(local);
     render();
     return ts;
   }
 
-  // #2225 — a chat/automation stream addresses a note by the key `add`
-  // returned; unknown keys are a no-op rather than a wrong-note update.
-  function indexOfKey(list, key) {
-    for (let i = 0; i < list.length; i += 1) {
-      if (String(list[i].ts) === String(key)) return i;
+  function indexOfKey(items, key) {
+    for (let i = 0; i < items.length; i += 1) {
+      if (entryKey(items[i]) === String(key)) return i;
     }
     return -1;
   }
 
   function patch(key, text) {
     if (typeof text !== "string") return false;
-    const list = read();
-    const at = indexOfKey(list, key);
+    if (serverMode) {
+      const at = indexOfKey(serverNotes, key);
+      if (at === -1) return false;
+      serverNotes[at].text = text;
+      api("/api/notes/" + encodeURIComponent(key), {
+        method: "PATCH",
+        body: JSON.stringify({ text: text }),
+      }).catch(function (err) {
+        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
+      });
+      render();
+      return true;
+    }
+    const items = readLocal();
+    const at = indexOfKey(items, key);
     if (at === -1) return false;
-    list[at].text = text;
-    write(list);
+    items[at].text = text;
+    writeLocal(items);
     render();
     return true;
   }
 
   function remove(key) {
-    const list = read();
-    const at = indexOfKey(list, key);
+    if (serverMode) {
+      const at = indexOfKey(serverNotes, key);
+      if (at === -1) return false;
+      api("/api/notes/" + encodeURIComponent(key), { method: "DELETE" })
+        .then(function () {
+          serverNotes.splice(at, 1);
+          render();
+        })
+        .catch(function (err) {
+          window.gbLogError ? gbLogError(err, "remove") : console.error("remove", err);
+        });
+      return true;
+    }
+    const items = readLocal();
+    const at = indexOfKey(items, key);
     if (at === -1) return false;
-    list.splice(at, 1);
-    write(list);
+    items.splice(at, 1);
+    writeLocal(items);
     render();
     return true;
   }
@@ -230,13 +349,14 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  // #1981 — Notes is injected into an already-loaded desktop window, where
-  // DOMContentLoaded never fires again; boot directly in that case so the
-  // Add button and the restored notes work.
   function boot() {
     const addBtn = document.getElementById("notesAdd");
     if (addBtn) addBtn.addEventListener("click", add);
     render();
+    syncFromServer();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) syncFromServer();
+    });
   }
 
   if (document.readyState === "loading") {
@@ -245,5 +365,5 @@
     boot();
   }
 
-  window.GBNotes = { add: add, patch: patch, remove: remove, render: render };
+  window.GBNotes = { add: add, patch: patch, remove: remove, render: render, sync: syncFromServer };
 })();

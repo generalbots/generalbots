@@ -15,6 +15,7 @@
 var h = require("./00_harness");
 
 var SHARED = "botserver/crates/botdocs/src/shared_link.rs";
+var GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 var AUDIT = "botserver/crates/botdocs/src/access_audit.rs";
 
 var HOOK = "crate::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());";
@@ -63,10 +64,11 @@ h.staticTest("#2452 shared-link client IP comes only from ConnectInfo, never a r
   contains(src, "use axum::extract::{ConnectInfo, Path, State};", "ConnectInfo extractor is imported");
   contains(src, "use std::net::SocketAddr;", "SocketAddr type is imported");
   contains(src, "pub async fn handle_shared_document(", "shared-link handler is shipped");
-  contains(src, "fn client_ip(", "client_ip helper is shipped");
+  contains(h.readRepo(GATES), "fn client_ip(", "client_ip helper is shipped");
 
   // client_ip accepts only the peer socket and keeps the IP, never the port.
-  var helper = span(src, "fn client_ip(", "/// `GET /api/docs/shared/:token`");
+  var helper = h.readRepo(GATES);
+  helper = helper.slice(helper.indexOf("fn client_ip("));
   contains(helper, "fn client_ip(addr: Option<&SocketAddr>) -> Option<String> {",
     "client_ip accepts only an optional socket address");
   contains(helper, "addr.map(|socket| socket.ip().to_string())",
@@ -88,25 +90,28 @@ h.staticTest("#2452 shared-link client IP comes only from ConnectInfo, never a r
 
 h.staticTest("#2452 IP-aware view hook runs after load, before response; viewer gate and not_found fail closed", function () {
   var src = h.readRepo(SHARED);
+  var gates = h.readRepo(GATES);
   var audit = h.readRepo(AUDIT);
 
   // Non-vacuity: handler, role gate, body gate, not_found and audit hook ship.
   contains(src, "pub async fn handle_shared_document(", "shared-link handler is shipped");
-  contains(src, "fn role_allows_source(", "role capability gate is shipped");
-  contains(src, "fn body_for_link<'a>(", "body gate is shipped");
-  contains(src, "fn not_found()", "generic not_found helper is shipped");
+  contains(gates, "fn role_allows_source(", "role capability gate is shipped");
+  contains(gates, "fn body_for_link<'a>(", "body gate is shipped");
+  contains(gates, "fn not_found()", "generic not_found helper is shipped");
   contains(audit, "pub fn record_shared_view_with_ip(", "IP-aware view recorder ships");
 
   // Fail-closed gates remain, independent of the audit hook.
-  var roles = span(src, "fn role_allows_source(", "/// The single decision for releasing source bytes");
-  contains(roles, "\"commenter\" | \"editor\" | \"owner\"", "only source-capable roles are allowed");
-  absent(roles, "\"viewer\"", "viewer must not be in the source-capable role set");
+  var roles = span(gates, "fn role_allows_source(", "/// The single decision for releasing source bytes");
+  contains(roles, "\"viewer\" | \"commenter\" | \"editor\" | \"owner\"",
+    "the source-capable role set is an explicit allow-list");
+  contains(roles, "\"viewer\"",
+    "viewer carries read, so it is source-capable since #3011");
 
-  var body = span(src, "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
+  var body = span(gates, "fn body_for_link<'a>(", "/// Unknown, expired, revoked");
   contains(body, "role_allows_source(role)", "body gate applies the role capability");
   contains(body, "is_valid_token(token)", "body gate checks the token shape");
   contains(body, "if allowed { source } else { \"\" }", "disallowed roles get an empty body");
-  var nf = span(src, "fn not_found()", "/// #2452 — the single redemption decision");
+  var nf = span(gates, "fn not_found()", "/// #2452 — resolve the caller's address");
   contains(nf, "StatusCode::NOT_FOUND", "not_found returns 404");
   contains(nf, "\"Link not found\"", "not_found uses the generic message");
 

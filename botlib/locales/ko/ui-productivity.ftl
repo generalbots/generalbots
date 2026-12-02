@@ -240,6 +240,9 @@ meet-new-meeting = 새 회의
 meet-join-meeting = 회의 참가
 meet-active-rooms = 활성 룸
 meet-room-title = 회의실
+meet-room-label = 회의실: { $name }
+meet-connected = 연결됨
+meet-disconnected = 연결 끊김
 meet-record = 녹화
 meet-camera = 카메라
 meet-share = 공유
@@ -387,6 +390,8 @@ calendar-import-export = 가져오기 / 내보내기
 
 # semantic i18n key (#2542)
 calendar-popup-event-title = 이벤트 제목
+calendar-delete-confirm = 이 이벤트를 삭제하시겠습니까?
+calendar-attendees-label = 참석자: 
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = 회의실 A
@@ -660,3 +665,20 @@ tasks-progress-minimize = 진행률 최소화
 tasks-progress-output = 작업 출력
 tasks-progress-region = 작업 진행률
 tasks-terminal-log = 실시간 상담원 활동
+
+mail-rsvp-subject = 회의 초대를 수락했습니다: {$title}
+mail-rsvp-body = 회의 초대를 수락했습니다. 일시: {$when}
+
+calendar-event-attendees-help = 쉼표로 이메일 주소를 구분하세요. 각 초대받은 사람에게 초대장이 전송됩니다.
+calendar-invite-subject = 회의: {$title}
+calendar-invite-body = {$title}에 초대되었습니다. 일시: {$when}. 장소: {$location}. 이 초대를 수락하거나 거절하세요 Event ID: {$id}.
+calendar-invites-sent = 전송된 초대: {$sent}
+calendar-save-failed = 이벤트를 저장하지 못했습니다
+mail-rsvp-declined-subject = 회의 초대를 거절했습니다: {$title}
+mail-rsvp-declined-body = 회의 초대를 거절했습니다. 일시: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = 댓글
+tasks-comments-select-task = 댓글을 작성할 작업을 먼저 선택하세요.
+tasks-comments-title = 작업 #{$taskId} 댓글
+tasks-share-button = 작업 공유
+tasks-share-title = 작업 #{$taskId} 공유

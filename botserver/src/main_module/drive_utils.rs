@@ -27,7 +27,10 @@ pub async fn ensure_vendor_files_in_otterio(drive: &crate::drive::s3_repository:
             )
             .await
         {
-            Ok(_) => info!("Uploaded vendor file to OtterIO: s3://default.gborg/{}", key),
+            Ok(_) => info!(
+                "Uploaded vendor file to OtterIO: s3://default.gborg/{}",
+                key
+            ),
             Err(e) => warn!("Failed to upload vendor file to OtterIO: {}", e),
         }
     } else {
@@ -114,7 +117,10 @@ async fn upload_bot_files_to_drive(drive: &crate::drive::s3_repository::S3Reposi
     }
 
     if count > 0 {
-        info!("Uploaded {} bot files to OtterIO: s3://default.gbai/", count);
+        info!(
+            "Uploaded {} bot files to OtterIO: s3://default.gbai/",
+            count
+        );
     }
 }
 

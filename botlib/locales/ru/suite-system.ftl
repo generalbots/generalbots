@@ -28,6 +28,11 @@ about-licenses-notice-title = Уведомление
 about-licenses-record-title = Актуальность компонентов
 about-licenses-loading = Загрузка данных о лицензии...
 about-licenses-unavailable = В этом здании нет данных о лицензии.
+# #2978 — public third-party licensing disclosure
+about-disclosure-title = Раскрытие лицензий третьих сторон
+about-disclosure-minio = MinIO распространяется по лицензии AGPL-3.0; его издатель также продаёт коммерческую лицензию.
+about-disclosure-others = Zitadel распространяется по лицензии AGPL-3.0-only; его издатель также предлагает варианты коммерческого лицензирования.
+about-disclosure-signing = Сторонние двоичные файлы могут быть включены в подписанное приложение без нашей подписи — именно наш случай.
 about-modular = Модульная конструкция
 about-modular-desc = Компиляция с указанием характеристик для минимального размера двоичного тела и использования ресурсов
 about-multi-agent = Множественная АИ

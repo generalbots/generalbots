@@ -15,6 +15,8 @@ use axum::{
     Json,
 };
 use chrono::Utc;
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -49,24 +51,64 @@ pub async fn handle_create_presentation<D: DriveOps>(
     Ok(Json(deck))
 }
 
+/// Decks visible to `user`: their own namespace plus every deck explicitly
+/// shared with them, read from the owner's namespace (#3059).
+///
+/// Grants are resolved in `access.rs`; a deck with no grant is never added.
+/// Listing the owner's prefix still applies the storage-level owner check, so
+/// a forged object in the wrong prefix cannot leak into a collaborator's
+/// library.
+pub(crate) async fn list_visible_presentations<D: DriveOps>(
+    state: &SlidesState<D>,
+    user: &SlidesUser,
+) -> Vec<PresentationMetadata> {
+    let Some(drive) = state.drive.as_ref() else {
+        return Vec::new();
+    };
+
+    let mut presentations = match list_presentations_from_drive(drive, user.owner_id()).await {
+        Ok(items) => items,
+        Err(e) => {
+            log::error!("Failed to list presentations: {e}");
+            Vec::new()
+        }
+    };
+    let mut seen: HashSet<String> = presentations.iter().map(|item| item.id.clone()).collect();
+
+    let mut shared_by_owner: HashMap<String, Vec<String>> = HashMap::new();
+    for (owner, deck_id) in crate::access::shared_deck_namespaces(state, user) {
+        if seen.contains(&deck_id) {
+            continue;
+        }
+        shared_by_owner
+            .entry(owner)
+            .or_default()
+            .push(deck_id);
+    }
+
+    for (owner, deck_ids) in shared_by_owner {
+        let wanted: HashSet<String> = deck_ids.into_iter().collect();
+        match list_presentations_from_drive(drive, &owner).await {
+            Ok(shared) => {
+                for deck in shared {
+                    if wanted.contains(&deck.id) && seen.insert(deck.id.clone()) {
+                        presentations.push(deck);
+                    }
+                }
+            }
+            Err(e) => log::warn!("Failed to list shared presentations in {owner}: {e}"),
+        }
+    }
+
+    presentations.sort_by_key(|item| Reverse(item.updated_at));
+    presentations
+}
+
 pub async fn handle_list_presentations<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
 ) -> Result<Json<Vec<PresentationMetadata>>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
-
-    let presentations = match &state.drive {
-        Some(drive) => match list_presentations_from_drive(drive, &user_id).await {
-            Ok(p) => p,
-            Err(e) => {
-                log::error!("Failed to list presentations: {e}");
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
-    };
-
-    Ok(Json(presentations))
+    Ok(Json(list_visible_presentations(&state, &user).await))
 }
 
 pub async fn handle_search_presentations<D: DriveOps>(
@@ -74,18 +116,7 @@ pub async fn handle_search_presentations<D: DriveOps>(
     user: SlidesUser,
     Query(query): Query<SearchQuery>,
 ) -> Result<Json<Vec<PresentationMetadata>>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
-
-    let presentations = match &state.drive {
-        Some(drive) => match list_presentations_from_drive(drive, &user_id).await {
-            Ok(p) => p,
-            Err(e) => {
-                log::warn!("Failed to search presentations: {e}");
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
-    };
+    let presentations = list_visible_presentations(&state, &user).await;
 
     let filtered = if let Some(q) = query.q {
         let q_lower = q.to_lowercase();
@@ -105,7 +136,21 @@ pub async fn handle_load_presentation<D: DriveOps>(
     user: SlidesUser,
     Query(query): Query<LoadQuery>,
 ) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
+    // A collaborator opens the owner's copy; a caller with no grant is
+    // refused instead of silently getting an empty deck (#3059).
+    let deck_id = match query.id.as_deref() {
+        Some(id) if !id.trim().is_empty() => id.to_string(),
+        _ => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "id is required" })),
+            ))
+        }
+    };
+    let scope = crate::access::resolve_deck_scope(&state, &deck_id, &user);
+    if !scope.can_read() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
@@ -114,7 +159,7 @@ pub async fn handle_load_presentation<D: DriveOps>(
         )
     })?;
 
-    match load_presentation_from_drive(drive, &user_id, &query.id).await {
+    match load_presentation_from_drive(drive, &scope.storage_owner, &Some(deck_id)).await {
         Ok(presentation) => Ok(Json(presentation)),
         Err(e) => Err((
             StatusCode::NOT_FOUND,
@@ -134,12 +179,44 @@ fn sibling_pptx_path(path: &str) -> String {
     format!("{dir}{stem}.gbslides.pptx")
 }
 
+/// `POST /api/slides/rename` — the title editor and the AI fill both post
+/// `{presentation_id, title}` here. It is the save path with only the name
+/// changed, so the same owner/editor gate and the same persistence apply.
+#[derive(Debug, serde::Deserialize)]
+pub struct RenamePresentationRequest {
+    pub presentation_id: String,
+    pub title: String,
+}
+
+pub async fn handle_rename_presentation<D: DriveOps>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Json(req): Json<RenamePresentationRequest>,
+) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+    if req.presentation_id.trim().is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "presentation_id is required" })),
+        ));
+    }
+    handle_save_presentation(
+        State(state),
+        user,
+        Json(SavePresentationRequest {
+            id: Some(req.presentation_id),
+            name: Some(req.title),
+            slides: None,
+            theme: None,
+        }),
+    )
+    .await
+}
+
 pub async fn handle_save_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Json(req): Json<SavePresentationRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
     if req.id.as_deref() == Some("current") {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -153,18 +230,26 @@ pub async fn handle_save_presentation<D: DriveOps>(
         .filter(|id| !id.trim().is_empty())
         .unwrap_or_else(|| Uuid::new_v4().to_string());
 
+    // Only the owner and an editor grant may write; a viewer/commenter save is
+    // refused with a typed code instead of being persisted (#3059).
+    let scope = crate::access::resolve_deck_scope(&state, &presentation_id, &user);
+    if !scope.can_write() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+    let storage_owner = scope.storage_owner;
+
     // Always start from the stored deck when it exists: that preserves the
     // import source identity (needed for save-back to the .pptx) and the
     // creation timestamp even when the client posts a full slides+theme
     // payload (#1710).
     let mut presentation = match state.drive.as_ref() {
-        Some(drive) => load_presentation_by_id(drive, &user_id, &presentation_id)
+        Some(drive) => load_presentation_by_id(drive, &storage_owner, &presentation_id)
             .await
             .ok(),
         None => None,
     }
     .unwrap_or_else(|| {
-        let mut fresh = create_new_presentation(&user_id);
+        let mut fresh = create_new_presentation(&storage_owner);
         fresh.id = presentation_id.clone();
         fresh
     });
@@ -180,7 +265,7 @@ pub async fn handle_save_presentation<D: DriveOps>(
     presentation.updated_at = Utc::now();
 
     if let Some(drive) = &state.drive {
-        if let Err(e) = save_presentation_to_drive(drive, &user_id, &presentation).await {
+        if let Err(e) = save_presentation_to_drive(drive, &storage_owner, &presentation).await {
             return Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(
@@ -219,7 +304,9 @@ pub async fn handle_save_presentation<D: DriveOps>(
             } else {
                 // #2041 — save-back keeps the original package when only text
                 // changed; a structural edit regenerates and says so.
-                match crate::pptx::export_presentation_pptx(drive, &user_id, &presentation).await {
+                match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation)
+                    .await
+                {
                     Ok(exported) => {
                         // #2041 — the save response stays unchanged; the server
                         // log records whether the package was preserved or
@@ -250,6 +337,10 @@ pub async fn handle_save_presentation<D: DriveOps>(
         }
     }
 
+    // Make the deck shareable from a fresh save: the collab dialog grants
+    // roles on top of an existing owner row.
+    crate::access::ensure_deck_owner(&state, &presentation_id, &user);
+
     Ok(Json(SaveResponse {
         id: presentation_id,
         success: true,
@@ -262,7 +353,6 @@ pub async fn handle_delete_presentation<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<LoadQuery>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
     let id = req
         .id
         .as_deref()
@@ -275,8 +365,14 @@ pub async fn handle_delete_presentation<D: DriveOps>(
             )
         })?;
 
+    // Deleting is an owner action; an editor grant covers edits, not removal.
+    let scope = crate::access::resolve_deck_scope(&state, id, &user);
+    if scope.role != "owner" {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+
     if let Some(drive) = &state.drive {
-        if let Err(e) = delete_presentation_from_drive(drive, &user_id, id).await {
+        if let Err(e) = delete_presentation_from_drive(drive, &scope.storage_owner, id).await {
             // A missing id (including another user's deck) is a 404, not a
             // silent success (#2137).
             let status = if e == "Presentation not found" {
@@ -305,7 +401,10 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
     user: SlidesUser,
     Path(presentation_id): Path<String>,
 ) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
+    let scope = crate::access::resolve_deck_scope(&state, &presentation_id, &user);
+    if !scope.can_read() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
@@ -314,7 +413,7 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
         )
     })?;
 
-    match load_presentation_by_id(drive, &user_id, &presentation_id).await {
+    match load_presentation_by_id(drive, &scope.storage_owner, &presentation_id).await {
         Ok(presentation) => Ok(Json(presentation)),
         Err(e) => Err((
             StatusCode::NOT_FOUND,

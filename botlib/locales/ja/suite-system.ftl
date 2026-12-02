@@ -28,6 +28,11 @@ about-licenses-notice-title = 通知
 about-licenses-record-title = コンポーネント一覧
 about-licenses-loading = ライセンス情報を読み込み中...
 about-licenses-unavailable = このビルドではライセンス情報を利用できません。
+# #2978 — public third-party licensing disclosure
+about-disclosure-title = サードパーティ製ライセンスの開示
+about-disclosure-minio = MinIO は AGPL-3.0 です。発行元は商用ライセンスも販売しています。
+about-disclosure-others = Zitadel は AGPL-3.0-only です。発行元は商用ライセンスのオプションも提供しています。
+about-disclosure-signing = サードパーティ製のバイナリは、当社が署名しなくても署名済みアプリケーションに組み込むことができます。当社の場合がこれに該当します。
 about-modular = モジュール設計
 about-modular-desc = バイナリサイズとリソース使用量を最小化する機能単位のコンパイル
 about-multi-agent = マルチエージェント AI

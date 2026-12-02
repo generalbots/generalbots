@@ -213,3 +213,11 @@ mail-signatures-empty-action = 署名を作成
 mail-rules-empty-title = まだルールがありません
 mail-rules-empty-desc = ルールは受信メールを自動で整理・スター付け・削除します。たとえば特定の差出人すべてです。
 mail-rules-empty-action = ルールを作成
+
+mail-recipient-suggestions = Recipient suggestions
+
+# Compose attachment action (#3100)
+mail-remove-attachment = 添付ファイルを削除
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = 添付ファイルあり

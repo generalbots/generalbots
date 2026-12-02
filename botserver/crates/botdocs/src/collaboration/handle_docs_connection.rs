@@ -45,12 +45,53 @@ pub(super) async fn handle_docs_connection(
         position: None,
         length: None,
         content: None,
+        remove_length: None,
         format: None,
         timestamp: Utc::now(),
     };
 
     if let Err(e) = broadcast_tx.send(join_msg) {
         log::error!("Failed to broadcast join: {}", e);
+    }
+
+    // #3012 — the newcomer learns who is already in the room. The join
+    // broadcast above only reaches connections that subscribed before it,
+    // so the second user never rendered the first user's avatar. Replay the
+    // current roster to this connection as join frames (the client's
+    // dispatch populates its presence map from them); the user's own row is
+    // skipped because the client already knows itself.
+    let roster = {
+        let presence = get_presence().read().await;
+        presence
+            .get(&doc_id)
+            .map(|users| {
+                users
+                    .iter()
+                    .filter(|member| member.user_id != user_id)
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_else(Vec::new)
+    };
+    for member in roster {
+        let snapshot = CollabMessage {
+            msg_type: "join".to_string(),
+            doc_id: doc_id.clone(),
+            user_id: member.user_id,
+            user_name: member.user_name,
+            user_color: member.user_color,
+            position: member.cursor_position,
+            length: None,
+            content: None,
+            remove_length: None,
+            format: None,
+            timestamp: Utc::now(),
+        };
+        if let Ok(text) = serde_json::to_string(&snapshot) {
+            if sender.send(Message::Text(text)).await.is_err() {
+                break;
+            }
+        }
     }
 
     let broadcast_tx_clone = broadcast_tx.clone();
@@ -69,6 +110,26 @@ pub(super) async fn handle_docs_connection(
                         collab_msg.user_color = user_color_clone.clone();
                         collab_msg.doc_id = doc_id_clone.clone();
                         collab_msg.timestamp = Utc::now();
+
+                        // #3012 — a delta that changes the body needs an
+                        // editing grant. Without this check a commenter's
+                        // edit was re-broadcast and persisted by the owner's
+                        // own autosave, which made the REST 403 meaningless.
+                        if collab_msg.msg_type == "edit" {
+                            let gate_doc = doc_id_clone.clone();
+                            let gate_user = user_id_clone.clone();
+                            let allowed = tokio::task::spawn_blocking(move || {
+                                super::access_gate::may_apply_edit(&gate_doc, &gate_user)
+                            })
+                            .await
+                            .unwrap_or(false);
+                            if !allowed {
+                                log::warn!(
+                                    "docs collab: dropped an edit without edit rights on {doc_id_clone}"
+                                );
+                                continue;
+                            }
+                        }
 
                         match collab_msg.msg_type.as_str() {
                             "cursor" => {
@@ -197,6 +258,7 @@ pub(super) async fn handle_docs_connection(
         position: None,
         length: None,
         content: None,
+        remove_length: None,
         format: None,
         timestamp: Utc::now(),
     };
@@ -249,6 +311,7 @@ pub async fn broadcast_doc_change(
             position,
             length: None,
             content: content.map(|s| s.to_string()),
+            remove_length: None,
             format: None,
             timestamp: Utc::now(),
         };

@@ -39,11 +39,18 @@ pub async fn handle_truncate(
     let bytes = axum::body::to_bytes(request.into_body(), 1024)
         .await
         .map_err(|_| (StatusCode::BAD_REQUEST, "bad body".to_string()))?;
-    let body: TruncateBody = serde_json::from_slice(&bytes)
-        .map_err(|_| (StatusCode::BAD_REQUEST, "bad json: expected { from_index: N }".to_string()))?;
+    let body: TruncateBody = serde_json::from_slice(&bytes).map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            "bad json: expected { from_index: N }".to_string(),
+        )
+    })?;
 
     if body.from_index < 0 {
-        return Err((StatusCode::BAD_REQUEST, "from_index must be >= 0".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "from_index must be >= 0".to_string(),
+        ));
     }
 
     // Verify ownership.
@@ -62,9 +69,10 @@ pub async fn handle_truncate(
     // Resolve the visible index to the raw DB message_index by loading
     // all row indices and filtering the same way the history endpoint does.
     let deleted = {
-        let mut conn = state.conn.get().map_err(|e| {
-            db_error("pool", e.to_string())
-        })?;
+        let mut conn = state
+            .conn
+            .get()
+            .map_err(|e| db_error("pool", e.to_string()))?;
         let all_indices: Vec<(i32, i32)> = botschema::message_history::table
             .filter(botschema::message_history::session_id.eq(session_id))
             .order(botschema::message_history::message_index.asc())

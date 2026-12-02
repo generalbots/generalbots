@@ -171,3 +171,76 @@ mod command_name_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod learned_skill_tests {
+    use super::*;
+
+    /// #3099 — the three learning-loop verbs are declared: a chat session can
+    /// read what was learned, derive a proposal and accept it.
+    #[test]
+    fn the_learning_loop_verbs_are_declared() {
+        let names: Vec<&str> = all_commands().iter().map(|c| c.name).collect();
+        for name in [
+            "skills.learned.list",
+            "skills.proposals.create",
+            "skills.proposals.accept",
+        ] {
+            assert!(names.contains(&name), "missing command {name}");
+        }
+        let accept = all_commands()
+            .iter()
+            .find(|c| c.name == "skills.proposals.accept")
+            .expect("accept is declared");
+        assert!(accept.admin_only, "storing a proposal is admin-only");
+        let list = all_commands()
+            .iter()
+            .find(|c| c.name == "skills.learned.list")
+            .expect("list is declared");
+        assert!(!list.admin_only, "reading the learned list is open");
+    }
+
+    /// #3099 — a learning command points at the Settings skills card, so the
+    /// chat answer opens the review surface instead of a dead link.
+    #[test]
+    fn a_learning_command_opens_the_settings_skills_card() {
+        for name in [
+            "skills.learned.list",
+            "skills.proposals.create",
+            "skills.proposals.accept",
+        ] {
+            let command = all_commands()
+                .iter()
+                .find(|c| c.name == name)
+                .expect("declared");
+            assert!(
+                command
+                    .deep_link
+                    .is_some_and(|link| link.contains("app://settings")),
+                "{name} must deep-link into the Settings skills card"
+            );
+        }
+    }
+
+    /// #3099 — the focused-skill key is declared, so the chat renderer's
+    /// catalog gate keeps a link that opens one learned skill.
+    #[test]
+    fn settings_declares_the_skill_focus_key() {
+        let params = deep_link_params_for_app("settings");
+        assert!(
+            params.iter().any(|p| p.key == "skill_id"),
+            "settings must declare the skill_id deep-link key"
+        );
+        assert!(
+            params.iter().any(|p| p.key == "section"),
+            "settings must keep its section key"
+        );
+        // Another app is untouched.
+        assert!(
+            !deep_link_params_for_app("crm")
+                .iter()
+                .any(|p| p.key == "skill_id"),
+            "the skill key must not leak into other apps"
+        );
+    }
+}

@@ -1,4 +1,3 @@
-"use strict";
 /* GBCollab — shared realtime collaboration client (WebSocket + presence).
  * Used by sheet, docs, slides, plan. Public API (window.GBCollab): connect({
  * app, docId, host?, callbacks... }), send*, disconnect, retry, getUser, helpers.
@@ -6,11 +5,11 @@
  * the upgrade; Slides rejects an invalid token (401) and never upgrades.
  *
  * #2926 — reconnects use bounded exponential backoff and stop after a finite
- * number of attempts. A 1008 close (policy violation) or a 1006 whose reason
- * names a policy denial / HTTP 4xx is TERMINAL: browsers hide the status of a
- * denied upgrade and report only 1006, so 401/403/404/forbidden/denied in the
- * reason is treated conservatively as a rejection and never retried. A bare
- * 1006 is a network drop and gets bounded backoff — never a tab-lifetime loop.
+ * number of attempts. A 1008 close, or a 1006 whose reason names a policy
+ * denial / HTTP 4xx, is TERMINAL: browsers hide the status of a denied upgrade
+ * and report only 1006, and a policy denial is never retried — `_isTerminalClose`
+ * returns before the backoff is scheduled. A bare 1006 is a network drop and
+ * gets bounded backoff.
  */
 (function (window) {
   const RECONNECT_DELAY_MS = 2000;
@@ -62,109 +61,22 @@
     } catch (_) { /* storage disabled */ }
   };
 
-  function pickColor(seed) {
-    const palette = [
-      "#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7", "#DDA0DD",
-      "#98D8C8", "#F7DC6F", "#BB8FCE", "#85C1E9", "#F1948A", "#82E0AA"
-    ];
-    let h = 0;
-    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
-    return palette[Math.abs(h) % palette.length];
-  }
+  // #2926 — the pure DOM renderers moved to collab-socket.js, which every
+  // page that loads this file already loads first. Keeping them there lets
+  // this module stay under the 450-line ceiling; the rule is still stated
+  // once, and GBCollab.helpers below still exports the same names.
+  var R = window.GBCollabRender;
+  var pickColor = R.pickColor;
+  var el = R.el;
+  var avatar = R.avatar;
+  var escapeHtml = R.escapeHtml;
+  var renderAvatars = R.renderAvatars;
+  var renderTypingIndicator = R.renderTypingIndicator;
+  var tr = R.tr;
 
-  function el(tag, attrs, children) {
-    const node = document.createElement(tag);
-    if (attrs) for (const k in attrs) {
-      if (k === "style" && typeof attrs[k] === "object") Object.assign(node.style, attrs[k]);
-      else if (k === "class") node.className = attrs[k];
-      else if (k === "html") node.innerHTML = attrs[k];
-      else if (k.startsWith("on") && typeof attrs[k] === "function") node.addEventListener(k.slice(2), attrs[k]);
-      else if (k === "data" && typeof attrs[k] === "object") {
-        for (const dk in attrs[k]) node.dataset[dk] = attrs[k][dk];
-      } else node.setAttribute(k, attrs[k]);
-    }
-    if (children) {
-      const list = Array.isArray(children) ? children : [children];
-      list.forEach(function (c) {
-        if (c == null) return;
-        node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
-      });
-    }
-    return node;
-  }
-
-  function avatar(user, size) {
-    const px = size || 28;
-    const initial = (user.user_name || user.name || "?").trim().charAt(0).toUpperCase();
-    return el("span", {
-      class: "gb-collab-avatar", title: user.user_name || user.name || user.user_id,
-      data: { userId: user.user_id, color: user.user_color || user.color },
-      style: {
-        display: "inline-flex", alignItems: "center", justifyContent: "center",
-        width: px + "px", height: px + "px", borderRadius: "50%",
-        background: user.user_color || user.color || "#3b82f6", color: "#fff",
-        fontWeight: "600", fontSize: Math.max(10, Math.floor(px * 0.45)) + "px",
-        marginLeft: "-6px", border: "2px solid #0f172a",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.4)", position: "relative"
-      }, html: escapeHtml(initial)
-    });
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
-    });
-  }
-
-  function renderAvatars(container, users) {
-    if (!container) return;
-    container.innerHTML = "";
-    if (!users || !users.length) return;
-    const max = container.dataset.maxAvatars ? parseInt(container.dataset.maxAvatars, 10) : 5;
-    const overflow = users.length - max;
-    const visible = users.slice(0, max);
-    visible.forEach(function (u) { container.appendChild(avatar(u)); });
-    if (overflow > 0) container.appendChild(el("span", {
-      class: "gb-collab-avatar gb-collab-overflow",
-      style: {
-        display: "inline-flex", alignItems: "center", justifyContent: "center",
-        width: "28px", height: "28px", borderRadius: "50%",
-        background: "#334155", color: "#f8fafc", fontSize: "11px", fontWeight: "600",
-        marginLeft: "-6px", border: "2px solid #0f172a"
-      }, html: "+" + overflow
-    }));
-    container.dataset.userCount = String(users.length);
-  }
-
-  // The suite loads window.i18n with t(key); a missing key falls back to the
-  // English default supplied here. #2926 uses window.gbT for the status text.
-  function tr(key, fallback, vars) {
-    var text = fallback;
-    if (window.i18n && typeof window.i18n.t === "function") {
-      var value = window.i18n.t(key);
-      if (value && value !== key) text = value;
-    }
-    if (vars) Object.keys(vars).forEach(function (name) {
-      text = text.split("{" + name + "}").join(vars[name]);
-    });
-    return text;
-  }
 
   function T(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
 
-  function renderTypingIndicator(container, users) {
-    if (!container) return;
-    container.innerHTML = "";
-    if (!users || !users.length) return;
-    const names = users.slice(0, 3).map(function (u) { return escapeHtml(u.user_name || u.name); });
-    // #2029 — the indicator was hardcoded Portuguese next to English chrome.
-    const text = names.length === 1
-      ? tr("collab-typing-one", "{name} is typing…", { name: names[0] })
-      : names.length === 2
-        ? tr("collab-typing-two", "{first} and {second} are typing…", { first: names[0], second: names[1] })
-        : tr("collab-typing-many", "{name} and {count} others are typing…", { name: names[0], count: users.length - 1 });
-    container.appendChild(el("div", { class: "gb-typing-text", style: { color: "#94a3b8", fontSize: "12px", padding: "4px 8px", fontStyle: "italic" }, html: text }));
-  }
 
   function defaultUrl(app, docId) {
     const loc = window.location;
@@ -232,6 +144,9 @@
 
   GBCollab.prototype._open = function () {
     this._manualClose = false;
+    // #3012 — a reconnect replaces the socket, so close the previous one first
+    // (see collab-socket.js: a zombie kept applying every remote edit twice).
+    window.GBCollabSocket.closeIfOpen(this.ws);
     const token = readToken();
     const sep = this.url.indexOf("?") === -1 ? "?" : "&";
     const wsUrl = token ? this.url + sep + "token=" + encodeURIComponent(token) : this.url;
@@ -445,4 +360,9 @@
   GBCollab.prototype.isConnected = function () { return this.connected; };
   GBCollab.helpers = { renderAvatars: renderAvatars, renderTypingIndicator: renderTypingIndicator, avatar: avatar, pickColor: pickColor, escapeHtml: escapeHtml, el: el };
   window.GBCollab = new GBCollab();
+  // #3012 — the apps call `window.GBCollab.helpers`, but `window.GBCollab` is
+  // an INSTANCE while helpers live on the constructor. Without this line the
+  // guard in every app silently skipped the shared renderers (the docs typing
+  // indicator never painted even though the frames arrived).
+  window.GBCollab.helpers = GBCollab.helpers;
 })(window);

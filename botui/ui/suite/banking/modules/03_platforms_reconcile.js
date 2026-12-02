@@ -105,7 +105,7 @@ Object.assign(app, {
         const { selectedBank, selectedPlat } = this.state;
         if (!selectedBank || !selectedPlat) { this.toast('Select one item from each side'); return; }
         try {
-            const token = localStorage.getItem('gb_token');
+            const token = this.authToken();
             await fetch('/api/banking/reconcile/match', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },

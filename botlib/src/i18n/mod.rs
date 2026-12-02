@@ -62,6 +62,16 @@ pub fn get_with_args(locale: &Locale, message_id: &str, args: Option<&MessageArg
         .unwrap_or_else(|| format!("[{message_id}]"))
 }
 
+/// The raw catalogue template for `message_id`, placeholders intact.
+///
+/// The browser translation catalogue needs the un-interpolated text: it
+/// substitutes `{ $param }` itself when it renders, so a template served
+/// through [`get`] would arrive with its placeholders already stripped
+/// (#3016). `None` when the catalogue has no such message.
+pub fn template(locale: &Locale, message_id: &str) -> Option<String> {
+    bundle().and_then(|b| b.get_message_template(locale, message_id))
+}
+
 /// Translates `message_id` for `locale` with a `(name, value)` argument list.
 ///
 /// Library crates that cannot depend on `botcore` (emails, channel adapters,

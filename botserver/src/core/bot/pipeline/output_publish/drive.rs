@@ -54,7 +54,7 @@ pub async fn publish_turn_output(identity: &SessionIdentity<'_>) -> PublishRepor
     let session_id = identity.session_id;
     let kept = super::offer::take_turn(session_id);
     let mut report = PublishReport {
-        folder: kept.folder.unwrap_or_default(),
+        folder: kept.folder.unwrap_or_else(String::new),
         published: kept.published,
         unsaved: kept
             .unsaved
@@ -87,14 +87,9 @@ pub async fn publish_turn_output(identity: &SessionIdentity<'_>) -> PublishRepor
         session_id,
         folder: folder.clone(),
     };
-    let (published, unsaved) = super::offer::settle_turn_end(
-        session_id,
-        files,
-        receipt.is_some(),
-        &mut seen,
-        &publisher,
-    )
-    .await;
+    let (published, unsaved) =
+        super::offer::settle_turn_end(session_id, files, receipt.is_some(), &mut seen, &publisher)
+            .await;
     if let Some(receipt) = receipt {
         super::store(session_id, seen);
         let outcome = VmOutcome {
@@ -106,9 +101,11 @@ pub async fn publish_turn_output(identity: &SessionIdentity<'_>) -> PublishRepor
         report.folder = folder;
     }
     report.published.extend(published);
-    report
-        .unsaved
-        .extend(unsaved.iter().map(|name| super::output_link(name, session_id)));
+    report.unsaved.extend(
+        unsaved
+            .iter()
+            .map(|name| super::output_link(name, session_id)),
+    );
     report
 }
 
@@ -173,9 +170,7 @@ pub async fn publish_and_attach(identity: &SessionIdentity<'_>) {
         user_id,
         ..
     } = *identity;
-    let report = match tokio::time::timeout(PUBLISH_TIMEOUT, publish_turn_output(identity))
-        .await
-    {
+    let report = match tokio::time::timeout(PUBLISH_TIMEOUT, publish_turn_output(identity)).await {
         Ok(report) => report,
         Err(_) => {
             botlog::safe_warn!("output publish: timed out for {session_id}; retrying next turn");
@@ -185,12 +180,17 @@ pub async fn publish_and_attach(identity: &SessionIdentity<'_>) {
     if report.is_empty() {
         return;
     }
-    let listing: Vec<OutputFile> = agent_vm_hook::list_session_folder_meta(user_id, session_id, "output")
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(name, size, modified)| OutputFile { name, size, modified })
-        .collect();
+    let listing: Vec<OutputFile> =
+        agent_vm_hook::list_session_folder_meta(user_id, session_id, "output")
+            .await
+            .unwrap_or_else(Vec::new)
+            .into_iter()
+            .map(|(name, size, modified)| OutputFile {
+                name,
+                size,
+                modified,
+            })
+            .collect();
     let produced = super::produced::files_frame(&report, &listing);
     if let Some(frame) = &produced {
         if let Err(error) = sink.send_raw_json(frame).await {
@@ -228,10 +228,8 @@ pub async fn publish_and_attach(identity: &SessionIdentity<'_>) {
     let stored = match produced {
         Some(frame) => {
             let mut meta = super::super::llm::message_meta::MessageMeta::default();
-            meta.events.insert(
-                super::super::turn_events::FILES_PRODUCED.to_string(),
-                frame,
-            );
+            meta.events
+                .insert(super::super::turn_events::FILES_PRODUCED.to_string(), frame);
             super::super::llm::message_meta::encode(&message, &meta)
         }
         None => message,

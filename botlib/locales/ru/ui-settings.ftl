@@ -976,6 +976,8 @@ weba-created = Создана площадка:
 weba-published = Опубликовано.
 weba-unpublished = Место не опубликовано.
 weba-error = Невозможно загрузить места:
+weba-submissions-count = Отправки: 
+weba-submissions-campaign = Кампания: 
 theme-high-contrast = Высокий контраст
 
 # Shell switching (assistant / windowed suite)
@@ -1028,3 +1030,38 @@ lim-limit = Предельный показатель в %n
 lim-renew = СВОБОДЫ %s
 lim-renews-midnight = ОТВЕТЫ В ХОДЕ МИРА
 lim-renews-today = АНЕНЫ АТ %s
+
+# #3099 — learned skills (agent-authored badge, review, accept)
+settings-skills-unavailable = Навыки недоступны
+settings-skills-unavailable-hint = Служба источников не ответила.
+settings-skills-load-failed = Не удалось загрузить навыки: { $error }
+settings-skills-empty = Навыки не установлены
+settings-skills-empty-hint = Вставьте пакет SKILL.md выше, чтобы обучить бота повторно используемой процедуре.
+settings-skills-count = Установлено навыков: { $installed }, выучено из запусков: { $learned }
+settings-skills-paste-first = Сначала вставьте документ SKILL.md
+settings-skills-importing = Импорт…
+settings-skills-imported = Импортирован { $name }
+settings-skills-import-failed = Ошибка импорта: { $error }
+settings-skill-agent-authored = Создано агентом
+settings-skill-run = Выучено из запуска { $run }
+settings-skill-version = Версия { $version }
+settings-skill-review = Просмотр
+settings-skill-review-title = Просмотр выученного навыка
+settings-skill-draft = Документ выученного навыка
+settings-skill-diff-summary = Добавлено: { $added }, удалено: { $removed }
+settings-skill-diff-truncated = … ещё строк: { $count }
+settings-skill-accept = Принять изменения
+settings-skill-accepted = { $name } принят как версия { $version }
+settings-skill-accept-failed = Не удалось принять проверку: { $error }
+settings-skill-enabled = Включён
+settings-skill-disabled = Отключён
+settings-skill-enable = Включить
+settings-skill-disable = Отключить
+settings-skill-remove = Удалить
+settings-skill-delete = Удалить
+settings-skill-remove-confirm = Удалить навык { $name }? Действие необратимо.
+settings-skill-confirm-title = Подтверждение
+settings-skill-removed = Навык { $name } удалён
+settings-skill-remove-failed = Не удалось удалить навык: { $error }
+settings-skill-update-failed = Не удалось обновить навык: { $error }
+settings-skill-close = Закрыть

@@ -244,6 +244,9 @@ meet-new-meeting = Nova Reunião
 meet-join-meeting = Entrar na Reunião
 meet-active-rooms = Salas Ativas
 meet-room-title = Sala de Reunião
+meet-room-label = Sala: { $name }
+meet-connected = Conectado
+meet-disconnected = Desconectado
 meet-record = Gravar
 meet-camera = Câmera
 meet-share = Compartilhar
@@ -391,6 +394,8 @@ calendar-import-export = Importar / Exportar
 
 # semantic i18n key (#2542)
 calendar-popup-event-title = Título do evento
+calendar-delete-confirm = Excluir este evento?
+calendar-attendees-label = Convidados: 
 
 # semantic i18n key (#2542)
 calendar-popup-location-placeholder = Sala de conferência A
@@ -664,3 +669,20 @@ calendar-state-empty-calendars-desc = Um calendário guarda seus eventos. Crie u
 calendar-state-empty-upcoming-title = Nada agendado
 calendar-state-empty-upcoming-desc = Seus próximos compromissos aparecem aqui para o dia não te surpreender.
 calendar-state-empty-upcoming-action = Agendar um evento
+
+mail-rsvp-subject = Convite de reunião aceito: {$title}
+mail-rsvp-body = Aceito seu convite de reunião. Quando: {$when}
+
+calendar-event-attendees-help = Separe os e-mails com vírgulas; cada convidado recebe um convite.
+calendar-invite-subject = Reunião: {$title}
+calendar-invite-body = Você foi convidado para {$title}. Quando: {$when}. Local: {$location}. Aceite ou recuse este convite Event ID: {$id}.
+calendar-invites-sent = Convites enviados: {$sent}
+calendar-save-failed = Falha ao salvar o evento
+mail-rsvp-declined-subject = Convite de reunião recusado: {$title}
+mail-rsvp-declined-body = Eu recuso seu convite de reunião. Quando: {$when}
+# #3036 — tasks comments/share UI keys
+tasks-comments-button = Comentários
+tasks-comments-select-task = Selecione uma tarefa antes de comentá-la.
+tasks-comments-title = Comentários da tarefa #{$taskId}
+tasks-share-button = Compartilhar tarefa
+tasks-share-title = Compartilhar tarefa #{$taskId}

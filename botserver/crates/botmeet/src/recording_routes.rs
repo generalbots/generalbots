@@ -1,8 +1,8 @@
 //! HTTP surface for meeting recording.
 //!
-//! Exposes the `RecordingService` (recording.rs) through REST endpoints:
-//! start/stop/pause/resume for a room, plus list/get/delete and file
-//! streaming for completed recordings.
+//! Exposes the `RecordingService` (recording.rs) controls over REST:
+//! start/stop/pause/resume for a room. The artefact routes (list/get/delete,
+//! upload, file streaming and transcription) live in `recording_file_routes.rs`.
 //!
 //! #2732: every handler derives the acting identity from the verified
 //! `AuthenticatedUser` extension. The legacy `user_id` JSON field is never
@@ -10,11 +10,16 @@
 //! host role in `meeting_participants`; list/read/stream require membership;
 //! delete requires the host role in the recording's own room. Org/branch scope
 //! is resolved from signed claims only, never from the request.
+//!
+//! #3049: joining a room stores every participant — the creator included — with
+//! the `participant` role, so the previous "creator fallback" was unreachable
+//! and the host who started the meeting got 403 on Record. The creator is now
+//! checked whenever the stored role is not a host role, and a host may also
+//! read the recordings of their own room without a participant row.
 
 use axum::{
     extract::{Extension, Path, State},
-    http::{header, HeaderMap, HeaderValue, StatusCode},
-    response::Response,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use serde::Deserialize;
@@ -28,11 +33,12 @@ use crate::recording::{
     RecordingConfig, RecordingError, RecordingService, StartRecordingRequest, StopRecordingRequest,
 };
 use crate::recording_access::{is_host_role, room_in_scope, CallerScope, RoomScope};
-use crate::webinar_types::{RecordingStatus, WebinarRecording};
+use crate::recording_file_routes::resolve_room_id;
+use crate::webinar_types::WebinarRecording;
 
-type RouteError = (StatusCode, Json<serde_json::Value>);
+pub(crate) type RouteError = (StatusCode, Json<serde_json::Value>);
 
-fn recording_error(e: RecordingError) -> RouteError {
+pub(crate) fn recording_error(e: RecordingError) -> RouteError {
     let (status, message) = match &e {
         RecordingError::NotFound => (StatusCode::NOT_FOUND, e.to_string()),
         RecordingError::AlreadyRecording | RecordingError::AlreadyExists => {
@@ -50,7 +56,7 @@ fn recording_error(e: RecordingError) -> RouteError {
     (status, Json(serde_json::json!({ "error": message })))
 }
 
-fn server_error(e: &str) -> RouteError {
+pub(crate) fn server_error(e: &str) -> RouteError {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         Json(serde_json::json!({
@@ -70,21 +76,21 @@ fn unauthorized() -> RouteError {
     )
 }
 
-fn forbidden(message: &str) -> RouteError {
+pub(crate) fn forbidden(message: &str) -> RouteError {
     (
         StatusCode::FORBIDDEN,
         Json(serde_json::json!({ "error": message })),
     )
 }
 
-fn not_found(message: &str) -> RouteError {
+pub(crate) fn not_found(message: &str) -> RouteError {
     (
         StatusCode::NOT_FOUND,
         Json(serde_json::json!({ "error": message })),
     )
 }
 
-fn verified_user_id(user: &AuthenticatedUser) -> Result<Uuid, RouteError> {
+pub(crate) fn verified_user_id(user: &AuthenticatedUser) -> Result<Uuid, RouteError> {
     if user.user_id.is_nil() {
         return Err(unauthorized());
     }
@@ -99,7 +105,7 @@ fn verified_user_id(user: &AuthenticatedUser) -> Result<Uuid, RouteError> {
 /// source of truth for the recording lifecycle.
 static RECORDING_SERVICE: std::sync::OnceLock<RecordingService> = std::sync::OnceLock::new();
 
-fn service_for(state: &Arc<AppState>) -> &'static RecordingService {
+pub(crate) fn service_for(state: &Arc<AppState>) -> &'static RecordingService {
     RECORDING_SERVICE
         .get_or_init(|| RecordingService::new(state.conn.clone(), RecordingConfig::default()))
 }
@@ -152,8 +158,8 @@ async fn load_room_scope(
             .map_err(|e| format!("Failed to acquire connection: {e}"))?;
         meeting_rooms
             .filter(id.eq(target_room))
-            .select((id, org_id, branch_id))
-            .first::<(Uuid, Uuid, Uuid)>(&mut conn)
+            .select((org_id, branch_id))
+            .first::<(Uuid, Uuid)>(&mut conn)
             .optional()
             .map_err(|e| format!("Failed to query room scope: {e}"))
     })
@@ -166,27 +172,64 @@ async fn load_room_scope(
     };
     // The DSL column imports above shadow these names in pattern position;
     // bind distinct locals so they are not parsed as unit-struct patterns.
-    Ok(row.map(|(room_id, row_org_id, row_branch_id)| RoomScope {
-        room_id,
+    Ok(row.map(|(row_org_id, row_branch_id)| RoomScope {
         org_id: row_org_id,
         branch_id: row_branch_id,
     }))
 }
 
+/// The user who created the room, used to grant the host role to the person
+/// who scheduled the meeting even before any participant row exists (#3049).
+async fn room_creator(state: &Arc<AppState>, target_room: Uuid) -> Result<Option<Uuid>, RouteError> {
+    use botschema::meeting_rooms::dsl::{created_by, id, meeting_rooms};
+    use diesel::prelude::*;
+
+    let pool = state.conn.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|e| format!("Failed to acquire connection: {e}"))?;
+        meeting_rooms
+            .filter(id.eq(target_room))
+            .select(created_by)
+            .first::<Uuid>(&mut conn)
+            .optional()
+            .map_err(|e| format!("Failed to query room creator: {e}"))
+    })
+    .await;
+
+    match result {
+        Ok(Ok(creator)) => Ok(creator),
+        Ok(Err(e)) => Err(server_error(&e)),
+        Err(e) => Err(server_error(&e.to_string())),
+    }
+}
+
 /// Verifies the caller is a host/co-host of the room; returns 403 otherwise.
-async fn require_host(
+/// Joining a room only touches the in-memory service, so a participant row may
+/// not exist yet: the room's creator is the host in that case. #3049 — a join
+/// records the creator as a plain `participant`, so the creator check also runs
+/// when a non-host role is stored; otherwise the person who opened the meeting
+/// could never start its recording.
+pub(crate) async fn require_host(
     state: &Arc<AppState>,
     room_id: Uuid,
     user_id: Uuid,
 ) -> Result<(), RouteError> {
-    match participant_role(state, room_id, user_id).await? {
-        Some(role) if is_host_role(Some(role.as_str())) => Ok(()),
+    if participant_role(state, room_id, user_id)
+        .await?
+        .is_some_and(|role| is_host_role(Some(role.as_str())))
+    {
+        return Ok(());
+    }
+    match room_creator(state, room_id).await? {
+        Some(creator) if !creator.is_nil() && creator == user_id => Ok(()),
         Some(_) => Err(forbidden("Only the host or co-host can control recording")),
-        None => Err(forbidden("Not a participant of this meeting")),
+        None => Err(not_found("Meeting room not found")),
     }
 }
 
-async fn require_room_scope(
+pub(crate) async fn require_room_scope(
     state: &Arc<AppState>,
     headers: &HeaderMap,
     user: &AuthenticatedUser,
@@ -200,7 +243,7 @@ async fn require_room_scope(
     }
 }
 
-async fn require_membership(
+pub(crate) async fn require_membership(
     state: &Arc<AppState>,
     room_id: Uuid,
     user_id: Uuid,
@@ -211,7 +254,7 @@ async fn require_membership(
     }
 }
 
-async fn require_room_member(
+pub(crate) async fn require_room_member(
     state: &Arc<AppState>,
     headers: &HeaderMap,
     user: &AuthenticatedUser,
@@ -219,12 +262,17 @@ async fn require_room_member(
 ) -> Result<(), RouteError> {
     let user_id = verified_user_id(user)?;
     require_room_scope(state, headers, user, room_id).await?;
-    require_membership(state, room_id, user_id).await
+    if require_membership(state, room_id, user_id).await.is_ok() {
+        return Ok(());
+    }
+    // #3049 — the host may open the recordings panel of their own room before
+    // (or after) a participant row exists; membership alone was too narrow.
+    require_host(state, room_id, user_id).await
 }
 
 /// `WebinarRecording.webinar_id` is mapped from `meeting_recordings.room_id`,
 /// so it is the id of the room that owns the recording.
-async fn recording_room(state: &Arc<AppState>, recording_id: Uuid) -> Result<Uuid, RouteError> {
+pub(crate) async fn recording_room(state: &Arc<AppState>, recording_id: Uuid) -> Result<Uuid, RouteError> {
     service_for(state)
         .get_recording(recording_id)
         .await
@@ -233,7 +281,7 @@ async fn recording_room(state: &Arc<AppState>, recording_id: Uuid) -> Result<Uui
 }
 
 /// A host of room A must not be able to control a recording owned by room B.
-async fn require_recording_in_room(
+pub(crate) async fn require_recording_in_room(
     state: &Arc<AppState>,
     room_id: Uuid,
     recording_id: Uuid,
@@ -254,34 +302,61 @@ pub struct RecordingControlRequest<T> {
     pub payload: T,
 }
 
-/// `POST /api/meet/rooms/{id}/recording/start`
+/// Body of the start call. The room is taken from the URL — the client only
+/// knows the human meeting code, so it must not have to send a UUID
+/// (`StartRecordingRequest.webinar_id` stays a server-side decision).
+#[derive(Debug, Deserialize)]
+pub struct StartRecordingPayload {
+    #[serde(default)]
+    pub quality: Option<crate::webinar_types::RecordingQuality>,
+    #[serde(default)]
+    pub enable_transcription: Option<bool>,
+    #[serde(default)]
+    pub transcription_language: Option<String>,
+    #[serde(default)]
+    pub speaker_diarization: Option<bool>,
+}
+
+impl StartRecordingPayload {
+    fn into_request(self, room_id: Uuid) -> StartRecordingRequest {
+        StartRecordingRequest {
+            webinar_id: room_id,
+            quality: self.quality,
+            enable_transcription: self.enable_transcription,
+            transcription_language: self.transcription_language,
+            speaker_diarization: self.speaker_diarization,
+        }
+    }
+}
+
+/// `POST /api/meet/rooms/:id/recording/start`
 pub async fn start_recording(
     State(state): State<Arc<AppState>>,
-    Path(room_id): Path<Uuid>,
+    Path(room_key): Path<String>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
-    Json(body): Json<RecordingControlRequest<StartRecordingRequest>>,
+    Json(body): Json<RecordingControlRequest<StartRecordingPayload>>,
 ) -> Result<Json<WebinarRecording>, RouteError> {
+    let room_id = resolve_room_id(&room_key)?;
     let caller = verified_user_id(&user)?;
     require_room_scope(&state, &headers, &user, room_id).await?;
     require_host(&state, room_id, caller).await?;
 
-    let mut request = body.payload;
-    request.webinar_id = room_id;
     service_for(&state)
-        .start_recording(request)
+        .start_recording(body.payload.into_request(room_id))
         .await
         .map(Json)
         .map_err(recording_error)
 }
 
-/// `POST /api/meet/rooms/{id}/recording/stop`
+/// `POST /api/meet/rooms/:id/recording/stop`
 pub async fn stop_recording(
     State(state): State<Arc<AppState>>,
-    Path(room_id): Path<Uuid>,
+    Path(room_key): Path<String>,
     Extension(user): Extension<AuthenticatedUser>,
     Json(body): Json<RecordingControlRequest<StopRecordingRequest>>,
 ) -> Result<Json<WebinarRecording>, RouteError> {
+    let room_id = resolve_room_id(&room_key)?;
     let caller = verified_user_id(&user)?;
     require_recording_in_room(&state, room_id, body.payload.recording_id).await?;
     require_host(&state, room_id, caller).await?;
@@ -293,12 +368,13 @@ pub async fn stop_recording(
         .map_err(recording_error)
 }
 
-/// `POST /api/meet/rooms/{id}/recording/{recording_id}/pause`
+/// `POST /api/meet/rooms/:id/recording/:recording_id/pause`
 pub async fn pause_recording(
     State(state): State<Arc<AppState>>,
-    Path((room_id, recording_id)): Path<(Uuid, Uuid)>,
+    Path((room_key, recording_id)): Path<(String, Uuid)>,
     Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<serde_json::Value>, RouteError> {
+    let room_id = resolve_room_id(&room_key)?;
     let caller = verified_user_id(&user)?;
     require_recording_in_room(&state, room_id, recording_id).await?;
     require_host(&state, room_id, caller).await?;
@@ -312,12 +388,13 @@ pub async fn pause_recording(
     ))
 }
 
-/// `POST /api/meet/rooms/{id}/recording/{recording_id}/resume`
+/// `POST /api/meet/rooms/:id/recording/:recording_id/resume`
 pub async fn resume_recording(
     State(state): State<Arc<AppState>>,
-    Path((room_id, recording_id)): Path<(Uuid, Uuid)>,
+    Path((room_key, recording_id)): Path<(String, Uuid)>,
     Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<serde_json::Value>, RouteError> {
+    let room_id = resolve_room_id(&room_key)?;
     let caller = verified_user_id(&user)?;
     require_recording_in_room(&state, room_id, recording_id).await?;
     require_host(&state, room_id, caller).await?;
@@ -329,108 +406,4 @@ pub async fn resume_recording(
     Ok(Json(
         serde_json::json!({ "success": true, "message": "Recording resumed" }),
     ))
-}
-
-/// `GET /api/meet/rooms/{id}/recordings`
-pub async fn list_recordings(
-    State(state): State<Arc<AppState>>,
-    Path(room_id): Path<Uuid>,
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
-) -> Result<Json<Vec<WebinarRecording>>, RouteError> {
-    require_room_member(&state, &headers, &user, room_id).await?;
-    service_for(&state)
-        .list_recordings(room_id)
-        .await
-        .map(Json)
-        .map_err(recording_error)
-}
-
-/// `GET /api/meet/recordings/{recording_id}`
-pub async fn get_recording(
-    State(state): State<Arc<AppState>>,
-    Path(recording_id): Path<Uuid>,
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
-) -> Result<Json<WebinarRecording>, RouteError> {
-    let recording = service_for(&state)
-        .get_recording(recording_id)
-        .await
-        .map_err(recording_error)?;
-    require_room_member(&state, &headers, &user, recording.webinar_id).await?;
-    Ok(Json(recording))
-}
-
-/// `DELETE /api/meet/recordings/{recording_id}`
-pub async fn delete_recording(
-    State(state): State<Arc<AppState>>,
-    Path(recording_id): Path<Uuid>,
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
-) -> Result<Json<serde_json::Value>, RouteError> {
-    let caller = verified_user_id(&user)?;
-    let room_id = recording_room(&state, recording_id).await?;
-    require_room_scope(&state, &headers, &user, room_id).await?;
-    require_host(&state, room_id, caller).await?;
-
-    service_for(&state)
-        .delete_recording(recording_id)
-        .await
-        .map_err(recording_error)?;
-    Ok(Json(
-        serde_json::json!({ "success": true, "message": "Recording deleted" }),
-    ))
-}
-
-/// `GET /api/meet/recordings/{recording_id}/file`
-///
-/// Streams the recording file. The object lives in OtterIO drive at
-/// `meet/recordings/{recording_id}.webm` (per-org bucket) when the egress has
-/// uploaded it; until then the recording is still processing and a 409 is
-/// returned so the UI can poll.
-pub async fn get_recording_file(
-    State(state): State<Arc<AppState>>,
-    Path(recording_id): Path<Uuid>,
-    Extension(user): Extension<AuthenticatedUser>,
-    headers: HeaderMap,
-) -> Result<Response, RouteError> {
-    let recording = service_for(&state)
-        .get_recording(recording_id)
-        .await
-        .map_err(recording_error)?;
-    require_room_member(&state, &headers, &user, recording.webinar_id).await?;
-
-    if recording.status != RecordingStatus::Ready {
-        return Err((
-            StatusCode::CONFLICT,
-            Json(serde_json::json!({ "error": "Recording is not ready yet" })),
-        ));
-    }
-
-    let drive = state.drive.as_ref().ok_or_else(|| {
-        (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({ "error": "Drive unavailable" })),
-        )
-    })?;
-
-    let bucket = state.bucket_name.clone();
-    let key = format!("meet/recordings/{recording_id}.webm");
-    let bytes = drive.get_object(&bucket, &key).await.map_err(|e| {
-        log::error!("Failed to read recording {recording_id} from drive: {e}");
-        (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Recording file not found" })),
-        )
-    })?;
-
-    let mut response = Response::new(axum::body::Body::from(bytes));
-    response
-        .headers_mut()
-        .insert(header::CONTENT_TYPE, HeaderValue::from_static("video/webm"));
-    response.headers_mut().insert(
-        header::CONTENT_DISPOSITION,
-        HeaderValue::from_static("inline"),
-    );
-    Ok(response)
 }

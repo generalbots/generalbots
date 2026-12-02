@@ -5,6 +5,10 @@
 //! a `__tool_call__` block. Both share the script runner in `script`; the
 //! reply dialects and extraction live in `parse`.
 //!
+//! A tool call that names `sandbox_exec` runs its command on the selected
+//! sandbox backend instead (`sandbox`), and the three layers that pick that
+//! backend live in `sandbox_settings`.
+//!
 //! Split out of a single 751-line file: the public surface (`run_tool_exec`,
 //! `run_llm_tool_call`, the placeholder and greeting gates) is unchanged.
 
@@ -14,6 +18,8 @@ mod envelope;
 mod is_placeholder_value;
 mod llm_call;
 mod parse;
+mod sandbox;
+mod sandbox_settings;
 mod script;
 
 pub(crate) use args_log::args_summary;
@@ -22,3 +28,5 @@ pub use direct::run_tool_exec;
 pub(crate) use is_placeholder_value::bot_llm_credentials;
 pub use is_placeholder_value::{is_generic_greeting, is_placeholder_value};
 pub use llm_call::run_llm_tool_call;
+pub(crate) use sandbox::{registry, run_and_record, StepRef};
+pub(crate) use sandbox_settings::{selection_for, write_session_backend, AGENT_CONFIG_KEY};

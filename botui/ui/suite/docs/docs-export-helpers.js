@@ -1,7 +1,25 @@
+/* #3010 — the desktop can host several Docs windows. Resolve the article in
+   the focused (or first visible) window so Share/Comments bind to the document
+   the user can actually see, not an unrelated editor earlier in the DOM. */
+function docsActiveArticle() {
+    var active = document.activeElement;
+    var scope = active && active.closest ? active.closest("[id^=window-body-docs]") : null;
+    var windows = Array.prototype.slice.call(
+        document.querySelectorAll("[id^=window-body-docs]")
+    );
+    if (!scope) {
+        scope = windows.filter(function (el) { return el.offsetParent !== null; })[0] ||
+            windows[0] || document;
+    }
+    return scope.querySelector("#doc-content") ||
+        scope.querySelector("article[contenteditable]") ||
+        document.querySelector("#doc-content") ||
+        document.querySelector("article[contenteditable]");
+}
 /* Docs collab comments — open threaded comments for the active document. */
 function openDocComments() {
     if (!window.GBCollabComments) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
     window.GBCollabComments.open({
@@ -14,7 +32,7 @@ function openDocComments() {
 function bindDocsBadge() {
     if (!window.GBCollabComments || !window.GBCollabComments.bindBadge) return;
     var btn = document.getElementById("commentsBtn");
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     if (!btn || !article) return;
     var docId = (article.dataset && article.dataset.docId) || "current";
     window.GBCollabComments.bindBadge(btn, {
@@ -26,7 +44,7 @@ function bindDocsBadge() {
 /* Docs version history — snapshot/restore the active document. */
 function openDocVersions() {
     if (!window.GBCollabVersions) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
     window.GBCollabVersions.open({
@@ -34,26 +52,40 @@ function openDocVersions() {
         resourceId: String(docId),
         title: "Version history — " + title,
         onRestore: function (content) {
-            var a = document.querySelector("article[contenteditable]");
+            var a = docsActiveArticle();
             if (a) { a.innerHTML = content; scheduleSave(a.dataset.docId, content); }
         }
     });
 }
 /* Docs sharing — real access-control dialog (replaces the old stub). */
+/* #3011 — the save-first notice used to ride window.GBSuite.toast, but no
+   script in the suite ever defines window.GBSuite (three files only read it
+   guarded), so the click was a silent no-op. The desktop shell does load
+   gb-toasts.js — the same notifier this file already uses for exports. */
+function docsShareNotice(message) {
+    if (window.GBSuite && window.GBSuite.toast) {
+        window.GBSuite.toast(message, "warn");
+        return;
+    }
+    if (window.GBToasts && typeof window.GBToasts.show === "function") {
+        window.GBToasts.show(docsT("action-share", "Share"), message, "warn");
+    }
+}
 function openDocShare() {
     if (!window.GBCollabShare) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     // #2253 — a share link addresses a stored document. Sharing the
     // placeholder id would mint a link that can never resolve, so ask for a
     // saved document first (the editor assigns the real id on first save).
-    if (String(docId) === "current" || String(docId).indexOf("vm-") === 0) {
-        if (window.GBSuite && window.GBSuite.toast) {
-            window.GBSuite.toast(
-                docsT("docs-share-save-first", "Save the document before sharing it."),
-                "warn"
-            );
-        }
+    // A blank window already carries a minted id before its first save
+    // (docsEnsureArticleDocId); its transient unsaved flag marks it, so the
+    // dialog never mints a link for a document Drive does not have yet.
+    var blank = typeof docsIsBlankDocUnsaved === "function" && docsIsBlankDocUnsaved(article);
+    if (String(docId) === "current" || String(docId).indexOf("vm-") === 0 || blank) {
+        docsShareNotice(
+            docsT("docs-share-save-first", "Save the document before sharing it.")
+        );
         return;
     }
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
@@ -66,7 +98,7 @@ function openDocShare() {
 /* Docs activity log — audit timeline for the active document. */
 function openDocActivity() {
     if (!window.GBCollabActivity) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) || "Document";
     window.GBCollabActivity.open({
@@ -78,7 +110,7 @@ function openDocActivity() {
 /* Docs conflict watch — poll the op-log for concurrent/LLM edits. */
 function startDocConflictWatch() {
     if (!window.GBCollabConflict) return;
-    var article = document.querySelector("article[contenteditable]");
+    var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
     window.GBCollabConflict.start({
         resourceType: "docs",
@@ -128,6 +160,15 @@ function GBDocsExport(format, id, opts) {
     if (typeof options.onStart === "function") options.onStart();
     fetch("/api/docs/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), fetchOptions)
         .then(function (response) {
+            // #3018 — a role denial is not an offline document: refuse it
+            // visibly instead of falling back to printing or saving the live
+            // editor HTML (which showed a viewer a print preview and a file
+            // the server had just refused).
+            if (response.status === 401 || response.status === 403) {
+                var denial = new Error("denied");
+                denial.denied = true;
+                throw denial;
+            }
             if (!response.ok) throw new Error("HTTP " + response.status);
             return response.blob();
         })
@@ -140,6 +181,17 @@ function GBDocsExport(format, id, opts) {
         })
         .catch(function (error) {
             if (options.signal && options.signal.aborted) { settle("cancelled"); return; }
+            if (error && error.denied) {
+                if (window.GBToasts) {
+                    GBToasts.show(
+                        docsT("action-export", "Export"),
+                        docsT("docs-export-denied", "You do not have permission to export this document."),
+                        "error",
+                    );
+                }
+                settle("error");
+                return;
+            }
             var article = document.querySelector("[id^=window-body-docs] #doc-content") ||
                 document.querySelector("#doc-content");
             var html = article ? article.innerHTML : "";
@@ -168,7 +220,7 @@ window.GBDocsExport = GBDocsExport;
 
 /* The template endpoints return a Document JSON; persist it as a real doc and
    load it into the editor instead of navigating to the JSON response. */
-function GBDocsApplyTemplateByName(name, id) {
+function GBDocsApplyTemplateByName(name) {
     var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
         window.localStorage.getItem("gb-access-token") ||
         window.sessionStorage.getItem("gb-access-token") || "";
@@ -193,7 +245,7 @@ function GBDocsApplyTemplateByName(name, id) {
             var scope = document.querySelector("[id^=window-body-docs]") || document;
             var article = scope.querySelector("#doc-content");
             var title = scope.querySelector("#docTitle");
-            if (title) title.value = doc.title || "Untitled Document";
+            if (title) title.value = doc.title || docsT("docs-untitled", "Untitled Document");
             if (article) {
                 article.innerHTML = doc.content || "";
                 if (article.dataset) article.dataset.docId = doc.id;
@@ -203,16 +255,16 @@ function GBDocsApplyTemplateByName(name, id) {
             if (modal) modal.remove();
         })
         .catch(function (error) {
-            if (window.GBToasts) GBToasts.show("Template", "Failed: " + error.message, "error");
+            if (window.GBToasts) GBToasts.show(docsT("docs-forms-templates", "Templates"), docsT("docs-template-failed", "Template could not be applied."), "error");
         });
 }
 
-function GBDocsApplyTemplate(event, id) {
+function GBDocsApplyTemplate(event) {
     event.preventDefault();
     var form = event.target;
     var select = form.querySelector('[name="template"]');
     var name = (select && select.value) || (form.dataset && form.dataset.template) || "blank";
-    GBDocsApplyTemplateByName(name, id);
+    GBDocsApplyTemplateByName(name);
     return false;
 }
 window.GBDocsApplyTemplateByName = GBDocsApplyTemplateByName;

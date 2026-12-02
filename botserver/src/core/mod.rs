@@ -37,6 +37,7 @@ pub mod peer_home_site;
 pub mod peer_network;
 pub mod peer_payload;
 pub mod peer_payloads;
+pub mod sandbox;
 pub mod secrets;
 pub mod signed_home_site;
 pub mod session;

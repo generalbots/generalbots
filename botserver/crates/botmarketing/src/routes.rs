@@ -102,6 +102,18 @@ pub async fn track_email_open_pixel(
             .execute(&mut conn)
             {
                 log::warn!("Failed to record email open pixel: {e}");
+            } else {
+                // The open token is not the tracking row id; resolve it before
+                // mirroring onto the CRM timeline.
+                let tracking_id: Option<uuid::Uuid> = email_tracking::table
+                    .filter(email_tracking::open_token.eq(Some(token_uuid)))
+                    .select(email_tracking::id)
+                    .first(&mut conn)
+                    .optional()
+                    .unwrap_or(None);
+                if let Some(tracking_id) = tracking_id {
+                    crate::campaign_activity::mirror_email_event(&mut conn, tracking_id, "opened");
+                }
             }
 
             log::info!(
@@ -173,6 +185,7 @@ fn record_click(conn: &mut PgConnection, tracking_id: uuid::Uuid) {
         log::error!("Email click not recorded for tracking_id={tracking_id}: {e}");
     } else {
         log::info!("Email click tracked: tracking_id={tracking_id}");
+        crate::campaign_activity::mirror_email_event(conn, tracking_id, "clicked");
     }
 }
 
@@ -282,6 +295,9 @@ pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/crm/campaigns", get(crate::campaigns::list_campaigns).post(crate::campaigns::create_campaign))
         .route("/api/crm/campaigns/:id", get(crate::campaigns::get_campaign).put(crate::campaigns::update_campaign).delete(crate::campaigns::delete_campaign))
+        // #3073 — approval gate + honest pre-send recipient counts.
+        .route("/api/crm/campaigns/:id/approval", post(crate::campaign_approval::set_campaign_approval))
+        .route("/api/crm/campaigns/:id/recipients", get(crate::campaign_approval::campaign_recipients))
         .route("/api/crm/campaigns/:id/send", post(crate::campaigns::send_campaign))
         .route("/api/crm/campaigns/:id/publish", post(crate::publish::publish_campaign))
         .route("/api/crm/campaigns/:id/control/:action", post(crate::campaign::control::control_campaign))

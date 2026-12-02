@@ -25,8 +25,10 @@ pub mod listen_impl;
 pub mod local_recovery;
 pub mod llm_setup;
 pub mod media_capabilities;
+pub mod migration;
 pub mod migrations;
 pub mod routes;
+mod sandbox_boot;
 pub mod security_cmd;
 mod server;
 #[cfg(feature = "digest")]
@@ -34,6 +36,7 @@ pub mod settings_digest;
 mod shutdown;
 mod staged_model_choice;
 mod tls_state;
+pub mod translation;
 pub mod state_builder;
 mod types;
 pub mod ui_plan;

@@ -7,10 +7,10 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
-use crate::core::bot::api_catalog::branch_scope;
-use serde_json::{json, Value};
 use super::contacts::{ensure_account, ensure_contact};
 use super::rows::{stage_probability, StageRow};
+use crate::core::bot::api_catalog::branch_scope;
+use serde_json::{json, Value};
 
 /// #1441 C8 — `crm.deal.create`: capture a deal from chat with optional
 /// contact/account linkage (dedupe by email, by company name).

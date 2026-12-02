@@ -4,10 +4,7 @@ use axum::Router;
 use botcore::shared::state::AppState;
 use std::sync::Arc;
 
-pub(super) async fn merge_workspace(
-    app_state: &Arc<AppState>,
-    sub_router: &mut Router<()>,
-) {
+pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut Router<()>) {
     #[cfg(feature = "vibe")]
     {
         *sub_router = sub_router
@@ -61,8 +58,20 @@ pub(super) async fn merge_workspace(
             .get_result(&mut conn);
             match row {
                 Ok(row) => (
-                    uuid::Uuid::parse_str(&row.org_id).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v),
-                    uuid::Uuid::parse_str(&row.branch_id).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v),
+                    uuid::Uuid::parse_str(&row.org_id).map_or_else(
+                        |_| {
+                            log::warn!("defaulting after error at {}:{}", file!(), line!());
+                            Default::default()
+                        },
+                        |v| v,
+                    ),
+                    uuid::Uuid::parse_str(&row.branch_id).map_or_else(
+                        |_| {
+                            log::warn!("defaulting after error at {}:{}", file!(), line!());
+                            Default::default()
+                        },
+                        |v| v,
+                    ),
                 ),
                 Err(error) => {
                     log::warn!("goals: default bot tenant context unavailable: {error}");

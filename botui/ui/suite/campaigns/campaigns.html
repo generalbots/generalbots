@@ -10,6 +10,7 @@
 <script src="/suite/js/security-bootstrap/01_tokens.js"></script>
 <script src="/suite/js/security-bootstrap/02_interceptors.js"></script>
 <script src="/suite/js/security-bootstrap/99_init.js"></script>
+<script src="/suite/js/campaigns/00_api.js"></script>
 <script src="/suite/js/campaigns/01_state.js"></script>
 <script src="/suite/js/campaigns/02_editor.js"></script>
 <script src="/suite/js/campaigns/03_preview.js"></script>
@@ -65,11 +66,13 @@
                         <th data-i18n="campaigns-table-opened">Opened</th>
                         <th data-i18n="campaigns-table-clicked">Clicked</th>
                         <th data-i18n="campaigns-table-replied">Replied</th>
+                        <th data-i18n="campaigns-col-approval">Approval</th>
+                        <th data-i18n="campaigns-col-recipients">Recipients</th>
                         <th></th>
                     </tr>
                 </thead>
                 <tbody id="studio-monitor-body">
-                    <tr><td colspan="9" style="padding:40px;text-align:center;color:var(--text-secondary,var(--palette-888888));" data-i18n="campaigns-loading">Loading campaigns…</td></tr>
+                    <tr><td colspan="11" style="padding:40px;text-align:center;color:var(--text-secondary,var(--palette-888888));" data-i18n="campaigns-loading">Loading campaigns…</td></tr>
                 </tbody>
             </table>
         </div>
@@ -273,16 +276,6 @@
 </div>
 
 <script>
-function apiFetch(path, opts) {
-    var headers = { 'Content-Type': 'application/json' };
-    var token = localStorage.getItem('gb_token');
-    if (token) headers['Authorization'] = 'Bearer ' + token;
-    return fetch(path, Object.assign({ headers: headers }, opts)).then(function (res) {
-        if (!res.ok) throw new Error('API error: ' + res.status);
-        return res.status === 204 ? null : res.json();
-    });
-}
-
 function escHtml(s) {
     var d = document.createElement('div');
     d.textContent = s == null ? '' : s;

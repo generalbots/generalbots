@@ -38,6 +38,7 @@ use uuid::Uuid;
 
 mod send_mail_keyword;
 mod execute_send_mail;
+mod crm_activity;
 
 pub use send_mail_keyword::*;
 use execute_send_mail::*;

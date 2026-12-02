@@ -74,6 +74,9 @@ function gbSheetConsumePendingCell() {
 }
 function newSheet(arg) {
     var ctx = _sheetCtx(arg);
+    // #3052 — the previous workbook must not answer currentSheetId while the
+    // new one is being created.
+    if (ctx.inst) ctx.inst.loadedSheet = null;
     fetch('/api/sheet/new').then(function(r){ return r.json(); }).then(function(s){
         if (ctx.inst) {
             ctx.inst.loadedSheet = s;
@@ -82,6 +85,7 @@ function newSheet(arg) {
         }
         window.__LOADED_SHEET = s;
         window.__SHEET_INITIAL_ID = s.id;
+        if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
         var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
         if (!host) return;
         host.innerHTML = '';
@@ -90,7 +94,10 @@ function newSheet(arg) {
             VG.cells = new Map();
             VG.pool = [];
             VG.usedCount = 0;
-            VG.requestSeq = 0;
+            // #3052 — keep the sequence monotonic: a range read issued for the
+            // previous workbook must never be applied to this one, and resetting
+            // the counter to 0 let both use the same seq.
+            VG.requestSeq = (VG.requestSeq || 0) + 1;
             VG.lastRenderedRange = null;
             VG.selectedRow = 0;
             VG.selectedCol = 0;
@@ -100,6 +107,7 @@ function newSheet(arg) {
             VG.init(host);
             if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
             if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
+            if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
         }
     })
       .catch(function (fetchError) {
@@ -156,9 +164,17 @@ function loadSheet(id, cell) {
     if (ctx.inst) {
         ctx.inst.sheetId = id;
         ctx.inst.worksheetIndex = 0;
+        // #3052 — drop the previous snapshot: currentSheetId() prefers
+        // loadedSheet.id, so keeping it made every read during the load target
+        // the workbook that was being replaced.
+        ctx.inst.loadedSheet = null;
         if (window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
     }
     window.__SHEET_INITIAL_ID = id;
+    // #3052 — invalidate any in-flight read for the workbook being replaced
+    // before the fetch, not only once the new one has rendered.
+    var liveGrid = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
+    if (liveGrid) liveGrid.requestSeq = (liveGrid.requestSeq || 0) + 1;
     try { sessionStorage.setItem("sheet_active_index", "0"); } catch (_) { window.gbLogError ? gbLogError(_, "loadSheet") : console.error("loadSheet", _); }
     document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
     var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
@@ -166,6 +182,7 @@ function loadSheet(id, cell) {
     fetch('/api/sheet/load?id=' + encodeURIComponent(id)).then(function(r){ return r.json(); }).then(function(sheet){
         if (ctx.inst) { ctx.inst.loadedSheet = sheet; ctx.inst.sheetId = sheet.id || id; }
         window.__LOADED_SHEET = sheet;
+        if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
         var titleInput = _q(ctx, '#sheetName') || document.getElementById('sheetName');
         if (titleInput && sheet && sheet.name) titleInput.value = sheet.name;
         if (!host) return;
@@ -175,7 +192,10 @@ function loadSheet(id, cell) {
             VG.cells = new Map();
             VG.pool = [];
             VG.usedCount = 0;
-            VG.requestSeq = 0;
+            // #3052 — keep the sequence monotonic: a range read issued for the
+            // previous workbook must never be applied to this one, and resetting
+            // the counter to 0 let both use the same seq.
+            VG.requestSeq = (VG.requestSeq || 0) + 1;
             VG.lastRenderedRange = null;
             VG.selectedRow = 0;
             VG.selectedCol = 0;
@@ -197,6 +217,9 @@ function loadSheet(id, cell) {
                 if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
                 document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
             }
+            // #3052 — the context menu binds to the grid body, so it must run
+            // after VG.init/render replaced the old one.
+            if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
             if (cell) gbSheetGotoCell(cell, ctx.inst || VG);
         }
     }).catch(function(){
@@ -324,19 +347,31 @@ function GBSheetCreateNamedRange(sheetId) {
         });
 }
 window.GBSheetCreateNamedRange = GBSheetCreateNamedRange;
+/* #3052 — "current" is the boot placeholder, not a workbook. Asking the server
+   to resolve it picked the caller's newest workbook, so a panel opened from a
+   freshly opened shared workbook acted on the wrong document. Resolve from the
+   live instance only and refuse while the window is still unbound. */
+function withResolvedSheetId(id, cb) {
+    if (id && id !== 'current' && id !== 'loading') { cb(id); return; }
+    var ctx = _sheetCtx();
+    var bound = (ctx.inst && ((ctx.inst.loadedSheet && ctx.inst.loadedSheet.id) || ctx.inst.sheetId)) || null;
+    cb(bound && bound !== 'current' && bound !== 'loading' ? bound : null);
+}
 function openSheetComments() {
     if (!window.GBCollabComments) return;
     var ctx = _sheetCtx();
     var id = getLiveSheetId(ctx);
-    if (!id || id === 'current') {
-        GBModal.alert('Save the spreadsheet first, then open comments.');
-        return;
-    }
-    window.GBCollabComments.open({
-        resourceType: 'sheet',
-        resourceId: String(id),
-        title: 'Spreadsheet comments',
-        includeChildren: true,
+    withResolvedSheetId(id, function (resolved) {
+        if (!resolved) {
+            GBModal.alert('Save the spreadsheet first, then open comments.');
+            return;
+        }
+        window.GBCollabComments.open({
+            resourceType: 'sheet',
+            resourceId: String(resolved),
+            title: 'Spreadsheet comments',
+            includeChildren: true,
+        });
     });
 }
 function renameSheet(arg) {

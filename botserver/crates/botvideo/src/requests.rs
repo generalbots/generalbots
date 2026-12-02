@@ -203,6 +203,23 @@ pub struct RecordViewRequest {
     pub device: Option<String>,
 }
 
+/// Image-to-video submit request (#3098): pick a template, attach a still
+/// image, optionally prompt the clip and cap its length.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ImageToVideoSubmitRequest {
+    pub template_id: String,
+    pub prompt: Option<String>,
+    pub duration_ms: Option<i64>,
+    /// Existing project to attach the clip to; a project is created when
+    /// omitted.
+    pub project_id: Option<Uuid>,
+    /// Tenant scope: the bot whose Drive receives the output and the org the
+    /// project belongs to.
+    pub bot_id: Option<Uuid>,
+    pub organization_id: Option<Uuid>,
+    pub name: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectFilters {
     pub status: Option<String>,

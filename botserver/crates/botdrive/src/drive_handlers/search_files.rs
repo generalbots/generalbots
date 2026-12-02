@@ -62,7 +62,11 @@ pub async fn search_files(
     };
 
     let search_content = params.content.unwrap_or(true);
-    let mut filtered: Vec<FileListItem> = Vec::new();
+    // #3102 — a phrase that exists only inside a scan must be the top hit, so
+    // a content match outranks a file that merely carries the phrase in its
+    // name. The rank travels with the item and the sort is stable, so the
+    // listing order survives inside each group.
+    let mut hits: Vec<(u8, FileListItem)> = Vec::new();
     let mut content_scanned = 0usize;
 
     for bucket in &buckets {
@@ -95,27 +99,35 @@ pub async fn search_files(
                 continue;
             };
             let name_match = name.to_lowercase().contains(&query_lower);
-            let mut content_match = false;
-            if !name_match && search_content && content_scanned < SEARCH_MAX_CONTENT_FILES {
-                content_scanned += 1;
-                content_match =
-                    object_contains_query(drive.as_ref(), bucket, &key, name, &query_lower).await;
-            }
-            if !name_match && !content_match {
+            let content =
+                if !name_match && search_content && content_scanned < SEARCH_MAX_CONTENT_FILES {
+                    content_scanned += 1;
+                    object_contains_query(drive.as_ref(), bucket, &key, name, &query_lower).await
+                } else {
+                    ContentMatch::None
+                };
+            if !name_match && content == ContentMatch::None {
                 continue;
             }
-            filtered.push(FileListItem {
-                name: name.to_string(),
-                path: key.clone(),
-                is_dir: false,
-                size: sizes.get(&key).copied().unwrap_or(0),
-                modified: None,
-                is_kb: key.contains(".gbkb"),
-                is_public: false,
-                bucket: (buckets.len() > 1).then(|| bucket.clone()),
-            });
+            let rank = if content == ContentMatch::None { 1 } else { 0 };
+            hits.push((
+                rank,
+                FileListItem {
+                    name: name.to_string(),
+                    path: key.clone(),
+                    is_dir: false,
+                    size: sizes.get(&key).copied().unwrap_or(0),
+                    modified: None,
+                    is_kb: key.contains(".gbkb"),
+                    is_public: false,
+                    bucket: (buckets.len() > 1).then(|| bucket.clone()),
+                },
+            ));
         }
     }
+
+    hits.sort_by_key(|(rank, _)| *rank);
+    let filtered: Vec<FileListItem> = hits.into_iter().map(|(_, item)| item).collect();
 
     Ok(Json(filtered))
 }
@@ -153,6 +165,25 @@ fn is_text_like(ext: &str) -> bool {
             | "sql"
             | "css"
     )
+}
+
+/// How an object matched the query. `Text` is a body match read by the plain
+/// extractors; `Layout` is a body match the layout parser found inside a scan
+/// or a photo (#3102). Both outrank a name-only match.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ContentMatch {
+    None,
+    Text,
+    Layout,
+}
+
+/// True for the formats the layout parser can read: a PDF without a text
+/// layer and every still image. A PDF that does have a text layer still goes
+/// through the ordinary extractor first; the layout parser is its fallback.
+/// The set is shared with the knowledge-base ingestion path (#3102), so one
+/// list decides which files the parser is asked about.
+fn is_layout_ext(name: &str) -> bool {
+    crate::layout_ingest::is_layout_candidate(name)
 }
 
 #[cfg(feature = "drive")]
@@ -205,39 +236,47 @@ fn extract_xlsx(path: &std::path::Path) -> String {
 
 /// True when the object's body contains the query. Text formats are read
 /// directly; PDF/DOCX/XLSX go through the same extractors the indexer uses,
-/// via a short-lived temp file. Any failure is a non-match, never an error
-/// that aborts the whole search.
+/// via a short-lived temp file. When those find nothing and the layout parser
+/// can read the format, it reads the scan or the photo directly from the same
+/// bytes (#3102). Any failure is a non-match, never an error that aborts the
+/// whole search.
 async fn object_contains_query(
     drive: &dyn botlib::traits::DriveRepository,
     bucket: &str,
     key: &str,
     name: &str,
     query_lower: &str,
-) -> bool {
+) -> ContentMatch {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     let office = matches!(ext.as_str(), "pdf" | "docx" | "xlsx");
-    if !is_text_like(&ext) && !office {
-        return false;
+    let layout = is_layout_ext(name);
+    if !is_text_like(&ext) && !office && !layout {
+        return ContentMatch::None;
     }
     let bytes = match drive.get_object(bucket, key).await {
         Ok(bytes) => bytes,
         Err(e) => {
             warn!("search: reading {bucket}/{key} failed: {e}");
-            return false;
+            return ContentMatch::None;
         }
     };
     if bytes.is_empty() || bytes.len() > SEARCH_MAX_CONTENT_BYTES {
-        return false;
+        return ContentMatch::None;
     }
     if is_text_like(&ext) {
-        return String::from_utf8_lossy(&bytes)
+        return if String::from_utf8_lossy(&bytes)
             .to_lowercase()
-            .contains(query_lower);
+            .contains(query_lower)
+        {
+            ContentMatch::Text
+        } else {
+            ContentMatch::None
+        };
     }
 
     let tmp = std::env::temp_dir().join(format!("gb-search-{}.{ext}", uuid::Uuid::new_v4()));
     if tokio::fs::write(&tmp, &bytes).await.is_err() {
-        return false;
+        return ContentMatch::None;
     }
     let path = tmp.clone();
     let extracted = tokio::task::spawn_blocking(move || {
@@ -263,12 +302,24 @@ async fn object_contains_query(
             String::new()
         }
     };
-    text.to_lowercase().contains(query_lower)
+    if text.to_lowercase().contains(query_lower) {
+        return ContentMatch::Text;
+    }
+
+    // No text layer: the ordinary extractors answer with nothing. Read the
+    // same bytes with the layout parser so a scan-only phrase is still a hit.
+    if !layout {
+        return ContentMatch::None;
+    }
+    match crate::layout_ingest::layout_search_text(&bytes, name).await {
+        Some(text) if text.to_lowercase().contains(query_lower) => ContentMatch::Layout,
+        _ => ContentMatch::None,
+    }
 }
 
 #[cfg(test)]
 mod search_content_tests {
-    use super::is_text_like;
+    use super::{is_layout_ext, is_text_like};
 
     #[test]
     fn text_formats_are_scanned() {
@@ -282,5 +333,44 @@ mod search_content_tests {
         for ext in ["png", "jpg", "zip", "mp4", "exe"] {
             assert!(!is_text_like(ext), "{ext} must not be read as text");
         }
+    }
+
+    /// #3102 — the formats the layout parser can read are offered to it: a
+    /// scanned PDF has no text layer and a receipt photo is an image. The
+    /// same list decides what the knowledge-base ingestion parses.
+    #[test]
+    fn scans_and_photos_reach_the_layout_parser() {
+        for name in [
+            "contract.pdf",
+            "receipt.png",
+            "photo.jpg",
+            "IMG_1.jpeg",
+            "page.tif",
+            "page.tiff",
+            "board.bmp",
+            "diagram.webp",
+        ] {
+            assert!(is_layout_ext(name), "{name} should reach the layout parser");
+        }
+        for name in ["manual.docx", "data.xlsx", "archive.zip", "clip.mp4"] {
+            assert!(
+                !is_layout_ext(name),
+                "{name} must not reach the layout parser"
+            );
+        }
+    }
+
+    /// A body match outranks a name-only match, so a phrase that exists only
+    /// inside the scan is the first hit.
+    #[test]
+    fn a_body_match_outranks_a_name_only_match() {
+        let mut hits: Vec<(u8, &str)> = vec![
+            (1, "scan-of-meeting.pdf"),
+            (0, "notes.txt"),
+            (1, "q3-report.pdf"),
+        ];
+        hits.sort_by_key(|(rank, _)| *rank);
+        assert_eq!(hits.first().map(|(_, name)| *name), Some("notes.txt"));
+        assert_eq!(hits.len(), 3, "a match is never dropped by the ranking");
     }
 }

@@ -206,4 +206,7 @@ pub struct DefaultTranscriptionService;
 
 mod create_room;
 mod meeting_settings;
+mod shared;
 mod start_transcription;
+
+pub use shared::shared_meeting_service;

@@ -279,9 +279,12 @@ async function shareWithRecipient(path, recipientId, email) {
             body: JSON.stringify({
                 bucket: getEffectiveBucket(),
                 path: path,
-                // drive_shares keys recipients by the same identity /shared
-                // filters on (uid = email); the picker's UUID never matched.
-                recipient_id: email || recipientId,
+                // #3030 — Drive's canonical identity is the verified UUID
+                // (see cached_quota::get_user_id), which is what /shared
+                // filters on. The picker's UUID is the recipient key; the
+                // email is only for display. /shared also accepts legacy
+                // email-keyed rows for shares created before this fix.
+                recipient_id: recipientId || email,
                 permissions: role ? role.value : "read",
                 scope: currentScope,
             }),

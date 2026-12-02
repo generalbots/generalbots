@@ -16,6 +16,7 @@
 // splits: +164 Rust files, +9 .route( calls, +2 router files, +13 parsed
 // registrations and +13 unique method+path. .nest( is unchanged; every
 // drifted count grew, so no route was removed or renamed.
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): +240 router Rust files (re-locked the same day when one more landed mid-audit), +56 .route( calls and +5 files containing .route( (.nest( unchanged at 9). Characterization, not a target.
 
 var h = require("./00_harness");
 var test = h.test;
@@ -55,7 +56,7 @@ function count(text, regex) {
 // collab_message.rs (4 new Rust files). #2459 registers GET /metrics, a
 // single additional parsed registration. The .route(/.nest( counts are
 // unchanged; no route was removed or renamed.
-test("[BASELINE-OBSERVE] 4,896 router Rust files, 2,465 .route( and 9 .nest( calls", function () {
+test("[BASELINE-OBSERVE] 5,138 router Rust files, 2,521 .route( and 9 .nest( calls", function () {
   var files = rustFiles();
   var routeCalls = 0;
   var nestCalls = 0;
@@ -84,31 +85,39 @@ test("[BASELINE-OBSERVE] 4,896 router Rust files, 2,465 .route( and 9 .nest( cal
   // 2454, nestCalls 9, routeFiles 224, registrations 2798, unique 2765 —
   // every other count is unchanged and no route was added or removed.
   // One-time documented correction; shrink-only afterwards.
-  equal(files.length, 4896, "shipped router .rs file count");
-  equal(routeCalls, 2465, "raw .route( call count");
+  // Relocked 2026-12-01 again (+1, 5137 -> 5138): #3012 split the botdocs
+  // collaboration access gate into its own module. No route changed.
+  // Relocked 2026-12-01 again (+1, 5136 -> 5137): the GB7 450-line debt split
+  // moved the collab share-link handlers and the authorization predicates out
+  // of two oversize modules into `links.rs` and `access.rs` — pure code motion,
+  // no route added, removed or renamed, so every call count below is unchanged.
+  equal(files.length, 5138, "shipped router .rs file count");
+  equal(routeCalls, 2521, "raw .route( call count");
   equal(nestCalls, 9, "raw .nest( call count");
-  equal(routeFiles, 227, "files containing .route(");
+  equal(routeFiles, 232, "files containing .route(");
   observe("Rust files / .route( calls / .nest( calls / router files",
     files.length + " / " + routeCalls + " / " + nestCalls + " / " + routeFiles);
 });
 
 // Re-locked for the same reason: +1 parsed registration is GET /metrics.
-test("[BASELINE-OBSERVE] 2,815 parsed registrations (2,781 unique method+path)", function () {
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): +61 parsed registrations and +61 unique method+path. Characterization, not a target.
+test("[BASELINE-OBSERVE] 2,876 parsed registrations (2,842 unique method+path)", function () {
   var registrations = routeRegistrations();
   var keys = registrations.map(function (r) {
     return r.method + " " + h.canonical(r.path);
   });
   var unique = {};
   keys.forEach(function (key) { unique[key] = true; });
-  equal(registrations.length, 2815, "parsed registration count");
-  equal(Object.keys(unique).length, 2781, "unique method+path count");
+  equal(registrations.length, 2876, "parsed registration count");
+  equal(Object.keys(unique).length, 2842, "unique method+path count");
   var sources = {};
   registrations.forEach(function (r) { sources[r.source] = true; });
   observe("parsed registrations / unique method+path / owning files",
     registrations.length + " / " + Object.keys(unique).length + " / " + Object.keys(sources).length);
 });
 
-test("[BASELINE-OBSERVE] 16 inventory files advertise 1,338 unique ApiEndpoint entries", function () {
+// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): +4 ApiEndpoint literals; the 16 inventory files are unchanged. Characterization, not a target.
+test("[BASELINE-OBSERVE] 16 inventory files advertise 1,352 unique ApiEndpoint entries", function () {
   var files = inventoryFiles();
   var entries = parseInventory();
   var keys = entries.map(function (e) {
@@ -117,8 +126,8 @@ test("[BASELINE-OBSERVE] 16 inventory files advertise 1,338 unique ApiEndpoint e
   var unique = {};
   keys.forEach(function (key) { unique[key] = true; });
   equal(files.length, 16, "inventory source file count");
-  equal(entries.length, 1348, "ApiEndpoint literal count");
-  equal(Object.keys(unique).length, 1348, "unique catalog method+path count");
+  equal(entries.length, 1352, "ApiEndpoint literal count");
+  equal(Object.keys(unique).length, 1352, "unique catalog method+path count");
   observe("inventory files / catalog endpoints / unique entries",
     files.length + " / " + entries.length + " / " + Object.keys(unique).length);
 });

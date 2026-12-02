@@ -1,0 +1,64 @@
+/* #3059 — standalone read-only viewer for a shared deck. Tokens only. */
+.slides-shared-body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--palette-0f172a, #0f172a);
+  color: var(--palette-f8fafc, #f8fafc);
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+.slides-shared-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--palette-334155, #334155);
+}
+.slides-shared-title { font-weight: 600; }
+.slides-shared-badge {
+  font-size: var(--text-2xs);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--palette-334155, #334155);
+  color: var(--palette-94a3b8, #94a3b8);
+}
+.slides-shared-main { flex: 1; padding: 20px; }
+.slides-shared-state {
+  color: var(--palette-94a3b8, #94a3b8);
+  text-align: center;
+  padding: 40px 8px;
+}
+.slides-shared-state-error { color: var(--palette-f87171, #f87171); }
+.slides-shared-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.slides-shared-slide {
+  display: flex;
+  gap: 16px;
+  padding: 20px;
+  background: var(--palette-1e293b, #1e293b);
+  border: 1px solid var(--palette-334155, #334155);
+  border-radius: 8px;
+}
+.slides-shared-number {
+  color: var(--palette-94a3b8, #94a3b8);
+  font-size: var(--text-2xs);
+  min-width: 20px;
+}
+.slides-shared-content { flex: 1; }
+.slides-shared-line { margin: 0 0 8px; line-height: 1.5; }
+.slides-shared-title_text, .slides-shared-title { font-size: --text-xl; font-weight: 600; }
+.slides-shared-heading { font-size: --text-md; font-weight: 600; }
+.slides-shared-subtitle { color: var(--palette-94a3b8, #94a3b8); }
+.slides-shared-empty { color: var(--palette-64748b, #64748b); }
+.slides-shared-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--palette-334155, #334155);
+  color: var(--palette-94a3b8, #94a3b8);
+  font-size: var(--text-2xs);
+}

@@ -41,7 +41,8 @@ async fn resolve_directory_config() -> crate::directory::ZitadelConfig {
     if let Ok(content) = std::fs::read_to_string(&config_path) {
         if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&content) {
             normalize_directory_config(&mut value);
-            if let Ok(mut config) = serde_json::from_value::<crate::directory::ZitadelConfig>(value) {
+            if let Ok(mut config) = serde_json::from_value::<crate::directory::ZitadelConfig>(value)
+            {
                 // Older configs stored the endpoint only as `base_url`.
                 if config.api_url.trim().is_empty() && !config.base_url.trim().is_empty() {
                     config.api_url = config.base_url.clone();
@@ -124,8 +125,14 @@ async fn load_directory_config_from_vault() -> anyhow::Result<crate::directory::
             .cloned()
             .filter(|u| !u.is_empty())
             .unwrap_or_else(|| url.clone()),
-        client_id: secrets.get("client_id").cloned().map_or_else(Default::default, |v| v),
-        client_secret: secrets.get("client_secret").cloned().map_or_else(Default::default, |v| v),
+        client_id: secrets
+            .get("client_id")
+            .cloned()
+            .map_or_else(Default::default, |v| v),
+        client_secret: secrets
+            .get("client_secret")
+            .cloned()
+            .map_or_else(Default::default, |v| v),
         redirect_uri: secrets
             .get("redirect_uri")
             .cloned()

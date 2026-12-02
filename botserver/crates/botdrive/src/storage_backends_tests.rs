@@ -41,7 +41,10 @@ fn vendor_spellings_resolve_to_the_same_backend() {
 
 #[test]
 fn an_unknown_name_falls_back_to_otterio_rather_than_failing_the_boot() {
-    assert_eq!(StorageBackend::from_name("nonsense"), StorageBackend::Otterio);
+    assert_eq!(
+        StorageBackend::from_name("nonsense"),
+        StorageBackend::Otterio
+    );
     assert_eq!(StorageBackend::from_name(""), StorageBackend::Otterio);
     assert_eq!(StorageBackend::from_name("   "), StorageBackend::Otterio);
 }
@@ -76,13 +79,15 @@ fn an_explicit_region_is_never_overridden() {
 
 #[test]
 fn otterio_keeps_the_conventional_auto_region() {
-    let selection = StorageSelection::new("otterio", "http://127.0.0.1:9100", "", "acme.gbai", None);
+    let selection =
+        StorageSelection::new("otterio", "http://127.0.0.1:9100", "", "acme.gbai", None);
     assert_eq!(selection.region, "auto");
 }
 
 #[test]
 fn endpoints_are_normalised() {
-    let selection = StorageSelection::new("otterio", "http://127.0.0.1:9100/", "", "acme.gbai", None);
+    let selection =
+        StorageSelection::new("otterio", "http://127.0.0.1:9100/", "", "acme.gbai", None);
     assert_eq!(selection.endpoint, "http://127.0.0.1:9100");
 }
 
@@ -90,8 +95,13 @@ fn endpoints_are_normalised() {
 fn an_empty_fallback_endpoint_is_treated_as_absent() {
     let with_blank = StorageSelection::new("otterio", "http://a", "", "b", Some("  ".to_string()));
     assert!(!with_blank.has_fallback());
-    let with_real =
-        StorageSelection::new("otterio", "http://a", "", "b", Some("http://c/".to_string()));
+    let with_real = StorageSelection::new(
+        "otterio",
+        "http://a",
+        "",
+        "b",
+        Some("http://c/".to_string()),
+    );
     assert!(with_real.has_fallback());
     assert_eq!(with_real.fallback_endpoint.as_deref(), Some("http://c"));
 }

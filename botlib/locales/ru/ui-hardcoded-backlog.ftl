@@ -84,3 +84,5 @@ docs-shared-notice = Этот документ был распространен
 tax-issue-nfe = Вопрос NFe
 tax-issue-nfse = Вопрос NFSe
 tax-issue-cte = Вопрос CT-e
+docs-share-save-first = Сохраните документ перед тем, как поделиться им.
+sheet-cell-comment-needs-save = Сначала сохраните таблицу, затем комментируйте ячейку.

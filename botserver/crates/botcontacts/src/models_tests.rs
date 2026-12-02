@@ -54,3 +54,40 @@ fn currency_switches_to_thousands_and_millions() {
 fn an_amount_just_below_a_million_still_reads_in_thousands() {
     assert_eq!(format_currency(999_999.0), "$1000.0K");
 }
+
+#[test]
+fn lead_and_opportunity_stages_partition_the_open_pipeline() {
+    // #3081 — the stats endpoint must never report the same open deal as both
+    // a lead and an opportunity, so the two classifiers are disjoint.
+    let cases = [
+        (Some("new"), true, false),
+        (Some("lead"), true, false),
+        (Some("contacted"), true, false),
+        (Some("qualification"), false, true),
+        (Some("qualified"), false, true),
+        (Some("proposal"), false, true),
+        (Some("negotiation"), false, true),
+        (None, true, false),
+    ];
+
+    for (stage, lead, opportunity) in cases {
+        assert_eq!(is_lead_stage(stage), lead, "stage {stage:?}");
+        assert_eq!(is_opportunity_stage(stage), opportunity, "stage {stage:?}");
+    }
+}
+
+#[test]
+fn terminal_stages_belong_to_neither_open_bucket() {
+    assert!(!is_lead_stage(Some("won")));
+    assert!(!is_opportunity_stage(Some("won")));
+    assert!(!is_lead_stage(Some("lost")));
+    assert!(!is_opportunity_stage(Some("lost")));
+    assert!(!is_lead_stage(Some("converted")));
+    assert!(!is_opportunity_stage(Some("converted")));
+}
+
+#[test]
+fn stage_classification_ignores_case() {
+    assert!(is_lead_stage(Some("NEW")));
+    assert!(is_opportunity_stage(Some("Negotiation")));
+}

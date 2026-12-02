@@ -37,6 +37,11 @@ pub struct UpdateContactRequest {
     pub notes: Option<String>,
     /// #1441 B — owner assignment from the CRM edit form.
     pub owner_id: Option<Uuid>,
+    /// #3079 — per-channel opt-ins stored in `custom_fields`; `false`
+    /// suppresses the address in segment previews and campaign sends.
+    pub consent_email: Option<bool>,
+    pub consent_sms: Option<bool>,
+    pub consent_whatsapp: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -212,7 +217,14 @@ pub struct CrmStats {
     pub total_campaigns: i64,
     pub pipeline_value: f64,
     pub won_this_month: i64,
+    /// #3081 — value of the same deals `won_this_month` counts, so the money
+    /// card and the aggregate can never disagree.
+    pub won_this_month_value: f64,
+    /// #3081 — pipeline value over open deals, the "Avg Deal Size" card.
+    pub avg_deal_value: f64,
     pub conversion_rate: f64,
+    /// #3081 — branch currency of the money fields above.
+    pub currency: String,
 }
 
 #[derive(Debug, Deserialize)]

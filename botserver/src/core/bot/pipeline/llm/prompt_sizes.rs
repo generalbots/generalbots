@@ -24,7 +24,10 @@ pub fn summarize(messages: &serde_json::Value) -> String {
     let mut parts: Vec<String> = Vec::with_capacity(list.len() + 2);
     let mut total = 0;
     for message in list {
-        let role = message.get("role").and_then(serde_json::Value::as_str).unwrap_or("?");
+        let role = message
+            .get("role")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("?");
         let bytes = content_bytes(message);
         total += bytes;
         parts.push(format!("{role}={bytes}"));
@@ -44,7 +47,10 @@ mod prompt_sizes_tests {
             {"role": "system", "content": "abcd"},
             {"role": "user", "content": "Qual a capital do Brasil?"},
         ]);
-        assert_eq!(summarize(&messages), "system=4 user=25 total=29 est_tokens=8");
+        assert_eq!(
+            summarize(&messages),
+            "system=4 user=25 total=29 est_tokens=8"
+        );
     }
 
     #[test]

@@ -60,9 +60,18 @@
 
     var controller = typeof global.AbortController === "function" ? new AbortController() : null;
     activeController = controller;
+    var headers = { "Content-Type": "application/json", "Accept": "application/json" };
+    // #3072 — send the signed-in user's JWT so the server scopes the preview
+    // to the caller's branch. Without it the endpoint falls back to the
+    // global default bot scope and previews another tenant's contacts.
+    var token = global.localStorage && global.localStorage.getItem("gb-access-token")
+      ? global.localStorage.getItem("gb-access-token")
+      : (global.sessionStorage && global.sessionStorage.getItem("gb-access-token")
+        ? global.sessionStorage.getItem("gb-access-token") : "");
+    if (token) headers.Authorization = "Bearer " + token;
     var options = {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers: headers,
       body: JSON.stringify({ segment: ns.normalize(model) })
     };
     if (controller) options.signal = controller.signal;

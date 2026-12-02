@@ -382,6 +382,12 @@ pub fn configure_calendar_ui_routes() -> Router<Arc<DbPool>> {
         .route("/api/ui/calendar/day", get(ui_day_events))
         .route("/api/ui/calendar/new-event", get(ui_new_event_form))
         .route("/api/ui/calendar/new-calendar", get(ui_new_calendar_form))
+        // The suite's "Add calendar" button uses this spelling; without the
+        // alias it fell through to default-deny 404 and no dialog appeared.
+        .route(
+            "/api/ui/calendar/calendars/new",
+            get(ui_new_calendar_form),
+        )
 }
 
 #[cfg(test)]

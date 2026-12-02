@@ -7,9 +7,9 @@
 
 use crate::core::bot::api_catalog::ApiEndpoint;
 
+mod access_and_reporting;
 mod meetings_and_channels;
 mod people_and_products;
-mod access_and_reporting;
 mod security_and_settings;
 mod sheets;
 mod slides_and_office;

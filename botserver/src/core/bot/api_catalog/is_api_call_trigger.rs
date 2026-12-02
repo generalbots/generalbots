@@ -20,10 +20,7 @@ pub fn is_api_call_trigger(hay: &str) -> bool {
 
 /// Position of the first API-call trigger variant in `hay`, if any.
 pub fn find_api_call(hay: &str) -> Option<usize> {
-    TRIGGERS
-        .iter()
-        .filter_map(|t| hay.find(t))
-        .min()
+    TRIGGERS.iter().filter_map(|t| hay.find(t)).min()
 }
 
 /// Whether the tail of `hay` could be the beginning of an API-call envelope
@@ -33,7 +30,14 @@ pub fn find_api_call(hay: &str) -> Option<usize> {
 /// tail) is checked because ordinary prose usually precedes the partial JSON.
 pub fn is_api_call_trigger_start(hay: &str) -> bool {
     const MAX_TAIL: usize = 32;
-    let tail: String = hay.chars().rev().take(MAX_TAIL).collect::<Vec<_>>().into_iter().rev().collect();
+    let tail: String = hay
+        .chars()
+        .rev()
+        .take(MAX_TAIL)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     if tail.is_empty() {
         return false;
     }
@@ -61,7 +65,9 @@ mod trigger_tests {
 
     #[test]
     fn detects_spaced_and_brace_prefixes() {
-        assert!(is_api_call_trigger("{\"__api_call__\" : {\"name\": \"x\"}}"));
+        assert!(is_api_call_trigger(
+            "{\"__api_call__\" : {\"name\": \"x\"}}"
+        ));
         // Split across chunks, with and without preceding prose (#2583).
         assert!(is_api_call_trigger_start("{\"__ap"));
         assert!(is_api_call_trigger_start("I will do that: {\"__api_call__"));

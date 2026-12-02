@@ -102,6 +102,20 @@
         <div class="slides-tools-panel-host" id="slides-tools-panel-host"></div>
         <div class="slides-tools-status" id="slides-tools-status" role="status" aria-live="polite"></div>
 
+        <div class="toolbar-group slides-deck-prompt" role="search" aria-labelledby="slidesDeckPromptLabel">
+          <label class="slides-deck-prompt-label" id="slidesDeckPromptLabel" for="slidesDeckPrompt" data-i18n="slides-deck-prompt-label">Describe a deck</label>
+          <input type="text" class="slides-deck-prompt-input" id="slidesDeckPrompt" name="prompt" spellcheck="false" data-i18n-placeholder="slides-deck-prompt-placeholder">
+          <input type="number" class="slides-deck-prompt-count" id="slidesDeckPageCount" name="page_count" min="1" max="40" step="1" data-i18n-placeholder="slides-deck-page-count-placeholder" data-i18n-aria-label="slides-deck-page-count-placeholder">
+          <input type="text" class="slides-deck-prompt-audience" id="slidesDeckAudience" name="audience" spellcheck="false" data-i18n-placeholder="slides-deck-audience-placeholder">
+          <button type="button" class="btn-icon" id="slidesDeckGenerateBtn" title="Generate deck and poster" aria-label="Generate deck and poster" data-i18n-title="slides-deck-generate" data-i18n-aria-label="slides-deck-generate" data-i18n="slides-deck-generate">Generate</button>
+        </div>
+        <div class="slides-deck-refine">
+          <label class="slides-deck-prompt-label" for="slidesDeckRefine" data-i18n="slides-deck-refine-label">Refine one slide</label>
+          <input type="text" class="slides-deck-prompt-input" id="slidesDeckRefine" name="command" spellcheck="false" data-i18n-placeholder="slides-deck-refine-placeholder">
+          <button type="button" class="btn-icon" id="slidesDeckRefineBtn" title="Apply the refinement" aria-label="Apply the refinement" data-i18n-title="slides-deck-refine-apply" data-i18n-aria-label="slides-deck-refine-apply" data-i18n="slides-deck-refine-apply">Apply</button>
+        </div>
+        <div class="slides-deck-prompt-status" id="slidesDeckPromptStatus" role="status" aria-live="polite"></div>
+
         <div class="slides-toolbar-row slides-toolbar-row-format">
             <div class="toolbar-format">
                 <div class="toolbar-group">
@@ -195,6 +209,7 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/slides/slides-htmx-loader.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
+<script src="/suite/js/collab-socket.js"></script>
 <script src="/suite/js/collab.js"></script>
 <script src="/suite/js/offline-draft.js"></script>
 <script src="/suite/js/collab-a11y.js"></script>
@@ -302,3 +317,4 @@
 <script src="/suite/slides/modules/99_present_touch.js"></script>
 <script src="/suite/slides/modules/90_outline_sorter.js"></script>
 <script src="/suite/slides/slides-collab.js"></script>
+<script src="/suite/slides/modules/86_deck_prompt.js"></script>

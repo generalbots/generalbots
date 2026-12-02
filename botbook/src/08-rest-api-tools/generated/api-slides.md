@@ -2,7 +2,7 @@
 
 # API / slides
 
-63 routes in the `slides` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+73 routes in the `slides` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -30,8 +30,12 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/slides/element/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/element/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/export` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| GET | `/api/slides/generate` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| POST | `/api/slides/generate` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| GET | `/api/slides/history` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| POST | `/api/slides/history` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/import` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/import` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| POST | `/api/slides/import` | schema not modeled | no | `botserver/crates/botslides/src/handlers/import_tests.rs` |
 | GET | `/api/slides/list` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/list` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/load` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
@@ -54,6 +58,10 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/slides/presenter/start` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/presenter/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/presenter/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| GET | `/api/slides/refine` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| POST | `/api/slides/refine` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| GET | `/api/slides/rename` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| POST | `/api/slides/rename` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/save` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/save` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/search` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
@@ -62,6 +70,8 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/slides/selection` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/selections` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/selections` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| GET | `/api/slides/shared/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
+| POST | `/api/slides/shared/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/add` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/duplicate` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |

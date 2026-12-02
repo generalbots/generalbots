@@ -2,25 +2,35 @@ use super::*;
 
 pub async fn accept_quote(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<BillingQuote>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
+    // #3081 — accept only a quote that belongs to the caller's branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
+
     let now = Utc::now();
 
-    diesel::update(billing_quotes::table.filter(billing_quotes::id.eq(id)))
-        .set((
-            billing_quotes::status.eq("accepted"),
-            billing_quotes::accepted_at.eq(Some(now)),
-            billing_quotes::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    diesel::update(
+        billing_quotes::table
+            .filter(billing_quotes::id.eq(id))
+            .filter(billing_quotes::branch_id.eq(branch_id)),
+    )
+    .set((
+        billing_quotes::status.eq("accepted"),
+        billing_quotes::accepted_at.eq(Some(now)),
+        billing_quotes::updated_at.eq(now),
+    ))
+    .execute(&mut conn)
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
 
     let quote: BillingQuote = billing_quotes::table
         .filter(billing_quotes::id.eq(id))
+        .filter(billing_quotes::branch_id.eq(branch_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Quote not found".to_string()))?;
 
@@ -28,25 +38,35 @@ pub async fn accept_quote(
 }
 pub async fn reject_quote(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<BillingQuote>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
+    // #3081 — reject only a quote that belongs to the caller's branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
+
     let now = Utc::now();
 
-    diesel::update(billing_quotes::table.filter(billing_quotes::id.eq(id)))
-        .set((
-            billing_quotes::status.eq("rejected"),
-            billing_quotes::rejected_at.eq(Some(now)),
-            billing_quotes::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    diesel::update(
+        billing_quotes::table
+            .filter(billing_quotes::id.eq(id))
+            .filter(billing_quotes::branch_id.eq(branch_id)),
+    )
+    .set((
+        billing_quotes::status.eq("rejected"),
+        billing_quotes::rejected_at.eq(Some(now)),
+        billing_quotes::updated_at.eq(now),
+    ))
+    .execute(&mut conn)
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
 
     let quote: BillingQuote = billing_quotes::table
         .filter(billing_quotes::id.eq(id))
+        .filter(billing_quotes::branch_id.eq(branch_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Quote not found".to_string()))?;
 
@@ -54,26 +74,40 @@ pub async fn reject_quote(
 }
 pub async fn delete_quote(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    diesel::delete(billing_quotes::table.filter(billing_quotes::id.eq(id)))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
+    // #3081 — delete must stay inside the caller's branch.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
+
+    diesel::delete(
+        billing_quotes::table
+            .filter(billing_quotes::id.eq(id))
+            .filter(billing_quotes::branch_id.eq(branch_id)),
+    )
+    .execute(&mut conn)
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
 
     Ok(StatusCode::NO_CONTENT)
 }
 pub async fn get_billing_stats(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
 ) -> Result<Json<BillingStats>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3077 — the same caller scope the billing UI fragments use: a reader sees
+    // the invoices of their own verified branch, never another tenant's and
+    // never the global default when their token already names a branch.
+    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     let today = Utc::now().date_naive();
 
     let invoices: Vec<BillingInvoice> = billing_invoices::table
@@ -132,18 +166,30 @@ pub async fn get_billing_stats(
         invoice_count: invoices.len() as i64,
         payment_count: payments.len() as i64,
         overdue_count,
+        // #3077 — everything issued but not voided, the figure that reconciles
+        // against the approved quote/order. `total_revenue` stays payments-only
+        // (cash received), so the two numbers never double count each other.
+        invoiced_total: invoices
+            .iter()
+            .filter(|i| i.status != "voided")
+            .map(|i| bd_to_f64(&i.total))
+            .sum(),
     };
 
     Ok(Json(stats))
 }
 pub async fn list_overdue_invoices(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<BillingInvoice>>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — the overdue list is a dashboard figure: it must follow the
+    // caller's verified branch, not the process-wide default bot.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     let today = Utc::now().date_naive();
 
     let invoices: Vec<BillingInvoice> = billing_invoices::table
@@ -159,12 +205,15 @@ pub async fn list_overdue_invoices(
 }
 pub async fn list_tax_rates(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<BillingTaxRate>>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — the tax catalogue is branch data; never serve another tenant's.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let rates: Vec<BillingTaxRate> = billing_tax_rates::table
         .filter(billing_tax_rates::branch_id.eq(branch_id))
@@ -177,12 +226,15 @@ pub async fn list_tax_rates(
 }
 pub async fn list_recurring(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<BillingRecurring>>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3081 — recurring revenue is branch data; scope it to the caller.
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let recurring: Vec<BillingRecurring> = billing_recurring::table
         .filter(billing_recurring::branch_id.eq(branch_id))

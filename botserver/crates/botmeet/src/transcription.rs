@@ -5,6 +5,8 @@ use log::info;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::stt::SttEndpoint;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TranscriptionSegment {
     pub id: String,
@@ -64,41 +66,46 @@ pub trait AudioTranscriber: Send + Sync {
     ) -> Result<Option<TranscriptionSegment>>;
 }
 
-pub struct SttTranscriber;
+/// BotModels-backed transcriber for buffered audio.
+///
+/// The endpoint comes from the bot's `botmodels-*` configuration when one is
+/// available and from the process environment otherwise (see `crate::stt`).
+pub struct SttTranscriber {
+    endpoint: SttEndpoint,
+}
+
+impl Default for SttTranscriber {
+    fn default() -> Self {
+        Self {
+            endpoint: SttEndpoint::from_env(),
+        }
+    }
+}
 
 #[async_trait]
 impl AudioTranscriber for SttTranscriber {
     async fn transcribe(&self, audio_data: &[u8]) -> Result<Vec<TranscriptionSegment>> {
         info!("STT transcribe called with {} bytes", audio_data.len());
 
-        let text = String::from_utf8_lossy(audio_data)
-            .lines()
-            .next()
-            .unwrap_or("")
-            .to_string();
-
+        let result = self
+            .endpoint
+            .transcribe(audio_data, "audio.webm", None)
+            .await?;
+        let text = result.text.trim().to_string();
         if text.is_empty() {
-            return Ok(vec![TranscriptionSegment {
-                id: Uuid::new_v4().to_string(),
-                meeting_id: String::new(),
-                speaker: "unknown".to_string(),
-                text: "[Audio transcription would appear here]".to_string(),
-                start_time: 0.0,
-                end_time: 1.0,
-                confidence: 0.85,
-                is_final: true,
-                created_at: Utc::now(),
-            }]);
+            // No speech in the buffer: an empty transcript is the honest
+            // answer, not a placeholder sentence.
+            return Ok(Vec::new());
         }
 
         Ok(vec![TranscriptionSegment {
             id: Uuid::new_v4().to_string(),
             meeting_id: String::new(),
-            speaker: "unknown".to_string(),
-            text: text.clone(),
+            speaker: "speaker-1".to_string(),
+            text,
             start_time: 0.0,
-            end_time: text.len() as f64 * 0.05,
-            confidence: 0.92,
+            end_time: 0.0,
+            confidence: result.confidence.unwrap_or(0.0) as f32,
             is_final: true,
             created_at: Utc::now(),
         }])
@@ -109,24 +116,36 @@ impl AudioTranscriber for SttTranscriber {
         audio_chunk: &[u8],
         meeting_id: &str,
     ) -> Result<Option<TranscriptionSegment>> {
-        info!(
-            "Stream transcribe: {} bytes for meeting {}",
-            audio_chunk.len(),
-            meeting_id
-        );
-
+        // A chunk shorter than 5 ms (160 bytes at 16 kHz mono) cannot hold a
+        // word; skip it without a request.
         if audio_chunk.len() < 160 {
+            return Ok(None);
+        }
+
+        let result = match self
+            .endpoint
+            .transcribe(audio_chunk, "chunk.webm", None)
+            .await
+        {
+            Ok(result) => result,
+            Err(error) => {
+                info!("Live chunk for meeting {meeting_id} not transcribed: {error}");
+                return Ok(None);
+            }
+        };
+        let text = result.text.trim().to_string();
+        if text.is_empty() {
             return Ok(None);
         }
 
         Ok(Some(TranscriptionSegment {
             id: Uuid::new_v4().to_string(),
             meeting_id: meeting_id.to_string(),
-            speaker: "unknown".to_string(),
-            text: "[Live transcription chunk]".to_string(),
+            speaker: "speaker-1".to_string(),
+            text,
             start_time: 0.0,
-            end_time: audio_chunk.len() as f64 * 0.001,
-            confidence: 0.75,
+            end_time: 0.0,
+            confidence: result.confidence.unwrap_or(0.0) as f32,
             is_final: false,
             created_at: Utc::now(),
         }))
@@ -147,7 +166,7 @@ impl Default for TranscriptionService {
 impl TranscriptionService {
     pub fn new() -> Self {
         Self {
-            transcriber: Box::new(SttTranscriber),
+            transcriber: Box::new(SttTranscriber::default()),
             segments: Vec::new(),
         }
     }

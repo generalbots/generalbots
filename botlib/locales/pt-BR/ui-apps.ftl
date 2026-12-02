@@ -36,6 +36,25 @@ attendant-emoji-search = Buscar emoji...
 meet-record-title = Gravar Reunião
 meet-recordings = Gravações
 meet-recordings-empty = Nenhuma gravação ainda
+meet-recording-join-first = Entre em uma reunião para gravar
+meet-recording-started = Gravação iniciada
+meet-recording-saved = Gravação salva
+meet-recording-capture-unavailable = Este navegador não consegue capturar o áudio da reunião
+meet-recording-failed = Falha na gravação: { $error }
+meet-recording-state-recording = Gravando
+meet-recording-state-processing = Processando
+meet-recording-state-ready = Pronta
+meet-recording-state-failed = Falhou
+meet-recording-item = Gravação da reunião
+meet-recording-transcribe = Transcrever
+meet-recording-transcribing = Transcrevendo…
+meet-recording-transcript-empty = Nenhuma fala foi reconhecida nesta gravação
+meet-recording-transcribe-failed = Falha na transcrição: { $error }
+meet-recording-no-ready = Pare uma gravação antes de transcrever
+meet-recording-load-failed = Não foi possível carregar as gravações
+meet-recording-open-failed = Permita pop-ups para reproduzir a gravação
+meet-recording-delete-confirm = Excluir esta gravação?
+meet-recording-deleted = Gravação excluída
 
 # -----------------------------------------------------------------------------
 # Billing & ERP

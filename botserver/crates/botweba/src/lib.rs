@@ -115,6 +115,10 @@ pub enum ComponentType {
 #[derive(Debug, Deserialize)]
 pub struct CreateAppRequest {
     pub name: String,
+    /// Public URL segment. When absent (or nothing survives `slugify`) the
+    /// name is used, so a caller can publish at the address it asked for.
+    #[serde(default)]
+    pub slug: Option<String>,
     pub description: Option<String>,
     pub template: Option<WebAppTemplate>,
 }
@@ -146,13 +150,18 @@ pub struct ListQuery {
 #[cfg(test)]
 mod tests;
 
+mod campaign_attr;
 mod configure_routes;
 mod csp;
 mod escape;
+mod form_endpoints;
 mod forms;
 mod persistence;
 mod render_html;
 mod render_routes;
+mod site_seed;
+mod weba_capture;
+mod weba_scope;
 mod weba_state;
 
 pub use configure_routes::*;
@@ -161,4 +170,5 @@ pub use escape::*;
 pub use forms::*;
 pub use persistence::*;
 pub use render_html::*;
+pub use site_seed::*;
 pub use weba_state::*;

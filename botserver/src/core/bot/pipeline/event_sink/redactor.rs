@@ -46,7 +46,7 @@ fn scrub_security(value: &mut Value) {
     }
 }
 
-pub(super) fn pipeline() -> &'static Arc<EventPipeline> {
+pub(crate) fn pipeline() -> &'static Arc<EventPipeline> {
     static PIPELINE: OnceLock<Arc<EventPipeline>> = OnceLock::new();
     PIPELINE.get_or_init(|| Arc::new(EventPipeline::new(Arc::new(SecurityRedactor::new()))))
 }

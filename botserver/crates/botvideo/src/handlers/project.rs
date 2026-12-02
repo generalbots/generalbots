@@ -102,10 +102,7 @@ pub async fn delete_project(
 ) -> impl IntoResponse {
     let engine = VideoEngine::new(state.conn.clone());
     match engine.delete_project(id).await {
-        Ok(()) => (
-            StatusCode::NO_CONTENT,
-            axum::Json(serde_json::json!({})),
-        ),
+        Ok(()) => (StatusCode::NO_CONTENT, axum::Json(serde_json::json!({}))),
         Err(e) => {
             log::error!("Failed to delete video project: {e}");
             (

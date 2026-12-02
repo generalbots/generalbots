@@ -187,6 +187,13 @@ pub async fn run_llm_tool_call(
             return String::new();
         }
 
+        // The sandbox is a first-class tool: its command runs on the selected
+        // backend through `registry::execute`, and the step is appended to the
+        // run log with its backend, exit code, artifacts and wall time.
+        if super::sandbox::is_sandbox_tool(&raw_tool_name) {
+            return super::sandbox::run_tool(identity, tool_args).await;
+        }
+
         // Native infrastructure tools (#1582) have no per-bot `.ast`: the
         // workspace executor is available to every bot with an agent VM.
         // Their output goes straight to the sink, so capture it for the

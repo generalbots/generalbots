@@ -21,15 +21,6 @@ impl RecordingService {
         }
     }
 
-    pub(crate) async fn update_transcription_completed(
-        &self,
-        _transcription_id: Uuid,
-        _text: &str,
-        _segments: &[TranscriptionSegment],
-    ) -> Result<(), RecordingError> {
-        Ok(())
-    }
-
     pub(crate) async fn get_transcription_from_db(
         &self,
         _transcription_id: Uuid,

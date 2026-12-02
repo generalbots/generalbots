@@ -47,6 +47,10 @@
       return (
         S._accessToken ||
         localStorage.getItem("gb-access-token") ||
+        // #3042 — the suite keeps the live JWT in `gb-ws-token`; without this
+        // fallback a refreshed page had no token at all, so the client gate
+        // fabricated 401s and private fetches went out anonymous.
+        localStorage.getItem("gb-ws-token") ||
         localStorage.getItem("management_token") ||
         sessionStorage.getItem("gb-access-token") ||
         null

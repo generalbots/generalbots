@@ -1,7 +1,7 @@
 mod answer_mode;
-pub(crate) mod routing;
 mod caps;
 mod frames;
+pub(crate) mod routing;
 mod tool_call;
 mod ttft;
 mod turn;
@@ -100,7 +100,9 @@ pub async fn process_llm_response(
             // here means the answer was produced without live sources.
             let citations = {
                 let mut pending = state.pending_citations.lock().await;
-                pending.remove(&session_id.to_string()).map_or_else(Default::default, |v| v)
+                pending
+                    .remove(&session_id.to_string())
+                    .map_or_else(Default::default, |v| v)
             };
 
             let final_resp = frames::final_frame(
@@ -182,7 +184,9 @@ pub async fn process_llm_response(
                                 if let Err(e) =
                                     sm.ensure_title_from_message(session_id, user_id, &cleaned)
                                 {
-                                    log::warn!("stream: conversation title persistence failed: {e}");
+                                    log::warn!(
+                                        "stream: conversation title persistence failed: {e}"
+                                    );
                                 }
                             }
                         }

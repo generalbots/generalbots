@@ -26,5 +26,16 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     ] {
         diesel::sql_query(sql).execute(&mut conn).map_err(db::map_diesel_err)?;
     }
+    // #3042 — the Ata dialog labels the meeting optional, but the original
+    // table made `meeting_id` NOT NULL, so a standalone minutes document
+    // answered 500. Relax it and add the review status the list already reads.
+    for sql in [
+        "ALTER TABLE minutes_documents ALTER COLUMN meeting_id DROP NOT NULL",
+        "ALTER TABLE minutes_documents ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'draft'",
+    ] {
+        if let Err(e) = diesel::sql_query(sql).execute(&mut conn) {
+            log::warn!("minutes schema sync: {e}");
+        }
+    }
     Ok(())
 }

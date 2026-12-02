@@ -17,10 +17,10 @@
 //! stays the owner — this preserves the pre-#2452 export behaviour for normal
 //! owner-only documents.
 
-use crate::access_control::{decide, Action, Acl, Decision, Principal, Reason, Role};
+use crate::access_control::{Acl, Action, Decision, Principal, Reason, Role, decide};
 use crate::auth::DocUser;
 use crate::state::DocState;
-use axum::{http::StatusCode, Json};
+use axum::{Json, http::StatusCode};
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel::sql_types::Text;
@@ -54,7 +54,12 @@ fn policy_role(role: &str) -> Option<Role> {
 
 /// Pure, DB-free projection of the persisted grants. `None` means a role could
 /// not be resolved, so the caller must be denied without reading any bytes.
-fn project_acl(rows: &[PermissionRow], caller_id: &str, caller_name: &str, org: &str) -> Option<Acl> {
+fn project_acl(
+    rows: &[PermissionRow],
+    caller_id: &str,
+    caller_name: &str,
+    org: &str,
+) -> Option<Acl> {
     let mut acl = Acl::new(org, "");
     for row in rows {
         let role = policy_role(&row.role)?;
@@ -124,6 +129,107 @@ pub(super) fn export_decision(state: &DocState, user: &DocUser, doc_id: &str) ->
         None => return Decision::deny(Reason::NoGrant),
     };
     decide_export(&acl, user.id(), &state.bucket_name, Utc::now())
+}
+
+/// #3014 — the ids of the documents the caller holds an explicit grant on.
+///
+/// The grant store records the grantee under the verified email — the same
+/// identity [`crate::auth::DocUser::display_name`] carries — so the sidebar
+/// can list a collaborator's shared documents instead of showing only the
+/// caller's own namespace (which left no UI path to open a shared document).
+/// The id list alone grants nothing: every read still resolves through
+/// [`shared_owner_namespace`], so a document the caller may not read never
+/// reaches the list.
+pub(crate) fn shared_document_ids(state: &DocState, caller_email: &str) -> Vec<String> {
+    #[derive(QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = Text)]
+        resource_id: String,
+    }
+    let Ok(mut conn) = state.pool.get() else {
+        return Vec::new();
+    };
+    diesel::sql_query(
+        "SELECT DISTINCT resource_id FROM resource_permissions \
+         WHERE resource_type = $1 AND grantee_type = 'user' AND grantee_id = $2 \
+         ORDER BY resource_id LIMIT 200",
+    )
+    .bind::<Text, _>(DOCS_RESOURCE)
+    .bind::<Text, _>(caller_email)
+    .load::<IdRow>(&mut conn)
+    .unwrap_or_else(|_| Vec::new())
+    .into_iter()
+    .map(|row| row.resource_id)
+    .collect()
+}
+
+/// #3010 — the caller's role on a shared document, for write decisions.
+///
+/// [`shared_owner_namespace`] answers where a shared document lives once the
+/// caller may VIEW it; a mutation needs more. This resolves the same ACL and
+/// reports the caller's role, so the save and delete handlers can refuse a
+/// commenter or a viewer instead of rewriting the owner's body on their
+/// behalf. `None` when the caller has no grant at all.
+pub(crate) fn shared_write_role(
+    state: &DocState,
+    user: &DocUser,
+    doc_id: &str,
+) -> Option<Role> {
+    let acl = load_acl(state, doc_id, user)?;
+    let principal =
+        Principal::member(user.id().to_string(), state.bucket_name.clone(), Vec::new());
+    if principal.member_id() == Some(acl.owner.as_str()) {
+        return Some(Role::Owner);
+    }
+    acl.user_grants.get(user.id()).copied()
+}
+
+/// #3010 — the typed refusal a write handler answers when the caller's role
+/// does not carry the edit capability (a commenter or a viewer saving a
+/// document that lives in somebody else's namespace).
+pub(crate) fn write_denied(actual: Role) -> (StatusCode, Json<serde_json::Value>) {
+    acl_denied(&Reason::InsufficientRole {
+        required: Role::required_for(Action::Edit),
+        actual,
+    })
+}
+
+/// #3010 — the owner namespace a granted collaborator may read a shared
+/// document from. Only answers for documents that live in somebody else's
+/// folder: the load path tries the caller's own namespace first, so the
+/// caller's own id would be meaningless here. Requires an explicit grant
+/// (viewer or better) plus an explicit owner row to locate the folder; a
+/// missing grant or an unreadable store is `None` and the load 404s, closed.
+pub(crate) fn shared_owner_namespace(
+    state: &DocState,
+    user: &DocUser,
+    doc_id: &str,
+) -> Option<String> {
+    let acl = load_acl(state, doc_id, user)?;
+    let principal = Principal::member(user.id().to_string(), state.bucket_name.clone(), Vec::new());
+    if !decide(&principal, Action::View, &acl, Utc::now()).is_allowed() {
+        return None;
+    }
+    // Collab stores the owner under the verified email; the storage namespace
+    // is the directory user id. A grantee id that is already a uuid is used
+    // as-is.
+    if uuid::Uuid::parse_str(&acl.owner).is_ok() {
+        return Some(acl.owner);
+    }
+    #[derive(QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = Text)]
+        id: String,
+    }
+    let mut conn = state.pool.get().ok()?;
+    diesel::sql_query(
+        "SELECT id::text AS id FROM users WHERE lower(email) = lower($1) AND is_active = true LIMIT 1",
+    )
+    .bind::<Text, _>(&acl.owner)
+    .load::<IdRow>(&mut conn)
+    .ok()?
+    .pop()
+    .map(|row| row.id)
 }
 
 /// Stable, non-sensitive code for a policy denial (mirrors `ast.rs`). The
@@ -208,10 +314,7 @@ mod tests {
 
     #[test]
     fn viewer_role_gets_typed_denial_not_404() {
-        let rows = [
-            row("user", "alice", "owner"),
-            row("user", "bob", "viewer"),
-        ];
+        let rows = [row("user", "alice", "owner"), row("user", "bob", "viewer")];
         let acl = acl_for(&rows, "bob", "bob");
         let decision = decide_export(&acl, "bob", ORG, NOW);
         assert!(!decision.is_allowed());

@@ -276,8 +276,8 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "DELETE",
-        path: "/api/tasks/:task_id",
-        summary: "registered in crates/botproject/src/lib.rs",
+        path: "/api/tasks/:id",
+        summary: "registered in crates/bottasks/src/lib.rs",
     },
     ApiEndpoint {
         method: "POST",

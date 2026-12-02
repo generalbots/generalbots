@@ -11,7 +11,8 @@ name: CI
 #   migrations    fresh PostgreSQL run of every embedded migration
 #   quality       structural adequacy baseline (AGENTS.md rules)
 #   boteval       guards, unit tests and the evaluation gate (CI-only)
-#   botbook       mdBook rebuild and SUMMARY.md link check
+#   botbook       mdBook rebuild, generated references, SUMMARY.md link check and
+#                 auto-publish to docs.generalbots.org on main (push only)
 #   product       always/preview/hidden classification and feature coverage
 #   readiness     one gate over every readiness check + the BotBook scoreboard (#2121)
 #   windows       Windows agent/VM adapter compile check
@@ -102,12 +103,12 @@ jobs:
             exit 0
           fi
           CHANGED="$(git diff --name-only "$BASE" "${{ github.sha }}")"
-          if printf '%s\n' "$CHANGED" | grep -qE '^botserver/migrations/'; then
+          if grep -qE '^botserver/migrations/' <<< "$CHANGED"; then
             echo "migrations=true" >> "$GITHUB_OUTPUT"
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|scripts/(gen_catalogs|botbook_guards)\.py$|.*\.md$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|catalogs|connector_catalog|schema_reference|skills_catalog)|botbook_(guards|reindex)|deploy_botbook(_stage)?|catalog_common|basic_parse|schema_parse)\.(py|sh)$|.*\.md$)'; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
@@ -923,12 +924,50 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/gen_catalogs.py --report
-          python3 scripts/gen_catalogs.py --check
+          for gen in gen_api_reference gen_api_ws gen_basic_reference \
+                     gen_catalogs gen_connector_catalog gen_schema_reference \
+                     gen_skills_catalog; do
+            python3 "scripts/$gen.py" --check
+          done
       - name: Rebuild and compare
         run: |
           set -euo pipefail
           chmod +x scripts/botbook_reindex.sh
           ./scripts/botbook_reindex.sh
+      - name: Save the verified site
+        # The publish job deploys exactly these bytes, not a second build.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: botbook-site
+          path: botbook/book/
+          if-no-files-found: error
+          retention-days: 1
+
+  docs-publish:
+    name: Publish BotBook to docs.generalbots.org
+    needs: [changes, reindex]
+    # Push or manual dispatch on main only: PRs never publish, and the mirrored
+    # Forgejo CI has no docs credentials.
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.server_url == 'https://github.com' && needs.changes.outputs.botbook == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Download the verified site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: botbook-site
+          path: botbook/book
+      - name: Install deploy dependency
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/botbook-deploy-venv
+          /tmp/botbook-deploy-venv/bin/pip install paramiko==3.5.1
+      - name: Publish and verify
+        env:
+          DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
+          DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
+          DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
+        run: /tmp/botbook-deploy-venv/bin/python scripts/deploy_botbook.py
 
   migrate:
     name: Fresh-database migration run
@@ -1611,24 +1650,30 @@ jobs:
       # Drive/OtterIO is intentionally absent in this job. The sidebar's
       # /api/files/recent call therefore returns 503; report it as an
       # environment note without masking any other console error or 404.
-      GB_SMOKE_ALLOW_503: /api/files/recent
+      # Slides' media sidebar probes the same absent Drive backend; its 503
+      # is reported as an environment note, never a blanket error exemption.
+      GB_SMOKE_ALLOW_503: /api/files/recent,/api/slides/media/list
       # The throwaway account is a viewer on seeded Vibe projects; a background
       # canvas save can 403 on /api/vibe/projects/<id>/files. Path-scoped note,
       # never a blanket console-error exemption.
       # Docs' share dialog lists links for a seeded document the throwaway
       # account does not own; /api/collab/links correctly answers 403. Both
-      # entries are path-scoped, reported as environment notes, never blanket
-      # console-error exemptions.
-      GB_SMOKE_ALLOW_403: /api/vibe/projects/,/api/collab/links
+      # Paper's presence probe checks conflicts for a seeded slide the
+      # throwaway account does not own; /api/collab/conflicts answers 403.
+      # All entries are path-scoped, reported as environment notes, never
+      # blanket console-error exemptions.
+      GB_SMOKE_ALLOW_403: /api/vibe/projects/,/api/collab/links,/api/collab/conflicts
       # Blocking chat computer-use UAT: real terminal consent flow against a
       # CI-only Incus test double (GitHub-hosted runners have no Incus daemon).
       GB_CI_INCUS_ROOT: /tmp/gb-ci-incus-root
       GB_VM_PROFILE: base
-      # Free Kilo endpoint, no key. state_builder only falls back to a local
-      # LLM for z.ai/openai.com/anthropic.com URLs without a key, so this URL
-      # is used as-is; the phrase UAT drives the agent through this endpoint.
-      LLM_URL: https://api.kilo.ai/api/gateway/chat/completions
-      LLM_MODEL: dots-studio/dots-3-note-preview:free
+      # The chat VM PDF UAT is deterministic: `scripts/mock_llm.py` runs in
+      # `vm_pdf` mode, proposes a `terminal_run` that writes a real PDF, and
+      # reports the file once the tool result is in the history. A real free
+      # endpoint made this gate depend on whichever model happened to be
+      # retired or which tool it chose that hour.
+      LLM_URL: http://127.0.0.1:8090/v1/chat/completions
+      LLM_MODEL: mock-gpt
       LLM_KEY: ""
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -1660,6 +1705,18 @@ jobs:
           command -v incus
           mkdir -p "$GB_CI_INCUS_ROOT/opt/vibe/app/data" \
             "$GB_CI_INCUS_ROOT/opt/vibe/app/output"
+      - name: Start the deterministic model double
+        run: |
+          set -euo pipefail
+          python3 scripts/mock_llm.py --self-test
+          MOCK_MODE=vm_pdf MOCK_PORT=8090 MOCK_LOG=/tmp/mock-llm-requests.log \
+            nohup python3 -u scripts/mock_llm.py > /tmp/mock-llm.log 2>&1 &
+          echo $! > /tmp/mock-llm.pid
+          for _ in $(seq 1 30); do
+            if curl -sf -o /dev/null http://127.0.0.1:8090/health; then break; fi
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8090/health
       - name: Start the mock identity provider
         run: |
           nohup python3 scripts/ci-mock-zitadel.py > /tmp/mock-zitadel.log 2>&1 &
@@ -1746,6 +1803,8 @@ jobs:
             /tmp/opencode/uat-vm-pdf-*.png
             /tmp/botserver-smoke.log
             /tmp/botui-smoke.log
+            /tmp/mock-llm.log
+            /tmp/mock-llm-requests.log
             /tmp/chrome-smoke.log
             /tmp/mock-zitadel.log
           if-no-files-found: ignore

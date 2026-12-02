@@ -325,6 +325,7 @@ people-empty-desc = 시작하려면 첫 번째 연락처를 추가하세요.
 
 # semantic i18n key (#2542)
 crm-status-prospect = 잠재 고객
+crm-email-consent = 이메일 수신 동의
 
 # semantic i18n key (#2542)
 crm-lost-reason = 실패 사유

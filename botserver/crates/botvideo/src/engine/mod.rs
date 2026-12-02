@@ -2,20 +2,26 @@ mod audio_export;
 mod chat_ai;
 mod clips_layers;
 mod effects;
+pub mod image_to_video;
+pub mod templates;
 
 pub use effects::CaptionRequest;
+pub use image_to_video::{
+    ImageToVideoJob, ImageToVideoJobMessage, ImageToVideoSubmitError, ValidatedStillImage,
+};
+pub use templates::MotionTemplate;
 
-use crate::schema::*;
 use crate::models::*;
 use crate::requests::*;
 use crate::responses::*;
 use crate::routes::DbPool;
+use crate::schema::*;
 
 use chrono::Utc;
 use diesel::prelude::*;
 use std::sync::Arc;
 use tokio::sync::broadcast;
-use tracing::{info};
+use tracing::info;
 use uuid::Uuid;
 
 pub struct VideoEngine {
@@ -94,7 +100,10 @@ impl VideoEngine {
         Ok(project)
     }
 
-    pub async fn get_project(&self, project_id: Uuid) -> Result<VideoProject, diesel::result::Error> {
+    pub async fn get_project(
+        &self,
+        project_id: Uuid,
+    ) -> Result<VideoProject, diesel::result::Error> {
         let mut conn = self.get_conn()?;
         video_projects::table.find(project_id).first(&mut conn)
     }
@@ -166,7 +175,8 @@ impl VideoEngine {
                 video_projects::name.eq(req.name.unwrap_or(project.name)),
                 video_projects::description.eq(req.description.or(project.description)),
                 video_projects::playhead_ms.eq(req.playhead_ms.unwrap_or(project.playhead_ms)),
-                video_projects::selection_json.eq(req.selection_json.unwrap_or(project.selection_json)),
+                video_projects::selection_json
+                    .eq(req.selection_json.unwrap_or(project.selection_json)),
                 video_projects::zoom_level.eq(req.zoom_level.unwrap_or(project.zoom_level)),
                 video_projects::status.eq(req.status.unwrap_or(project.status)),
                 video_projects::updated_at.eq(Utc::now()),
@@ -183,12 +193,16 @@ impl VideoEngine {
             .execute(&mut conn)?;
         diesel::delete(video_layers::table.filter(video_layers::project_id.eq(project_id)))
             .execute(&mut conn)?;
-        diesel::delete(video_audio_tracks::table.filter(video_audio_tracks::project_id.eq(project_id)))
-            .execute(&mut conn)?;
+        diesel::delete(
+            video_audio_tracks::table.filter(video_audio_tracks::project_id.eq(project_id)),
+        )
+        .execute(&mut conn)?;
         diesel::delete(video_exports::table.filter(video_exports::project_id.eq(project_id)))
             .execute(&mut conn)?;
-        diesel::delete(video_command_history::table.filter(video_command_history::project_id.eq(project_id)))
-            .execute(&mut conn)?;
+        diesel::delete(
+            video_command_history::table.filter(video_command_history::project_id.eq(project_id)),
+        )
+        .execute(&mut conn)?;
         diesel::delete(video_analytics::table.filter(video_analytics::project_id.eq(project_id)))
             .execute(&mut conn)?;
         diesel::delete(video_projects::table.find(project_id)).execute(&mut conn)?;

@@ -21,7 +21,7 @@ pub(crate) use base64::Engine;
 pub(crate) use bigdecimal::BigDecimal;
 pub(crate) use botcore::shared::state::AppState;
 pub(crate) use diesel::RunQueryDsl;
-pub(crate) use serde_json::{Value, json};
+pub(crate) use serde_json::{json, Value};
 pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
 
@@ -30,7 +30,7 @@ pub const API_CALL_TRIGGER: &str = "\"__api_call__\":";
 /// The declarative command model lives in `crate::apps::commands`. We reuse
 /// that single source of truth here so the chat/WhatsApp prompt, the palette
 /// and the discovery commands all agree on the same per-app actions.
-pub use crate::apps::commands::{AppCommand, command_by_name};
+pub use crate::apps::commands::{command_by_name, AppCommand};
 
 #[derive(Debug, Clone, Copy)]
 pub struct ApiEndpoint {
@@ -47,9 +47,7 @@ pub struct ApiEndpoint {
 /// actions that return 501. Legacy inventory files only know method/path/
 /// summary, so the label is derived here instead of being a required field on
 /// `ApiEndpoint` (which would break every existing literal).
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EndpointStatus {
     #[default]
@@ -92,16 +90,8 @@ pub const NOT_IMPLEMENTED_ENDPOINTS: &[(&str, &str, &str)] = &[
         "/scim/v2/Me",
         "botcoredirectory/src/scim/server/configure_scim_routes.rs:85",
     ),
-    (
-        "POST",
-        "/api/m365/connect",
-        "botm365/src/handlers.rs:278",
-    ),
-    (
-        "POST",
-        "/api/o365/connect",
-        "botm365/src/handlers.rs:278",
-    ),
+    ("POST", "/api/m365/connect", "botm365/src/handlers.rs:278"),
+    ("POST", "/api/o365/connect", "botm365/src/handlers.rs:278"),
     (
         "POST",
         "/conversations/:id/whiteboard/create",
@@ -286,6 +276,7 @@ mod execute_integrations;
 mod find_api_entries;
 mod is_api_call_trigger;
 mod list_people;
+mod migration_verbs;
 mod sheet_verbs;
 #[cfg(feature = "sources")]
 mod skills;
@@ -301,6 +292,7 @@ pub use execute_command::*;
 use find_api_entries::*;
 pub use is_api_call_trigger::*;
 use list_people::*;
+use migration_verbs::*;
 #[cfg(not(feature = "sources"))]
 use skills_list::*;
 
@@ -311,7 +303,10 @@ mod route_contract_tests {
     #[test]
     fn route_contract_status_ignores_param_style() {
         let path = "/api/security/protection/{tool}/uninstall";
-        assert_eq!(endpoint_status("POST", path), EndpointStatus::NotImplemented);
+        assert_eq!(
+            endpoint_status("POST", path),
+            EndpointStatus::NotImplemented
+        );
         assert_eq!(
             endpoint_status("POST", "/api/security/protection/:tool/uninstall"),
             EndpointStatus::NotImplemented
@@ -320,7 +315,10 @@ mod route_contract_tests {
 
     #[test]
     fn route_contract_status_defaults_to_stable() {
-        assert_eq!(endpoint_status("GET", "/api/canvas"), EndpointStatus::Stable);
+        assert_eq!(
+            endpoint_status("GET", "/api/canvas"),
+            EndpointStatus::Stable
+        );
         let endpoint = ApiEndpoint {
             method: "GET",
             path: "/api/canvas",

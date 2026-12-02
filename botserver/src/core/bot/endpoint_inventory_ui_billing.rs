@@ -213,6 +213,14 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/video/ws/export/:id", summary: "registered in crates/botvideo/src/routes.rs" },
     ApiEndpoint { method: "POST", path: "/api/vision/analyze", summary: "registered in crates/botvision/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/vision/history", summary: "registered in crates/botvision/src/routes.rs" },
+    // #3102 — the layout surface (#3091) was mounted but absent here, so api.exec
+    // refused every route with "not a registered route" and api.find could not
+    // advertise it. The parameters and returned JSON live in the command
+    // catalog (api_catalog::layout_verbs).
+    ApiEndpoint { method: "POST", path: "/api/vision/layout/parse", summary: "Parse one document and answer with its layout: blocks, tables, formulas, reading order and boxes" },
+    ApiEndpoint { method: "POST", path: "/api/vision/layout", summary: "Queue a multi-page scan as a layout job and answer with its job id" },
+    ApiEndpoint { method: "GET", path: "/api/vision/layout/jobs/{job_id}", summary: "Read one layout job: status, per-page status and, once finished, the outputs" },
+    ApiEndpoint { method: "GET", path: "/api/vision/layout/jobs", summary: "List the caller's recent layout jobs, newest first" },
     ApiEndpoint { method: "POST", path: "/api/voice/toggle", summary: "registered in crates/botmeet/src/lib.rs" },
     ApiEndpoint { method: "POST", path: "/api/website/force-recrawl", summary: "registered in src/main_module/routes/sub_router.rs" },
     ApiEndpoint { method: "GET", path: "/api/workspaces", summary: "registered in crates/botworkspaces/src/lib.rs" },

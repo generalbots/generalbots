@@ -138,7 +138,7 @@ const ThemeManager = (() => {
     }
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = `/suite/public/themes/${theme.file}?v=2`;
+    link.href = `/suite/public/themes/${theme.file}?v=3`;
     link.setAttribute("data-gb-theme-id", theme.id);
     // Keep the outgoing stylesheet applied until the new one has loaded, then
     // hand over its id so the onload guard below targets this link.

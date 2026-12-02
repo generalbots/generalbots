@@ -123,6 +123,21 @@ async fn save_document_with_extras(
         .unwrap_or(0)
         .saturating_add(1);
 
+    // #3014 — a body-only autosave reaches the storage layer with an empty
+    // title when the existing document could not be read (a slow or failed
+    // read must never rename the document). The sidecar already carries the
+    // previous title, so keep it; only a document that never had one gets
+    // the default.
+    let title = if title.trim().is_empty() {
+        existing
+            .get("title")
+            .and_then(serde_json::Value::as_str)
+            .filter(|stored| !stored.trim().is_empty())
+            .unwrap_or("Untitled Document")
+    } else {
+        title
+    };
+
     let mut metadata = serde_json::json!({
         "id": doc_id,
         "title": title,
@@ -259,7 +274,6 @@ pub async fn list_documents_from_drive(
 ) -> Result<Vec<DocumentMetadata>, String> {
     let base_path = get_user_docs_path(user_identifier);
     let prefix = format!("{base_path}/");
-    let mut documents = Vec::new();
 
     let objects = state
         .drive
@@ -267,33 +281,43 @@ pub async fn list_documents_from_drive(
         .await
         .map_err(|e| format!("Failed to list documents: {e}"))?;
 
-    for key in &objects {
-        if key.ends_with(".meta.json") {
-            if let Ok(bytes) = state.drive.get_object(&state.bucket_name, key).await {
-                if let Ok(meta_str) = String::from_utf8(bytes) {
-                    if let Ok(meta) = serde_json::from_str::<serde_json::Value>(&meta_str) {
-                        let doc_meta = DocumentMetadata {
-                            id: meta["id"].as_str().unwrap_or("").to_string(),
-                            title: meta["title"].as_str().unwrap_or("Untitled").to_string(),
-                            owner_id: user_identifier.to_string(),
-                            created_at: meta["created_at"]
-                                .as_str()
-                                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-                                .map(|d| d.with_timezone(&Utc))
-                                .unwrap_or_else(Utc::now),
-                            updated_at: meta["updated_at"]
-                                .as_str()
-                                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-                                .map(|d| d.with_timezone(&Utc))
-                                .unwrap_or_else(Utc::now),
-                            word_count: meta["word_count"].as_u64().unwrap_or(0) as usize,
-                            storage_type: "html".to_string(),
-                        };
-                        documents.push(doc_meta);
-                    }
-                }
-            }
-        }
+    // #3014 — every sidecar is a round trip to a remote store, and a
+    // sequential loop made one Drive read per document add up to minutes on
+    // the sidebar. Read them concurrently and collect what parses.
+    let mut handles = Vec::new();
+    for key in objects.iter().filter(|key| key.ends_with(".meta.json")) {
+        let drive = state.drive.clone();
+        let bucket = state.bucket_name.clone();
+        let key = key.clone();
+        handles.push(tokio::spawn(async move {
+            let bytes = drive.get_object(&bucket, &key).await.ok()?;
+            let meta_str = String::from_utf8(bytes).ok()?;
+            let meta: serde_json::Value = serde_json::from_str(&meta_str).ok()?;
+            Some((key, meta))
+        }));
+    }
+    let mut documents = Vec::new();
+    for handle in handles {
+        let Ok(Some((_, meta))) = handle.await else {
+            continue;
+        };
+        documents.push(DocumentMetadata {
+            id: meta["id"].as_str().unwrap_or("").to_string(),
+            title: meta["title"].as_str().unwrap_or("Untitled").to_string(),
+            owner_id: user_identifier.to_string(),
+            created_at: meta["created_at"]
+                .as_str()
+                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                .map(|d| d.with_timezone(&Utc))
+                .unwrap_or_else(Utc::now),
+            updated_at: meta["updated_at"]
+                .as_str()
+                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                .map(|d| d.with_timezone(&Utc))
+                .unwrap_or_else(Utc::now),
+            word_count: meta["word_count"].as_u64().unwrap_or(0) as usize,
+            storage_type: "html".to_string(),
+        });
     }
 
     documents.sort_by_key(|a| std::cmp::Reverse(a.updated_at));

@@ -391,3 +391,42 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3100 — deck and poster prompt bar: token-only styling. */
+.slides-deck-prompt,
+.slides-deck-refine {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2, 0.5rem);
+  padding: 0 var(--id-space-4, 1rem) var(--id-space-2, 0.5rem);
+}
+.slides-deck-prompt-label {
+  color: var(--id-ink-secondary, var(--id-ink));
+  font-size: var(--id-font-size-sm, 0.875rem);
+}
+.slides-deck-prompt-input {
+  flex: 1 1 auto;
+  min-width: 8rem;
+  padding: var(--id-space-2, 0.5rem);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-border, currentColor);
+  border-radius: var(--id-radius-md, 0.375rem);
+  color: var(--id-ink);
+  font-family: inherit;
+}
+.slides-deck-prompt-count,
+.slides-deck-prompt-audience {
+  flex: 0 0 auto;
+  width: 6rem;
+  padding: var(--id-space-2, 0.5rem);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-border, currentColor);
+  border-radius: var(--id-radius-md, 0.375rem);
+  color: var(--id-ink);
+  font-family: inherit;
+}
+.slides-deck-prompt-status {
+  margin: 0 var(--id-space-4, 1rem) var(--id-space-3, 0.75rem);
+  color: var(--id-ink-secondary, var(--id-ink));
+  font-size: var(--id-font-size-sm, 0.875rem);
+}

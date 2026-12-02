@@ -1,7 +1,7 @@
 
 
 .chart-wrapper.selected {
-    border-color: var(--sentient-accent, var(--palette-4285f4));
+    border-color: var(--sentient-accent, var(--id-accent));
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--id-accent) 20%, transparent);
 }
 
@@ -39,7 +39,7 @@
 
 .chart-bar {
     flex: 1;
-    background: var(--sentient-accent, var(--palette-4285f4));
+    background: var(--sentient-accent, var(--id-accent));
     border-radius: 4px 4px 0 0;
     min-width: 20px;
     max-width: 60px;
@@ -64,7 +64,7 @@
 
 .chart-line {
     fill: none;
-    stroke: var(--sentient-accent, var(--palette-4285f4));
+    stroke: var(--sentient-accent, var(--id-accent));
     stroke-width: 2;
 }
 
@@ -90,7 +90,7 @@
 }
 
 .image-wrapper.selected {
-    border-color: var(--sentient-accent, var(--palette-4285f4));
+    border-color: var(--sentient-accent, var(--id-accent));
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--id-accent) 20%, transparent);
 }
 
@@ -111,7 +111,7 @@
 .checkbox-label input[type="checkbox"] {
     width: 16px;
     height: 16px;
-    accent-color: var(--sentient-accent, var(--palette-4285f4));
+    accent-color: var(--sentient-accent, var(--id-accent));
 }
 
 @media (prefers-reduced-motion: reduce) {

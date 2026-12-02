@@ -155,8 +155,13 @@ pub(super) async fn handle_invoices(
             .filter(billing_invoices::branch_id.eq(branch_id))
             .into_boxed();
 
+        // #3077 — the UI's "All" option posts `status=all`, which the JSON API
+        // normalises but this fragment filtered literally, so the whole table
+        // came back empty for both users.
         if let Some(ref status) = query.status {
-            db_query = db_query.filter(billing_invoices::status.eq(status));
+            if !status.is_empty() && status != "all" {
+                db_query = db_query.filter(billing_invoices::status.eq(status));
+            }
         }
 
         db_query = db_query.order(billing_invoices::created_at.desc());

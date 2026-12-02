@@ -36,6 +36,11 @@ pub(super) async fn merge_office_api_surfaces(
     *api_router = api_router
         .clone()
         .merge(crate::core::bot::mcp_apps::router());
+    // #3094 — the published messaging channel capability matrix and the
+    // delivery planner preview.
+    *api_router = api_router
+        .clone()
+        .merge(crate::core::bot::messaging_gateway::routes::router());
     *api_router = api_router
         .clone()
         .merge(crate::core::bot::runs::quality::router());
@@ -47,11 +52,27 @@ pub(super) async fn merge_office_api_surfaces(
         .clone()
         .merge(crate::core::bot::runs::tools::router());
     // #1697 — pooled group budgets and usage reports.
-    *api_router = api_router.clone().merge(crate::main_module::routes::group_budgets::router());
+    *api_router = api_router
+        .clone()
+        .merge(crate::main_module::routes::group_budgets::router());
     // #1694 — parallel sub-agent fan-out.
-    *api_router = api_router.clone().merge(crate::main_module::routes::subagents::router());
+    *api_router = api_router
+        .clone()
+        .merge(crate::main_module::routes::subagents::router());
     // #1705 — long-horizon goal runs with automatic checkpoints.
-    *api_router = api_router.clone().merge(crate::main_module::routes::goal_runs::router());
+    *api_router = api_router
+        .clone()
+        .merge(crate::main_module::routes::goal_runs::router());
+    // #3092 — guided import of an external assistant export bundle: dry-run
+    // report, apply and verification report.
+    *api_router = api_router
+        .clone()
+        .merge(crate::main_module::migration::router());
+    // #3096 — translation workspace: detection, draft segmentation, glossaries,
+    // strategies, versioned approvals and the budget report.
+    *api_router = api_router
+        .clone()
+        .merge(crate::main_module::translation::router());
 
     *api_router = api_router
         .clone()

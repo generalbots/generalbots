@@ -133,6 +133,16 @@
   D.ensureSheetInstance = ensureSheetInstance;
   D.qInSheet = qInSheet;
 
+  /* #3052 — a window may only read a range once it is bound to a real
+     workbook id. "current"/"loading" are boot placeholders, not documents:
+     reading a range for them raced a deep-link load, and the late reply painted
+     another workbook over the one that had just opened. */
+  function isRealSheetId(id) {
+    var value = String(id == null ? "" : id).trim();
+    return value !== "" && value !== "current" && value !== "loading";
+  }
+  D.isRealSheetId = isRealSheetId;
+
 
   function $$(s, r) { return Array.from((r || document).querySelectorAll(s)); }
 

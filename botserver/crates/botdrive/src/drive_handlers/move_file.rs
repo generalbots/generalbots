@@ -26,6 +26,25 @@ pub async fn move_file(
         None,
         &user,
     )?;
+    // Acting on another owner's tree is a shared write: require an explicit
+    // `write` grant for the source path. Admins keep their existing bypass,
+    // and a caller touching their own tree is unaffected (#3031).
+    let caller_id = get_user_id(&user);
+    if let Some(requested_owner) = req.user_id.as_deref() {
+        if !requested_owner.eq_ignore_ascii_case(&caller_id) && !is_platform_admin(&state, &user) {
+            let mut conn = state
+                .conn
+                .get()
+                .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
+            if !caller_may_write_shared(&mut conn, &uid, &user, &src_bucket, &req.source_path) {
+                return Err(err(
+                    StatusCode::FORBIDDEN,
+                    "This share does not allow editing",
+                ));
+            }
+        }
+    }
+
     let from_key = scoped_key(&prefix, &req.source_path);
     let to_key = scoped_key(&prefix, &req.dest_path);
 
@@ -94,6 +113,7 @@ pub async fn move_file(
                         &format!("Folder move write failed: {e}"),
                     )
                 })?;
+            sync_share_paths(&state, &src_bucket, &dest_bucket, &object.key, &destination);
         }
         for object in &objects {
             // #2799 — links bound to a moved-away source key must not survive.
@@ -128,6 +148,7 @@ pub async fn move_file(
     if let Err(e) = drive.delete_object(&src_bucket, &from_key).await {
         warn!("Move: failed to delete source {from_key}: {e}");
     }
+    sync_share_paths(&state, &src_bucket, &dest_bucket, &from_key, &to_key);
 
     botlog::safe_info!("Moved {from_key} -> {to_key}");
     Ok(Json(SuccessResponse { success: true }))

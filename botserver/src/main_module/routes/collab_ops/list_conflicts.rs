@@ -10,14 +10,22 @@ pub async fn list_conflicts(
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
     if !sanitize_resource(&params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-resource"));
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-resource",
+        ));
     }
     let mut conn = state
         .conn
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     #[derive(QueryableByName)]
@@ -53,9 +61,7 @@ pub async fn list_conflicts(
     .bind::<Text, _>(&params.resource_type)
     .bind::<Text, _>(&params.resource_id)
     .load::<Row>(&mut conn)
-    .map_err(|e| {
-        err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e)
-    })?;
+    .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     let items: Vec<serde_json::Value> = rows
         .iter()
@@ -93,7 +99,11 @@ pub async fn resolve_conflict(
         "accept-server" => "rejected",
         "accept-client" => "accepted",
         _ => {
-            return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-resolution"))
+            return Err(err(
+                locale,
+                StatusCode::BAD_REQUEST,
+                "error-collab-invalid-resolution",
+            ))
         }
     };
 
@@ -123,14 +133,22 @@ pub async fn resolve_conflict(
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     let Some(op) = op else {
-        return Err(err(locale, StatusCode::NOT_FOUND, "error-collab-operation-not-found"));
+        return Err(err(
+            locale,
+            StatusCode::NOT_FOUND,
+            "error-collab-operation-not-found",
+        ));
     };
 
     // #2731 — the op id is bare, so derive the access scope from the stored
     // resource address and the caller's verified claims. A foreign tenant gets
     // the same 404 as an unknown id: op ids must not be enumerable.
     if !has_collab_access(&mut conn, &user, &op.resource_type, &op.resource_id) {
-        return Err(err(locale, StatusCode::NOT_FOUND, "error-collab-operation-not-found"));
+        return Err(err(
+            locale,
+            StatusCode::NOT_FOUND,
+            "error-collab-operation-not-found",
+        ));
     }
 
     let updated = diesel::sql_query(
@@ -140,12 +158,14 @@ pub async fn resolve_conflict(
     .bind::<SqlUuid, _>(id)
     .bind::<Text, _>(resolution)
     .execute(&mut conn)
-    .map_err(|e| {
-        err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e)
-    })?;
+    .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     if updated == 0 {
-        return Err(err(locale, StatusCode::CONFLICT, "error-collab-not-a-conflict"));
+        return Err(err(
+            locale,
+            StatusCode::CONFLICT,
+            "error-collab-not-a-conflict",
+        ));
     }
 
     // accept-client advances the converged version past the applied change and
@@ -154,8 +174,8 @@ pub async fn resolve_conflict(
         let current =
             read_current_version(&mut conn, &op.resource_type, &op.resource_id).unwrap_or(0);
         let new_version = current.max(op.lamport_ts);
-        let mut vector =
-            read_vector(&mut conn, &op.resource_type, &op.resource_id).unwrap_or(Default::default());
+        let mut vector = read_vector(&mut conn, &op.resource_type, &op.resource_id)
+            .unwrap_or(Default::default());
         vector.insert(op.actor_id.clone(), op.lamport_ts);
         let vector_json = serde_json::to_string(&vector).unwrap_or_else(|_| "{}".to_string());
         if let Err(e) = upsert_state(
@@ -184,14 +204,22 @@ pub async fn list_actors(
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
     if !sanitize_resource(&params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-resource"));
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-resource",
+        ));
     }
     let mut conn = state
         .conn
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     #[derive(QueryableByName)]
@@ -219,9 +247,7 @@ pub async fn list_actors(
     .bind::<Text, _>(&params.resource_type)
     .bind::<Text, _>(&params.resource_id)
     .load::<Row>(&mut conn)
-    .map_err(|e| {
-        err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e)
-    })?;
+    .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     let items: Vec<serde_json::Value> = rows
         .iter()
@@ -248,20 +274,28 @@ pub async fn ops_state(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
     if !sanitize_resource(&params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::BAD_REQUEST, "error-collab-invalid-resource"));
+        return Err(err(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-collab-invalid-resource",
+        ));
     }
     let mut conn = state
         .conn
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id) {
-        return Err(err(locale, StatusCode::FORBIDDEN, "error-collab-owner-only"));
+        return Err(err(
+            locale,
+            StatusCode::FORBIDDEN,
+            "error-collab-owner-only",
+        ));
     }
 
     let current =
         read_current_version(&mut conn, &params.resource_type, &params.resource_id).unwrap_or(0);
-    let vector =
-        read_vector(&mut conn, &params.resource_type, &params.resource_id).unwrap_or(Default::default());
+    let vector = read_vector(&mut conn, &params.resource_type, &params.resource_id)
+        .unwrap_or(Default::default());
 
     Ok(Json(serde_json::json!({
         "resource_type": params.resource_type,

@@ -71,6 +71,13 @@ ownership transfer). A **public link** is read-only by design:
 Links can be revoked in the same dialog; expired, revoked and unknown tokens all
 answer `404`, so a link never reveals whether a document exists.
 
+A people grant also reaches the document storage: once `POST /api/collab/permissions`
+resolves a caller, the Docs loader reads the saved document from the owner's
+namespace instead of only the caller's, so the grantee can open the shared
+document. The Share dialog binds to the active Docs window, so the grant and
+public links address the document the user can actually see, not an unrelated
+editor window earlier in the desktop DOM.
+
 ### References and AI
 
 | Capability | Notes |

@@ -9,7 +9,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::shared::{agent_service, ensure_user, ensure_vm, err_db, err_upstream, map_claude_state, ApiError};
+use super::shared::{
+    agent_service, ensure_user, ensure_vm, err_db, err_upstream, map_claude_state, ApiError,
+};
 use crate::core::ai_accounts;
 use crate::security::auth_api::types::AuthenticatedUser;
 
@@ -24,11 +26,27 @@ pub(super) async fn connect_antigravity(
         .await
         .map_err(|(code, message)| err_upstream(code, &message))?;
     if status.state == "linked" {
-        ai_accounts::mark_linked(&state.conn, user_id, ai_accounts::ANTIGRAVITY, None, None, Some(&row.vm_name), None)
-            .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        ai_accounts::mark_linked(
+            &state.conn,
+            user_id,
+            ai_accounts::ANTIGRAVITY,
+            None,
+            None,
+            Some(&row.vm_name),
+            None,
+        )
+        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     } else {
-        ai_accounts::update_status(&state.conn, user_id, ai_accounts::ANTIGRAVITY, map_claude_state(&status.state), None, None, Some(&row.vm_name))
-            .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        ai_accounts::update_status(
+            &state.conn,
+            user_id,
+            ai_accounts::ANTIGRAVITY,
+            map_claude_state(&status.state),
+            None,
+            None,
+            Some(&row.vm_name),
+        )
+        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     }
     Ok(Json(json!({
         "provider": ai_accounts::ANTIGRAVITY,
@@ -60,11 +78,27 @@ pub async fn antigravity_code(
         .await
         .map_err(|(code, message)| err_upstream(code, &message))?;
     if status.state == "linked" {
-        ai_accounts::mark_linked(&state.conn, user.user_id, ai_accounts::ANTIGRAVITY, None, None, Some(&row.vm_name), None)
-            .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        ai_accounts::mark_linked(
+            &state.conn,
+            user.user_id,
+            ai_accounts::ANTIGRAVITY,
+            None,
+            None,
+            Some(&row.vm_name),
+            None,
+        )
+        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     } else {
-        ai_accounts::update_status(&state.conn, user.user_id, ai_accounts::ANTIGRAVITY, map_claude_state(&status.state), None, None, Some(&row.vm_name))
-            .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        ai_accounts::update_status(
+            &state.conn,
+            user.user_id,
+            ai_accounts::ANTIGRAVITY,
+            map_claude_state(&status.state),
+            None,
+            None,
+            Some(&row.vm_name),
+        )
+        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     }
     Ok(Json(json!({
         "provider": ai_accounts::ANTIGRAVITY,

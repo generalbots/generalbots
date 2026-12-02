@@ -25,6 +25,7 @@ var h = require("./00_harness");
 
 var ACCESS_AUDIT = "botserver/crates/botdocs/src/access_audit.rs";
 var SHARED_LINK = "botserver/crates/botdocs/src/shared_link.rs";
+var SHARED_GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 var EXPORT_HANDLERS = "botserver/crates/botdocs/src/handlers_api/export.rs";
 var LIB = "botserver/crates/botdocs/src/lib.rs";
 
@@ -110,11 +111,12 @@ h.staticTest("Shared-link read emits an anonymous content-free view event", func
     "shared-link route takes the peer address from ConnectInfo");
   contains(SHARED_LINK, SHARED_IP_ASSIGN,
     "view IP is derived from the accepted socket, not request input");
-  var clientIp = between(SHARED_LINK, "fn client_ip(", "/// `GET /api/docs/shared/:token`");
-  h.assert(clientIp.indexOf("fn client_ip(addr: Option<&SocketAddr>) -> Option<String>") !== -1,
-    "client_ip accepts only the socket address :: <" + clientIp + ">");
-  h.assert(clientIp.indexOf("addr.map(|socket| socket.ip().to_string())") !== -1,
-    "client_ip keeps only the socket IP, never the port :: <" + clientIp + ">");
+  contains(SHARED_GATES, "fn client_ip(addr: Option<&SocketAddr>) -> Option<String>",
+    "client_ip accepts only the socket address");
+  contains(SHARED_GATES, "addr.map(|socket| socket.ip().to_string())",
+    "client_ip keeps only the socket IP, never the port");
+  var clientIp = h.readRepo(SHARED_GATES);
+  clientIp = clientIp.slice(clientIp.indexOf("fn client_ip("));
   h.assert(clientIp.indexOf("HeaderMap") === -1 && clientIp.indexOf("headers") === -1,
     "client_ip must never read request headers :: <" + clientIp + ">");
 

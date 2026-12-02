@@ -1,0 +1,215 @@
+//! Streaming translation runs (#3096).
+//!
+//! The reviewer watches a draft fill in instead of waiting for one big answer:
+//! each numbered line the provider streams is sanitised, glossary-enforced,
+//! persisted and pushed to the browser. The run carries on through a line the
+//! provider never sent and stops the moment the run's cost cap is reached, so
+//! the stream is a real progress channel and not a decoration.
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use botcore::shared::state::AppState;
+use serde::Serialize;
+use serde_json::Value;
+
+use super::budget::CostLedger;
+use super::budget::Pricing;
+use super::engine::{
+    apply_passes, batches, direct, elapsed_ms, finish, persist, resolve, EngineError,
+    PendingSegment, Plan, TranslatedSegment,
+};
+use super::prompt;
+use super::store;
+
+/// Budget position, streamed so the client can show what a run is costing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BudgetState {
+    pub cap_micro: i64,
+    pub spent_micro: i64,
+}
+
+/// End of a streamed run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RunSummary {
+    pub translated: usize,
+    pub pending: usize,
+    pub cost_micro: i64,
+    pub latency_ms: i64,
+}
+
+/// One frame of the streamed run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamEvent {
+    Segment(TranslatedSegment),
+    Budget(BudgetState),
+    Failed(String),
+    Done(RunSummary),
+}
+
+/// Receiver the HTTP layer polls to build server-sent events.
+pub type StreamReceiver = tokio::sync::mpsc::Receiver<StreamEvent>;
+
+/// Streams a run, persisting each segment as it arrives. The returned receiver
+/// ends when the run finishes or fails.
+pub async fn run_stream(
+    state: Arc<AppState>,
+    plan: Plan,
+    pending: Vec<PendingSegment>,
+    ledger: CostLedger,
+    pricing: Pricing,
+) -> StreamReceiver {
+    let (sender, receiver) = tokio::sync::mpsc::channel::<StreamEvent>(16);
+    let failure = sender.clone();
+    tokio::spawn(async move {
+        if let Err(error) = drive(state, plan, pending, ledger, pricing, sender).await {
+            let _ = failure
+                .send(StreamEvent::Failed(error.code().to_string()))
+                .await;
+        }
+    });
+    receiver
+}
+
+async fn drive(
+    state: Arc<AppState>,
+    plan: Plan,
+    pending: Vec<PendingSegment>,
+    mut ledger: CostLedger,
+    pricing: Pricing,
+    sender: tokio::sync::mpsc::Sender<StreamEvent>,
+) -> Result<(), EngineError> {
+    let Some(session) = resolve(&state, &plan).await else {
+        return Err(EngineError::NoProvider);
+    };
+    let started = Instant::now();
+    let mut translated = 0usize;
+    for group in batches(&pending) {
+        let sources: Vec<String> = group.iter().map(|segment| segment.source.clone()).collect();
+        let instruction =
+            prompt::system_instruction(plan.strategy, &plan.source_language, &plan.target_language);
+        let text = prompt::batch(&instruction, &plan.terms, &sources, 1);
+        let (model_sender, mut model_receiver) = tokio::sync::mpsc::channel::<String>(32);
+        let provider = session.provider.clone();
+        let model = session.model.clone();
+        let key = session.key.clone();
+        let prompt_text = text.clone();
+        let call = tokio::spawn(async move {
+            provider
+                .generate_stream(&prompt_text, &Value::Null, model_sender, &model, &key, None)
+                .await
+        });
+        let mut answered = vec![false; group.len()];
+        let mut texts: Vec<Option<String>> = vec![None; group.len()];
+        let mut buffer = String::new();
+        while let Some(chunk) = model_receiver.recv().await {
+            buffer.push_str(&chunk);
+            // A completed line is a finished segment: sanitise, enforce the
+            // glossary, persist and hand it to the browser.
+            while let Some(newline) = buffer.find('\n') {
+                let line: String = buffer[..newline].trim().to_string();
+                buffer.drain(..=newline);
+                let Some((index, translation)) = prompt::parse_line(&line) else {
+                    continue;
+                };
+                if index >= group.len() || answered[index] {
+                    continue;
+                }
+                answered[index] = true;
+                let segment = finish(
+                    &session,
+                    &plan,
+                    group[index],
+                    translation.clone(),
+                    &mut ledger,
+                    &pricing,
+                )
+                .await?;
+                texts[index] = Some(translation);
+                persist(&state, &plan, &segment);
+                translated += 1;
+                let _ = sender.send(StreamEvent::Segment(segment)).await;
+            }
+        }
+        let _ = call.await;
+        // The last line of a reply rarely ends with a newline.
+        let tail = buffer.trim().to_string();
+        if let Some((index, translation)) = prompt::parse_line(&tail) {
+            if index < group.len() && !answered[index] {
+                answered[index] = true;
+                let segment = finish(
+                    &session,
+                    &plan,
+                    group[index],
+                    translation,
+                    &mut ledger,
+                    &pricing,
+                )
+                .await?;
+                persist(&state, &plan, &segment);
+                translated += 1;
+                let _ = sender.send(StreamEvent::Segment(segment)).await;
+            }
+        }
+        // A segment the stream never produced is translated on its own, so a
+        // partial reply cannot leave a hole in the draft.
+        let missing: Vec<&PendingSegment> = group
+            .iter()
+            .zip(answered.iter())
+            .filter(|(_, answered)| !**answered)
+            .map(|(segment, _)| *segment)
+            .collect();
+        if !missing.is_empty() {
+            for segment in direct(&session, &plan, &missing, &mut ledger, &pricing).await? {
+                persist(&state, &plan, &segment);
+                translated += 1;
+                let _ = sender.send(StreamEvent::Segment(segment)).await;
+            }
+        }
+        // The strategy's follow-up passes run over the whole batch; each segment
+        // whose text changed is sent again, so the review table ends on the
+        // text the chosen strategy promised.
+        let refined = apply_passes(&session, &plan, &sources, texts, &mut ledger, &pricing).await?;
+        for (segment, answer) in group.iter().zip(refined.into_iter()) {
+            let Some(answer) = answer else {
+                continue;
+            };
+            let segment = finish(&session, &plan, segment, answer, &mut ledger, &pricing).await?;
+            persist(&state, &plan, &segment);
+            let _ = sender.send(StreamEvent::Segment(segment)).await;
+        }
+        let _ = sender
+            .send(StreamEvent::Budget(BudgetState {
+                cap_micro: ledger.cap_micro(),
+                spent_micro: ledger.spent_micro(),
+            }))
+            .await;
+    }
+    let cost_micro = ledger.spent_micro();
+    charge_job(&state, &plan, cost_micro);
+    let _ = sender
+        .send(StreamEvent::Done(RunSummary {
+            translated,
+            pending: pending.len().saturating_sub(translated),
+            cost_micro,
+            latency_ms: elapsed_ms(&started),
+        }))
+        .await;
+    Ok(())
+}
+
+/// Adds the run's cost to the draft's total. A failure is logged and the run
+/// still reports the cost it charged, so the reviewer is never told a run was
+/// free when it was not.
+fn charge_job(state: &Arc<AppState>, plan: &Plan, cost_micro: i64) {
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            log::warn!("translation: cannot reach the database to charge the run: {error}");
+            return;
+        }
+    };
+    if let Err(error) = store::add_job_cost(&mut conn, &plan.job_id, cost_micro) {
+        log::warn!("translation: run cost could not be charged to the draft: {error}");
+    }
+}

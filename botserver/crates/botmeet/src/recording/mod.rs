@@ -3,6 +3,7 @@ pub(crate) use botcore::shared::utils::{
     format_timestamp_plain, format_timestamp_srt, format_timestamp_vtt,
 };
 pub(crate) use botschema::meeting_recordings;
+pub(crate) use botschema::meeting_rooms;
 pub(crate) use chrono::{DateTime, Utc};
 pub(crate) use diesel::prelude::*;
 pub(crate) use serde::{Deserialize, Serialize};
@@ -28,7 +29,7 @@ pub enum RecordingError {
 
 use crate::webinar_types::{
     RecordingQuality, RecordingStatus, TranscriptionFormat, TranscriptionSegment,
-    TranscriptionStatus, TranscriptionWord, WebinarRecording, WebinarTranscription,
+    TranscriptionStatus, WebinarRecording, WebinarTranscription,
 };
 
 const MAX_RECORDING_DURATION_SECONDS: u64 = 28800;

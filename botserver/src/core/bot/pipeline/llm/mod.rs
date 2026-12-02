@@ -9,24 +9,24 @@ use super::sink::ChannelSink;
 
 pub(crate) mod agent_limit;
 mod attempt;
-pub(crate) mod error_classify;
-mod markdown;
-mod local_profile;
-mod prompt_sizes;
-pub(crate) mod message_meta;
-mod stream;
-pub(crate) mod stream_errors;
-pub(crate) mod refusal;
-mod stream_tools;
-mod turn_end;
-mod svg_contract;
 #[cfg(feature = "gblite")]
-mod local_recovery;
+pub(crate) mod cache_warm;
+pub(crate) mod error_classify;
 #[cfg(feature = "gblite")]
 mod free_model_fallback;
 mod free_stall;
+mod local_profile;
 #[cfg(feature = "gblite")]
-pub(crate) mod cache_warm;
+mod local_recovery;
+mod markdown;
+pub(crate) mod message_meta;
+mod prompt_sizes;
+pub(crate) mod refusal;
+mod stream;
+pub(crate) mod stream_errors;
+mod stream_tools;
+mod svg_contract;
+mod turn_end;
 
 pub use stream::stream_llm_response;
 

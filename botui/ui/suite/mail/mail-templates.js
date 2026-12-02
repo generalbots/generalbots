@@ -6,7 +6,7 @@
  * Populates the three template slots declared in mail.html with real, functional
  * markup wired to the existing backend endpoints:
  *   - mailTplSlot1 : main mail layout (folder sidebar + message list + detail)
- *   - mailTplSlot2 : compose modal body (compose form posting to /api/email/send)
+ *   - mailTplSlot2 : compose modal body (compose form posting JSON to /api/email/send)
  *   - mailTplSlot3 : add-account modal body (form posting to /api/email/accounts/add)
  *
  * No dummy / placeholder markup. Everything is bound to real endpoints.
@@ -111,15 +111,19 @@
 
   // ---- Slot 2: compose modal body ---------------------------------------------
   var composeForm = [
-    '<form id="compose-form" class="compose-form"',
-    '      hx-post="/api/email/send" hx-target="#mail-content" hx-swap="innerHTML">',
+    // /api/email/send requires JSON (account_id, to, subject, body, is_html).
+    // An htmx hx-post would send form-encoded data and the API answers 415, so
+    // modules/01_compose.js owns submission with fetch + application/json.
+    '<form id="compose-form" class="compose-form">',
+    '  <select id="compose-account" name="account_id" class="compose-input"',
+    '          aria-label="Account" data-i18n-aria-label="mail-dialog-account-name"></select>',
     '  <div class="compose-row">',
-    '    <input type="email" name="to" id="compose-to" class="compose-input" placeholder="To" data-i18n-placeholder="label-to" required />',
+    '    <input type="email" name="to" id="compose-to" class="compose-input" placeholder="To" data-i18n-placeholder="label-to" multiple required />',
     '    <button type="button" class="btn-link" onclick="toggleCcBcc()">Cc/Bcc</button>',
     '  </div>',
     '  <div class="cc-bcc" style="display:none;">',
-    '    <input type="email" name="cc" class="compose-input" placeholder="Cc" data-i18n-placeholder="mail-cc" />',
-    '    <input type="email" name="bcc" class="compose-input" placeholder="Bcc" data-i18n-placeholder="mail-bcc" />',
+    '    <input type="email" name="cc" class="compose-input" placeholder="Cc" data-i18n-placeholder="mail-cc" multiple />',
+    '    <input type="email" name="bcc" class="compose-input" placeholder="Bcc" data-i18n-placeholder="mail-bcc" multiple />',
     '  </div>',
     '  <input type="text" name="subject" id="compose-subject" class="compose-input" placeholder="Subject" data-i18n-placeholder="mail-placeholder-subject" />',
     '  <div class="compose-toolbar">',
@@ -144,7 +148,9 @@
     '  <div id="compose-body" class="compose-body" contenteditable="true"',
     '       data-placeholder="Write your message…"></div>',
     '  <input type="hidden" name="body" id="compose-body-hidden" />',
+    '  <input type="hidden" name="in_reply_to" id="compose-in-reply-to" />',
     '  <div id="compose-attachments" class="compose-attachments"></div>',
+    '  <div id="compose-status" class="compose-status" role="status" aria-live="polite"></div>',
     '  <div class="compose-actions">',
     '    <button type="submit" class="btn-primary" onclick="prepareSubmit()">Send</button>',
     '    <button type="button" class="btn-secondary" onclick="saveDraft()">Save Draft</button>',

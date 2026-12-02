@@ -15,8 +15,8 @@ use std::path::PathBuf;
 /// production container boots do not pass `--container`; a remote Vault means
 /// services run in separate containers behind their own certificates.
 pub fn init_internal_tls(install_mode: &InstallMode, is_remote_vault: bool) {
-    let cert_dir = PathBuf::from(botcore::shared::utils::get_stack_path())
-        .join("conf/system/certificates");
+    let cert_dir =
+        PathBuf::from(botcore::shared::utils::get_stack_path()).join("conf/system/certificates");
     let containerized = matches!(install_mode, InstallMode::Container) || is_remote_vault;
     let mtls_enabled = botsecurity::mtls_policy::should_enable_mtls(containerized, &cert_dir);
 

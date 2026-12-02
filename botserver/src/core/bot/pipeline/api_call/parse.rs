@@ -12,9 +12,8 @@ pub(super) fn extract_api_call_payload(full_response: &str) -> Option<serde_json
     // its result.
     let inner_start = pos + full_response[pos..].find('{')?;
     let parsed = match full_response[..pos].rfind('{') {
-        Some(obj_start) => parse_object(full_response, obj_start).or_else(|| {
-            parse_object(full_response, inner_start)
-        })?,
+        Some(obj_start) => parse_object(full_response, obj_start)
+            .or_else(|| parse_object(full_response, inner_start))?,
         None => parse_object(full_response, inner_start)?,
     };
     let inner = parsed

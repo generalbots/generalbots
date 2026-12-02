@@ -293,21 +293,15 @@
                 }
             });
 
-            // #2933 — module-scope idle scheduler. The boot-chrome initializer
-            // below must not reference a helper scoped to DOMContentLoaded.
+            // #2933 — module-scope idle scheduler for the boot-chrome initializer.
             var deferIdle = function (fn) {
                 if (typeof window.requestIdleCallback === "function") return window.requestIdleCallback(fn, { timeout: 800 });
                 return window.setTimeout(fn, 1);
             };
             window.gbDeferIdle = deferIdle;
 
-            // Listen to HTMX afterRequest event
-            // #2968 — HTMX swaps only replace fragments; they never change the
-            // signed-in identity. This listener used to re-evaluate auth on
-            // EVERY swap, re-issuing the identity read on each CRM/Mail swap
-            // and causing the 429 storm. Auth state is re-evaluated on the
-            // explicit gb:auth:* events below and at init; the identity read
-            // itself is single-flight per session in sidebar_a_core.js.
+            // #2968 — HTMX swaps never change identity; auth is re-evaluated
+            // on gb:auth:* events instead (identity read is single-flight).
             document.body.addEventListener("htmx:afterRequest", function () {
                 // Ensure Theme dropdown is re-injected if wiped
                 if (window.ThemeManager) {
@@ -320,11 +314,8 @@
                 }
             });
 
-            // Auth UI (sign-in / user menu) lives in js/sidebar.js — it renders
-            // into the sidebar footer instead of the taskbar tray.
-
-            // Desktop wallpaper: restore the user's saved choice and provide a
-            // right-click popup with a Settings command (opens in a background tab).
+            // Auth UI lives in js/sidebar.js. Desktop wallpaper: restore the
+            // saved choice and offer a right-click Settings command.
             (function () {
                 var savedWall = localStorage.getItem("gb-wallpaper") || "default";
                 document.body.setAttribute("data-wallpaper", savedWall);
@@ -418,11 +409,10 @@
                 if (window.VirtualDesktops) {
                     window.VirtualDesktops.init(document.getElementById("desktop-content"));
                 }
-                if (window.ControlCenter) {
-                    window.ControlCenter.init();
-                }
-                if (window.LockScreen) {
-                    window.LockScreen.init();
+                // #3061 — OS-only surfaces stay inert on the web build.
+                if (window.GBOSLock && window.GBOSLock.isOsEdition()) {
+                    if (window.ControlCenter) window.ControlCenter.init();
+                    if (window.LockScreen) window.LockScreen.init();
                 }
                 if (window.GBToasts) {
                     window.GBToasts.init();

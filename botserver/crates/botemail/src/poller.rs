@@ -59,6 +59,7 @@ struct UidRow {
 struct StoredMessage {
     account_id: Uuid,
     uid: i64,
+    folder: String,
     message_id: Option<String>,
     in_reply_to: Option<String>,
     subject: String,
@@ -142,26 +143,67 @@ async fn record_sync_outcome(pool: &DbPool, account_id: Uuid, error: Option<&str
 }
 
 async fn sync_account(pool: DbPool, account: &SyncAccount) -> Result<(), String> {
+    // INBOX is the mandatory folder: its failure means the account is
+    // unreachable and has to be reported on the account row.
+    let inserted = sync_folder(pool.clone(), account, "INBOX", "INBOX").await?;
+    if inserted > 0 {
+        info!("IMAP sync for account {} inserted {inserted} inbox messages", account.id);
+    }
+
+    // #3075 — Sent mail lives in its own mailbox. It was never read, so a
+    // message sent from another client stayed invisible in the Mail app. A
+    // failure here must not fail the pass: the inbox sync already succeeded.
+    let inserted = sync_folder(
+        pool,
+        account,
+        crate::imap_folders::SENT_MAILBOX,
+        crate::imap_folders::SENT_FOLDER,
+    )
+    .await;
+    match inserted {
+        Ok(sent) if sent > 0 => {
+            info!("IMAP sync for account {} inserted {sent} sent messages", account.id);
+        }
+        Ok(_) => {}
+        Err(e) => botlog::safe_warn!(
+            "IMAP sync of {} for account {} failed: {e}",
+            crate::imap_folders::SENT_MAILBOX,
+            account.id
+        ),
+    }
+    Ok(())
+}
+
+/// Reads one mailbox into `email_messages`, storing it under the canonical
+/// `folder` id (the Sent view queries `Sent`, not the IMAP mailbox name).
+async fn sync_folder(
+    pool: DbPool,
+    account: &SyncAccount,
+    mailbox: &str,
+    folder: &str,
+) -> Result<usize, String> {
     let owned = SyncAccount {
         id: account.id,
         imap_server: account.imap_server.clone(),
         imap_port: account.imap_port,
         username: account.username.clone(),
     };
-    let inserted = tokio::task::spawn_blocking(move || {
+    let mailbox = mailbox.to_string();
+    let folder = folder.to_string();
+    tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
-        fetch_and_store(&mut conn, &owned)
+        fetch_and_store(&mut conn, &owned, &mailbox, &folder)
     })
     .await
-    .map_err(|e| format!("IMAP task join error: {e}"))??;
-
-    if inserted > 0 {
-        info!("IMAP sync for account {} inserted {inserted} messages", account.id);
-    }
-    Ok(())
+    .map_err(|e| format!("IMAP task join error: {e}"))?
 }
 
-fn fetch_and_store(conn: &mut diesel::PgConnection, account: &SyncAccount) -> Result<usize, String> {
+fn fetch_and_store(
+    conn: &mut diesel::PgConnection,
+    account: &SyncAccount,
+    mailbox: &str,
+    folder: &str,
+) -> Result<usize, String> {
     // Password and OAuth2 accounts are resolved in one place so the sync worker
     // and the send path always authenticate the same way.
     let auth = crate::imap_auth::resolve_imap_auth(conn, account.id)?;
@@ -172,11 +214,19 @@ fn fetch_and_store(conn: &mut diesel::PgConnection, account: &SyncAccount) -> Re
         &auth,
     )?;
     session
-        .select("INBOX")
-        .map_err(|e| format!("IMAP select INBOX failed: {e:?}"))?;
+        .select(mailbox)
+        .map_err(|e| format!("IMAP select {mailbox} failed: {e:?}"))?;
 
-    let existing = existing_uids(conn, account.id)?;
-    let next_uid = existing.iter().copied().max().unwrap_or(0) + 1;
+    let existing = existing_uids(conn, account.id, folder)?;
+    // Sent copies stored locally use a negative synthetic UID (no UIDPLUS), so
+    // only real, positive UIDs may drive the fetch range.
+    let next_uid = existing
+        .iter()
+        .copied()
+        .filter(|uid| *uid > 0)
+        .max()
+        .unwrap_or(0)
+        + 1;
     let range = if next_uid == 1 {
         "1:*".to_string()
     } else {
@@ -246,6 +296,7 @@ fn fetch_and_store(conn: &mut diesel::PgConnection, account: &SyncAccount) -> Re
         let message = StoredMessage {
             account_id: account.id,
             uid,
+            folder: folder.to_string(),
             message_id: non_empty(&headers.get_first_value("Message-ID").unwrap_or_else(String::new)),
             in_reply_to: non_empty(&headers.get_first_value("In-Reply-To").unwrap_or_else(String::new)),
             subject: subject.clone(),
@@ -260,6 +311,11 @@ fn fetch_and_store(conn: &mut diesel::PgConnection, account: &SyncAccount) -> Re
             flags,
             received_at,
         };
+        if message_id_already_stored(conn, &message)? {
+            // The send path stores its own copy first; the appended copy the
+            // server hands back is the same message and must not duplicate.
+            continue;
+        }
         insert_message(conn, &message)?;
         inserted += 1;
     }
@@ -270,11 +326,49 @@ fn fetch_and_store(conn: &mut diesel::PgConnection, account: &SyncAccount) -> Re
     Ok(inserted)
 }
 
-fn existing_uids(conn: &mut diesel::PgConnection, account_id: Uuid) -> Result<HashSet<i64>, String> {
+/// Whether this account already holds a message with the same RFC 5322
+/// `Message-ID` in the same folder.
+fn message_id_already_stored(
+    conn: &mut diesel::PgConnection,
+    message: &StoredMessage,
+) -> Result<bool, String> {
+    let Some(message_id) = message.message_id.as_deref() else {
+        return Ok(false);
+    };
+    #[derive(diesel::QueryableByName)]
+    struct FoundRow {
+        #[diesel(sql_type = BigInt)]
+        uid: i64,
+    }
+    let found: Option<FoundRow> = diesel::sql_query(
+        "SELECT uid FROM email_messages \
+         WHERE account_id = $1 AND folder = $2 AND message_id_header = $3 LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(message.account_id)
+    .bind::<Text, _>(&message.folder)
+    .bind::<Text, _>(message_id)
+    .get_result(conn)
+    .optional()
+    .map_err(|e| format!("Failed to read the stored Message-ID: {e}"))?;
+    if let Some(row) = found.as_ref() {
+        log::debug!(
+            "Message-ID {message_id} is already stored at UID {}",
+            row.uid
+        );
+    }
+    Ok(found.is_some())
+}
+
+fn existing_uids(
+    conn: &mut diesel::PgConnection,
+    account_id: Uuid,
+    folder: &str,
+) -> Result<HashSet<i64>, String> {
     let rows: Vec<UidRow> = diesel::sql_query(
-        "SELECT uid FROM email_messages WHERE account_id = $1 AND folder = 'INBOX'",
+        "SELECT uid FROM email_messages WHERE account_id = $1 AND folder = $2",
     )
     .bind::<SqlUuid, _>(account_id)
+    .bind::<Text, _>(folder)
     .load(conn)
     .map_err(|e| format!("Failed to read existing message uids: {e}"))?;
     Ok(rows.into_iter().map(|r| r.uid).collect())
@@ -299,7 +393,7 @@ fn insert_message(conn: &mut diesel::PgConnection, message: &StoredMessage) -> R
     .bind::<Nullable<Text>, _>(message.body_text.as_deref())
     .bind::<Nullable<Text>, _>(message.body_html.as_deref())
     .bind::<Bool, _>(message.has_attachments)
-    .bind::<Text, _>("INBOX")
+    .bind::<Text, _>(&message.folder)
     .bind::<BigInt, _>(message.uid)
     .bind::<Jsonb, _>(&message.flags)
     .bind::<Bool, _>(message.is_read)

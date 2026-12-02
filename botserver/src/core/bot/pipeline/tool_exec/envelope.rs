@@ -58,7 +58,9 @@ fn lenient_call(text: &str) -> Option<Value> {
     let open = text.len() - after.len();
     let close = text.trim_end().rfind('}').filter(|close| *close > open)?;
     let arguments = text[open..close].trim_end();
-    Some(serde_json::json!({ "name": salvaged.get("name").cloned().unwrap_or_else(|| { log::debug!("using default for salvaged name"); Default::default() }), "arguments": arguments }))
+    Some(
+        serde_json::json!({ "name": salvaged.get("name").cloned().unwrap_or_else(|| { log::debug!("using default for salvaged name"); Default::default() }), "arguments": arguments }),
+    )
 }
 
 #[cfg(test)]
@@ -76,7 +78,11 @@ mod tests {
             None => String::new(),
         };
         let parsed = parse_args(&args).unwrap_or_default();
-        parsed.get("code").and_then(Value::as_str).unwrap_or_default().to_string()
+        parsed
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
     }
 
     const LAST_LINE: &str = "doc.save('output/memo.docx')";
@@ -85,7 +91,10 @@ mod tests {
     fn a_well_formed_call_with_trace_lines_keeps_the_whole_program() {
         let raw = "{\"__tool_call__\": true, \"name\": \"vm_exec\", \"arguments\": {\"language\": \"python\", \"code\": \"import os\\nprint('@@GB_TRACE@@ {\\\"task\\\":\\\"x\\\"}')\\ndoc.save('output/memo.docx')\\nprint('@@GB_TRACE@@ {\\\"task\\\":\\\"x\\\",\\\"status\\\":\\\"ok\\\"}')\"}}\nVou gerar o memorando.";
         let code = program(raw);
-        assert!(code.contains("print('@@GB_TRACE@@ {\"task\":\"x\"}')"), "got: {code}");
+        assert!(
+            code.contains("print('@@GB_TRACE@@ {\"task\":\"x\"}')"),
+            "got: {code}"
+        );
         assert!(code.contains(LAST_LINE), "got: {code}");
         assert!(code.ends_with("\"status\":\"ok\"}')"), "got: {code}");
     }

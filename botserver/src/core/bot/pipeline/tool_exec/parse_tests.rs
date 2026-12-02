@@ -36,7 +36,8 @@ fn unwraps_calls_nested_inside_the_marker() {
 
 #[test]
 fn repairs_raw_control_characters_inside_arguments() {
-    let raw = "{\"__tool_call__\": true, \"name\": \"vm_exec\", \"arguments\": \"line1\nline2\tend\"}";
+    let raw =
+        "{\"__tool_call__\": true, \"name\": \"vm_exec\", \"arguments\": \"line1\nline2\tend\"}";
     let call = extract_tool_call(raw).expect("repaired call parsed");
     assert_eq!(field(&call, "arguments"), "line1\nline2\tend");
 }

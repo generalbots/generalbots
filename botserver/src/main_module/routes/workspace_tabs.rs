@@ -20,10 +20,7 @@ use super::anonymous_auth::{resolve_chat_user_uuid, resolve_token_user};
 /// body; client mistakes use the same shape with a stable `code`.
 type HandlerError = (StatusCode, Json<serde_json::Value>);
 
-fn sanitized_error<E: std::fmt::Display + ?Sized>(
-    context: &str,
-    error: &E,
-) -> HandlerError {
+fn sanitized_error<E: std::fmt::Display + ?Sized>(context: &str, error: &E) -> HandlerError {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         Json(crate::security::error_sanitizer::log_and_sanitize_json(
@@ -69,8 +66,13 @@ fn requester(headers: &HeaderMap) -> Result<Uuid, HandlerError> {
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .map_or_else(Default::default, |v| v);
-    let (user_raw, _roles) = resolve_token_user(token)
-        .ok_or_else(|| client_error(StatusCode::UNAUTHORIZED, "unauthorized", "Authentication required"))?;
+    let (user_raw, _roles) = resolve_token_user(token).ok_or_else(|| {
+        client_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "Authentication required",
+        )
+    })?;
     Ok(resolve_chat_user_uuid(&user_raw))
 }
 

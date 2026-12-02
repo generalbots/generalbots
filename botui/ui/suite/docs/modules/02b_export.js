@@ -169,4 +169,16 @@
   window.DocsExportMenu = { open: open, close: close };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else setTimeout(wire, 0);
+  // #3018 — a window re-render replaces the toolbar and the button (and its
+  // click listener) with it, while wire() refuses to run when it finds an
+  // existing button. Re-wire whenever the toolbar subtree changes so the
+  // Export action never becomes a dead icon.
+  if (typeof MutationObserver === "function") {
+    var wireScheduled = false;
+    new MutationObserver(function () {
+      if (wireScheduled) return;
+      wireScheduled = true;
+      setTimeout(function () { wireScheduled = false; wire(); }, 0);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
 })();

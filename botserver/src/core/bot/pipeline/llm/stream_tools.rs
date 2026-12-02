@@ -19,8 +19,7 @@ pub(super) async fn execute_and_prepare_followup(
     tool_depth: usize,
 ) -> PipelineResult<Option<(serde_json::Value, bool)>> {
     let SessionIdentity {
-        sink,
-        session_id, ..
+        sink, session_id, ..
     } = *identity;
     let session_id_s = session_id.to_string();
 

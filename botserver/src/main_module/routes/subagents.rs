@@ -24,11 +24,7 @@ use crate::core::bot::runs::subagents::{summarize, validate_tasks};
 type ApiError = (StatusCode, Json<Value>);
 
 /// Localized API error (#2094) — `code` stays machine-readable.
-fn api_error(
-    locale: &botcore::i18n::Locale,
-    status: StatusCode,
-    key: &str,
-) -> ApiError {
+fn api_error(locale: &botcore::i18n::Locale, status: StatusCode, key: &str) -> ApiError {
     (status, Json(botcore::i18n::error_body(locale, key)))
 }
 
@@ -39,7 +35,11 @@ fn api_error_db<E: std::fmt::Display>(
     status: StatusCode,
     error: E,
 ) -> ApiError {
-    log::warn!("api error ({}) at {}: {error}", status.as_u16(), module_path!());
+    log::warn!(
+        "api error ({}) at {}: {error}",
+        status.as_u16(),
+        module_path!()
+    );
     (
         status,
         Json(botcore::i18n::error_body(locale, "error-db-unavailable")),
@@ -153,9 +153,7 @@ async fn create(
         .bind::<diesel::sql_types::Text, _>(title)
         .bind::<diesel::sql_types::Text, _>(prompt)
         .get_result::<IdRow>(&mut conn)
-        .map_err(|error| {
-            api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+        .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
         ids.push(row.id);
     }
 
@@ -259,9 +257,7 @@ async fn list(
     )
     .bind::<diesel::sql_types::Text, _>(&query.parent_run_id)
     .load::<Row>(&mut conn)
-    .map_err(|error| {
-        api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
-    })?;
+    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let statuses: Vec<&str> = rows.iter().map(|row| row.status.as_str()).collect();
     let progress = summarize(&statuses);
     Ok(Json(json!({

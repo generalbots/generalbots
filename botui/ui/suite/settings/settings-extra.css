@@ -159,3 +159,15 @@
 }
 
 #appearance-section .chatbg-label { line-height: 1.2; }
+
+/* #3100 — sandbox backend selector: identity tokens only. */
+.gb-sandbox-default { color: var(--id-ink); margin: 0 0 var(--id-space-3, 0.75rem); }
+.gb-sandbox-list { display: flex; flex-direction: column; gap: var(--id-space-2, 0.5rem); list-style: none; margin: 0 0 var(--id-space-3, 0.75rem); padding: 0; }
+.gb-sandbox-row { display: flex; align-items: center; gap: var(--id-space-3, 0.75rem); padding: var(--id-space-2, 0.5rem); border: 1px solid var(--id-border, currentColor); border-radius: var(--id-radius-md, 0.375rem); }
+.gb-sandbox-name { font-weight: 600; color: var(--id-ink); }
+.gb-sandbox-isolation { flex: 1 1 auto; color: var(--id-ink-secondary, var(--id-ink)); font-size: var(--id-font-size-sm, 0.875rem); }
+.gb-sandbox-badge { padding: var(--id-space-1, 0.25rem) var(--id-space-2, 0.5rem); background: var(--id-accent-soft, transparent); border-radius: var(--id-radius-sm, 0.25rem); color: var(--id-ink); font-size: var(--id-font-size-sm, 0.875rem); }
+.gb-sandbox-label { display: block; color: var(--id-ink); font-size: var(--id-font-size-sm, 0.875rem); margin-bottom: var(--id-space-1, 0.25rem); }
+.gb-sandbox-select { padding: var(--id-space-2, 0.5rem); background: var(--id-surface-solid); border: 1px solid var(--id-border, currentColor); border-radius: var(--id-radius-md, 0.375rem); color: var(--id-ink); font-family: inherit; }
+.gb-sandbox-save { margin-top: var(--id-space-3, 0.75rem); padding: var(--id-space-2, 0.5rem) var(--id-space-3, 0.75rem); background: var(--id-accent); border: 1px solid var(--id-accent); border-radius: var(--id-radius-md, 0.375rem); color: var(--id-on-accent); font-family: inherit; cursor: pointer; }
+#sandbox-backends-status { color: var(--id-ink-secondary, var(--id-ink)); font-size: var(--id-font-size-sm, 0.875rem); margin-top: var(--id-space-2, 0.5rem); }

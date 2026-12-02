@@ -59,10 +59,7 @@ fn the_mirror_path_cannot_climb_out_of_the_target_folder() {
 fn error_kinds_are_the_contract_the_ui_reads() {
     assert_eq!(UploadError::NotConfigured.kind(), "not_configured");
     assert_eq!(UploadError::NotConnected.kind(), "not_connected");
-    assert_eq!(
-        UploadError::MissingWriteScope.kind(),
-        "missing_write_scope"
-    );
+    assert_eq!(UploadError::MissingWriteScope.kind(), "missing_write_scope");
     assert_eq!(UploadError::Provider("x".into()).kind(), "provider_error");
 }
 

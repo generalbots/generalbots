@@ -107,8 +107,9 @@ pub struct EmailAccountRequest {
     /// `password` (default) or `oauth2`.
     #[serde(default)]
     pub auth_mode: Option<String>,
-    /// Provider identifier when `auth_mode` is `oauth2` (`microsoft`, `google`).
-    #[serde(default)]
+    /// Provider identifier when `auth_mode` is `oauth2` (`zitadel` when the
+    /// token comes from the suite session). `provider` is accepted as an alias.
+    #[serde(default, alias = "provider")]
     pub oauth_provider: Option<String>,
 }
 
@@ -175,6 +176,24 @@ pub struct SendEmailRequest {
     pub subject: String,
     pub body: String,
     pub is_html: bool,
+    /// Reply threading (#3075): the Message-ID being answered and the chain it
+    /// belongs to. Without them a reply starts a new thread in the recipient's
+    /// client instead of joining the conversation.
+    #[serde(default)]
+    pub in_reply_to: Option<String>,
+    #[serde(default)]
+    pub references: Option<String>,
+    #[serde(default)]
+    pub attachments: Vec<EmailAttachment>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EmailAttachment {
+    pub filename: String,
+    #[serde(default)]
+    pub mime: Option<String>,
+    /// Standard base64 of the file bytes.
+    pub content_base64: String,
 }
 
 #[derive(Debug, Serialize)]

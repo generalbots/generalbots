@@ -174,8 +174,28 @@
 
   // Bind a live unread-count badge to a button/container. Polls the unread
   // endpoint and shows a red count pill; opening the panel (markRead) clears it.
-  function bindBadge(container, opts) {
+  /* Drop a bound badge: stop its poll timer and remove the element so the next
+   bindBadge starts clean (#3014). */
+function unbindBadge(container) {
+    var bound = container.__gbcBadgeBound;
+    if (bound && bound.parentNode) bound.parentNode.removeChild(bound);
+    if (container.__gbcBadgeTimer) {
+      clearInterval(container.__gbcBadgeTimer);
+      container.__gbcBadgeTimer = null;
+    }
+    delete container.__gbcBadgeBound;
+    delete container.__gbcBadgeResourceId;
+}
+
+function bindBadge(container, opts) {
     if (!container || !opts || !opts.resourceType) return null;
+    // #3014 — a re-bind for a different document replaces the stale badge so
+    // the unread count follows the document the user actually opened, not the
+    // one the button was first bound to.
+    var wanted = String(opts.resourceId);
+    if (container.__gbcBadgeBound && container.__gbcBadgeResourceId !== wanted) {
+      unbindBadge(container);
+    }
     if (container.__gbcBadgeBound) return container.__gbcBadgeBound;
     build();
     if (container.style && !container.style.position) container.style.position = "relative";
@@ -184,6 +204,7 @@
     badge.style.cssText = "display:none;position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;padding:0 4px;pointer-events:none;";
     container.appendChild(badge);
     container.__gbcBadgeBound = badge;
+    container.__gbcBadgeResourceId = wanted;
     function refresh() {
       var qs = "/comments/unread?resource_type=" + encodeURIComponent(opts.resourceType) + "&resource_id=" + encodeURIComponent(opts.resourceId);
       if (opts.includeChildren) qs += "&include_children=true";

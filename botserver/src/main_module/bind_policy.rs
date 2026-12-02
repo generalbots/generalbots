@@ -58,7 +58,7 @@ pub(crate) fn product_no_security() -> bool {
 }
 
 pub(crate) fn configured_host() -> String {
-    std::env::var("BOTSERVER_HOST").unwrap_or_default()
+    std::env::var("BOTSERVER_HOST").unwrap_or_else(|_| String::new())
 }
 
 /// The address this process listens on, from the environment and the product.
@@ -96,21 +96,30 @@ mod tests {
 
     #[test]
     fn a_desktop_build_without_a_host_listens_on_loopback() {
-        let decided = decide_bind_ip(&BindInputs { desktop_edition: true, ..inputs("") });
+        let decided = decide_bind_ip(&BindInputs {
+            desktop_edition: true,
+            ..inputs("")
+        });
         assert_eq!(decided, LOOPBACK_V4);
     }
 
     #[test]
     fn a_desktop_build_with_a_loopback_host_listens_on_loopback() {
         for host in ["127.0.0.1", "localhost", "::1", "[::1]", " 127.0.0.1 "] {
-            let decided = decide_bind_ip(&BindInputs { desktop_edition: true, ..inputs(host) });
+            let decided = decide_bind_ip(&BindInputs {
+                desktop_edition: true,
+                ..inputs(host)
+            });
             assert_eq!(decided, LOOPBACK_V4, "host {host:?}");
         }
     }
 
     #[test]
     fn a_desktop_build_opens_to_the_network_only_with_an_explicit_host() {
-        let decided = decide_bind_ip(&BindInputs { desktop_edition: true, ..inputs("0.0.0.0") });
+        let decided = decide_bind_ip(&BindInputs {
+            desktop_edition: true,
+            ..inputs("0.0.0.0")
+        });
         assert_eq!(decided, ANY_V4);
     }
 
@@ -126,7 +135,10 @@ mod tests {
 
     #[test]
     fn shell_mode_needs_a_host_and_the_lan_opt_in() {
-        let without_opt_in = decide_bind_ip(&BindInputs { shell_edition: true, ..inputs("0.0.0.0") });
+        let without_opt_in = decide_bind_ip(&BindInputs {
+            shell_edition: true,
+            ..inputs("0.0.0.0")
+        });
         assert_eq!(without_opt_in, LOOPBACK_V4);
         let with_opt_in = decide_bind_ip(&BindInputs {
             shell_edition: true,

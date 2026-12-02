@@ -150,7 +150,13 @@ pub(crate) async fn describe_media_locally(
     };
     if !response.status().is_success() {
         let status = response.status();
-        let body = response.text().await.map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
+        let body = response.text().await.map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
         log::warn!("botmodels media request for {fname} returned {status}: {body}");
         return None;
     }

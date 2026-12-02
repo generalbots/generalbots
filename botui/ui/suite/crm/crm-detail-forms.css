@@ -5,6 +5,14 @@
     background: var(--accent-hover, var(--palette-c4e505));
 }
 
+/* #3077 — an inline refusal/creation note next to the action it belongs to.
+   No `display` here: the note is toggled with the `hidden` attribute. */
+.crm-form-error {
+    color: var(--error, var(--palette-ef4444));
+    font-size: 0.875rem;
+    margin: 4px 0 0;
+}
+
 /* Responsive */
 @media (max-width: 1200px) {
     .pipeline-column {
@@ -230,3 +238,36 @@
     opacity: 0.75;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
+
+/* #3071 — deal attachments inside the record drawer. */
+.crm-attachments {
+    border-top: 1px solid var(--id-line);
+    margin-top: var(--id-space-3);
+    padding-top: var(--id-space-3);
+}
+.crm-attachment-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-2);
+}
+.crm-attachment-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+}
+.crm-attachment-open {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--id-accent);
+    text-decoration: underline;
+    cursor: pointer;
+    text-align: left;
+}
+.crm-attachment-open:focus-visible {
+    box-shadow: var(--id-focus);
+    border-radius: var(--id-radius-control);
+}
