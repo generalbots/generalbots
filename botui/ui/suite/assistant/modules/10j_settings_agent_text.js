@@ -141,6 +141,8 @@ function errorText(code, status) {
                                "The Windows Linux support (WSL) is not working on this computer. Try again: Windows will ask for administrator permission to install it and then ask for a restart."),
         needs_virtualization: tr("A virtualização está desligada neste computador. Ative-a nas configurações de firmware (BIOS/UEFI) e tente de novo. Se precisar, peça ajuda ao time de TI.",
                                  "Virtualization is off on this computer. Turn it on in the firmware settings (BIOS/UEFI), then try again. Ask your IT team for help if needed."),
+        stalled:           tr("A instalação parou de responder. Tente de novo. Se continuar parada, feche e abra o aplicativo.",
+                               "The installation stopped responding. Try again. If it stays stuck, close and reopen the app."),
         unknown:           tr("Erro desconhecido.",
                                "Unknown error.")
     };
