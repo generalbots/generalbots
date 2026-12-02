@@ -221,94 +221,42 @@
                 "ru": "Цвета акцента:"
               },
               "t": {
-                "pt": "na etapa Boas-vindas, as amostras de cor aparecem de novo, e a barra de andamento do Modo Agente avança na etapa Instalar.",
-                "en": "on the Welcome step, the colour swatches show again, and the Agent Mode progress bar moves on the Install step.",
-                "es": "en el paso «Welcome», las muestras de color vuelven a verse, y la barra de progreso de Agent Mode avanza en el paso «Install».",
-                "fr": "à l'étape « Welcome », les pastilles de couleur s'affichent de nouveau, et la barre de progression d'Agent Mode avance à l'étape « Install ».",
-                "de": "Im Schritt „Welcome“ sind die Farbfelder wieder zu sehen, und der Fortschrittsbalken von Agent Mode bewegt sich im Schritt „Install“.",
-                "ja": "「Welcome」ステップで色の見本が再び表示され、「Install」ステップで Agent Mode の進行状況バーが進むようになりました。",
-                "zh-cn": "“Welcome”步骤中的颜色色块重新显示，“Install”步骤中 Agent Mode 的进度条也会正常前进。",
-                "it": "nel passaggio «Welcome» i campioni di colore sono di nuovo visibili, e la barra di avanzamento di Agent Mode avanza nel passaggio «Install».",
-                "ko": "'Welcome' 단계에서 색상 견본이 다시 표시되고, 'Install' 단계에서 Agent Mode 진행 막대가 움직입니다.",
-                "ru": "на шаге «Welcome» снова видны образцы цветов, а на шаге «Install» движется индикатор установки Agent Mode."
+                "pt": "na etapa Boas-vindas, as amostras de cor aparecem de novo.",
+                "en": "on the Welcome step, the colour swatches show again.",
+                "es": "en el paso «Welcome», las muestras de color vuelven a aparecer.",
+                "fr": "à l'étape « Welcome », les échantillons de couleur s'affichent de nouveau.",
+                "de": "Im Schritt „Welcome“ werden die Farbmuster wieder angezeigt.",
+                "ja": "「Welcome」ステップで、色見本が再び表示されます。",
+                "zh-cn": "在“Welcome”步骤中，颜色样本重新显示。",
+                "it": "nel passaggio «Welcome», i campioni di colore vengono di nuovo mostrati.",
+                "ko": "'Welcome' 단계에서 색상 견본이 다시 표시됩니다.",
+                "ru": "на шаге «Welcome» снова отображаются образцы цветов."
               }
             },
             {
               "b": {
-                "pt": "Instalação do Modo Agente:",
-                "en": "Agent Mode install:",
-                "es": "Instalación de Agent Mode:",
-                "fr": "Installation d'Agent Mode :",
-                "de": "Installation von Agent Mode:",
-                "ja": "Agent Mode のインストール：",
-                "zh-cn": "Agent Mode 安装：",
-                "it": "Installazione di Agent Mode:",
-                "ko": "Agent Mode 설치:",
-                "ru": "Установка Agent Mode:"
+                "pt": "Etapa Instalar mais simples:",
+                "en": "A simpler Install step:",
+                "es": "Paso «Install» más sencillo:",
+                "fr": "Étape « Install » plus simple :",
+                "de": "Einfacherer Schritt „Install“:",
+                "ja": "「Install」ステップを簡素化：",
+                "zh-cn": "“Install”步骤更简洁：",
+                "it": "Passaggio «Install» più semplice:",
+                "ko": "더 간단해진 'Install' 단계:",
+                "ru": "Шаг «Install» стал проще:"
               },
               "t": {
-                "pt": "se ela para com erro ou deixa de avançar, a etapa Instalar mostra o motivo e \"Tentar novamente\", em vez de ficar em \"Instalando\".",
-                "en": "if it stops with an error or makes no progress, the Install step shows the reason and \"Try again\" instead of staying on \"Installing\".",
-                "es": "si se detiene con un error o deja de avanzar, el paso «Install» muestra el motivo y «Try again», en lugar de quedarse en «Installing».",
-                "fr": "si elle s'arrête sur une erreur ou n'avance plus, l'étape « Install » en affiche la raison et « Try again », au lieu de rester sur « Installing ».",
-                "de": "Bricht sie mit einem Fehler ab oder kommt sie nicht mehr voran, zeigt der Schritt „Install“ den Grund und „Try again“, statt auf „Installing“ stehen zu bleiben.",
-                "ja": "エラーで止まったり進まなくなったりした場合、「Install」ステップは「Installing」のままにならず、理由と「Try again」を表示します。",
-                "zh-cn": "如果安装出错停止或不再推进，“Install”步骤会显示原因和“Try again”，而不是一直停在“Installing”。",
-                "it": "se si ferma con un errore o non avanza più, il passaggio «Install» mostra il motivo e «Try again», invece di restare su «Installing».",
-                "ko": "오류로 멈추거나 더 이상 진행되지 않으면 'Install' 단계가 'Installing'에 머무르지 않고 이유와 'Try again'을 보여 줍니다.",
-                "ru": "если она останавливается с ошибкой или перестаёт продвигаться, шаг «Install» показывает причину и «Try again», а не остаётся на «Installing»."
-              }
-            },
-            {
-              "b": {
-                "pt": "Modo Agente na instalação guiada:",
-                "en": "Agent Mode in the setup wizard:",
-                "es": "Agent Mode en la instalación guiada:",
-                "fr": "Agent Mode dans l'installation guidée :",
-                "de": "Agent Mode in der geführten Einrichtung:",
-                "ja": "セットアップウィザードの Agent Mode：",
-                "zh-cn": "安装向导中的 Agent Mode：",
-                "it": "Agent Mode nell'installazione guidata:",
-                "ko": "설치 마법사의 Agent Mode:",
-                "ru": "Agent Mode в мастере установки:"
-              },
-              "t": {
-                "pt": "a escolha fica só na etapa Instalar. Se você optar por instalá-lo, a instalação começa ali mesmo e mostra o andamento.",
-                "en": "the choice is only on the Install step. If you choose to install it, the install starts right there and shows its progress.",
-                "es": "la opción está solo en el paso «Install». Si eliges instalarlo, la instalación empieza allí mismo y muestra el progreso.",
-                "fr": "le choix se fait uniquement à l'étape « Install ». Si vous choisissez de l'installer, l'installation commence sur place et affiche sa progression.",
-                "de": "Die Auswahl steht nur im Schritt „Install“. Wenn Sie die Installation wählen, beginnt sie direkt dort und zeigt den Fortschritt.",
-                "ja": "選択は「Install」ステップだけにあります。インストールを選ぶと、その場でインストールが始まり、進行状況が表示されます。",
-                "zh-cn": "该选项只出现在“Install”步骤。如果选择安装，安装会直接在该步骤开始并显示进度。",
-                "it": "la scelta si trova solo nel passaggio «Install». Se scegli di installarlo, l'installazione parte lì stesso e mostra l'avanzamento.",
-                "ko": "선택 항목은 'Install' 단계에만 있습니다. 설치를 선택하면 그 자리에서 설치가 시작되고 진행 상황이 표시됩니다.",
-                "ru": "выбор находится только на шаге «Install». Если вы решите установить его, установка начнётся прямо там и покажет ход выполнения."
-              }
-            },
-            {
-              "b": {
-                "pt": "WSL para o Modo Agente:",
-                "en": "WSL for Agent Mode:",
-                "es": "WSL para Agent Mode:",
-                "fr": "WSL pour Agent Mode :",
-                "de": "WSL für Agent Mode:",
-                "ja": "Agent Mode 用の WSL：",
-                "zh-cn": "Agent Mode 所需的 WSL：",
-                "it": "WSL per Agent Mode:",
-                "ko": "Agent Mode용 WSL:",
-                "ru": "WSL для Agent Mode:"
-              },
-              "t": {
-                "pt": "a instalação do Modo Agente instala ou repara o WSL quando é preciso. O Windows pede permissão de administrador e pode pedir para reiniciar; depois de reiniciar, conclua em Configurações › Modo Agente.",
-                "en": "the Agent Mode install sets up or repairs WSL when needed. Windows asks for administrator permission and may ask for a restart; after the restart, finish in Settings › Agent Mode.",
-                "es": "la instalación de Agent Mode instala o repara WSL cuando hace falta. Windows pide permiso de administrador y puede pedir un reinicio; después de reiniciar, termina en «Settings › Agent Mode».",
-                "fr": "l'installation d'Agent Mode installe ou répare WSL si nécessaire. Windows demande l'autorisation d'administrateur et peut demander un redémarrage ; après le redémarrage, terminez dans « Settings › Agent Mode ».",
-                "de": "Die Installation von Agent Mode richtet WSL bei Bedarf ein oder repariert es. Windows fragt nach Administratorrechten und kann einen Neustart verlangen; schließen Sie die Installation nach dem Neustart unter „Settings › Agent Mode“ ab.",
-                "ja": "Agent Mode のインストール時に、必要に応じて WSL をインストールまたは修復します。Windows が管理者の許可を求め、再起動を求めることもあります。再起動後は「Settings › Agent Mode」で完了してください。",
-                "zh-cn": "安装 Agent Mode 时会在需要时安装或修复 WSL。Windows 会请求管理员权限，并可能要求重启；重启后，请在“Settings › Agent Mode”中完成安装。",
-                "it": "l'installazione di Agent Mode installa o ripara WSL quando serve. Windows chiede l'autorizzazione di amministratore e può chiedere un riavvio; dopo il riavvio, completa in «Settings › Agent Mode».",
-                "ko": "Agent Mode를 설치할 때 필요하면 WSL을 설치하거나 복구합니다. Windows가 관리자 권한을 요청하고 다시 시작을 요청할 수 있습니다. 다시 시작한 뒤 'Settings › Agent Mode'에서 설치를 마치세요.",
-                "ru": "установка Agent Mode при необходимости устанавливает или восстанавливает WSL. Windows запрашивает права администратора и может попросить перезагрузку; после перезагрузки завершите установку в разделе «Settings › Agent Mode»."
+                "pt": "a instalação guiada não instala mais o Modo Agente, que passa a ser instalado em Configurações › Modo Agente, e os detalhes da instalação abrem logo abaixo das etapas.",
+                "en": "the setup wizard no longer installs Agent Mode, which is now installed in Settings › Agent Mode, and the install details open right below the steps.",
+                "es": "la instalación guiada ya no instala Agent Mode, que ahora se instala en «Settings › Agent Mode», y los detalles de la instalación se abren justo debajo de los pasos.",
+                "fr": "l'installation guidée n'installe plus Agent Mode, qui s'installe désormais dans « Settings › Agent Mode », et les détails de l'installation s'ouvrent juste sous les étapes.",
+                "de": "Die geführte Einrichtung installiert Agent Mode nicht mehr; er wird jetzt unter „Settings › Agent Mode“ installiert, und die Installationsdetails öffnen sich direkt unter den Schritten.",
+                "ja": "セットアップウィザードは Agent Mode をインストールしなくなりました。Agent Mode は「Settings › Agent Mode」でインストールします。インストールの詳細は各ステップのすぐ下に開きます。",
+                "zh-cn": "安装向导不再安装 Agent Mode，改为在“Settings › Agent Mode”中安装；安装详情会直接在各步骤下方展开。",
+                "it": "l'installazione guidata non installa più Agent Mode, che ora si installa in «Settings › Agent Mode», e i dettagli dell'installazione si aprono subito sotto i passaggi.",
+                "ko": "설치 마법사는 더 이상 Agent Mode를 설치하지 않습니다. Agent Mode는 이제 'Settings › Agent Mode'에서 설치하며, 설치 세부 정보는 단계 바로 아래에 열립니다.",
+                "ru": "мастер установки больше не устанавливает Agent Mode — теперь он устанавливается в разделе «Settings › Agent Mode», а подробности установки открываются прямо под шагами."
               }
             },
             {
@@ -627,6 +575,214 @@
                 "it": "scaricare o usare un modello su questo computer installa il motore di cui ha bisogno; se l'installazione non riesce, l'app ti avvisa. Il motore viene verificato prima dell'avvio: se i suoi file sono cambiati dall'installazione, non si avvia e le Impostazioni propongono «Reinstall the local engine».",
                 "ko": "이 컴퓨터에서 모델을 내려받거나 사용하면 필요한 엔진이 설치되며, 설치에 실패하면 앱이 알려 줍니다. 엔진은 시작 전에 확인되며, 설치 후 파일이 바뀌었으면 시작하지 않고 설정에서 'Reinstall the local engine'을 제안합니다.",
                 "ru": "при загрузке или использовании модели на этом компьютере устанавливается нужный ей движок; если установка не удалась, приложение сообщит об этом. Перед запуском движок проверяется: если его файлы изменились после установки, он не запускается, а в настройках появляется «Reinstall the local engine»."
+              }
+            },
+            {
+              "b": {
+                "pt": "Modo Agente é a Máquina Virtual:",
+                "en": "Agent Mode is the Virtual Machine:",
+                "es": "Agent Mode es la máquina virtual:",
+                "fr": "Agent Mode est la machine virtuelle :",
+                "de": "Agent Mode ist die virtuelle Maschine:",
+                "ja": "Agent Mode は仮想マシンです：",
+                "zh-cn": "Agent Mode 就是虚拟机：",
+                "it": "Agent Mode è la macchina virtuale:",
+                "ko": "Agent Mode는 가상 머신입니다:",
+                "ru": "Agent Mode — это виртуальная машина:"
+              },
+              "t": {
+                "pt": "Configurações › Modo Agente explica o que é instalado (um ambiente Linux isolado neste computador), mostra em que fase a instalação está e avisa quando o suporte a Linux (WSL) ficou instalado e falta reiniciar.",
+                "en": "Settings › Agent Mode explains what is installed (an isolated Linux environment on this computer), shows which phase the install is in, and says when the Linux support (WSL) is installed and a restart is needed.",
+                "es": "«Settings › Agent Mode» explica qué se instala (un entorno Linux aislado en este equipo), muestra en qué fase está la instalación y avisa cuando el soporte de Linux (WSL) ya está instalado y falta reiniciar.",
+                "fr": "« Settings › Agent Mode » explique ce qui est installé (un environnement Linux isolé sur cet ordinateur), indique la phase en cours et signale quand la prise en charge de Linux (WSL) est installée et qu'il reste à redémarrer.",
+                "de": "„Settings › Agent Mode“ erklärt, was installiert wird (eine isolierte Linux-Umgebung auf diesem Computer), zeigt die aktuelle Phase der Installation und meldet, wenn die Linux-Unterstützung (WSL) installiert ist und ein Neustart aussteht.",
+                "ja": "「Settings › Agent Mode」で、何がインストールされるか（このパソコン上の分離された Linux 環境）、インストールがどの段階にあるか、Linux サポート（WSL）のインストールが済んで再起動が必要になったことが分かります。",
+                "zh-cn": "“Settings › Agent Mode”会说明安装的内容（这台电脑上的隔离 Linux 环境）、显示安装所处的阶段，并在 Linux 支持（WSL）安装完成、需要重启时给出提示。",
+                "it": "«Settings › Agent Mode» spiega che cosa viene installato (un ambiente Linux isolato su questo computer), mostra in quale fase si trova l'installazione e avvisa quando il supporto Linux (WSL) è installato e manca il riavvio.",
+                "ko": "'Settings › Agent Mode'에서 무엇이 설치되는지(이 컴퓨터의 격리된 Linux 환경), 설치가 어느 단계에 있는지, Linux 지원(WSL) 설치가 끝나 다시 시작이 필요한 때를 알려 줍니다.",
+                "ru": "раздел «Settings › Agent Mode» объясняет, что устанавливается (изолированная среда Linux на этом компьютере), показывает текущий этап установки и сообщает, когда поддержка Linux (WSL) установлена и нужна перезагрузка."
+              }
+            },
+            {
+              "b": {
+                "pt": "WSL para o Modo Agente:",
+                "en": "WSL for Agent Mode:",
+                "es": "WSL para Agent Mode:",
+                "fr": "WSL pour Agent Mode :",
+                "de": "WSL für Agent Mode:",
+                "ja": "Agent Mode 用の WSL：",
+                "zh-cn": "Agent Mode 所需的 WSL：",
+                "it": "WSL per Agent Mode:",
+                "ko": "Agent Mode용 WSL:",
+                "ru": "WSL для Agent Mode:"
+              },
+              "t": {
+                "pt": "a instalação do Modo Agente instala ou repara o WSL quando é preciso. O Windows pede permissão de administrador e pode pedir para reiniciar; depois de reiniciar, conclua em Configurações › Modo Agente.",
+                "en": "the Agent Mode install sets up or repairs WSL when needed. Windows asks for administrator permission and may ask for a restart; after the restart, finish in Settings › Agent Mode.",
+                "es": "la instalación de Agent Mode instala o repara WSL cuando hace falta. Windows pide permiso de administrador y puede pedir un reinicio; después de reiniciar, termina en «Settings › Agent Mode».",
+                "fr": "l'installation d'Agent Mode installe ou répare WSL si nécessaire. Windows demande l'autorisation d'administrateur et peut demander un redémarrage ; après le redémarrage, terminez dans « Settings › Agent Mode ».",
+                "de": "Die Installation von Agent Mode richtet WSL bei Bedarf ein oder repariert es. Windows fragt nach Administratorrechten und kann einen Neustart verlangen; schließen Sie die Installation nach dem Neustart unter „Settings › Agent Mode“ ab.",
+                "ja": "Agent Mode のインストール時に、必要に応じて WSL をインストールまたは修復します。Windows が管理者の許可を求め、再起動を求めることもあります。再起動後は「Settings › Agent Mode」で完了してください。",
+                "zh-cn": "安装 Agent Mode 时会在需要时安装或修复 WSL。Windows 会请求管理员权限，并可能要求重启；重启后，请在“Settings › Agent Mode”中完成安装。",
+                "it": "l'installazione di Agent Mode installa o ripara WSL quando serve. Windows chiede l'autorizzazione di amministratore e può chiedere un riavvio; dopo il riavvio, completa in «Settings › Agent Mode».",
+                "ko": "Agent Mode를 설치할 때 필요하면 WSL을 설치하거나 복구합니다. Windows가 관리자 권한을 요청하고 다시 시작을 요청할 수 있습니다. 다시 시작한 뒤 'Settings › Agent Mode'에서 설치를 마치세요.",
+                "ru": "установка Agent Mode при необходимости устанавливает или восстанавливает WSL. Windows запрашивает права администратора и может попросить перезагрузку; после перезагрузки завершите установку в разделе «Settings › Agent Mode»."
+              }
+            },
+            {
+              "b": {
+                "pt": "A instalação do Modo Agente chega ao fim:",
+                "en": "The Agent Mode install reaches the end:",
+                "es": "La instalación de Agent Mode llega al final:",
+                "fr": "L'installation d'Agent Mode va jusqu'au bout :",
+                "de": "Die Installation von Agent Mode läuft bis zum Ende:",
+                "ja": "Agent Mode のインストールが最後まで完了：",
+                "zh-cn": "Agent Mode 安装可以顺利完成：",
+                "it": "L'installazione di Agent Mode arriva alla fine:",
+                "ko": "Agent Mode 설치가 끝까지 완료됩니다:",
+                "ru": "Установка Agent Mode доходит до конца:"
+              },
+              "t": {
+                "pt": "o ambiente Linux não perde mais o seu serviço interno depois de ficar parado, o que fazia a instalação terminar em erro ao preparar a área de trabalho do agente.",
+                "en": "the Linux environment no longer loses its internal service after sitting idle, which made the install end in an error while preparing the agent workspace.",
+                "es": "el entorno Linux ya no pierde su servicio interno tras quedar inactivo, lo que hacía que la instalación terminara con error al preparar el espacio de trabajo del agente.",
+                "fr": "l'environnement Linux ne perd plus son service interne après une période d'inactivité, ce qui faisait échouer l'installation pendant la préparation de l'espace de travail de l'agent.",
+                "de": "Die Linux-Umgebung verliert ihren internen Dienst nach einer Leerlaufphase nicht mehr; dadurch endete die Installation beim Vorbereiten des Agenten-Arbeitsbereichs mit einem Fehler.",
+                "ja": "Linux 環境がアイドル状態のあとに内部サービスを失わなくなりました。これが原因で、エージェントのワークスペース準備中にインストールがエラーで終わっていました。",
+                "zh-cn": "Linux 环境在闲置后不再丢失其内部服务；此前这会导致安装在准备智能体工作区时出错终止。",
+                "it": "l'ambiente Linux non perde più il suo servizio interno dopo un periodo di inattività, cosa che faceva terminare l'installazione con un errore durante la preparazione dell'area di lavoro dell'agente.",
+                "ko": "Linux 환경이 유휴 상태 이후 내부 서비스를 잃지 않습니다. 이전에는 이 문제로 에이전트 작업 공간을 준비하는 중에 설치가 오류로 끝났습니다.",
+                "ru": "среда Linux больше не теряет свою внутреннюю службу после простоя — из-за этого установка завершалась ошибкой при подготовке рабочей области агента."
+              }
+            },
+            {
+              "b": {
+                "pt": "Instalação do Modo Agente:",
+                "en": "Agent Mode install:",
+                "es": "Instalación de Agent Mode:",
+                "fr": "Installation d'Agent Mode :",
+                "de": "Installation von Agent Mode:",
+                "ja": "Agent Mode のインストール：",
+                "zh-cn": "Agent Mode 安装：",
+                "it": "Installazione di Agent Mode:",
+                "ko": "Agent Mode 설치:",
+                "ru": "Установка Agent Mode:"
+              },
+              "t": {
+                "pt": "se ela para com erro ou deixa de avançar, Configurações › Modo Agente mostra o motivo e permite tentar de novo, em vez de ficar em \"Instalando\".",
+                "en": "if it stops with an error or makes no progress, Settings › Agent Mode shows the reason and lets you try again instead of staying on \"Installing\".",
+                "es": "si se detiene con un error o deja de avanzar, «Settings › Agent Mode» muestra el motivo y permite intentarlo de nuevo, en lugar de quedarse en «Installing».",
+                "fr": "si elle s'arrête sur une erreur ou n'avance plus, « Settings › Agent Mode » en affiche la raison et permet de réessayer, au lieu de rester sur « Installing ».",
+                "de": "Bricht sie mit einem Fehler ab oder kommt sie nicht mehr voran, zeigt „Settings › Agent Mode“ den Grund und lässt Sie es erneut versuchen, statt auf „Installing“ stehen zu bleiben.",
+                "ja": "エラーで止まったり進まなくなったりした場合、「Settings › Agent Mode」は「Installing」のままにならず、理由を表示して再試行できます。",
+                "zh-cn": "如果安装出错停止或不再推进，“Settings › Agent Mode”会显示原因并允许重试，而不是一直停在“Installing”。",
+                "it": "se si ferma con un errore o non avanza più, «Settings › Agent Mode» mostra il motivo e permette di riprovare, invece di restare su «Installing».",
+                "ko": "오류로 멈추거나 더 이상 진행되지 않으면 'Settings › Agent Mode'가 'Installing'에 머무르지 않고 이유를 보여 주며 다시 시도할 수 있습니다.",
+                "ru": "если она останавливается с ошибкой или перестаёт продвигаться, раздел «Settings › Agent Mode» показывает причину и позволяет повторить попытку, а не остаётся на «Installing»."
+              }
+            },
+            {
+              "b": {
+                "pt": "Instalação do motor local:",
+                "en": "Local engine install:",
+                "es": "Instalación del motor local:",
+                "fr": "Installation du moteur local :",
+                "de": "Installation der lokalen Engine:",
+                "ja": "ローカルエンジンのインストール：",
+                "zh-cn": "本地引擎安装：",
+                "it": "Installazione del motore locale:",
+                "ko": "로컬 엔진 설치:",
+                "ru": "Установка локального движка:"
+              },
+              "t": {
+                "pt": "o aviso sobre as bibliotecas da NVIDIA aparece como texto normal e só quando elas são baixadas; ao terminar, a tela mostra que o motor local foi instalado e a versão.",
+                "en": "the notice about the NVIDIA libraries shows as normal text, and only when they are downloaded; at the end, the screen says the local engine is installed and its version.",
+                "es": "el aviso sobre las bibliotecas de NVIDIA aparece como texto normal y solo cuando se descargan; al terminar, la pantalla indica que el motor local está instalado y su versión.",
+                "fr": "l'avertissement sur les bibliothèques NVIDIA s'affiche comme du texte normal, et seulement lorsqu'elles sont téléchargées ; à la fin, l'écran indique que le moteur local est installé, avec sa version.",
+                "de": "Der Hinweis zu den NVIDIA-Bibliotheken erscheint als normaler Text und nur, wenn sie heruntergeladen werden; am Ende zeigt der Bildschirm, dass die lokale Engine installiert ist, samt Version.",
+                "ja": "NVIDIA ライブラリに関する注意は通常のテキストとして、ダウンロードが行われる場合にのみ表示されます。完了すると、ローカルエンジンがインストールされたこととそのバージョンが表示されます。",
+                "zh-cn": "关于 NVIDIA 库的提示以正常文字显示，并且仅在需要下载这些库时出现；安装结束后，界面会显示本地引擎已安装及其版本。",
+                "it": "l'avviso sulle librerie NVIDIA appare come testo normale e solo quando vengono scaricate; al termine, la schermata indica che il motore locale è installato e la sua versione.",
+                "ko": "NVIDIA 라이브러리 안내가 일반 텍스트로, 해당 라이브러리를 내려받을 때만 표시됩니다. 설치가 끝나면 로컬 엔진이 설치되었다는 것과 버전이 화면에 표시됩니다.",
+                "ru": "уведомление о библиотеках NVIDIA отображается обычным текстом и только когда они загружаются; по завершении экран сообщает, что локальный движок установлен, и показывает его версию."
+              }
+            },
+            {
+              "b": {
+                "pt": "Download de modelo:",
+                "en": "Model download:",
+                "es": "Descarga de modelos:",
+                "fr": "Téléchargement d'un modèle :",
+                "de": "Modell-Download:",
+                "ja": "モデルのダウンロード：",
+                "zh-cn": "模型下载：",
+                "it": "Download di un modello:",
+                "ko": "모델 다운로드:",
+                "ru": "Загрузка модели:"
+              },
+              "t": {
+                "pt": "a barra de andamento aparece na linha do próprio modelo, com o que já foi baixado e o botão Cancelar; se o download falha, o motivo fica nessa linha.",
+                "en": "the progress bar shows in the model's own row, with what has been downloaded and the Cancel button; if the download fails, the reason stays in that row.",
+                "es": "la barra de progreso aparece en la fila del propio modelo, con lo ya descargado y el botón «Cancel»; si la descarga falla, el motivo queda en esa fila.",
+                "fr": "la barre de progression s'affiche dans la ligne du modèle lui-même, avec la quantité déjà téléchargée et le bouton « Cancel » ; si le téléchargement échoue, la raison reste dans cette ligne.",
+                "de": "Der Fortschrittsbalken erscheint in der Zeile des Modells selbst, mit dem bereits Heruntergeladenen und der Schaltfläche „Cancel“; schlägt der Download fehl, bleibt der Grund in dieser Zeile stehen.",
+                "ja": "進行状況バーは、そのモデル自身の行に、ダウンロード済みの量と「Cancel」ボタンとともに表示されます。ダウンロードに失敗した場合、理由はその行に表示されます。",
+                "zh-cn": "进度条显示在该模型自己的行内，并带有已下载量和“Cancel”按钮；如果下载失败，原因会保留在这一行。",
+                "it": "la barra di avanzamento appare nella riga del modello stesso, con quanto già scaricato e il pulsante «Cancel»; se il download non riesce, il motivo resta in quella riga.",
+                "ko": "진행률 표시줄이 해당 모델의 행 안에 내려받은 용량, 'Cancel' 버튼과 함께 표시됩니다. 다운로드에 실패하면 그 이유가 같은 행에 남습니다.",
+                "ru": "индикатор выполнения отображается в строке самой модели — с объёмом уже загруженного и кнопкой «Cancel»; если загрузка не удалась, причина остаётся в этой строке."
+              }
+            },
+            {
+              "b": {
+                "pt": "Cartão do computador:",
+                "en": "Hardware card:",
+                "es": "Tarjeta del equipo:",
+                "fr": "Carte de l'ordinateur :",
+                "de": "Hardware-Karte:",
+                "ja": "ハードウェアカード：",
+                "zh-cn": "硬件卡片：",
+                "it": "Scheda del computer:",
+                "ko": "하드웨어 카드:",
+                "ru": "Карточка компьютера:"
+              },
+              "t": {
+                "pt": "o quadro Veredito não deixa mais um espaço vazio ao lado.",
+                "en": "the Verdict box no longer leaves an empty space beside it.",
+                "es": "el cuadro «Verdict» ya no deja un espacio vacío al lado.",
+                "fr": "le cadre « Verdict » ne laisse plus d'espace vide à côté.",
+                "de": "Das Feld „Verdict“ lässt daneben keinen leeren Platz mehr.",
+                "ja": "「Verdict」欄の横に空白ができなくなりました。",
+                "zh-cn": "“Verdict”栏旁边不再留有空白。",
+                "it": "il riquadro «Verdict» non lascia più uno spazio vuoto accanto.",
+                "ko": "'Verdict' 칸 옆에 빈 공간이 남지 않습니다.",
+                "ru": "поле «Verdict» больше не оставляет рядом пустого места."
+              }
+            },
+            {
+              "b": {
+                "pt": "Procurar atualizações:",
+                "en": "Check for updates:",
+                "es": "Buscar actualizaciones:",
+                "fr": "Rechercher des mises à jour :",
+                "de": "Nach Updates suchen:",
+                "ja": "更新の確認：",
+                "zh-cn": "检查更新：",
+                "it": "Cerca aggiornamenti:",
+                "ko": "업데이트 확인:",
+                "ru": "Проверка обновлений:"
+              },
+              "t": {
+                "pt": "em Configurações › Sobre, a busca por versão nova terminava sempre em erro; agora encontra as versões do General Bots Lite e oferece baixar o instalador.",
+                "en": "in Settings › About, the search for a new version always ended in an error; it now finds General Bots Lite versions and offers to download the installer.",
+                "es": "en «Settings › About», la búsqueda de una versión nueva siempre terminaba en error; ahora encuentra las versiones de General Bots Lite y ofrece descargar el instalador.",
+                "fr": "dans « Settings › About », la recherche d'une nouvelle version se terminait toujours par une erreur ; elle trouve désormais les versions de General Bots Lite et propose de télécharger le programme d'installation.",
+                "de": "Unter „Settings › About“ endete die Suche nach einer neuen Version immer mit einem Fehler; jetzt findet sie die Versionen von General Bots Lite und bietet den Download des Installationsprogramms an.",
+                "ja": "「Settings › About」での新しいバージョンの確認が常にエラーで終わっていました。General Bots Lite のバージョンを見つけ、インストーラーのダウンロードを案内するようになりました。",
+                "zh-cn": "在“Settings › About”中检查新版本时总是以错误告终；现在可以找到 General Bots Lite 的版本，并提供安装程序下载。",
+                "it": "in «Settings › About», la ricerca di una nuova versione terminava sempre con un errore; ora trova le versioni di General Bots Lite e propone di scaricare il programma di installazione.",
+                "ko": "'Settings › About'에서 새 버전 확인이 항상 오류로 끝났습니다. 이제 General Bots Lite 버전을 찾아 설치 프로그램 다운로드를 안내합니다.",
+                "ru": "в разделе «Settings › About» поиск новой версии всегда завершался ошибкой; теперь он находит версии General Bots Lite и предлагает скачать установщик."
               }
             }
           ]
@@ -1143,6 +1299,20 @@
                 "it": "Le installazioni 1.0.0 esistenti mantengono la vecchia credenziale interna da 32 giorni, rinnovata a ogni apertura dell'app. Se l'app resta chiusa per più di 32 giorni, la credenziale scade e non viene riemessa: sarà necessario reinstallare. Consigliamo un'installazione pulita della 1.0.1.",
                 "ko": "이미 1.0.0을 설치한 경우 기존의 32일짜리 내부 자격 증명이 유지되며 앱을 열 때마다 갱신됩니다. 앱을 32일 넘게 열지 않으면 자격 증명이 만료되고 재발급되지 않으므로 다시 설치해야 합니다. 1.0.1을 새로 설치하는 것을 권장합니다.",
                 "ru": "В уже установленной 1.0.0 остаются прежние внутренние учётные данные сроком на 32 дня, которые обновляются при каждом запуске приложения. Если приложение не открывать больше 32 дней, они истекут и не будут выданы заново: потребуется переустановка. Рекомендуем чистую установку 1.0.1."
+              }
+            },
+            {
+              "t": {
+                "pt": "Na 1.0.0, \"Procurar atualizações\" não encontra a 1.0.1: baixe o instalador pela página da versão. A atualização não é automática: o instalador é baixado pelo navegador e você o executa.",
+                "en": "In 1.0.0, \"Check for updates\" does not find 1.0.1: download the installer from the release page. Updating is not automatic: the browser downloads the installer and you run it.",
+                "es": "En la 1.0.0, «Check for updates» no encuentra la 1.0.1: descarga el instalador desde la página de la versión. La actualización no es automática: el navegador descarga el instalador y tú lo ejecutas.",
+                "fr": "Dans la 1.0.0, « Check for updates » ne trouve pas la 1.0.1 : téléchargez le programme d'installation depuis la page de la version. La mise à jour n'est pas automatique : le navigateur télécharge le programme d'installation et vous l'exécutez.",
+                "de": "In 1.0.0 findet „Check for updates“ die Version 1.0.1 nicht: Laden Sie das Installationsprogramm von der Release-Seite herunter. Das Update erfolgt nicht automatisch: Der Browser lädt das Installationsprogramm herunter, und Sie führen es aus.",
+                "ja": "1.0.0 の「Check for updates」は 1.0.1 を見つけられません。リリースページからインストーラーをダウンロードしてください。更新は自動ではありません。ブラウザーがインストーラーをダウンロードし、ご自身で実行します。",
+                "zh-cn": "在 1.0.0 中，“Check for updates”找不到 1.0.1：请从版本发布页面下载安装程序。更新不是自动的：由浏览器下载安装程序，再由您运行。",
+                "it": "Nella 1.0.0, «Check for updates» non trova la 1.0.1: scarica il programma di installazione dalla pagina della versione. L'aggiornamento non è automatico: il browser scarica il programma di installazione e sei tu a eseguirlo.",
+                "ko": "1.0.0의 'Check for updates'는 1.0.1을 찾지 못합니다. 릴리스 페이지에서 설치 프로그램을 내려받으세요. 업데이트는 자동이 아닙니다. 브라우저가 설치 프로그램을 내려받고 사용자가 직접 실행합니다.",
+                "ru": "В версии 1.0.0 «Check for updates» не находит 1.0.1: скачайте установщик со страницы выпуска. Обновление не автоматическое: браузер скачивает установщик, а вы запускаете его."
               }
             }
           ]
