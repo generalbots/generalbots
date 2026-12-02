@@ -231,7 +231,7 @@ loc = 4078
 [apps."people"]
 routes = 1
 js_modules = 4
-loc = 1956
+loc = 1962
 
 [apps."photos"]
 routes = 0
