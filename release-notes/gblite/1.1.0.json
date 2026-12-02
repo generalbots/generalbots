@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "title": {
     "pt": "Correções para quem instalou a 1.0.0",
     "en": "Fixes for everyone who installed 1.0.0",
@@ -25,16 +25,16 @@
     "ru": "Более надёжная новая установка, снова работающие Drive и настройки, прежний вид ассистента и мастера установки."
   },
   "headline": {
-    "pt": "General Bots Lite 1.0.1: correções da primeira versão",
-    "en": "General Bots Lite 1.0.1: fixes for the first version",
-    "es": "General Bots Lite 1.0.1: correcciones de la primera versión",
-    "fr": "General Bots Lite 1.0.1 : corrections de la première version",
-    "de": "General Bots Lite 1.0.1: Korrekturen für die erste Version",
-    "ja": "General Bots Lite 1.0.1: 初版の修正",
-    "zh-cn": "General Bots Lite 1.0.1：首个版本的修复",
-    "it": "General Bots Lite 1.0.1: correzioni della prima versione",
-    "ko": "General Bots Lite 1.0.1: 첫 번째 버전 수정",
-    "ru": "General Bots Lite 1.0.1: исправления первой версии"
+    "pt": "General Bots Lite 1.1.0: correções da primeira versão",
+    "en": "General Bots Lite 1.1.0: fixes for the first version",
+    "es": "General Bots Lite 1.1.0: correcciones de la primera versión",
+    "fr": "General Bots Lite 1.1.0 : corrections de la première version",
+    "de": "General Bots Lite 1.1.0: Korrekturen für die erste Version",
+    "ja": "General Bots Lite 1.1.0: 初版の修正",
+    "zh-cn": "General Bots Lite 1.1.0：首个版本的修复",
+    "it": "General Bots Lite 1.1.0: correzioni della prima versione",
+    "ko": "General Bots Lite 1.1.0: 첫 번째 버전 수정",
+    "ru": "General Bots Lite 1.1.0: исправления первой версии"
   },
   "intro": {
     "pt": "Esta versão corrige os problemas encontrados por quem instalou a 1.0.0. Aplicativo para Windows 10 e 11 (64 bits).",
@@ -1419,30 +1419,30 @@
             },
             {
               "t": {
-                "pt": "Quem já tem a 1.0.0 instalada mantém a credencial interna antiga, de 32 dias, renovada a cada vez que o app abre. Se o app ficar mais de 32 dias sem ser aberto, essa credencial vence e não é reemitida: será preciso instalar de novo. Recomendamos instalação limpa da 1.0.1.",
-                "en": "Existing 1.0.0 installs keep the old 32-day internal credential, renewed every time the app opens. If the app stays closed for more than 32 days, that credential expires and is not re-issued: a reinstall is needed. A clean install of 1.0.1 is recommended.",
-                "es": "Las instalaciones existentes de la 1.0.0 conservan la credencial interna anterior, de 32 días, que se renueva cada vez que se abre la aplicación. Si la aplicación pasa más de 32 días sin abrirse, esa credencial caduca y no se vuelve a emitir: será necesario reinstalar. Recomendamos una instalación limpia de la 1.0.1.",
-                "fr": "Les installations 1.0.0 existantes conservent l'ancien identifiant interne de 32 jours, renouvelé à chaque ouverture de l'application. Si l'application reste fermée plus de 32 jours, cet identifiant expire et n'est pas réémis : il faut réinstaller. Nous recommandons une installation propre de la 1.0.1.",
-                "de": "Bestehende 1.0.0-Installationen behalten die alte interne Zugangsberechtigung mit 32 Tagen Gültigkeit, die bei jedem Start der App erneuert wird. Bleibt die App länger als 32 Tage geschlossen, läuft sie ab und wird nicht neu ausgestellt: Dann ist eine Neuinstallation nötig. Wir empfehlen eine saubere Neuinstallation von 1.0.1.",
-                "ja": "1.0.0 をインストール済みの環境では、有効期間 32 日の以前の内部認証情報がそのまま使われ、アプリを開くたびに更新されます。32 日を超えてアプリを開かないと期限が切れ、再発行されないため、再インストールが必要になります。1.0.1 のクリーンインストールをおすすめします。",
-                "zh-cn": "已安装 1.0.0 的用户会保留原有的 32 天内部凭据，每次打开应用时续期。如果超过 32 天未打开应用，该凭据会过期且不会重新签发，需要重新安装。建议全新安装 1.0.1。",
-                "it": "Le installazioni 1.0.0 esistenti mantengono la vecchia credenziale interna da 32 giorni, rinnovata a ogni apertura dell'app. Se l'app resta chiusa per più di 32 giorni, la credenziale scade e non viene riemessa: sarà necessario reinstallare. Consigliamo un'installazione pulita della 1.0.1.",
-                "ko": "이미 1.0.0을 설치한 경우 기존의 32일짜리 내부 자격 증명이 유지되며 앱을 열 때마다 갱신됩니다. 앱을 32일 넘게 열지 않으면 자격 증명이 만료되고 재발급되지 않으므로 다시 설치해야 합니다. 1.0.1을 새로 설치하는 것을 권장합니다.",
-                "ru": "В уже установленной 1.0.0 остаются прежние внутренние учётные данные сроком на 32 дня, которые обновляются при каждом запуске приложения. Если приложение не открывать больше 32 дней, они истекут и не будут выданы заново: потребуется переустановка. Рекомендуем чистую установку 1.0.1."
+                "pt": "Quem já tem a 1.0.0 instalada mantém a credencial interna antiga, de 32 dias, renovada a cada vez que o app abre. Se o app ficar mais de 32 dias sem ser aberto, essa credencial vence e não é reemitida: será preciso instalar de novo. Recomendamos instalação limpa da 1.1.0.",
+                "en": "Existing 1.0.0 installs keep the old 32-day internal credential, renewed every time the app opens. If the app stays closed for more than 32 days, that credential expires and is not re-issued: a reinstall is needed. A clean install of 1.1.0 is recommended.",
+                "es": "Las instalaciones existentes de la 1.0.0 conservan la credencial interna anterior, de 32 días, que se renueva cada vez que se abre la aplicación. Si la aplicación pasa más de 32 días sin abrirse, esa credencial caduca y no se vuelve a emitir: será necesario reinstalar. Recomendamos una instalación limpia de la 1.1.0.",
+                "fr": "Les installations 1.0.0 existantes conservent l'ancien identifiant interne de 32 jours, renouvelé à chaque ouverture de l'application. Si l'application reste fermée plus de 32 jours, cet identifiant expire et n'est pas réémis : il faut réinstaller. Nous recommandons une installation propre de la 1.1.0.",
+                "de": "Bestehende 1.0.0-Installationen behalten die alte interne Zugangsberechtigung mit 32 Tagen Gültigkeit, die bei jedem Start der App erneuert wird. Bleibt die App länger als 32 Tage geschlossen, läuft sie ab und wird nicht neu ausgestellt: Dann ist eine Neuinstallation nötig. Wir empfehlen eine saubere Neuinstallation von 1.1.0.",
+                "ja": "1.0.0 をインストール済みの環境では、有効期間 32 日の以前の内部認証情報がそのまま使われ、アプリを開くたびに更新されます。32 日を超えてアプリを開かないと期限が切れ、再発行されないため、再インストールが必要になります。1.1.0 のクリーンインストールをおすすめします。",
+                "zh-cn": "已安装 1.0.0 的用户会保留原有的 32 天内部凭据，每次打开应用时续期。如果超过 32 天未打开应用，该凭据会过期且不会重新签发，需要重新安装。建议全新安装 1.1.0。",
+                "it": "Le installazioni 1.0.0 esistenti mantengono la vecchia credenziale interna da 32 giorni, rinnovata a ogni apertura dell'app. Se l'app resta chiusa per più di 32 giorni, la credenziale scade e non viene riemessa: sarà necessario reinstallare. Consigliamo un'installazione pulita della 1.1.0.",
+                "ko": "이미 1.0.0을 설치한 경우 기존의 32일짜리 내부 자격 증명이 유지되며 앱을 열 때마다 갱신됩니다. 앱을 32일 넘게 열지 않으면 자격 증명이 만료되고 재발급되지 않으므로 다시 설치해야 합니다. 1.1.0을 새로 설치하는 것을 권장합니다.",
+                "ru": "В уже установленной 1.0.0 остаются прежние внутренние учётные данные сроком на 32 дня, которые обновляются при каждом запуске приложения. Если приложение не открывать больше 32 дней, они истекут и не будут выданы заново: потребуется переустановка. Рекомендуем чистую установку 1.1.0."
               }
             },
             {
               "t": {
-                "pt": "Na 1.0.0, \"Procurar atualizações\" não encontra a 1.0.1: baixe o instalador pela página da versão. A atualização não é automática: o instalador é baixado pelo navegador e você o executa.",
-                "en": "In 1.0.0, \"Check for updates\" does not find 1.0.1: download the installer from the release page. Updating is not automatic: the browser downloads the installer and you run it.",
-                "es": "En la 1.0.0, «Check for updates» no encuentra la 1.0.1: descarga el instalador desde la página de la versión. La actualización no es automática: el navegador descarga el instalador y tú lo ejecutas.",
-                "fr": "Dans la 1.0.0, « Check for updates » ne trouve pas la 1.0.1 : téléchargez le programme d'installation depuis la page de la version. La mise à jour n'est pas automatique : le navigateur télécharge le programme d'installation et vous l'exécutez.",
-                "de": "In 1.0.0 findet „Check for updates“ die Version 1.0.1 nicht: Laden Sie das Installationsprogramm von der Release-Seite herunter. Das Update erfolgt nicht automatisch: Der Browser lädt das Installationsprogramm herunter, und Sie führen es aus.",
-                "ja": "1.0.0 の「Check for updates」は 1.0.1 を見つけられません。リリースページからインストーラーをダウンロードしてください。更新は自動ではありません。ブラウザーがインストーラーをダウンロードし、ご自身で実行します。",
-                "zh-cn": "在 1.0.0 中，“Check for updates”找不到 1.0.1：请从版本发布页面下载安装程序。更新不是自动的：由浏览器下载安装程序，再由您运行。",
-                "it": "Nella 1.0.0, «Check for updates» non trova la 1.0.1: scarica il programma di installazione dalla pagina della versione. L'aggiornamento non è automatico: il browser scarica il programma di installazione e sei tu a eseguirlo.",
-                "ko": "1.0.0의 'Check for updates'는 1.0.1을 찾지 못합니다. 릴리스 페이지에서 설치 프로그램을 내려받으세요. 업데이트는 자동이 아닙니다. 브라우저가 설치 프로그램을 내려받고 사용자가 직접 실행합니다.",
-                "ru": "В версии 1.0.0 «Check for updates» не находит 1.0.1: скачайте установщик со страницы выпуска. Обновление не автоматическое: браузер скачивает установщик, а вы запускаете его."
+                "pt": "Na 1.0.0, \"Procurar atualizações\" não encontra a 1.1.0: baixe o instalador pela página da versão. A atualização não é automática: o instalador é baixado pelo navegador e você o executa.",
+                "en": "In 1.0.0, \"Check for updates\" does not find 1.1.0: download the installer from the release page. Updating is not automatic: the browser downloads the installer and you run it.",
+                "es": "En la 1.0.0, «Check for updates» no encuentra la 1.1.0: descarga el instalador desde la página de la versión. La actualización no es automática: el navegador descarga el instalador y tú lo ejecutas.",
+                "fr": "Dans la 1.0.0, « Check for updates » ne trouve pas la 1.1.0 : téléchargez le programme d'installation depuis la page de la version. La mise à jour n'est pas automatique : le navigateur télécharge le programme d'installation et vous l'exécutez.",
+                "de": "In 1.0.0 findet „Check for updates“ die Version 1.1.0 nicht: Laden Sie das Installationsprogramm von der Release-Seite herunter. Das Update erfolgt nicht automatisch: Der Browser lädt das Installationsprogramm herunter, und Sie führen es aus.",
+                "ja": "1.0.0 の「Check for updates」は 1.1.0 を見つけられません。リリースページからインストーラーをダウンロードしてください。更新は自動ではありません。ブラウザーがインストーラーをダウンロードし、ご自身で実行します。",
+                "zh-cn": "在 1.0.0 中，“Check for updates”找不到 1.1.0：请从版本发布页面下载安装程序。更新不是自动的：由浏览器下载安装程序，再由您运行。",
+                "it": "Nella 1.0.0, «Check for updates» non trova la 1.1.0: scarica il programma di installazione dalla pagina della versione. L'aggiornamento non è automatico: il browser scarica il programma di installazione e sei tu a eseguirlo.",
+                "ko": "1.0.0의 'Check for updates'는 1.1.0을 찾지 못합니다. 릴리스 페이지에서 설치 프로그램을 내려받으세요. 업데이트는 자동이 아닙니다. 브라우저가 설치 프로그램을 내려받고 사용자가 직접 실행합니다.",
+                "ru": "В версии 1.0.0 «Check for updates» не находит 1.1.0: скачайте установщик со страницы выпуска. Обновление не автоматическое: браузер скачивает установщик, а вы запускаете его."
               }
             },
             {
