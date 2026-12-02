@@ -489,6 +489,12 @@
           "markdownDescription": "Allow the open_download command"
         },
         {
+          "description": "Allow the open_external_url command",
+          "type": "string",
+          "const": "allow-open-external-url",
+          "markdownDescription": "Allow the open_external_url command"
+        },
+        {
           "description": "Allow the open_release_url command",
           "type": "string",
           "const": "allow-open-release-url",
@@ -505,6 +511,12 @@
           "type": "string",
           "const": "allow-request-reset-stack-confirmation",
           "markdownDescription": "Allow the native confirmation required before wizard_reset_stack (#2689)"
+        },
+        {
+          "description": "Allow the restart_app command",
+          "type": "string",
+          "const": "allow-restart-app",
+          "markdownDescription": "Allow the restart_app command"
         },
         {
           "description": "Allow the save_download command",

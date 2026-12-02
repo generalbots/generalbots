@@ -284,12 +284,15 @@ fn remote_origin_scripts_cannot_invoke_wizard_reset_stack() {
     }
 
     // Positive control: the minimal set the suite needs (downloads, release
-    // check, the sign-in page's local reset, the one-shot session handoff).
+    // check, https links, the app restart, the sign-in page's local reset, the
+    // one-shot session handoff).
     let expected: HashSet<&str> = [
         "save_download",
         "open_download",
         "check_release_update",
         "open_release_url",
+        "open_external_url",
+        "restart_app",
         "local_password_reset",
         "take_desktop_session",
     ]

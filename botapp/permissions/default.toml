@@ -248,6 +248,16 @@ description = "Allow the open_release_url command"
 commands.allow = ["open_release_url"]
 
 [[permission]]
+identifier = "allow-open-external-url"
+description = "Allow the open_external_url command"
+commands.allow = ["open_external_url"]
+
+[[permission]]
+identifier = "allow-restart-app"
+description = "Allow the restart_app command"
+commands.allow = ["restart_app"]
+
+[[permission]]
 identifier = "allow-wizard-context"
 description = "Allow the wizard_context command"
 commands.allow = ["wizard_context"]

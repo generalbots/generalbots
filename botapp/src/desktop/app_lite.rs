@@ -95,6 +95,8 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::shell_actions::open_external_url,
+        crate::desktop::shell_actions::restart_app,
         crate::desktop::wizard::wizard_context,
         crate::desktop::wizard::wizard_save_draft,
         crate::desktop::wizard::wizard_load_draft,
@@ -164,6 +166,8 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::shell_actions::open_external_url,
+        crate::desktop::shell_actions::restart_app,
     ]);
 
     let app = builder
@@ -270,14 +274,15 @@ pub fn run() {
                         }
                     }
 
-                    tauri::RunEvent::ExitRequested { api, .. } => {
+                    tauri::RunEvent::ExitRequested { api, code, .. } => {
                         use crate::desktop::exit_decision::{on_exit_requested, ExitAction};
                         let main_visible = app
                             .get_webview_window("main")
                             .and_then(|w| w.is_visible().ok())
                             .unwrap_or(false);
+                        let restarting = *code == Some(tauri::RESTART_EXIT_CODE);
                         let action = on_exit_requested(
-                            crate::desktop::tray::quit_requested(),
+                            crate::desktop::tray::quit_requested() || restarting,
                             main_visible,
                             crate::desktop::activity::is_busy(),
                         );

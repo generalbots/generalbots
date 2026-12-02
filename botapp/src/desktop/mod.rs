@@ -51,6 +51,8 @@ pub mod open_download;
 pub mod payload;
 pub(crate) mod no_window;
 pub mod safe_command;
+#[cfg(feature = "gblite")]
+pub mod shell_actions;
 pub mod single_instance;
 #[cfg(feature = "desktop-local")]
 pub mod recovery;
