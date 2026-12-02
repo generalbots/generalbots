@@ -114,7 +114,15 @@ function scheduleTasksInit() {
   initTasksApp();
 }
 
-setTimeout(scheduleTasksInit, 100);
+// Every tasks module is a parser-blocking script on this page, so wait for the
+// parse to finish before opening the socket: a `connected` frame delivered mid
+// parse used to call helpers (addAgentLog, updateDetailTerminal, ...) that were
+// not defined yet. The HTMX path already fires after its own swap.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", scheduleTasksInit);
+} else {
+  setTimeout(scheduleTasksInit, 100);
+}
 
 function initTasksApp() {
   // Only init WebSocket if not already connected
@@ -128,7 +136,7 @@ function initTasksApp() {
   setupKeyboardShortcuts();
   setupIntentInputHandlers();
   setupHtmxListeners();
-  scrollAgentLogToBottom();
+  if (typeof scrollAgentLogToBottom === "function") scrollAgentLogToBottom();
   gbLog.debug("[Tasks] Initialized");
 }
 

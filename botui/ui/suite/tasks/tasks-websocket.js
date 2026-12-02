@@ -1,4 +1,11 @@
 
+// The socket can deliver `connected` before tasks-scoped-decisions.js has
+// parsed, so the logger may not exist yet. This stub is replaced by the real
+// `function addAgentLog` in that file when it loads.
+if (typeof addAgentLog !== "function") {
+  var addAgentLog = function () {};
+}
+
 function handleWebSocketMessage(data) {
   gbLog.debug("[Tasks WS] handleWebSocketMessage called with type:", data.type);
 
