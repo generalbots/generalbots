@@ -88,6 +88,8 @@
         new MutationObserver(cpu.poll.wake).observe(id("gb-sidebar"), { attributes: true, attributeFilter: ["class"] });
         cpu.poll.start();
     };
+    /* The Virtual Machine became available after the page loaded (10n). */
+    A.wakeRailCpu = function () { if (cpu.poll) { cpu.poll.start(); } };
 
     /* Status bar: server port, interface language, clock and date. */
     function initStatusBar() {

@@ -33,6 +33,7 @@ var SERVER_STATE = {
     ready: "ready", unsupported: "unsupported", wsl_missing: "needs_wsl",
     distro_missing: "not_installed", runtime_not_installed: "not_installed"
 };
+A._artServerState = SERVER_STATE;
 
 function serverStatus() {
     return A.apiFetch("/api/product").then(function (r) {
@@ -67,7 +68,13 @@ function startPoll(panel) {
         if (!document.body.contains(panel)) { stopPoll(); return; }
         fetchStatus().then(function (st) {
             if (!st) { return; }
-            if (st.state === "ready" && A.agentRuntimeState === "installing") { justFinished = true; }
+            if (st.state === "ready" && A.agentRuntimeState === "installing") {
+                justFinished = true;
+                /* The rest of the page learns it from the server (10n). */
+                if (A.awaitAgentRuntime) {
+                    A.awaitAgentRuntime(true).then(function () { if (document.body.contains(panel)) { refresh(panel); } });
+                }
+            }
             A.agentRuntimeState = st.state;
             if (st.state !== "installing") { stopPoll(); }
             renderCard(panel, st);
@@ -118,6 +125,7 @@ function renderCard(panel, status) {
     } else if (state === "ready" && justFinished) {
         html += '<p class="gb-art-done">' + esc(tr("Instalação concluída.", "Installation finished.")) + '</p>';
     }
+    if (state === "ready" && A.artRestartNotice) { html += A.artRestartNotice(); }
 
     /* Body description */
     var desc = T.stateDesc(state, status);
@@ -294,6 +302,7 @@ function bindActions(panel) {
         refresh(panel);
     });
     bind(panel, "#gbArtRemove", function () { showRemoveConfirm(panel); });
+    if (A.bindArtRestart) { A.bindArtRestart(panel); }
     bind(panel, "#gbArtUpdate", function (btn) {
         btn.disabled = true;
         btn.textContent = tr("Verificando...", "Checking...");
@@ -345,7 +354,10 @@ function showRemoveConfirm(panel) {
     box.querySelector("#gbArtConfirmRemove").addEventListener("click", function () {
         var keep = box.querySelector("#gbArtKeepExport").checked;
         box.querySelector("#gbArtConfirmRemove").disabled = true;
-        invokeRemove(keep).then(function () { refresh(panel); }).catch(function (e) { showErr(panel, e); });
+        invokeRemove(keep).then(function () {
+            refresh(panel);
+            if (A.awaitAgentRuntime) { A.awaitAgentRuntime(false); }
+        }).catch(function (e) { showErr(panel, e); });
     });
 }
 

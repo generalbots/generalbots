@@ -9,6 +9,12 @@
 .gb-art-done {
     margin-top: var(--id-space-3); font-size: var(--id-text-sm); font-weight: 600;
     color: var(--id-success-text); }
+/* The server has not seen the new Virtual Machine yet: restart the app. */
+.gb-art-restart {
+    margin-top: var(--id-space-3); padding: var(--id-space-3);
+    background: var(--id-fill); border-radius: var(--id-radius-sm);
+    display: flex; align-items: center; justify-content: space-between; gap: var(--id-space-3); }
+.gb-art-restart .gb-set-desc { margin: 0; }
 
 .gb-art-phases {
     list-style: none; margin: var(--id-space-3) 0 0; padding: 0;
