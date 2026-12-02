@@ -8,15 +8,19 @@ var A = window.GBAssistant;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function t(key){return A._modelShared && A._modelShared.t ? A._modelShared.t(key) : key;}
 
-/* ---- In-page confirm: a banner at the top of the detail tray, or a dialog ---- */
-function inlineConfirm(text, onYes) {
+/* ---- In-page confirm: a banner at the top of the detail tray, or a dialog ----
+   `isHtml`: `text` is markup built by this app with every value escaped (the
+   NVIDIA licence notice, with its link); otherwise it is plain text. */
+function inlineConfirm(text, onYes, isHtml) {
+  var body = isHtml ? text : esc(text);
+  var label = isHtml ? new DOMParser().parseFromString(String(text), "text/html").body.textContent.replace(/\s+/g, " ").trim() : text;
   var A2 = window.GBAssistant;
   var yesLabel = A2 && A2.t ? A2.t("assistant.confirm-continue", "Continue") : "OK";
   var noLabel = A2 && A2.t ? A2.t("assistant.cancel", "Cancel") : "Cancel";
   var slot = document.getElementById("gbOfConfirm");
   if (slot && slot.isConnected) {
-    slot.innerHTML = '<div class="gb-of-confirm" role="alertdialog" aria-label="' + esc(text) + '">' + (A._modelGarage ? A._modelGarage.svg("M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01", 16, 1.8).replace('stroke="currentColor"', 'stroke="var(--id-warn)"') : '') +
-      '<span>' + esc(text) + '</span><div><button type="button" class="gb-of-btn" data-act="no">' + esc(noLabel) + '</button>' +
+    slot.innerHTML = '<div class="gb-of-confirm" role="alertdialog" aria-label="' + esc(label) + '">' + (A._modelGarage ? A._modelGarage.svg("M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01", 16, 1.8).replace('stroke="currentColor"', 'stroke="var(--id-warn)"') : '') +
+      '<span>' + body + '</span><div><button type="button" class="gb-of-btn" data-act="no">' + esc(noLabel) + '</button>' +
       '<button type="button" class="gb-of-btn pri" data-act="yes">' + esc(yesLabel) + '</button></div></div>';
     var no = slot.querySelector('[data-act="no"]');
     no.focus({ preventScroll: true });
@@ -30,7 +34,7 @@ function inlineConfirm(text, onYes) {
   overlay.innerHTML =
     '<div class="gb-inline-dialog-backdrop"></div>' +
     '<div class="gb-inline-dialog-box">' +
-      '<div class="gb-inline-dialog-text">' + esc(text) + '</div>' +
+      '<div class="gb-inline-dialog-text">' + body + '</div>' +
       '<div class="gb-inline-dialog-actions">' +
         '<button class="gb-set-btn-sm" data-act="no">' + esc(noLabel) + '</button>' +
         '<button class="gb-set-btn-sm gb-set-btn-accent" data-act="yes">' + esc(yesLabel) + '</button>' +

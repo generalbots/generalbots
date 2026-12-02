@@ -13,18 +13,16 @@ var A = window.GBAssistant;
 function S() { return A._modelShared || {}; }
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function fmtBytes(b) { return b ? A.fmtBytes(b) : A.fmtBytes(0); }
-function fmtSpeed(bps){return bps?fmtBytes(bps)+"/s":"";}
 function fmtEta(s){if(!s&&s!==0)return"";if(s<60)return s+"s";if(s<3600)return Math.floor(s/60)+"m "+(s%60)+"s";return Math.floor(s/3600)+"h "+Math.floor((s%3600)/60)+"m";}
 function t(key) { return S().t ? S().t(key) : key; }
 function tr(ptT, enT) { return A.locale && A.locale.startsWith("pt") ? ptT : enT; }
 function shortName(m) { return typeof A.shortModelName === "function" ? A.shortModelName(m) : m; }
 
 var jobPollers = {}, jobBusy = {};
-var CAPS = {
-  chat: ["conversa e redação", "chat and writing"],
-  reasoning: ["raciocínio passo a passo", "step-by-step reasoning"],
-  multilingual: ["vários idiomas", "many languages"]
-};
+/* Per model id: the last job snapshot of a running download, and the error of
+   one that failed. The list loses a job when it ends, so the row's second
+   line keeps these until the next download of that model. */
+var dlSnap = {}, dlFail = {};
 
 function renderLocalDetail(el) {
   el.innerHTML = '<div id="gbLocalContent"><p class="gb-set-busy">' +
@@ -45,6 +43,15 @@ function engineStageText(job) {
   if (job.stage === "starting") return tr("Iniciando o modelo com o motor novo...", "Starting the model with the new engine...");
   return tr("Baixando o motor novo...", "Downloading the new engine...");
 }
+/* The server picks the engine build for this machine (botcorepkg llama.rs) and
+   sizes its download (engine_update::download_bytes): a CUDA build brings
+   NVIDIA's runtime libraries, over 600 MB; the processor build is under 100 MB.
+   The NVIDIA licence notice is only due when that download happens. */
+var CUDA_BUILD_BYTES = 300000000;
+function cudaDownload(lr) { var i = (lr && lr.install_info) || {}; return Number(i.download_size_bytes) > CUDA_BUILD_BYTES; }
+var engineDone = "";  /* job id of an install that ended while this page watched it */
+var revealEngine = false;  /* the redraw after it shrinks the page: bring the result back into view */
+function enginePct(job) { return job && job.bytes_total ? Math.round(job.bytes_done / job.bytes_total * 100) : -1; }
 function engineFailText(job) { var p = ENGINE_FAIL[job.code] || ["A instalação do motor falhou.", "The engine install failed."]; return tr(p[0], p[1]); }
 
 function engineSection(lr) {
@@ -56,8 +63,9 @@ function engineSection(lr) {
   var state, body = "";
   if (installing) {
     state = job.update ? tr("Atualizando", "Updating") : tr("Instalando", "Installing");
-    body = '<div class="gb-of-dlp gb-dl-progress" id="gbEngineJob" data-job="' + esc(job.job_id) + '">' +
-      '<div class="gb-of-bar gb-of-wait"><i></i></div>' +
+    var pct = enginePct(job);
+    body = '<div class="gb-of-dlp gb-dl-progress" id="gbEngineJob" data-job="' + esc(job.job_id) + '" role="status">' +
+      '<div class="gb-of-bar' + (pct < 0 ? ' gb-of-wait"><i></i>' : ' gb-dl-bar"><i data-w="' + pct + '"></i>') + '</div>' +
       '<span class="gb-dl-text">' + esc(engineStageText(job)) + '</span></div>';
   } else if (!lr.installed) {
     state = tr("Não instalado", "Not installed");
@@ -67,6 +75,13 @@ function engineSection(lr) {
         .replace("%s", size).replace("%h", host)) + '</p>' +
       '<div class="gb-of-row"><button class="gb-of-btn pri" id="gbInstallRuntime">' +
       esc(tr("Instalar o motor local", "Install the local engine")) + '</button></div>';
+  } else if (job && job.state === "done" && engineDone === job.job_id && !lr.update_available) {
+    state = job.update ? tr("Atualizado", "Updated") : tr("Instalado", "Installed");
+    body = '<p class="gb-of-done" role="status">' + (A._modelGarage ? A._modelGarage.svg("M20 6 9 17l-5-5", 15, 2.4) : "") + '<span><b>' +
+      esc(job.update ? tr("Motor local atualizado", "Local engine updated") : tr("Motor local instalado", "Local engine installed")) + '</b>' +
+      esc(lr.build ? " · " + tr("versão %n", "version %n").replace("%n", lr.build) : "") + '<br>' +
+      esc(tr("Agora escolha um modelo na lista abaixo: instale um ou use um já baixado.",
+        "Now choose a model in the list below: install one or use one already downloaded.")) + '</span></p>';
   } else {
     if (lr.running && lr.loaded_model) {
       state = tr("Em execução", "Running");
@@ -92,10 +107,12 @@ function engineSection(lr) {
   if (!installing && job && job.state === "failed") {
     body += '<p class="gb-set-warn">' + esc(engineFailText(job)) + '</p>';
   }
-  return { state: state, body: body, quiet: !installing && lr.installed && !lr.update_available && !(job && job.state === "failed") };
+  var done = !!(job && job.state === "done" && engineDone === job.job_id);
+  return { state: state, body: body, quiet: !installing && lr.installed && !lr.update_available && !done && !(job && job.state === "failed") };
 }
 /* The engine is only shown while it needs the person: not installed, an
-   update, an install running or one that failed. Its build is in the head. */
+   update, an install running, one that failed, or one that just ended here
+   (installed, with its version). Otherwise its build is in the head. */
 function engineNotice(lr) {
   var e = engineSection(lr);
   if (e.quiet) { return ""; }
@@ -122,8 +139,8 @@ function startEngineInstall() {
 function bindEngine(container) {
   var btn = container.querySelector("#gbInstallRuntime");
   if (btn) { btn.addEventListener("click", function () {
-    var hw = (S().localModels || {}).hardware || {};
-    var cuda = !!(hw.cuda_usable && hw.vram_gb > 0), rt = (S().cfg || {}).local_runtime || {};
+    var hw = (S().localModels || {}).hardware || {}, rt = (S().cfg || {}).local_runtime || {};
+    var cuda = !!(hw.cuda_usable && hw.vram_gb > 0) && cudaDownload(rt);
     var dlSize = fmtBytes(rt.install_info && rt.install_info.download_size_bytes);
     if (!btn.getAttribute("data-update")) {
       if (cuda) { S().inlineConfirm(A._freeDisclosure.cudaNoticeHtml(dlSize, rt.install_info && rt.install_info.download_host), startEngineInstall, true); }
@@ -140,26 +157,38 @@ function bindEngine(container) {
   if (jobEl) { pollEngine(jobEl.getAttribute("data-job")); }
 }
 
-/* The engine job reports its stage and the time it has run, not bytes. */
+/* One poll of the engine job: its stage, the time it has run and, when the
+   archive is downloaded, the bytes. At the end the detail is drawn again in
+   the same view, and an install that ended shows that it did. */
+async function engineTick(jobId) {
+  var key = "engine:" + jobId;
+  var el = document.getElementById("gbEngineJob");
+  if (!el) { stopJobPoller(key); return; }
+  if (jobBusy[key]) return;
+  jobBusy[key] = true;
+  try {
+    var res = await A.fetchJSON("/api/llm/runtime/jobs/" + encodeURIComponent(jobId), null, 8000);
+    var d = res.ok && res.data ? res.data : { state: "failed" };
+    var txt = el.querySelector(".gb-dl-text"), pct = enginePct(d), bar = el.querySelector(".gb-of-bar");
+    if (txt && d.state === "running") {
+      txt.textContent = engineStageText(d) + " " + (pct >= 0 ? pct + "% · " + fmtBytes(d.bytes_done) + " / " + fmtBytes(d.bytes_total) + " · " : "") +
+        fmtEta(Math.round((d.elapsed_ms || 0) / 1000));
+    }
+    if (bar && pct >= 0) { bar.classList.remove("gb-of-wait"); bar.firstChild.style.width = pct + "%"; }
+    if (d.state !== "running") {
+      stopJobPoller(key);
+      if (d.state === "done") { engineDone = jobId; }
+      revealEngine = true;
+      S().refreshKeepingView();
+      if (A._engineNow) { A._engineNow.refreshHosts(); }
+    }
+  } catch (e) { if (!e.timeout) stopJobPoller(key); }
+  jobBusy[key] = false;
+}
 function pollEngine(jobId) {
   var key = "engine:" + jobId;
   if (jobPollers[key]) return;
-  jobPollers[key] = setInterval(async function () {
-    var el = document.getElementById("gbEngineJob");
-    if (!el) { stopJobPoller(key); return; }
-    if (jobBusy[key]) return;
-    jobBusy[key] = true;
-    try {
-      var res = await A.fetchJSON("/api/llm/runtime/jobs/" + encodeURIComponent(jobId), null, 8000);
-      var d = res.ok && res.data ? res.data : { state: "failed" };
-      var txt = el.querySelector(".gb-dl-text");
-      if (txt && d.state === "running") {
-        txt.textContent = engineStageText(d) + " " + fmtEta(Math.round((d.elapsed_ms || 0) / 1000));
-      }
-      if (d.state !== "running") { stopJobPoller(key); S().refreshAfterChange(); }
-    } catch (e) { if (!e.timeout) stopJobPoller(key); }
-    jobBusy[key] = false;
-  }, 2000);
+  jobPollers[key] = setInterval(function () { engineTick(jobId); }, 2000);
 }
 
 /* ---- Model lists ---- */
@@ -199,7 +228,13 @@ async function loadLocalModels() {
   });
   html += '</div></div></div><div id="gbLocalMsg" class="gb-of-say"></div>';
   container.innerHTML = html;
+  A._modelRows.applyWidths(container);
   bindEngine(container);
+  var engineBox = revealEngine && document.getElementById("gbInstallMsg");
+  if (engineBox) {
+    revealEngine = false;
+    engineBox.parentNode.parentNode.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
   bindModelActions(container);
   container.querySelectorAll("[data-filter]").forEach(function (b) {
     b.addEventListener("click", function () { filter = b.getAttribute("data-filter"); loadLocalModels(); });
@@ -262,78 +297,11 @@ async function doRestartModel() {
   }
 }
 function isInstalled(m) { return !!(m.active || m.downloaded || m.status === "downloading"); }
-function aff(m, hw) { return A._modelMachine ? A._modelMachine.affinity(m, hw) : { pct: 0, tone: "none", label: "", why: "" }; }
-function runsHere(m, hw) { var a = aff(m, hw); return a.tone === "good" || a.tone === "mid"; }
-function gbs(n) { return A._modelMachine ? A._modelMachine.gb(n) : n + " GB"; }
-var ICON = { dl: "M12 4v11M7 10l5 5 5-5M5 20h14", ok: "M20 6 9 17l-5-5", play: "M7 4l12 8-12 8z" };
-function ic(d) { return A._modelGarage ? A._modelGarage.svg(d, 13, 2.2) : ""; }
-
-/* What the model does, as chips; the last one says what it cannot do. */
-function capsChips(m) {
-  var idx = A.locale && A.locale.startsWith("pt") ? 0 : 1;
-  var words = (m.capabilities || []).map(function (c) { return CAPS[c] ? CAPS[c][idx] : ""; }).filter(Boolean);
-  return words.map(function (w) { return '<span class="gb-of-cap"><b>✓</b>' + esc(w) + '</span>'; }).join("") +
-    '<span class="gb-of-cap no"><b>–</b>' + esc(tr("fotos e gráficos", "photos and charts")) + '</span>';
-}
-function sizeLevel(m) { var b = parseFloat(String(m.params || "")) || 0; return m.server_only ? 5 : b <= 4 ? 1 : b <= 7 ? 2 : b <= 9 ? 3 : b <= 14 ? 4 : 5; }
-var WORDS = [["", ""], ["pequeno", "small"], ["compacto", "compact"], ["médio", "medium"], ["grande", "large"], ["muito grande", "very large"]];
-
-function progressText(p) {
-  if (!p || !p.bytes_total) return t("downloading");
-  var pct = Math.round(p.bytes_done / p.bytes_total * 100);
-  return pct + "% · " + fmtBytes(p.bytes_done) + " / " + fmtBytes(p.bytes_total) +
-    (p.speed_bps ? " · " + fmtSpeed(p.speed_bps) : "") + (p.eta_secs ? " · " + fmtEta(p.eta_secs) : "");
-}
-
-/* Recommended, this card and what is missing (or the comfortable size). */
-function reqCells(m, hw) {
-  var need = Number(m.min_vram_gb) || 0, cuda = !!(hw.cuda_usable && hw.vram_gb > 0);
-  var have = cuda ? Number(hw.vram_gb) : Number(hw.ram_gb) || 0;
-  var here = cuda ? tr("ESTA PLACA", "THIS CARD") : tr("ESTE COMPUTADOR", "THIS COMPUTER");
-  function c(k, v, cls) { return '<div class="' + (cls || "") + '"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
-  if (m.server_only || !need) { return c(tr("ONDE RODA", "WHERE IT RUNS"), tr("Só em servidor", "Servers only"), "mu") + c(here, gbs(have)) + c("—", "—", "mu"); }
-  var gap = need - have;
-  return c(tr("RECOMENDADO", "RECOMMENDED"), gbs(need)) + c(here, gbs(have)) +
-    (gap > 0 ? c(tr("FALTAM", "SHORT BY"), gbs(gap), "gap") : c(tr("IDEAL", "IDEAL"), gbs(Math.ceil(need * 1.25)), "ideal"));
-}
-
+function runsHere(m, hw) { return A._modelRows.runsHere(m, hw); }
 function modelRow(m, lr, hw) {
-  var downloading = m.status === "downloading" && m.job_id;
-  var failedHere = lr && lr.last_failure && lr.last_failure.model === m.file;
-  var size = fmtBytes(m.size_bytes);
-  var a = aff(m, hw), open = openId === m.id;
   var models = S().localModels || {};
-  var recommended = !m.server_only && models.recommended === m.id;
-  var act;
-  if (m.active) { act = '<span class="gb-of-btn sm inuse">' + ic(ICON.ok) + esc(tr("Em uso", "In use")) + '</span>'; }
-  else if (downloading) { act = '<button type="button" class="gb-of-btn sm dng" data-cancel="' + esc(m.job_id) + '">' + esc(t("cancel")) + '</button>'; }
-  else if (m.downloaded) { act = '<button type="button" class="gb-of-btn sm" data-activate="' + esc(m.id) + '">' + ic(ICON.play) + esc(tr("Usar", "Use")) + '</button>'; }
-  else if (m.server_only || !m.repo) { act = '<span class="gb-of-btn sm srv" tabindex="0" data-tip="' + esc(a.why) + '">' + esc(tr("Só servidor", "Server only")) + '</span>'; }
-  else {
-    var weak = !runsHere(m, hw);
-    act = '<button type="button" class="gb-of-btn sm' + (weak ? ' weak' : '') + '" data-download="' + esc(m.id) + '" data-size="' + size + '" data-host="' + esc(m.source_host || "huggingface.co") + '"' +
-      (weak ? ' data-tip="' + esc(tr("Não roda bem neste computador. ", "Does not run well on this computer. ") + a.why) + '"' : '') + '>' + ic(ICON.dl) + esc(t("install")) + '</button>';
-  }
-  var pct = downloading && m.progress && m.progress.bytes_total ? Math.round(m.progress.bytes_done / m.progress.bytes_total * 100) : 0;
-  var lvl = sizeLevel(m), segs = "";
-  for (var i = 0; i < 5; i++) { segs += '<i class="' + (i < lvl ? "on" : "") + '"></i>'; }
-  var meta = [m.licence ? t("licence") + " " + m.licence : "", m.source_host ? t("source") + " " + m.source_host : ""].filter(Boolean).join(" · ");
-  return '<div class="gb-of-m' + (open ? ' open' : '') + '"><div class="gb-of-tr"><div class="gb-of-gt"></div><div class="gb-of-mn"><div><b>' + esc(m.name) + '</b><span>' + esc(m.quant || "") + '</span></div>' +
-    (m.active || recommended ? '<div class="gb-of-tags">' + (m.active ? '<span class="gb-of-chip xs">' + esc(tr("EM USO", "IN USE")) + '</span>' : '') +
-      (recommended ? '<span class="gb-of-chip xs line">' + esc(tr("RECOMENDADO AQUI", "RECOMMENDED HERE")) + '</span>' : '') + '</div>' : '') +
-    (m.active && A._modelGarage ? A._modelGarage.placeLine(launch) : '') +
-    (downloading ? '<div class="gb-of-dlp gb-dl-progress" id="gbJob_' + esc(m.job_id) + '" data-model-job="' + esc(m.job_id) + '"><div class="gb-of-bar gb-dl-bar"><i style="width:' + pct + '%"></i></div>' +
-      '<span class="gb-dl-text">' + esc(progressText(m.progress)) + '</span></div>' : '') + '</div>' +
-    '<div class="gb-of-box gb-of-3"><div><span class="gb-of-segs xs" data-tone="ink">' + segs + '</span><span class="t">' + esc(tr(WORDS[lvl][0], WORDS[lvl][1]) + (m.params ? " · " + m.params : "")) + '</span></div>' +
-    '<div class="gb-of-aff" data-tone="' + a.tone + '" tabindex="0" data-tip="' + esc(a.why) + '"><div><b>' + (a.tone === "none" ? "—" : a.pct + "%") + '</b><span class="t">' + esc(a.label) + '</span></div>' +
-    '<div class="gb-of-bar"><i style="width:' + (a.tone === "none" ? 0 : a.pct) + '%"></i></div></div><span class="dl">' + esc(size) + '</span></div>' +
-    '<div class="gb-of-act">' + act + '</div><button type="button" class="gb-of-chev" data-open="' + esc(m.id) + '" aria-expanded="' + open + '" title="' + esc(tr("Detalhes", "Details")) + '">' +
-    (A._modelGarage ? A._modelGarage.svg("m6 9 6 6 6-6", 14, 3) : "") + '</button></div>' +
-    '<div class="gb-of-tr x"' + (open ? '' : ' hidden') + '><div class="gb-of-gt"></div><div class="gb-of-mx"><div class="gb-of-row">' + capsChips(m) + '</div>' +
-    (meta ? '<span class="m2">' + esc(meta) + '</span>' : '') +
-    (failedHere ? '<p class="gb-set-warn">' + esc(S().errText(lr.last_failure.code)) + '</p>' : '') +
-    (m.downloaded && !m.active ? '<div><button type="button" class="gb-of-btn sm dng" data-delete="' + esc(m.id) + '">' + esc(t("remove")) + '</button></div>' : '') +
-    '</div><div class="gb-of-req gb-of-3">' + reqCells(m, hw) + '</div></div></div>';
+  return A._modelRows.modelRow(m, lr, hw, { open: openId === m.id, launch: launch, recommended: !m.server_only && models.recommended === m.id,
+    failure: dlFail[m.id], snap: dlSnap[m.id] });
 }
 
 function bindModelActions(container) {
@@ -349,6 +317,9 @@ function bindModelActions(container) {
       S().inlineConfirm(t("confirmDl").replace("%s", btn.getAttribute("data-size")).replace("%h", btn.getAttribute("data-host")),
         function() { doDownload(id, btn); });
     });
+  });
+  container.querySelectorAll("[data-retry]").forEach(function(btn) {
+    btn.addEventListener("click", function() { doDownload(btn.getAttribute("data-retry"), btn); });
   });
   container.querySelectorAll("[data-cancel]").forEach(function(btn) {
     btn.addEventListener("click", function() { doCancelJob(btn.getAttribute("data-cancel")); });
@@ -389,6 +360,8 @@ async function doDelete(id) {
 
 async function doDownload(id, btn) {
   if (btn) { btn.disabled = true; }
+  delete dlFail[id];
+  delete dlSnap[id];
   var failure = "";
   try {
     var r = await A.apiFetch("/api/llm/local/models/" + encodeURIComponent(id) + "/download", { method: "POST" });
@@ -410,28 +383,39 @@ async function doCancelJob(jobId) {
   loadLocalModels();
 }
 
+/* One poll of a model download (GET /api/llm/local/jobs/<id>): the row's
+   second line follows it; at the end the list is read again, and a failure
+   stays in that row with its reason. */
+async function modelTick(jobId) {
+  var el = document.getElementById("gbJob_" + jobId);
+  if (!el) { stopJobPoller(jobId); return; }
+  if (jobBusy[jobId]) return;
+  jobBusy[jobId] = true;
+  try {
+    var res = await A.fetchJSON("/api/llm/local/jobs/" + encodeURIComponent(jobId), null, 8000);
+    if (!res.ok || !res.data) { stopJobPoller(jobId); jobBusy[jobId] = false; return; }
+    var d = res.data, id = d.model_id;
+    if (id) { dlSnap[id] = d; }
+    var txt = el.querySelector(".gb-dl-text");
+    if (txt) { txt.textContent = A._modelRows.progressText(d); }
+    var bar = el.querySelector(".gb-dl-bar > i");
+    if (bar && d.bytes_total) {
+      var pct = Math.round(d.bytes_done / d.bytes_total * 100);
+      bar.style.width = pct + "%";
+      bar.parentNode.setAttribute("aria-valuenow", String(pct));
+    }
+    if (d.state === "done" || d.state === "failed" || d.state === "cancelled") {
+      stopJobPoller(jobId);
+      if (id) { delete dlSnap[id]; }
+      if (id && d.state === "failed") { dlFail[id] = d.error || "failed"; }
+      loadLocalModels();
+    }
+  } catch (e) { if (!e.timeout) stopJobPoller(jobId); }
+  jobBusy[jobId] = false;
+}
 function startJobPoller(jobId) {
   if (jobPollers[jobId]) return;
-  jobPollers[jobId] = setInterval(async function() {
-    var el = document.getElementById("gbJob_" + jobId);
-    if (!el) { stopJobPoller(jobId); return; }
-    if (jobBusy[jobId]) return;
-    jobBusy[jobId] = true;
-    try {
-      var res = await A.fetchJSON("/api/llm/local/jobs/" + encodeURIComponent(jobId), null, 8000);
-      if (!res.ok || !res.data) { stopJobPoller(jobId); return; }
-      var d = res.data;
-      var txt = el.querySelector(".gb-dl-text");
-      if (txt) { txt.textContent = progressText(d); }
-      var bar = el.querySelector(".gb-dl-bar > i");
-      if (bar && d.bytes_total) { bar.style.width = Math.round(d.bytes_done / d.bytes_total * 100) + "%"; }
-      if (d.state === "done" || d.state === "failed" || d.state === "cancelled") {
-        stopJobPoller(jobId);
-        loadLocalModels();
-      }
-    } catch (e) { if (!e.timeout) stopJobPoller(jobId); }
-    jobBusy[jobId] = false;
-  }, 2000);
+  jobPollers[jobId] = setInterval(function () { modelTick(jobId); }, 2000);
 }
 
 function stopJobPoller(jobId) {
@@ -443,6 +427,8 @@ A._modelLocal = {
   renderLocalDetail: renderLocalDetail,
   activate: function (id) { return doActivate(id); },
   startJobPoller: startJobPoller,
-  stopJobPoller: stopJobPoller
+  stopJobPoller: stopJobPoller,
+  /* One poll by hand, for the screenshot tool, which turns timers off. */
+  tick: { model: modelTick, engine: engineTick }
 };
 })();

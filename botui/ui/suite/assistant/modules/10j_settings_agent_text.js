@@ -70,30 +70,30 @@ function stateDesc(state, status) {
     case "needs_wsl": case "not_installed":
         return installDesc(status);
     case "needs_reboot":
-        return tr("Reinicie o computador (use Reiniciar, não Desligar). Depois abra o General Bots Lite e volte a esta tela: a instalação continua de onde parou.",
-                  "Restart the computer (use Restart, not Shut down). Then open General Bots Lite and come back to this screen: the installation will continue where it left off.");
+        return tr("Para continuar a instalação do Modo Agente, reinicie o computador. Use Reiniciar, não Desligar.\nDepois abra o General Bots Lite e volte a esta tela: a instalação continua de onde parou.",
+                  "To continue installing Agent Mode, restart the computer. Use Restart, not Shut down.\nThen open General Bots Lite and come back to this screen: the installation continues where it left off.");
     case "installing":
-        return tr("A instalação está em andamento.",
-                  "Installation is in progress.");
+        return tr("A Máquina Virtual está sendo instalada. Você pode continuar usando o aplicativo enquanto isso.",
+                  "The Virtual Machine is being installed. You can keep using the app meanwhile.");
     case "paused":
         return tr("A instalação foi pausada. O que já foi baixado está guardado.",
                   "Installation was paused. What has been downloaded is kept.");
     case "resume":
-        return tr("O computador foi reiniciado e o suporte a Linux (WSL) está pronto. Clique em Continuar para terminar a instalação.",
-                  "The computer has restarted and the Linux support (WSL) is ready. Click Continue to finish the installation.");
+        return tr("O computador foi reiniciado e o suporte a Linux (WSL) está pronto. Clique em Continuar para terminar de instalar a Máquina Virtual.",
+                  "The computer has restarted and the Linux support (WSL) is ready. Click Continue to finish installing the Virtual Machine.");
     case "broken":
         return ""; /* error text replaces this */
     case "ready":
-        return tr("O Modo Agente está instalado e funcionando. Você pode usar assistentes por assinatura no menu de modelos.",
-                  "Agent Mode is installed and running. You can use subscription assistants in the model menu.");
+        return tr("A Máquina Virtual está instalada e pronta.\nLigue a chave Agente numa conversa para o agente usar comandos e arquivos nela. Os agentes por assinatura também podem ser usados agora.",
+                  "The Virtual Machine is installed and ready.\nTurn on the Agent switch in a conversation to let the agent use commands and files in it. Subscription agents can be used now too.");
     default: return "";
     }
 }
 
 function installDesc(status) {
     var text = tr(
-        "O Modo Agente usa um recurso do Windows para rodar um ambiente Linux isolado. Ele ainda não está ativado neste computador.",
-        "Agent Mode uses a Windows feature to run an isolated Linux environment. It is not yet set up on this computer.");
+        "A Máquina Virtual ainda não está instalada neste computador. A instalação coloca o suporte a Linux do Windows (WSL), um Linux pequeno e a área de trabalho do agente.",
+        "The Virtual Machine is not installed on this computer yet. The install adds the Windows Linux support (WSL), a small Linux and the agent's workspace.");
     var parts = [];
     if (status && status.download_bytes) {
         parts.push("Download: " + fmtBytes(status.download_bytes));
@@ -154,8 +154,8 @@ function errorText(code, status) {
 /* wsl_failed outcomes the backend names in its (English) detail. */
 function wslFailedText(detail) {
     if (detail.indexOf("automatic WSL repair did not work") >= 0) {
-        return tr("O reparo automático do suporte a Linux (WSL) não funcionou. Instale o WSL pela Microsoft Store, ou rode wsl --install num terminal de administrador, e tente de novo.",
-                  "The automatic repair of the Linux support (WSL) did not work. Install WSL from the Microsoft Store, or run wsl --install in an administrator terminal, then try again.");
+        return tr("A instalação automática do suporte a Linux (WSL) não funcionou. Instale o WSL pela Microsoft Store, ou rode wsl --install num terminal de administrador, e tente de novo.",
+                  "The automatic install of the Linux support (WSL) did not work. Install WSL from the Microsoft Store, or run wsl --install in an administrator terminal, then try again.");
     }
     if (detail.indexOf("did not match its checksum") >= 0) {
         return tr("O pacote do suporte a Linux baixado não confere. Tente de novo para baixá-lo outra vez.",
@@ -172,63 +172,114 @@ function wslFailedText(detail) {
     return "";
 }
 
-/* ---- step names and numbering ---- */
+/* ---- phases and steps ----
+ * The backend's steps, grouped in the four phases a person can follow.
+ * WSL steps are skipped when Windows already has it; the phase then shows
+ * as done once a later step starts. */
 
-var STEPS = ["wsl", "rootfs_download", "distro_import", "first_boot",
-             "image_download", "image_import", "finish"];
+var PHASES = [
+    { steps: ["wsl_download", "wsl"],
+      name: function () { return tr("Suporte a Linux (WSL)", "Linux support (WSL)"); } },
+    { steps: ["rootfs_download", "distro_import", "first_boot"],
+      name: function () { return tr("Linux do agente", "The agent's Linux"); } },
+    { steps: ["image_download", "image_import"],
+      name: function () { return tr("Área de trabalho do agente", "Agent workspace"); } },
+    { steps: ["finish"],
+      name: function () { return tr("Conferência final", "Final check"); } }
+];
+
+function phaseIndex(step) {
+    for (var i = 0; i < PHASES.length; i++) {
+        if (PHASES[i].steps.indexOf(step) >= 0) { return i; }
+    }
+    return 0;
+}
 
 function stepName(step) {
     var map = {
-        wsl:             tr("Suporte a Linux", "Linux support"),
-        wsl_download:    tr("Baixando o suporte a Linux", "Downloading Linux support"),
-        rootfs_download: tr("Baixando o ambiente", "Downloading the environment"),
-        distro_import:   tr("Importando o ambiente", "Importing the environment"),
-        first_boot:      tr("Primeira inicialização", "First boot"),
-        image_download:  tr("Baixando a área de trabalho", "Downloading the workspace image"),
-        image_import:    tr("Importando a área de trabalho", "Importing the workspace image"),
-        finish:          tr("Concluindo", "Finishing")
+        wsl:             tr("Instalando o suporte a Linux (WSL)", "Installing the Linux support (WSL)"),
+        wsl_download:    tr("Baixando o suporte a Linux (WSL)", "Downloading the Linux support (WSL)"),
+        rootfs_download: tr("Baixando o Linux do agente", "Downloading the agent's Linux"),
+        distro_import:   tr("Instalando o Linux do agente", "Installing the agent's Linux"),
+        first_boot:      tr("Ligando o Linux pela primeira vez", "Starting the Linux for the first time"),
+        image_download:  tr("Baixando a área de trabalho do agente", "Downloading the agent workspace"),
+        image_import:    tr("Preparando a área de trabalho do agente", "Preparing the agent workspace"),
+        finish:          tr("Conferindo se tudo funciona", "Checking that everything works")
     };
-    return map[step] || step;
-}
-
-function stepIndex(step) {
-    var idx = STEPS.indexOf(step);
-    return idx >= 0 ? idx + 1 : null;
+    return map[step] || tr("Preparando a instalação", "Preparing the install");
 }
 
 function stepHasBytes(step) {
     return step === "rootfs_download" || step === "image_download" || step === "wsl_download";
 }
 
-/* ---- progress HTML ---- */
+/* What happens during a step that reports no byte count. */
+function stepActivity(step, percent) {
+    var slow = " " + tr("Isso pode levar alguns minutos.", "This can take a few minutes.");
+    switch (step) {
+    case "wsl":
+        return percent >= 100
+            ? tr("O suporte a Linux (WSL) está pronto.", "The Linux support (WSL) is ready.")
+            : tr("O Windows pede permissão de administrador para instalar o suporte a Linux (WSL).",
+                 "Windows asks for administrator permission to install the Linux support (WSL).") + slow;
+    case "distro_import":
+        return tr("Instalando um Linux pequeno neste computador.", "Installing a small Linux on this computer.") + slow;
+    case "first_boot":
+        return tr("O Linux do agente está ligando pela primeira vez.", "The agent's Linux is starting for the first time.") + slow;
+    case "image_import":
+        return tr("Colocando a área de trabalho do agente no Linux.", "Putting the agent workspace into the Linux.") + slow;
+    case "finish":
+        return tr("Falta pouco.", "Almost done.");
+    default:
+        return tr("Começando.", "Starting.") + slow;
+    }
+}
+
+/* Ordered phase list. `done` phases get a check, `current` a ring. */
+function phasesHtml(done, current) {
+    var html = '<ol class="gb-art-phases">';
+    PHASES.forEach(function (p, i) {
+        var cls = i < done ? "is-done" : (i === current ? "is-current" : "");
+        var mark = i < done ? "\u2713" : String(i + 1);
+        var aria = i < done ? tr(" (concluída)", " (done)") : (i === current ? tr(" (em andamento)", " (in progress)") : "");
+        html += '<li class="gb-art-phase ' + cls + '"><span class="gb-art-phase-mark" aria-hidden="true">' + mark +
+            '</span><span>' + esc(p.name()) + '<span class="gb-sr-only">' + esc(aria) + '</span></span></li>';
+    });
+    return html + '</ol>';
+}
+
+/* ---- progress HTML ----
+ * The bar's width goes in data-pct; the card sets it after rendering, as
+ * the page's policy forbids inline styles. */
 
 function progressHtml(status) {
-    var step = status.progress_step || status.step;
+    var step = status.progress_step || status.step || "";
     var percent = status.progress_percent != null ? status.progress_percent : (status.percent || 0);
     var doneBytes = status.progress_done_bytes || status.done_bytes || 0;
     var totalBytes = status.progress_total_bytes || status.total_bytes || 0;
-    var idx = stepIndex(step);
-    var html = '<div class="gb-art-progress">';
-    if (idx) {
-        html += '<p class="gb-set-desc" style="margin-bottom:4px">' +
-            esc(tr("Etapa ", "Step ") + idx + tr(" de ", " of ") + STEPS.length + ": ") +
-            '<strong>' + esc(stepName(step)) + '</strong></p>';
-    }
-    var hasBytes = stepHasBytes(step);
-    var indeterminate = !hasBytes || percent <= 0;
-    html += '<div class="gb-dl-progress"><div class="gb-dl-bar' +
-        (indeterminate ? ' gb-dl-bar-wait' : '') +
-        '"><i style="width:' + (indeterminate ? '0' : Math.min(100, Math.round(percent))) + '%"></i></div></div>';
-    if (hasBytes && totalBytes > 0) {
-        html += '<p class="gb-dl-text" style="margin-top:2px">' +
-            fmtBytes(doneBytes) + ' / ' + fmtBytes(totalBytes) +
-            (percent > 0 ? ' (' + Math.round(percent) + '%)' : '') + '</p>';
-    } else if (!hasBytes) {
-        html += '<p class="gb-dl-text" style="margin-top:2px">' +
-            esc(tr("Isso pode levar alguns minutos.", "This may take a few minutes.")) + '</p>';
-    }
-    html += '</div>';
+    var phase = step ? phaseIndex(step) : 0;
+    var wslDone = step === "wsl" && percent >= 100;
+    var bytes = stepHasBytes(step) && totalBytes > 0;
+    if (bytes && !percent) { percent = Math.floor((100 * doneBytes) / totalBytes); }
+    var determinate = bytes || wslDone;
+    var html = '<div class="gb-art-progress">' + phasesHtml(wslDone ? 1 : phase, wslDone ? 1 : phase);
+    html += '<p class="gb-art-step"><strong>' + esc(stepName(step)) + '</strong></p>';
+    html += '<div class="gb-dl-progress"><div class="gb-dl-bar' + (determinate ? '' : ' gb-dl-bar-wait') +
+        '" role="progressbar"' + (determinate ? ' aria-valuenow="' + Math.min(100, Math.round(wslDone ? 100 : percent)) + '"' : '') +
+        ' aria-valuemin="0" aria-valuemax="100"><i' +
+        (determinate ? ' data-pct="' + Math.min(100, Math.round(wslDone ? 100 : percent)) + '"' : '') + '></i></div></div>';
+    var line = bytes
+        ? fmtBytes(doneBytes) + tr(" de ", " of ") + fmtBytes(totalBytes) + " (" + Math.min(100, Math.round(percent)) + "%)"
+        : stepActivity(step, percent);
+    html += '<p class="gb-dl-text gb-art-activity">' + esc(line) + '</p></div>';
     return html;
+}
+
+/* The phase list for the pauses between steps: after the WSL install
+   (restart owed, or restarted and ready to continue). */
+function pausedPhasesHtml(state) {
+    if (state === "needs_reboot" || state === "resume") { return phasesHtml(1, -1); }
+    return "";
 }
 
 /* ---- IT policy text ---- */
@@ -262,7 +313,8 @@ A._artText = {
     chipLabel: chipLabel, chipClass: chipClass,
     stateDesc: stateDesc, errorText: errorText,
     stepName: stepName, policyText: policyText,
-    progressHtml: progressHtml, techDetails: techDetails,
+    progressHtml: progressHtml, pausedPhasesHtml: pausedPhasesHtml,
+    techDetails: techDetails,
     experimentalNote: experimentalNote
 };
 

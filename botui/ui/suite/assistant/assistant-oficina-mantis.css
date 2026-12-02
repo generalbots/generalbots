@@ -132,9 +132,11 @@
 .gb-of-sec-b { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 
 /* A: this computer */
-.gb-of-hw { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: var(--id-line); border-radius: 0; overflow: hidden; }
-.gb-of-hw > div { background: var(--of-sf); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.gb-of-hw > div.wide { grid-column: span 2; }
+/* Wrapping flex, not a grid: every line's cells grow to fill it, so a line never ends in an empty cell. */
+.gb-of-hw { display: flex; flex-wrap: wrap; gap: 1px; background: var(--id-line); border-radius: 0; overflow: hidden; }
+.gb-of-hw > div { flex: 1 1 170px; background: var(--of-sf); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gb-of-hw > div.wide { flex: 2 1 340px; }
+.gb-of-hw > div.verdict { flex: 1.5 1 230px; }
 .gb-of-hw > div.mem { gap: 5px; }
 .gb-of-hw .gb-of-lab { font-size: 10px; }
 .gb-of-hw .v { font-weight: 500; }

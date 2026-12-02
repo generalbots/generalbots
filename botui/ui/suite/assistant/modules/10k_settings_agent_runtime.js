@@ -18,6 +18,7 @@ var tr = T.tr || function (pt, en) { return A.locale && A.locale.startsWith("pt"
 var esc = T.esc || function (s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
 
 var localPaused = false; /* fallback if status lacks paused field */
+var justFinished = false; /* an install seen running here has ended ready */
 
 /* ---- Tauri / API bridge ---- */
 
@@ -66,6 +67,7 @@ function startPoll(panel) {
         if (!document.body.contains(panel)) { stopPoll(); return; }
         fetchStatus().then(function (st) {
             if (!st) { return; }
+            if (st.state === "ready" && A.agentRuntimeState === "installing") { justFinished = true; }
             A.agentRuntimeState = st.state;
             if (st.state !== "installing") { stopPoll(); }
             renderCard(panel, st);
@@ -90,7 +92,7 @@ function renderCard(panel, status) {
     /* Manual setup: short text, no actions */
     if (status.managed === false) {
         html += chipHtml("ready") +
-            '<p class="gb-set-desc" style="margin-top:8px">' +
+            '<p class="gb-set-desc gb-art-note">' +
             esc(tr("Configurado manualmente. O ambiente de agentes está sendo gerenciado fora deste aplicativo.",
                     "Manually configured. The agent environment is managed outside this application.")) +
             '</p></div>';
@@ -100,24 +102,34 @@ function renderCard(panel, status) {
 
     /* Intro line */
     html += '<p class="gb-set-desc">' +
-        esc(tr("O Modo Agente permite usar assistentes por assinatura (Claude Code, Codex, Antigravity) que executam comandos em um ambiente isolado neste computador.",
-                "Agent Mode lets you use subscription assistants (Claude Code, Codex, Antigravity) that run commands in an isolated environment on this computer.")) +
+        esc(tr("O Modo Agente é a Máquina Virtual deste computador: um ambiente Linux isolado onde o agente roda comandos e trabalha em arquivos. Você aprova o que ele faz nos cartões de permissão.",
+                "Agent Mode is this computer's Virtual Machine: an isolated Linux environment where the agent runs commands and works on files. You approve what it does in permission cards.")) +
+        '</p><p class="gb-set-desc gb-art-line">' +
+        esc(tr("Ela é usada pela chave Agente das conversas e pelos agentes por assinatura (Claude Code, Codex, Antigravity).",
+                "It is used by the Agent switch in conversations and by subscription agents (Claude Code, Codex, Antigravity).")) +
         '</p>';
 
     /* Short chip */
     html += chipHtml(state);
 
+    /* What just worked, before what to do next */
+    if (state === "needs_reboot") {
+        html += '<p class="gb-art-done">' + esc(tr("Suporte a Linux (WSL) instalado.", "Linux support (WSL) installed.")) + '</p>';
+    } else if (state === "ready" && justFinished) {
+        html += '<p class="gb-art-done">' + esc(tr("Instalação concluída.", "Installation finished.")) + '</p>';
+    }
+
     /* Body description */
     var desc = T.stateDesc(state, status);
     if (desc) {
         desc.split("\n").forEach(function (line) {
-            html += '<p class="gb-set-desc" style="margin-top:4px">' + esc(line) + '</p>';
+            html += '<p class="gb-set-desc gb-art-line">' + esc(line) + '</p>';
         });
     }
 
     /* Tech details (collapsed) for install states */
     if (state === "not_installed" || state === "needs_wsl") {
-        html += '<details class="gb-art-tech" style="margin-top:4px"><summary>' +
+        html += '<details class="gb-art-tech"><summary>' +
             esc(tr("Detalhes técnicos", "Technical details")) +
             '</summary><p class="gb-set-hint">' + esc(T.techDetails()) + '</p></details>';
     }
@@ -138,12 +150,13 @@ function renderCard(panel, status) {
 
     /* Progress during install */
     if (state === "installing") { html += T.progressHtml(status); }
+    html += T.pausedPhasesHtml(state);
 
     /* Error detail from status.last_error: { step, code, detail } */
     var lastErr = status.last_error || (status.last_error_code
         ? { code: status.last_error_code, detail: status.last_error_detail || status.detail } : null);
     if (state === "broken" && lastErr) {
-        html += '<p class="gb-set-warn" style="margin-top:8px">' +
+        html += '<p class="gb-set-warn gb-art-note">' +
             esc(T.errorText(lastErr.code, status)) + '</p>';
         if (lastErr.detail) {
             html += '<details class="gb-art-tech"><summary>' +
@@ -155,7 +168,7 @@ function renderCard(panel, status) {
     /* Policy-blocked: IT text */
     if (state === "policy_blocked") {
         html += '<div class="gb-art-it-box">' +
-            '<p class="gb-set-desc" style="font-weight:500;margin-top:8px">' +
+            '<p class="gb-set-desc gb-art-note gb-art-strong">' +
             esc(tr("Texto para enviar ao time de TI:", "Text to send to the IT team:")) +
             '</p><div class="gb-art-it-text" id="gbArtItText">' +
             esc(T.policyText()) + '</div>' +
@@ -163,36 +176,34 @@ function renderCard(panel, status) {
             esc(tr("Copiar texto", "Copy text")) + '</button></div>';
     }
 
-    /* needs_reboot: instruction text */
-    if (state === "needs_reboot") {
-        /* no extra text needed: stateDesc already has the instruction */
-    }
-
     /* Experimental note for install-offering states */
     if (state === "not_installed" || state === "needs_wsl" || state === "paused" || state === "resume" || state === "broken") {
-        html += '<p class="gb-set-hint" style="margin-top:8px">' +
+        html += '<p class="gb-set-hint gb-art-note">' +
             esc(T.experimentalNote()) + '</p>';
     }
 
     /* Actions */
     if (hasTauri()) {
-        html += '<div class="gb-art-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">';
+        html += '<div class="gb-art-actions">';
         html += actionButtons(state, status);
         html += '</div>';
     } else if (state !== "ready" && state !== "unsupported" && state !== "policy_blocked") {
-        html += '<p class="gb-set-hint" style="margin-top:8px">' +
+        html += '<p class="gb-set-hint gb-art-note">' +
             esc(tr("Ações disponíveis apenas no aplicativo de desktop.",
                     "Actions available only in the desktop application.")) + '</p>';
     }
 
     html += '</div>';
     panel.innerHTML = html;
+    panel.querySelectorAll("[data-pct]").forEach(function (el) {
+        el.style.width = el.getAttribute("data-pct") + "%";
+    });
     bindActions(panel, status);
     if (state === "installing") { startPoll(panel); }
 }
 
 function chipHtml(state) {
-    return '<div class="gb-set-field" style="margin-top:4px"><span class="gb-set-label">' +
+    return '<div class="gb-set-field gb-art-line"><span class="gb-set-label">' +
         esc(tr("Estado", "Status")) + '</span>' +
         '<span class="gb-badge ' + T.chipClass(state) + '">' +
         esc(T.chipLabel(state)) + '</span></div>';
@@ -318,13 +329,13 @@ function showRemoveConfirm(panel) {
     var box = document.createElement("div");
     box.className = "gb-art-confirm";
     box.innerHTML =
-        '<p class="gb-set-desc" style="margin-top:8px;color:var(--id-danger-text)">' +
+        '<p class="gb-set-desc gb-art-note gb-art-danger">' +
         esc(tr("Remover o Modo Agente apaga o ambiente Linux e tudo que os agentes criaram dentro dele. Essa ação não pode ser desfeita.",
                 "Removing Agent Mode deletes the Linux environment and everything agents created inside it. This action cannot be undone.")) +
-        '</p><label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:var(--id-text-sm)">' +
+        '</p><label class="gb-art-keep">' +
         '<input type="checkbox" id="gbArtKeepExport" />' +
         esc(tr("Guardar uma cópia dos dados antes de remover", "Keep a copy of the data before removing")) +
-        '</label><div style="display:flex;gap:8px">' +
+        '</label><div class="gb-art-confirm-actions">' +
         '<button type="button" class="gb-set-btn-sm gb-set-btn-danger" id="gbArtConfirmRemove">' +
         esc(tr("Remover", "Remove")) + '</button>' +
         '<button type="button" class="gb-set-btn-sm" id="gbArtCancelRemove">' +

@@ -188,3 +188,27 @@
 
 /* "Soon" badge used by the garage ACP column and the agents list (gbgov). */
 .gb-gar-soon { background: var(--id-warn-soft, #fff4e5); color: var(--id-warn-text, #8a5300); }
+
+/* Settings > Modelo > Neste computador: the NVIDIA notice in the confirm banner,
+   the engine install that ended, and a download on a second line of its row. */
+.gb-of-cuda { display: block; margin-top: var(--id-space-2); color: var(--id-muted); font-size: 12.5px; }
+.gb-of-cuda:first-child { margin-top: 0; }
+.gb-of-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.gb-of-done { display: flex; align-items: flex-start; gap: var(--id-space-2); margin: 0; line-height: 1.5; color: var(--id-text); }
+.gb-of-done > svg { flex: none; margin-top: 3px; color: var(--of-ok); }
+.gb-of-done b { font-weight: 600; color: var(--of-ok); }
+.gb-of-m .gb-of-tr.dl { min-height: 0; align-items: center; }
+/* The table scrolls sideways on narrow windows; the line stays in the visible part so Cancel is always in view. */
+.gb-of-tbl { container-type: inline-size; }
+.gb-of-dlrow { grid-column: 2 / -1; position: sticky; left: 12px; box-sizing: border-box; max-width: calc(100cqw - 12px);
+    display: flex; align-items: center; gap: var(--id-space-3); min-width: 0; padding: 0 8px 12px 14px; }
+.gb-of-dlrow .gb-of-lab { flex: none; color: var(--id-accent-text, var(--id-accent)); }
+.gb-of-dlrow .gb-of-bar { flex: 1 1 auto; min-width: 80px; height: 6px; }
+.gb-of-dlrow .gb-of-bar > i { width: 0; background: var(--id-accent); transition: width .3s; }
+.gb-of-dlrow .gb-dl-text { flex: none; font: 600 11.5px/normal var(--id-font-mono); color: var(--id-muted); white-space: nowrap; }
+.gb-of-dlrow .gb-of-btn { flex: none; }
+.gb-of-tr.dl.fail .gb-of-dlrow { padding-top: 2px; }
+.gb-of-tr.dl.fail .gb-dl-text { flex: 1 1 auto; font: 400 12.5px/1.5 var(--id-font-sans); color: var(--of-dng); white-space: normal; }
+.gb-of-dlwarn { flex: none; display: inline-flex; color: var(--of-dng); }
+.gb-of-btn.srv.dlg { cursor: default; color: var(--id-accent-text, var(--id-accent)); }
+@media (prefers-reduced-motion: reduce) { .gb-of-dlrow .gb-of-bar > i { transition: none; } }

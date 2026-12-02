@@ -110,8 +110,8 @@ function t(key) {
 }
 
 /* ---- In-page confirm + error text (split to 10l_settings_confirm.js) ---- */
-function inlineConfirm(text, onYes) {
-  if (typeof A._inlineConfirm === "function") { A._inlineConfirm(text, onYes); }
+function inlineConfirm(text, onYes, isHtml) {
+  if (typeof A._inlineConfirm === "function") { A._inlineConfirm(text, onYes, isHtml); }
 }
 function errText(code) {
   return typeof A._errText === "function" ? A._errText(code) : t("errGeneric");

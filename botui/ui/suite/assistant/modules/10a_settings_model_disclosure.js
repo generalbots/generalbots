@@ -38,11 +38,11 @@ function cudaNoticeHtml(size, host) {
   var sz = size ? " " + gt("assistant-cuda-notice-size", "Download of about %s.").replace("%s", size) : "";
   var origin = gt("assistant-cuda-notice-origin", "Source: %h — %u")
     .replace("%h", host || "github.com").replace("%u", CUDA_RELEASE_URL);
-  return '<p class="gb-of-hint" style="margin-bottom:8px">' +
+  return '<span class="gb-of-cuda">' +
     esc(gt("assistant-cuda-notice", "To use the NVIDIA card, the app downloads NVIDIA CUDA runtime libraries (cudart-llama-bin-win-cuda-12.4-x64.zip or cudart-llama-bin-win-cuda-13.5-x64.zip), which are NVIDIA software under its license. By continuing, you confirm that you have read and accept those terms; if you do not, cancel and nothing will be downloaded.")) +
     esc(sz) + '<br>' + esc(origin) +
-    ' <a href="https://docs.nvidia.com/cuda/eula/index.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">' +
-    esc(gt("assistant-cuda-notice-licence", "Read the NVIDIA license")) + '</a></p>';
+    ' <a class="gb-of-link" href="https://docs.nvidia.com/cuda/eula/index.html" target="_blank" rel="noopener">' +
+    esc(gt("assistant-cuda-notice-licence", "Read the NVIDIA license")) + '</a></span>';
 }
 
 function notice() { return pt() ? NOTICE["pt-BR"] : NOTICE.en; }

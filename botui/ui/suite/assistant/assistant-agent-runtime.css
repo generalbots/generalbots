@@ -1,0 +1,38 @@
+/* Settings › Modo Agente (10k_settings_agent_runtime.js): spacing, the
+   phase list and the "it worked" line. Bars reuse .gb-dl-bar. */
+
+.gb-art-line { margin-top: var(--id-space-1); }
+.gb-art-note { margin-top: var(--id-space-2); }
+.gb-art-strong { font-weight: 500; }
+.gb-art-danger { color: var(--id-danger-text); }
+.gb-art-actions { margin-top: var(--id-space-3); display: flex; gap: var(--id-space-2); flex-wrap: wrap; }
+.gb-art-done {
+    margin-top: var(--id-space-3); font-size: var(--id-text-sm); font-weight: 600;
+    color: var(--id-success-text); }
+
+.gb-art-phases {
+    list-style: none; margin: var(--id-space-3) 0 0; padding: 0;
+    display: flex; flex-direction: column; gap: var(--id-space-1); }
+.gb-art-phase {
+    display: flex; align-items: center; gap: var(--id-space-2);
+    font-size: var(--id-text-sm); color: var(--id-muted); }
+.gb-art-phase-mark {
+    width: 18px; height: 18px; flex: none; display: inline-flex;
+    align-items: center; justify-content: center; border-radius: 50%;
+    border: 1px solid var(--id-line); font-family: var(--id-font-mono);
+    font-size: 10px; color: var(--id-muted); }
+.gb-art-phase.is-done { color: var(--id-ink); }
+.gb-art-phase.is-done .gb-art-phase-mark {
+    border-color: var(--id-success-line); background: var(--id-success-soft);
+    color: var(--id-success-text); }
+.gb-art-phase.is-current { color: var(--id-ink); font-weight: 600; }
+.gb-art-phase.is-current .gb-art-phase-mark {
+    border-color: var(--id-accent); color: var(--id-accent-text); }
+
+.gb-art-step { margin: var(--id-space-3) 0 var(--id-space-2); font-size: var(--id-text-sm); color: var(--id-ink); }
+.gb-art-activity { margin-top: var(--id-space-1); }
+
+.gb-art-keep {
+    display: flex; align-items: center; gap: var(--id-space-2);
+    margin: var(--id-space-2) 0; font-size: var(--id-text-sm); }
+.gb-art-confirm-actions { display: flex; gap: var(--id-space-2); }

@@ -108,6 +108,14 @@ function verdict(hw, models) {
 /* Short card name for the panel head: "NVIDIA GeForce RTX 4070 Laptop GPU" -> "RTX 4070". */
 function shortCard(d) { return String(d || "").replace(/^NVIDIA\s+(GeForce\s+)?/i, "").replace(/\s+(Laptop\s+)?GPU$/i, "").replace(/\s+Laptop$/i, ""); }
 
+/* The server sizes the engine download for the build it picks for this machine
+   (engine_update::download_bytes): under 300 MB is the processor build, so
+   even with an NVIDIA card the model would not use it. */
+function cpuEngine() {
+  var lr = (A._modelShared && A._modelShared.cfg || {}).local_runtime || {}, n = Number((lr.install_info || {}).download_size_bytes) || 0;
+  return n > 0 && n < 300000000;
+}
+
 /* Section A of the local detail: the scan of this computer, with the verdict. */
 function card(hw, models) {
   hw = hw || {};
@@ -119,13 +127,14 @@ function card(hw, models) {
       tr("Como medimos", "How we measure")) : '') +
     '<span class="gb-of-sp"></span><span class="gb-of-meta">' + esc(head) + '</span></div><div class="gb-of-hw">';
   html += '<div class="wide"><span class="gb-of-lab">' + tr("PLACA DE VÍDEO", "GRAPHICS CARD") + '</span><span class="v">' + esc(hw.device || tr("nenhuma encontrada", "none found")) + '</span>' +
-    (hw.cuda_usable ? '<span class="s ok">✓ ' + esc(tr("CUDA disponível: o modelo usa a placa", "CUDA available: the model uses the card")) + '</span>'
+    (hw.cuda_usable && cpuEngine() ? '<span class="s">– ' + esc(tr("O motor local usa o processador: o driver da NVIDIA não informou CUDA 12 ou mais novo", "The local engine uses the processor: the NVIDIA driver did not report CUDA 12 or newer")) + '</span>'
+      : hw.cuda_usable ? '<span class="s ok">✓ ' + esc(tr("CUDA disponível: o modelo usa a placa", "CUDA available: the model uses the card")) + '</span>'
       : '<span class="s">– ' + esc(tr("CUDA indisponível: o modelo usaria o processador", "CUDA unavailable: the model would use the processor")) + '</span>') + '</div>';
   if (hw.vram_gb) {
     var total = Number(hw.vram_gb) || 0, free = Math.min(total, Number(hw.vram_free_gb) || 0);
     html += '<div class="mem"><span class="gb-of-lab">' + tr("MEMÓRIA DE VÍDEO", "VIDEO MEMORY") + '</span><span class="v">' + esc(gb(total)) + '</span>' +
       '<div class="gb-of-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round((total - free) / total * 100) + '" aria-label="' + esc(tr("Memória de vídeo em uso", "Video memory in use")) + '">' +
-      '<i style="width:' + Math.round((total - free) / total * 100) + '%"></i></div><span class="s">' +
+      '<i data-w="' + Math.round((total - free) / total * 100) + '"></i></div><span class="s">' +
       esc((free >= 2 ? tr("%f livres agora", "%f free now") : tr("%f livre agora", "%f free now")).replace("%f", gb(free))) + '</span></div>';
   }
   html += '<div><span class="gb-of-lab">' + (hw.driver ? tr("RAM · DRIVER", "RAM · DRIVER") : "RAM") + '</span><span class="v">' + esc(gb(hw.ram_gb)) + '</span>' +
