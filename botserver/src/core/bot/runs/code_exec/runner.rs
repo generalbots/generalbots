@@ -301,9 +301,12 @@ fn overall(records: &[CallRecord]) -> (CodeStatus, Option<String>, Option<String
         .iter()
         .find(|record| record.message.is_some())
         .and_then(|record| record.message.clone());
+    // A run is only Completed when every call succeeded: a refusal is not a
+    // success, and a mix of outcomes is a failure. All-refused is its own
+    // status so the conversation can say why nothing ran.
     let status = if refused > 0 && refused == records.len() {
         CodeStatus::Refused
-    } else if failed == 0 {
+    } else if failed == 0 && refused == 0 {
         CodeStatus::Completed
     } else {
         CodeStatus::Failed

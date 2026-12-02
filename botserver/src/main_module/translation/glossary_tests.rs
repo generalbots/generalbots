@@ -68,8 +68,12 @@ fn enforcement_writes_the_term_verbatim_everywhere() {
 #[test]
 fn enforcement_repeats_the_term_on_every_occurrence() {
     let terms = vec![term("ledger", "Livro Razão")];
-    let (text, report) = enforce("ledger and ledger", "livro and livro", &terms);
-    assert_eq!(text, "Livro Razão and Livro Razão");
+    let (text, report) = enforce(
+        "ledger and ledger",
+        "o livro razão and the livro razão",
+        &terms,
+    );
+    assert_eq!(text, "o Livro Razão and the Livro Razão");
     assert_eq!(report.applied.len(), 1);
 }
 

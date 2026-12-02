@@ -14,16 +14,16 @@
 
 use botcore::shared::state::AppState;
 use chrono::{DateTime, Utc};
-use diesel::sql_types::{Array, Text, Uuid as DieselUuid};
 use diesel::QueryableByName;
 use diesel::RunQueryDsl;
+use diesel::sql_types::{Array, Text, Uuid as DieselUuid};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::ApiError;
 use super::bundle::ItemKind;
 use super::plan::{ItemReport, KindCounts, Totals};
 use super::scope::TenantScope;
-use super::ApiError;
 
 /// One read-back comparison of an imported object.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +54,20 @@ pub struct IsolationCheck {
     pub files_in_scope: u64,
     pub files_outside: u64,
     pub clean: bool,
+}
+
+impl IsolationCheck {
+    /// The check is clean only when nothing in the bundle is owned outside the
+    /// tenant: any outside row is a leak. Deriving it here keeps a hand-built
+    /// value from claiming `clean: true` while carrying one.
+    #[must_use]
+    pub fn derive_clean(mut self) -> Self {
+        self.clean = self.sessions_outside == 0
+            && self.memories_outside == 0
+            && self.tools_outside == 0
+            && self.files_outside == 0;
+        self
+    }
 }
 
 /// The tenant an import belongs to, as the report states it.
@@ -202,11 +216,7 @@ pub fn isolation_check(
         )?,
         clean: true,
     };
-    check.clean = check.sessions_outside == 0
-        && check.memories_outside == 0
-        && check.tools_outside == 0
-        && check.files_outside == 0;
-    Ok(check)
+    Ok(check.derive_clean())
 }
 
 #[derive(QueryableByName)]
@@ -265,7 +275,11 @@ mod tests {
                 super::super::bundle::ItemStatus::Skipped,
                 20,
             ),
-            item(ItemKind::Memory, super::super::bundle::ItemStatus::Failed, 5),
+            item(
+                ItemKind::Memory,
+                super::super::bundle::ItemStatus::Failed,
+                5,
+            ),
         ];
         let totals = totals(&items);
         assert_eq!(totals.total, 3);
@@ -290,11 +304,14 @@ mod tests {
             files_outside: 0,
             clean: true,
         };
-        assert!(clean.clean);
+        assert!(clean.derive_clean().clean);
         let leaked = IsolationCheck {
             sessions_outside: 1,
             ..clean
         };
-        assert!(!leaked.clean, "a row owned by another tenant is a leak");
+        assert!(
+            !leaked.derive_clean().clean,
+            "a row owned by another tenant is a leak"
+        );
     }
 }

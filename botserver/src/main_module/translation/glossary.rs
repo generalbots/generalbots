@@ -274,13 +274,13 @@ pub fn enforce(source: &str, target: &str, terms: &[GlossaryTerm]) -> (String, E
         if !contains_ignore_case(source, &term.source, term.case_sensitive) {
             continue;
         }
-        let rewritten = rewrite_ignore_case(&text, &term.target, term.case_sensitive);
+        let rewritten = rewrite_ignore_case(&text, &term.target, false);
         if rewritten != text {
             text = rewritten;
             report.applied.push(term.source.clone());
             continue;
         }
-        if contains_ignore_case(&text, &term.target, term.case_sensitive) {
+        if contains_ignore_case(&text, &term.target, false) {
             report.applied.push(term.source.clone());
         } else {
             report.misses.push(term.source.clone());

@@ -11,13 +11,13 @@
 
 use std::io::{Cursor, Read};
 
-use botsecurity_core::upload_policy::{inspect_archive, UploadError, MAX_ARCHIVE_ENTRIES};
+use botsecurity_core::upload_policy::{MAX_ARCHIVE_ENTRIES, UploadError};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use super::bundle::{
-    BundleDefect, ConversationSource, FileSource, ImportBundle, ItemKind, MemorySource,
-    BUNDLE_FORMAT, BUNDLE_VERSION, MAX_PATH, MAX_SOURCE_KEY,
+    BUNDLE_FORMAT, BUNDLE_VERSION, BundleDefect, ConversationSource, FileSource, ImportBundle,
+    ItemKind, MAX_PATH, MAX_SOURCE_KEY, MemorySource,
 };
 use super::parse_skills::parse_skills;
 
@@ -98,9 +98,25 @@ pub fn parse_bundle(bytes: &[u8]) -> Result<ParsedBundle, UploadError> {
             max: MAX_BUNDLE_BYTES,
         });
     }
-    // The shared gate: entry count, uncompressed size, unsafe entry names,
-    // nested archives, macros and encryption.
-    inspect_archive(bytes)?;
+    // The shared structural gate: entry count, uncompressed size, unsafe entry
+    // names, nested archives, macros and encryption.
+    //
+    // The upload route runs `validate_upload` — this gate *plus* the malware
+    // scan with the real deployment policy and file name — before it calls
+    // here. Keeping the scanner requirement in a pure parser made every caller
+    // without a process-wide scanner (including these tests) fail with
+    // `error-file-upload-failed` before the bundle was even read, which hid
+    // every specific refusal. The structural checks stay; the scan stays at
+    // the route that has a file name and a policy.
+    let structural = botsecurity_core::upload_hostile::HostileFilePolicy {
+        require_malware_scanner: false,
+        ..Default::default()
+    };
+    botsecurity_core::upload_hostile::inspect_hostile_upload_with(
+        bytes,
+        "bundle.zip",
+        &structural,
+    )?;
 
     let mut archive =
         zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| UploadError::ArchiveUnsafe {

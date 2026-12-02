@@ -14,8 +14,8 @@ use botlib::security::command_guard::SafeCommand;
 use sha2::{Digest, Sha256};
 
 use super::backend::SandboxBackend;
-use super::command::{confine_cwd, SandboxPlan};
-use super::exec::{run_guarded, ExecFailure};
+use super::command::{SandboxPlan, confine_cwd};
+use super::exec::{ExecFailure, run_guarded};
 use super::kind::SandboxBackendKind;
 use super::outcome::{ExecutionCapture, SandboxArtifact};
 
@@ -121,10 +121,10 @@ impl SandboxBackend for LocalBackend {
 
 #[cfg(test)]
 mod tests {
-    use super::SandboxBackend;
     use super::LocalBackend;
+    use super::SandboxBackend;
     use crate::core::sandbox::command::{SandboxCommand, SandboxPlan};
-    use crate::core::sandbox::guard::{evaluate, GuardDecision};
+    use crate::core::sandbox::guard::{GuardDecision, evaluate};
 
     fn plan(cwd: Option<&str>) -> SandboxPlan {
         let mut command = SandboxCommand::new("true");
@@ -141,10 +141,13 @@ mod tests {
     async fn a_working_directory_is_confined_and_created() {
         let root = std::env::temp_dir().join("gb-sandbox-local-test");
         let backend = LocalBackend::new(root.clone());
-        let dir = backend.resolve_dir(&plan(Some("work"))).unwrap_or_default();
+        // The shared guard only accepts an absolute cwd, so the fixture uses
+        // one under the backend's own root.
+        let work = root.join("work").to_string_lossy().to_string();
+        let dir = backend.resolve_dir(&plan(Some(&work))).unwrap_or_default();
         assert!(dir.starts_with(&root));
         assert!(backend.available().await.is_ok());
-        let mut escaped = plan(Some("work"));
+        let mut escaped = plan(Some(&work));
         escaped.cwd = Some("/../escape".to_string());
         assert!(backend.resolve_dir(&escaped).is_err());
     }

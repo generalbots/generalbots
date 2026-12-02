@@ -204,7 +204,14 @@ mod tests {
             .filter(|endpoint| endpoint.admin_only)
             .map(|endpoint| endpoint.path)
             .collect();
-        assert_eq!(gated, vec!["/api/migration/import"]);
+        assert_eq!(
+            gated,
+            vec![
+                "/api/migration/import",
+                "/api/migration/import/:import_id/apply"
+            ],
+            "both writes are gated; the dry run and every read stay open"
+        );
         for endpoint in MIGRATION_ENDPOINTS {
             if endpoint.method == "GET" {
                 assert!(

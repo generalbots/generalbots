@@ -75,6 +75,8 @@ pub async fn finish(
     if capture.timed_out {
         // A timed-out run is force-terminated: whatever it wrote is gone with
         // the sandbox, so an artifact sweep would only report stale files.
+        // Anything the capture already carried is stale for the same reason.
+        capture.artifacts.clear();
         return Ok(capture);
     }
     if !backend.owns_artifact_collection() {
@@ -87,10 +89,10 @@ pub async fn finish(
 mod tests {
     use async_trait::async_trait;
 
-    use super::{finish, SandboxBackend};
+    use super::{SandboxBackend, finish};
     use crate::core::sandbox::command::{SandboxCommand, SandboxPlan};
     use crate::core::sandbox::exec::ExecFailure;
-    use crate::core::sandbox::guard::{evaluate, GuardDecision};
+    use crate::core::sandbox::guard::{GuardDecision, evaluate};
     use crate::core::sandbox::kind::SandboxBackendKind;
     use crate::core::sandbox::outcome::{ExecutionCapture, SandboxArtifact};
 

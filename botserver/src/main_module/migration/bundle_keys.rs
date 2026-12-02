@@ -87,9 +87,25 @@ impl SkillSource {
 }
 
 impl FileSource {
-    /// The identity of this file inside the bundle (its path).
+    /// The identity of this file inside the bundle (its path), kept readable:
+    /// `file-reports/q1.pdf`. Anything outside a path alphabet becomes `-`, and
+    /// the key is bounded like every other source key.
     pub fn source_key(&self) -> String {
-        stable_key("file", "", &self.path)
+        let mut slug = String::new();
+        for character in self.path.trim().chars() {
+            if slug.len() >= super::bundle::MAX_SOURCE_KEY {
+                break;
+            }
+            if character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | '/') {
+                slug.push(character);
+            } else {
+                slug.push('-');
+            }
+        }
+        if slug.is_empty() {
+            slug.push('-');
+        }
+        format!("file-{slug}")
     }
 
     /// Canonical body whose hash detects a changed file. The declared content

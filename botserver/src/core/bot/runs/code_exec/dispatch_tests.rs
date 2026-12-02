@@ -23,9 +23,12 @@ fn a_command_carries_the_tool_as_its_program_and_the_args_as_argv() {
     let command = command_for(&tool_call("curl", args.clone()), &args, None)
         .expect("a call with arguments builds a command");
     assert_eq!(command.program, "curl");
+    // `serde_json`'s map is ordered, so the argv is deterministic regardless of
+    // how the model wrote the object: --silent before --url, and the null
+    // `skip` never becomes an empty entry.
     assert_eq!(
         command.argv(),
-        "curl --url https://example.invalid/a1 --silent true"
+        "curl --silent true --url https://example.invalid/a1"
     );
     assert_eq!(command.timeout_ms, Some(60_000));
 }

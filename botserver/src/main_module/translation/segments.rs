@@ -63,9 +63,17 @@ fn sentences(line: &str) -> Vec<String> {
             .is_some_and(|previous| previous.is_ascii_digit());
         let decimal =
             ch == '.' && after_digit && chars.peek().is_some_and(|next| next.is_ascii_digit());
+        // `e.g.`, `i.e.`, `a.m.`: a short token with an inner dot and no digits
+        // is an abbreviation, not a sentence end.
+        let token = current.trim_end_matches(['.', '!', '?', ';']);
+        let token = token.rsplit(char::is_whitespace).next().unwrap_or("");
+        let abbreviation = ch == '.'
+            && token.contains('.')
+            && !token.chars().any(|c| c.is_ascii_digit())
+            && token.chars().count() <= 4;
         let ends = match chars.peek() {
             None => true,
-            Some(next) => next.is_whitespace() && !decimal,
+            Some(next) => next.is_whitespace() && !decimal && !abbreviation,
             Some(_) => false,
         };
         if ends {

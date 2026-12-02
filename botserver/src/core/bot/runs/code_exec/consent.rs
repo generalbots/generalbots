@@ -19,7 +19,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 /// One tool call the loop is about to dispatch.
@@ -88,9 +88,8 @@ fn verb_of(tool: &str) -> &str {
 pub fn action_class_for(tool: &str) -> &'static str {
     let verb = verb_of(tool).to_ascii_lowercase();
     match verb.as_str() {
-        "find" | "list" | "search" | "get" | "status" | "read" | "stats" | "open" | "dashboard" => {
-            "read"
-        }
+        "find" | "list" | "search" | "get" | "status" | "read" | "stats" | "open" | "dashboard"
+        | "lookup" => "read",
         "delete" | "batch_delete" | "revoke" | "remove" | "purge" => "delete",
         _ => "update",
     }

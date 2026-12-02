@@ -68,9 +68,11 @@ async fn a_call_the_session_has_no_grant_for_never_reaches_a_backend() {
     .expect_err("a call without a grant is refused before dispatch");
     assert_eq!(denied.status, CallOutcome::Refused);
     assert_eq!(denied.call_id, format!("{}/call0", step.step_id));
-    assert!(denied
-        .refusal
-        .is_some_and(|text| text.contains("no stored grant")));
+    assert!(
+        denied
+            .refusal
+            .is_some_and(|text| text.contains("no stored grant"))
+    );
     assert_eq!(denied.duration_ms, 0);
 
     let allowed = admit(
@@ -101,9 +103,11 @@ async fn a_call_with_no_argument_is_refused_before_dispatch() {
         .await
         .expect_err("a call with no argument is refused before dispatch");
     assert_eq!(refused.call_id, format!("{}/call2", step.step_id));
-    assert!(refused
-        .refusal
-        .is_some_and(|text| text.contains("refused:")));
+    assert!(
+        refused
+            .refusal
+            .is_some_and(|text| text.contains("refused:"))
+    );
 }
 
 #[test]

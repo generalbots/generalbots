@@ -120,6 +120,9 @@ fn the_room_fold_rebuilds_the_room_and_its_transcript() {
         1_000,
     )
     .expect("room");
+    // The open frame carries the room as it was opened; the turn frame below
+    // adds the first turn, so the fold must not see it twice.
+    let opened_frame = opened.clone();
     let turn = begin_turn(
         &mut opened,
         Attribution::Agent,
@@ -132,7 +135,7 @@ fn the_room_fold_rebuilds_the_room_and_its_transcript() {
         frame(
             &opened.thread_id,
             ROOM_FRAME,
-            json!({ "action": "open", "room_id": "launch", "room": opened }),
+            json!({ "action": "open", "room_id": "launch", "room": opened_frame }),
             1,
         ),
         frame(

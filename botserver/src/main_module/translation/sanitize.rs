@@ -64,15 +64,36 @@ pub fn is_blank(text: &str) -> bool {
 /// Removes `<...>` spans. An unterminated `<` swallows the rest of the text
 /// rather than leaving a fragment that could be re-assembled downstream.
 fn strip_tags(input: &str) -> String {
+    let chars: Vec<char> = input.chars().collect();
     let mut out = String::with_capacity(input.len());
-    let mut depth = 0usize;
-    for ch in input.chars() {
-        match ch {
-            '<' => depth += 1,
-            '>' if depth > 0 => depth = depth.saturating_sub(1),
-            _ if depth == 0 => out.push(ch),
-            _ => {}
+    let mut index = 0;
+    while index < chars.len() {
+        let ch = chars[index];
+        // A tag opener is `<` followed by a letter, `/` or `!`. A comparison
+        // such as `a < b` has a space after it: drop the `<` but keep the text,
+        // so "a < b and c > d" keeps "and c".
+        let opens_tag = ch == '<'
+            && chars
+                .get(index + 1)
+                .is_some_and(|next| next.is_ascii_alphabetic() || *next == '/' || *next == '!');
+        if opens_tag {
+            let mut close = index + 1;
+            while close < chars.len() && chars[close] != '>' {
+                close += 1;
+            }
+            if close < chars.len() {
+                index = close + 1;
+                continue;
+            }
+            // unterminated: not a tag after all, keep the rest verbatim
+            out.push(ch);
+            index += 1;
+            continue;
         }
+        if ch != '<' {
+            out.push(ch);
+        }
+        index += 1;
     }
     out
 }
