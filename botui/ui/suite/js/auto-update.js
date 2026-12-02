@@ -42,8 +42,10 @@
     (document.querySelector('meta[name="gb-version"]') || {}).content || "";
   var lastInfo = null;
 
+  // `tauri-api.js` defines `GBTAURI` in a plain browser too, with
+  // `available: false`; gb-shared's check is the one that knows the difference.
   function isDesktop() {
-    return !!(window.GBShared && window.GBShared.isDesktop());
+    return !!(window.GBDownload && window.GBDownload.isDesktop());
   }
 
   function invoke(command, args) {
