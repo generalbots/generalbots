@@ -1,14 +1,24 @@
 use super::*;
+use lettre::message::Mailbox;
 use lettre::message::{header::ContentType, Attachment, MultiPart, SinglePart};
 
-pub(super) fn decrypt_password(encrypted: &str) -> Result<String, String> {
+pub(crate) fn decrypt_password(encrypted: &str) -> Result<String, String> {
     general_purpose::STANDARD
         .decode(encrypted)
         .map_err(|e| format!("Decryption failed: {e}"))
         .and_then(|bytes| String::from_utf8(bytes).map_err(|e| format!("UTF-8 conversion failed: {e}")))
 }
+
+/// Domain used to mint the `Message-ID` of an outbound message (#3075).
+fn mail_domain(from_email: &str) -> String {
+    from_email
+        .rsplit_once('@')
+        .map(|(_, domain)| domain.trim().to_string())
+        .filter(|domain| !domain.is_empty())
+        .unwrap_or_else(|| "generalbots.local".to_string())
+}
 #[cfg(feature = "mail")]
-pub(super) fn parse_from_field(from: &str) -> (String, String) {
+pub(crate) fn parse_from_field(from: &str) -> (String, String) {
     if let Some(start) = from.find('<') {
         if let Some(end) = from.find('>') {
             let name = from[..start].trim().trim_matches('"').to_string();
@@ -19,7 +29,7 @@ pub(super) fn parse_from_field(from: &str) -> (String, String) {
     (String::new(), from.to_string())
 }
 #[cfg(feature = "mail")]
-pub(super) fn format_email_time(date_str: &str) -> String {
+pub(crate) fn format_email_time(date_str: &str) -> String {
     if date_str.is_empty() {
         return "Unknown".to_string();
     }
@@ -50,156 +60,13 @@ async fn deliver_with_retry(mailer: &SmtpTransport, email: &Message) -> Result<(
 /// Decodes a mail body, logging the parse error before falling back to an
 /// empty body so a decoding failure is visible in the server log (#2543).
 #[cfg(feature = "mail")]
-fn body_or_empty(body: std::result::Result<String, mailparse::MailParseError>) -> String {
+pub(crate) fn body_or_empty(body: std::result::Result<String, mailparse::MailParseError>) -> String {
     body.unwrap_or_else(|e| {
         log::warn!("Failed to decode mail body: {e}");
         String::new()
     })
 }
 
-/// The suite uses canonical folder ids (`sent`, `drafts`, `trash`, `spam`)
-/// while Stalwart names the same mailboxes `Sent Items`, `Drafts`,
-/// `Deleted Items` and `Junk Mail`. Translate the ids before selecting so a
-/// click on Sent does not answer 500 with `Mailbox does not exist`.
-#[cfg(feature = "mail")]
-fn canonical_imap_folder(folder: &str) -> String {
-    match folder.trim().to_ascii_lowercase().as_str() {
-        "inbox" => "INBOX",
-        "sent" | "sent items" => "Sent Items",
-        "draft" | "drafts" => "Drafts",
-        "trash" | "deleted" | "deleted items" => "Deleted Items",
-        "spam" | "junk" | "junk mail" => "Junk Mail",
-        "archive" => "Archive",
-        _ => return folder.to_string(),
-    }
-    .to_string()
-}
-
-#[cfg(feature = "mail")]
-pub async fn list_emails(
-    State(state): State<Arc<AppState>>,
-    Json(request): Json<ListEmailsRequest>,
-) -> Result<Json<ApiResponse<Vec<EmailResponse>>>, EmailError> {
-    let account_uuid = Uuid::parse_str(&request.account_id)
-        .map_err(|_| EmailError("Invalid account ID".to_string()))?;
-
-    let (imap_server, imap_port, username, encrypted_password) = {
-        let pool = state.pool.clone();
-        let account_info = tokio::task::spawn_blocking(move || {
-            let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
-
-            let result: ImapCredentialsRow = diesel::sql_query(
-                "SELECT imap_server, imap_port, username, password_encrypted FROM user_email_accounts WHERE id = $1 AND is_active = true"
-            )
-            .bind::<diesel::sql_types::Uuid, _>(account_uuid)
-            .get_result(&mut db_conn)
-            .map_err(|e| format!("Account not found: {e}"))?;
-
-            Ok::<_, String>(result)
-        })
-        .await
-        .map_err(|e| EmailError(format!("Task join error: {e}")))?.map_err(EmailError)?;
-
-        (account_info.imap_server, account_info.imap_port,
-        account_info.username, account_info.password_encrypted)
-    };
-
-    let password = decrypt_password(&encrypted_password).map_err(EmailError)?;
-    let client = imap::ClientBuilder::new(imap_server.as_str(), imap_port as u16)
-        .connect()
-        .map_err(|e| EmailError(format!("Failed to connect to IMAP: {e:?}")))?;
-
-    let mut session = client
-        .login(&username, &password)
-        .map_err(|e| EmailError(format!("Login failed: {e:?}")))?;
-
-    let requested_folder = request.folder.unwrap_or_else(|| "INBOX".to_string());
-    let folder = canonical_imap_folder(&requested_folder);
-    if let Err(mapped_error) = session.select(&folder) {
-        if folder == requested_folder {
-            return Err(EmailError(format!("Failed to select folder: {mapped_error:?}")));
-        }
-        log::warn!("IMAP folder {folder} unavailable, trying {requested_folder}: {mapped_error:?}");
-        if let Err(requested_error) = session.select(&requested_folder) {
-            let optional = matches!(
-                requested_folder.to_ascii_lowercase().as_str(),
-                "sent" | "drafts" | "draft" | "trash" | "deleted" | "spam" | "junk" | "archive"
-            );
-            if !optional {
-                return Err(EmailError(format!("Failed to select folder: {requested_error:?}")));
-            }
-            log::warn!("Optional mailbox {requested_folder} is absent; showing an empty folder");
-            return Ok(Json(ApiResponse {
-                success: true,
-                data: Some(Vec::new()),
-                message: Some("Folder is not available on this mailbox".to_string()),
-            }));
-        }
-    }
-
-    let messages = session.search("ALL")
-        .map_err(|e| EmailError(format!("Failed to search emails: {e:?}")))?;
-
-    let mut email_list = Vec::new();
-    let limit = request.limit.unwrap_or(50);
-    let offset = request.offset.unwrap_or(0);
-
-    let mut recent_messages: Vec<_> = messages.iter().copied().collect();
-    recent_messages.sort_by(|a, b| b.cmp(a));
-    let recent_messages: Vec<_> = recent_messages.into_iter().skip(offset).take(limit).collect();
-
-    for seq in recent_messages {
-        let fetch_result = session.fetch(seq.to_string(), "RFC822");
-        let msgs = fetch_result.map_err(|e| EmailError(format!("Failed to fetch email: {e:?}")))?;
-
-        for msg in msgs.iter() {
-            let body = msg.body().ok_or_else(|| EmailError("No body found".to_string()))?;
-            let parsed = parse_mail(body).map_err(|e| EmailError(format!("Failed to parse email: {e:?}")))?;
-
-            let headers = parsed.get_headers();
-            let subject = headers.get_first_value("Subject").unwrap_or_else(String::new);
-            let from = headers.get_first_value("From").unwrap_or_else(String::new);
-            let to = headers.get_first_value("To").unwrap_or_else(String::new);
-            let date = headers.get_first_value("Date").unwrap_or_else(String::new);
-
-            let body_text = parsed.subparts.iter()
-                .find(|p| p.ctype.mimetype == "text/plain")
-                .map_or_else(|| body_or_empty(parsed.get_body()), |bp| body_or_empty(bp.get_body()));
-            let body_html = parsed.subparts.iter()
-                .find(|p| p.ctype.mimetype == "text/html")
-                .map_or_else(String::new, |bp| body_or_empty(bp.get_body()));
-
-            let preview: String = body_text.lines().take(3).collect::<Vec<_>>().join(" ");
-            // Mail bodies are arbitrary text; cut on a char boundary.
-            let preview_truncated = botlib::text::truncate_with_suffix(&preview, 150, "...");
-
-            let (from_name, from_email) = parse_from_field(&from);
-            let has_attachments = parsed.subparts.iter().any(|p| {
-                p.get_content_disposition().disposition == mailparse::DispositionType::Attachment
-            });
-
-            email_list.push(EmailResponse {
-                id: seq.to_string(), from_name, from_email, to, subject,
-                preview: preview_truncated,
-                body: if body_html.is_empty() { body_text } else { body_html },
-                date: format_email_time(&date), time: format_email_time(&date),
-                read: false, folder: folder.clone(), has_attachments,
-            });
-        }
-    }
-
-    if let Err(e) = session.logout() {
-        log::warn!("IMAP logout failed: {e}");
-    }
-    Ok(Json(ApiResponse { success: true, data: Some(email_list), message: None }))
-}
-#[cfg(not(feature = "mail"))]
-pub async fn list_emails(
-    State(_state): State<Arc<AppState>>,
-    Json(_request): Json<ListEmailsRequest>,
-) -> Result<Json<ApiResponse<Vec<EmailResponse>>>, EmailError> {
-    Ok(Json(ApiResponse { success: false, data: Some(Vec::new()), message: Some("Mail feature not enabled".to_string()) }))
-}
 pub async fn send_email(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
@@ -258,7 +125,47 @@ pub async fn send_email(
         format!("{display_name} <{from_email}>")
     };
 
+    // #3075 D2 — the compose form and "Reply all" hand over a comma-separated
+    // list that may carry display names. Parsing the whole value as one
+    // `Mailbox` answered 500 `Invalid to address`; each entry is parsed alone.
+    let to = crate::address_list::parse_address_list(&request.to, "to")?;
+    if to.is_empty() {
+        return Err(EmailError("At least one recipient is required".to_string()));
+    }
+    let mut seen: Vec<String> = to.iter().map(|mailbox| mailbox.email.to_string()).collect();
+    let cc = match request.cc.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => crate::address_list::parse_address_list(value, "cc")?
+            .into_iter()
+            .filter(|mailbox| {
+                let email = mailbox.email.to_string();
+                if seen.iter().any(|known| known.eq_ignore_ascii_case(&email)) {
+                    return false;
+                }
+                seen.push(email);
+                true
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    let bcc = match request.bcc.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => crate::address_list::parse_address_list(value, "bcc")?
+            .into_iter()
+            .filter(|mailbox| {
+                let email = mailbox.email.to_string();
+                if seen.iter().any(|known| known.eq_ignore_ascii_case(&email)) {
+                    return false;
+                }
+                seen.push(email);
+                true
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+
     let tracking_id = Uuid::new_v4();
+    // A stable Message-ID makes the local Sent copy and the IMAP append the
+    // same message, and lets the recipient thread the reply (#3075 D1).
+    let message_id = format!("<{tracking_id}@{}>", mail_domain(&from_email));
     let pixel_enabled = (state.secrets_provider)("email-read-pixel").map(|v| v.to_lowercase() == "true").unwrap_or(false);
 
     let final_body = if pixel_enabled && request.is_html {
@@ -266,17 +173,21 @@ pub async fn send_email(
     } else {
         request.body.clone()
     };
+    let stored_body = final_body.clone();
 
     let mut email_builder = Message::builder()
-        .from(from_addr.parse().map_err(|e| EmailError(format!("Invalid from address: {e}")))?)
-        .to(request.to.parse().map_err(|e| EmailError(format!("Invalid to address: {e}")))?)
-        .subject(request.subject.clone());
+        .from(from_addr.parse::<Mailbox>().map_err(|e| EmailError(format!("Invalid from address: {e}")))?)
+        .subject(request.subject.clone())
+        .message_id(Some(message_id.clone()));
 
-    if let Some(ref cc) = request.cc {
-        email_builder = email_builder.cc(cc.parse().map_err(|e| EmailError(format!("Invalid cc address: {e}")))?);
+    for recipient in &to {
+        email_builder = email_builder.to(recipient.clone());
     }
-    if let Some(ref bcc) = request.bcc {
-        email_builder = email_builder.bcc(bcc.parse().map_err(|e| EmailError(format!("Invalid bcc address: {e}")))?);
+    for recipient in &cc {
+        email_builder = email_builder.cc(recipient.clone());
+    }
+    for recipient in &bcc {
+        email_builder = email_builder.bcc(recipient.clone());
     }
     // #3075 — reply headers keep the reply in the original conversation.
     if let Some(reply_to) = request
@@ -384,7 +295,7 @@ pub async fn send_email(
         );
         let subject = request.subject.clone();
         let from_email = from_email.clone();
-        let message_id = tracking_id.to_string();
+        let crm_message_id = tracking_id.to_string();
         if let Err(error) = tokio::task::spawn_blocking(move || {
             crate::crm_activity::record_outbound(
                 &pool,
@@ -393,13 +304,55 @@ pub async fn send_email(
                     from_email: &from_email,
                     recipients: &recipients,
                     subject: &subject,
-                    message_id: &message_id,
+                    message_id: &crm_message_id,
                 },
             );
         })
         .await
         {
             log::warn!("CRM activity task failed for message {tracking_id}: {error}");
+        }
+    }
+
+    // #3075 D1 — SMTP delivery does not put the message in the sender's Sent
+    // mailbox. Store the copy in the local Sent folder (the store the Sent view
+    // reads) and mirror it into the IMAP Sent Items mailbox.
+    {
+        let pool = state.pool.clone();
+        let forward_to = to
+            .iter()
+            .map(|mailbox| mailbox.email.to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let forward_cc = if cc.is_empty() {
+            None
+        } else {
+            Some(
+                cc.iter()
+                    .map(|mailbox| mailbox.email.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )
+        };
+        let copy = crate::sent_store::OutgoingCopy {
+            account_id: account_uuid,
+            from_email: from_email.clone(),
+            to: forward_to,
+            cc: forward_cc,
+            subject: request.subject.clone(),
+            body: stored_body,
+            is_html: request.is_html,
+            has_attachments: !request.attachments.is_empty(),
+            message_id: message_id.clone(),
+            in_reply_to: request.in_reply_to.clone(),
+        };
+        let raw_message = email.formatted();
+        if let Err(error) = tokio::task::spawn_blocking(move || {
+            crate::sent_store::record_sent(&pool, &copy, &raw_message);
+        })
+        .await
+        {
+            log::warn!("Sent copy task failed for {message_id}: {error}");
         }
     }
 
@@ -456,17 +409,3 @@ pub async fn save_draft(
     }))
 }
 
-#[cfg(all(test, feature = "mail"))]
-mod tests {
-    use super::canonical_imap_folder;
-
-    #[test]
-    fn canonical_folder_ids_match_stalwart_mailboxes() {
-        assert_eq!(canonical_imap_folder("sent"), "Sent Items");
-        assert_eq!(canonical_imap_folder("DRAFTS"), "Drafts");
-        assert_eq!(canonical_imap_folder("trash"), "Deleted Items");
-        assert_eq!(canonical_imap_folder("spam"), "Junk Mail");
-        assert_eq!(canonical_imap_folder("Inbox"), "INBOX");
-        assert_eq!(canonical_imap_folder("Custom"), "Custom");
-    }
-}

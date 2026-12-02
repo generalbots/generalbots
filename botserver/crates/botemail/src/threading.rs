@@ -111,7 +111,12 @@ pub async fn get_thread(
         let sender_safe = botsecurity_core::validation::sanitize_html(sender);
         let from_safe = botsecurity_core::validation::sanitize_html(&msg.from_address);
         let preview_safe = botsecurity_core::validation::sanitize_html(&preview);
-        let body_safe = botsecurity_core::validation::sanitize_html(body);
+        // #3075 D5 — an HTML alternative is markup: sanitise it with the body
+        // allowlist instead of escaping every tag.
+        let body_safe = match msg.body_html.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            Some(markup) => crate::html_body::sanitize(markup),
+            None => botsecurity_core::validation::sanitize_html(body),
+        };
 
         if let Err(e) = write!(
             html,

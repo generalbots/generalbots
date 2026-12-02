@@ -36,12 +36,14 @@ pub struct BulkAddLabelRequest {
 }
 
 mod decrypt_password;
+mod list_messages;
 mod list_folders;
 mod archive_emails_bulk;
 mod create_label;
 mod add_label_to_emails_bulk;
 
 pub use decrypt_password::*;
+pub use list_messages::*;
 pub use list_folders::*;
 pub use archive_emails_bulk::*;
 pub use create_label::*;

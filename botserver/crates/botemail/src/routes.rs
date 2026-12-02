@@ -44,6 +44,11 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/ui/email/folders", get(htmx::list_folders_htmx))
         .route("/api/ui/email/compose", get(htmx::compose_email_htmx))
         .route("/api/ui/email/content/:id", get(htmx::get_email_content_htmx))
+        // #3075 D4 — downloads the stored part of a received or sent message.
+        .route(
+            "/api/ui/email/:id/attachment/:index",
+            get(crate::attachments::download_attachment),
+        )
         .route("/api/ui/email/:id/delete", delete(htmx::delete_email_htmx))
         .route("/api/ui/email/labels", get(htmx::list_labels_htmx))
         .route("/api/ui/email/templates", get(htmx::list_templates_htmx))

@@ -10,6 +10,11 @@ pub mod threading;
 pub mod search_handler;
 pub mod draft_handler;
 pub mod oauth;
+pub mod imap_folders;
+pub mod attachments;
+pub mod address_list;
+pub mod html_body;
+pub mod sent_store;
 #[cfg(feature = "mail")]
 pub mod imap_auth;
 #[cfg(feature = "mail")]

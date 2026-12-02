@@ -416,6 +416,7 @@
       var from = button.getAttribute(forward ? "data-forward-from" : "data-reply-from") || "";
       var subject = button.getAttribute(forward ? "data-forward-subject" : "data-reply-subject") || "";
       var replyAll = button.getAttribute("data-reply-to") || "";
+      var replyCc = button.getAttribute("data-reply-cc") || "";
       var inReplyTo = button.getAttribute("data-in-reply-to") || "";
       window.openCompose();
       if (typeof window.loadMailAccounts === "function") window.loadMailAccounts(true);
@@ -423,6 +424,13 @@
       var sub = document.getElementById("compose-subject");
       if (to) to.value = forward ? "" : (replyAll || senderAddress(from));
       if (sub) sub.value = subject;
+      // #3075 — "Reply all" answers the sender and carries the other
+      // recipients in Cc. Every value here is a bare address, so the
+      // `type=email` validation accepts it and the send API parses it.
+      var ccField = document.querySelector('#compose-form input[name="cc"]');
+      if (ccField) ccField.value = forward ? "" : replyCc;
+      var ccRow = document.querySelector("#compose-form .cc-bcc");
+      if (ccRow && replyCc) ccRow.style.display = "flex";
       // #3075 — the reply keeps the original Message-ID so the recipient's
       // client files it in the same conversation.
       var thread = document.getElementById("compose-in-reply-to");

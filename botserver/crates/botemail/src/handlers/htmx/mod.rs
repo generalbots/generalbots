@@ -5,7 +5,7 @@ pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
 pub(crate) use crate::models::{AppState, EmailError, extract_user_from_session};
 #[cfg(feature = "mail")]
-pub(crate) use crate::models::{EmailSummary, EmailContent};
+pub(crate) use crate::models::EmailSummary;
 
 #[derive(Debug, QueryableByName, serde::Serialize)]
 pub struct SignatureRow {

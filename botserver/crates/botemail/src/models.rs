@@ -266,6 +266,10 @@ pub struct EmailSummary {
     pub date: String,
     #[diesel(sql_type = Bool)]
     pub read: bool,
+    /// Whether the message carries parts; the list renders a paperclip so an
+    /// attachment is visible before opening the message (#3075 D4).
+    #[diesel(sql_type = Bool)]
+    pub has_attachments: bool,
 }
 
 pub struct EmailContent {
