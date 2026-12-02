@@ -48,7 +48,7 @@
 
         state.signalingSocket.onopen = function() {
             var statusEl = document.getElementById('connection-status');
-            if (statusEl) statusEl.textContent = 'Connected';
+            if (statusEl) statusEl.textContent = window.gbT ? window.gbT('meet-connected', 'Connected') : 'Connected';
             sendSignal({
                 type: 'join',
                 room_id: roomId,
@@ -106,7 +106,7 @@
 
         state.signalingSocket.onclose = function() {
             var statusEl = document.getElementById('connection-status');
-            if (statusEl) statusEl.textContent = 'Disconnected';
+            if (statusEl) statusEl.textContent = window.gbT ? window.gbT('meet-disconnected', 'Disconnected') : 'Disconnected';
             gbLog.debug('Signaling socket closed');
         };
 
@@ -169,11 +169,7 @@
         var hidden = document.getElementById('room-id-input');
         if (hidden && roomId) hidden.value = roomId;
         var label = document.getElementById('room-id');
-        if (label && roomId) {
-            label.textContent = window.gbT
-                ? window.gbT('meet-room-label', 'Room: { $name }', { name: roomId })
-                : 'Room: ' + roomId;
-        }
+        if (label && roomId) label.textContent = window.gbT ? window.gbT('meet-room-label', 'Room: { $name }', { name: roomId }) : 'Room: ' + roomId;
         var socket = window._meetState.signalingSocket;
         var socketDead = !socket || socket.readyState > 1;
         if (roomId && !window._meetState.joining && socketDead &&
