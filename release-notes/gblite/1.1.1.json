@@ -1,0 +1,327 @@
+{
+  "version": "1.1.1",
+  "title": {
+    "pt": "Correção no Modo Agente e base atualizada",
+    "en": "A fix for Agent Mode and an updated base",
+    "es": "Corrección en Agent Mode y base actualizada",
+    "fr": "Correction d'Agent Mode et base mise à jour",
+    "de": "Korrektur für Agent Mode und aktualisierte Basis",
+    "ja": "Agent Mode の修正とベースの更新",
+    "zh-cn": "修复 Agent Mode 并更新基础版本",
+    "it": "Correzione di Agent Mode e base aggiornata",
+    "ko": "Agent Mode 수정 및 기반 업데이트",
+    "ru": "Исправление Agent Mode и обновлённая основа"
+  },
+  "summary": {
+    "pt": "Uma instalação do Modo Agente que para de responder agora explica o que fazer, e o aplicativo recebe as correções mais recentes do projeto sem mudar telas nem funcionamento.",
+    "en": "An Agent Mode install that stops responding now explains what to do, and the app takes in the project's latest fixes without changing screens or behaviour.",
+    "es": "Una instalación de Agent Mode que deja de responder ahora explica qué hacer, y la aplicación incorpora las correcciones más recientes del proyecto sin cambiar pantallas ni funcionamiento.",
+    "fr": "Une installation d'Agent Mode qui ne répond plus explique désormais quoi faire, et l'application intègre les corrections les plus récentes du projet sans changer les écrans ni le fonctionnement.",
+    "de": "Eine Agent-Mode-Installation, die nicht mehr reagiert, erklärt jetzt, was zu tun ist, und die App übernimmt die neuesten Korrekturen des Projekts, ohne Oberfläche oder Verhalten zu ändern.",
+    "ja": "応答しなくなった Agent Mode のインストールで対処方法が表示されるようになり、画面や動作を変えずにプロジェクトの最新の修正を取り込みました。",
+    "zh-cn": "Agent Mode 安装停止响应时现在会说明该怎么做，应用还纳入了项目的最新修复，界面和行为保持不变。",
+    "it": "Un'installazione di Agent Mode che smette di rispondere ora spiega cosa fare, e l'app riceve le correzioni più recenti del progetto senza cambiare schermate né funzionamento.",
+    "ko": "응답을 멈춘 Agent Mode 설치가 이제 해결 방법을 알려 주며, 화면과 동작은 그대로 둔 채 프로젝트의 최신 수정 사항이 반영되었습니다.",
+    "ru": "Установка Agent Mode, которая перестала отвечать, теперь объясняет, что делать, а приложение получило последние исправления проекта без изменений экранов и поведения."
+  },
+  "headline": {
+    "pt": "General Bots Lite 1.1.1: correção no Modo Agente e base atualizada",
+    "en": "General Bots Lite 1.1.1: a fix for Agent Mode and an updated base",
+    "es": "General Bots Lite 1.1.1: corrección en Agent Mode y base actualizada",
+    "fr": "General Bots Lite 1.1.1 : correction d'Agent Mode et base mise à jour",
+    "de": "General Bots Lite 1.1.1: Korrektur für Agent Mode und aktualisierte Basis",
+    "ja": "General Bots Lite 1.1.1: Agent Mode の修正とベースの更新",
+    "zh-cn": "General Bots Lite 1.1.1：修复 Agent Mode 并更新基础版本",
+    "it": "General Bots Lite 1.1.1: correzione di Agent Mode e base aggiornata",
+    "ko": "General Bots Lite 1.1.1: Agent Mode 수정 및 기반 업데이트",
+    "ru": "General Bots Lite 1.1.1: исправление Agent Mode и обновлённая основа"
+  },
+  "intro": {
+    "pt": "Esta versão corrige uma mensagem do Modo Agente e atualiza a base do aplicativo. Aplicativo para Windows 10 e 11 (64 bits).",
+    "en": "This version fixes an Agent Mode message and updates the app's base. Desktop app for Windows 10 and 11 (64-bit).",
+    "es": "Esta versión corrige un mensaje de Agent Mode y actualiza la base de la aplicación. Aplicación para Windows 10 y 11 (64 bits).",
+    "fr": "Cette version corrige un message d'Agent Mode et met à jour la base de l'application. Application pour Windows 10 et 11 (64 bits).",
+    "de": "Diese Version korrigiert eine Meldung von Agent Mode und aktualisiert die Basis der App. App für Windows 10 und 11 (64 Bit).",
+    "ja": "このバージョンでは、Agent Mode のメッセージを修正し、アプリのベースを更新しました。Windows 10 / 11（64 ビット）用アプリです。",
+    "zh-cn": "此版本修复了 Agent Mode 的一条提示信息，并更新了应用的基础版本。适用于 Windows 10 和 11（64 位）的应用。",
+    "it": "Questa versione corregge un messaggio di Agent Mode e aggiorna la base dell'app. App per Windows 10 e 11 (64 bit).",
+    "ko": "이 버전은 Agent Mode의 메시지를 수정하고 앱의 기반을 업데이트합니다. Windows 10 및 11(64비트)용 앱입니다.",
+    "ru": "Эта версия исправляет сообщение Agent Mode и обновляет основу приложения. Приложение для Windows 10 и 11 (64 бит)."
+  },
+  "sections": [
+    {
+      "title": {
+        "pt": "CORREÇÕES",
+        "en": "FIXES",
+        "es": "CORRECCIONES",
+        "fr": "CORRECTIONS",
+        "de": "KORREKTUREN",
+        "ja": "修正",
+        "zh-cn": "修复",
+        "it": "CORREZIONI",
+        "ko": "수정 사항",
+        "ru": "ИСПРАВЛЕНИЯ"
+      },
+      "groups": [
+        {
+          "title": {
+            "pt": "MODO AGENTE",
+            "en": "AGENT MODE",
+            "es": "AGENT MODE",
+            "fr": "AGENT MODE",
+            "de": "AGENT MODE",
+            "ja": "AGENT MODE",
+            "zh-cn": "AGENT MODE",
+            "it": "AGENT MODE",
+            "ko": "AGENT MODE",
+            "ru": "AGENT MODE"
+          },
+          "items": [
+            {
+              "b": {
+                "pt": "Instalação que para de responder:",
+                "en": "An install that stops responding:",
+                "es": "Instalación que deja de responder:",
+                "fr": "Installation qui ne répond plus :",
+                "de": "Installation, die nicht mehr reagiert:",
+                "ja": "応答しなくなったインストール：",
+                "zh-cn": "安装停止响应时：",
+                "it": "Installazione che smette di rispondere:",
+                "ko": "응답을 멈춘 설치:",
+                "ru": "Установка, которая перестала отвечать:"
+              },
+              "t": {
+                "pt": "a tela agora diz o que aconteceu e o que fazer (tentar de novo ou reabrir o aplicativo). Antes aparecia \"Erro desconhecido.\"",
+                "en": "the screen now says what happened and what to do (try again or reopen the app). It used to show \"Unknown error.\"",
+                "es": "la pantalla ahora indica qué ocurrió y qué hacer (intentar de nuevo o volver a abrir la aplicación). Antes mostraba \"Unknown error.\"",
+                "fr": "l'écran indique désormais ce qui s'est passé et quoi faire (réessayer ou rouvrir l'application). Auparavant, il affichait « Unknown error. »",
+                "de": "Der Bildschirm zeigt jetzt, was passiert ist und was zu tun ist (erneut versuchen oder die App neu öffnen). Zuvor stand dort „Unknown error.“",
+                "ja": "何が起きたか、どうすればよいか（再試行するか、アプリを開き直す）が画面に表示されるようになりました。以前は「Unknown error.」と表示されていました。",
+                "zh-cn": "界面现在会说明发生了什么以及该怎么做（重试或重新打开应用）。此前只显示“Unknown error.”",
+                "it": "la schermata ora dice cosa è successo e cosa fare (riprovare o riaprire l'app). Prima mostrava \"Unknown error.\"",
+                "ko": "이제 화면에 무슨 일이 있었는지와 해결 방법(다시 시도하거나 앱을 다시 열기)이 표시됩니다. 이전에는 \"Unknown error.\"라고만 표시되었습니다.",
+                "ru": "теперь на экране сказано, что произошло и что делать (повторить попытку или заново открыть приложение). Раньше показывалось «Unknown error.»"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "MELHORIAS",
+        "en": "IMPROVEMENTS",
+        "es": "MEJORAS",
+        "fr": "AMÉLIORATIONS",
+        "de": "VERBESSERUNGEN",
+        "ja": "改善",
+        "zh-cn": "改进",
+        "it": "MIGLIORAMENTI",
+        "ko": "개선 사항",
+        "ru": "УЛУЧШЕНИЯ"
+      },
+      "groups": [
+        {
+          "items": [
+            {
+              "b": {
+                "pt": "Base atualizada:",
+                "en": "Updated base:",
+                "es": "Base actualizada:",
+                "fr": "Base mise à jour :",
+                "de": "Aktualisierte Basis:",
+                "ja": "ベースを更新：",
+                "zh-cn": "基础版本更新：",
+                "it": "Base aggiornata:",
+                "ko": "기반 업데이트:",
+                "ru": "Обновлённая основа:"
+              },
+              "t": {
+                "pt": "o aplicativo recebe as correções mais recentes do projeto General Bots. As telas e o funcionamento continuam os mesmos da 1.1.0.",
+                "en": "the app takes in the latest fixes from the General Bots project. Screens and behaviour stay the same as in 1.1.0.",
+                "es": "la aplicación incorpora las correcciones más recientes del proyecto General Bots. Las pantallas y el funcionamiento siguen siendo los de la 1.1.0.",
+                "fr": "l'application intègre les corrections les plus récentes du projet General Bots. Les écrans et le fonctionnement restent ceux de la 1.1.0.",
+                "de": "Die App übernimmt die neuesten Korrekturen aus dem General-Bots-Projekt. Oberfläche und Verhalten bleiben wie in 1.1.0.",
+                "ja": "General Bots プロジェクトの最新の修正を取り込みました。画面と動作は 1.1.0 と同じです。",
+                "zh-cn": "应用纳入了 General Bots 项目的最新修复。界面和行为与 1.1.0 保持一致。",
+                "it": "l'app riceve le correzioni più recenti del progetto General Bots. Schermate e funzionamento restano quelli della 1.1.0.",
+                "ko": "앱에 General Bots 프로젝트의 최신 수정 사항이 반영되었습니다. 화면과 동작은 1.1.0과 같습니다.",
+                "ru": "приложение получило последние исправления проекта General Bots. Экраны и поведение остались такими же, как в 1.1.0."
+              }
+            },
+            {
+              "b": {
+                "pt": "Sair da conta:",
+                "en": "Signing out:",
+                "es": "Cerrar sesión:",
+                "fr": "Déconnexion :",
+                "de": "Abmelden:",
+                "ja": "サインアウト：",
+                "zh-cn": "退出登录：",
+                "it": "Uscita dall'account:",
+                "ko": "로그아웃:",
+                "ru": "Выход из учётной записи:"
+              },
+              "t": {
+                "pt": "ao sair, ou quando a sessão vence, o aplicativo apaga todas as cópias guardadas do acesso.",
+                "en": "when you sign out, or when the session expires, the app removes every stored copy of the access.",
+                "es": "al cerrar sesión, o cuando la sesión caduca, la aplicación borra todas las copias guardadas del acceso.",
+                "fr": "à la déconnexion, ou quand la session expire, l'application supprime toutes les copies enregistrées de l'accès.",
+                "de": "Beim Abmelden oder wenn die Sitzung abläuft, entfernt die App alle gespeicherten Kopien des Zugangs.",
+                "ja": "サインアウト時、またはセッションの期限切れ時に、保存されているアクセス情報のコピーをすべて削除します。",
+                "zh-cn": "退出登录或会话过期时，应用会删除所有已保存的访问凭据副本。",
+                "it": "all'uscita, o quando la sessione scade, l'app elimina tutte le copie salvate dell'accesso.",
+                "ko": "로그아웃하거나 세션이 만료되면 앱이 저장된 액세스 사본을 모두 삭제합니다.",
+                "ru": "при выходе или по истечении сеанса приложение удаляет все сохранённые копии доступа."
+              }
+            },
+            {
+              "b": {
+                "pt": "Licenças:",
+                "en": "Licenses:",
+                "es": "Licencias:",
+                "fr": "Licences :",
+                "de": "Lizenzen:",
+                "ja": "ライセンス：",
+                "zh-cn": "许可证：",
+                "it": "Licenze:",
+                "ko": "라이선스:",
+                "ru": "Лицензии:"
+              },
+              "t": {
+                "pt": "Configurações > Sobre > Licenças de terceiros traz agora a seção de divulgação para a assinatura digital do aplicativo.",
+                "en": "Settings > About > Third-party licenses now carries the disclosure section for the app's digital signature.",
+                "es": "Settings > About > Third-party licenses incluye ahora la sección de divulgación para la firma digital de la aplicación.",
+                "fr": "Settings > About > Third-party licenses contient désormais la section de divulgation pour la signature numérique de l'application.",
+                "de": "Settings > About > Third-party licenses enthält jetzt den Abschnitt zur Offenlegung für die digitale Signatur der App.",
+                "ja": "Settings > About > Third-party licenses に、アプリのデジタル署名に関する開示セクションが追加されました。",
+                "zh-cn": "Settings > About > Third-party licenses 现在包含与应用数字签名相关的披露部分。",
+                "it": "Settings > About > Third-party licenses contiene ora la sezione di divulgazione per la firma digitale dell'app.",
+                "ko": "Settings > About > Third-party licenses에 앱의 디지털 서명을 위한 공개 섹션이 추가되었습니다.",
+                "ru": "В Settings > About > Third-party licenses появился раздел с раскрытием сведений для цифровой подписи приложения."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "pt": "LIMITAÇÕES CONHECIDAS",
+        "en": "KNOWN LIMITATIONS",
+        "es": "LIMITACIONES CONOCIDAS",
+        "fr": "LIMITATIONS CONNUES",
+        "de": "BEKANNTE EINSCHRÄNKUNGEN",
+        "ja": "既知の制限事項",
+        "zh-cn": "已知限制",
+        "it": "LIMITAZIONI NOTE",
+        "ko": "알려진 제한 사항",
+        "ru": "ИЗВЕСТНЫЕ ОГРАНИЧЕНИЯ"
+      },
+      "groups": [
+        {
+          "items": [
+            {
+              "t": {
+                "pt": "O instalador ainda não tem assinatura digital. O Windows SmartScreen pode avisar ao abrir: clique em \"Mais informações\" e depois em \"Executar assim mesmo\".",
+                "en": "The installer is not digitally signed yet. Windows SmartScreen may warn when you open it: click \"More info\", then \"Run anyway\".",
+                "es": "El instalador aún no tiene firma digital. Windows SmartScreen puede mostrar un aviso al abrirlo: haz clic en «Más información» y luego en «Ejecutar de todas formas».",
+                "fr": "Le programme d'installation n'a pas encore de signature numérique. Windows SmartScreen peut afficher un avertissement à l'ouverture : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
+                "de": "Das Installationsprogramm ist noch nicht digital signiert. Windows SmartScreen kann beim Öffnen warnen: Klicken Sie auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.",
+                "ja": "インストーラーにはまだデジタル署名がありません。開くときに Windows SmartScreen が警告を表示することがあります。「詳細情報」をクリックし、「実行」をクリックしてください。",
+                "zh-cn": "安装程序尚未进行数字签名。打开时 Windows SmartScreen 可能会发出警告：请点击“更多信息”，然后点击“仍要运行”。",
+                "it": "Il programma di installazione non ha ancora una firma digitale. Windows SmartScreen potrebbe mostrare un avviso all'apertura: fai clic su «Ulteriori informazioni» e poi su «Esegui comunque».",
+                "ko": "설치 프로그램에는 아직 디지털 서명이 없습니다. 실행할 때 Windows SmartScreen 경고가 표시될 수 있습니다. '추가 정보'를 클릭한 다음 '실행'을 클릭하세요.",
+                "ru": "Установщик пока не имеет цифровой подписи. При запуске Windows SmartScreen может показать предупреждение: нажмите «Подробнее», затем «Выполнить в любом случае»."
+              }
+            },
+            {
+              "t": {
+                "pt": "O Modo Agente é experimental e precisa do WSL (Subsistema Windows para Linux). A instalação pode pedir para reiniciar o Windows: use Reiniciar, não Desligar.",
+                "en": "Agent Mode is experimental and needs WSL (Windows Subsystem for Linux). Its install may ask you to restart Windows: use Restart, not Shut down.",
+                "es": "Agent Mode es experimental y necesita WSL (Subsistema de Windows para Linux). Su instalación puede pedir que reinicies Windows: usa Reiniciar, no Apagar.",
+                "fr": "Agent Mode est expérimental et nécessite WSL (Sous-système Windows pour Linux). Son installation peut demander de redémarrer Windows : utilisez Redémarrer, pas Arrêter.",
+                "de": "Agent Mode ist experimentell und benötigt WSL (Windows-Subsystem für Linux). Die Installation kann einen Neustart von Windows verlangen: Verwenden Sie „Neu starten“, nicht „Herunterfahren“.",
+                "ja": "Agent Mode は試験的な機能で、WSL（Windows Subsystem for Linux）が必要です。インストール中に Windows の再起動を求められることがあります。「シャットダウン」ではなく「再起動」を使ってください。",
+                "zh-cn": "Agent Mode 目前为实验性功能，需要 WSL（适用于 Linux 的 Windows 子系统）。安装时可能要求重启 Windows：请使用“重启”，不要使用“关机”。",
+                "it": "Agent Mode è sperimentale e richiede WSL (Sottosistema Windows per Linux). L'installazione può chiedere di riavviare Windows: usa Riavvia, non Arresta.",
+                "ko": "Agent Mode는 실험적 기능이며 WSL(Linux용 Windows 하위 시스템)이 필요합니다. 설치 중 Windows를 다시 시작하라는 요청이 나올 수 있습니다. '시스템 종료'가 아니라 '다시 시작'을 사용하세요.",
+                "ru": "Agent Mode пока экспериментальный и требует WSL (подсистема Windows для Linux). При установке может потребоваться перезагрузить Windows: используйте «Перезагрузка», а не «Завершение работы»."
+              }
+            },
+            {
+              "t": {
+                "pt": "Desinstalar o app não remove o ambiente Linux do Modo Agente. Para removê-lo, execute wsl --unregister GeneralBotsLite no Terminal do Windows.",
+                "en": "Uninstalling the app does not remove the Agent Mode Linux environment. To remove it, run wsl --unregister GeneralBotsLite in Windows Terminal.",
+                "es": "Desinstalar la aplicación no elimina el entorno Linux de Agent Mode. Para eliminarlo, ejecuta wsl --unregister GeneralBotsLite en el Terminal de Windows.",
+                "fr": "La désinstallation de l'application ne supprime pas l'environnement Linux d'Agent Mode. Pour le supprimer, exécutez wsl --unregister GeneralBotsLite dans le Terminal Windows.",
+                "de": "Die Deinstallation der App entfernt die Linux-Umgebung von Agent Mode nicht. Um sie zu entfernen, führen Sie wsl --unregister GeneralBotsLite im Windows-Terminal aus.",
+                "ja": "アプリをアンインストールしても、Agent Mode の Linux 環境は削除されません。削除するには、Windows ターミナルで wsl --unregister GeneralBotsLite を実行してください。",
+                "zh-cn": "卸载应用不会删除 Agent Mode 的 Linux 环境。要删除它，请在 Windows 终端中运行 wsl --unregister GeneralBotsLite。",
+                "it": "La disinstallazione dell'app non rimuove l'ambiente Linux di Agent Mode. Per rimuoverlo, esegui wsl --unregister GeneralBotsLite nel Terminale di Windows.",
+                "ko": "앱을 제거해도 Agent Mode의 Linux 환경은 삭제되지 않습니다. 삭제하려면 Windows 터미널에서 wsl --unregister GeneralBotsLite를 실행하세요.",
+                "ru": "Удаление приложения не удаляет Linux-окружение Agent Mode. Чтобы удалить его, выполните wsl --unregister GeneralBotsLite в Терминале Windows."
+              }
+            },
+            {
+              "t": {
+                "pt": "Pastas excluídas vão para a lixeira, mas ainda não há uma tela para ver a lixeira.",
+                "en": "Deleted folders go to the trash, but there is no screen to view the trash yet.",
+                "es": "Las carpetas eliminadas van a la papelera, pero aún no hay una pantalla para verla.",
+                "fr": "Les dossiers supprimés vont dans la corbeille, mais il n'existe pas encore d'écran pour la consulter.",
+                "de": "Gelöschte Ordner landen im Papierkorb, aber es gibt noch keine Ansicht dafür.",
+                "ja": "削除したフォルダーはごみ箱に移動しますが、ごみ箱を表示する画面はまだありません。",
+                "zh-cn": "已删除的文件夹会进入回收站，但目前还没有查看回收站的界面。",
+                "it": "Le cartelle eliminate finiscono nel cestino, ma non c'è ancora una schermata per vederlo.",
+                "ko": "삭제한 폴더는 휴지통으로 이동하지만, 아직 휴지통을 볼 수 있는 화면은 없습니다.",
+                "ru": "Удалённые папки попадают в корзину, но экрана для просмотра корзины пока нет."
+              }
+            },
+            {
+              "t": {
+                "pt": "Quem já tem a 1.0.0 instalada mantém a credencial interna antiga, de 32 dias, renovada a cada vez que o app abre. Se o app ficar mais de 32 dias sem ser aberto, essa credencial vence e não é reemitida: será preciso instalar de novo. Recomendamos instalação limpa da 1.1.1.",
+                "en": "Existing 1.0.0 installs keep the old 32-day internal credential, renewed every time the app opens. If the app stays closed for more than 32 days, that credential expires and is not re-issued: a reinstall is needed. A clean install of 1.1.1 is recommended.",
+                "es": "Las instalaciones existentes de la 1.0.0 conservan la credencial interna anterior, de 32 días, que se renueva cada vez que se abre la aplicación. Si la aplicación pasa más de 32 días sin abrirse, esa credencial caduca y no se vuelve a emitir: será necesario reinstalar. Recomendamos una instalación limpia de la 1.1.1.",
+                "fr": "Les installations 1.0.0 existantes conservent l'ancien identifiant interne de 32 jours, renouvelé à chaque ouverture de l'application. Si l'application reste fermée plus de 32 jours, cet identifiant expire et n'est pas réémis : il faut réinstaller. Nous recommandons une installation propre de la 1.1.1.",
+                "de": "Bestehende 1.0.0-Installationen behalten die alte interne Zugangsberechtigung mit 32 Tagen Gültigkeit, die bei jedem Start der App erneuert wird. Bleibt die App länger als 32 Tage geschlossen, läuft sie ab und wird nicht neu ausgestellt: Dann ist eine Neuinstallation nötig. Wir empfehlen eine saubere Neuinstallation von 1.1.1.",
+                "ja": "1.0.0 をインストール済みの環境では、有効期間 32 日の以前の内部認証情報がそのまま使われ、アプリを開くたびに更新されます。32 日を超えてアプリを開かないと期限が切れ、再発行されないため、再インストールが必要になります。1.1.1 のクリーンインストールをおすすめします。",
+                "zh-cn": "已安装 1.0.0 的用户会保留原有的 32 天内部凭据，每次打开应用时续期。如果超过 32 天未打开应用，该凭据会过期且不会重新签发，需要重新安装。建议全新安装 1.1.1。",
+                "it": "Le installazioni 1.0.0 esistenti mantengono la vecchia credenziale interna da 32 giorni, rinnovata a ogni apertura dell'app. Se l'app resta chiusa per più di 32 giorni, la credenziale scade e non viene riemessa: sarà necessario reinstallare. Consigliamo un'installazione pulita della 1.1.1.",
+                "ko": "이미 1.0.0을 설치한 경우 기존의 32일짜리 내부 자격 증명이 유지되며 앱을 열 때마다 갱신됩니다. 앱을 32일 넘게 열지 않으면 자격 증명이 만료되고 재발급되지 않으므로 다시 설치해야 합니다. 1.1.1을 새로 설치하는 것을 권장합니다.",
+                "ru": "В уже установленной 1.0.0 остаются прежние внутренние учётные данные сроком на 32 дня, которые обновляются при каждом запуске приложения. Если приложение не открывать больше 32 дней, они истекут и не будут выданы заново: потребуется переустановка. Рекомендуем чистую установку 1.1.1."
+              }
+            },
+            {
+              "t": {
+                "pt": "Na 1.0.0, \"Procurar atualizações\" não encontra a 1.1.1: baixe o instalador pela página da versão. A atualização não é automática: o instalador é baixado pelo navegador e você o executa.",
+                "en": "In 1.0.0, \"Check for updates\" does not find 1.1.1: download the installer from the release page. Updating is not automatic: the browser downloads the installer and you run it.",
+                "es": "En la 1.0.0, «Check for updates» no encuentra la 1.1.1: descarga el instalador desde la página de la versión. La actualización no es automática: el navegador descarga el instalador y tú lo ejecutas.",
+                "fr": "Dans la 1.0.0, « Check for updates » ne trouve pas la 1.1.1 : téléchargez le programme d'installation depuis la page de la version. La mise à jour n'est pas automatique : le navigateur télécharge le programme d'installation et vous l'exécutez.",
+                "de": "In 1.0.0 findet „Check for updates“ die Version 1.1.1 nicht: Laden Sie das Installationsprogramm von der Release-Seite herunter. Das Update erfolgt nicht automatisch: Der Browser lädt das Installationsprogramm herunter, und Sie führen es aus.",
+                "ja": "1.0.0 の「Check for updates」は 1.1.1 を見つけられません。リリースページからインストーラーをダウンロードしてください。更新は自動ではありません。ブラウザーがインストーラーをダウンロードし、ご自身で実行します。",
+                "zh-cn": "在 1.0.0 中，“Check for updates”找不到 1.1.1：请从版本发布页面下载安装程序。更新不是自动的：由浏览器下载安装程序，再由您运行。",
+                "it": "Nella 1.0.0, «Check for updates» non trova la 1.1.1: scarica il programma di installazione dalla pagina della versione. L'aggiornamento non è automatico: il browser scarica il programma di installazione e sei tu a eseguirlo.",
+                "ko": "1.0.0의 'Check for updates'는 1.1.1을 찾지 못합니다. 릴리스 페이지에서 설치 프로그램을 내려받으세요. 업데이트는 자동이 아닙니다. 브라우저가 설치 프로그램을 내려받고 사용자가 직접 실행합니다.",
+                "ru": "В версии 1.0.0 «Check for updates» не находит 1.1.1: скачайте установщик со страницы выпуска. Обновление не автоматическое: браузер скачивает установщик, а вы запускаете его."
+              }
+            },
+            {
+              "t": {
+                "pt": "O motor local usa a placa de vídeo apenas em computadores com placa NVIDIA. Com placas AMD ou Intel, ele usa só o processador.",
+                "en": "The local engine uses the graphics card only on computers with an NVIDIA card. With AMD or Intel cards, it uses only the processor.",
+                "es": "El motor local usa la tarjeta gráfica solo en equipos con una tarjeta NVIDIA. Con tarjetas AMD o Intel, usa solo el procesador.",
+                "fr": "Le moteur local n'utilise la carte graphique que sur les ordinateurs dotés d'une carte NVIDIA. Avec les cartes AMD ou Intel, il n'utilise que le processeur.",
+                "de": "Die lokale Engine nutzt die Grafikkarte nur auf Computern mit NVIDIA-Karte. Mit AMD- oder Intel-Karten nutzt sie nur den Prozessor.",
+                "ja": "ローカルエンジンがグラフィックカードを使うのは、NVIDIA カードを搭載したパソコンだけです。AMD または Intel のカードでは、プロセッサーのみを使います。",
+                "zh-cn": "本地引擎仅在配有 NVIDIA 显卡的电脑上使用显卡。使用 AMD 或 Intel 显卡时，它只使用处理器。",
+                "it": "Il motore locale usa la scheda grafica solo sui computer con una scheda NVIDIA. Con schede AMD o Intel, usa solo il processore.",
+                "ko": "로컬 엔진은 NVIDIA 카드가 있는 컴퓨터에서만 그래픽 카드를 사용합니다. AMD 또는 Intel 카드에서는 프로세서만 사용합니다.",
+                "ru": "Локальный движок использует видеокарту только на компьютерах с видеокартой NVIDIA. С видеокартами AMD или Intel он использует только процессор."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
