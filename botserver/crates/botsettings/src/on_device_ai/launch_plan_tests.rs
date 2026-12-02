@@ -10,6 +10,10 @@ fn the_card_is_in_use_only_when_a_gpu_backend_loaded() {
     let cuda = "load_backend: loaded CUDA backend from C:\\x\\ggml-cuda.dll\nload_backend: loaded CPU backend from C:\\x\\ggml-cpu-haswell.dll\n";
     assert_eq!(gpu_in_use(cuda, None), Some(true));
     assert_eq!(gpu_in_use("load_backend: loaded Vulkan backend from x\n", None), Some(true));
+    let cuda_all = format!("{cuda}load_tensors: offloaded 29/29 layers to GPU\n");
+    assert_eq!(gpu_in_use(&cuda_all, Some(4000)), Some(true));
+    let cuda_none = format!("{cuda}load_tensors: offloaded 0/29 layers to GPU\n");
+    assert_eq!(gpu_in_use(&cuda_none, Some(40)), Some(false));
     assert_eq!(gpu_in_use("no backend lines", Some(4200)), Some(true));
     assert_eq!(gpu_in_use("no backend lines", Some(40)), Some(false));
     assert_eq!(gpu_in_use("", None), None);

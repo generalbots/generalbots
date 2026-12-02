@@ -125,13 +125,15 @@ const GPU_LOAD_MIN_MIB: u64 = 512;
 
 /// Whether the engine runs on the card, from what it wrote since its start:
 /// `load_backend: loaded CUDA backend from …` (or Vulkan) says yes, only
-/// CPU/RPC backend lines say no; the "offloaded N/M layers to GPU" line is
-/// not used, the CPU build prints it too. Without backend lines, the video
-/// memory the load took decides.
+/// CPU/RPC backend lines say no. The "offloaded N/M layers to GPU" line
+/// alone proves nothing, the CPU build prints it too; with a graphics
+/// backend loaded, "offloaded 0/M" means no layer went to the card. Without
+/// backend lines, the video memory the load took decides.
 pub fn gpu_in_use(log_text: &str, used_vram_mib: Option<u64>) -> Option<bool> {
     let backends: Vec<&str> = log_text.lines().filter(|line| line.contains("load_backend: loaded ")).collect();
     if backends.iter().any(|line| line.contains("loaded CUDA backend") || line.contains("loaded Vulkan backend")) {
-        return Some(true);
+        let no_layer_on_card = matches!(parse_offloaded_layers(log_text), Some((0, _)));
+        return Some(!no_layer_on_card);
     }
     if !backends.is_empty() {
         return Some(false);
