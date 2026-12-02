@@ -2,7 +2,7 @@ use axum::{
     extract::{Form, Path, State},
     http::StatusCode,
     response::{Html, IntoResponse, Json},
-    routing::{delete, get, post},
+    routing::{get, post},
     Router,
 };
 use futures::{SinkExt, StreamExt};
@@ -26,7 +26,9 @@ pub mod conversation_calls;
 pub mod dashboard;
 pub mod recording;
 pub(crate) mod recording_access;
+pub mod recording_file_routes;
 pub mod recording_routes;
+pub mod recording_transcript_routes;
 pub mod room_persistence;
 pub mod join_membership;
 pub mod service;

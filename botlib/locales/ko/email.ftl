@@ -218,3 +218,6 @@ mail-recipient-suggestions = Recipient suggestions
 
 # Compose attachment action (#3100)
 mail-remove-attachment = 첨부파일 삭제
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = 첨부 파일 있음

@@ -218,3 +218,6 @@ mail-recipient-suggestions = Recipient suggestions
 
 # Compose attachment action (#3100)
 mail-remove-attachment = Supprimer la pièce jointe
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = Contient des pièces jointes

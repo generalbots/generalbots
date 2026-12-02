@@ -173,17 +173,13 @@ impl RecordingService {
             log::warn!("Recording: failed to broadcast Stopped event: {e}");
         }
 
-        // Start processing
-        self.process_recording(request.recording_id).await?;
-
-        // Start transcription if requested
-        if request
-            .start_transcription
-            .unwrap_or(self.config.auto_transcribe)
-        {
-            self.start_transcription(request.recording_id, session.webinar_id, None)
-                .await?;
-        }
+        // #3049 — the client captured the audio and uploads it next; the row
+        // stays `processing` until that upload finalises it. Marking it `ready`
+        // here pointed at a drive object nobody had written, so every download
+        // answered 404. Transcription is on demand (the transcribe route), not
+        // an automatic simulated job.
+        self.mark_processing(request.recording_id, session.webinar_id)
+            .await?;
 
         Ok(WebinarRecording {
             id: request.recording_id,
@@ -207,7 +203,14 @@ impl RecordingService {
         })
     }
 
-    async fn process_recording(&self, recording_id: Uuid) -> Result<(), RecordingError> {
+    /// Publishes the authenticated stream URL while the audio is still being
+    /// uploaded. The row is not `ready` until [`Self::finalize_upload`] stores
+    /// the bytes, which is what the stream route checks.
+    async fn mark_processing(
+        &self,
+        recording_id: Uuid,
+        room_id: Uuid,
+    ) -> Result<(), RecordingError> {
         if let Err(e) = self
             .event_sender
             .send(RecordingEvent::ProcessingStarted { recording_id })
@@ -215,20 +218,8 @@ impl RecordingService {
             log::warn!("Recording: failed to broadcast ProcessingStarted event: {e}");
         }
 
-        // In production, this would:
-        // 1. Convert raw recording to final format (MP4/WebM)
-        // 2. Generate multiple quality versions
-        // 3. Generate thumbnails
-        // 4. Upload to cloud storage
-        // 5. Update database with URLs
-
-        // The recording object is streamed by the server from OtterIO drive at
-        // `meet/recordings/{recording_id}.webm`; the file/download URLs point
-        // at the authenticated server routes (see recording_routes.rs) so the
-        // client never touches storage credentials directly.
-        let file_url = format!("/api/meet/recordings/{recording_id}/file");
-        let download_url = format!("/api/meet/recordings/{recording_id}/file");
-        self.update_recording_processed(recording_id, &file_url, &download_url)
+        let file_url = format!("/api/meet/rooms/{room_id}/recordings/{recording_id}/file");
+        self.update_recording_file_url(recording_id, &file_url)
             .await?;
 
         if let Err(e) = self.event_sender.send(RecordingEvent::ProcessingCompleted {
@@ -239,6 +230,17 @@ impl RecordingService {
         }
 
         Ok(())
+    }
+
+    /// Marks a stopped recording `ready` once its audio reached drive (#3049).
+    pub async fn finalize_upload(
+        &self,
+        recording_id: Uuid,
+        file_size_bytes: u64,
+    ) -> Result<WebinarRecording, RecordingError> {
+        self.update_recording_uploaded(recording_id, file_size_bytes)
+            .await?;
+        self.get_recording(recording_id).await
     }
 
     pub async fn start_transcription(

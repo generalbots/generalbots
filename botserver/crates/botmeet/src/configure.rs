@@ -9,37 +9,56 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route(ApiUrls::MEET_ROOM_BY_ID, get(get_room))
         .route(ApiUrls::MEET_JOIN, post(join_room))
         .route(ApiUrls::MEET_TRANSCRIPTION, post(start_transcription))
+        // #3049 — these paths must use axum's `:param` syntax. `ApiUrls` spells
+        // them with `{param}` (axum 0.8 syntax), so on axum 0.7 every recording
+        // endpoint was registered as a literal path and answered 404.
+        // The collection routes are room-scoped: `/api/meet/recordings/:id` is
+        // already taken by the minutes surface, and a room scope also lets the
+        // handler prove the recording belongs to that room.
         .route(
-            ApiUrls::MEET_RECORDING_START,
+            "/api/meet/rooms/:id/recording/start",
             post(recording_routes::start_recording),
         )
         .route(
-            ApiUrls::MEET_RECORDING_STOP,
+            "/api/meet/rooms/:id/recording/stop",
             post(recording_routes::stop_recording),
         )
         .route(
-            ApiUrls::MEET_RECORDING_PAUSE,
+            "/api/meet/rooms/:id/recording/:recording_id/pause",
             post(recording_routes::pause_recording),
         )
         .route(
-            ApiUrls::MEET_RECORDING_RESUME,
+            "/api/meet/rooms/:id/recording/:recording_id/resume",
             post(recording_routes::resume_recording),
         )
         .route(
-            ApiUrls::MEET_RECORDINGS_LIST,
-            get(recording_routes::list_recordings),
+            "/api/meet/rooms/:id/recordings",
+            get(recording_file_routes::list_recordings),
         )
         .route(
-            ApiUrls::MEET_RECORDING_GET,
-            get(recording_routes::get_recording),
+            "/api/meet/rooms/:id/recordings/:recording_id",
+            get(recording_file_routes::get_recording)
+                .delete(recording_file_routes::delete_recording),
         )
         .route(
-            ApiUrls::MEET_RECORDING_FILE,
-            get(recording_routes::get_recording_file),
+            "/api/meet/rooms/:id/recordings/:recording_id/file",
+            get(recording_file_routes::get_recording_file),
         )
         .route(
-            ApiUrls::MEET_RECORDING_DELETE,
-            delete(recording_routes::delete_recording),
+            "/api/meet/rooms/:id/recordings/:recording_id/upload",
+            post(recording_file_routes::upload_recording).layer(
+                axum::extract::DefaultBodyLimit::max(
+                    recording_file_routes::MAX_RECORDING_BYTES,
+                ),
+            ),
+        )
+        .route(
+            "/api/meet/rooms/:id/recordings/:recording_id/transcribe",
+            post(recording_transcript_routes::transcribe_recording),
+        )
+        .route(
+            "/api/meet/rooms/:id/recordings/:recording_id/transcription",
+            get(recording_transcript_routes::get_transcription),
         )
         .route(ApiUrls::MEET_TOKEN, post(get_meeting_token))
         .route(ApiUrls::MEET_INVITE, post(send_meeting_invites))

@@ -218,3 +218,6 @@ mail-recipient-suggestions = Recipient suggestions
 
 # Compose attachment action (#3100)
 mail-remove-attachment = 添付ファイルを削除
+
+# Message list marker for a message that carries parts (#3075)
+mail-has-attachment = 添付ファイルあり
