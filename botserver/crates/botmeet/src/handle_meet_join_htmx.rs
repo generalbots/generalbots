@@ -51,18 +51,22 @@ pub async fn handle_meet_join_htmx(
     let room = room_id_for(&room);
 
     let service = shared_meeting_service(&state);
-    let _ = &code;
-    // #3047 — a meeting code is a room id. Joining a code that has not been
-    // created yet used to fail and fall through to a success response with no
-    // membership at all; create it on demand so the code actually joins.
-    if service.join_room(&room, name.clone(), participant_id.clone()).await.is_err() {
-        if let Err(error) = service.ensure_room(&room, &room, &name).await {
-            log::warn!("meet ensure_room for {room} failed: {error}");
-        }
-    }
-    match shared_meeting_service(&state)
-        .join_room(&room, name.clone(), participant_id)
+    // #3047 — a meeting code maps to a stable room UUID. Join once; only when
+    // the room does not exist yet create it and retry, so a normal join never
+    // appends the same participant twice (the roster showed duplicates).
+    let joined = match service
+        .join_room(&room, name.clone(), participant_id.clone())
         .await
+    {
+        Ok(participant) => Ok(participant),
+        Err(_) => {
+            if let Err(error) = service.ensure_room(&room, &room, &name).await {
+                log::warn!("meet ensure_room for {room} failed: {error}");
+            }
+            service.join_room(&room, name.clone(), participant_id).await
+        }
+    };
+    match joined
     {
         Ok(participant) => {
             if let Some(user) = authenticated.as_ref() {

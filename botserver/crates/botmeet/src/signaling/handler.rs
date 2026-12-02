@@ -315,6 +315,9 @@ async fn handle_signaling_socket_inner(
                 info!("Room {room_id} empty, removed");
             }
         }
+        // #3046 — broadcast_to_room takes rooms.read(); holding the write guard
+        // here deadlocked signaling for the whole process on the first leave.
+        drop(guard);
         broadcast_to_room(
             &rooms,
             &room_id,
