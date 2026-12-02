@@ -106,7 +106,7 @@ function scheduleTasksInit() {
       }
     });
   }
-  if (typeof rt.setupListeners !== "function") {
+  if (typeof rt.setupListeners !== "function" || typeof addAgentLog !== "function") {
     if (rt.initRetries++ < 40) setTimeout(scheduleTasksInit, 50);
     return;
   }
@@ -114,10 +114,7 @@ function scheduleTasksInit() {
   initTasksApp();
 }
 
-// Open the socket only after this page's modules parse: a frame delivered
-// mid-parse called helpers the later modules had not defined yet.
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scheduleTasksInit);
-else setTimeout(scheduleTasksInit, 100);
+setTimeout(scheduleTasksInit, 100);
 
 function initTasksApp() {
   // Only init WebSocket if not already connected
