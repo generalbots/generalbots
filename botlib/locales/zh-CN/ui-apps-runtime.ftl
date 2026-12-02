@@ -657,3 +657,10 @@ slides-deck-refine-needed = 请先输入修改命令。
 slides-deck-refining = 正在应用修改…
 slides-deck-refined = 已应用修改：{action}
 slides-deck-refine-error = 修改被拒绝。
+
+# CRM quote/order approval (#3077)
+crm-approve = 批准
+crm-approved = 已批准
+crm-approve-failed = 批准失败
+crm-quote-product = 产品
+crm-quote-no-product = 无目录产品

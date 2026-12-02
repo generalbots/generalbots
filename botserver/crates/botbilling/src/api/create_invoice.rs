@@ -110,11 +110,14 @@ pub async fn create_invoice(
 }
 pub async fn list_invoices(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<BillingInvoice>>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3077 — list the caller's own branch (same rule as the UI fragments).
+    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 

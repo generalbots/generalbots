@@ -877,3 +877,10 @@ slides-deck-refine-needed = Сначала напишите команду из�
 slides-deck-refining = Применение изменения…
 slides-deck-refined = Изменение применено: {action}
 slides-deck-refine-error = Изменение отклонено.
+
+# CRM quote/order approval (#3077)
+crm-approve = Утвердить
+crm-approved = Утверждено
+crm-approve-failed = Не удалось утвердить
+crm-quote-product = Товар
+crm-quote-no-product = Нет товара в каталоге

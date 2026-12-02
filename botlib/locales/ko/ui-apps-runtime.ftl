@@ -852,3 +852,10 @@ slides-deck-refine-needed = 먼저 수정 명령을 입력하세요.
 slides-deck-refining = 수정 적용 중…
 slides-deck-refined = 수정 적용됨: {action}
 slides-deck-refine-error = 수정이 거부되었습니다.
+
+# CRM quote/order approval (#3077)
+crm-approve = 승인
+crm-approved = 승인됨
+crm-approve-failed = 승인하지 못했습니다
+crm-quote-product = 제품
+crm-quote-no-product = 카탈로그 제품 없음

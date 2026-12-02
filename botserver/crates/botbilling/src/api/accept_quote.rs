@@ -68,12 +68,17 @@ pub async fn delete_quote(
 }
 pub async fn get_billing_stats(
     State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
 ) -> Result<Json<BillingStats>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state.pool, &state.get_default_bot);
+    // #3077 — the same caller scope the billing UI fragments use: a reader sees
+    // the invoices of their own verified branch, never another tenant's and
+    // never the global default when their token already names a branch.
+    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
     let today = Utc::now().date_naive();
 
     let invoices: Vec<BillingInvoice> = billing_invoices::table
@@ -132,6 +137,14 @@ pub async fn get_billing_stats(
         invoice_count: invoices.len() as i64,
         payment_count: payments.len() as i64,
         overdue_count,
+        // #3077 — everything issued but not voided, the figure that reconciles
+        // against the approved quote/order. `total_revenue` stays payments-only
+        // (cash received), so the two numbers never double count each other.
+        invoiced_total: invoices
+            .iter()
+            .filter(|i| i.status != "voided")
+            .map(|i| bd_to_f64(&i.total))
+            .sum(),
     };
 
     Ok(Json(stats))

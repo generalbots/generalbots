@@ -157,6 +157,26 @@ pub(super) static CRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
             path: "/api/crm/orders",
             summary: "List CRM orders (former /api/sales/orders)",
         },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/quotes",
+            summary: "Create a quote from a deal (deal_id, product_id, amount, currency) — amount/currency/tax inherit from the product or deal",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/orders",
+            summary: "Create an order from a deal (deal_id, product_id, total, currency) — total/currency/tax inherit from the product or deal",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/quotes/:id/approve",
+            summary: "Approve a quote and raise one billing invoice for its deal (idempotent; 409 when the deal is already invoiced for another amount)",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/crm/orders/:id/approve",
+            summary: "Approve an order and raise one billing invoice for its deal (idempotent; 409 when the deal is already invoiced for another amount)",
+        },
         // Marketing campaigns, lists and templates
         ApiEndpoint {
             method: "GET",

@@ -129,6 +129,32 @@ crm.gbai/
 
 ---
 
+## Quotes, Orders and Billing
+
+A quote or order is the billable document raised from a deal. The CRM Quotes &
+Orders tab (`/api/crm/quotes`, `/api/crm/orders`) stores it against the deal, the
+contact and the account, and approval turns it into a receivable in Billing.
+
+| Step | What happens |
+|------|--------------|
+| Create | `POST /api/crm/quotes` or `POST /api/crm/orders` with `deal_id` (and optionally `product_id`). A `deal_id` that is not visible to the caller's workspace is rejected. |
+| Inherit | When the caller omits them, the amount comes from the catalog product or the deal value, the currency from the product/deal, and the tax rate from the product. |
+| Approve | `POST /api/crm/{quotes,orders}/:id/approve` marks the document `approved` and raises **one** invoice for its deal. |
+| Compare | The Billing dashboard and `/api/billing/stats` report the same figure for every member of the workspace: `invoiced_total` (issued, not voided) reconciles with the approved document; `total_revenue` stays cash received. |
+
+Reconciliation rules:
+
+- **One invoice per deal.** A quote and its order — or a repeated approval — reuse
+  the same invoice instead of counting the deal twice.
+- **Conflicts are explicit.** Approving a second document for an already invoiced
+  deal with a different amount answers `409` instead of silently overwriting.
+- **Currency and tax are carried, not re-guessed.** The invoice keeps the
+  document's currency and tax rate instead of falling back to the billing default.
+- **Tenant scoped.** Quote, order and invoice lists resolve the caller's verified
+  branch, so two users of the same workspace see identical rows and figures.
+
+---
+
 ## Pipeline Stages
 
 | Stage | Probability | Description |

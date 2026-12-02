@@ -1,4 +1,4 @@
-pub(crate) use axum::{ extract::{Path, Query, State}, http::StatusCode, routing::{get, put}, Json, Router, };
+pub(crate) use axum::{ extract::{Path, Query, State}, http::{HeaderMap, StatusCode}, routing::{get, put}, Json, Router, };
 pub(crate) use chrono::{Datelike, NaiveDate, Utc};
 pub(crate) use diesel::prelude::*;
 pub(crate) use std::sync::Arc;

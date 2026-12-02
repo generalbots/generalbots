@@ -870,3 +870,10 @@ slides-deck-refine-needed = Escribe primero el comando de refinado.
 slides-deck-refining = Aplicando el refinado…
 slides-deck-refined = Refinado aplicado: {action}
 slides-deck-refine-error = El refinado fue rechazado.
+
+# CRM quote/order approval (#3077)
+crm-approve = Aprobar
+crm-approved = Aprobado
+crm-approve-failed = No se pudo aprobar
+crm-quote-product = Producto
+crm-quote-no-product = Sin producto del catálogo

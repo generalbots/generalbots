@@ -5,25 +5,9 @@ use diesel::RunQueryDsl;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
+use crate::branch::resolve_branch;
 use crate::db;
 use crate::storage::ensure_schema_sync;
-
-/// Resolves the caller's tenant branch (#734, #3077).
-///
-/// The server-minted `branch_id` claim wins; a verified token without that
-/// claim (older logins, tokens minted before the claim existed) is resolved
-/// through the shared CRM scope: JWT email (or suite session email) →
-/// `crm_contacts.branch_id` → user→org→branch binding. Only the nil global
-/// branch is the last resort, and every query stays constrained to whatever
-/// was resolved, so a tenant can never see another tenant's rows.
-fn resolve_branch(
-    headers: &HeaderMap,
-    pool: &diesel::r2d2::Pool<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
-) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers)
-        .or_else(|| botsecurity_core::scope::branch_from_jwt_pool(headers, pool))
-        .unwrap_or_else(Uuid::nil)
-}
 
 pub async fn list_deals(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
