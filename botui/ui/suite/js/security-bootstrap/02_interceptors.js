@@ -22,8 +22,8 @@
 
   function hasSession() {
     try {
-      var t = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
-      return !!(t || (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()));
+      if (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) return true;
+      return !!(window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken());
     } catch (e) {
       return false;
     }
