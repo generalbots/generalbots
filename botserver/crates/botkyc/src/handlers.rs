@@ -79,6 +79,11 @@ fn build_state_change_audit(
 /// mandatory to reject.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct UpdateVerification {
+    // The verb routes (`/verify`, `/reject`) carry the status in the path and
+    // send only `{confirmed, reason}`; a required field here made that body
+    // fail deserialisation, and `Option<Json<_>>` silently fell back to
+    // `confirmed: false` — so a confirmed decision still answered 428.
+    #[serde(default)]
     pub status: String,
     #[serde(default)]
     pub documents: Option<Vec<String>>,
