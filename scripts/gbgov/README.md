@@ -29,9 +29,10 @@ and every asset sits next to it under its `file` name.
 
 ## The WSL root filesystem
 
-Debian 13 (trixie), `minbase` plus systemd, Incus (`incus-base` +
-`incus-client` from Debian main, containers only, no QEMU), dnsmasq, nftables,
-lxcfs and ca-certificates. Packages come from one snapshot.debian.org
+Debian 13 (trixie), `minbase` plus systemd (with `libpam-systemd`,
+`dbus-user-session` and `kmod`), Incus (`incus-base` + `incus-client` from
+Debian main, containers only, no QEMU), dnsmasq, nftables, lxcfs and
+ca-certificates. Packages come from one snapshot.debian.org
 timestamp (`DEFAULT_SNAPSHOT` in `build_wsl_rootfs.sh`); `SOURCE_DATE_EPOCH`
 is that timestamp, so the same inputs give the same tarball. After import the
 distro's apt points at deb.debian.org (trixie, trixie-updates,
@@ -55,6 +56,16 @@ Inside the distro:
   `running`, `ok` or `failed: <reason>`. After `ok` the file
   `/var/lib/generalbots/incus-firstboot.done` exists. A failure keeps the unit
   enabled; `systemctl start gb-incus-firstboot` retries.
+- `/etc/tmpfiles.d/gb-incus-stale-pids.conf` removes, once per boot, the
+  process ids Incus saved under `/var/lib/incus/networks/*/` (dnsmasq,
+  forkdns). WSL stops an idle distro after some seconds and starts it again
+  with the same low process ids; Incus kills the saved id at start, which was
+  then a thread of the daemon itself (runtime 1.0.1: every cold start ended in
+  `Get "http://unix.socket/1.0": EOF`).
+- `libpam-systemd`, `dbus-user-session` and a lingering root session
+  (`/var/lib/systemd/linger/root`): without them WSL waits 10 s for root's
+  user session at every start of the distro. `kmod` is the `modprobe` that
+  systemd and Incus call.
 - `/usr/lib/generalbots/agent-runtime-release` (KEY=value):
   `GB_AGENT_RUNTIME_VERSION`, `GB_DEBIAN_SUITE`, `GB_DEBIAN_SNAPSHOT`,
   `GB_INCUS_VERSION`. The app compares the version with the manifest to offer

@@ -41,9 +41,12 @@ DRY_RUN=0
 # Everything beyond minbase. incus-base runs containers only (the `incus`
 # package adds QEMU for virtual machines, which WSL does not need);
 # dnsmasq-base is only a Recommends of incus-base but the NAT bridge needs it for
-# DHCP and DNS.
+# DHCP and DNS. libpam-systemd and dbus-user-session give root the systemd
+# user session WSL waits for at every start of the distro (without them each
+# start costs a 10 s timeout); kmod is the modprobe that systemd and Incus
+# call for kernel modules.
 PACKAGES=(
-    systemd systemd-sysv dbus
+    systemd systemd-sysv dbus libpam-systemd dbus-user-session kmod
     ca-certificates debian-archive-keyring
     incus-base incus-client dnsmasq-base lxcfs uidmap
     nftables iproute2 squashfs-tools xz-utils zstd
@@ -142,6 +145,8 @@ gzip -n -9 -c "$TAR" > "$OUT"
 tar -tzf "$OUT" | sed 's#^\./##' > "$WORK/members"
 for member in etc/wsl.conf etc/systemd/system/gb-incus-firstboot.service \
     etc/systemd/system/multi-user.target.wants/gb-incus-firstboot.service \
+    etc/tmpfiles.d/gb-incus-stale-pids.conf var/lib/systemd/linger/root \
+    usr/lib/x86_64-linux-gnu/security/pam_systemd.so usr/sbin/modprobe \
     usr/local/libexec/gb-incus-firstboot usr/local/share/generalbots/incus-preseed.yaml \
     usr/lib/generalbots/agent-runtime-release usr/bin/incus; do
     grep -qxF "$member" "$WORK/members" || die "the tarball has no $member"

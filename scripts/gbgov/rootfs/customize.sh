@@ -20,6 +20,14 @@ install -D -o root -g root -m 0755 "$OVERLAY/usr/local/libexec/gb-incus-firstboo
     "$ROOT/usr/local/libexec/gb-incus-firstboot"
 install -D -o root -g root -m 0644 "$OVERLAY/usr/local/share/generalbots/incus-preseed.yaml" \
     "$ROOT/usr/local/share/generalbots/incus-preseed.yaml"
+install -D -o root -g root -m 0644 "$OVERLAY/etc/tmpfiles.d/gb-incus-stale-pids.conf" \
+    "$ROOT/etc/tmpfiles.d/gb-incus-stale-pids.conf"
+
+# WSL waits up to 10 s at every start of the distro for root's systemd user
+# session. Lingering starts that session at boot instead of at the first
+# login, which can run before the system bus is up and then never gets one.
+install -d -o root -g root -m 0755 "$ROOT/var/lib/systemd/linger"
+: > "$ROOT/var/lib/systemd/linger/root"
 
 chroot "$ROOT" systemctl enable gb-incus-firstboot.service
 # systemd-firstboot prompts on the console for locale/keymap/root password
