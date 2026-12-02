@@ -48,6 +48,10 @@ TOKEN_PATH_PARTS = ("css/base/", "public/themes/")
 # Exact suite-relative paths, not basenames: a component stylesheet that merely
 # shares a token filename must never inherit the exemption.
 TOKEN_FILE_PATHS = frozenset({
+    # The `--id-*` identity tokens themselves: colour literals here ARE the
+    # definition (accent.js replaces the accent ones at runtime), so this is a
+    # token file by the same rule the list above encodes.
+    "identity/tokens.css",
     "css/identity-tokens.css",
     "css/config-colors.css",
     "css/palette-tokens.css",
