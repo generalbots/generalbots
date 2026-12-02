@@ -976,6 +976,8 @@ weba-created = Site created:
 weba-published = Site published.
 weba-unpublished = Site unpublished.
 weba-error = Could not load sites: 
+weba-submissions-count = 送信: 
+weba-submissions-campaign = キャンペーン: 
 theme-high-contrast = ハイコントラスト
 
 # Shell switching (assistant / windowed suite)

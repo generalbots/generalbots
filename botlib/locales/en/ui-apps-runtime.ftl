@@ -523,6 +523,11 @@ campaigns-publishing = Publishing…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 Publish
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Edit Campaign
+campaigns-create-title = Create Campaign
+campaigns-published-totals = Published: { $sent } sent, { $failed } failed, { $skipped } skipped across { $channels }.
+campaigns-published-errors = No provider for: { $channels }. Nothing was sent on those channels.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI Image Generator

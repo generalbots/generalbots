@@ -296,6 +296,11 @@ campaigns-publishing = Wird veröffentlicht…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 Veröffentlichen
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Kampagne bearbeiten
+campaigns-create-title = Kampagne erstellen
+campaigns-published-totals = Veröffentlicht: { $sent } gesendet, { $failed } fehlgeschlagen, { $skipped } übersprungen über { $channels }.
+campaigns-published-errors = Kein Anbieter für: { $channels }. Auf diesen Kanälen wurde nichts gesendet.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 KI-Bildgenerator

@@ -7,7 +7,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use diesel::prelude::*;
@@ -40,6 +40,7 @@ pub struct PublishRequest {
 
 pub async fn publish_campaign(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(campaign_id): Path<Uuid>,
     Json(req): Json<PublishRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -52,6 +53,7 @@ pub async fn publish_campaign(
         .filter(marketing_campaigns::id.eq(campaign_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
+    crate::campaigns::authorize_campaign(&campaign, &mut conn, &headers)?;
 
     let (_, _, bot_id) = state.get_scope();
     let metrics = campaign.metrics.clone().unwrap_or_else(|| serde_json::json!({}));

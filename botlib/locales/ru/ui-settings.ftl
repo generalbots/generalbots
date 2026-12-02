@@ -976,6 +976,8 @@ weba-created = Создана площадка:
 weba-published = Опубликовано.
 weba-unpublished = Место не опубликовано.
 weba-error = Невозможно загрузить места:
+weba-submissions-count = Отправки: 
+weba-submissions-campaign = Кампания: 
 theme-high-contrast = Высокий контраст
 
 # Shell switching (assistant / windowed suite)

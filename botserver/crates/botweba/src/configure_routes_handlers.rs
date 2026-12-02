@@ -33,12 +33,31 @@ pub(super) async fn create_app(
 ) -> Json<WebApp> {
     let now = chrono::Utc::now();
     let id = Uuid::new_v4();
-    let slug = slugify(&req.name);
+    // The caller's slug wins when it survives `slugify`; otherwise the name is
+    // the address, and a name with no usable characters still gets a stable
+    // public URL (#3078).
+    let requested = req
+        .slug
+        .as_deref()
+        .map(slugify)
+        .filter(|slug| !slug.is_empty())
+        .unwrap_or_else(|| slugify(&req.name));
+    let base = if requested.is_empty() {
+        format!("site-{}", id.to_string().chars().take(8).collect::<String>())
+    } else {
+        requested.chars().take(60).collect()
+    };
+    // Two sites may never own the same public URL: the published snapshot is
+    // looked up by slug, so a duplicate would make one hotsite unreachable.
+    let slug = {
+        let apps = state.apps.read().await;
+        unique_slug(apps.values().map(|app| app.slug.as_str()), &base)
+    };
 
     let app = WebApp {
         id,
         name: req.name,
-        slug,
+        slug: slug.clone(),
         description: req.description,
         template: req.template.unwrap_or_else(WebAppTemplate::default),
         status: WebAppStatus::Draft,
@@ -47,14 +66,36 @@ pub(super) async fn create_app(
         updated_at: now,
     };
 
+    // A site without a page publishes an empty snapshot and `/render/{slug}`
+    // answers "Page not found" (#3078). Seed the lead form that the campaign
+    // link and the CRM capture path expect.
+    let page = index_page(app.id, &slug, app.name.as_str());
+    let name = app.name.clone();
     state.apps.write().await.insert(id, app.clone());
+    state.pages.write().await.insert(page.id, page);
     state.persist().await;
+    log::info!("WEBA site {slug} created with seeded index page ({name})");
 
     Json(app)
 }
 
-pub(super) async fn get_app(
-    State(state): State<Arc<WebaState>>,
+/// First free slug at or after `base`, so a second site with the same name is
+/// still reachable (`promo`, `promo-2`, …).
+fn unique_slug<'a>(taken: impl Iterator<Item = &'a str>, base: &str) -> String {
+    let taken: Vec<&str> = taken.collect();
+    if !taken.contains(&base) {
+        return base.to_string();
+    }
+    for suffix in 2..1000 {
+        let candidate = format!("{base}-{suffix}");
+        if !taken.contains(&candidate.as_str()) {
+            return candidate;
+        }
+    }
+    format!("{base}-{}", Uuid::new_v4().simple())
+}
+
+pub(super) async fn get_app(    State(state): State<Arc<WebaState>>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<WebApp>, StatusCode> {
     state
@@ -111,19 +152,35 @@ pub(super) async fn delete_app(
     State(state): State<Arc<WebaState>>,
     Path(id): Path<Uuid>,
 ) -> StatusCode {
-    let mut apps = state.apps.write().await;
-    let mut pages = state.pages.write().await;
-    pages.retain(|_, page| page.app_id != id);
-    let removed = apps.remove(&id).is_some();
-    drop(pages);
-    drop(apps);
-    state.published.write().await.remove(&id);
-    if removed {
-        state.persist().await;
+    // Submissions and clicks belong to the site, not to the store: deleting the
+    // page must delete its captures too (#3078).
+    if state.forget_site(id).await {
         StatusCode::NO_CONTENT
     } else {
         StatusCode::NOT_FOUND
     }
+}
+
+/// Captured form submissions for a site, newest first. This is how the site
+/// owner (u2 in the CRM-D16 UAT) verifies that a public submit became a lead.
+pub(super) async fn list_submissions(
+    State(state): State<Arc<WebaState>>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    let apps = state.apps.read().await;
+    let app = apps.get(&id).cloned().ok_or(StatusCode::NOT_FOUND)?;
+    drop(apps);
+    let submissions = state.submissions.read().await;
+    let mut matched: Vec<&crate::persistence::FormSubmission> = submissions
+        .iter()
+        .filter(|item| item.site_id == id || item.slug == app.slug)
+        .collect();
+    matched.sort_by_key(|item| std::cmp::Reverse(item.updated_at));
+    Ok(Json(serde_json::json!({
+        "site": app.slug,
+        "count": matched.len(),
+        "submissions": matched,
+    })))
 }
 
 pub(super) async fn list_pages(
@@ -236,6 +293,9 @@ pub(super) async fn publish_app(
     Path(id): Path<Uuid>,
 ) -> Result<Json<WebApp>, StatusCode> {
     authorize_publisher(&user)?;
+    // A site created before #3078 has no page: publishing it produced a live
+    // snapshot with nothing to render. Seed the index form first (idempotent).
+    ensure_index_page(&state, id).await?;
     state.publish(id).await.ok_or(StatusCode::NOT_FOUND)?;
     let app = state
         .apps
@@ -245,6 +305,31 @@ pub(super) async fn publish_app(
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(app))
+}
+
+/// Adds the seeded index page when the site has none, so every published site
+/// has the page (and the form) its campaign link points at.
+async fn ensure_index_page(state: &Arc<WebaState>, app_id: Uuid) -> Result<(), StatusCode> {
+    let app = state
+        .apps
+        .read()
+        .await
+        .get(&app_id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let has_index = state
+        .pages
+        .read()
+        .await
+        .values()
+        .any(|page| page.app_id == app_id && page.is_index);
+    if has_index {
+        return Ok(());
+    }
+    let page = index_page(app_id, &app.slug, app.name.as_str());
+    state.pages.write().await.insert(page.id, page);
+    state.persist().await;
+    Ok(())
 }
 
 pub(super) async fn unpublish_app(
@@ -260,124 +345,21 @@ pub(super) async fn unpublish_app(
     }
 }
 
-pub(super) async fn submit_form(
-    State(state): State<Arc<WebaState>>,
-    Path(slug): Path<String>,
-    headers: HeaderMap,
-    Json(request): Json<FormSubmitRequest>,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    submit_form_inner(state, slug, headers, request).await
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// Plain-HTML form endpoint: the published page CSP sets `connect-src 'none'`,
-/// so a real form posts here without any JavaScript. Errors keep the JSON
-/// contract (the browser shows them on the redirect target).
-pub(super) async fn submit_form_html(
-    State(state): State<Arc<WebaState>>,
-    Path(slug): Path<String>,
-    headers: HeaderMap,
-    axum::Form(request): axum::Form<FormSubmitRequest>,
-) -> Result<axum::response::Response, (StatusCode, Json<serde_json::Value>)> {
-    drop(submit_form_inner(state, slug.clone(), headers, request).await?);
-    Ok((
-        StatusCode::SEE_OTHER,
-        [(
-            axum::http::header::LOCATION,
-            format!("/render/{slug}?submitted=1"),
-        )],
-    )
-        .into_response())
-}
-
-async fn submit_form_inner(
-    state: Arc<WebaState>,
-    slug: String,
-    headers: HeaderMap,
-    request: FormSubmitRequest,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    if let Some(reason) = forms::validate(&request) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": reason })),
-        ));
-    }
-    // Honeypot: silently accept so a bot learns nothing.
-    if request.website.as_ref().is_some_and(|value| !value.trim().is_empty()) {
-        return Ok(Json(serde_json::json!({ "status": "accepted" })));
+    #[test]
+    fn keeps_the_first_slug_and_numbers_the_next() {
+        let taken = ["promo".to_string(), "promo-2".to_string()];
+        let free = unique_slug(taken.iter().map(String::as_str), "promo");
+        assert_eq!(free, "promo-3");
     }
 
-    let caller = headers
-        .get("x-forwarded-for")
-        .and_then(|value| value.to_str().ok())
-        .or_else(|| headers.get("x-real-ip").and_then(|value| value.to_str().ok()))
-        .unwrap_or("local");
-    if !state.rate_limiter.allow(&format!("{slug}:{caller}")) {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(serde_json::json!({ "error": "rate_limited" })),
-        ));
+    #[test]
+    fn an_unused_slug_is_returned_as_is() {
+        let taken = ["other".to_string()];
+        let free = unique_slug(taken.iter().map(String::as_str), "promo");
+        assert_eq!(free, "promo");
     }
-
-    let site_id = state
-        .live_site(&slug)
-        .await
-        .map(|site| site.app_id)
-        .ok_or((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "site_not_found" })),
-        ))?;
-    // #2888 — the tenant that owns this site/form is the only branch the lead
-    // may be written to. Any verified claim from the visitor must agree with
-    // it; a nil owning branch is a misconfigured site, never a valid tenant.
-    let site_branch = match super::resolve_form_branch(
-        state.branch_id,
-        botsecurity_core::scope::branch_from_claim(&headers),
-    ) {
-        Ok(branch) => branch,
-        Err(super::FormTenantError::UnboundSite) => {
-            return Err((
-                StatusCode::CONFLICT,
-                Json(serde_json::json!({ "error": "site_not_bound" })),
-            ));
-        }
-        Err(super::FormTenantError::BranchMismatch) => {
-            return Err((
-                StatusCode::FORBIDDEN,
-                Json(serde_json::json!({ "error": "tenant_mismatch" })),
-            ));
-        }
-    };
-    let email = forms::normalize_email(&request.email);
-    let existing = state
-        .submissions
-        .read()
-        .await
-        .iter()
-        .find(|item| item.slug == slug && item.email == email)
-        .cloned();
-    let submission = FormSubmission {
-        id: existing.as_ref().map_or_else(Uuid::new_v4, |item| item.id),
-        site_id,
-        slug: slug.clone(),
-        email,
-        name: request.name.clone(),
-        message: request.message.clone(),
-        fields: request.fields.clone(),
-        source: format!("site:{slug}"),
-        created_at: existing.as_ref().map_or_else(chrono::Utc::now, |item| item.created_at),
-        updated_at: chrono::Utc::now(),
-    };
-    let crm_submission = submission.clone();
-    state.record_submission(submission).await;
-
-    if let Err(error) = forms::sync_crm(site_branch, &slug, &crm_submission).await {
-        let sanitized = log_and_sanitize_json(&error, "weba::configure_routes::submit_form", None);
-        log::error!("WEBA CRM sync: {sanitized}");
-        return Err((
-            StatusCode::BAD_GATEWAY,
-            Json(serde_json::json!({ "error": "crm_sync_failed" })),
-        ));
-    }
-
-    Ok(Json(serde_json::json!({ "status": "accepted" })))
 }

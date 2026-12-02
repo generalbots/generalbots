@@ -32,18 +32,22 @@ pub(super) async fn render_app(
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, axum::http::StatusCode> {
     let (app, content) = published_page(&state, &slug, None).await?;
-    if let Some(campaign_id) = query.get("utm_campaign") {
-        state.record_click(crate::persistence::CampaignClick {
-            app_id: app.id,
-            slug: slug.clone(),
-            campaign_id: campaign_id.clone(),
-            path: "/".to_string(),
-            clicked_at: chrono::Utc::now(),
-        })
-        .await;
+    let campaign = query
+        .get("utm_campaign")
+        .and_then(|value| crate::forms::campaign_id(value));
+    if let Some(campaign_id) = campaign.as_deref() {
+        state
+            .record_click(crate::persistence::CampaignClick {
+                app_id: app.id,
+                slug: slug.clone(),
+                campaign_id: campaign_id.to_string(),
+                path: "/".to_string(),
+                clicked_at: chrono::Utc::now(),
+            })
+            .await;
     }
     Ok(document_response(
-        render_html(&app, &content),
+        render_document(&app, &content, campaign.as_deref(), &query),
         "public, max-age=60",
     ))
 }
@@ -54,21 +58,45 @@ pub(super) async fn render_page(
 ) -> Result<Response, axum::http::StatusCode> {
     let normalized_path = format!("/{}", path.trim_start_matches('/'));
     let (app, content) = published_page(&state, &slug, Some(&normalized_path)).await?;
-    if let Some(campaign_id) = query.get("utm_campaign") {
-        state.record_click(crate::persistence::CampaignClick {
-            app_id: app.id,
-            slug: slug.clone(),
-            campaign_id: campaign_id.clone(),
-            path: normalized_path.clone(),
-            clicked_at: chrono::Utc::now(),
-        })
-        .await;
+    let campaign = query
+        .get("utm_campaign")
+        .and_then(|value| crate::forms::campaign_id(value));
+    if let Some(campaign_id) = campaign.as_deref() {
+        state
+            .record_click(crate::persistence::CampaignClick {
+                app_id: app.id,
+                slug: slug.clone(),
+                campaign_id: campaign_id.to_string(),
+                path: normalized_path.clone(),
+                clicked_at: chrono::Utc::now(),
+            })
+            .await;
     }
     Ok(document_response(
-        render_html(&app, &content),
+        render_document(&app, &content, campaign.as_deref(), &query),
         "public, max-age=60",
     ))
 }
+
+/// Builds the page body: campaign attribution for the form, plus the
+/// confirmation the plain-HTML endpoint redirects back with (#3078).
+fn render_document(
+    app: &WebApp,
+    content: &str,
+    campaign: Option<&str>,
+    query: &HashMap<String, String>,
+) -> String {
+    let attributed = apply_campaign(content, campaign);
+    let confirmed = query
+        .get("submitted")
+        .is_some_and(|value| value == "1" || value == "true");
+    if confirmed {
+        format!("{}{}", submission_banner(), attributed)
+    } else {
+        attributed
+    }
+}
+
 /// Serves the sandboxed iframe shell for the app index.
 pub(super) async fn embed_app(
     State(state): State<Arc<WebaState>>,

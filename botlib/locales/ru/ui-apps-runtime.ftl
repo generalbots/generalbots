@@ -523,6 +523,11 @@ campaigns-publishing = Издательские...
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = ▪ Публикация
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = Изменить кампанию
+campaigns-create-title = Создать кампанию
+campaigns-published-totals = Опубликовано: отправлено { $sent }, сбоев { $failed }, пропущено { $skipped } по { $channels }.
+campaigns-published-errors = Нет провайдера для: { $channels }. По этим каналам ничего не отправлено.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = ▪ Генератор изображений IA

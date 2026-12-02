@@ -16,7 +16,11 @@ window.CampStudio.actions = {
     if (!modal) return;
     var title = document.getElementById("campaign-modal-title");
     st.editingId = id || null;
-    if (title) title.textContent = id ? "Edit Campaign" : "Create Campaign";
+    if (title) {
+      title.textContent = id
+        ? campaignsT("campaigns-edit-title", "Edit Campaign")
+        : campaignsT("campaigns-create-title", "Create Campaign");
+    }
     modal.style.display = "flex";
     document.body.style.overflow = "hidden";
 
@@ -179,7 +183,29 @@ window.CampStudio.actions = {
       if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
       if (status) status.style.display = "none";
       this.closePublish();
-      GBModal.alert("Published: " + data.sent + " sent, " + data.failed + " failed across " + channels.join(", ") + ".");
+      // #3078 — report every counter the server sent back. A channel that only
+      // skipped recipients (no consent, no provider) must never read as sent.
+      var totals = { sent: 0, failed: 0, skipped: 0 };
+      Object.keys(data.channels || {}).forEach(function (name) {
+        var row = data.channels[name] || {};
+        totals.sent += Number(row.sent) || 0;
+        totals.failed += Number(row.failed) || 0;
+        totals.skipped += Number(row.skipped) || 0;
+      });
+      var summary = campaignsT(
+        "campaigns-published-totals",
+        "Published: {sent} sent, {failed} failed, {skipped} skipped across {channels}.",
+        { sent: totals.sent, failed: totals.failed, skipped: totals.skipped, channels: channels.join(", ") }
+      );
+      var failedChannels = Object.keys(data.channel_errors || {});
+      if (failedChannels.length) {
+        summary += "\n" + campaignsT(
+          "campaigns-published-errors",
+          "No provider for: {channels}. Nothing was sent on those channels.",
+          { channels: failedChannels.join(", ") }
+        );
+      }
+      GBModal.alert(summary);
       window.CampStudio.monitor.load();
     } catch (err) {
       console.error("Publish error:", err);

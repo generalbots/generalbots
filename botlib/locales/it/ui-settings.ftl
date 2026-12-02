@@ -976,6 +976,8 @@ weba-created = Sito creato:
 weba-published = Sito pubblicato.
 weba-unpublished = Sito inedito.
 weba-error = Non è stato possibile caricare i siti:
+weba-submissions-count = Invii: 
+weba-submissions-campaign = Campagna: 
 theme-high-contrast = Alto contrasto
 
 # Shell switching (assistant / windowed suite)

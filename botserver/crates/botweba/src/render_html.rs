@@ -91,6 +91,46 @@ pub fn slugify(s: &str) -> String {
         .collect::<Vec<_>>()
         .join("-")
 }
+
+/// Substitutes the seeded campaign placeholder with the request's campaign.
+///
+/// The form on a seeded page carries a hidden `campaign` input holding
+/// `{{campaign}}`; a visit through `/render/{slug}?utm_campaign=…` fills it so
+/// the submission can be attributed to the campaign. Without a campaign the
+/// value is empty, and a page without the placeholder is returned unchanged
+/// (#3078).
+#[must_use]
+pub fn apply_campaign(content: &str, campaign: Option<&str>) -> String {
+    let value = campaign.map(escape_html).unwrap_or_default();
+    content.replace(crate::site_seed::CAMPAIGN_PLACEHOLDER, &value)
+}
+
+/// Confirmation shown after the plain-HTML form redirects back to the page.
+#[must_use]
+pub fn submission_banner() -> &'static str {
+    "<p role=\"status\" style=\"max-width:42rem;margin:1.5rem auto 0;padding:0.75rem 1rem;\
+border:1px solid #9c9;border-radius:4px;font-family:system-ui,sans-serif;\">\
+Thank you — we received your message.</p>"
+}
 pub fn init() {
     log::info!("WEBA module initialized");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fills_and_clears_the_campaign_placeholder() {
+        let page = r#"<input name="campaign" value="{{campaign}}">"#;
+        assert!(apply_campaign(page, Some("day-16")).contains(r#"value="day-16""#));
+        assert!(apply_campaign(page, None).contains(r#"value="""#));
+        assert!(apply_campaign(page, Some("<x>")).contains(r#"value="&lt;x&gt;""#));
+    }
+
+    #[test]
+    fn leaves_a_page_without_the_placeholder_unchanged() {
+        let page = "<p>plain</p>";
+        assert_eq!(apply_campaign(page, Some("day-16")), page);
+    }
 }

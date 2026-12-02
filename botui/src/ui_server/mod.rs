@@ -237,6 +237,15 @@ pub fn configure_router() -> Router {
     // receive a message on a bot host (#1327).
     router = router.route("/webhook/*path", any(proxy_api));
 
+    // #3078 — a published hotsite (`/render/:slug`) and its public form
+    // endpoint (`/forms/:slug/submit-form`) live in botserver. The platform
+    // proxy sends every non-/api path here, so without an explicit route the
+    // static fallback answered the desktop shell and a campaign link could
+    // never resolve on the suite origin.
+    router = router
+        .route("/render/*path", any(proxy_api))
+        .route("/forms/*path", any(proxy_api));
+
     router = add_static_routes(router, &suite_path);
 
     harden(

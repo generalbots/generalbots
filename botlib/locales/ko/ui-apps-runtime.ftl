@@ -295,6 +295,11 @@ campaigns-publishing = 게시 중…
 
 # semantic i18n key (#2542)
 campaigns-publish-btn = 🚀 게시
+# #3078 — publish totals must name every counter, not only sent/failed.
+campaigns-edit-title = 캠페인 편집
+campaigns-create-title = 캠페인 만들기
+campaigns-published-totals = 게시됨: { $channels }에서 전송 { $sent }, 실패 { $failed }, 건너뜀 { $skipped }.
+campaigns-published-errors = 제공자가 없습니다: { $channels }. 해당 채널에서는 아무것도 전송되지 않았습니다.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI 이미지 생성기

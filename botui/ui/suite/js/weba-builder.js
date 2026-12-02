@@ -36,10 +36,33 @@
         preview.textContent = t("weba-preview", "Preview");
         preview.onclick = function () { window.open("/render/" + app.slug, "_blank", "noopener,noreferrer"); };
         row.appendChild(preview);
+        // #3078 — what the published form actually captured, so the site owner
+        // can verify a public submit became one lead attributed to its campaign.
+        var captured = document.createElement("div");
+        captured.className = "weba-site-submissions";
+        captured.setAttribute("role", "status");
+        captured.setAttribute("aria-live", "polite");
+        row.appendChild(captured);
+        submissionsFor(app).then(function (data) {
+          var campaigns = (data.submissions || [])
+            .map(function (item) { return item.campaign_id; })
+            .filter(Boolean);
+          var text = t("weba-submissions-count", "Submissions: ") + (data.count || 0);
+          if (campaigns.length) {
+            text += " · " + t("weba-submissions-campaign", "Campaign: ") + campaigns.join(", ");
+          }
+          captured.textContent = text;
+        });
         el.appendChild(row);
       });
       return apps[0] || null;
     }).catch(function (e) { status(t("weba-error", "Could not load sites: ") + e.message); });
+  }
+
+  function submissionsFor(app) {
+    return fetch("/apps/" + app.id + "/submissions", { headers: headers(), credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : { count: 0, submissions: [] }; })
+      .catch(function () { return { count: 0, submissions: [] }; });
   }
   function create() {
     var name = id("webaSiteName"), slug = id("webaSlug");
