@@ -65,7 +65,11 @@
     // Kept local: reads only the legacy `gb-access-token` key (no runtime
     // token fallback); migrating would change precedence. See gb-shared.js.
     function authHeaders(extra) {
-        var token = localStorage.getItem('gb-access-token') || '';
+        // The shell keeps the live token in memory and may clear the storage
+        // copy after boot, so fall back to the shared accessor.
+        var token = localStorage.getItem('gb-access-token')
+            || (typeof window.getGBAccessToken === 'function' ? window.getGBAccessToken() : '')
+            || '';
         var headers = token ? { 'Authorization': 'Bearer ' + token } : {};
         return Object.assign(headers, extra || {});
     }

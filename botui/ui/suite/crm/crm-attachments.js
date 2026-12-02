@@ -23,9 +23,12 @@
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
 
+    // #3071 — authHeaders(extra) merges an object, so passing a boolean left
+    // every JSON POST without Content-Type and the API answered 415.
     function headers(json) {
-        if (window.authHeaders) return window.authHeaders(json);
-        return json ? { "Content-Type": "application/json" } : {};
+        var extra = json ? { "Content-Type": "application/json" } : {};
+        if (window.authHeaders) return window.authHeaders(extra);
+        return extra;
     }
 
     function currentDeal() {
