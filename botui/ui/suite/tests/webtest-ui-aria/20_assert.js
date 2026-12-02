@@ -75,9 +75,13 @@ var EXPECTED = {
   roleStatusAlertFiles: 293,
   dataI18nAttrs: 5936,
   htmlWithI18n: 209,
-  gbTCalls: 401,
+  // Re-observed 2026-12-02: the meet room header/status labels moved off
+  // literals onto `meet-room-label`, `meet-connected` and `meet-disconnected`
+  // (+2 calls, +2 dynamic writes, +2 outside a region — the room status node
+  // declares no live region, same as the label beside it).
+  gbTCalls: 403,
   jsWithGbt: 129,
-  dynamicWrites: 4631,
+  dynamicWrites: 4633,
   // Re-observed 2026-12-01 again: the meet room label and the assistant engine
   // labels moved off Portuguese literals onto gbT (+4 calls, +2 files, +1 write).
   // Re-observed 2026-12-01 after the GB7 450-line debt split moved the collab
@@ -88,7 +92,7 @@ var EXPECTED = {
   // (`role="status" aria-live="polite"`, collab.js STATUS_ID) did not move and
   // was not removed, so no announcement was lost.
   writesInRegionFiles: 1476,
-  writesOutsideRegionFiles: 3155,
+  writesOutsideRegionFiles: 3157,
   filesWithWritesNoRegion: 633,
 };
 
