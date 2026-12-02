@@ -307,6 +307,19 @@ document.addEventListener("htmx:configRequest", function (event) {
   }
 });
 
+// #3055 — the socket used to be opened during boot, before the deck id was
+// known, so it joined a freshly minted UUID room and two people on the same
+// deck never met. The boot flow now connects after the id is resolved, and a
+// later deep link rebinds the socket to the deck it opens.
+function rebindCollab() {
+  if (!window.GBCollab) return;
+  var id = getSlidesPresentationId();
+  if (!id || id === "current" || id === "new") return;
+  if (window.GBCollab.docId === id) return;
+  initCollab();
+}
+window.gbSlidesRebindCollab = rebindCollab;
+
 function initCollab() {
   if (!window.GBCollab) return;
   window.GBCollab.connect({
