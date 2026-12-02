@@ -32,14 +32,23 @@
         // upgrade; the server accepts the token as a query parameter.
         var meetToken = '';
         try {
-            meetToken = window.localStorage.getItem('gb-access-token') ||
-                window.sessionStorage.getItem('gb-access-token') || '';
+            // The shell migrates the token out of storage into GBSecurity's
+            // memory on boot, so a reloaded page has no localStorage copy.
+            if (typeof window.getGBAccessToken === 'function') {
+                meetToken = window.getGBAccessToken() || '';
+            }
+            if (!meetToken) {
+                meetToken = window.localStorage.getItem('gb-access-token') ||
+                    window.sessionStorage.getItem('gb-access-token') || '';
+            }
         } catch (e) { meetToken = ''; }
         if (meetToken) wsUrl += '?token=' + encodeURIComponent(meetToken);
 
         state.signalingSocket = new WebSocket(wsUrl);
 
         state.signalingSocket.onopen = function() {
+            var statusEl = document.getElementById('connection-status');
+            if (statusEl) statusEl.textContent = 'Connected';
             sendSignal({
                 type: 'join',
                 room_id: roomId,
@@ -96,6 +105,8 @@
         };
 
         state.signalingSocket.onclose = function() {
+            var statusEl = document.getElementById('connection-status');
+            if (statusEl) statusEl.textContent = 'Disconnected';
             gbLog.debug('Signaling socket closed');
         };
 
@@ -151,7 +162,8 @@
         // in-meeting chat stayed local.
         var codeEl = document.getElementById('meeting-code');
         var nameEl = document.getElementById('user-name');
-        var roomId = (codeEl && codeEl.value ? codeEl.value.trim() : '') ||
+        var roomId = (window._meetState && window._meetState.pendingRoomId) ||
+            (codeEl && codeEl.value ? codeEl.value.trim() : '') ||
             (window._meetState && window._meetState.roomId) || '';
         var participant = (nameEl && nameEl.value ? nameEl.value.trim() : '') || 'Guest';
         var hidden = document.getElementById('room-id-input');
@@ -162,7 +174,9 @@
                 ? window.gbT('meet-room-label', 'Room: { $name }', { name: roomId })
                 : 'Room: ' + roomId;
         }
-        if (roomId && !window._meetState.joining && !window._meetState.signalingSocket &&
+        var socket = window._meetState.signalingSocket;
+        var socketDead = !socket || socket.readyState > 1;
+        if (roomId && !window._meetState.joining && socketDead &&
             typeof window.joinRoom === 'function') {
             window._meetState.joining = true;
             Promise.resolve(window.joinRoom(roomId, participant)).finally(function () {
@@ -171,6 +185,13 @@
         }
         startTimer();
     };
+
+    document.body.addEventListener('gb-meet-joined', function (event) {
+        var detail = (event && event.detail) || {};
+        if (!detail.room_id) return;
+        window._meetState.pendingRoomId = detail.room_id;
+        window.enterMeeting();
+    });
 
     window.leaveMeeting = function() {
         window.leaveRoom();

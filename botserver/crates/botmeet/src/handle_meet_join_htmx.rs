@@ -7,6 +7,16 @@ use service::shared_meeting_service;
 use std::sync::Arc;
 
 use crate::join_membership::record_join_membership;
+use axum::response::IntoResponse;
+
+/// A typed meeting code maps to one stable room UUID, so both participants of
+/// "UAT3048C" resolve to the same row the guarded socket checks (#3048).
+fn room_id_for(code: &str) -> String {
+    match uuid::Uuid::parse_str(code) {
+        Ok(id) => id.to_string(),
+        Err(_) => uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, code.as_bytes()).to_string(),
+    }
+}
 
 pub async fn handle_meet_join_htmx(
     State(state): State<Arc<AppState>>,
@@ -37,7 +47,19 @@ pub async fn handle_meet_join_htmx(
     let participant_id = authenticated
         .as_ref()
         .map(|user| user.user_id.to_string());
+    let code = room.clone();
+    let room = room_id_for(&room);
 
+    let service = shared_meeting_service(&state);
+    let _ = &code;
+    // #3047 — a meeting code is a room id. Joining a code that has not been
+    // created yet used to fail and fall through to a success response with no
+    // membership at all; create it on demand so the code actually joins.
+    if service.join_room(&room, name.clone(), participant_id.clone()).await.is_err() {
+        if let Err(error) = service.ensure_room(&room, &room, &name).await {
+            log::warn!("meet ensure_room for {room} failed: {error}");
+        }
+    }
     match shared_meeting_service(&state)
         .join_room(&room, name.clone(), participant_id)
         .await
@@ -49,11 +71,27 @@ pub async fn handle_meet_join_htmx(
                 }
             }
             let display_name = participant.name;
-            render_meeting_room(&room, &display_name)
+            let trigger = format!(r#"{{"gb-meet-joined":{{"room_id":"{room}"}}}}"#);
+            (
+                [(
+                    axum::http::header::HeaderName::from_static("hx-trigger"),
+                    axum::http::HeaderValue::from_str(&trigger)
+                        .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}")),
+                )],
+                render_meeting_room(&code, &display_name),
+            )
         }
         Err(error) => {
             log::warn!("meet join for room {room} failed: {error}");
-            render_meeting_room(&room, &name)
+            let trigger = format!(r#"{{"gb-meet-joined":{{"room_id":"{room}"}}}}"#);
+            (
+                [(
+                    axum::http::header::HeaderName::from_static("hx-trigger"),
+                    axum::http::HeaderValue::from_str(&trigger)
+                        .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}")),
+                )],
+                render_meeting_room(&code, &name),
+            )
         }
     }
 }

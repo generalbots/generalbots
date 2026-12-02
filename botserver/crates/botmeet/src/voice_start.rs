@@ -223,7 +223,17 @@ pub async fn create_meeting(
         Ok(room) => {
             info!("Created meeting room: {}", room.id);
             if wants_html(&headers) {
-                Html(render_room_fragment(&room)).into_response()
+                // #3048 — tell the client the created room id (HX-Trigger) and
+                // keep the existing room UI; swapping #meeting-room with the
+                // create fragment deleted the chat/participants sidebar.
+                let trigger = format!(r#"{{"gb-meet-joined":{{"room_id":"{}"}}}}"#, room.id);
+                let header = axum::http::HeaderValue::from_str(&trigger)
+                    .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}"));
+                (
+                    [(axum::http::header::HeaderName::from_static("hx-trigger"), header)],
+                    Html(render_room_fragment(&room)),
+                )
+                    .into_response()
             } else {
                 Json(serde_json::json!(room)).into_response()
             }

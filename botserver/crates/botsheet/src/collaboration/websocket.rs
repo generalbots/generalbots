@@ -95,6 +95,9 @@ pub async fn handle_sheet_connection(
     {
         let mut presence = get_presence().write().await;
         let users = presence.entry(sheet_id.clone()).or_default();
+        // #3050 — reconnects pushed a second entry per user (the roster showed
+        // duplicates); update the existing presence instead.
+        users.retain(|member| member.user_id != user_id);
         users.push(UserPresence {
             user_id: user_id.clone(),
             user_name: user_name.clone(),
@@ -175,6 +178,21 @@ pub async fn handle_sheet_connection(
                         collab_msg.timestamp = Utc::now();
                         if collab_msg.value.is_none() {
                             collab_msg.value = collab_msg.content.clone();
+                        }
+
+                        // #3050 — the client heartbeat was ignored, so an idle
+                        // user's `last_active` aged past the 75 s TTL and the
+                        // roster swept a connected participant.
+                        if collab_msg.msg_type == "ping" {
+                            let mut presence = get_presence().write().await;
+                            if let Some(users) = presence.get_mut(&sheet_id_clone) {
+                                for user in users.iter_mut() {
+                                    if user.user_id == user_id_clone {
+                                        user.last_active = Utc::now();
+                                    }
+                                }
+                            }
+                            continue;
                         }
 
                         match collab_msg.msg_type.as_str() {

@@ -53,6 +53,44 @@ impl MeetingService {
         Ok(room)
     }
 
+    /// Create the room under an explicit id (a meeting code) when it does not
+    /// exist yet. Joining a code used to fail silently because `join_room`
+    /// requires an existing room (#3047).
+    pub async fn ensure_room(&self, room_id: &str, name: &str, created_by: &str) -> Result<()> {
+        let mut rooms = self.rooms.write().await;
+        if rooms.contains_key(room_id) {
+            return Ok(());
+        }
+        let room = MeetingRoom {
+            id: room_id.to_string(),
+            name: name.to_string(),
+            description: None,
+            created_by: created_by.to_string(),
+            created_at: chrono::Utc::now(),
+            participants: Vec::new(),
+            is_recording: false,
+            is_transcribing: true,
+            max_participants: 100,
+            settings: MeetingSettings::default(),
+        };
+        rooms.insert(room_id.to_string(), room);
+        Ok(())
+    }
+
+    /// Mirror a participant's own mute into the roster the HTMX list reads.
+    /// Signaling keeps its own socket map, so a client-side mute never reached
+    /// `participants.has_audio` (#3047).
+    pub async fn set_audio_by_name(&self, room_id: &str, participant_name: &str, has_audio: bool) {
+        let mut rooms = self.rooms.write().await;
+        if let Some(room) = rooms.get_mut(room_id) {
+            for participant in room.participants.iter_mut() {
+                if participant.name == participant_name {
+                    participant.has_audio = has_audio;
+                }
+            }
+        }
+    }
+
     pub async fn join_room(
         &self,
         room_id: &str,

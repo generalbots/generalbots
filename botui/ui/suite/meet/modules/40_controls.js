@@ -14,6 +14,9 @@
                 state.isMuted = !audioTrack.enabled;
                 var btn = document.getElementById('mic-btn');
                 if (btn) btn.classList.toggle('muted', state.isMuted);
+                // #3047 — tell the room, so the participant list reflects the
+                // mute instead of staying "Unmuted" for everybody else.
+                sendSignal({ type: 'mute', muted: state.isMuted });
             }
         }
     };

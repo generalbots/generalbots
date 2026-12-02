@@ -249,6 +249,14 @@ async fn handle_signaling_socket_inner(
                         }
                     }
                     drop(guard);
+                    // #3047 — the HTMX roster reads the meeting service, not
+                    // the signaling socket map; mirror the state so a
+                    // participant's own mute shows up for everyone.
+                    if let Some(ref name) = pname {
+                        crate::service::shared_meeting_service(&state)
+                            .set_audio_by_name(&room_id, name, !muted)
+                            .await;
+                    }
                     broadcast_to_room(
                         &rooms,
                         &room_id,
