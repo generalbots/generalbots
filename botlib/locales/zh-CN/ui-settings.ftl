@@ -1107,6 +1107,7 @@ settings-engine-fail-new = 新引擎无法启动使用中的模型。已恢复�
 settings-engine-fail-install = 无法安装本地引擎。请检查网络连接并重试。
 settings-engine-fail-integrity = 安装后引擎文件已更改，因此未启动。请重新安装本地引擎。
 settings-engine-fail-generic = 引擎安装失败。
+settings-engine-fail-reason = 上次尝试：{ $reason }
 settings-engine-fail-not-installed = 本地引擎尚未安装。
 settings-engine-fail-already = 本地引擎已安装。
 settings-engine-load-failed = 无法读取本地引擎状态：{ $error }

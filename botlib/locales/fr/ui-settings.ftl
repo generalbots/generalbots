@@ -1107,6 +1107,7 @@ settings-engine-fail-new = Le nouveau moteur n'a pas pu démarrer le modèle en 
 settings-engine-fail-install = Le moteur local n'a pas pu être installé. Vérifiez la connexion internet et réessayez.
 settings-engine-fail-integrity = Les fichiers du moteur ont changé depuis l'installation, il n'a donc pas démarré. Réinstallez le moteur local.
 settings-engine-fail-generic = L'installation du moteur a échoué.
+settings-engine-fail-reason = Dernière tentative : { $reason }
 settings-engine-fail-not-installed = Le moteur local n'est pas encore installé.
 settings-engine-fail-already = Le moteur local est déjà installé.
 settings-engine-load-failed = Impossible de lire l'état du moteur local : { $error }

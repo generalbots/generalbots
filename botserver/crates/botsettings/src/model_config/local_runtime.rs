@@ -3,7 +3,8 @@
 //! The `llm` component (llama.cpp) is installed by the package manager the same
 //! way the wizard does it.  The endpoints here let a Settings panel install it
 //! without re-running the wizard, and replace an installed engine with the
-//! build this version pins (see `engine_update`).
+//! build this version pins (see `engine_update`). The job those endpoints
+//! report lives in `install_job`.
 
 use axum::{extract::{Extension, Path, State}, http::StatusCode, response::Json};
 use botcore::config::ConfigManager;
@@ -11,10 +12,11 @@ use botcore::shared::state::AppState;
 use botsecurity::auth::AuthenticatedUser;
 use serde::Serialize;
 use serde_json::json;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
-use std::time::Instant;
+use std::sync::Arc;
 
+use super::install_job::{
+    current_install_job, new_job, run_install, JobSnapshot, INSTALL_JOB, STATE_RUNNING,
+};
 use super::{api_error, engine_update, require_admin, local_hardware, ApiResult};
 
 // ── runtime status ───────────────────────────────────────────────────────
@@ -98,98 +100,6 @@ pub(super) async fn runtime_status() -> RuntimeStatus {
     }
 }
 
-// ── install job ──────────────────────────────────────────────────────────
-
-pub(super) static INSTALL_JOB: LazyLock<Mutex<Option<Arc<InstallJob>>>> =
-    LazyLock::new(|| Mutex::new(None));
-
-pub(super) struct InstallJob {
-    pub(super) id: String,
-    state: Mutex<&'static str>,
-    started: Instant,
-    message: Mutex<String>,
-    /// What the job is doing (`engine_update::STAGE_*`).
-    stage: Mutex<&'static str>,
-    /// Why it failed (`engine_update::CODE_*`), empty otherwise.
-    code: Mutex<&'static str>,
-    /// The job replaces an installed engine.
-    update: bool,
-    bytes_done: AtomicU64,
-    bytes_total: AtomicU64,
-}
-
-pub(super) const STATE_RUNNING: &str = "running";
-const STATE_DONE: &str = "done";
-pub(super) const STATE_FAILED: &str = "failed";
-
-#[derive(Debug, Clone, Serialize)]
-pub(super) struct JobSnapshot {
-    pub job_id: String,
-    pub state: &'static str,
-    pub message: String,
-    pub stage: &'static str,
-    pub code: &'static str,
-    pub update: bool,
-    pub elapsed_ms: u64,
-    pub bytes_done: u64,
-    pub bytes_total: u64,
-}
-
-impl InstallJob {
-    pub(super) fn state(&self) -> &'static str {
-        self.state.lock().map(|g| *g).unwrap_or(STATE_FAILED)
-    }
-
-    pub(super) fn snapshot(&self) -> JobSnapshot {
-        JobSnapshot {
-            job_id: self.id.clone(),
-            state: self.state(),
-            message: match self.message.lock() {
-                Ok(guard) => guard.clone(),
-                Err(err) => {
-                    log::warn!("install job message lock poisoned: {err}");
-                    String::new()
-                }
-            },
-            stage: self.stage.lock().map(|g| *g).unwrap_or(""),
-            code: self.code.lock().map(|g| *g).unwrap_or(""),
-            update: self.update,
-            elapsed_ms: self.started.elapsed().as_millis() as u64,
-            bytes_done: self.bytes_done.load(Ordering::Relaxed),
-            bytes_total: self.bytes_total.load(Ordering::Relaxed),
-        }
-    }
-
-    fn set_stage(&self, stage: &'static str) {
-        if let Ok(mut guard) = self.stage.lock() {
-            *guard = stage;
-        }
-    }
-
-    pub(super) fn finish(&self, state: &'static str, code: &'static str, message: &str) {
-        if let Ok(mut guard) = self.message.lock() {
-            *guard = message.to_string();
-        }
-        if let Ok(mut guard) = self.code.lock() {
-            *guard = code;
-        }
-        if let Ok(mut guard) = self.state.lock() {
-            *guard = state;
-        }
-    }
-}
-
-fn current_install_job() -> (bool, Option<JobSnapshot>) {
-    let guard = match INSTALL_JOB.lock() {
-        Ok(g) => g,
-        Err(_) => return (false, None),
-    };
-    match guard.as_ref() {
-        Some(job) => (job.state() == STATE_RUNNING, Some(job.snapshot())),
-        None => (false, None),
-    }
-}
-
 // ── POST /api/llm/runtime/install ────────────────────────────────────────
 
 /// Installs the engine, or replaces an installed one that is not the pinned
@@ -243,46 +153,6 @@ pub(super) async fn handle_install(
     });
 
     Ok(Json(json!({ "job_id": id, "update": update })))
-}
-
-pub(super) fn new_job(update: bool) -> Arc<InstallJob> {
-    Arc::new(InstallJob {
-        id: uuid::Uuid::new_v4().to_string(),
-        state: Mutex::new(STATE_RUNNING),
-        started: Instant::now(),
-        message: Mutex::new("Starting install".to_string()),
-        stage: Mutex::new(engine_update::STAGE_DOWNLOADING),
-        code: Mutex::new(""),
-        update,
-        bytes_done: AtomicU64::new(0),
-        bytes_total: AtomicU64::new(0),
-    })
-}
-
-pub(super) async fn run_install(job: Arc<InstallJob>, gpu_layers: String, ctx_size: String) {
-    if job.update {
-        let reporter = Arc::clone(&job);
-        let stage = move |stage: &'static str| reporter.set_stage(stage);
-        match engine_update::update(&stage, &gpu_layers, &ctx_size).await {
-            Ok(()) => job.finish(STATE_DONE, "", "Engine updated"),
-            Err(code) => job.finish(STATE_FAILED, code, "Engine update failed; the previous engine is back"),
-        }
-        return;
-    }
-    match engine_update::install().await {
-        Ok(()) => {
-            log::info!("[model_config] llm runtime installed successfully");
-            job.finish(STATE_DONE, "", "Runtime installed successfully");
-        }
-        Err(e) => {
-            log::error!("[model_config] llm install failed: {e}");
-            job.finish(
-                STATE_FAILED,
-                engine_update::CODE_INSTALL_FAILED,
-                "The local engine could not be installed; the server log has the cause",
-            );
-        }
-    }
 }
 
 // ── GET /api/llm/runtime/status ──────────────────────────────────────────
@@ -368,4 +238,3 @@ pub(super) async fn handle_job_status(
         _ => Err(api_error(StatusCode::NOT_FOUND, "job_not_found")),
     }
 }
-

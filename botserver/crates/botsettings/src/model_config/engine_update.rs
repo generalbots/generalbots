@@ -21,6 +21,13 @@ pub(super) const CODE_NEW_ENGINE_FAILED: &str = "engine_new_failed";
 /// The first install of the engine failed; there is no engine on disk.
 pub(super) const CODE_INSTALL_FAILED: &str = "engine_install_failed";
 
+/// Why an update failed: the code Settings maps to a sentence, and the short
+/// reason that was logged (what the failed step reported).
+pub(super) struct UpdateFailure {
+    pub(super) code: &'static str,
+    pub(super) reason: String,
+}
+
 pub(super) const STAGE_STOPPING: &str = "stopping";
 pub(super) const STAGE_DOWNLOADING: &str = "downloading";
 pub(super) const STAGE_STARTING: &str = "starting";
@@ -99,12 +106,13 @@ struct Running {
 
 /// Replace the installed engine with the pinned build. `stage` is told what
 /// is going on. On `Err` the engine that was installed is back in place and
-/// what was running has been started again; the value is a failure code.
+/// what was running has been started again; the value carries the failure code
+/// and the reason the failed step reported.
 pub(super) async fn update(
     stage: &(dyn Fn(&'static str) + Send + Sync),
     gpu_layers: &str,
     ctx_size: &str,
-) -> Result<(), &'static str> {
+) -> Result<(), UpdateFailure> {
     stage(STAGE_STOPPING);
     let probe = runtime_ctl::probe().await;
     let stopped = runtime_stop::stop_all_stack_llama();
@@ -122,7 +130,10 @@ pub(super) async fn update(
     if let Err(e) = rename_with_retry(&current, &previous).await {
         log::error!("[engine_update] cannot move the engine aside: {e}");
         restart(&running, gpu_layers, ctx_size).await;
-        return Err(CODE_ENGINE_IN_USE);
+        return Err(UpdateFailure {
+            code: CODE_ENGINE_IN_USE,
+            reason: format!("the engine in use could not be moved aside: {e}"),
+        });
     }
 
     stage(STAGE_DOWNLOADING);
@@ -130,7 +141,10 @@ pub(super) async fn update(
         log::error!("[engine_update] install failed: {e}");
         put_back(&current, &previous).await;
         restart(&running, gpu_layers, ctx_size).await;
-        return Err(CODE_DOWNLOAD_FAILED);
+        return Err(UpdateFailure {
+            code: CODE_DOWNLOAD_FAILED,
+            reason: e,
+        });
     }
 
     stage(STAGE_STARTING);
@@ -140,7 +154,10 @@ pub(super) async fn update(
             runtime_stop::stop_all_stack_llama();
             put_back(&current, &previous).await;
             restart(&running, gpu_layers, ctx_size).await;
-            return Err(CODE_NEW_ENGINE_FAILED);
+            return Err(UpdateFailure {
+                code: CODE_NEW_ENGINE_FAILED,
+                reason: format!("the new engine could not start {model}"),
+            });
         }
     }
     if running.embedding {

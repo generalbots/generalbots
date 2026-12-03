@@ -349,6 +349,7 @@ pub mod accounts;
 mod engine_install;
 mod engine_ready;
 mod engine_update;
+mod install_job;
 mod local_runtime;
 pub(crate) use engine_ready::{ensure_engine, prepare_engine};
 pub(crate) mod write_sets;

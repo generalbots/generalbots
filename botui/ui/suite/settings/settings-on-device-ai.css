@@ -145,6 +145,14 @@
     color: var(--id-warn-text);
 }
 
+/* The reason of the last failed attempt (#3087): same size as the muted hint,
+   allowed to wrap a long cause instead of overflowing the card. */
+#on-device-ai-section .oda-engine-body .oda-failure-reason {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}
+
 #on-device-ai-section .oda-engine-progress {
     display: flex;
     flex-direction: column;

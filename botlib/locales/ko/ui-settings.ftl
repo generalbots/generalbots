@@ -1107,6 +1107,7 @@ settings-engine-fail-new = 새 엔진이 사용 중인 모델을 시작하지 �
 settings-engine-fail-install = 로컬 엔진을 설치할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.
 settings-engine-fail-integrity = 설치 후 엔진 파일이 변경되어 시작하지 않았습니다. 로컬 엔진을 다시 설치하세요.
 settings-engine-fail-generic = 엔진 설치에 실패했습니다.
+settings-engine-fail-reason = 마지막 시도: { $reason }
 settings-engine-fail-not-installed = 로컬 엔진이 아직 설치되지 않았습니다.
 settings-engine-fail-already = 로컬 엔진이 이미 설치되어 있습니다.
 settings-engine-load-failed = 로컬 엔진 상태를 읽을 수 없습니다: { $error }

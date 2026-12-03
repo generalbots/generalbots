@@ -1107,6 +1107,7 @@ settings-engine-fail-new = Die neue Engine konnte das verwendete Modell nicht st
 settings-engine-fail-install = Die lokale Engine konnte nicht installiert werden. Prüfe die Internetverbindung und versuche es erneut.
 settings-engine-fail-integrity = Die Dateien der Engine haben sich seit der Installation geändert, daher wurde sie nicht gestartet. Installiere die lokale Engine neu.
 settings-engine-fail-generic = Die Installation der Engine ist fehlgeschlagen.
+settings-engine-fail-reason = Letzter Versuch: { $reason }
 settings-engine-fail-not-installed = Die lokale Engine ist noch nicht installiert.
 settings-engine-fail-already = Die lokale Engine ist bereits installiert.
 settings-engine-load-failed = Der Status der lokalen Engine konnte nicht gelesen werden: { $error }

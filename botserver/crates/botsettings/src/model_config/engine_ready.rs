@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::engine_update;
-use super::local_runtime::{new_job, run_install, InstallJob, INSTALL_JOB, STATE_RUNNING};
+use super::install_job::{new_job, run_install, InstallJob, INSTALL_JOB, STATE_RUNNING};
 
 /// The install job a local model has to wait for: the install or update that
 /// is running, or a first install started now when no engine is on disk.
@@ -60,7 +60,7 @@ pub(crate) fn prepare_engine() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::super::local_runtime::STATE_FAILED;
+    use super::super::install_job::STATE_FAILED;
 
     #[tokio::test]
     async fn a_local_model_waits_for_the_engine_install_that_is_running() {

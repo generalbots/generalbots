@@ -21,7 +21,17 @@
   // the copy says it may still be running rather than claiming it stopped.
   var STALLED_MS = 20 * 60 * 1000;
 
-  var state = { status: null, job: null, timer: null, pollId: "", busy: false, loading: null };
+  var state = {
+    status: null,
+    job: null,
+    timer: null,
+    pollId: "",
+    busy: false,
+    loading: null,
+    // Job whose terminal failure was already put in the live region, so a
+    // later render (Verify files, a re-read of the status) does not repeat it.
+    announced: ""
+  };
 
   function t(key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -70,60 +80,16 @@
     });
   }
 
-  function fmtBytes(bytes) {
-    var value = Number(bytes) || 0;
-    if (value >= 1024 * 1024 * 1024) return (value / (1024 * 1024 * 1024)).toFixed(1) + " GB";
-    if (value >= 1024 * 1024) return (value / (1024 * 1024)).toFixed(0) + " MB";
-    return value + " B";
-  }
-
-  function fmtElapsed(ms) {
-    var total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
-    if (total < 60) return total + "s";
-    if (total < 3600) return Math.floor(total / 60) + "m " + (total % 60) + "s";
-    return Math.floor(total / 3600) + "h " + Math.floor((total % 3600) / 60) + "m";
-  }
-
-  // The failure codes the install/update job and a refused start report.
-  var CODES = {
-    engine_in_use: ["settings-engine-fail-in-use", "The engine in use could not be stopped for the swap. Close other programs that use the local model and try again."],
-    engine_download_failed: ["settings-engine-fail-download", "The new engine download failed. The previous engine is still installed."],
-    engine_new_failed: ["settings-engine-fail-new", "The new engine could not start the model in use. The previous engine was restored."],
-    engine_install_failed: ["settings-engine-fail-install", "The local engine could not be installed. Check the internet connection and try again."],
-    engine_integrity_failed: ["settings-engine-fail-integrity", "The engine files changed since the install, so it was not started. Reinstall the local engine."]
-  };
-
-  function errorText(code) {
-    var key = String(code || "");
-    if (CODES[key]) return t(CODES[key][0], CODES[key][1]);
-    return (
-      t("settings-engine-fail-generic", "The engine install failed.") +
-      (key ? " (" + key + ")" : "")
-    );
-  }
-
-  var STAGES = {
-    stopping: ["settings-engine-stage-stopping", "Stopping the engine in use…"],
-    downloading: ["settings-engine-stage-downloading", "Downloading and installing the engine…"],
-    starting: ["settings-engine-stage-starting", "Starting the model with the new engine…"]
-  };
-
-  function stageText(job) {
-    var stage = job && job.stage ? STAGES[job.stage] : null;
-    if (!stage) return t("settings-engine-stage-downloading", "Downloading and installing the engine…");
-    return t(stage[0], stage[1]);
-  }
-
-  function blockedText(reason) {
-    var text = String(reason || "");
-    if (/already running/i.test(text)) {
-      return t("settings-engine-blocked-running", "An install is already running. Wait for it to finish.");
-    }
-    if (/disk space/i.test(text)) {
-      return t("settings-engine-blocked-disk", "Not enough disk space: at least 500 MB is needed.");
-    }
-    return t("settings-engine-blocked", "The install cannot start: { $reason }", { reason: text });
-  }
+  // Text and formatting live in settings-local-engine-text.js (loaded first),
+  // so this file only drives the card.
+  var TXT = window.GBLocalEngineText;
+  if (!TXT) return;
+  var fmtBytes = TXT.fmtBytes;
+  var fmtElapsed = TXT.fmtElapsed;
+  var errorText = TXT.errorText;
+  var failureText = TXT.failureText;
+  var stageText = TXT.stageText;
+  var blockedText = TXT.blockedText;
 
   function say(message, isError) {
     var node = el("oda-engine-status");
@@ -132,6 +98,15 @@
     node.setAttribute("aria-live", isError ? "assertive" : "polite");
     node.setAttribute("aria-atomic", "true");
     node.textContent = message || "";
+  }
+
+  // Put a terminal failure in the live region too, once per job, so the
+  // region stops saying "The install started…" when the job is over.
+  function announceFailure(job) {
+    var id = job && job.job_id ? String(job.job_id) : "";
+    if (id && state.announced === id) return;
+    state.announced = id;
+    say(failureText(job), true);
   }
 
   function setState(label, tone) {
@@ -227,6 +202,15 @@
     if (failed && job) {
       html += '<p class="oda-warn">' + esc(errorText(job.code)) +
         (job.code ? ' <span class="oda-muted">(' + esc(job.code) + ")</span>" : "") + "</p>";
+      if (job.attempt_reason) {
+        html += '<p class="oda-failure-reason">' + esc(t(
+          "settings-engine-fail-reason",
+          "Last attempt: { $reason }",
+          { reason: job.attempt_reason }
+        )) + "</p>";
+      }
+      // Replaces "The install started…" — the live region must not lie.
+      announceFailure(job);
     }
     if (blocked && !installing) {
       html += '<p class="oda-warn">' + esc(blockedText(blocked)) + "</p>";
@@ -301,6 +285,10 @@
       render(state.status || {});
       if (job.state !== "running") {
         stopPoll();
+        // The job ended: the live region must stop saying it is running. A
+        // failure is announced with its reason; anything else clears it.
+        if (job.state === "failed") announceFailure(job);
+        else say("");
         state.job = null;
         load();
       }

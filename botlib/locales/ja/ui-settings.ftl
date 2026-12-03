@@ -1107,6 +1107,7 @@ settings-engine-fail-new = 新しいエンジンで使用中のモデルを開�
 settings-engine-fail-install = ローカルエンジンをインストールできませんでした。インターネット接続を確認して、もう一度お試しください。
 settings-engine-fail-integrity = インストール後にエンジンのファイルが変更されたため、開始しませんでした。ローカルエンジンを再インストールしてください。
 settings-engine-fail-generic = エンジンのインストールに失敗しました。
+settings-engine-fail-reason = 最後の試行: { $reason }
 settings-engine-fail-not-installed = ローカルエンジンはまだインストールされていません。
 settings-engine-fail-already = ローカルエンジンはすでにインストールされています。
 settings-engine-load-failed = ローカルエンジンの状態を読み取れません: { $error }

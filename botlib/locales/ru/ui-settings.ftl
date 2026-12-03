@@ -1107,6 +1107,7 @@ settings-engine-fail-new = Новый движок не смог запусти�
 settings-engine-fail-install = Не удалось установить локальный движок. Проверьте подключение к интернету и повторите попытку.
 settings-engine-fail-integrity = Файлы движка изменились после установки, поэтому он не был запущен. Переустановите локальный движок.
 settings-engine-fail-generic = Установка движка не удалась.
+settings-engine-fail-reason = Последняя попытка: { $reason }
 settings-engine-fail-not-installed = Локальный движок ещё не установлен.
 settings-engine-fail-already = Локальный движок уже установлен.
 settings-engine-load-failed = Не удалось прочитать состояние локального движка: { $error }
