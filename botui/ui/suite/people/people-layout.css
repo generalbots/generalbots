@@ -10,7 +10,9 @@
     justify-content: center;
     font-size: 1rem;
     font-weight: 600;
-    color: white;
+    /* The bubble tint is chosen per contact, so the initials must use the ink
+       token instead of white: white on a pastel bubble measured 1.36:1. */
+    color: var(--id-ink);
     flex-shrink: 0;
 }
 
