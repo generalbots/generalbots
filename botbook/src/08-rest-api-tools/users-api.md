@@ -446,6 +446,6 @@ END IF
 ## See Also
 
 - [User Authentication](../09-security/user-auth.md) - Auth details
-- [Permissions Matrix](../09-security/permissions-matrix.md) - Access control
+- [Complete Permissions Reference](../09-security/permissions-reference.md) - Access control
 - [Groups API](./groups-api.md) - Group management
 - [SET USER Keyword](../04-basic-scripting/keyword-set-user.md) - BASIC user context

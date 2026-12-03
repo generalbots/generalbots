@@ -286,7 +286,7 @@ Ensure your script is triggered in the intended way for the correct sender.
 
 ## See Also
 
-- [Permissions Matrix](./permissions-matrix.md) - Full permission reference
+- [Complete Permissions Reference](./permissions-reference.md) - Full permission reference
 - [Bot Authentication](./bot-auth.md) - Service account setup
 - [Security Policy](./security-policy.md) - Security guidelines
 - [SET SCHEDULE](../04-basic-scripting/keyword-set-schedule.md) - Scheduled execution

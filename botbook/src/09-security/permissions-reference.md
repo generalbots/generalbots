@@ -1,6 +1,228 @@
 # Complete Permissions Reference 🟡 BETA
 
-This document provides a comprehensive reference of all permissions available in General Bots Suite. These permissions are designed to provide enterprise-grade access control comparable to Microsoft 365 and Google Workspace.
+How General Bots decides whether an HTTP request is allowed, which route lists
+and database tables hold that decision, and the permission catalog the tables
+are seeded with.
+
+Authority: `botserver/crates/botsecurity-auth/src/` (`auth_api/`,
+`rbac_middleware/`), `botserver/src/security/` (`user_role.rs`,
+`rbac_role_resolver.rs`, wired in `main_module/server/server_layers.rs`),
+`botschema/src/core/rbac_roles_tables.rs`, and the seed migrations
+`6.0.4-01-core`, `6.5.41-rbac-api-permissions` and `6.9.4-rbac-billing-store`.
+
+## Three layers, one request
+
+| Layer | Question it answers | Implementation |
+|---|---|---|
+| Authentication | Is there a credential, and whose? | `security/auth` middleware, `auth_api/` providers |
+| Route table | anonymous, any authenticated user, or a named role? | `rbac_middleware/routes_{public,user,admin}.rs`, assembled by `build_default_route_permissions()` (`rbac_middleware/mod.rs:62-71`) |
+| Permission catalog | which permissions does a role grant in the database? | `rbac_permissions`, `rbac_role_permissions`, `rbac_user_roles`, `rbac_group_roles` |
+
+The route table does **not** read the permission catalog. Every entry in
+`rbac_middleware/routes_*.rs` passes an empty `required_permission`; the only
+enforcement field in production use is `required_roles`. Consequences:
+
+- Granting `drive.write` in Settings does not change who reaches
+  `GET /api/files/**`; that prefix is registered as authenticated-only, and the
+  handlers enforce per-record rules (owner, share link, tenant scope).
+- The catalog is consulted by `GET /api/rbac/my-permissions` and
+  `POST /api/rbac/check` (`botsettings/src/rbac/handlers/users/permissions.rs:200,229`),
+  by the Settings RBAC screens, and by the LLM api-command catalog for the
+  admin-only baseline (below). It never widens HTTP access.
+
+## How one request is decided
+
+Order of layers, outermost first (`main_module/server/server_layers.rs:53-126`):
+security headers, trace layer, CORS, panic handler, **authentication**,
+**role resolver**, **RBAC route table**, then CSRF, request id and the rate
+limiters. The RBAC layer runs after authentication and after
+`rbac_role_resolver_middleware`; the header layer is outermost so the 401/403
+those layers render still carry the headers.
+
+`RbacManager::check_route_access` (`rbac_middleware/manager.rs:29-138`):
+
+1. `allow_all` (single-user desktop, `no_security=true`) allows everything.
+2. A cache hit for `(path, method, user)` returns the cached decision
+   (TTL 300 s, default `RbacConfig`, `rbac_middleware/types.rs:70-81`).
+3. The route table is scanned **in registration order** and the first matching
+   `path_pattern` + method decides. Order matters: specific rules are declared
+   before catch-alls (`/api/settings/security/**` before `/api/settings/**`,
+   `routes_user/rest_routes.rs:13-31`).
+4. `allow_anonymous` permits the request without a session.
+5. Otherwise the request must be authenticated; then `required_roles`, if any,
+   must intersect the caller's roles; then `required_permission`, if non-empty.
+6. Self-service routes under `/api/user/` are allowed for any authenticated
+   caller (`manager.rs:109-119`) because the handlers derive the target user
+   from the token only.
+7. No match → denied (`default_deny: true`), body
+   `{"error":"forbidden","message":"No matching route permission found"}`
+   (403); an unauthenticated caller gets 401 with
+   `{"error":"unauthorized"}` (`rbac_middleware/middleware.rs:73-103`).
+
+Every denial is appended to the tamper-evident audit chain as
+`PermissionDenied` with the actor taken from the server-populated
+`AuthenticatedUser` and only a SHA-256 fingerprint of `method path`
+(`rbac_middleware/middleware.rs:10-37`,
+`botsecurity-core/src/audit/security_decision.rs`); a failed write is logged as
+a warning and not retried. Successful decisions are
+not written unless `audit_all_decisions` is set, and then only to the debug
+log — there is no per-check audit record.
+
+## How a role is resolved
+
+`botserver/src/security/user_role.rs`:
+
+- `resolve_user_role(pool, user_id)` (`:27-63`) loads the user's group ids from
+  `rbac_user_groups`; no rows → `user`. It then loads the **active** group names
+  and returns `admin` when a name is exactly one of `admin`, `administrator`,
+  `superadmin`, `super_admin`, `super-admin`, `super`
+  (`rbac_middleware/admin_group.rs:14-32`). A substring such as `notadmin` or
+  `admins-in-training` does not qualify.
+- A pool error, or a failed group query (`unwrap_or_default`), yields `user` —
+  the function fails closed.
+- `resolve_user_role_with_email` (`:75-111`) repeats the lookup against the
+  canonical `users` row matched by email when the supplied id has no groups.
+  This covers cloud JWTs whose numeric `sub` is mapped through
+  `UUIDv5("zitadel:{sub}")` (`:17-25`) and rows created under an older
+  derivation.
+- Only `Role::Admin` is ever granted from the database.
+  `rbac_role_resolver_middleware` (`security/rbac_role_resolver.rs:23-52`)
+  upgrades an authenticated non-admin to `Admin`; it never produces
+  `SuperAdmin` or `Moderator`. Routes listed with those roles are therefore
+  reachable by a database admin (through the upgrade) or by a principal whose
+  token already carries the role.
+- The chat session exposes the result to BASIC as `role` / `ROLE`, which is why
+  scripts gate admin tools with `IF role = "admin" THEN …`
+  (`core/bot/pipeline/system_prompt/mod.rs:115`, `basic/mod.rs:47`).
+
+## RBAC tables
+
+Real `diesel::table!` names in `botschema/src/core/rbac_roles_tables.rs:5-86`:
+
+| Table | Holds |
+|---|---|
+| `rbac_roles` | role definitions (`name`, `display_name`, `is_system`, `is_active`) |
+| `rbac_groups` | groups (`name`, `parent_group_id`, `is_active`) — hierarchy is resolved upward |
+| `rbac_permissions` | permission definitions (`name`, `resource_type`, `action`, `category`) |
+| `rbac_role_permissions` | role → permission |
+| `rbac_user_roles` | user → role (direct assignment) |
+| `rbac_user_groups` | user → group |
+| `rbac_group_roles` | group → role |
+| `rbac_api_permissions` | endpoint prefix → admin-only; created by migration `6.5.41-rbac-api-permissions`, read with raw SQL, **not** modelled in `botschema` |
+
+`rbac_api_permissions` is a deny list for non-admins, not a per-permission
+grant table: rows carry `(method, path_pattern, group_name)` and only
+`group_name = 'admin'` is read
+(`botserver/src/security/user_role.rs:157-171`).
+
+## Anonymous routes (no session)
+
+Registered in `rbac_middleware/routes_public.rs`. Inbound channel webhooks are
+anonymous because the provider posts from its own infrastructure and holds no
+token; each handler verifies the call itself.
+
+| Pattern | Methods |
+|---|---|
+| `/api/advisories`, `/api/advisories/{id}` | GET |
+| `/api/apps/catalog` | GET |
+| `/api/auth`, `/api/auth/me` | GET |
+| `/api/auth/login`, `/api/auth/refresh`, `/api/auth/bootstrap` | POST |
+| `/api/bot/config`, `/api/product`, `/api/version`, `/api/weather` | GET |
+| `/api/bots/{bot_name}/access` | GET |
+| `/api/chat/**` | GET, POST |
+| `/api/cloud/auth/login`, `/api/cloud/auth/signup` | POST |
+| `/api/health`, `/health`, `/healthz` | GET |
+| `/api/i18n/**` | GET |
+| `/api/instagram/webhook` | GET, POST |
+| `/api/integrations/oauth/**` | GET |
+| `/api/msteams/messages` | POST |
+| `/api/sessions` | POST |
+| `/api/ui/tasks/**` | GET |
+| `/api/vibe/moa/share/:token` | GET |
+| `/forms/**` | POST |
+| `/render/**`, `/sandbox/ui/**` | GET |
+| `/webhook/telegram`, `/webhook/telegram/{bot_name}` | POST |
+| `/webhook/whatsapp/{bot_id}` | GET, POST |
+| `/ws`, `/ws/**` | GET |
+
+The WhatsApp row was registered for the legacy `/webhook/whatsapp/{bot_id}`
+path. The handler the channel actually serves is `/api/whatsapp/webhook`
+(`botserver/crates/botwhatsapp/src/lib.rs`), which stays reachable because the
+authentication allowlist marks it public, not because of this row.
+
+## Role-gated routes
+
+Registered in `rbac_middleware/routes_admin.rs` and the role-bearing entries of
+`routes_user/rest_routes.rs`. Every other registered pattern requires only a
+session. The table is enforced in registration order, so a role-bearing rule
+must precede any catch-all with the same prefix.
+
+| Pattern | Gated methods | Roles |
+|---|---|---|
+| `/api/admin/**` | DELETE, GET, POST, PUT | Admin, SuperAdmin |
+| `/api/analytics/**` | GET | Admin, Moderator, SuperAdmin |
+| `/api/attendant/**` | GET, POST | Admin, Moderator, SuperAdmin |
+| `/api/audit/**` | GET | Admin, SuperAdmin |
+| `/api/banking/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/billing/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/bots` | POST | Admin, SuperAdmin |
+| `/api/bots/{id}` | DELETE, PUT | Admin, SuperAdmin |
+| `/api/bots/{id}/**` | DELETE, PUT | Admin, SuperAdmin |
+| `/api/cloud/organizations/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/cloud/store/**` | POST | Admin, SuperAdmin |
+| `/api/cloud/vouchers/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/directory/**` | DELETE, GET, POST, PUT | Admin, SuperAdmin |
+| `/api/erp/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/governance/**` | POST | Admin, SuperAdmin |
+| `/api/groups/**` | DELETE, GET, POST, PUT | Admin, SuperAdmin |
+| `/api/kyc/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/monitoring/**` | GET | Admin, SuperAdmin |
+| `/api/ops/**` | GET, POST | Admin, SuperAdmin |
+| `/api/organizations/**` | GET, POST, PUT | Admin, SuperAdmin |
+| `/api/os/**` | DELETE, GET, POST, PUT | Admin, SuperAdmin |
+| `/api/peer/enable`, `/api/peer/disable` | POST | Admin, SuperAdmin |
+| `/api/people/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/products/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/rbac/**` | DELETE, GET, POST, PUT | SuperAdmin |
+| `/api/runs/quality` | GET | Admin, SuperAdmin |
+| `/api/security/**` | GET, POST, PUT | Admin, SuperAdmin |
+| `/api/settings/security/**` | DELETE, GET, POST, PUT | Admin, SuperAdmin |
+| `/api/setup/**` | POST | Admin, SuperAdmin |
+| `/api/tax/**` | DELETE, POST, PUT | Admin, SuperAdmin |
+| `/api/ui/admin/**`, `/api/ui/audit/**`, `/api/ui/monitoring/**`, `/api/ui/security/**` | GET | Admin, SuperAdmin |
+| `/api/ui/analytics/**`, `/api/ui/attendant/**` | GET | Admin, Moderator, SuperAdmin |
+| `/api/ui/billing/**` | POST, PUT | Admin, SuperAdmin |
+| `/api/users` | GET, POST | Admin, SuperAdmin |
+| `/api/users/{id}` | DELETE, GET, PUT | Admin, SuperAdmin |
+| `/api/users/**` | DELETE, GET, POST, PUT | Admin, SuperAdmin |
+| `/groups/**`, `/users/**`, `/scim/v2/**` | DELETE, GET, POST, PUT | Admin, SuperAdmin |
+
+Reads are deliberately not gated on most business prefixes: `/api/billing/**`
+GET and `/api/products/**` GET stay open to any authenticated tenant user, and
+the same is true for `/api/people/**` GET, `/api/compliance/**`,
+`/api/terminal/**`, `/api/desktop/**` and `/api/tickets/**` — for those the
+handler enforces scope.
+
+## Admin-only prefixes: database matrix and code baseline
+
+Two independent sources deny state-changing surfaces to non-admins:
+
+1. **Migration `6.5.41-rbac-api-permissions`** seeds `rbac_api_permissions`
+   with `('*', prefix, 'admin')` rows for `/api/admin`, `/api/rbac`,
+   `/api/security`, `/api/governance`, `/api/files/bots`, `/api/cloud/domains`,
+   `/api/directory`, `/api/monitoring` and `/api/dashboards`.
+2. **`DEFAULT_DENY_ADMIN_ROUTES`** (`botserver/src/security/user_role.rs:121-137`)
+   lists the write prefixes the migration `6.9.4-rbac-billing-store` seeds, so
+   the gate holds even on a deployment that has not applied that row: `POST`,
+   `PUT` and `DELETE` on `/api/billing`, `/api/products`, `/api/cloud/store`,
+   `/api/cloud/vouchers`, `/api/cloud/organizations` and `/api/ui/billing`.
+
+`is_admin_only_endpoint` combines both, fails **closed** on a database error
+(`user_role.rs:142-171`), and is used by the LLM api-command catalog so the
+model is not offered a command the caller cannot execute
+(`core/bot/api_catalog/find_api_entries.rs:9-17`,
+`execute_command.rs:21,284`). Reads are excluded on purpose: a GET on those
+prefixes remains available to tenant users.
 
 ## Permission Naming Convention
 
@@ -10,6 +232,13 @@ All permissions follow the pattern: `resource.action`
 - **action**: The specific operation being performed
 
 Example: `mail.send` = Send emails in the Mail application
+
+These are the `rbac_permissions.name` values seeded by
+`botserver/migrations/6.0.4-01-core/up.sql:142-434`, which is the authority for
+the catalog: name, display name, description, `resource_type`, `action` and
+`category`. `/api/rbac/check` matches against these names. Spellings used
+elsewhere in older documentation such as `files:read` or `admin:users` are not
+in the catalog and match nothing.
 
 ## Quick Reference by Application
 
@@ -25,7 +254,6 @@ Example: `mail.send` = Send emails in the Mail application
 | Chat | `chat.read` | `chat.write` | `chat.delete` | - | `chat.admin` |
 | Tasks | `tasks.read` | `tasks.write` | `tasks.delete` | - | `tasks.projects_manage` |
 
----
 
 ## Administration Permissions
 
@@ -429,221 +657,95 @@ Example: `mail.send` = Send emails in the Mail application
 
 ---
 
-## Role-Permission Matrix
+## Role model seeded by the database
 
-### Global Administrator
-**Has ALL permissions** - Full system control
+Migration `6.0.4-01-core/up.sql:105-131` seeds 17 system roles. They are
+definitions and permission bundles; whether a user *has* a role is decided by
+`rbac_user_roles` (direct) and `rbac_group_roles` (through a group), both read
+by the Settings screens and the `/api/rbac/*` endpoints — not by the route
+table, which only understands the `Admin` / `SuperAdmin` / `Moderator` names
+listed above.
 
-### Billing Administrator
-- `org.read`, `org.billing`
-- `users.read`
-- `reports.read`, `analytics.read`
+| Role | Seeded permission set |
+|---|---|
+| `global_admin` | every seeded permission |
+| `billing_admin` | `org.read`, `org.billing`, `users.read`, `reports.read`, `analytics.read` |
+| `compliance_admin` | `org.read`, `users.read`, `groups.read`, `audit.read`, `audit.export`, `compliance.read`, `compliance.write`, `dlp.read`, `dlp.write`, `retention.read`, `retention.write`, `ediscovery.access`, `analytics.read`, `reports.read`, `logs.read`, `logs.export` |
+| `security_admin` | `org.read`, `users.read`, `users.mfa_manage`, `groups.read`, `security.read`, `security.write`, `threats.read`, `threats.respond`, `secrets.read`, `secrets.write`, `audit.read`, `logs.read`, `monitoring.read`, `monitoring.alerts` |
+| `user_admin` | `users.read`, `users.create`, `users.write`, `users.delete`, `users.password_reset`, `users.mfa_manage`, `users.export`, `users.import`, `groups.read`, `groups.create`, `groups.write`, `groups.manage_members`, `roles.read`, `roles.assign`, `audit.read` |
+| `groups_admin` | `users.read`, `groups.read`, `groups.create`, `groups.write`, `groups.delete`, `groups.manage_members`, `groups.manage_owners` |
+| `helpdesk_admin` | `users.read`, `users.password_reset`, `groups.read`, `attendant.access`, `attendant.respond`, `conversations.read` |
+| `password_admin` | `users.read`, `users.password_reset` |
+| `exchange_admin` | every `mail.*` permission |
+| `sharepoint_admin` | every `drive.*` permission |
+| `teams_admin` | every `meet.*` and `chat.*` permission |
+| `knowledge_admin` | `kb.read`, `kb.write`, `kb.admin`, `docs.read`, `docs.write`, `docs.templates_manage`, `paper.read`, `paper.write`, `paper.publish`, `research.read`, `research.create`, `research.deep` |
+| `reports_reader` | `analytics.read`, `reports.read`, `monitoring.read` |
+| `power_user` | the `standard_user` set **minus** `calendar.shared_read`, **plus** `ai.advanced`, `ai.analyze`, `analytics.read`, `api.keys`, `autotask.create`, `autotask.execute`, `autotask.read`, `calendar.delegate`, `chat.channels_create`, `designer.access`, `designer.create`, `designer.edit`, `drive.share_external`, `kb.write`, `mail.delegate`, `meet.breakout`, `meet.record`, `meet.transcript`, `research.deep`, `sheet.connections`, `sheet.macros`, `sources.create`, `sources.read`, `tasks.automation`, `tasks.projects_create`, `webhooks.read`, `webhooks.write` |
+| `standard_user` | `mail.read/send/delete/organize`, `calendar.read/write/share/free_busy/rooms/shared_read`, `drive.read/write/delete/share/download/sync/version_history/shared_read/shared_write`, `docs.read/write/comment/share/export/templates/collaborate`, `sheet.read/write/share/export/import/pivot`, `slides.read/write/share/present/export/templates`, `meet.join/create/host/screen_share/external`, `chat.read/write/delete/edit/files/reactions/threads/mentions`, `tasks.read/write/delete/assign/time_track`, `ai.chat/summarize/compose/translate`, `kb.read`, `paper.read/write`, `quicknote.access`, `research.read/create`, `settings.personal/notifications/appearance/language`, `api.access` |
+| `guest_user` | `mail.read`, `mail.send`, `calendar.read`, `calendar.free_busy`, `drive.read`, `drive.download`, `drive.shared_read`, `docs.read`, `docs.comment`, `meet.join`, `meet.screen_share`, `chat.read`, `chat.write`, `chat.reactions`, `tasks.read`, `settings.personal`, `settings.language` |
+| `viewer` | `mail.read`, `calendar.read`, `calendar.free_busy`, `drive.read`, `drive.shared_read`, `docs.read`, `sheet.read`, `slides.read`, `meet.join`, `chat.read`, `tasks.read`, `kb.read`, `analytics.read`, `settings.personal` |
 
-### Compliance Administrator
-- `org.read`, `users.read`, `groups.read`
-- `audit.read`, `audit.export`
-- `compliance.read`, `compliance.write`
-- `dlp.read`, `dlp.write`
-- `retention.read`, `retention.write`
-- `ediscovery.access`
-- `analytics.read`, `reports.read`
-- `logs.read`, `logs.export`
+### Default groups and group → role seeds
 
-### Security Administrator
-- `org.read`, `users.read`, `users.mfa_manage`, `groups.read`
-- `security.read`, `security.write`
-- `threats.read`, `threats.respond`
-- `secrets.read`, `secrets.write`
-- `audit.read`, `logs.read`
-- `monitoring.read`, `monitoring.alerts`
+Twelve groups are seeded (`6.0.4-01-core/up.sql:441-452`): `all_users`,
+`executives`, `managers`, `it_department`, `hr_department`, `finance_department`,
+`sales_team`, `support_team`, `marketing_team`, `developers`,
+`external_contractors`, `guests`. Six group → role assignments follow
+(`:663-700`):
 
-### User Administrator
-- `users.read`, `users.create`, `users.write`, `users.delete`
-- `users.password_reset`, `users.mfa_manage`
-- `users.export`, `users.import`
-- `groups.read`, `groups.create`, `groups.write`, `groups.manage_members`
-- `roles.read`, `roles.assign`
-- `audit.read`
+| Group | Role |
+|---|---|
+| `all_users` | `standard_user` |
+| `managers` | `reports_reader` |
+| `it_department` | `helpdesk_admin`, `reports_reader` |
+| `developers` | `power_user` |
+| `external_contractors` | `guest_user` |
+| `guests` | `guest_user` |
 
-### Standard User
-Full access to:
-- Mail (read, send, delete, organize)
-- Calendar (read, write, share, rooms)
-- Drive (read, write, delete, share, sync)
-- Docs, Sheet, Slides (read, write, collaborate)
-- Meet (join, create, host, screen share)
-- Chat (read, write, edit, reactions)
-- Tasks (read, write, assign)
-- AI (chat, summarize, compose, translate)
-- Personal settings
+No administrator group is seeded. Admin comes from the directory: a group whose
+name is exactly one of the `ADMIN_GROUP_NAMES` list, or a token that already
+carries the role.
 
-### Guest User
-Limited access to:
-- Mail (read, send only)
-- Calendar (read, free/busy only)
-- Drive (read, download shared only)
-- Docs (read, comment only)
-- Meet (join, screen share)
-- Chat (read, write, reactions)
-- Tasks (read only)
-- Personal settings
+## Querying permissions at runtime
 
-### Viewer
-Read-only access to:
-- Mail, Calendar, Drive, Docs, Sheet, Slides
-- Meet (join only), Chat (read only)
-- Tasks (read only), Analytics
-- Personal settings
+| Endpoint | Returns |
+|---|---|
+| `GET /api/rbac/my-permissions` | `user_id`, `direct_roles`, `group_roles`, `groups`, `permissions` — resolved through direct roles, group roles and the group hierarchy (`botsettings/src/rbac/handlers/users/permissions.rs:229-320`) |
+| `POST /api/rbac/check` | `{granted, permission, source}` where `source` is `db_role_permission` or `denied` (`:179-227`) |
+| `GET /api/rbac/users/{user_id}/permissions` | the same resolution for one user; admin-only in practice because `/api/rbac/**` is a `SuperAdmin` route |
 
----
+`user_has_db_permission` (`botsettings/src/rbac/utils.rs:34-120`) accepts three
+spellings for one grant: the permission name (`drive.read`), the wildcard
+`resource:action:*` (`drive:read:*`) and the full alias
+`resource:action:name` (`drive:read:drive.read`). Wildcards match on `:` and
+`.` (`rbac_middleware/types.rs:34-55`). Group membership is expanded **upward**
+through `rbac_groups.parent_group_id`, so a permission granted to a parent
+group reaches members of its children (`utils.rs:6-31`).
 
-## Route-Level RBAC Permissions (API Gateway)
+## Data-handling guards tied to authorisation
 
-The API Gateway enforces RBAC at the route level via middleware. Each route pattern is registered with an HTTP method and an optional set of required roles. Requests that match no route rule are **denied by default** (`default_deny = true`).
+| Rule | Mechanism |
+|---|---|
+| No internal detail in an HTTP error | `log_and_sanitize` → `SafeErrorResponse` (`botsecurity-core/src/error_sanitizer/`) |
+| No shell string interpolation | `SafeCommand` (`botsecurity-core/src/command_guard.rs`) |
+| No identifier concatenation into SQL | `sanitize_identifier`, `validate_table_name` (`botsecurity-core/src/sql_guard.rs`) |
+| Tenant scope on every data app | branch/org scoping in the handlers; regression suite `bottest/tests/integration/tenant_isolation.rs` |
+| Secrets | Vault only; `.env` carries `VAULT_*` alone |
+| Passwords the platform stores itself (desktop local admin) | Argon2id via the `argon2` crate; see [Password Security](./password-security.md) |
 
-### Public Routes (Anonymous Access)
+## Verification
 
-| Route Pattern | Method |
-|--------------|--------|
-| `/health`, `/healthz` | GET |
-| `/api/health`, `/api/version`, `/api/product` | GET |
-| `/api/bot/config` | GET |
-| `/api/i18n/**` | GET |
-| `/webhook/whatsapp/:bot_id` | GET, POST |
-| `/api/auth`, `/api/auth/login`, `/api/auth/bootstrap` | POST |
-| `/api/auth/refresh` | POST |
-| `/api/auth/me` | GET |
-| `/api/client-errors` | POST |
-| `/ws`, `/ws/**` | GET |
-| `/api/bots/:bot_name/access` | GET |
-| `/api/chat/**` | GET, POST |
-| `/api/sessions` | POST |
-| `/api/ui/tasks/**` | GET |
+```bash
+cargo test -p botsecurity-auth              # route table and wildcard matching
+cargo test -p bottest --features integration tenant_isolation
+python3 scripts/prod_readiness.py           # security-auth / security-mfa / security-webhooks rows
+```
 
-### Authenticated Routes (Any Authenticated User)
+## See also
 
-| Route Pattern | Method | Required Roles |
-|--------------|--------|----------------|
-| `/api/auth/logout` | POST | — |
-| `/api/auth/**` | GET, POST | — |
-| `/api/sessions` | GET | — |
-| `/api/sessions/**` | GET | — |
-| `/api/settings/**` | GET, POST, PUT | — |
-| `/api/bots`, `/api/bots/:id` | GET | — |
-| `/api/bots/:id/**` | GET | — |
-| `/api/user/**` | GET, PUT | — |
-| `/api/rbac/my-permissions` | GET | — |
-| `/api/rbac/check` | POST | — |
-| `/api/browser/**` | GET, POST | — |
-| `/api/people/**` | GET, POST, PUT, DELETE | — |
-
-### Application Routes (Authenticated)
-
-| Route Pattern | Methods |
-|--------------|---------|
-| `/api/drive/**` | GET, POST, PUT, DELETE |
-| `/api/files/**` | GET, POST, PUT, DELETE |
-| `/api/editor/**` | GET, POST, PUT, DELETE |
-| `/api/database/**` | GET, POST, PUT, DELETE |
-| `/api/git/**` | GET, POST, PUT, DELETE |
-| `/api/mail/**` | GET, POST, PUT, DELETE |
-| `/api/email/**` | GET, POST, PUT, DELETE |
-| `/api/calendar/**` | GET, POST, PUT, DELETE |
-| `/api/tasks/**` | GET, POST, PUT, PATCH, DELETE |
-| `/api/docs/**` | GET, POST, PUT, DELETE |
-| `/api/paper/**` | GET, POST, PUT, DELETE |
-| `/api/sheet/**` | GET, POST, PUT, DELETE |
-| `/api/slides/**` | GET, POST, PUT, DELETE |
-| `/api/meet/**` | GET, POST, PUT, DELETE |
-| `/api/research/**` | GET, POST, PUT, DELETE |
-| `/api/sources/**` | GET, POST, PUT, DELETE |
-| `/api/canvas/**` | GET, POST, PUT, DELETE |
-| `/api/video/**` | GET, POST |
-| `/api/player/**` | GET, POST |
-| `/api/workspaces/**` | GET, POST, PUT, DELETE |
-| `/api/projects/**` | GET, POST, PUT, DELETE |
-| `/api/goals/**` | GET, POST, PUT, DELETE |
-| `/api/designer/**` | GET, POST, PUT, DELETE |
-| `/api/dashboards/**` | GET, POST, PUT, DELETE |
-| `/api/db/**` | GET, POST, PUT, DELETE |
-| `/api/crm/**` | GET, POST, PUT, DELETE |
-| `/api/contacts/**` | GET, POST, PUT, DELETE |
-| `/api/marketing/**` | GET, POST, PUT, DELETE |
-| `/api/billing/**` | GET, POST |
-| `/api/products/**` | GET, POST, PUT, DELETE |
-| `/api/tickets/**` | GET, POST, PUT, DELETE |
-| `/api/learn/**` | GET, POST |
-| `/api/social/**` | GET, POST |
-| `/api/llm/**` | GET, POST |
-| `/api/telegram/**`, `/api/whatsapp/**` | GET, POST |
-| `/api/msteams/**`, `/api/instagram/**` | GET, POST |
-| `/api/pages/**` | GET, POST, PUT, DELETE |
-| `/api/insights/**` | GET, POST |
-| `/api/app-logs/**` | GET, POST |
-| `/api/autotask/**` | GET, POST, PUT, DELETE |
-
-### Admin Routes (Admin / SuperAdmin)
-
-| Route Pattern | Methods | Required Roles |
-|--------------|---------|----------------|
-| `/api/users` | GET, POST | Admin, SuperAdmin |
-| `/api/users/:id` | GET, PUT, DELETE | Admin, SuperAdmin |
-| `/api/users/**` | GET, POST, PUT, DELETE | Admin, SuperAdmin |
-| `/api/groups/**` | GET, POST, PUT, DELETE | Admin, SuperAdmin |
-| `/api/admin/**` | GET, POST, PUT, DELETE | Admin, SuperAdmin |
-| `/api/organizations/**` | GET, POST, PUT | Admin, SuperAdmin |
-| `/api/security/**` | GET, POST, PUT | Admin, SuperAdmin |
-| `/api/monitoring/**` | GET | Admin, SuperAdmin |
-| `/api/audit/**` | GET | Admin, SuperAdmin |
-| `/api/compliance/**` | GET, POST, PUT | Admin, SuperAdmin |
-| `/api/terminal/**` | GET, POST | Admin, SuperAdmin |
-| `/users/**` | GET, POST, PUT, DELETE | Admin, SuperAdmin |
-| `/groups/**` | GET, POST, PUT, DELETE | Admin, SuperAdmin |
-
-### Directory Management Routes (Admin / SuperAdmin)
-
-These routes manage users, groups, roles, memberships, permissions, 2FA, and invites via the Directory API:
-
-| Route Pattern | Methods | Required Roles |
-|--------------|---------|----------------|
-| `/api/directory/**` | GET, POST, PUT, DELETE | Admin, SuperAdmin |
-
-### SCIM 2.0 Routes (Admin / SuperAdmin)
-
-| Route Pattern | Methods | Required Roles |
-|--------------|---------|----------------|
-| `/scim/v2/**` | GET, POST, PUT, DELETE | Admin, SuperAdmin |
-
-### Analytics Routes (Admin / SuperAdmin / Moderator)
-
-| Route Pattern | Methods | Required Roles |
-|--------------|---------|----------------|
-| `/api/analytics/**` | GET | Admin, SuperAdmin, Moderator |
-| `/api/attendant/**` | GET, POST | Admin, SuperAdmin, Moderator |
-
-### RBAC Self-Service Routes (Authenticated Users)
-
-| Route Pattern | Methods |
-|--------------|---------|
-| `/api/rbac/my-permissions` | GET |
-| `/api/rbac/check` | POST |
-| `/api/rbac/users/{user_id}/permissions` | GET |
-
-### SuperAdmin-Only Routes
-
-| Route Pattern | Methods | Required Roles |
-|--------------|---------|----------------|
-| `/api/rbac/**` | GET, POST, PUT, DELETE | SuperAdmin |
-
-### Default Deny
-
-Any request that does not match one of the above route patterns is **denied** with `403 Forbidden`. This ensures that new endpoints are inaccessible until explicitly registered in the RBAC permission list.
-
----
-
-## See Also
-
-- [RBAC Overview](./rbac-overview.md) - Understanding role-based access control
-- [User Authentication](./user-auth.md) - Authentication mechanisms
-- [Security Policy](./security-policy.md) - Security best practices
-- [API Endpoints](./api-endpoints.md) - API documentation with permission requirements
+- [RBAC Overview](./rbac-overview.md) — the conceptual model and the Settings screens
+- [RBAC Configuration Guide](./rbac-configuration.md) — creating roles, groups and assignments
+- [RBAC & Security Design](./rbac-design.md) — why the design is shaped this way
+- [Security Policy](./security-policy.md) — the enforced controls and operator obligations
+- [Multi-Tenant Data Isolation](./multi-tenant-isolation.md) — `branch_id` scoping rules

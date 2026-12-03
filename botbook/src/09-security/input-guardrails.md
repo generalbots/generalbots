@@ -183,6 +183,6 @@ violation and accepts instead.
 ## Related pages
 
 - [Browser Policy and Budgets](./browser-policy.md) — the browsing control plane.
-- [Security Features](./security-features.md) — the enforced surface.
+- [Security Policy](./security-policy.md) — the enforced surface.
 - [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) — request limits.
 - [Security Protection Tools](./protection-tools.md) — the protection tool endpoints, which are separate from the unused `antivirus` module.

@@ -37,6 +37,33 @@ socket; without it every `incus` command fails with a permission error.
 Images are tried in order: `ubuntu:24.04`, `ubuntu:22.04`, `images:debian/12`,
 `images:debian/11` — the first that launches wins.
 
+## Generated reverse-proxy configuration
+
+The proxy is a registered component but, unlike the data services, it has no
+hand-written config on a fresh host: `botcorepkg::proxy_config` renders
+`conf/Caddyfile` from the tenant defaults (`infra_defaults::InfraDefaults`) just
+before the proxy starts (`installer/manager_run.rs`, `PackageManager::start`).
+The security hardener and the systemd unit
+(`package_manager/container/mod.rs::proxy_service`) read the same path, so there
+is no `conf/Caddyfile` versus `/opt/gbo/conf/config` split.
+
+The default routing is four sites, each a loopback upstream:
+
+| Site | Upstream | Setting to move it |
+|---|---|---|
+| `system.<domain>` | `127.0.0.1:8080` (botserver API) | `GB_BOTSERVER_PORT` |
+| `chat.<domain>` | `127.0.0.1:3000` (suite) | `GB_BOTUI_PORT` |
+| `login.<domain>` | `127.0.0.1:5000` (login UI) | `GB_LOGIN_PORT` |
+| `alm.<domain>` | `127.0.0.1:4747` (Forgejo) | `GB_ALM_PORT` |
+
+Host names come from `GB_PLATFORM_DOMAIN`; `GB_TLS_MODE` selects `acme` (public
+DNS, no TLS directive) or `internal` (emits `tls internal`), and `GB_TLS_EMAIL`
+sets the ACME account. Re-running with unchanged settings writes nothing —
+identical inputs produce identical bytes. An edited file is copied to
+`Caddyfile.bak-<epoch>` before it is replaced, and
+`caddy validate --config conf/Caddyfile` must pass before the proxy starts; a
+rejected file aborts the start with Caddy's own output.
+
 ## Naming and mounts
 
 | Instance | Component |
@@ -124,6 +151,32 @@ gate. A name is derived, never taken verbatim from user input:
 Pre-existing `lxc` call sites are recorded in
 `scripts/container_runtime_allowlist.txt`, which is shrink-only: fixing a file
 means deleting its line, and a stale line is reported as a failure.
+
+## Generated DNS configuration
+
+CoreDNS is a registered component whose start command reads
+`conf/dns/Corefile`. The file is generated, not hand-written: the installer
+(`botcorepkg/src/facade.rs`, `botcore/src/package_manager/facade/install.rs`)
+and the start path (`botcorepkg/src/installer/manager_run.rs`,
+`botcore/src/package_manager/installer/with_base_path.rs`) call
+`dns_config::ensure_defaults`, which renders two files and writes them before
+the binary runs:
+
+| File | Content |
+|---|---|
+| `conf/dns/Corefile` | one server block on `.:<dns-port>` with `bind`, `errors`, an `acl` that allows only `GB_DNS_PRIVATE_SUBNET`, the `file` plugin for the tenant zone, optional `forward`, `cache` and `log` |
+| `conf/dns/<platform-domain>.zone` | `SOA`, `NS` and one `A` record per service: `ns`, `system`, `api`, `suite`, `chat`, `cloud`, `login`, `alm`, `mail-admin` |
+
+`infra_defaults::InfraDefaults` is the only source of those values; every one is
+configuration (`GB_PLATFORM_DOMAIN`, `GB_DNS_BIND`, `GB_DNS_PORT`,
+`GB_DNS_ADDRESS[_<ROLE>]`, `GB_DNS_PRIVATE_SUBNET`, `GB_DNS_FORWARDERS`,
+`GB_DNS_CACHE_TTL`, `GB_DNS_LOG`). When no forwarder is configured the
+`forward` line is omitted rather than pointing at a hardcoded public resolver.
+
+Both writes are idempotent: identical inputs produce identical bytes and the
+zone serial (`next_serial`) is unchanged. When the bytes change, the previous
+file is copied to `<name>.prev-<timestamp>` first and both paths are logged. A
+serial never decreases; an address change bumps it exactly once.
 
 ## Known gap in the installer
 

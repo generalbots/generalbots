@@ -56,6 +56,6 @@ cargo test -p botcoredirectory
 
 ## See also
 
-- [Security Matrix](../09-security/security-matrix.md)
+- [Complete Permissions Reference](../09-security/permissions-reference.md)
 - [Network Contract](../02-architecture-packages/network-contract.md)
 - [User Auth](../09-security/user-auth.md)

@@ -1,440 +1,270 @@
-# General Bots Security Policy 🟡 BETA
-
-## Overview
-
-This comprehensive security policy establishes the framework for protecting General Bots systems, data, and operations. It covers information security, access control, data protection, incident response, and ongoing maintenance procedures. All personnel, contractors, and third parties with access to General Bots systems must understand and comply with this policy.
-
-
-## 1. Information Security Policy
-
-### 1.1 Purpose and Scope
-
-This Information Security Policy applies to all users, systems, and data within the General Bots infrastructure. It establishes the standards for protecting confidential information, maintaining system integrity, and ensuring business continuity across all operations.
-
-### 1.2 Information Classification
-
-We classify information into categories to ensure proper protection and appropriate resource allocation. Unclassified information can be made public without implications for the company, including marketing materials and public documentation. Employee Confidential information encompasses personal employee data such as medical records, salary information, performance reviews, and contact details. Company Confidential information includes business-critical assets such as contracts, source code, business plans, passwords for critical IT systems, client contact records, financial accounts, and strategic plans. Client Confidential information covers client personally identifiable information, passwords to client systems, client business plans, new product information, and market-sensitive information.
-
-### 1.3 Security Objectives
-
-Our security framework aims to reduce the risk of IT problems through proactive measures and continuous monitoring. We plan for problems and establish procedures to deal with them effectively when they occur. Our systems are designed to keep working even when something goes wrong through redundancy and failover capabilities. We protect company, client, and employee data through encryption, access controls, and monitoring. We keep valuable company information such as plans and designs confidential through strict access controls. We meet our legal obligations under the General Data Protection Regulation and other applicable laws. We fulfill our professional obligations towards our clients and customers through transparent practices and reliable service.
-
-### 1.4 Roles and Responsibilities
-
-Rodrigo Rodriguez serves as the director with overall responsibility for IT security strategy and policy approval. Pragmatismo Data Center functions as the IT partner organization we use to help with planning and technical support. The Data Protection Officer advises on data protection laws and best practices, reporting directly to senior management. All employees are responsible for following security policies and reporting security incidents promptly. System administrators are responsible for implementing and maintaining security controls according to this policy. Department heads are responsible for ensuring their teams comply with security policies and complete required training.
-
-### 1.5 Review Process
-
-We review this policy annually, with the next review scheduled for the date indicated in the document control section. Questions, suggestions, or feedback should be directed to security@generalbots.org for consideration during the review process or for immediate clarification.
-
-
-## 2. Access Control Policy
-
-### 2.1 Access Management Principles
-
-Our access management follows four core principles. The Least Privilege principle ensures users receive only the minimum access rights necessary to perform their job functions. The Need-to-Know principle restricts access to confidential information to those who require it for their specific duties. Separation of Duties divides critical functions among multiple people to prevent fraud and error. Regular Reviews conducted quarterly ensure access rights remain appropriate as roles and responsibilities evolve.
-
-### 2.2 User Account Management
-
-Account creation follows a controlled process where new accounts are created only upon approval from the user's manager. Default accounts are disabled immediately after system installation to prevent unauthorized access. Each user has a unique account because shared accounts are strictly prohibited to maintain accountability.
-
-Account modification requires manager approval for any access changes. Privilege escalation requires security team approval in addition to manager approval. All changes are logged and reviewed monthly to detect anomalies.
-
-Account termination procedures ensure accounts are disabled within 2 hours of employment termination. Access is revoked immediately for terminated employees without exception. Contractor accounts expire automatically at contract end. All company devices and access credentials must be returned before departure.
-
-### 2.3 Access Review Procedures
-
-Monthly reviews examine privileged account usage patterns, check for inactive accounts that have been dormant for more than 30 days, and verify that administrative access justifications remain valid.
-
-Quarterly reviews require department heads to review all team member access, remove unnecessary permissions, and document review results along with any actions taken.
-
-Annual reviews conduct a comprehensive examination of all user accounts, validate role-based access assignments against current organizational structure, and audit system administrator privileges for appropriateness.
-
-
-## 3. Password Policy
-
-### 3.1 Password Requirements
-
-Password complexity requirements mandate a minimum of 12 characters for standard users and 16 characters for administrative accounts. Passwords must include uppercase letters, lowercase letters, numbers, and special characters. Passwords cannot contain the username or common dictionary words.
-
-Password lifetime requirements specify 90-day rotation for standard accounts, 60-day rotation for administrative accounts, and 180-day rotation for service accounts with documented exceptions approved by the security team.
-
-Password history settings ensure the system remembers the last 12 passwords, and users cannot reuse any of these previous passwords when setting a new one.
-
-### 3.2 Password Storage and Transmission
-
-All passwords are hashed using the Argon2id algorithm, which provides strong resistance against both CPU and GPU-based attacks. Passwords are never stored in plaintext under any circumstances. Passwords are never transmitted via email or unencrypted channels. Password managers are recommended for secure storage of credentials.
-
-### 3.3 Multi-Factor Authentication
-
-Multi-factor authentication is required for all administrative accounts, remote access connections, access to confidential data, and financial system access.
-
-Acceptable MFA methods include Time-based One-Time Passwords (TOTP) as the preferred method, hardware tokens such as YubiKey, SMS codes only as a backup method due to SIM-swapping risks, and biometric authentication where available and appropriate.
-
-
-## 4. Data Protection Policy
-
-### 4.1 Data Encryption
-
-Selected sensitive fields are encrypted with `encrypt_field` (attendance content, external Drive content and session content). Uploaded files, backups and databases are not encrypted at rest by the platform; operators requiring that control must provide it at the storage layer.
-
-Encryption in transit protects data during transmission. All external communications use TLS 1.3. Service-to-service communication uses mutual TLS (mTLS). Remote access requires VPN connections. Certificate pinning applies to critical services to prevent man-in-the-middle attacks.
-
-### 4.2 Data Retention and Disposal
-
-Retention periods define how long different data types are kept. User data is retained as long as the account is active plus 30 days after closure. Audit logs are retained for 7 years to meet compliance requirements. Full backups are retained for 90 days while incremental backups are retained for 30 days. Email is retained for 2 years unless a legal hold applies.
-
-Secure disposal ensures data cannot be recovered after deletion. Digital data undergoes secure deletion with multiple overwrites. Physical media is destroyed through shredding or degaussing. Certificates of destruction are maintained for 3 years as proof of proper disposal.
-
-### 4.3 Data Privacy and GDPR Compliance
-
-We classify and process only information necessary for the completion of our duties. We limit access to personal data to only those who need it for processing. Our classification system ensures information is protected properly and that we allocate security resources appropriately based on sensitivity levels.
-
-User rights under GDPR are fully supported. Users have the right to access their personal data upon request. Users have the right to correction of inaccurate data. Users have the right to deletion, also known as the right to be forgotten. Users have the right to data portability in machine-readable formats. Users have the right to restrict processing of their data.
-
-Data breach notification follows strict timelines. Breach assessment must be completed within 24 hours of discovery. Notification to authorities occurs within 72 hours if required by regulation. User notification happens without undue delay when their data is affected. All breaches are documented regardless of whether notification is required.
-
-
-## 5. Incident Response Plan
-
-### 5.1 Incident Classification
-
-Incidents are classified into four severity levels to guide response priorities and resource allocation.
-
-Critical incidents (P1) include active data breaches with confirmed data exfiltration, ransomware infections affecting production systems, complete system outages affecting all users, and compromise of administrative credentials. These require immediate response with all available resources.
-
-High priority incidents (P2) include suspected data breaches under investigation, malware infections on non-critical systems, unauthorized access attempts that were detected, and partial system outages affecting critical services.
-
-Medium priority incidents (P3) include failed security controls requiring attention, policy violations without immediate risk, minor system vulnerabilities discovered, and isolated user account compromises.
-
-Low priority incidents (P4) include security alerts requiring investigation, policy clarification needs, security awareness issues, and minor configuration issues.
-
-### 5.2 Incident Response Procedures
-
-Detection and reporting occurs within the first 0-15 minutes. Security incidents are detected via monitoring systems or reported by users. Initial assessment determines severity level. The incident is logged in the tracking system. The security team is notified immediately for P1 and P2 incidents, or within 1 hour for P3 and P4 incidents.
-
-Containment occurs from 15 minutes to 2 hours after detection. Affected systems are isolated from the network. Compromised accounts are disabled. Evidence is preserved for investigation. Temporary security controls are implemented. Management and stakeholders are notified.
-
-Investigation occurs from 2 to 24 hours after containment. Logs and forensic evidence are gathered. Attack vectors and scope are analyzed. Root cause is identified. Findings are documented. A determination is made whether external authorities need notification.
-
-Eradication typically takes 1-3 days. Malware and unauthorized access are removed. Vulnerabilities are patched. Compromised credentials are reset. Additional security controls are applied. Systems are verified to be clean.
-
-Recovery typically takes 1-5 days. Systems are restored from clean backups if needed. Systems gradually return to production. Enhanced monitoring watches for re-infection. System functionality is validated. User communication and support is provided.
-
-Post-incident review occurs within 1 week. The complete incident timeline is documented. Response effectiveness is analyzed. Lessons learned are identified. Security controls are updated. Detection capabilities are improved. Incident response procedures are updated based on findings.
-
-### 5.3 Contact Information
-
-Internal contacts for security matters include the Security Team at security@generalbots.org, IT Support at support@generalbots.org, and Management through Rodrigo Rodriguez.
-
-External contacts should be maintained in a separate secure document and include local law enforcement authorities, legal counsel, the relevant Data Protection Authority, and the cyber insurance provider.
-
-### 5.4 Communication Plan
-
-Internal communication follows escalation timelines. The security team and management are notified immediately. Affected department heads are notified within 2 hours. All staff are notified within 4 hours if the impact is widespread. Daily updates continue during active incidents.
-
-External communication follows regulatory requirements. Customers are notified within 24 hours if their data is affected. Partners are notified within 12 hours if systems are shared. Authorities are notified within 72 hours per GDPR requirements. Public and media communication occurs only through the designated spokesperson.
-
-
-## 6. Backup and Recovery Procedures
-
-### 6.1 Backup Schedule
-
-Full backups run weekly on Sundays at 2:00 AM and include all databases, file storage, and configurations. Full backups are retained for 12 weeks and stored in a geographically separate location.
-
-Incremental backups run daily at 2:00 AM and include only changed files and database transactions since the last backup. Incremental backups are retained for 30 days and stored both locally and replicated off-site.
-
-Continuous backups capture database transaction logs every 15 minutes and critical configuration changes immediately. These are retained for 7 days and enable point-in-time recovery to any moment within that window.
-
-### 6.2 Backup Verification
-
-Automated testing runs continuously. Daily tests verify backup completion. Weekly tests restore sample files. Monthly tests perform full database restoration to an isolated environment.
-
-Manual testing occurs on a scheduled basis. Quarterly tests conduct full disaster recovery drills. Bi-annual tests perform complete system restoration to an alternate site. Annual tests execute a full business continuity exercise with stakeholders.
-
-### 6.3 Recovery Procedures
-
-Recovery Time Objectives (RTO) define maximum acceptable downtime. Critical systems must recover within 4 hours. Important systems must recover within 24 hours. Non-critical systems must recover within 72 hours.
-
-Recovery Point Objectives (RPO) define maximum acceptable data loss. Critical data has an RPO of 15 minutes. Important data has an RPO of 24 hours. Non-critical data has an RPO of 1 week.
-
-Recovery steps follow a systematic process. First, assess damage and determine recovery scope. Second, verify backup integrity before beginning restoration. Third, restore to an isolated environment first for validation. Fourth, validate data integrity and completeness. Fifth, test system functionality thoroughly. Sixth, switch users to recovered systems. Seventh, monitor for issues during the transition period. Eighth, document the recovery process and timing for future reference.
-
-
-## 7. Change Management Procedures
-
-### 7.1 Change Categories
-
-Standard changes are pre-approved routine modifications. These include security patches applied within 48 hours of release and user account modifications. Standard changes require only manager sign-off without additional approval.
-
-Normal changes are non-emergency modifications requiring testing. These include software updates, new features, and infrastructure modifications. Normal changes require Change Advisory Board approval before implementation.
-
-Emergency changes address critical security issues or outages. These include critical security patches, system outage fixes, and active threat mitigation. Emergency changes receive expedited approval from the Security Director.
-
-### 7.2 Change Request Process
-
-The change process follows eight steps. Submission requires completing the change request form with full details. Risk assessment evaluates potential security impact. Approval is obtained based on change type requirements. Testing validates the change in a non-production environment. Scheduling places the change during an appropriate maintenance window. Implementation executes the change with a rollback plan ready. Verification confirms the change was successful. Documentation updates configuration records to reflect the change.
-
-### 7.3 Change Testing Requirements
-
-Test cases must cover functionality validation, security control verification, performance impact assessment, user acceptance testing, and rollback procedure verification.
-
-Test environments progress through stages. Development supports individual developer testing. Staging handles integration and security testing. Pre-production hosts user acceptance testing. Production uses phased rollout with enhanced monitoring.
-
-
-## 8. Security Incident Procedures
-
-### 8.1 Reporting Security Incidents
-
-Incidents can be reported through several channels. Email reports go to security@generalbots.org. Phone reports use the security hotline. Web reports use the internal incident reporting portal. In-person reports can be made directly to the IT department.
-
-Reportable events include suspicious emails or phishing attempts, lost or stolen devices, unauthorized access or unusual system behavior, malware alerts, data leaks or exposures, policy violations, and any security concerns or vulnerabilities discovered.
-
-Timing requirements specify immediate reporting for critical incidents, reporting within 1 hour for high-priority incidents, and same business day reporting for medium and low priority incidents.
-
-### 8.2 Employee Response to Incidents
-
-When an incident occurs, employees should report immediately to the security team, preserve evidence by not deleting suspicious emails, disconnect their device from the network if it may be compromised, document what happened while details are fresh, and follow instructions from the security team.
-
-Employees should avoid trying to fix the problem themselves, deleting or modifying potential evidence, discussing the incident on social media, blaming others, or ignoring suspicious activity hoping it will resolve itself.
-
-
-## 9. Data Breach Response Procedures
-
-### 9.1 Immediate Response
-
-Within the first 24 hours, the response team must contain the breach to stop ongoing data exposure, assess the situation to determine scope and data affected, notify the security team and management, preserve logs and forensic data as evidence, and begin documenting the incident timeline.
-
-### 9.2 Investigation Phase
-
-During the 1-3 day investigation phase, forensic specialists conduct detailed analysis of the breach. The scope determination identifies all affected systems and data. Root cause analysis determines how the breach occurred. Impact analysis assesses damage and ongoing risks. Legal review consults with the legal team on notification obligations.
-
-### 9.3 Notification Requirements
-
-Internal notification follows escalation timelines. Management is notified immediately. Legal is notified within 2 hours. PR and Communications are notified within 4 hours. Affected departments are notified within 8 hours.
-
-External notification follows regulatory requirements. Data Protection Authorities must be notified within 72 hours per GDPR requirements. Affected individuals must be notified without undue delay. Business partners must be notified within 24 hours if their data is affected. Law enforcement is notified as required by jurisdiction.
-
-### 9.4 Remediation and Prevention
-
-Following a breach, the organization applies security patches and fixes to close vulnerabilities. Compromised credentials are reset across all affected systems. Monitoring and detection capabilities are enhanced to catch similar attacks. Security controls are updated based on lessons learned. Additional security training is provided to affected teams. Policies are reviewed and updated to address gaps. All lessons learned are implemented to prevent recurrence.
-
-
-## 10. Regular Maintenance Tasks
-
-### 10.1 Weekly Tasks
-
-Security updates are reviewed and critical security patches are applied. Antivirus and antimalware signatures are updated. Security alerts and events are reviewed. Backup completion status is checked. System resource usage is monitored for anomalies.
-
-Automated processes run continuously including vulnerability scans, log analysis and correlation, backup integrity checks, and certificate expiration monitoring.
-
-### 10.2 Monthly Tasks
-
-Access reviews examine new user accounts created during the month, audit privileged account usage, check for inactive accounts dormant for more than 30 days, review failed login attempts for patterns, and validate group memberships remain appropriate.
-
-System maintenance applies non-critical patches, reviews system performance metrics, updates system documentation, tests disaster recovery procedures, and reviews incident reports from the month.
-
-### 10.3 Quarterly Tasks
-
-Compliance audits review security policy compliance, audit access controls and permissions, verify encryption implementations, check backup and recovery processes, and validate security configurations against baselines.
-
-Security assessments conduct internal vulnerability assessments, run phishing simulation exercises, deliver security awareness training, review third-party security posture, and update risk assessments.
-
-### 10.4 Annual Tasks
-
-Penetration testing engages a certified firm for external penetration testing, conducts internal network penetration testing, performs application security testing, executes social engineering assessments, and remediates all findings within 90 days.
-
-Disaster recovery testing conducts a full disaster recovery drill, tests alternate site failover, executes a business continuity exercise, updates recovery procedures based on results, and documents lessons learned.
-
-Policy and documentation work includes annual policy review and updates, security training for all staff, updating security documentation, reviewing vendor security agreements, and strategic security planning for the coming year.
-
-### 10.5 Bi-Annual Tasks
-
-Disaster recovery testing at the semi-annual level includes complete system restoration to an alternate site, database recovery to a specific point-in-time, application functionality verification, network failover testing, and communication system testing.
-
-Business continuity testing includes testing emergency communication procedures, verifying contact information is current, reviewing and updating the business continuity plan, testing backup data center capabilities, and validating recovery time objectives are achievable.
-
-
-## 11. Employees Joining and Leaving
-
-We provide comprehensive training to new staff and ongoing support for existing staff to implement this policy. Initial training covers an introduction to IT security including risks, basic security measures, company policies, and where to get help. Each employee completes appropriate security awareness training. Training covers how to use company systems and security software properly. Staff can request a security health check on their computer, tablet, or phone. Access to systems and resources is granted based on job role requirements. Appropriate security tools are assigned including VPN access, password manager, and MFA devices.
-
-The onboarding security checklist ensures all steps are completed. Background checks are completed where applicable. The security policy acknowledgment is signed. Security training is completed. NDA and confidentiality agreements are signed. User accounts are created with appropriate permissions. MFA is configured for all accounts. Company devices are issued and configured. VPN access is configured if needed. A password manager account is created. Emergency contact information is collected.
-
-When people leave a project or the company, we promptly revoke their access privileges to all systems.
-
-The offboarding security checklist ensures thorough access removal. All user accounts are disabled within 2 hours of departure. VPN and remote access are revoked. The former employee is removed from all groups and distribution lists. Company devices including laptops, phones, and tokens are collected. Access cards and keys are collected. Any shared account passwords the person knew are reset. The person is removed from third-party systems such as GitHub and AWS. Ownership of documents and files is transferred. An exit interview covers ongoing security obligations. Documentation confirms all access revocation is completed.
-
-
-## 12. Data Protection Officer Responsibilities
-
-The company ensures the Data Protection Officer is given all appropriate resources to carry out their tasks and maintain their expert knowledge. The DPO reports directly to the highest level of management and must not carry out any other tasks that could result in a conflict of interest.
-
-The DPO's duties include monitoring compliance with GDPR and other privacy regulations, advising on data protection impact assessments, cooperating with supervisory authorities, acting as the contact point for data subjects exercising their rights, maintaining records of processing activities, providing data protection training to staff, conducting privacy audits, and reviewing privacy policies and procedures for adequacy.
-
-
-## 13. Technical Documentation Requirements
-
-### 13.1 Network Architecture Documentation
-
-Required network documentation includes network topology diagrams showing both logical and physical layouts, IP address allocation schemes, firewall rules and security zone definitions, VPN configurations, DMZ architecture, network device inventory, VLAN configurations, and routing protocols and tables.
-
-This documentation must be updated within 48 hours of any network change to remain accurate.
-
-### 13.2 System Configuration Documentation
-
-Required system documentation includes server inventory with roles and specifications, operating system versions and patch levels, installed software and versions, service configurations, database schemas and configurations, application architecture diagrams, API documentation, and integration points and dependencies.
-
-This documentation must be updated within 24 hours of configuration changes.
-
-### 13.3 Security Controls Documentation
-
-Security control documentation covers access control lists, security group configurations, intrusion detection and prevention rules, data loss prevention policies, endpoint protection configurations, email security settings, web filtering rules, and security monitoring dashboards.
-
-This documentation is reviewed monthly with a comprehensive review conducted quarterly.
-
-### 13.4 Encryption Standards Documentation
-
-Encryption documentation specifies encryption algorithms in use such as AES-256-GCM and TLS 1.3, key management procedures, certificate inventory and renewal schedule, data classification and encryption requirements, encryption at rest implementations, encryption in transit configurations, and cryptographic library versions.
-
-This documentation must be updated immediately upon any encryption-related change.
-
-### 13.5 Logging and Monitoring Documentation
-
-Logging documentation covers log sources and types collected, log retention periods, log storage locations and capacity, log analysis tools and procedures, alert thresholds and escalation paths, monitoring dashboards and reports, and SIEM configuration and rules.
-
-This documentation is reviewed quarterly with an annual comprehensive audit.
-
-
-## 14. Compliance Records Management
-
-### 14.1 Risk Assessment Reports
-
-Risk assessments are conducted annually for comprehensive organizational assessment, quarterly for targeted assessments of new systems and services, and ad-hoc after significant incidents or changes.
-
-Risk assessment reports contain identified assets and their value to the organization, threat identification and analysis, vulnerability assessment, risk likelihood and impact ratings, risk treatment plans, residual risk acceptance decisions, and review and approval signatures.
-
-Risk assessment records are retained for 7 years.
-
-### 14.2 Audit Logs
-
-Log types collected include authentication and authorization events, administrative actions, data access operations including reads, writes, and deletes, configuration changes, security events and alerts, system errors and failures, and network traffic logs.
-
-Retention periods vary by log type. Security logs are retained for 7 years. System logs are retained for 1 year. Application logs are retained for 90 days. Network logs are retained for 30 days.
-
-Log protection requirements specify that logs are read-only after creation, encrypted in transit and at rest, backed up daily, and monitored for tampering.
-
-### 14.3 Training Records
-
-Training requirements include new hire security orientation within the first week of employment, annual security awareness training for all staff, role-specific security training as applicable to job function, phishing simulation exercises quarterly, and incident response training for the security team annually.
-
-Training documentation includes training completion dates, training content and version delivered, assessment scores if applicable, certificates of completion, and refresher training schedules.
-
-Training records are retained for the duration of employment plus 3 years.
-
-### 14.4 Incident Reports
-
-Incident reports must include the detection date and time, incident classification and severity, systems and data affected, timeline of events, response actions taken, root cause analysis, lessons learned, and corrective actions implemented.
-
-Reports are distributed internally to management, the security team, and affected departments. External distribution follows regulatory and contractual requirements.
-
-Incident reports are retained for 7 years.
-
-### 14.5 Access Review Records
-
-Review documentation includes the date of review, reviewer name and title, list of accounts reviewed, access changes made, justification for access granted, exceptions and approvals, and follow-up actions required.
-
-Review schedules specify quarterly reviews for standard users, monthly reviews for privileged users, and bi-annual reviews for service accounts.
-
-Access review records are retained for 3 years.
-
-
-## 15. Compliance Framework
-
-### 15.1 Applicable Regulations
-
-GDPR compliance requires data protection impact assessments for high-risk processing, privacy by design and by default in all systems, user consent management, data subject rights fulfillment, and breach notification procedures.
-
-SOC 2 compliance requires security controls documentation, availability monitoring, confidentiality protection measures, privacy practices documentation, and annual audit compliance verification.
-
-ISO 27001 compliance requires an information security management system, risk assessment and treatment processes, security controls implementation, continuous improvement processes, and regular internal audits.
-
-### 15.2 Compliance Monitoring
-
-Automated monitoring tracks security control effectiveness, policy compliance through scanning, configuration drift detection, vulnerability management status, and patch compliance levels.
-
-Manual reviews include quarterly compliance assessments, annual third-party audits, internal audit programs, management review meetings, and regulatory requirement updates.
-
-
-## 16. Third-Party Security
-
-### 16.1 Vendor Security Assessment
-
-Pre-contract assessment requires security questionnaire completion, security certification review for SOC 2 and ISO 27001, data processing agreement execution, security requirements in the contract, and incident notification requirements.
-
-Ongoing monitoring includes annual security re-assessment, review of security incidents involving the vendor, audit report review, performance measurement against SLAs, and security scorecard maintenance.
-
-### 16.2 Data Sharing with Third Parties
-
-Data sharing requirements include having a data processing agreement in place, sharing only the minimum necessary data, encryption for all data in transit, access controls and monitoring, and the right to audit vendor security practices.
-
-The approval process requires security team review, legal review of agreements, privacy impact assessment, management approval for sensitive data sharing, and documentation in the vendor register.
-
-
-## 17. Vulnerability Management
-
-### 17.1 Vulnerability Identification
-
-Vulnerabilities are identified through multiple sources including automated vulnerability scanning conducted weekly, annual penetration testing by external firms, security research and advisories from vendors and researchers, bug bounty program submissions, internal security testing, and third-party security assessments.
-
-### 17.2 Vulnerability Remediation
-
-Response times are based on severity. Critical vulnerabilities must be remediated within 24 hours. High severity vulnerabilities must be remediated within 7 days. Medium severity vulnerabilities must be remediated within 30 days. Low severity vulnerabilities must be remediated within 90 days or formally accepted as risk.
-
-The remediation process follows a structured approach. First, the vulnerability is confirmed and documented. Second, impact and exploitability are assessed. Third, a remediation plan is developed. Fourth, the patch or fix is tested in non-production. Fifth, the change management process is followed. Sixth, the fix is deployed to production. Seventh, verification testing confirms the fix is effective. Eighth, documentation is updated.
-
-### 17.3 Reporting a Vulnerability
-
-External security researchers can report vulnerabilities by email to security@generalbots.org. A PGP key is available on the website for encrypted communication. Initial response is provided within 48 hours. A bug bounty program provides rewards for qualifying vulnerabilities.
-
-Internal staff should report vulnerabilities via the internal security portal or email the security team directly for critical issues. Reports should include a description of the vulnerability, affected systems, and steps to reproduce the issue. Response is provided within 24 hours.
-
-
-## 18. Security Metrics and KPIs
-
-### 18.1 Key Performance Indicators
-
-Security metrics track operational effectiveness. Mean time to detect (MTTD) incidents has a target of less than 15 minutes. Mean time to respond (MTTR) to incidents has a target of less than 4 hours. Percentage of systems with latest patches has a target of greater than 95%. Failed login attempts per day are baselined at less than 100. Security training completion rate has a target of 100%. Vulnerabilities remediated within SLA has a target of greater than 90%. Backup success rate has a target of 100%. Access review completion has a target of 100% on schedule.
-
-Reporting occurs at multiple intervals. Weekly reports cover security incidents and critical metrics. Monthly reports provide a comprehensive security dashboard. Quarterly reports analyze metrics trends. Annual reports assess overall security posture.
-
-
-## 19. Policy Enforcement
-
-### 19.1 Policy Violations
-
-Types of violations include unauthorized access attempts, password sharing, installation of unauthorized software, data exfiltration or leakage, policy non-compliance, and failure to report incidents.
-
-Consequences follow progressive discipline. First offense results in a warning and mandatory retraining. Second offense results in a written warning and management review. Third offense results in suspension or termination. Severe violations result in immediate termination and potential legal action.
-
-### 19.2 Exception Process
-
-Exception requests require written justification, a completed risk assessment, identification of compensating controls, time-limited approval with a maximum of 90 days, approval from both management and the security team, and regular review while the exception remains active.
-
-
-## 20. Document Control
-
-This document is owned by Rodrigo Rodriguez, Security Director. The last update date and next review date are indicated in the document header. The current version is 2.0 with approved status.
-
-The change history shows Version 1.0 as the initial policy creation and Version 2.0 as the comprehensive expansion with detailed procedures.
-
-Distribution includes all employees via the internal portal, availability to clients upon request, and a summary published on the company website.
-
-Approval authority, approval date, and next review date are recorded in the document management system.
-
-
-## Contact Information
-
-The Security Team can be reached by email at security@generalbots.org, by phone at the emergency hotline maintained in internal systems, or through the internal security portal.
-
-Specific inquiries should be directed to appropriate addresses. Security incidents go to security@generalbots.org. Privacy concerns go to privacy@generalbots.org. Compliance questions go to compliance@generalbots.org. General IT support requests go to support@generalbots.org.
+# Security Policy 🟡 BETA
+
+This page separates two things that are easy to confuse: what the software
+enforces in code, and what the operator of a deployment has to provide. Every
+row in the first half names the module that does the work; the second half lists
+the controls the product does **not** implement, so a security review does not
+credit it with them.
+
+Detail lives in the pages each row points at. This page is the map, not a second
+copy of them.
+
+## What the platform enforces
+
+| Control | Mechanism | Detail |
+|---|---|---|
+| Authentication | Bearer JWT verified by one function; directory (Zitadel) for SSO | [User Authentication](./user-auth.md) |
+| Anonymous access | Declared per `(method, path)` in the auth allowlist, plus an anonymous entry in the RBAC table (`security_setup.rs:73-76`) | [Complete Permissions Reference](./permissions-reference.md) |
+| Authorization | RBAC route table, first match, default deny | [Complete Permissions Reference](./permissions-reference.md) |
+| CSRF | Double-submit cookie, HMAC-signed token; state-changing routes need the layer or an entry in `scripts/security_directives_exemptions.toml` | `botsecurity-auth/src/csrf/` |
+| Rate limits | `governor`: 100 req/s (burst 200) global, 10 req/s (burst 10) per client on auth, 2 req/s (burst 5) on signup, 10 msg/s (burst 20) per socket | [System Limits](../10-configuration-deployment/system-limits.md) |
+| Security headers | IMP-09 set on every response of every server (UI surfaces ship the CSP report-only) | below |
+| CORS | Fail-closed allowlist; no origin configured means no `Access-Control-Allow-Origin` | below |
+| Outbound URLs | `fetch_user_url` — scheme, port, address class, resolution, redirects and post-connect peer check | [Input Guardrails](./input-guardrails.md) |
+| Uploads | `validate_upload` — size, filename, extension, MIME, magic bytes, archive bombs, malware verdict | below |
+| Error bodies | `log_and_sanitize` — internal detail logged, never returned | `botsecurity-core/src/error_sanitizer/` |
+| Shell and SQL | `SafeCommand`; `sanitize_identifier` / `validate_table_name` | `botsecurity-core/src/{command_guard,sql_guard}.rs` |
+| Sensitive fields | `encrypt_field` on message history, session content, attendance content, external Drive content and personal memory | below |
+| Security decisions | RBAC denials and CSRF rejections written to a hash-chained audit store | below |
+
+### Token signing and the single secret
+
+Server-minted tokens are JWT **HS256**: the suite `JwtConfig::default()` selects
+it and cloud login (`botcloud::api::handle_login`) mints HS256 with the
+persisted `saas_jwt_secret`. One function turns such a token into claims —
+`botsecurity_core::verified_jwt` — which pins the algorithm to HS256, compares
+the HMAC in constant time, requires `exp` and honours `nbf` with a 60-second
+leeway (`NBF_LEEWAY_SECONDS`). Zitadel tokens are RS256 and take a different
+path: `botsecurity-auth/src/zitadel_auth/jwks.rs` verifies them against
+`{issuer}/oauth/v2/keys` (the `kid` must select a published RSA key, `exp` and
+`iss` are checked, 30-second skew), and `verified_jwt` refuses them by
+algorithm, so one cannot be substituted for the other.
+
+The signing secret also has exactly one resolver,
+`botsecurity_core::jwt_secret::resolve_saas_jwt_secret`
+(`botsecurity-core/src/jwt_secret.rs:324-363`). It reads the persisted
+`saas_jwt_secret` from `directory_config.json`, then `SAAS_JWT_SECRET`, then
+`JWT_SECRET`; a sample-config placeholder counts as "not configured". With
+nothing usable it generates a 48-character random secret and persists it
+atomically, so the minter and every verifier resolve the same value.
+`dev-secret-key-change-in-production-minimum-32-chars` is returned only by a
+debug build with `GB_ALLOW_DEV_JWT_SECRET=1`; when a production deployment (the
+default — only `BOTSERVER_ENV=development` lowers the guard) cannot persist the
+generated secret the resolver fails closed and the server refuses to start.
+`scripts/check_jwt_secret.py` fails CI when a second resolver, a local
+`*saas_jwt_secret` helper, a direct env/config read or a placeholder literal
+reappears in production code.
+
+### OAuth login flow
+
+The authorization-code flow (`botcoreoauth`) treats everything travelling
+through the user agent as untrusted (`botcoreoauth/src/state.rs`,
+`redirect.rs`, `cookies.rs`):
+
+- **Signed `state`** — `v1.<base64url(payload)>.<base64url(HMAC-SHA256)>`,
+  keyed by `OAUTH_STATE_SECRET`, else the Vault entries `gbo/oauth-state` →
+  `gbo/jwt`, else an ephemeral per-process key that is logged as a warning. The
+  MAC is compared in constant time **before** any field is read; tokens live 10
+  minutes and a token dated in the future (beyond 60 s of skew) is refused.
+- **Browser binding** — starting a flow sets `gb_oauth_nonce` (HttpOnly,
+  Secure, `SameSite=Lax`, 10 minutes, scoped to the callback path) and
+  registers the same nonce in `botcoreoauth::nonce_store`. The callback must
+  present the cookie *and* the nonce must still be pending; it is removed on
+  first use, so a replayed callback fails. `SameSite=Lax` rather than `Strict`
+  is deliberate: the provider returns with a cross-site top-level `GET`.
+- **Redirect allowlist** — `redirect_after` accepts only relative paths or an
+  absolute `http(s)` URL whose `host[:port]` is the deployment's `base_url` or
+  in `OAUTH_REDIRECT_ALLOWED_HOSTS`; `//host`, `/\host`, `javascript:`,
+  `data:`, credentials in the authority, control characters and over-long
+  values collapse to `/`.
+
+### Multi-factor authentication
+
+MFA is a directory feature. Separately, `botsecurity-auth/src/mfa/` verifies
+TOTP codes in one wire format fixed by tests: unpadded uppercase RFC 4648
+base32 secret, `SHA1`/6 digits/30 s in the `otpauth://` URI, ±1 period window,
+legacy 40-character hex rows converted on read. See
+[User Authentication](./user-auth.md#totp-secret-format-botsecurity-auth).
+
+### Security headers
+
+`botsecurity_core::headers::with_security_headers` is the single applier, and it
+is layered **outermost** so fallbacks, `ServeDir` responses and the 401/403/404/
+429/500 rendered by inner layers all carry the headers
+(`botserver/crates/botsecurity-core/src/headers/strict.rs:4-42`;
+`main_module/server/server_layers.rs:120-126`). `SecurityHeadersConfig::default()`
+emits Content-Security-Policy, X-Frame-Options, X-Content-Type-Options,
+X-XSS-Protection, Strict-Transport-Security, Referrer-Policy,
+Permissions-Policy and Cache-Control, plus `X-Powered-By`. All four surfaces
+apply it: the API (8080), suite (3000), cloud (4000) and login (5000)
+(`botui/src/ui_server/mod.rs:53-64`); the sandbox listener and the ChatGPT OAuth
+loopback listener apply the same layer.
+
+Two differences on the browser-facing surfaces, both deliberate
+(`botui/src/ui_server/security_headers.rs:1-16`):
+
+- The suite, cloud and login pages deliver CSP as
+  `Content-Security-Policy-Report-Only`, because roughly a thousand inline
+  `on*=` handlers still exist there (tracked by
+  `scripts/check_inline_handlers.py`). Enforcing `script-src 'self'` today
+  would blank the app.
+- BotUI emits HSTS only when the request arrived over TLS (directly or via
+  `X-Forwarded-Proto: https`), since it listens on plain HTTP behind a
+  TLS-terminating proxy.
+
+Handler-scoped policies win where they exist: CSP and X-Frame-Options use
+insert-if-absent, so a sandboxed preview keeps its own stricter value.
+`Permissions-Policy` delegates `microphone` and `camera` to `self` because the
+chat composer records voice notes and takes camera shots from the same origin.
+
+Plain-HTTP local development sets `GB_SECURITY_HSTS=off` (`0`, `false`, `no`
+also accepted); that drops HSTS only, and production never sets it
+(`headers/mod.rs:11-50`).
+
+### CORS
+
+The allowlist comes from the `cors-allowed-origins` configuration value
+(comma-separated exact origins, read in `security_setup.rs:29-52`). With no
+origin configured the response carries **no** `Access-Control-Allow-Origin`, so
+browsers treat the API as same-origin only; a configured origin is echoed
+exactly, and `Access-Control-Allow-Credentials: true` is announced only for an
+origin on the list. `*` is ignored. `CORS_ALLOW_ANY_ORIGIN=1` is a development
+switch that is off unless explicitly set and is never honoured in production
+(the default; only `BOTSERVER_ENV=development` opts out, #2615).
+
+### Uploads and malware scanning
+
+Every handler that persists an upload calls
+`botsecurity_core::upload_policy::validate_upload` before writing (the
+`scripts/check_upload_validation.py` gate enumerates them): per-endpoint size
+cap, filename sanitization, extension allowlist (the *last* extension decides),
+declared MIME against extension, magic bytes, archive-bomb limits, and the
+hostile-file gate (`upload_policy.rs:1-46`). Rejections answer `400`/`413` with
+a stable `error-file-*` code. Drive calls it on all three write paths
+(`botdrive/src/drive_handlers/{upload_binary,transfer}.rs`,
+`botdrive/src/external/routes_upload.rs`).
+
+A malware scanner is installed once at boot: with `clamscan` on the machine the
+ClamAV scanner is registered, and a failed registration aborts startup instead of
+serving unscanned uploads (`main_module/server/run_axum_server_malware_scanner.rs:49-74`).
+The exception is the `gblite` edition on a machine without `clamscan`, which
+logs that uploads are accepted without a scan.
+
+### Field-level encryption
+
+`encrypt_field` (AES-256-GCM, `botsecurity-crypto/src/encryption/`) is applied
+to a narrow set of values, not to everything:
+
+| Data | Call site |
+|---|---|
+| `message_history.content_encrypted` | `botcoresession/src/session_manager/with_key.rs:278-292`, `main_module/migration/store.rs:215` |
+| Session content | `botcoresession/src/session_manager/with_key.rs` |
+| Attendance content | `botattendance/src/routes.rs:170` |
+| External Drive content | `botdrive/src/external/crypto.rs:26` |
+| Personal memory | `botsettings/src/memory_store.rs:46` |
+
+Uploaded files, the database files and backups are not encrypted by the
+application; that control belongs to the storage layer.
+
+### Audit trail of security decisions
+
+`botsecurity_core::audit::security_decision` bridges enforcement outcomes to
+the hash-chained `AuditStore` (`audit/security_decision.rs:1-16,120-140`).
+Callers are the RBAC middleware (denials), the CSRF middleware (rejections) and
+the pipeline executor. The actor is always server-derived, `action` and
+`reason_code` are static strings, and only a SHA-256 fingerprint of the payload
+is retained. Successes are skipped unless they are authentication, role/group or
+admin changes, so a busy server does not flood the chain.
+
+### Retention that exists
+
+Only a few subsystems have a retention window today, and each is defined next to
+its job (`main_module/background.rs:125-131`):
+
+| Data | Window | Source |
+|---|---|---|
+| Drive trash rows | 30 days (`expires_at`, then purged) | `drive_handlers::spawn_trash_purge` |
+| Terminal audit records | 90 days | `computer_use_routes::spawn_terminal_audit_purge` |
+| Run events | configured window | `core/bot/runs/store.rs:119-133` |
+
+There is no per-data-type retention schedule for conversations or files: no
+configuration key sets one, and nothing purges `message_history` by age.
+
+## What the platform does not do
+
+| Area | Reality | Who provides it |
+|---|---|---|
+| Encryption at rest for Drive objects, database files, backups | Not implemented in the application; only the fields listed above are encrypted | Storage/database layer, disk encryption |
+| Row-level security in PostgreSQL | No `ROW LEVEL SECURITY` policy in any migration; isolation is application-level (`branch_id`, bucket per tenant) | Application code; verify with the tenant suite |
+| TLS termination | The server listens on plain HTTP; TLS is terminated by the proxy (Caddy) | Deployment |
+| Mutual TLS between services | Opt-in for containerized installs with provisioned certificates (`init_tls.rs`, #2590); plain loopback otherwise | Deployment |
+| Certificate pinning | Implemented and enforced at the TLS handshake, but **opt-in** per deployment (`GB_CERT_PINNING_CONFIG`) | Deployment |
+| MFA enforcement | The TOTP verifier exists; nothing forces enrolment | Directory policy |
+| Password policy | Argon2id where the platform stores a password itself; SSO deployments delegate policy to the directory | Directory policy |
+| Malware scanning on `gblite` without `clamscan` | Explicitly skipped, with a log line | Install `clamscan` |
+| Backups and restore drills | Host scripts (`scripts/restore_drill.sh`), not an application feature | Operator |
+| Intrusion detection, antivirus on the host | Optional install, not part of the server ([Security Protection Tools](./protection-tools.md)) | Operator |
+| SIEM / log shipping | Logs go to the process output; no shipper is built in | Operator |
+
+## Policies the product cannot decide for you
+
+The following are organisational decisions with no representation in the
+configuration: information classification, retention periods beyond the table
+above, access-review cadence, acceptable-use rules, security training, vendor
+assessment, and breach-notification timelines. Write them in your own policy
+and point them at the controls above; this book does not state numbers it
+cannot source.
+
+Two obligations are concrete and already documented elsewhere:
+
+- **Incident handling and disclosure** — intake, triage, publication authority
+  and escalation to CERT.br / CTIR Gov are defined in
+  [Incident Response and Publication Authority](./incident-response.md).
+- **Vulnerability reporting** — `generalbots.org/.well-known/security.txt`
+  (RFC 9116), `SECURITY.md` and the advisory pages under this chapter. Reports
+  go to `security@generalbots.org`; acknowledgement is within 3 business days
+  (`incident-response.md:130`).
+
+## Mechanical gates in CI
+
+Structural rules a reviewer would otherwise have to remember are enforced by
+scripts. Each fails the build with `file:line`, and each allowlist is
+**shrink-only**: an entry that no longer suppresses a violation is itself
+reported.
+
+| Gate | Command | Fails on |
+|---|---|---|
+| JWT hardening (#2125) | `python3 scripts/check_jwt_hardening.py --check` | `jsonwebtoken::dangerous` / `insecure_decode`; a file that decodes a JWT payload and reads `sub`/`user_id`/`email` without the shared verifier |
+| Single JWT secret (#2140) | `python3 scripts/check_jwt_secret.py --check` | a second resolver or local `*saas_jwt_secret` helper; a direct `SAAS_JWT_SECRET`/`JWT_SECRET`/config read outside the canonical module; a placeholder secret in production code |
+| Container runtime (#2126) | `python3 scripts/check_container_runtime.py --check` | spawning `lxc`/`lxd`/`lxc-execute`, or `incus` through a raw `Command::new` instead of `SafeCommand` |
+| Security directives (IMP-07/IMP-08) | `python3 scripts/check_security_directives.py` | a state-changing handler without the CSRF layer and without an entry in `scripts/security_directives_exemptions.toml`; a missing general/auth/API rate limiter or WebSocket message limiter |
+| Security headers (IMP-09) | `python3 scripts/check_security_headers.py --check` | an `axum::serve` without the header layer, a `configure_*_router` factory that stopped applying it, an API stack not layered outermost, a missing header |
+| SSRF fetch sites (#2131) | `python3 scripts/check_ssrf.py --check` | a `client.get(variable_url)` / `reqwest::get(variable_url)` whose enclosing function does not call `fetch_user_url`/`fetch_internal_service_url` and is not in `scripts/ssrf_allowlist.txt` |
+| Upload validation (#2132) | `python3 scripts/check_upload_validation.py --check` | an upload handler that does not call `validate_upload` |
+
+Each gate carries a `--self-test` that proves its rules fire. The ones wired
+into `.github/workflows/ci.yml` run in the `guard` job.
+`scripts/prod_readiness.py` aggregates the readiness checks registered in
+`scripts/prod_readiness_gates.py` and prints one row per check; `SKIP` is never
+a pass. The scoreboard is generated into
+[Production Readiness Gate](../10-configuration-deployment/production-readiness.md)
+— regenerate it instead of editing it.
+
+## Verification
+
+```bash
+python3 scripts/check_security_headers.py --check
+python3 scripts/check_ssrf.py --check
+python3 scripts/check_upload_validation.py --check
+python3 scripts/check_jwt_secret.py --check
+python3 scripts/prod_readiness.py
+```
+
+## See also
+
+- [Complete Permissions Reference](./permissions-reference.md) — route table, roles and permission catalog
+- [User Authentication](./user-auth.md) — login, tokens, sessions, MFA
+- [Input Guardrails](./input-guardrails.md) — SSRF, DLP, injection and file limits, with what is wired
+- [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) — the enforced limits and the 429 body
+- [Security Review Checklist](./security-checklist.md) — the deployment checklist
+- [Compliance Requirements](./compliance-requirements.md) — GDPR, SOC 2 and the audit surfaces

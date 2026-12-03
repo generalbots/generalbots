@@ -429,4 +429,4 @@ sudo rm /usr/local/sbin/maldet
 
 - [RBAC & Security Design](./rbac-design.md)
 - [SOC 2 Compliance](./soc2-compliance.md)
-- [Security Matrix Reference](./security-matrix.md)
+- [Complete Permissions Reference](./permissions-reference.md)

@@ -439,5 +439,5 @@ Set up alerts for quota usage:
 
 - [RBAC Configuration](./rbac-configuration.md)
 - [Subscription & Billing](../12-ecosystem-reference/billing.md)
-- [Security Matrix](./security-matrix.md)
+- [Complete Permissions Reference](./permissions-reference.md)
 - [SOC 2 Compliance](./soc2-compliance.md)

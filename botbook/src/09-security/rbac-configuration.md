@@ -406,7 +406,7 @@ Maintain documentation for custom roles:
 
 ## Related Topics
 
-- [Security Matrix Reference](./security-matrix.md)
+- [Complete Permissions Reference](./permissions-reference.md)
 - [KB Permissions Guide](./kb-permissions.md)
 - [Organization Management](./organizations.md)
 - [SOC 2 Compliance](./soc2-compliance.md)

@@ -424,4 +424,4 @@ Verify access works correctly:
 
 - [RBAC Configuration](./rbac-configuration.md)
 - [Organization Management](./organizations.md)
-- [Security Matrix](./security-matrix.md)
+- [Complete Permissions Reference](./permissions-reference.md)

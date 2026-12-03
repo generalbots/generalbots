@@ -204,5 +204,5 @@ Admin operations are available via REST API:
 
 - [Suite User Manual](../suite-manual.md) — Full Suite overview
 - [RBAC Overview](../../09-security/rbac-overview.md) — Role-based access control
-- [Permissions Matrix](../../09-security/permissions-matrix.md) — Detailed permissions
+- [Complete Permissions Reference](../../09-security/permissions-reference.md) — Detailed permissions
 - [Compliance Requirements](../../09-security/compliance-requirements.md) — LGPD/GDPR/HIPAA

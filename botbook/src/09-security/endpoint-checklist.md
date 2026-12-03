@@ -89,6 +89,5 @@ grep -rn "e.to_string()" botserver/src/main_module/routes --include=*.rs | head
 
 ## See also
 
-- [Security Matrix Reference](./security-matrix.md)
-- [Permissions Matrix](./permissions-matrix.md)
+- [Complete Permissions Reference](./permissions-reference.md) — route table, roles and permission catalog
 - [Generated REST reference](../08-rest-api-tools/generated/README.md)

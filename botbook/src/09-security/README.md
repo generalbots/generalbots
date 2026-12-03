@@ -57,18 +57,14 @@ Users can belong to multiple organizations and switch between them.
 
 ### Roles and Permissions
 
-General Bots uses a role-based model with predefined roles:
-
-| Role | Description |
-|------|-------------|
-| Global Admin | Full access to all resources |
-| Billing Admin | Manage subscriptions and payments |
-| User Admin | Manage users, groups, and role assignments |
-| Bot Admin | Create and configure bots |
-| KB Manager | Manage knowledge bases and permissions |
-| App Developer | Create and publish apps (Forms, Sites, Projects) |
-| Editor | Edit content and use apps |
-| Viewer | Read-only access |
+General Bots uses a role-based model. The database is seeded with 17 system
+roles — `global_admin`, `billing_admin`, `compliance_admin`, `security_admin`,
+`user_admin`, `groups_admin`, `helpdesk_admin`, `password_admin`,
+`exchange_admin`, `sharepoint_admin`, `teams_admin`, `knowledge_admin`,
+`reports_reader`, `power_user`, `standard_user`, `guest_user`, `viewer` — each
+with a fixed permission set. Whether a user *is* an administrator, however, is
+decided by group membership, not by these rows: see
+[Complete Permissions Reference](./permissions-reference.md).
 
 ### Knowledge Base Security
 
@@ -89,7 +85,8 @@ These permissions are enforced during vector search, ensuring users only see con
 - [Organization Multi-Tenancy](./organizations.md) - Multi-organization support and switching
 - [Multi-Tenant Data Isolation](./multi-tenant-isolation.md) - branch_id scoping rules for all data apps
 - [SOC 2 Compliance](./soc2-compliance.md) - Enterprise compliance controls
-- [Security Matrix Reference](./security-matrix.md) - Complete permission reference tables
+- [Complete Permissions Reference](./permissions-reference.md) - Route table, roles and permission catalog
+- [Security Policy](./security-policy.md) - What the platform enforces, and what the operator must provide
 - [Peer Network Privacy Model](../13-ai-os/peer-network.md) - What the opt-in P2P mesh carries, what helpers can observe, and the no-retention guarantees
 - [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) - The enforced limits, the rate-limiter API and the 429 body (owned by the deployment chapter)
 

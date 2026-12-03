@@ -432,5 +432,5 @@ Content-Type: application/json
 ## Related Topics
 
 - [RBAC Configuration](./rbac-configuration.md)
-- [Security Matrix](./security-matrix.md)
+- [Complete Permissions Reference](./permissions-reference.md)
 - [Privacy & GDPR](../09-security/compliance-requirements.md)

@@ -131,7 +131,7 @@ payload without a signature (`botcloud` payment cards and vouchers, `botlearn`,
 `botsecurity-auth` platform admin and the Zitadel request authenticator,
 `ai_accounts_chatgpt`). The unverified readers each name the follow-up that must
 remove them; the gate described in
-[Security Features](./security-features.md#mechanical-gates-in-ci) fails on any
+[Security Policy](./security-policy.md#mechanical-gates-in-ci) fails on any
 new occurrence.
 
 ### Fallback rule

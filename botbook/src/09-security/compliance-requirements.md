@@ -549,7 +549,7 @@ sudo crontab -e
 - **Internal Security Team**: security@generalbots.org
 - **Compliance Officer**: compliance@generalbots.org
 - **Documentation**: https://docs.generalbots.org
-- **Component Documentation**: See "Component Security Documentation" in security-features.md
+- **Component Documentation**: See the enforced-control tables in [Security Policy](./security-policy.md)
 
 ---
 

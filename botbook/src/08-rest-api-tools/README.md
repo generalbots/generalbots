@@ -292,5 +292,5 @@ curl -s http://localhost:8080/api/product \
 ## See also
 
 - [Network Contract](../02-architecture-packages/network-contract.md)
-- [Permissions Matrix](../09-security/permissions-matrix.md)
+- [Complete Permissions Reference](../09-security/permissions-reference.md)
 - [WebSocket protocol](../07-user-interface/ws-protocol.md)

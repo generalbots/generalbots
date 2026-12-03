@@ -223,6 +223,6 @@ Content-Type: application/json
 After completing initial setup:
 
 - [User Authentication](./user-auth.md) - Learn about login flows
-- [Permissions Matrix](./permissions-matrix.md) - Understand role-based access
-- [Security Features](./security-features.md) - Configure security options
+- [Complete Permissions Reference](./permissions-reference.md) - Understand role-based access
+- [Security Policy](./security-policy.md) - Configure security options
 - [API Endpoints](./api-endpoints.md) - Integrate with your applications

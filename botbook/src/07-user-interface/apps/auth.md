@@ -113,5 +113,5 @@ Auth provides secure authentication for General Bots Suite. Manage user login, r
 
 - [Admin](admin.md) — User administration
 - [RBAC Overview](../../09-security/rbac-overview.md) — Role-based access control
-- [Permissions Matrix](../../09-security/permissions-matrix.md) — Detailed permissions
+- [Complete Permissions Reference](../../09-security/permissions-reference.md) — Detailed permissions
 - [Suite](suite.md) — Suite navigation

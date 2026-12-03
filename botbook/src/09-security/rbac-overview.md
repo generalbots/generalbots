@@ -315,7 +315,7 @@ Response:
 
 ## Next Steps
 
-- [Permissions Matrix](./permissions-matrix.md) - Complete permission reference
+- [Complete Permissions Reference](./permissions-reference.md) - Complete permission reference
 - [User Authentication](./user-auth.md) - Login and identity
 - [Security Checklist](./security-checklist.md) - Deployment hardening
 - [API Endpoints](./api-endpoints.md) - Full API documentation
