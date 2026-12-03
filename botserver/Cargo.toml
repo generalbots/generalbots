@@ -445,6 +445,7 @@ botbrowser = { workspace = true, optional = true }
 botcoresecrets = { workspace = true }
 botcoresession = { workspace = true }
 botsecurity-crypto = { workspace = true }
+botsecurity-auth = { workspace = true }
 botcoreoauth = { workspace = true }
 botcorebot = { workspace = true }
 botcoredirectory = { workspace = true }

@@ -6,6 +6,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
+use diesel::RunQueryDsl;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -100,7 +101,7 @@ fn resolve_caller(state: &AppState, headers: &HeaderMap, params: &ProgressQuery)
     let platform_admin = email
         .as_deref()
         .map(|email| {
-            botsecurity_auth::platform_admin::is_platform_admin_for_email(&mut conn, email)
+            crate::security::botsecurity_auth::platform_admin::is_platform_admin_for_email(&mut conn, email)
                 .unwrap_or(false)
         })
         .unwrap_or(false);

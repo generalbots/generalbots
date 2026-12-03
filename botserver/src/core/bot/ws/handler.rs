@@ -3,6 +3,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use botcore::shared::state::AppState;
+use diesel::RunQueryDsl;
 use log::{error, warn};
 use serde::Deserialize;
 use std::path::Path;
@@ -178,25 +179,16 @@ fn resolve_ws_identity(
     token_user: Option<&str>,
     supplied_user_id: Option<&str>,
     session_id: Uuid,
-) -> (Uuid, bool) {
+) -> Uuid {
     if let Some(token) = token_user.filter(|value| !value.trim().is_empty()) {
-        return (
-            crate::security::user_role::derive_stable_user_uuid(token),
-            true,
-        );
+        return crate::security::user_role::derive_stable_user_uuid(token);
     }
     if desktop_no_security() {
         if let Some(value) = supplied_user_id.filter(|value| !value.trim().is_empty()) {
-            return (
-                crate::security::user_role::derive_stable_user_uuid(value),
-                true,
-            );
+            return crate::security::user_role::derive_stable_user_uuid(value);
         }
     }
-    (
-        crate::security::user_role::guest_session_uuid(session_id),
-        false,
-    )
+    crate::security::user_role::guest_session_uuid(session_id)
 }
 
 /// Bind a client-supplied session UUID to its owner and bot before the upgrade
@@ -212,7 +204,6 @@ async fn authorize_ws_session(
     session_id: Uuid,
     user_id: Uuid,
     bot_uuid: Uuid,
-    verified: bool,
 ) -> bool {
     let Ok(mut conn) = state.conn.get() else {
         return false;
@@ -350,8 +341,7 @@ async fn websocket_handler_inner(
         .session_id
         .and_then(|s| Uuid::parse_str(&s).ok())
         .unwrap_or_else(Uuid::new_v4);
-    let (user_id, verified_identity) =
-        resolve_ws_identity(token_user.as_deref(), params.user_id.as_deref(), session_id);
+    let user_id = resolve_ws_identity(token_user.as_deref(), params.user_id.as_deref(), session_id);
     let raw_bot_name = params
         .bot_name
         .clone()
@@ -401,7 +391,7 @@ async fn websocket_handler_inner(
     // upgrading, so another user cannot join, replay or take over the run and a
     // tool association made on one bot cannot be replayed on another (#GHSA-g7r5).
     if !desktop_no_security()
-        && !authorize_ws_session(&state, session_id, user_id, bot_uuid, verified_identity).await
+        && !authorize_ws_session(&state, session_id, user_id, bot_uuid).await
     {
         return (axum::http::StatusCode::FORBIDDEN, "Session does not belong to this caller")
             .into_response();

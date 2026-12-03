@@ -73,7 +73,7 @@ fn revoked_cloud_token(claims: &VerifiedJwt) -> bool {
         // Legacy pre-#2631 token: not revocable, but still bounded by `exp`.
         return false;
     };
-    if botsecurity_auth::jwt::revocation::is_revoked_sync(jti) {
+    if crate::security::botsecurity_auth::jwt::revocation::is_revoked_sync(jti) {
         log::warn!("sso: JWT rejected: jti is on the revocation blacklist");
         return true;
     }
@@ -298,7 +298,7 @@ pub async fn handle_unified_login(
     let header = serde_json::json!({"alg": "HS256", "typ": "JWT"});
     // #2631/#7c77 — every minted token carries a `jti` so logout can revoke it
     // in the shared blacklist; a token without one stays valid until `exp`.
-    let jti = botsecurity_auth::jwt::revocation::generate_jti();
+    let jti = crate::security::botsecurity_auth::jwt::revocation::generate_jti();
     let payload = serde_json::json!({
         "sub": user_id,
         "email": email,

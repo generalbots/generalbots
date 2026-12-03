@@ -3396,6 +3396,7 @@ dependencies = [
  "botschema",
  "botsearch",
  "botsecurity",
+ "botsecurity-auth",
  "botsecurity-core",
  "botsecurity-crypto",
  "botsettings",
