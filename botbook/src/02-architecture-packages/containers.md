@@ -213,6 +213,39 @@ zone serial (`next_serial`) is unchanged. When the bytes change, the previous
 file is copied to `<name>.prev-<timestamp>` first and both paths are logged. A
 serial never decreases; an address change bumps it exactly once.
 
+## Generated LiveKit configuration
+
+The media server (component `meet`, binary `livekit-server`) starts with
+`--config conf/meet/config.yaml --key-file …/meet/server.key --cert-file
+…/meet/server.crt`. Neither file is shipped: the installer
+(`botcorepkg/src/facade.rs`, `botcore/src/package_manager/facade/install.rs`)
+and the start path (`botcorepkg/src/installer/manager_run.rs`,
+`botcore/src/package_manager/installer/with_base_path.rs`) call
+`meet_config::ensure_meet_config`, which writes them before the binary runs.
+
+| File | Content |
+|---|---|
+| `conf/meet/config.yaml` | `port` and `bind_addresses`, `rtc.tcp_port` + `rtc.udp_port` (single-port mode), `use_external_ip: false`, the `keys` block and `logging.level`; a `turn` stanza only when the tenant configured TURN |
+| `conf/system/certificates/meet/server.crt` / `server.key` | the TLS pair for the HTTP/WebSocket listener, valid for `localhost`, `127.0.0.1` and the meet host |
+
+The declared ports are `meet_config::MEET_PORTS` (`ComponentConfig.ports` reads
+the same constant), so the component and the file cannot disagree. The API key
+pair comes from Vault `secret/gbo/meet` (`app_id` / `app_secret`), then the
+environment (`MEET_APP_ID` / `MEET_APP_SECRET`), then `conf/meet/secrets.env`
+from a previous render; only when all three are absent is a pair generated and
+persisted `0600`. No value is logged.
+
+`register_secrets` creates the certificate pair from the internal CA next to the
+other services, with the meet host in the SAN. When it is missing — a container
+install, a failed CA step, a deleted file — the renderer generates a self-signed
+pair instead, so the media service always boots with TLS. An existing pair is
+never replaced. Both writes are idempotent, and a changed file is backed up to
+`<name>.prev-<timestamp>` first.
+
+`meet_config_install::push_container_meet_config` renders on the host and pushes
+the three files into the component container, which shares no filesystem with the
+host.
+
 ## Known gap in the installer
 
 The legacy installer helpers still shell out to `lxc` and `lxd`

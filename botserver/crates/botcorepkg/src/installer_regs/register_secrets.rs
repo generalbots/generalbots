@@ -72,6 +72,18 @@ EOF"#.to_string(),
                 "openssl req -new -key {{CONF_PATH}}/system/certificates/email/server.key -out {{CONF_PATH}}/system/certificates/email/server.csr -subj '/C=BR/ST=SP/L=São Paulo/O=BotServer/CN=localhost' 2>/dev/null".to_string(),
                 "echo -e 'subjectAltName = DNS:localhost,IP:127.0.0.1\\nkeyUsage = digitalSignature,keyEncipherment\\nextendedKeyUsage = serverAuth' > {{CONF_PATH}}/system/certificates/email/server.ext".to_string(),
                 "openssl x509 -req -days 3650 -in {{CONF_PATH}}/system/certificates/email/server.csr -CA {{CONF_PATH}}/system/certificates/ca/ca.crt -CAkey {{CONF_PATH}}/system/certificates/ca/ca.key -CAcreateserial -out {{CONF_PATH}}/system/certificates/email/server.crt -extfile {{CONF_PATH}}/system/certificates/email/server.ext 2>/dev/null".to_string(),
+                // #3110 — the meet (LiveKit) start command passes a certificate
+                // pair on the command line. Create it from the internal CA here,
+                // next to the other services, with `localhost`, loopback and the
+                // meet host in the SAN. Every step is guarded, so re-running the
+                // installer never replaces a working pair; `meet_config` only
+                // generates a self-signed pair when one of these files is
+                // missing (container installs, failed CA step).
+                "mkdir -p {{CONF_PATH}}/system/certificates/meet".to_string(),
+                "test -s {{CONF_PATH}}/system/certificates/meet/server.key || openssl genrsa -out {{CONF_PATH}}/system/certificates/meet/server.key 4096 2>/dev/null".to_string(),
+                "test -s {{CONF_PATH}}/system/certificates/meet/server.csr || openssl req -new -key {{CONF_PATH}}/system/certificates/meet/server.key -out {{CONF_PATH}}/system/certificates/meet/server.csr -subj '/C=BR/ST=SP/L=São Paulo/O=BotServer/CN=localhost' 2>/dev/null".to_string(),
+                "test -s {{CONF_PATH}}/system/certificates/meet/server.ext || echo -e 'subjectAltName = DNS:localhost,DNS:meet.{{PLATFORM_DOMAIN}},IP:127.0.0.1\\nkeyUsage = digitalSignature,keyEncipherment\\nextendedKeyUsage = serverAuth' > {{CONF_PATH}}/system/certificates/meet/server.ext".to_string(),
+                "test -s {{CONF_PATH}}/system/certificates/meet/server.crt || openssl x509 -req -days 3650 -in {{CONF_PATH}}/system/certificates/meet/server.csr -CA {{CONF_PATH}}/system/certificates/ca/ca.crt -CAkey {{CONF_PATH}}/system/certificates/ca/ca.key -CAcreateserial -out {{CONF_PATH}}/system/certificates/meet/server.crt -extfile {{CONF_PATH}}/system/certificates/meet/server.ext 2>/dev/null".to_string(),
                 "echo 'Certificates generated successfully'".to_string(),
             ],
             pre_install_cmds_macos: vec![

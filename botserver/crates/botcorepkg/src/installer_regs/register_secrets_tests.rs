@@ -33,3 +33,35 @@ fn the_lease_lines_come_after_the_config_is_started() {
     let lease = commands.iter().position(|c| c.contains("max_lease_ttl"));
     assert!(matches!((first, lease), (Some(f), Some(l)) if l > f), "{first:?} {lease:?}");
 }
+
+/// #3110 — the meet (LiveKit) listener needs a certificate pair, created next to
+/// the other services and never replacing a working one.
+#[test]
+fn the_internal_ca_issues_the_meet_certificate() {
+    let vault = vault();
+    let unix = vault.post_install_cmds_linux.join("\n");
+    for step in [
+        "mkdir -p {{CONF_PATH}}/system/certificates/meet",
+        "openssl genrsa -out {{CONF_PATH}}/system/certificates/meet/server.key",
+        "openssl x509 -req",
+        "-out {{CONF_PATH}}/system/certificates/meet/server.crt",
+    ] {
+        assert!(unix.contains(step), "the meet certificate step is missing: {step}");
+    }
+    assert!(
+        unix.contains("DNS:meet.{{PLATFORM_DOMAIN}}"),
+        "the meet host must be part of the certificate SAN"
+    );
+    assert!(
+        unix.contains("DNS:localhost"),
+        "the certificate must also be valid for localhost"
+    );
+    for command in vault.post_install_cmds_linux.iter() {
+        if command.contains("certificates/meet") {
+            assert!(
+                command.contains("test -s") || command.starts_with("mkdir"),
+                "every meet certificate step must be idempotent: {command}"
+            );
+        }
+    }
+}

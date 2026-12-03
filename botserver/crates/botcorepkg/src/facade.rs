@@ -114,6 +114,14 @@ impl PackageManager {
                 anyhow::anyhow!("cannot render the Stalwart config: {error:#}")
             })?;
         }
+        // #3110 — LiveKit reads `conf/meet/config.yaml` and the certificate pair
+        // the start command names; nothing else writes either. Render them before
+        // the binary is fetched so a fresh install can start the media service.
+        if component.name == "meet" {
+            crate::meet_config::ensure_meet_config(&self.base_path).map_err(|error| {
+                anyhow::anyhow!("cannot render the LiveKit config: {error:#}")
+            })?;
+        }
         crate::facade_download::install_system_packages(component, &self.os_type)?;
         if let Some(url) = &component.download_url {
             let url = url.clone();

@@ -278,22 +278,40 @@ pub fn register_meeting(components: &mut HashMap<String, ComponentConfig>) {
         "meet".to_string(),
         ComponentConfig {
             name: "meet".to_string(),
-            ports: vec![7880],
+            // #3110 — the declared ports are the single source of truth for the
+            // generated config: `meet_config::MEET_PORTS` renders exactly these
+            // (HTTP/TLS, RTC over TCP, RTC over UDP in single-port mode).
+            ports: crate::meet_config::MEET_PORTS.to_vec(),
             dependencies: Vec::new(),
             linux_packages: Vec::new(),
             macos_packages: Vec::new(),
             windows_packages: Vec::new(),
             download_url: get_component_url("meet"),
             binary_name: Some("livekit-server".to_string()),
-            pre_install_cmds_linux: Vec::new(),
+            // #3110 — the generated config and the certificate pair live in
+            // directories nothing else creates; the renderer fills them in
+            // before the binary is fetched and again before every start.
+            pre_install_cmds_linux: vec![
+                "mkdir -p {{CONF_PATH}}/meet".to_string(),
+                "mkdir -p {{CONF_PATH}}/system/certificates/meet".to_string(),
+            ],
             post_install_cmds_linux: Vec::new(),
-            pre_install_cmds_macos: Vec::new(),
+            pre_install_cmds_macos: vec![
+                "mkdir -p {{CONF_PATH}}/meet".to_string(),
+                "mkdir -p {{CONF_PATH}}/system/certificates/meet".to_string(),
+            ],
             post_install_cmds_macos: Vec::new(),
-            pre_install_cmds_windows: Vec::new(),
+            pre_install_cmds_windows: vec![
+                "if not exist {{CONF_PATH}}\\meet mkdir {{CONF_PATH}}\\meet".to_string(),
+                "if not exist {{CONF_PATH}}\\system\\certificates\\meet mkdir {{CONF_PATH}}\\system\\certificates\\meet".to_string(),
+            ],
             post_install_cmds_windows: Vec::new(),
             env_vars: HashMap::new(),
             data_download_list: Vec::new(),
             exec_cmd: "{{BIN_PATH}}/livekit-server --config {{CONF_PATH}}/meet/config.yaml --key-file {{CONF_PATH}}/system/certificates/meet/server.key --cert-file {{CONF_PATH}}/system/certificates/meet/server.crt".to_string(),
+            // #3110 — the certificate pair always exists before a start (the
+            // internal CA during a fresh install, a self-signed pair otherwise),
+            // so the TLS listener on the generated `port` is what to probe.
             check_cmd: "curl -f -k --connect-timeout 2 -m 5 https://localhost:7880 >/dev/null 2>&1".to_string(),
             exec_cmd_windows: Some("start /B {{BIN_PATH}}\\livekit-server.exe --config {{CONF_PATH}}\\meet\\config.yaml --key-file {{CONF_PATH}}\\system\\certificates\\meet\\server.key --cert-file {{CONF_PATH}}\\system\\certificates\\meet\\server.crt".to_string()),
             check_cmd_windows: Some("curl -f -k --connect-timeout 2 -m 5 https://localhost:7880 >NUL 2>&1".to_string()),
@@ -370,3 +388,7 @@ mod dns_registration_tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "register_meeting_tests.rs"]
+mod meet_registration_tests;

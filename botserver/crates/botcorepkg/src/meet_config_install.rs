@@ -17,8 +17,8 @@ use crate::infra_defaults::InfraDefaults;
 use super::secrets::{ensure_certificate_pair, resolve_keys, resolve_turn};
 use super::validate::validate_rendered;
 use super::{
-    key_source_label, render_meet_config, set_mode, MeetConfigInputs, MeetConfigOutcome,
-    MeetKeys, CONTAINER_STACK_PATH,
+    key_source_label, render_meet_config, set_mode, MeetConfigInputs, MeetConfigOutcome, MeetKeys,
+    CONTAINER_STACK_PATH,
 };
 
 fn backup_path(config: &Path) -> PathBuf {

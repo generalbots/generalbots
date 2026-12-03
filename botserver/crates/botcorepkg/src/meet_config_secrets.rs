@@ -12,12 +12,12 @@ use std::fs;
 use std::path::Path;
 
 use super::{
-    setting, set_mode, usable_file, CertificateOutcome, KeySource, MeetKeys, MeetTurn,
+    set_mode, setting, usable_file, CertificateOutcome, KeySource, MeetKeys, MeetTurn,
     GENERATED_MARKER, TURN_TLS_PORT, TURN_UDP_PORT,
 };
 
 /// Read `KEY=value` pairs from a generated secrets file.
-fn read_secrets_file(path: &Path) -> Option<MeetKeys> {
+pub(super) fn read_secrets_file(path: &Path) -> Option<MeetKeys> {
     let text = fs::read_to_string(path).ok()?;
     let mut app_id = String::new();
     let mut app_secret = String::new();
@@ -41,7 +41,7 @@ fn read_secrets_file(path: &Path) -> Option<MeetKeys> {
 }
 
 /// Persist a generated pair so a restart reuses the same LiveKit key.
-fn write_secrets_file(path: &Path, keys: &MeetKeys) -> Result<()> {
+pub(super) fn write_secrets_file(path: &Path, keys: &MeetKeys) -> Result<()> {
     let body = format!(
         "{GENERATED_MARKER} - LiveKit API key pair (#3110).\n\
          # Created once because neither Vault secret/gbo/meet nor the environment\n\
@@ -102,14 +102,20 @@ pub fn resolve_keys(secrets_path: &Path) -> Result<(MeetKeys, KeySource)> {
 }
 
 /// Host name of a TURN URL (`turn:host:3478`, `turns://host/path`).
-fn turn_domain(url: &str) -> Option<String> {
+pub fn turn_domain(url: &str) -> Option<String> {
     let trimmed = url.trim();
     let rest = trimmed
         .strip_prefix("turns:")
         .or_else(|| trimmed.strip_prefix("turn:"))
         .unwrap_or(trimmed)
         .trim_start_matches("//");
-    let host = rest.split('/').next()?.split(':').next()?.trim().to_string();
+    let host = rest
+        .split('/')
+        .next()?
+        .split(':')
+        .next()?
+        .trim()
+        .to_string();
     (!host.is_empty()).then_some(host)
 }
 

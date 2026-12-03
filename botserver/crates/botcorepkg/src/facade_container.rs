@@ -117,6 +117,17 @@ pub fn install_container(
                 )
             })?;
     }
+    // #3110 — the media service needs its generated config and certificate pair
+    // inside its own container; render them on the host and push them (0600).
+    if component.name == "meet" {
+        crate::meet_config::push_container_meet_config(&container_name, base_path).map_err(
+            |error| {
+                anyhow::anyhow!(
+                    "cannot write the LiveKit config into {container_name}: {error:#}"
+                )
+            },
+        )?;
+    }
     let packages = match os_type {
         OsType::Linux => &component.linux_packages,
         OsType::MacOS => &component.macos_packages,

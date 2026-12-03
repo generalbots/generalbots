@@ -1,4 +1,5 @@
 use super::*;
+use crate::package_manager::ContainerSettings;
 
 /// #2708 — data files (including inference models) must be verified before
 /// they are copied into the stack, with the same policy as component archives.
@@ -110,6 +111,14 @@ impl PackageManager {
                 |error| anyhow::anyhow!("cannot render the Stalwart config: {error:#}"),
             )?;
         }
+        // #3110 — LiveKit reads `conf/meet/config.yaml` and the certificate pair
+        // the start command names; nothing else writes either. Render them before
+        // the binary is fetched so a fresh install can start the media service.
+        if component.name == "meet" {
+            botcorepkg::meet_config::ensure_meet_config(&self.base_path).map_err(|error| {
+                anyhow::anyhow!("cannot render the LiveKit config: {error:#}")
+            })?;
+        }
         self.install_system_packages(component)?;
         if let Some(url) = &component.download_url {
             let url = url.clone();
@@ -209,56 +218,25 @@ impl PackageManager {
         Ok(())
     }
     pub fn install_container_only(&self, component_name: &str) -> Result<InstallResult> {
-        let container_name = format!("{}-{}", self.tenant, component_name);
+        // #3112 — container creation follows the same declared contract as the
+        // full install. A name with no registration keeps the documented
+        // defaults: privileged, unlimited and nothing published.
+        let settings = match self.components.get(component_name) {
+            Some(component) => component.container_settings(&self.tenant),
+            None => ContainerSettings::new(
+                &format!("{}-{}", self.tenant, component_name),
+                "",
+                botcorepkg::container::DEFAULT_CONTAINER_USER,
+                "",
+                "",
+            ),
+        };
+        let container_name = settings.container_name.clone();
+        let resolv_conf = settings.network.resolv_conf();
 
-        drop(safe_incus_admin(&["init", "--auto"]));
+        self.launch_container(&settings)?;
 
-        let images = [
-            "ubuntu:24.04",
-            "ubuntu:22.04",
-            "images:debian/12",
-            "images:debian/11",
-        ];
-
-        let mut last_error = String::new();
-        let mut success = false;
-
-        for image in &images {
-            info!("Attempting to create container with image: {}", image);
-            let output = safe_incus(&[
-                "launch",
-                image,
-                &container_name,
-                "-c",
-                "security.privileged=true",
-            ]);
-
-            let output = match output {
-                Some(o) => o,
-                None => continue,
-            };
-
-            if output.status.success() {
-                info!("Successfully created container with image: {}", image);
-                success = true;
-                break;
-            }
-            last_error = String::from_utf8_lossy(&output.stderr).to_string();
-            warn!("Failed to create container with {}: {}", image, last_error);
-
-            drop(safe_incus(&["delete", &container_name, "--force"]));
-        }
-
-        if !success {
-            return Err(anyhow::anyhow!(
-                "LXC container creation failed with all images. Last error: {}",
-                last_error
-            ));
-        }
-
-        std::thread::sleep(std::time::Duration::from_secs(15));
-
-        let container_ip = Self::get_container_ip(&container_name)?;
+        let container_ip = Self::get_container_ip(&container_name, &resolv_conf)?;
 
         info!("Container '{}' created successfully at IP: {}", container_name, container_ip);
 

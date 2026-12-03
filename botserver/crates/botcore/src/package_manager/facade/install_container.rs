@@ -1,14 +1,13 @@
 use super::*;
+use crate::package_manager::ContainerSettings;
 
 impl PackageManager {
-    pub fn install_container(&self, component: &ComponentConfig) -> Result<InstallResult> {
-        // #3112 — the run contract is declared, not improvised here: container
-        // name, isolation profile, resource ceilings, resolvers and published
-        // ports all come from the component's `ContainerSettings`. A component
-        // that declared none gets the documented defaults, which reproduce the
-        // pre-#3112 install exactly.
-        let settings = component.container_settings(&self.tenant);
-        let container_name = settings.container_name.clone();
+    /// Launch the instance named by the contract (#3112). Image order,
+    /// isolation profile, resource ceilings and the root-disk quota all come
+    /// from `ContainerSettings`; nothing is decided here. Shared by the full
+    /// install and by `--container-only`.
+    pub(super) fn launch_container(&self, settings: &ContainerSettings) -> Result<()> {
+        let container_name = settings.container_name.as_str();
         let launch_config = settings.incus_launch_config();
 
         drop(safe_incus_admin(&["init", "--auto"]));
@@ -27,8 +26,8 @@ impl PackageManager {
             info!("Attempting to create container with image: {}", image);
             let mut args: Vec<String> = vec![
                 "launch".to_string(),
-                image.to_string(),
-                container_name.clone(),
+                (*image).to_string(),
+                container_name.to_string(),
             ];
             for entry in &launch_config {
                 args.push("-c".to_string());
@@ -50,7 +49,7 @@ impl PackageManager {
             last_error = String::from_utf8_lossy(&output.stderr).to_string();
             warn!("Failed to create container with {}: {}", image, last_error);
 
-            drop(safe_incus(&["delete", &container_name, "--force"]));
+            drop(safe_incus(&["delete", container_name, "--force"]));
         }
 
         if !success {
@@ -68,7 +67,7 @@ impl PackageManager {
                 "config",
                 "device",
                 "set",
-                &container_name,
+                container_name,
                 "root",
                 &size_arg,
             ]) {
@@ -81,6 +80,18 @@ impl PackageManager {
             }
         }
         std::thread::sleep(std::time::Duration::from_secs(15));
+        Ok(())
+    }
+
+    pub fn install_container(&self, component: &ComponentConfig) -> Result<InstallResult> {
+        // #3112 — the run contract is declared, not improvised here: container
+        // name, isolation profile, resource ceilings, resolvers and published
+        // ports all come from the component's `ContainerSettings`. A component
+        // that declared none gets the documented defaults, which reproduce the
+        // pre-#3112 install exactly.
+        let settings = component.container_settings(&self.tenant);
+        let container_name = settings.container_name.clone();
+        self.launch_container(&settings)?;
         self.exec_in_container(
             &container_name,
             &format!(
@@ -143,6 +154,19 @@ impl PackageManager {
                 )
             })?;
         }
+        // #3110 — the media service needs its generated config and certificate
+        // pair inside its own container; render on the host and push them (0600).
+        if component.name == "meet" {
+            botcorepkg::meet_config::push_container_meet_config(
+                &container_name,
+                &self.base_path,
+            )
+            .map_err(|error| {
+                anyhow::anyhow!(
+                    "cannot write the LiveKit config into {container_name}: {error:#}"
+                )
+            })?;
+        }
         let packages = match self.os_type {
             OsType::Linux => &component.linux_packages,
             OsType::MacOS => &component.macos_packages,
@@ -188,7 +212,7 @@ impl PackageManager {
         // listeners never get a proxy device.
         self.setup_port_forwarding(&settings)?;
 
-        let container_ip = Self::get_container_ip(&container_name)?;
+        let container_ip = Self::get_container_ip(&container_name, &resolv_conf)?;
 
         if component.name == "vault" {
             Self::initialize_vault(&container_name, &container_ip)?;
@@ -213,7 +237,10 @@ impl PackageManager {
         })
     }
 
-    pub(super) fn get_container_ip(container_name: &str) -> Result<String> {
+    /// Poll for the container address, falling back to a static one. The
+    /// resolver body is the network contract's, so the DHCP-failure path writes
+    /// the same nameservers as the normal one (#3112).
+    pub(super) fn get_container_ip(container_name: &str, resolv_conf: &str) -> Result<String> {
         // Poll up to 30s for DHCP to assign an IPv4
         for _ in 0..15 {
             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -241,11 +268,11 @@ impl PackageManager {
         // DHCP failed (common in privileged containers where systemd-networkd can't run).
         // Assign a static IP on the lxdbr0 bridge (10.43.228.0/24).
         warn!("DHCP timeout for '{}', assigning static IP via lxdbr0", container_name);
-        let static_ip = Self::assign_static_ip(container_name)?;
+        let static_ip = Self::assign_static_ip(container_name, resolv_conf)?;
         Ok(static_ip)
     }
 
-    pub(super) fn assign_static_ip(container_name: &str) -> Result<String> {
+    pub(super) fn assign_static_ip(container_name: &str, resolv_conf: &str) -> Result<String> {
         // Discover the host bridge gateway and subnet dynamically from the container's default route.
         // The container already has IPv6 + a link on eth0, so we can read the bridge from the host.
         let bridge_info = SafeCommand::new("ip")
@@ -289,9 +316,13 @@ impl PackageManager {
 
         safe_incus(&["exec", container_name, "--", "ip", "addr", "add", &cidr, "dev", "eth0"]);
         safe_incus(&["exec", container_name, "--", "ip", "route", "add", "default", "via", &gateway]);
+        let resolv_step = if resolv_conf.is_empty() {
+            String::new()
+        } else {
+            format!("printf '{resolv_conf}' > /etc/resolv.conf && ")
+        };
         safe_incus(&["exec", container_name, "--", "bash", "-c",
-            &format!("printf 'nameserver 8.8.8.8\\nnameserver 8.8.4.4\\n' > /etc/resolv.conf && \
-                      printf '#!/bin/sh\\nip addr add {cidr} dev eth0 2>/dev/null||true\\nip route add default via {gateway} 2>/dev/null||true\\nexit 0\\n' > /etc/rc.local && \
+            &format!("{resolv_step}printf '#!/bin/sh\\nip addr add {cidr} dev eth0 2>/dev/null||true\\nip route add default via {gateway} 2>/dev/null||true\\nexit 0\\n' > /etc/rc.local && \
                       chmod +x /etc/rc.local && systemctl enable rc-local 2>/dev/null||true")]);
 
         info!("Assigned static IP {} to container '{}'", ip, container_name);

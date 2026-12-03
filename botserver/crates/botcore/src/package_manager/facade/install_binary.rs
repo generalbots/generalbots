@@ -111,6 +111,17 @@ impl PackageManager {
             String::new()
         };
 
+        // #3110 — certificate SANs name the tenant domain, which a static
+        // installer command cannot know. Resolved once per command batch.
+        let platform_domain = if commands
+            .iter()
+            .any(|cmd| cmd.contains("{{PLATFORM_DOMAIN}}"))
+        {
+            botcorepkg::infra_defaults::InfraDefaults::from_env(self.base_path.as_path()).platform_domain
+        } else {
+            String::new()
+        };
+
         for cmd in commands {
             let rendered_cmd = cmd
                 .replace("{{BIN_PATH}}", &bin_path.to_string_lossy())
@@ -118,6 +129,7 @@ impl PackageManager {
                 .replace("{{CONF_PATH}}", &conf_path.to_string_lossy())
                 .replace("{{LOGS_PATH}}", &logs_path.to_string_lossy())
                 .replace("{{STACK_PATH}}", &self.base_path.to_string_lossy())
+                .replace("{{PLATFORM_DOMAIN}}", &platform_domain)
                 .replace("{{DATA_PATH_FWD}}", &data_path.to_string_lossy().replace('\\', "/"))
                 .replace("{{DB_PASSWORD}}", &db_password)
                 .replace("{{ZITADEL_PASSWORD}}", &zitadel_password);

@@ -334,10 +334,11 @@ pub fn render_meet_config(inputs: &MeetConfigInputs) -> String {
     out
 }
 
-/// A generated file is only read back by this module; keep the pair of helpers
-/// shared by the secrets and install steps.
+/// A certificate half is only considered present when it holds bytes.
 fn usable_file(path: &Path) -> bool {
-    fs::metadata(path).map(|meta| meta.len() > 0).unwrap_or(false)
+    fs::metadata(path)
+        .map(|meta| meta.len() > 0)
+        .unwrap_or(false)
 }
 
 #[cfg(unix)]
@@ -351,17 +352,15 @@ fn set_mode(_path: &Path, _mode: u32) -> io::Result<()> {
     Ok(())
 }
 
-#[path = "meet_config_validate.rs"]
-mod validate;
-#[path = "meet_config_secrets.rs"]
-mod secrets;
 #[path = "meet_config_install.rs"]
 mod install;
+#[path = "meet_config_secrets.rs"]
+mod secrets;
+#[path = "meet_config_validate.rs"]
+mod validate;
 
 pub use install::{ensure_meet_config, push_container_meet_config, write_meet_config};
-pub use secrets::{
-    ensure_certificate_pair, resolve_keys, resolve_turn, turn_domain,
-};
+pub use secrets::{ensure_certificate_pair, resolve_keys, resolve_turn, turn_domain};
 pub use validate::validate_rendered;
 
 #[cfg(test)]

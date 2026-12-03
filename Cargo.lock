@@ -2022,6 +2022,7 @@ dependencies = [
  "log",
  "r2d2",
  "rand 0.9.4",
+ "rcgen",
  "reqwest 0.12.28",
  "serde",
  "serde_json",

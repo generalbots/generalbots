@@ -100,6 +100,16 @@ impl PackageManager {
                 )?;
             }
 
+            // #3110 — `exec_cmd` reads `conf/meet/config.yaml` and the
+            // certificate pair it passes on the command line. Render both before
+            // the health probe and the spawn, so a restart repairs a missing file
+            // and a changed key pair is picked up.
+            if component.name == "meet" {
+                botcorepkg::meet_config::ensure_meet_config(&self.base_path).map_err(|error| {
+                    anyhow::anyhow!("cannot render the LiveKit config: {error:#}")
+                })?;
+            }
+
             let check_cmd = component
                 .effective_check_cmd()
                 .replace("{{BIN_PATH}}", &bin_path.to_string_lossy())

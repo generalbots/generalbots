@@ -127,7 +127,10 @@ fn write_is_idempotent_and_backs_up_a_changed_file() {
 
     // A document that fails validation is refused before the file is touched.
     assert!(write_meet_config(&path, "port: 1\n").is_err());
-    assert_eq!(std::fs::read_to_string(&path).ok().as_deref(), Some(changed.as_str()));
+    assert_eq!(
+        std::fs::read_to_string(&path).ok().as_deref(),
+        Some(changed.as_str())
+    );
 }
 
 #[test]
@@ -141,7 +144,10 @@ fn secrets_file_round_trips_and_is_private() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&path).expect("metadata").permissions().mode();
+        let mode = std::fs::metadata(&path)
+            .expect("metadata")
+            .permissions()
+            .mode();
         assert_eq!(mode & 0o777, 0o600, "the key pair must stay private");
     }
 }
