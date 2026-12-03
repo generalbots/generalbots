@@ -331,18 +331,11 @@ impl ContainerOperations for PackageManager {
         Ok(())
     }
 
-    async fn bootstrap_container(
-        &self,
-        container_name: &str,
-        source_lxd: Option<&str>,
-    ) -> Result<()> {
-        self.bootstrap_container_inner(container_name, source_lxd).await
+    async fn bootstrap_container(&self, container_name: &str) -> Result<()> {
+        self.bootstrap_container_inner(container_name).await
     }
     async fn cleanup_existing(&self, container: &str) -> Result<()> {
         self.cleanup_existing_inner(container).await
-    }
-    async fn copy_container(&self, source_remote: &str, name: &str) -> Result<()> {
-        self.copy_container_inner(source_remote, name).await
     }
     async fn ensure_network(&self, container: &str) -> Result<()> {
         self.ensure_network_inner(container).await

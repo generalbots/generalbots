@@ -40,42 +40,37 @@ impl BootstrapManager {
 
         let pm = PackageManager::new(self.install_mode.clone(), self.tenant.clone())?;
 
-        // Install vault first (required for secrets management)
-        if !pm.is_installed("vault") {
-            info!("Installing Vault...");
-            match pm.install("vault").await {
-                Ok(Some(_)) => info!("Vault installed successfully"),
-                Ok(None) => info!("Vault installation returned no result"),
-                Err(e) => warn!("Failed to install Vault: {}", e),
-            }
-        } else {
-            info!("Vault already installed");
-        }
+        // #3113 — a fresh server installs the infrastructure defaults of a new
+        // tenant: every component of the default plan (vault, data services,
+        // directory, the local model, DNS, mail, reverse proxy, media, ALM and
+        // its runner, the metrics pipeline), in the dependency order the
+        // registrations declare. The desktop editions keep a reduced plan.
+        //
+        // Installing is idempotent: `is_installed` skips a component whose
+        // binary is already on disk, and the renderers own their configuration
+        // files, so a second run neither re-downloads nor rewrites them.
+        let plan = botcorepkg::install_plan::plan(&pm.components, cfg!(feature = "desktop-local"));
+        // A component a product file switches off is never installed; its
+        // binaries and data on disk are left untouched.
+        let plan = crate::product::services_on(plan, |name| *name, crate::product::is_service_off);
 
-        // Install other core components (names must match 3rdparty.toml).
-        // desktop-local: tables, cache, drive, directory, llm, vector_db
-        // (alm/alm-ci stay out of the desktop edition).
-        let core_components: &[&str] = if cfg!(feature = "desktop-local") {
-            &["tables", "cache", "drive", "directory", "llm", "vector_db"]
-        } else {
-            &["tables", "cache", "drive", "directory", "llm", "vector_db", "alm", "alm-ci"]
-        };
-        let core_components = crate::product::services_on(
-            core_components.to_vec(),
-            |name| *name,
-            crate::product::is_service_off,
-        );
-        for component in &core_components {
-            if !pm.is_installed(component) {
-                info!("Installing {}...", component);
-                match pm.install(component).await {
-                    Ok(Some(_)) => info!("{} installed successfully", component),
-                    Ok(None) => info!("{} installation returned no result", component),
-                    Err(e) => warn!("Failed to install {}: {}", component, e),
-                }
+        for component in &plan {
+            if pm.is_installed(component) {
+                info!("{} already installed; skipping", component);
+                continue;
+            }
+            info!("Installing {}...", component);
+            match pm.install(component).await {
+                Ok(Some(_)) => info!("{} installed successfully", component),
+                Ok(None) => info!("{} installation returned no result", component),
+                Err(e) => warn!("Failed to install {}: {}", component, e),
             }
         }
 
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "install_tests.rs"]
+mod tests;

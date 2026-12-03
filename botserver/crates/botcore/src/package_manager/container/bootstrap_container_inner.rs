@@ -16,40 +16,31 @@ fn chown_argv(owner: &str, path: &str) -> Vec<String> {
 
 impl PackageManager {
 
-    pub(crate) async fn bootstrap_container_inner(
-        &self,
-        container_name: &str,
-        source_lxd: Option<&str>,
-    ) -> Result<()> {
+    pub(crate) async fn bootstrap_container_inner(&self, container_name: &str) -> Result<()> {
         info!("Bootstrapping container: {container_name}");
 
         // 0. CLEANUP - Remove any existing socat or proxy devices
         self.cleanup_existing(container_name).await?;
 
-        // 1. Copy from source LXD if migrating
-        if let Some(source_remote) = source_lxd {
-            self.copy_container(source_remote, container_name).await?;
-        }
-
-        // 2. Ensure network is configured
+        // 1. Ensure network is configured
         self.ensure_network(container_name).await?;
 
-        // 3. Sync data from host to container
+        // 2. Sync data from host to container
         self.sync_data_to_container(container_name).await?;
 
-        // 4. Fix permissions
+        // 3. Fix permissions
         self.fix_permissions(container_name).await?;
 
-        // 5. Provision TLS certificates
+        // 4. Provision TLS certificates
         self.provision_certs_to_container(container_name).await?;
 
-        // 6. Install and start service
+        // 5. Install and start service
         self.install_systemd_service(container_name).await?;
 
-        // 7. Configure NAT rules on host (ONLY iptables, never socat)
+        // 6. Configure NAT rules on host (ONLY iptables, never socat)
         self.configure_iptables_nat(container_name).await?;
 
-        // 8. Reload DNS if dns container
+        // 7. Reload DNS if dns container
         if container_name == "dns" {
             self.reload_dns_zones().await?;
         }
@@ -95,27 +86,6 @@ impl PackageManager {
                 }
             }
         }
-
-        Ok(())
-    }
-
-    pub(crate) async fn copy_container_inner(&self, source_remote: &str, name: &str) -> Result<()> {
-        info!("Copying container {name} from {source_remote}");
-
-        let remote_path = format!("{source_remote}:{name}");
-        SafeCommand::new("incus")
-            .and_then(|c| c.arg("copy"))
-            .and_then(|c| c.arg("--instance-only"))
-            .and_then(|c| c.arg(remote_path.as_str()))
-            .and_then(|c| c.arg(name))
-            .and_then(|cmd| cmd.execute())
-            .context("Failed to copy container")?;
-
-        SafeCommand::new("incus")
-            .and_then(|c| c.arg("start"))
-            .and_then(|c| c.arg(name))
-            .and_then(|cmd| cmd.execute())
-            .context("Failed to start container")?;
 
         Ok(())
     }

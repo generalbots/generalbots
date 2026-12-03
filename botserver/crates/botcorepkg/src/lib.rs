@@ -18,6 +18,7 @@ pub mod installer;
 pub mod installer_regs;
 pub mod installer_vault;
 pub mod infra_defaults;
+pub mod install_plan;
 pub mod dns_config;
 pub mod meet_config;
 pub mod stalwart_config;

@@ -37,6 +37,52 @@ socket; without it every `incus` command fails with a permission error.
 Images are tried in order: `ubuntu:24.04`, `ubuntu:22.04`, `images:debian/12`,
 `images:debian/11` — the first that launches wins.
 
+## Default install set
+
+A fresh server installs the infrastructure defaults of a new tenant, not a
+subset of them. The membership is
+`botcorepkg::install_plan::SERVER_COMPONENTS`
+(`botserver/crates/botcorepkg/src/install_plan.rs`), and the install order is
+derived from the `dependencies` each registration declares in
+`botcorepkg/src/installer_regs/` — a component is never installed before
+something it needs:
+
+| Order | Component | Instance | Position because |
+|---|---|---|---|
+| 1 | `vault` | `{tenant}-vault` | secrets engine, and the internal CA that signs every generated certificate |
+| 2 | `tables` | `{tenant}-tables` | PostgreSQL; `directory` and `alm` open a database connection while starting |
+| 3 | `cache` | `{tenant}-cache` | Valkey |
+| 4 | `vector_db` | `{tenant}-vector_db` | Qdrant |
+| 5 | `drive` | `{tenant}-drive` | OtterIO object storage |
+| 6 | `directory` | `{tenant}-directory` | Zitadel identity provider (`tables` first) |
+| 7 | `llm` | `{tenant}-llm` | llama.cpp |
+| 8 | `dns` | `{tenant}-dns` | CoreDNS; renders `conf/dns/Corefile` and the tenant zone |
+| 9 | `email` | `{tenant}-email` | Stalwart; presents a certificate from the CA |
+| 10 | `proxy` | `{tenant}-proxy` | Caddy; its hosts come from DNS (`dns` first) |
+| 11 | `meet` | `{tenant}-meet` | LiveKit; presents a certificate from the CA |
+| 12 | `alm` | `{tenant}-alm` | Forgejo (`tables` first) |
+| 13 | `alm-ci` | `{tenant}-alm-ci` | Forgejo Actions runner (`alm` first) |
+| 14 | `timeseries_db` | `{tenant}-timeseries_db` | InfluxDB |
+| 15 | `observability` | `{tenant}-observability` | Vector pipeline (`timeseries_db` first) |
+
+Two rules keep this list honest:
+
+- **Editions.** The desktop editions install the reduced set in
+  `install_plan::DESKTOP_COMPONENTS` — `tables`, `cache`, `drive`, `directory`,
+  `llm`, `vector_db`. A product file can switch `cache`, `vector_db` and
+  `directory` off with `services_off=`; a switched-off component is never
+  installed, started or health-checked.
+- **No reference host.** Nothing in the install names another machine: there is
+  no source remote, no reference-tenant container list and no "clone from a
+  remote" step. Every instance is created from its own registration's
+  `ContainerSettings` and provisions itself from the generated configuration.
+
+Installing again is idempotent: a component whose binary is already in
+`bin/<component>/` is skipped (`is_installed`), and the configuration files are
+owned by their renderers (`dns_config`, `proxy_config`, `stalwart_config`,
+`meet_config`, `observability_config`), which write only when the rendered bytes
+change and back the previous file up first.
+
 ## Run contract of a container
 
 How a component is isolated, how much it may consume and which ports leave the
@@ -121,13 +167,26 @@ requiring an edit inside a container.
 
 ## Naming and mounts
 
+Every instance follows `{tenant}-{component}`, the same rule for every
+component of the default install set:
+
 | Instance | Component |
 |---|---|
+| `{tenant}-vault` | secrets engine (OpenBao-compatible) |
 | `{tenant}-tables` | PostgreSQL |
-| `{tenant}-drive` | object storage (OtterIO) |
 | `{tenant}-cache` | Valkey |
-| `{tenant}-llm` | llama.cpp (optional) |
-| `{tenant}-email` | mail server (optional) |
+| `{tenant}-vector_db` | Qdrant |
+| `{tenant}-drive` | object storage (OtterIO) |
+| `{tenant}-directory` | Zitadel identity provider |
+| `{tenant}-llm` | llama.cpp |
+| `{tenant}-dns` | CoreDNS |
+| `{tenant}-email` | Stalwart mail server |
+| `{tenant}-proxy` | Caddy reverse proxy |
+| `{tenant}-meet` | LiveKit media server |
+| `{tenant}-alm` | Forgejo |
+| `{tenant}-alm-ci` | Forgejo Actions runner |
+| `{tenant}-timeseries_db` | InfluxDB |
+| `{tenant}-observability` | Vector |
 
 Data lives on host mounts, so deleting an instance does not delete data:
 
@@ -265,14 +324,6 @@ never replaced. Both writes are idempotent, and a changed file is backed up to
 `meet_config_install::push_container_meet_config` renders on the host and pushes
 the three files into the component container, which shares no filesystem with the
 host.
-
-## Known gap in the installer
-
-The legacy installer helpers still shell out to `lxc` and `lxd`
-(`botserver/crates/botcore/src/package_manager/facade/safe_lxc.rs`), while the
-bootstrap path uses `incus`. On a host that only has Incus, those legacy calls
-fail and are ignored; container creation still happens through the Incus path.
-Do not read the file name as support for LXC.
 
 ## Migration
 
