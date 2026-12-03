@@ -580,6 +580,6 @@ print(text_response.json()['text'])
 
 ## Related APIs
 
-- [Storage API](./storage-api.md) - Document storage
+- [Storage API](./files-api.md) - Document storage
 - [ML API](./ml-api.md) - Advanced text analysis
 - [Knowledge Base API](../03-knowledge-ai/kb-and-tools.md) - Document indexing

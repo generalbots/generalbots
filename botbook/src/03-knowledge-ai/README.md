@@ -31,7 +31,7 @@ Quick reference for all General Bots knowledge and AI capabilities.
 - [Knowledge Base](./knowledge-base.md) - RAG patterns
 - [Automation](./automation.md) - Scheduled tasks
 - [Email Integration](./email.md) - Email features
-- [Storage and Data](./storage.md) - Data persistence
+- [Storage and Data](../02-architecture-packages/architecture.md#storage-architecture) - Data persistence
 - [Multi-Channel Support](./channels.md) - Communication channels
 - [Retrieval and RAG](./hybrid-search.md) - The six retrieval modes and how they work
 - [Memory Management](./memory-management.md) - Context handling

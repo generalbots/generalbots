@@ -6,7 +6,9 @@ This chapter catalogs all external services that General Bots integrates with.
 
 General Bots connects to external services for extended functionality. All service credentials should be stored in `config.csv` within the bot's `.gbot` folder - never hardcoded in scripts.
 
-Infrastructure services (database, storage, cache) are automatically managed by the Directory service (Zitadel).
+Infrastructure services (database, storage, cache) take their credentials from
+Vault; the Directory service (Zitadel) is identity only and does not provision
+storage.
 
 ## Service Categories
 
@@ -71,16 +73,18 @@ attendant-sentiment-analysis,true
 
 ## Auto-Managed Services
 
-The following services are automatically configured by the Directory service (Zitadel):
+The following services take their credentials from Vault at boot; the Directory
+service (Zitadel) is identity only.
 
-| Service | What's Managed |
-|---------|----------------|
-| PostgreSQL | Connection credentials, database creation |
-| S3-Compatible Storage | Access keys, bucket policies |
-| Cache | Connection credentials |
-| Stalwart Email | User accounts, SMTP/IMAP access |
+| Service | Managed by |
+|---------|------------|
+| PostgreSQL | `secret/gbo/tables` in Vault |
+| S3-Compatible Storage | `secret/gbo/drive` in Vault ([backends](../02-architecture-packages/gbdrive.md#backends-and-credentials)) |
+| Cache | `secret/gbo/cache` in Vault |
+| Stalwart Email | `secret/gbo/email` in Vault; user accounts in Zitadel |
 
-You do **not** need to configure these services manually. The Directory service handles credential provisioning and rotation.
+You do **not** need to configure these services manually; the installer writes
+the secrets and botserver reads them at boot.
 
 ## Security Notes
 
@@ -122,5 +126,5 @@ server, which is what `/webhook/*path` provides.
 - [LLM Providers](./llm-providers.md) - AI model configuration
 - [Weather API](./weather.md) - Weather service setup
 - [Channel Integrations](./channels.md) - Messaging platform setup
-- [Storage Services](./storage.md) - S3-compatible storage
+- [Storage Services](../02-architecture-packages/gbdrive.md) - S3-compatible storage
 - [Directory Services](./directory.md) - User authentication

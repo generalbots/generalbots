@@ -186,7 +186,7 @@ END FUNCTION
 
 ## Integration Points
 
-When available, the Calls API will integrate with the [Calendar API](./calendar-api.md) for scheduling calls, the [Notifications API](./notifications-api.md) for call alerts, the [User API](./user-security.md) for user presence information, the [Storage API](./storage-api.md) for recording storage, and the [ML API](./ml-api.md) for transcription and analysis.
+When available, the Calls API will integrate with the [Calendar API](./calendar-api.md) for scheduling calls, the [Notifications API](./notifications-api.md) for call alerts, the [User API](./user-security.md) for user presence information, the [Storage API](./files-api.md) for recording storage, and the [ML API](./ml-api.md) for transcription and analysis.
 
 ## Use Cases
 

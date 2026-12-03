@@ -1320,4 +1320,4 @@ Full detail and the plan to close each gap: [Sheet Parity Plan](../07-user-inter
 - [Files API](files-api.md) — file operations and Drive management
 - [CRM API](crm-api.md) — contact and account data integration
 - [Tasks API](tasks-api.md) — task tracking from spreadsheet data
-- [Storage API](storage-api.md) — object storage operations
+- [Storage API](files-api.md) — object storage operations

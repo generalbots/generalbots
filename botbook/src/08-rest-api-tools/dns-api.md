@@ -217,4 +217,4 @@ Records are stored in the `dns_records` table.
 
 - [Admin routes](./generated/api-admin.md) — System administration and configuration
 - [Monitoring API](./monitoring-api.md) — Health checks and metrics
-- [Storage API](./storage-api.md) — File storage operations
+- [Storage API](./files-api.md) — File storage operations

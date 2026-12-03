@@ -1,224 +1,222 @@
 # .gbdrive File Storage 🟡 BETA
 
-The .gbdrive system provides centralized file storage for all bot packages, leveraging S3-compatible object storage to deliver reliable, scalable storage infrastructure. This chapter explains how file storage works, how files are organized, and how to interact with stored content.
+Drive is the bot file system. It is an S3-compatible object store
+(`botserver/crates/botdrive/`) that the runtime reads bots from; the local
+filesystem holds only the work copy that the monitors materialise. Nothing in
+the product addresses a bot through a local path.
 
-## Understanding File Storage in General Bots
+This page owns the storage architecture, the bucket layouts, the per-user
+scopes and the backend configuration. The REST surface is documented in the
+[Files API](../08-rest-api-tools/files-api.md); running the default backend is
+[OtterIO Storage](../10-configuration-deployment/otterio.md).
 
-Every bot requires storage for its various components—scripts, documents, configuration files, user uploads, and generated content. Rather than managing files across disparate locations, General Bots consolidates storage through the .gbdrive system, which provides a consistent interface regardless of the underlying storage backend.
+## Two bucket layouts
 
-The storage system builds on S3-compatible object storage, meaning it works with self-hosted solutions like OtterIO as well as cloud providers like AWS S3, Backblaze B2, or DigitalOcean Spaces. This flexibility allows deployments to choose storage solutions that match their requirements for cost, performance, and data residency.
+Both layouts are real in production, so a bucket cannot be derived from a bot
+name alone — the organization and the branch decide
+(`botserver/crates/botbasic_core/src/utils/mod.rs:13-37`).
 
-Beyond simple file storage, the system provides versioning capabilities, access control, automatic synchronization, and integration with other bot components like knowledge bases and themes.
+| Layout | Bucket | Key prefix for one bot | Evidence |
+|---|---|---|---|
+| Standalone | `{bot}.gbai` | `{bot}.gbdialog/`, `{bot}.gbot/`, `{bot}.gbkb/`, `{bot}.gbdrive/` at the bucket root | `botdrive/src/user_scope.rs:45-47` |
+| Org workspace | `{tenant}.gborg` | `{branch}.gbai/{bot}.gbdialog/` and siblings | `drive_monitors/process_org_bucket.rs:9-21` |
 
-## Storage Organization
+In the org layout a bucket holds an organization, a `.gbai/` prefix holds one
+workspace (branch), and every bot is a set of sibling directories inside that
+workspace. A bucket is never created per bot in this layout.
 
-Files are organized using a bucket-per-bot structure that keeps each bot's content isolated and manageable. Within a bot's storage bucket, the familiar package structure appears: .gbdialog for scripts, .gbkb for knowledge base collections, .gbot for configuration, and .gbtheme for interface customization.
+`drive_monitors/` lists the object store at boot and then on a loop
+(`botserver/src/main_module/drive_monitors/start_drive_monitors.rs:26-42`). Only
+buckets ending in `.gborg` are processed. A bot is recognized from a **top-level**
+`{bot}.gb<marker>` directory, where the markers are `.gbdialog`, `.gbot`,
+`.gbkb` and `.gbdrive`
+(`drive_monitors/process_org_bucket.rs:9`). A nested key such as
+`acme.gbai/help.gbkb/docs/x.gbdialog` therefore belongs to bot `help`; slicing at
+any `.gb` occurrence would invent a bot.
 
-Additionally, each bot has space for user-uploaded files, generated content, and other runtime data. This organization mirrors the logical structure you work with during development, making it intuitive to understand where files reside and how they relate to bot functionality.
+The discovery loop runs every 30 s by default and accepts `DRIVE_SCAN_INTERVAL`
+as an override (`start_drive_monitors.rs:54-64`). Per-bot monitors keep their
+own cadence, so a new bucket may take one cycle to appear.
 
-The system maintains this structure automatically when bots are deployed or updated, ensuring that the storage state reflects the current bot configuration without manual intervention.
+The Drive UI does not guess `{bot}.gbai`. It asks
+`GET /api/files/bucket` for the authoritative bucket and key prefix of the bot
+it is showing (`botserver/src/main_module/routes/api_setup.rs:126-131`).
 
-## .gbusers - Per-User Storage
+## What lives in each bot directory
 
-The `.gbusers` folder within `.gbdrive` provides isolated storage space for each user interacting with the bot. This enables personalized document storage, user-specific settings, and application data that persists across sessions.
+| Directory | Contents | Notes |
+|---|---|---|
+| `{bot}.gbdialog/` | BASIC scripts and tools, compiled to `.ast` | For a git-owned bot this prefix is a materialised copy of the bot's ALM repository; the Drive copy is archived, never read (`drive_monitor/utils.rs:14`) |
+| `{bot}.gbot/` | Channel prompts (`PROMPT-*.md`) and `config.csv` | Same repository rule as `.gbdialog` for git-owned bots |
+| `{bot}.gbkb/` | Knowledge-base source documents | Indexed by the knowledge pipeline; this is the only home of a bot's knowledge files |
+| `{bot}.gbdrive/` | User files, media and generated artifacts | Contents are conventions, not a schema: `conversations/{title}/`, `media/`, `videos/`, `inbox/`, `templates/`, `workspaces/`, `migration-import/` |
+| `{bot}.gbdrive/.versions/` | File history written by the Drive API | See [File versions](#file-versions) |
 
-### User Folder Structure
+Writing a bot tree is the caller's job; the store does not enforce the
+directory names. `create_bucket_if_not_exists` runs on the error path of a
+listing and before a transfer, not on every request
+(`botdrive/src/drive_handlers/list_files.rs:37-56`).
 
-User folders are identified by the user's email address or phone number:
+## Private by default
 
-```
-mybot.gbai/
-  mybot.gbdrive/
-    users/
-      john@example.com/           # User identified by email
-        papers/
-          current/                # Active/working documents
-            untitled-1.md
-            meeting-notes.md
-          named/                  # Saved/named documents
-            quarterly-report/
-              document.md
-              attachments/
-            project-proposal/
-              document.md
-        uploads/                  # User file uploads
-        exports/                  # Generated exports (PDF, DOCX, etc.)
-        settings/                 # User preferences
-          preferences.json
-      +5511999887766/             # User identified by phone number
-        papers/
-          current/
-          named/
-        uploads/
-```
+There is no public bucket and no direct-to-S3 URL for a client. Bytes reach a
+browser through botserver, gated by a revocable share link.
 
-### User Identifier Format
+- A link is minted only for a file the authenticated owner can already read, and
+  the storage key is captured at creation time
+  (`botdrive/src/drive_handlers/public_link_url.rs:46-113`).
+- The token is a random v4 UUID, never derived from the file name
+  (`public_link_url.rs:81`). Rows live in `drive_public_links` (migration
+  `6.5.61-drive-public-links`).
+- The public endpoint resolves a token and nothing else; it cannot list or
+  enumerate files (`public_link_url.rs:303-330`).
+- A revoked or expired link answers exactly like an unknown one, so existence is
+  never leaked (`public_link_url.rs:330-345`).
+- The download sets `private, no-store` caching and `nosniff`. Images are served
+  `inline`; every other type is an attachment (`public_link_url.rs:352-383`).
+- A write, move or delete of the object revokes the links that point at it, and a
+  folder mutation also revokes links to its descendants
+  (`public_link_url.rs:387-420`, #2799).
+- botserver signs its own read request internally; a client never receives a
+  presigned URL it could keep after revocation
+  (`botdrive/src/s3_operations/read.rs:47-73`).
 
-Users are identified by their primary contact method:
+## Per-user files: two separate scopes
 
-- **Email**: `john@example.com`, `maria@company.com.br`
-- **Phone**: `+5511999887766`, `+1234567890` (E.164 format)
+Two features store "the user's files", and they do not share a bucket or a
+prefix. Treating them as one `.gbusers` folder is the most common mistake this
+page corrects.
 
-The identifier is sanitized for filesystem compatibility while remaining human-readable.
+| Surface | Bucket | Key prefix | Evidence |
+|---|---|---|---|
+| Drive app, user scope (`My Files`) | `user-{id}` | `users/{id}/` | `botdrive/src/user_scope.rs:18-40,70-99` |
+| Paper documents | the instance bucket (`app_state.bucket_name`) | `users/{owner}/papers/…` | `botpaper/src/storage.rs:3-10`; `routes/feature_routers/resolve_default_bot_id.rs:184` |
 
-### Paper Document Storage
+The Drive bucket name is sanitized, because S3 accepts only lowercase letters,
+digits, dots and hyphens: `admin@localhost` becomes `user-admin-localhost`, and
+the name is capped at 63 characters (`user_scope.rs:18-40`). The user id is the
+verified principal, not an email-or-phone label chosen by the caller.
 
-The Paper application stores user documents in the `papers/` directory:
+In user scope the server always targets the caller's personal bucket, even when
+the UI sends the workspace bucket it is currently displaying; any other
+client-supplied bucket is checked against the caller's organization membership
+(`drive_handlers/cached_quota.rs:42-105`).
 
-- **`papers/current/`**: Working documents that are actively being edited. These may be auto-saved drafts or recently accessed files.
-- **`papers/named/`**: Documents that have been explicitly saved with a name. Each named document gets its own folder to support attachments and metadata.
+### Paper layout
 
-Example document structure:
-```
-papers/
-  current/
-    untitled-1.md           # Auto-saved draft
-    untitled-2.md           # Another working document
-  named/
-    meeting-notes-2024/
-      document.md           # The main document content
-      metadata.json         # Title, created_at, updated_at, etc.
-      attachments/          # Embedded images or files
-        image-001.png
-    research-paper/
-      document.md
-      metadata.json
-```
+Paper keeps Markdown, not opaque editor state, under the owner prefix
+(`botpaper/src/storage.rs:24-82`):
 
-### Accessing User Storage from BASIC
+| Path | Meaning |
+|---|---|
+| `users/{owner}/papers/current/{doc_id}.md` | Working copy, written by autosave |
+| `users/{owner}/papers/named/{title}/document.md` | Saved document |
+| `users/{owner}/papers/named/{title}/metadata.json` | `id`, `title`, `created_at`, `updated_at`, `word_count` |
+| `users/{owner}/exports/{title}.md|.html|.txt` | Export written by the Markdown, HTML and text exporters |
 
-BASIC scripts can access user storage using the `USER DRIVE` keyword:
+Autosave runs when the page applies an editor delta, not on a fixed timer
+(`botui/ui/suite/paper/modules/13_delta.js:68-105`); a failed save sets the
+status to "Not saved — retry" instead of showing "Saved".
 
-```basic
-' Read a user's document
-content = READ USER DRIVE "papers/current/notes.md"
+`PDF` and `Word` export only display the message "export started" and write no
+file (`botpaper/src/export.rs:13-43`). Only Markdown, HTML and text produce an
+object under `exports/`.
 
-' Write to user's storage
-SAVE USER DRIVE "papers/named/report/document.md", report_content
+Documents written before #2137 under `users/anonymous@local/papers/` or under a
+session-derived email prefix remain in the bucket but are quarantined: no
+verified identity resolves to those keys (`botpaper/src/storage.rs:12-16`).
 
-' List user's papers
-papers = LIST USER DRIVE "papers/named/"
+## Limits
 
-' Delete a user document
-DELETE USER DRIVE "papers/current/draft.md"
-```
+| Limit | Value | Where |
+|---|---|---|
+| Drive upload body | 100 MiB | `botsecurity-core/src/upload_policy.rs:123-127` |
+| Drive file name | 180 characters | same |
+| Knowledge-base import body | 50 MiB | `upload_policy.rs:139-145` |
 
-### User Storage API
+`GET /api/files/quota` reports the total as `(bucket count + 1) × 10 GiB` and
+sums the bytes it can list (`botdrive/src/drive_handlers/delete_bot.rs:150-205`).
+It is a reporting figure: nothing rejects a write when the reported total is
+exceeded, and `MAX_DRIVE_STORAGE_BYTES` in `botlib/src/limits/types.rs:21` is
+not read by the Drive handlers.
 
-The REST API provides endpoints for user storage operations:
+`user-storage-quota`, `user-file-limit` and `user-file-count` are not read by
+the server. See [System Limits](../10-configuration-deployment/system-limits.md).
 
-```
-GET  /api/drive/user/list?path=papers/current/
-POST /api/drive/user/read
-     { "path": "papers/named/report/document.md" }
-POST /api/drive/user/write
-     { "path": "papers/current/notes.md", "content": "..." }
-POST /api/drive/user/delete
-     { "path": "papers/current/draft.md" }
-```
+## File versions
 
-All user storage API calls require authentication and automatically scope operations to the authenticated user's folder.
+Every overwrite of an existing object first copies the previous revision to
+`.versions/{key}/{timestamp}` in the same bucket, keeps the newest 20 revisions
+and prunes older ones (`botdrive/src/drive_handlers/version_list_body.rs:3-12,60-107`).
+History is keyed under the caller's own scope, and a restore accepts only a
+revision that extends that file's own prefix, so one user cannot restore
+another user's revision over a path (`version_list_body.rs:52-56,183-198`).
 
-### Storage Quotas
+Endpoints: `POST /api/files/versions/list` and `POST /api/files/versions/restore`.
 
-Each user has configurable storage limits:
+## Backends and credentials
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| Drive storage per tenant | 10 GiB | `MAX_DRIVE_STORAGE_BYTES` |
-| Single file | 100 MiB | `MAX_FILE_SIZE_BYTES` |
-| Upload | 50 MiB | `MAX_UPLOAD_SIZE_BYTES` |
+The backend catalog is `botdrive/src/storage_backends.rs`. The `backend` key
+selects it; an unknown value falls back to OtterIO instead of failing the boot
+(`storage_backends.rs:49-59`).
 
-These are compile-time constants in `botlib/src/limits/types.rs`, and they are
-per tenant rather than per user. `user-storage-quota`, `user-file-limit` and
-`user-file-count` are not read by the server — see
-[System Limits](../10-configuration-deployment/system-limits.md).
+| Backend | `backend` | Default region | Notes |
+|---|---|---|---|
+| OtterIO (self-hosted, default) | `otterio` | `auto` | No egress charge |
+| Backblaze B2 | `b2` | `us-west-004` | Region required for signing |
+| Cloudflare R2 | `r2` | `auto` | Region required for signing |
+| Wasabi | `wasabi` | `us-east-1` | 1 TB floor and 90-day retention |
 
-Configure in `config.csv`:
-```csv
-user-storage-quota,104857600
-user-file-limit,5242880
-user-file-count,500
-```
+Selecting `wasabi` for a runtime bucket logs the reason it is unsuitable: the
+floor is charged per tenant whether used or not, and the retention term bills
+deleted objects for 90 days (`storage_backends.rs:118-138`).
 
-## Working with Files
+### Credentials
 
-File operations in General Bots happen through several interfaces depending on your needs. The BASIC scripting language provides keywords for reading file content directly into scripts, enabling bots to process documents, load data, or access configuration dynamically.
+Drive credentials are read from Vault at `secret/gbo/drive`; environment
+variables are the fallback for a deployment without Vault
+(`botcore/src/config/from_vault.rs:7-88` and `:91-126`).
 
-Files can also be managed through the administrative API for bulk operations, migrations, or integration with external systems. The web interface provides user-facing upload and download capabilities where appropriate.
+| Key | Required | Meaning |
+|---|---|---|
+| `host`, `port` | for OtterIO | Endpoint components, combined as `http://host:port` |
+| `endpoint` | for B2/R2/Wasabi | Full URL; wins over `host`/`port` |
+| `accesskey`, `secret`, `bucket` | yes | Credentials and the default bucket |
+| `backend` | no | `otterio` (default), `b2`, `r2`, `wasabi` |
+| `region` | no | Signing region; the backend supplies a default |
+| `fallback_endpoint` | no | Secondary endpoint for read failover |
 
-When files change in storage, the system detects modifications and triggers appropriate responses. Script changes cause recompilation, document changes trigger knowledge base reindexing, and configuration changes reload bot settings. This hot-reloading capability accelerates development and enables runtime updates without service interruption.
+Environment equivalents: `OTTERIO_ACCESS_KEY`, `OTTERIO_SECRET_KEY`,
+`OTTERIO_ENDPOINT`, `OTTERIO_BUCKET`, `OTTERIO_SERVER`, `OTTERIO_REGION`,
+`OTTERIO_BACKEND`, `OTTERIO_FALLBACK_ENDPOINT`
+(`botcore/src/config/from_vault.rs:94-125`).
 
-## Integration with Bot Components
+### Read failover
 
-The storage system integrates deeply with other bot components, serving as the foundation for several capabilities.
+A configured `fallback_endpoint` is used for reads only, after the primary
+endpoint fails; the retry is logged. A write is never silently redirected,
+because two divergent copies of a bot tree are worse than a failed upload
+(`botdrive/src/s3_operations/read.rs:120-145`).
 
-Knowledge bases draw their source documents from storage, with the indexing system monitoring for changes and updating embeddings accordingly. When you add a document to a .gbkb folder, it automatically becomes part of the bot's searchable knowledge.
+### Egress accounting
 
-Theme assets including CSS files and images are served from storage, with appropriate caching to ensure good performance. Changes to theme files take effect quickly without requiring restarts.
+`EgressMeter` counts bytes read and written per repository, and
+`billable_egress` subtracts the backend's free allowance: three times the stored
+volume on B2, 1:1 on Wasabi, unmetered on R2 and OtterIO
+(`storage_backends.rs:104-116,202-259`). Read it with `S3Repository::egress()`
+(`s3_repository.rs:88-91`).
 
-Tool scripts in .gbdialog folders are loaded from storage, parsed, and made available for execution. The compilation system tracks dependencies and rebuilds as needed when source files change.
+## REST surface
 
-### Paper Application Integration
+The Drive families under `/api/files/*` are listed, with request bodies, in the
+[Files API](../08-rest-api-tools/files-api.md). The generated
+[API / files](../08-rest-api-tools/generated/api-files.md) page is the route
+inventory.
 
-The Paper document editor automatically saves to the user's `.gbusers` folder:
+## Related
 
-1. **Auto-save**: Every 30 seconds, working documents are saved to `papers/current/`
-2. **Explicit save**: When users click "Save", documents move to `papers/named/{document-name}/`
-3. **Export**: Generated exports (PDF, DOCX) are saved to `exports/` and offered for download
-4. **AI-generated content**: AI responses can be inserted into documents and saved automatically
-
-## Access Control
-
-Different files require different access levels, and the storage system enforces appropriate controls:
-
-- **Public files**: Accessible without authentication, suitable for shared resources
-- **Authenticated access**: Requires valid user credentials, protects user-specific content
-- **User-scoped access**: Users can only access their own `.gbusers` folder content
-- **Bot-internal files**: Accessible only to the bot system itself
-- **Administrative files**: Require elevated privileges to access or modify
-
-User storage in `.gbusers` is strictly isolated—users cannot access other users' folders through any API or BASIC keyword.
-
-## Storage Backend Options
-
-The storage system supports multiple backends to accommodate different deployment scenarios. The default configuration uses self-hosted S3-compatible object storage, providing full control over where data resides. Any S3-compatible service works as an alternative, including major cloud providers.
-
-For development and testing, local filesystem storage offers simplicity and easy inspection of files. Production deployments might use hybrid configurations with multiple backends providing redundancy or geographic distribution.
-
-Backend selection happens through configuration, and the rest of the system interacts with storage through a consistent interface regardless of which backend is active. This abstraction allows deployments to change storage strategies without modifying bot code.
-
-## Directory Structure Reference
-
-Complete `.gbdrive` structure with all components:
-
-```
-mybot.gbai/
-  mybot.gbdrive/
-    dialogs/              # Compiled dialog scripts cache
-    kb/                   # Knowledge base index data
-    cache/                # Temporary cache files
-    exports/              # Bot-level exports
-    uploads/              # Bot-level uploads
-    users/                # Per-user storage (.gbusers)
-      user@email.com/
-        papers/
-          current/        # Working documents
-          named/          # Saved documents
-        uploads/          # User uploads
-        exports/          # User exports
-        settings/         # User preferences
-      +1234567890/
-        papers/
-        uploads/
-        exports/
-        settings/
-```
-
-## Summary
-
-The .gbdrive storage system provides the foundation for all file-based operations in General Bots. Through S3-compatible object storage, organized bucket structures, automatic synchronization, and deep integration with other components, it delivers reliable file management that supports both development workflows and production operation.
-
-The `.gbusers` folder structure enables personalized storage for each user, supporting applications like Paper that require persistent document storage. By organizing user data under their email or phone identifier, the system maintains clear separation while enabling powerful per-user features.
-
-Understanding how storage works helps you organize bot content effectively and leverage the automatic capabilities the system provides.
+- [.gbai Architecture](./gbai.md) — the bot package these directories belong to
+- [Files API](../08-rest-api-tools/files-api.md) — endpoints for listing, upload, share links and versions
+- [OtterIO Storage](../10-configuration-deployment/otterio.md) — running the default backend
+- [Drive Integration](../10-configuration-deployment/drive.md) — index of the Drive pages
+- [System Limits](../10-configuration-deployment/system-limits.md) — which limits are compile-time constants

@@ -30,4 +30,4 @@ canonical `mc` setup.
 ## See also
 
 - [Network Contract](../02-architecture-packages/network-contract.md) — port 9000 is the object store, 8080 is the API
-- [Storage API](../08-rest-api-tools/storage-api.md)
+- [Storage API](../08-rest-api-tools/files-api.md)

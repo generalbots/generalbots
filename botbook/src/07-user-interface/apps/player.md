@@ -272,4 +272,4 @@ Player is fully responsive:
 
 - [Drive App](./drive.md) - File management
 - [Drive Integration](../../10-configuration-deployment/drive.md) - File storage configuration
-- [Storage API](../../08-rest-api-tools/storage-api.md) - File management API
+- [Storage API](../../08-rest-api-tools/files-api.md) - File management API

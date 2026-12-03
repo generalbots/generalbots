@@ -470,7 +470,7 @@ These are proxy-side, not botserver-side.
 ## See Also
 
 - [LLM Providers](./llm-providers.md) — Detailed LLM configuration
-- [Storage](./storage.md) — S3-compatible storage setup
+- [Storage](../02-architecture-packages/gbdrive.md) — S3-compatible storage setup
 - [Directory](./directory.md) — User authentication
 - [Channels](./channels.md) — WhatsApp, Telegram, etc.
 - [Installation](../01-getting-started/installation.md) — Full installation guide

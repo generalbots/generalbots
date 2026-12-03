@@ -717,5 +717,5 @@ if files:
 ## Next Steps
 
 - [Document Processing API](./document-processing.md) - Convert and merge documents
-- [Storage API](./storage-api.md) - Advanced storage operations
+- [.gbdrive File Storage](../02-architecture-packages/gbdrive.md) - Bucket layouts and backends
 - [Backup API](./backup-api.md) - Backup and restore

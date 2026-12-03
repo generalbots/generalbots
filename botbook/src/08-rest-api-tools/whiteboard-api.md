@@ -207,7 +207,7 @@ Educational applications include teaching illustrations, student collaboration o
 
 ## Integration Points
 
-When available, the Whiteboard API will integrate with the [Storage API](./storage-api.md) for saving whiteboard data, the [Calls API](./calls-api.md) for sharing during video calls, [Document Processing](./document-processing.md) for import and export capabilities, and the [Notifications API](./notifications-api.md) for collaboration alerts.
+When available, the Whiteboard API will integrate with the [Storage API](./files-api.md) for saving whiteboard data, the [Calls API](./calls-api.md) for sharing during video calls, [Document Processing](./document-processing.md) for import and export capabilities, and the [Notifications API](./notifications-api.md) for collaboration alerts.
 
 ## Status Updates
 

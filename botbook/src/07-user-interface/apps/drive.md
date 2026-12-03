@@ -357,4 +357,4 @@ drive-quota-gb,10
 - [Admin vs User Views](../admin-user-views.md) - Permission levels
 - [Chat App](./chat.md) - Upload files via chat
 - [Player App](./player.md) - View files in Player
-- [Storage API](../../08-rest-api-tools/storage-api.md) - API reference
+- [Storage API](../../08-rest-api-tools/files-api.md) - API reference
