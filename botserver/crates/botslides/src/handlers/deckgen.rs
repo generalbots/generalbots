@@ -52,6 +52,7 @@ pub async fn handle_generate_deck<D: DriveOps>(
         theme: req.theme.clone(),
         name: req.name.clone(),
         poster: req.poster,
+        identity: req.identity.clone(),
     };
     let artifacts = generate_deck_and_poster(&owner_id, &ask).map_err(|error| {
         log::error!("slides generate refused the prompt: {error}");
@@ -156,6 +157,15 @@ pub async fn handle_refine_deck<D: DriveOps>(
         })?;
 
     let brief = parse_prompt(&req.command);
+    // A generated deck follows the identity; a refinement from the shell
+    // carries the active snapshot so the deck keeps following it (#3169).
+    // A deck with a designed theme keeps the theme it was given.
+    let identity_theme = req.identity.as_ref().filter(|identity| {
+        !identity.accent.trim().is_empty() && crate::identity::is_identity_theme(&deck.theme.name)
+    });
+    if let Some(identity) = identity_theme {
+        deck.theme = identity.theme();
+    }
     let outcome = apply_refinement(&mut deck, &req.command, req.slide_index, &brief);
     if outcome.applied {
         deck.updated_at = Utc::now();

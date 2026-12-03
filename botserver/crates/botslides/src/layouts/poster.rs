@@ -5,6 +5,7 @@
 //! prompt-to-poster request only supplies the words through
 //! [`apply_poster_text`], so no generated markup can reach a slide.
 
+use crate::identity::{contrast_ink, with_alpha};
 use crate::types::{
     ElementContent, ElementStyle, PresentationTheme, ShadowStyle, Slide, SlideBackground,
     SlideElement,
@@ -29,24 +30,6 @@ pub struct PosterText<'a> {
     pub subhead: &'a str,
     pub facts: &'a [String],
     pub call_to_action: &'a str,
-}
-
-/// Readable ink for a filled band: a dark band takes white, a light band takes
-/// near-black. Keeps the call to action legible in every theme without adding
-/// a colour outside the theme palette.
-fn contrast_ink(background: &str) -> String {
-    let hex = background.trim_start_matches('#');
-    let channel = |index: usize| -> f64 {
-        hex.get(index * 2..index * 2 + 2)
-            .and_then(|part| u8::from_str_radix(part, 16).ok())
-            .map_or(0.0, f64::from)
-    };
-    let luminance = (0.299 * channel(0) + 0.587 * channel(1) + 0.114 * channel(2)) / 255.0;
-    if luminance < 0.5 {
-        "#ffffff".to_string()
-    } else {
-        "#111827".to_string()
-    }
 }
 
 fn shape(
@@ -173,12 +156,12 @@ fn call_to_action_elements(theme: &PresentationTheme) -> Vec<SlideElement> {
     );
     band.style.border_radius = Some(12.0);
     band.style.shadow = Some(ShadowStyle {
-        color: "#0f172a1a".to_string(),
+        color: with_alpha(&theme.colors.text, 0x1a),
         blur: 18.0,
         offset_x: 0.0,
         offset_y: 6.0,
     });
-    let ink = contrast_ink(&theme.colors.primary);
+    let ink = contrast_ink(&theme.colors.primary, theme);
     let caption = text_box(
         ROLE_CALL_TEXT,
         "Call to action",
@@ -384,8 +367,15 @@ mod tests {
     }
 
     #[test]
-    fn a_dark_band_keeps_white_ink() {
-        assert_eq!(contrast_ink("#0f172a"), "#ffffff");
-        assert_eq!(contrast_ink("#ffffff"), "#111827");
+    fn the_band_ink_comes_from_the_theme() {
+        let theme = create_default_theme();
+        // A dark band takes the lightest theme neutral; a light band the ink.
+        assert_eq!(contrast_ink("#171717", &theme), theme.colors.background);
+        assert_eq!(contrast_ink("#ffffff", &theme), theme.colors.text);
+        assert_eq!(
+            contrast_ink(&theme.colors.primary, &theme),
+            theme.colors.text,
+            "the identity accent takes the identity ink"
+        );
     }
 }

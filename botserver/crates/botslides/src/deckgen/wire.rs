@@ -6,6 +6,7 @@
 
 use super::history::HistoryEntry;
 use super::spec::DeckSpec;
+use crate::identity::DeckIdentity;
 use crate::types::Presentation;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +31,10 @@ pub struct GenerateDeckRequest {
     /// `false` skips the poster for callers that only want the deck.
     #[serde(default = "default_true")]
     pub poster: bool,
+    /// Active `--id-*` snapshot from the Slides shell (#3169). Optional: an
+    /// older client keeps working and gets the documented identity defaults.
+    #[serde(default)]
+    pub identity: Option<DeckIdentity>,
 }
 
 fn default_true() -> bool {
@@ -55,6 +60,10 @@ pub struct RefineDeckRequest {
     /// The slide the editor has open, used when the sentence names none.
     #[serde(default, deserialize_with = "super::spec::de_opt_usize")]
     pub slide_index: Option<usize>,
+    /// Active `--id-*` snapshot; a refinement of an identity-themed deck keeps
+    /// following the person's identity (#3169).
+    #[serde(default)]
+    pub identity: Option<DeckIdentity>,
 }
 
 #[derive(Debug, Clone, Serialize)]

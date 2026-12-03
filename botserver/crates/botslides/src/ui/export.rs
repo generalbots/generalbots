@@ -1,15 +1,22 @@
-use crate::types::{Presentation, Slide, TableData};
+use crate::identity::{first_family, DEFAULT_INK, DEFAULT_SURFACE, DEFAULT_TEXT};
+use crate::types::{Presentation, PresentationTheme, Slide, TableData};
 
-fn table_html(data: &TableData) -> String {
-    let mut html = String::from(
-        r#"<table style="border-collapse:collapse;width:100%;height:100%;font-size:12px;color:#0f172a;background:#fff;">"#,
+fn table_html(data: &TableData, theme: &PresentationTheme) -> String {
+    // The table follows the deck theme, so a generated deck exports in the same
+    // colours and typeface it was designed with (#3169).
+    let mut html = format!(
+        r#"<table style="border-collapse:collapse;width:100%;height:100%;font-size:12px;font-family:{};color:{};background:{};">"#,
+        first_family(&theme.fonts.body),
+        theme.colors.text,
+        theme.colors.background
     );
     for (row_index, row) in data.cells.iter().enumerate() {
         html.push_str("<tr>");
         for cell in row {
             let tag = if row_index == 0 { "th" } else { "td" };
             html.push_str(&format!(
-                r#"<{tag} style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;">{}</{tag}>"#,
+                r#"<{tag} style="border:1px solid {};padding:3px 6px;text-align:left;">{}</{tag}>"#,
+                theme.colors.text_light,
                 xml_escape(&cell.content)
             ));
         }
@@ -29,29 +36,30 @@ pub fn export_to_html(presentation: &Presentation) -> String {
 <title>"#,
     );
     html.push_str(&xml_escape(&presentation.name));
-    html.push_str(
+    // The body carries the deck's own typeface and background, taken from the
+    // theme the deck was generated with (#3169).
+    html.push_str(&format!(
         r#"</title>
 <style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: Arial, sans-serif; background: #000; }
-.slide {
-width: 960px;
-height: 540px;
-margin: 20px auto;
-position: relative;
-overflow: hidden;
-box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-}
-.element { position: absolute; }
-.element-text { white-space: pre-wrap; }
+* {{ margin: 0; padding: 0; box-sizing: border-box; }}
+body {{ font-family: {}, sans-serif; background: {}; }}
+.slide {{ width: 960px; height: 540px; margin: 20px auto; position: relative; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }}
+.element {{ position: absolute; }}
+.element-text {{ white-space: pre-wrap; }}
 </style>
 </head>
 <body>
 "#,
-    );
+        first_family(&presentation.theme.fonts.body),
+        presentation.theme.colors.background
+    ));
 
     for slide in &presentation.slides {
-        let bg_color = slide.background.color.as_deref().unwrap_or("#ffffff");
+        let bg_color = slide
+            .background
+            .color
+            .as_deref()
+            .unwrap_or(&presentation.theme.colors.background);
         html.push_str(&format!(
             r#" <div class="slide" style="background-color: {};">
 "#,
@@ -69,7 +77,7 @@ box-shadow: 0 4px 20px rgba(0,0,0,0.3);
                     .content
                     .table_data
                     .as_ref()
-                    .map(table_html)
+                    .map(|data| table_html(data, &presentation.theme))
                     .or_else(|| element.content.html.clone())
                     .or_else(|| element.content.text.clone())
                 {
@@ -136,7 +144,7 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
         width, height, width, height
     );
 
-    let bg_color = slide.background.color.as_deref().unwrap_or("#ffffff");
+    let bg_color = slide.background.color.as_deref().unwrap_or(DEFAULT_SURFACE);
     svg.push_str(&format!(
         r#" <rect width="100%" height="100%" fill="{}"/>
 "#,
@@ -148,8 +156,8 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
             "text" => {
                 let text = element.content.text.as_deref().unwrap_or("");
                 let font_size = element.style.font_size.unwrap_or(18.0);
-                let color = element.style.color.as_deref().unwrap_or("#000000");
-                let font_family = element.style.font_family.as_deref().unwrap_or("Arial");
+                let color = element.style.color.as_deref().unwrap_or(DEFAULT_INK);
+                let font_family = crate::identity::ppt_font(element.style.font_family.as_deref());
                 let font_weight = element.style.font_weight.as_deref().unwrap_or("normal");
 
                 svg.push_str(&format!(
@@ -223,10 +231,12 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
                             .collect::<Vec<_>>()
                             .join(" | ");
                         svg.push_str(&format!(
-                            r##" <text x="{}" y="{}" font-family="Arial" font-size="12" fill="#0f172a">{}</text>
+                            r##" <text x="{}" y="{}" font-family="{}" font-size="12" fill="{}">{}</text>
 "##,
                             element.x,
                             line_y,
+                            crate::identity::ppt_font(element.style.font_family.as_deref()),
+                            element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
                             xml_escape(&line)
                         ));
                         line_y += 16.0;
@@ -237,10 +247,12 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
                 if let Some(data) = &element.content.chart_data {
                     let title = element.content.text.as_deref().unwrap_or("");
                     svg.push_str(&format!(
-                        r##" <text x="{}" y="{}" font-family="Arial" font-size="14" font-weight="bold" fill="#0f172a">{}</text>
+                        r##" <text x="{}" y="{}" font-family="{}" font-size="14" font-weight="bold" fill="{}">{}</text>
 "##,
                         element.x,
                         element.y + 16.0,
+                        crate::identity::ppt_font(element.style.font_family.as_deref()),
+                        element.style.color.as_deref().unwrap_or(DEFAULT_INK),
                         xml_escape(title)
                     ));
                     let values = match data.datasets.first() {
@@ -254,10 +266,12 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
                             None => String::new(),
                         };
                         svg.push_str(&format!(
-                            r##" <text x="{}" y="{}" font-family="Arial" font-size="12" fill="#334155">{}: {}</text>
+                            r##" <text x="{}" y="{}" font-family="{}" font-size="12" fill="{}">{}: {}</text>
 "##,
                             element.x,
                             line_y,
+                            crate::identity::ppt_font(element.style.font_family.as_deref()),
+                            element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
                             xml_escape(&label),
                             value
                         ));

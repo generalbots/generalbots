@@ -370,7 +370,7 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             .style
             .font_family
             .clone()
-            .unwrap_or_else(|| "Arial".to_string());
+            .unwrap_or_else(|| crate::identity::DEFAULT_FONT.to_string());
         let text = e
             .content
             .text

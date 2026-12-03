@@ -122,7 +122,9 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
     let font_size = element.style.font_size.unwrap_or(18.0);
     let sz = (font_size * 75.0).round() as i32; // px -> hundredths of a point
     let color = hex_color(element.style.color.as_ref(), "000000");
-    let font_family = xml_escape(element.style.font_family.as_deref().unwrap_or("Arial"));
+    let font_family = xml_escape(&crate::identity::ppt_font(
+        element.style.font_family.as_deref(),
+    ));
     let bold = if element.style.font_weight.as_deref() == Some("bold") {
         " b=\"1\""
     } else {
