@@ -14,6 +14,10 @@ pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use std::sync::Arc;
 pub(crate) use tokio::sync::Mutex;
 
+// #3179 — every client-facing error goes through the shared sanitizer, so no
+// handler has to decide locally what may be disclosed.
+pub(crate) use botsecurity_core::error_sanitizer::{log_and_sanitize_json, log_and_sanitize_tuple};
+
 #[derive(Deserialize)]
 pub struct ProxyParams {
     pub url: String,
@@ -95,6 +99,8 @@ mod handle_fill;
 mod handle_navigate;
 mod handle_proxy;
 mod handle_tabs;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use caller::SessionCaller;
 pub use configure_routes::*;

@@ -17,7 +17,15 @@ use std::time::Duration;
 mod register_http_operations;
 mod register_set_header_keyword;
 mod execute_graphql;
+mod execute_http_request;
+mod outbound;
 
 pub use register_http_operations::*;
 pub use register_set_header_keyword::*;
 use execute_graphql::*;
+pub(crate) use execute_http_request::*;
+pub(crate) use outbound::*;
+
+#[cfg(test)]
+#[path = "outbound_tests.rs"]
+mod outbound_tests;

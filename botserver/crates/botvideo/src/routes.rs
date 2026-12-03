@@ -10,6 +10,15 @@ pub struct AppState {
     pub cache: Option<Arc<redis::Client>>,
 }
 
+/// Routes of the video editor and export surface.
+///
+/// Every route that names a project — directly (`projects/:id/...`) or through
+/// a child object (clip, layer, audio track, keyframe, export) — resolves the
+/// caller from the verified `AuthenticatedUser` extension and authorizes the
+/// owning project before it reads, writes or streams (GHSA-rp5g-2pq5-ghh7).
+/// The check lives in the handlers because this router is built without the
+/// database pool: `AppState` is supplied by the host when the routes are
+/// merged, so a per-route layer cannot reach it here.
 pub fn configure_video_routes() -> Router<Arc<AppState>> {
     use crate::analytics::{get_analytics_handler, record_view_handler};
     use crate::handlers::ai::*;

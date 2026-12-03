@@ -19,6 +19,7 @@ pub mod s3_shims;
 pub mod storage_backends;
 pub mod stream_processor;
 pub mod streaming;
+pub mod tenant_access;
 pub mod user_scope;
 pub mod vectordb;
 

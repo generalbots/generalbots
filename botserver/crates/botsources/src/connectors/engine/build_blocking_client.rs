@@ -5,6 +5,9 @@ pub(super) fn build_blocking_client(auth: &AuthConfig) -> Result<reqwest::blocki
 
     reqwest::blocking::Client::builder()
         .default_headers(headers)
+        // #3177 — a redirect is a fresh target: re-validate every hop with the
+        // same SSRF policy and cap the chain.
+        .redirect(crate::connector_guard::guarded_redirect_policy())
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {e}"))
 }

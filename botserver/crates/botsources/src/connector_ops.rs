@@ -107,9 +107,15 @@ pub fn load_secrets(manager: &SecretsManager, path: &str) -> HashMap<String, Str
 
 /// Tests connectivity for a connector based on its type:
 /// - HTTP-ish connectors (REST, GraphQL, sheets, sharepoint, SaaS) GET the
-///   configured base URL (or the first endpoint URL);
-/// - databases (mysql, postgres) attempt a TCP connect to host:port;
+///   configured base URL, falling back to the first endpoint URL;
+/// - databases (mysql, postgres) attempt a guarded TCP connect to host:port;
 /// - unknown types fall back to an HTTP check against the first endpoint URL.
+///
+/// #3177 — every target goes through [`crate::connector_guard`] before a
+/// socket is opened, and the returned detail is what is persisted in
+/// `connectors.error_log`: it never contains the URL, host or port (those are
+/// logged server-side by the guard). A refused target therefore cannot be used
+/// as an internal port scanner.
 ///
 /// Returns (ok, latency_ms, detail).
 pub async fn test_connection(
@@ -117,75 +123,68 @@ pub async fn test_connection(
     auth: &Value,
     endpoints: &Value,
 ) -> (bool, u64, String) {
+    use crate::connector_guard::ProbeFailure;
+
     let started = std::time::Instant::now();
-    let base_url = auth
-        .get("base_url")
-        .and_then(|v| v.as_str())
-        .map(str::to_string)
-        .or_else(|| {
-            endpoints
-                .as_array()
-                .and_then(|arr| arr.first())
-                .and_then(|e| e.get("url"))
-                .and_then(|v| v.as_str())
-                .map(str::to_string)
-        });
+    let elapsed_ms = || started.elapsed().as_millis() as u64;
 
-    let lower = connector_type.to_lowercase();
-    let is_db = lower.contains("mysql") || lower.contains("postgres");
-
-    if is_db {
-        let host = auth
-            .get("host")
-            .and_then(|v| v.as_str())
-            .unwrap_or("localhost");
-        let port = auth
-            .get("port")
-            .and_then(|v| v.as_str())
-            .and_then(|p| p.parse::<u16>().ok())
-            .unwrap_or(if lower.contains("mysql") { 3306 } else { 5432 });
-        return match tokio::net::TcpStream::connect((host, port)).await {
-            Ok(_) => (
-                true,
-                started.elapsed().as_millis() as u64,
-                format!("TCP connect to {host}:{port} succeeded"),
-            ),
-            Err(e) => (
-                false,
-                started.elapsed().as_millis() as u64,
-                format!("TCP connect to {host}:{port} failed: {e}"),
-            ),
+    if crate::connector_guard::is_database_connector(connector_type) {
+        let target = match crate::connector_guard::db_target(connector_type, auth) {
+            Ok(target) => target,
+            Err(rejection) => {
+                log::warn!(
+                    "connector test refused ({}): invalid {} target",
+                    rejection.as_str(),
+                    connector_type
+                );
+                return (false, elapsed_ms(), rejection.to_string());
+            }
+        };
+        let allowlist = crate::connector_guard::db_probe_allowlist();
+        return match crate::connector_guard::probe_db_target(connector_type, &target, &allowlist)
+            .await
+        {
+            Ok(()) => (true, elapsed_ms(), "TCP connect succeeded".to_string()),
+            Err(ProbeFailure::Refused(rejection)) => (false, elapsed_ms(), rejection.to_string()),
+            Err(ProbeFailure::Failed) => (false, elapsed_ms(), "TCP connect failed".to_string()),
         };
     }
 
-    let Some(url) = base_url else {
-        return (
-            false,
-            started.elapsed().as_millis() as u64,
-            "no base_url or endpoint url configured".to_string(),
-        );
+    let base_url = auth.get("base_url").and_then(Value::as_str);
+    let endpoint_url = endpoints
+        .as_array()
+        .and_then(|arr| arr.first())
+        .and_then(|endpoint| endpoint.get("url"))
+        .and_then(Value::as_str);
+    // Same precedence as before: an explicit base URL wins, the first endpoint
+    // URL is only the fallback. Both go through the same guard.
+    let target = match base_url {
+        Some(base) => crate::connector_guard::request_url(Some(base), None),
+        None => crate::connector_guard::request_url(None, endpoint_url),
+    };
+    let url = match target {
+        Ok(url) => url,
+        Err(rejection) => {
+            log::warn!(
+                "connector test refused ({}): {} target has no usable url",
+                rejection.as_str(),
+                connector_type
+            );
+            return (false, elapsed_ms(), rejection.to_string());
+        }
     };
 
-    match reqwest::Client::new()
-        .get(&url)
-        .timeout(std::time::Duration::from_secs(10))
-        .send()
-        .await
-    {
-        Ok(resp) => {
-            let status = resp.status();
-            let ok = status.is_success() || status.is_redirection();
+    match crate::connector_guard::probe_http_target(url.as_str()).await {
+        Ok(status) => {
+            let ok = (200..400).contains(&status);
             (
                 ok,
-                started.elapsed().as_millis() as u64,
-                format!("HTTP GET {url} -> {status}"),
+                elapsed_ms(),
+                format!("HTTP GET completed with status {status}"),
             )
         }
-        Err(e) => (
-            false,
-            started.elapsed().as_millis() as u64,
-            format!("HTTP GET {url} failed: {e}"),
-        ),
+        Err(ProbeFailure::Refused(rejection)) => (false, elapsed_ms(), rejection.to_string()),
+        Err(ProbeFailure::Failed) => (false, elapsed_ms(), "HTTP GET failed".to_string()),
     }
 }
 

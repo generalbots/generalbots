@@ -23,10 +23,8 @@ use std::sync::Arc;
 
 use super::import_hardening::audit_hostile_upload;
 
-/// One content-type header for the download arms; the xlsx arm adds its
-/// fidelity marker on top. Returning a uniform `HeaderMap` keeps every arm of
-/// the match on the same type (an array literal and a `HeaderMap` cannot be
-/// unified by inference).
+/// Uniform content-type headers for the download arms; the xlsx arm adds its
+/// fidelity marker on top (an array literal and a `HeaderMap` do not unify).
 fn content_headers(content_type: &'static str) -> axum::http::HeaderMap {
     let mut headers = axum::http::HeaderMap::new();
     headers.insert(
@@ -219,12 +217,12 @@ pub async fn handle_print_preview(
     )))
 }
 
+/// JSON branch of `POST /api/sheet/import`; no bucket, the server resolves it (#3174).
 #[derive(serde::Deserialize, Default)]
 struct ImportPathRequest {
     path: Option<String>,
     file: Option<String>,
     file_path: Option<String>,
-    bucket: Option<String>,
 }
 
 fn content_type_for_sheet_path(path: &str) -> &'static str {
@@ -283,13 +281,14 @@ pub async fn handle_import_sheet(
                 ImportPathRequest::default()
             }
         };
-        let path = match payload.path.or(payload.file).or(payload.file_path) {
-            Some(path) => path,
-            None => {
+        let path = payload
+            .path
+            .or(payload.file)
+            .or(payload.file_path)
+            .unwrap_or_else(|| {
                 log::warn!("botsheet::import: JSON import request has no path field");
                 String::new()
-            }
-        };
+            });
         let path = path.trim().trim_start_matches('/').to_string();
         if path.is_empty() {
             return Err((
@@ -297,17 +296,19 @@ pub async fn handle_import_sheet(
                 Json(serde_json::json!({ "error": "Missing file path for import" })),
             ));
         }
-        let bucket = payload.bucket.unwrap_or_else(|| "gbo".to_string());
+        crate::tenant_access::ensure_owner_path(&user_id, &path)?; // #3174
         let drive = state.drive.as_ref().ok_or_else(|| {
             (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(serde_json::json!({ "error": "Drive not available" })),
             )
         })?;
-        let file_bytes = drive.get_object(&bucket, &path).await.map_err(|e| {
+        let bucket = crate::tenant_access::SHEET_BUCKET;
+        let file_bytes = drive.get_object(bucket, &path).await.map_err(|e| {
+            log::warn!("sheet import: drive read of {bucket}/{path} failed: {e}");
             (
                 StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": format!("Failed to read import file: {e}") })),
+                Json(serde_json::json!({ "error": "Failed to read import file" })),
             )
         })?;
         let name = std::path::Path::new(&path)

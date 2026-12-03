@@ -194,6 +194,9 @@ pub async fn upload_file_to_drive(
         format!("{parent}/{}", upload.filename)
     };
     let key = scoped_key(&prefix, &stored_path);
+    // #2799 / GHSA-7g4m-qrx4-c49j — the overwrite below would otherwise let
+    // an old public link serve the new bytes; revoke first, fail closed (500).
+    revoke_links_for_key(&state, &bucket, &key)?;
     // GB7-14 — the previous revision becomes restorable history before the
     // overwrite. The snapshot never blocks the write.
     snapshot_before_write(drive, &bucket, &key, &scope, &uid).await;

@@ -17,9 +17,10 @@ pub async fn handle_click(
                 "x": x,
                 "y": y
             }))),
-            Err(e) => Err((
+            Err(e) => Err(log_and_sanitize_tuple(
+                &e,
+                "botbrowser::api::handle_click",
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Click failed: {e}"),
             )),
         };
     }
@@ -38,9 +39,10 @@ pub async fn handle_click(
             });
             Ok(Json(value))
         }
-        Err(e) => Err((
+        Err(e) => Err(log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_click",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Click failed: {e}"),
         )),
     }
 }

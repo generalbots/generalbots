@@ -28,6 +28,7 @@ struct ConnectorRow {
 
 mod create_connector;
 mod oauth2;
+mod probe;
 mod sync_connector;
 mod build_blocking_client;
 

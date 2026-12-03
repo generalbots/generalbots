@@ -43,7 +43,9 @@ pub async fn execute_read(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(path);
+    let key = loc
+        .checked_key_for(path)
+        .map_err(|e| format!("READ rejected path: {e}"))?;
 
     let data = client
         .get_object(&bucket_name, &key)
@@ -82,7 +84,9 @@ pub async fn execute_write_bytes(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(path);
+    let key = loc
+        .checked_key_for(path)
+        .map_err(|e| format!("WRITE rejected path: {e}"))?;
 
     let len = content.len();
     client
@@ -111,7 +115,9 @@ pub async fn execute_create_file(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(path);
+    let key = loc
+        .checked_key_for(path)
+        .map_err(|e| format!("CREATE FILE rejected path: {e}"))?;
 
     if client.object_exists(&bucket_name, &key).await
         .map_err(|e| format!("S3 exists check failed: {e}"))?
@@ -140,7 +146,9 @@ pub async fn execute_delete_file(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(path);
+    let key = loc
+        .checked_key_for(path)
+        .map_err(|e| format!("DELETE FILE rejected path: {e}"))?;
 
     client
         .delete_object(&bucket_name, &key).await
@@ -162,19 +170,21 @@ pub async fn execute_list(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let prefix = format!("{}{}", loc.key_prefix, path.trim_start_matches('/'));
+    let prefix = loc
+        .checked_key_prefix(path)
+        .map_err(|e| format!("LIST rejected path: {e}"))?;
 
-let files: Vec<String> = client
-            .list_objects(&bucket_name, Some(&prefix))
-            .await
-            .map_err(|e| format!("S3 list failed: {e}"))?
-            .iter()
-            .map(|k| {
-                k.strip_prefix(loc.key_prefix.as_str())
-                    .unwrap_or(k)
-                    .to_string()
-            })
-            .collect();
+    let files: Vec<String> = client
+        .list_objects(&bucket_name, Some(&prefix))
+        .await
+        .map_err(|e| format!("S3 list failed: {e}"))?
+        .iter()
+        .map(|k| {
+            k.strip_prefix(loc.key_prefix.as_str())
+                .unwrap_or(k)
+                .to_string()
+        })
+        .collect();
 
     trace!("LIST successful: {} files", files.len());
     Ok(files)

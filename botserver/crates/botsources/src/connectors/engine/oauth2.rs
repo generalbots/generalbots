@@ -112,12 +112,24 @@ pub(super) fn ensure_fresh(auth: &mut AuthConfig) -> Result<bool, String> {
         return Ok(false);
     }
     let form = refresh_form(auth)?;
-    let response = reqwest::blocking::Client::new()
+    // #3177 — the token URL is caller-supplied and stored with the connector;
+    // it is a request target like the base URL.
+    crate::connector_guard::validate_http_target(&form.url)
+        .map_err(|rejection| format!("oauth2 token target rejected: {rejection}"))?;
+    let client = reqwest::blocking::Client::builder()
+        .redirect(crate::connector_guard::guarded_redirect_policy())
+        .build()
+        .map_err(|e| format!("oauth2 refresh client failed: {e}"))?;
+    let response = client
         .post(&form.url)
         .form(&form.form)
         .timeout(std::time::Duration::from_secs(20))
         .send()
-        .map_err(|e| format!("oauth2 refresh request failed: {e}"))?;
+        .map_err(|e| {
+            // #3177 — never surface the URL from a transport error.
+            log::warn!("oauth2 refresh request failed: {e}");
+            "oauth2 refresh request failed".to_string()
+        })?;
     let status = response.status();
     let body = response
         .json::<serde_json::Value>()

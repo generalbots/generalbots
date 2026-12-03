@@ -10,6 +10,7 @@ pub mod threading;
 pub mod search_handler;
 pub mod draft_handler;
 pub mod oauth;
+pub(crate) mod secret_box;
 pub mod imap_folders;
 pub mod attachments;
 pub mod address_list;

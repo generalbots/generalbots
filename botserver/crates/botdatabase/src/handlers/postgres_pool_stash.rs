@@ -1,4 +1,20 @@
+use super::sql_policy;
+use super::sql_reader_role;
 use super::*;
+use botsecurity_core::error_sanitizer::log_and_sanitize_tuple;
+
+/// Logs the full failure server-side and answers with the sanitized text, so a
+/// database error never echoes a DSN, an internal path or another tenant's
+/// identifiers to the client (#2753). The caller keeps the concrete
+/// `(StatusCode, Json<Value>)` shape its sibling arms return.
+pub(super) fn sanitized_error(
+    context: &str,
+    error: &(impl std::fmt::Display + ?Sized),
+) -> (StatusCode, Json<serde_json::Value>) {
+    let (status, message) =
+        log_and_sanitize_tuple(error, context, StatusCode::INTERNAL_SERVER_ERROR);
+    (status, Json(serde_json::json!({ "error": message })))
+}
 
 /// Process-lifetime cache of idle per-bot postgres connections, so the SQL
 /// runner reuses a connection instead of opening a fresh TCP connection
@@ -6,9 +22,8 @@ use super::*;
 /// database URL, which is stable within a process lifetime. `postgres::Client`
 /// is `Send` but not `Sync`, so connections are moved in/out of the stash
 /// rather than shared.
-pub(super) fn postgres_pool_stash() -> &'static std::sync::Mutex<
-    std::collections::HashMap<String, Vec<postgres::Client>>,
-> {
+pub(super) fn postgres_pool_stash(
+) -> &'static std::sync::Mutex<std::collections::HashMap<String, Vec<postgres::Client>>> {
     static STASH: std::sync::OnceLock<
         std::sync::Mutex<std::collections::HashMap<String, Vec<postgres::Client>>>,
     > = std::sync::OnceLock::new();
@@ -29,92 +44,114 @@ pub(super) fn checkin_postgres_client(db_url: &str, client: postgres::Client) {
         }
     }
 }
-/// Guards the generic SQL runner (CodeQL rust/sql-injection #2760).
-/// Only a single statement is accepted; DDL/DCL are rejected so request input
-/// cannot reshape the schema or grant privileges. The route is admin-scoped
-/// as a second layer.
-fn validate_generic_sql(query: &str) -> Result<(), String> {
-    let trimmed = query.trim();
-    if trimmed.is_empty() {
-        return Err("empty query".to_string());
-    }
-    let single = trimmed.trim_end_matches(';').trim();
-    if single.contains(';') {
-        return Err("multiple statements are not allowed".to_string());
-    }
-    let first = single
-        .split_whitespace()
-        .next()
-        .unwrap_or("")
-        .to_ascii_uppercase();
-    const ALLOWED_STARTS: &[&str] = &["SELECT", "WITH", "VALUES", "EXPLAIN", "SHOW", "INSERT", "UPDATE", "DELETE"];
-    if !ALLOWED_STARTS.contains(&first.as_str()) {
-        return Err("only SELECT/WITH/VALUES/EXPLAIN/SHOW/INSERT/UPDATE/DELETE are allowed".to_string());
-    }
-    let upper = single.to_ascii_uppercase();
-    const FORBIDDEN: &[&str] = &[
-        " DROP ", " ALTER ", " CREATE ", " TRUNCATE ", " GRANT ", " REVOKE ",
-        " COPY ", " CALL ", " DO ", " VACUUM ", " REINDEX ", " CLUSTER ", " COMMENT ",
-    ];
-    if FORBIDDEN.iter().any(|kw| upper.contains(kw)) {
-        return Err("DDL/DCL statements are not allowed on the generic runner".to_string());
-    }
-    Ok(())
-}
 
+/// Runs a read statement inside `BEGIN TRANSACTION READ ONLY`, as a dedicated
+/// non-superuser role.
+///
+/// The statement policy (`super::sql_policy`) decides what reaches this
+/// function, and PostgreSQL enforces the same contract twice: the transaction
+/// is read-only (any write — including a data-modifying CTE the policy failed
+/// to classify — fails with `25006 read_only_sql_transaction`) and the session
+/// switches to `gb_sql_reader`, which cannot read server files, other tenants'
+/// catalogs or anything outside the tenant schema. The transaction is always
+/// rolled back, so neither the read-only state nor the restricted role leaks to
+/// the next request that reuses the pooled connection.
+///
+/// Ordering: the role/grants setup is DDL/DCL and PostgreSQL refuses it inside
+/// a read-only transaction, so it runs first (cached per database once it
+/// succeeds). `SET LOCAL ROLE` then runs inside the read-only transaction,
+/// where `SET` is allowed. Either step failing aborts the read; the statement
+/// is never executed with the bootstrap superuser's privileges.
+///
+/// The simple (text) protocol is used on purpose: every value arrives as a
+/// `String`, so NUMERIC/arrays/enums and any other unmapped type degrade to
+/// text instead of a binary deserialization panic.
 pub(super) fn execute_via_postgres_sync(
     db_url: &str,
     query: &str,
 ) -> Result<(Vec<String>, Vec<serde_json::Value>), String> {
-    validate_generic_sql(query)?;
+    sql_policy::classify_read(query).map_err(|e| e.message())?;
+
     let mut client = match checkout_postgres_client(db_url) {
-        Some(c) => c,
+        Some(client) => client,
         None => postgres::Client::connect(db_url, postgres::NoTls)
             .map_err(|e| format!("Connection failed: {e}"))?,
     };
 
-    // Use the simple (text) query protocol: every value arrives as a String,
-    // so NUMERIC/arrays/enums and any other unmapped type degrade to text
-    // instead of a binary deserialization panic. This is the only panic-free
-    // path for a generic SQL runner over an arbitrary schema.
-    let result = client
-        .simple_query(query)
-        .map_err(|e| format!("Query failed: {e}"))
-        .map(|messages| {
-            let mut columns: Vec<String> = Vec::new();
-            for msg in &messages {
-                if let postgres::SimpleQueryMessage::RowDescription(cols) = msg {
-                    columns = cols.iter().map(|c| c.name().to_string()).collect();
-                    break;
-                }
-            }
+    // DDL/DCL: must run before BEGIN TRANSACTION READ ONLY.
+    sql_reader_role::ensure_reader_role(&mut client, db_url)?;
 
-            let mut rows: Vec<serde_json::Value> = Vec::new();
-            for msg in &messages {
-                if let postgres::SimpleQueryMessage::Row(row) = msg {
-                    let mut obj = serde_json::Map::new();
-                    for (i, col) in columns.iter().enumerate() {
-                        let value = row.try_get(i).unwrap_or(None).map(str::to_string);
-                        obj.insert(col.clone(), parse_cell(&value));
-                    }
-                    rows.push(serde_json::Value::Object(obj));
-                }
-            }
+    client
+        .batch_execute("BEGIN TRANSACTION READ ONLY")
+        .map_err(|e| format!("Could not start a read-only transaction: {e}"))?;
 
-            (columns, rows)
-        });
+    if let Err(error) = client.batch_execute(sql_reader_role::SET_READER_ROLE_SQL) {
+        // The role or its grants were revoked: retry the setup on the next
+        // request instead of failing forever, and never run as the bootstrap
+        // role in the meantime.
+        sql_reader_role::invalidate_setup(db_url);
+        let _ = client.batch_execute("ROLLBACK");
+        return Err(format!(
+            "Could not assume the read-only database role: {error}"
+        ));
+    }
 
-    // A successful query means the connection is still healthy — return it to
-    // the idle stash for reuse. On error the connection state is unknown, so
-    // it is dropped (a fresh one is opened on the next request).
-    match result {
-        Ok(pair) => {
-            checkin_postgres_client(db_url, client);
-            Ok(pair)
+    let messages = match client.simple_query(query) {
+        Ok(messages) => messages,
+        Err(e) => {
+            let _ = client.batch_execute("ROLLBACK");
+            return Err(format!("Query failed: {e}"));
         }
-        Err(e) => Err(e),
+    };
+
+    let (columns, rows) = rows_from_messages(&messages);
+
+    // A successful read means the connection is still healthy — return it to
+    // the idle stash for reuse. On a failed rollback the connection state is
+    // unknown, so it is dropped (a fresh one is opened on the next request).
+    match client.batch_execute("ROLLBACK") {
+        Ok(()) => {
+            checkin_postgres_client(db_url, client);
+            Ok((columns, rows))
+        }
+        Err(e) => Err(format!("Could not close the read-only transaction: {e}")),
     }
 }
+
+/// Extracts column names and rows from a simple-query result, capped at
+/// [`MAX_QUERY_ROWS`]. The cap applies to every read shape (including `WITH`),
+/// so a query that cannot carry a `LIMIT` still returns a bounded result. The
+/// caller's SQL is never rewritten: appending `LIMIT` to text that may end in a
+/// line comment would be its own injection hazard.
+fn rows_from_messages(
+    messages: &[postgres::SimpleQueryMessage],
+) -> (Vec<String>, Vec<serde_json::Value>) {
+    let mut columns: Vec<String> = Vec::new();
+    for message in messages {
+        if let postgres::SimpleQueryMessage::RowDescription(cols) = message {
+            columns = cols.iter().map(|c| c.name().to_string()).collect();
+            break;
+        }
+    }
+
+    let mut rows: Vec<serde_json::Value> = Vec::new();
+    for message in messages {
+        if rows.len() >= MAX_QUERY_ROWS {
+            break;
+        }
+        if let postgres::SimpleQueryMessage::Row(row) = message {
+            let mut obj = serde_json::Map::new();
+            for (i, col) in columns.iter().enumerate() {
+                let value = row.try_get(i).unwrap_or(None).map(str::to_string);
+                obj.insert(col.clone(), parse_cell(&value));
+            }
+            rows.push(serde_json::Value::Object(obj));
+        }
+    }
+
+    (columns, rows)
+}
+
 /// The paged read to run against the bot's own database.
 pub(super) struct TableQuery<'a> {
     pub state: Arc<AppState>,
@@ -145,7 +182,7 @@ pub(super) async fn execute_via_postgres(
 
     let result = tokio::task::spawn_blocking(move || execute_via_postgres_sync(&db_url, &query))
         .await
-        .map_err(|e| internal_error(&format!("Task join error: {e}")))
+        .map_err(|e| sanitized_error("botdatabase::table_read::join", &e))
         .map_err(|e: (StatusCode, Json<serde_json::Value>)| e)?;
 
     match result {
@@ -162,10 +199,7 @@ pub(super) async fn execute_via_postgres(
                     if let serde_json::Value::Object(map) = row {
                         for (i, col) in col_names.iter().enumerate() {
                             let key = format!("c{}", i + 1);
-                            let value = map
-                                .get(&key)
-                                .cloned()
-                                .unwrap_or(serde_json::Value::Null);
+                            let value = map.get(&key).cloned().unwrap_or(serde_json::Value::Null);
                             obj.insert(col.clone(), value);
                         }
                     }
@@ -183,149 +217,64 @@ pub(super) async fn execute_via_postgres(
                 pk_column,
             }))
         }
-        Err(e) => Err(internal_error(&e)),
+        Err(e) => Err(sanitized_error("botdatabase::table_read", &e)),
     }
 }
-/// Removes leading SQL comments (`-- ...` and `/* ... */`) so the statement
-/// classifier inspects the real first keyword instead of being spoofed by a
-/// comment prefix (e.g. `/* x */ DROP TABLE users`).
-pub(super) fn strip_leading_comments(sql: &str) -> &str {
-    let mut s = sql.trim_start();
-    loop {
-        if s.starts_with("--") {
-            match s.find('\n') {
-                Some(i) => s = s[i + 1..].trim_start(),
-                None => return "",
-            }
-        } else if s.starts_with("/*") {
-            match s.find("*/") {
-                Some(i) => s = s[i + 2..].trim_start(),
-                None => return "",
-            }
-        } else {
-            return s;
-        }
-    }
-}
-/// Returns true when the (lowercased, comment-stripped) query wraps a DML/DDL
-/// statement inside a `WITH` common table expression (e.g. a data-modifying CTE).
-pub(super) fn contains_dml_keyword(sql: &str) -> bool {
-    ["insert", "update", "delete", "drop", "alter", "create", "truncate"]
-        .iter()
-        .any(|kw| sql.split_whitespace().any(|w| w == *kw))
-}
+
+/// Runs SQL from the Database app.
+///
+/// Two layers guard this path (#3171):
+///
+/// 1. an administrator role on the verified caller — `authorize_bot_access`
+///    only enforces tenant scoping, so it can never stand in for a role check;
+/// 2. the statement policy — reads run in a PostgreSQL read-only transaction,
+///    and only plain, single DML statements reach the intentional write path.
 pub async fn execute_query(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(payload): Json<QueryRequest>,
 ) -> Result<Json<QueryResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
     let bot_id = extract_bot_id(&headers)?;
 
-    let stripped = strip_leading_comments(&payload.query);
-    let trimmed = stripped.trim().to_lowercase();
-    if trimmed.is_empty() {
-        return Err(error_response("Query cannot be empty"));
-    }
-
-    // Reject multiple statements: a single trailing semicolon is allowed, but
-    // any content after a semicolon (a second statement) is rejected.
-    let body = trimmed.trim_end();
-    if let Some(idx) = body.find(';') {
-        if !body[idx + 1..].trim().is_empty() {
-            return Err(error_response("Multiple statements not allowed"));
-        }
-    }
-
-    let first_word = trimmed.split_whitespace().next().unwrap_or("");
-    let is_mutation = matches!(
-        first_word,
-        "insert" | "update" | "delete" | "drop" | "alter" | "create" | "truncate"
-    ) || (first_word == "with" && contains_dml_keyword(&trimmed));
-
+    let kind = sql_policy::classify(&payload.query).map_err(|e| error_response(&e.message()))?;
     let start = std::time::Instant::now();
 
-    if is_mutation {
-        let mut conn = get_bot_conn_for_env(&state, bot_id, &headers)?;
-        let affected = diesel::sql_query(&payload.query)
-            .execute(&mut conn)
-            .map_err(|e| internal_error(&format!("Query execution failed: {e}")))?;
+    match kind {
+        sql_policy::StatementKind::Mutation => {
+            let mut conn = get_bot_conn_for_env(&state, bot_id, &headers)?;
+            let affected = diesel::sql_query(&payload.query)
+                .execute(&mut conn)
+                .map_err(|e| sanitized_error("botdatabase::execute_query::mutation", &e))?;
 
-        let duration = start.elapsed().as_millis();
-        return Ok(Json(QueryResult {
-            columns: Vec::new(),
-            rows: Vec::new(),
-            row_count: affected as i64,
-            is_mutation: true,
-            duration_ms: duration,
-        }));
-    }
-
-    let limited_query = if trimmed.starts_with("select") && !trimmed.contains("limit") {
-        format!(
-            "{} LIMIT {MAX_QUERY_ROWS}",
-            payload.query.trim_end_matches(';')
-        )
-    } else {
-        payload.query.clone()
-    };
-
-    let db_url = get_bot_database_url(&state, bot_id).await?;
-    let query_clone = limited_query.clone();
-
-    let pg_result = tokio::task::spawn_blocking(move || execute_via_postgres_sync(&db_url, &query_clone))
-        .await
-        .map_err(|e| internal_error(&format!("Task join error: {e}")))?;
-
-    let duration = start.elapsed().as_millis();
-
-    match pg_result {
-        Ok((columns, rows)) => Ok(Json(QueryResult {
-            row_count: rows.len() as i64,
-            columns,
-            rows,
-            is_mutation: false,
-            duration_ms: duration,
-        })),
-        Err(e) => Err(internal_error(&format!("Query failed: {e}"))),
-    }
-}
-
-#[cfg(test)]
-mod generic_sql_tests {
-    use super::validate_generic_sql;
-
-    #[test]
-    fn accepts_a_single_read_statement() {
-        assert!(validate_generic_sql("SELECT id, email FROM users LIMIT 5").is_ok());
-        assert!(validate_generic_sql("SELECT 1;").is_ok());
-        assert!(validate_generic_sql("WITH x AS (SELECT 1) SELECT * FROM x").is_ok());
-    }
-
-    #[test]
-    fn rejects_multiple_statements() {
-        assert!(validate_generic_sql("SELECT 1; DROP TABLE users").is_err());
-        assert!(validate_generic_sql("SELECT 1; SELECT 2").is_err());
-    }
-
-    #[test]
-    fn rejects_schema_and_privilege_changes() {
-        for query in [
-            "DROP TABLE users",
-            "ALTER TABLE users ADD COLUMN x INT",
-            "CREATE TABLE x (id INT)",
-            "TRUNCATE users",
-            "GRANT ALL ON users TO public",
-            "REVOKE ALL ON users FROM public",
-            "COPY users TO '/tmp/x'",
-            "VACUUM FULL users",
-            "COMMENT ON TABLE users IS 'x'",
-        ] {
-            assert!(validate_generic_sql(query).is_err(), "{query} must be rejected");
+            Ok(Json(QueryResult {
+                columns: Vec::new(),
+                rows: Vec::new(),
+                row_count: affected as i64,
+                is_mutation: true,
+                duration_ms: start.elapsed().as_millis(),
+            }))
         }
-    }
+        sql_policy::StatementKind::Read => {
+            let db_url = get_bot_database_url(&state, bot_id).await?;
+            let query = payload.query.clone();
 
-    #[test]
-    fn rejects_empty_input() {
-        assert!(validate_generic_sql("   ").is_err());
+            let pg_result =
+                tokio::task::spawn_blocking(move || execute_via_postgres_sync(&db_url, &query))
+                    .await
+                    .map_err(|e| sanitized_error("botdatabase::execute_query::join", &e))?;
+
+            let duration = start.elapsed().as_millis();
+            match pg_result {
+                Ok((columns, rows)) => Ok(Json(QueryResult {
+                    row_count: rows.len() as i64,
+                    columns,
+                    rows,
+                    is_mutation: false,
+                    duration_ms: duration,
+                })),
+                Err(e) => Err(sanitized_error("botdatabase::execute_query::read", &e)),
+            }
+        }
     }
 }

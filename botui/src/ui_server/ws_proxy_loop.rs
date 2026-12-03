@@ -152,6 +152,7 @@ pub(crate) async fn handle_task_progress_ws_proxy(
     client_socket: WebSocket,
     state: AppState,
     params: OptionalWsQuery,
+    access_token: Option<String>,
 ) {
     let mut backend_url = format!(
         "{}/ws/task-progress",
@@ -165,8 +166,14 @@ pub(crate) async fn handle_task_progress_ws_proxy(
     if let Some(task_id) = &params.task_id {
         backend_url = format!("{}/{}", backend_url, task_id);
     }
+    if let Some(token) = access_token.as_deref() {
+        backend_url = format!("{}?access_token={}", backend_url, encode_query_value(token));
+    }
 
-    info!("Proxying task-progress WebSocket to: {backend_url}");
+    info!(
+        "Proxying task-progress WebSocket (task: {:?})",
+        params.task_id.as_deref().unwrap_or("-")
+    );
 
     let backend_socket = if backend_url.starts_with("wss://") {
         let mut tls_builder = native_tls::TlsConnector::builder();
@@ -286,4 +293,21 @@ pub(crate) async fn handle_task_progress_ws_proxy(
         () = client_to_backend => info!("Task-progress client connection closed"),
         () = backend_to_client => info!("Task-progress backend connection closed"),
     }
+}
+
+/// Percent-encode a query-string value (RFC 3986 unreserved characters stay).
+///
+/// The forwarded session token can contain `+`, `/` and `=`, which would be
+/// reinterpreted by the backend's query parser if appended verbatim.
+fn encode_query_value(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(byte as char);
+            }
+            _ => encoded.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    encoded
 }

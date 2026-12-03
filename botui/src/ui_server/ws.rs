@@ -26,6 +26,9 @@ pub struct WsQuery {
 #[derive(Debug, Default, Deserialize)]
 pub struct OptionalWsQuery {
     pub(crate) task_id: Option<String>,
+    /// Forwarded to the backend progress socket so the server can authenticate
+    /// the subscriber (GHSA-cgrm-pcjq-w44p).
+    pub(crate) access_token: Option<String>,
 }
 
 /// Remove credential values from a query string before it is written to a log.
@@ -381,7 +384,34 @@ pub async fn ws_task_progress_proxy(
     ws: WebSocketUpgrade,
     State(state): State<AppState>,
     Query(params): Query<OptionalWsQuery>,
+    headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| super::ws_proxy_loop::handle_task_progress_ws_proxy(socket, state, params))
+    // The browser cannot set an Authorization header on a WebSocket handshake;
+    // its session travels in the cookie. Forward it (or an explicit query
+    // token) to the backend, which authenticates every progress subscriber.
+    let token = headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            headers
+                .get("cookie")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|cookies| {
+                    cookies.split(';').find_map(|pair| {
+                        let (name, value) = pair.trim().split_once('=')?;
+                        matches!(name, "gb-access-token" | "gb_access_token")
+                            .then(|| value.to_string())
+                    })
+                })
+        })
+        .or_else(|| params.access_token.clone())
+        .filter(|value| !value.is_empty());
+    ws.on_upgrade(move |socket| {
+        super::ws_proxy_loop::handle_task_progress_ws_proxy(socket, state, params, token)
+    })
 }
 

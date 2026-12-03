@@ -17,10 +17,12 @@ pub struct UpdateBranchBody {
 /// `GET /api/cloud/organizations/{org_id}/branches`
 pub(crate) async fn list_branches(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id_param): axum::extract::Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     #[derive(diesel::QueryableByName, Debug)]
     struct BranchRow {
@@ -67,6 +69,7 @@ pub(crate) async fn list_branches(
 /// `POST /api/cloud/organizations/{org_id}/branches`
 pub(crate) async fn create_branch_handler(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id_param): axum::extract::Path<Uuid>,
     Json(body): Json<CreateBranchBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -76,6 +79,7 @@ pub(crate) async fn create_branch_handler(
 
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     // Get tenant_id for this organization
     #[derive(diesel::QueryableByName, Debug)]
@@ -109,11 +113,13 @@ pub(crate) async fn create_branch_handler(
 /// `PUT /api/cloud/organizations/{org_id}/branches/{branch_id}`
 pub(crate) async fn update_branch_handler(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path((org_id_param, branch_id_param)): axum::extract::Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateBranchBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     if let Some(ref n) = body.name {
         if n.trim().is_empty() {
@@ -152,10 +158,12 @@ pub(crate) async fn update_branch_handler(
 /// `DELETE /api/cloud/organizations/{org_id}/branches/{branch_id}`
 pub(crate) async fn delete_branch_handler(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path((org_id_param, branch_id_param)): axum::extract::Path<(Uuid, Uuid)>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     // Unlink bots first
     if let Err(e) = diesel::sql_query("UPDATE bots SET branch_id = NULL WHERE branch_id = $1")

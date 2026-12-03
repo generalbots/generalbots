@@ -21,9 +21,10 @@ pub async fn handle_navigate(
             });
             Ok(Json(value))
         }
-        Err(e) => Err((
+        Err(e) => Err(log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_navigate",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Navigate failed: {e}"),
         )),
     }
 }

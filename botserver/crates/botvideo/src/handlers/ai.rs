@@ -1,22 +1,33 @@
-use axum::extract::{Path, State};
+use axum::extract::{Extension, Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use std::sync::Arc;
 
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use uuid::Uuid;
 
 use crate::engine::CaptionRequest;
 use crate::engine::VideoEngine;
+use crate::engine::{require_project, scope_for};
 use crate::requests::*;
 use crate::routes::AppState;
 use crate::safe_error::SafeErrorResponse;
 
 pub async fn transcribe_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<TranscribeRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
+
     match engine
         .transcribe_audio(project_id, req.clip_id, req.language)
         .await
@@ -34,10 +45,18 @@ pub async fn transcribe_handler(
 
 pub async fn generate_captions_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<GenerateCaptionsRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
 
     let transcription = match engine.transcribe_audio(project_id, None, None).await {
         Ok(t) => t,
@@ -87,9 +106,19 @@ pub async fn generate_captions_handler(
 
 pub async fn detect_scenes_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    // Authorization precedes the thumbnail directory write.
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
+
     let output_dir =
         std::env::var("VIDEO_THUMBNAILS_DIR").unwrap_or_else(|_| "./thumbnails/video".to_string());
 
@@ -115,10 +144,19 @@ pub async fn detect_scenes_handler(
 
 pub async fn auto_reframe_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<AutoReframeRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
+
     let clips = match engine.get_clips(project_id).await {
         Ok(c) => c,
         Err(_) => {
@@ -175,10 +213,19 @@ pub async fn auto_reframe_handler(
 
 pub async fn remove_background_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<BackgroundRemovalRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
+
     match engine
         .remove_background(project_id, req.clip_id, req.replacement)
         .await
@@ -196,10 +243,19 @@ pub async fn remove_background_handler(
 
 pub async fn enhance_video_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<VideoEnhanceRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
+
     match engine.enhance_video(project_id, req).await {
         Ok(response) => (StatusCode::OK, axum::Json(serde_json::json!(response))),
         Err(e) => {
@@ -214,10 +270,19 @@ pub async fn enhance_video_handler(
 
 pub async fn beat_sync_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<BeatSyncRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
+
     match engine
         .detect_beats(project_id, req.audio_track_id, req.sensitivity)
         .await
@@ -235,10 +300,19 @@ pub async fn beat_sync_handler(
 
 pub async fn generate_waveform_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<WaveformRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
+
     match engine
         .generate_waveform(project_id, req.audio_track_id, req.samples_per_second)
         .await

@@ -300,11 +300,16 @@ pub(crate) fn cloud_jwt_session_user(
     if sub.is_empty() {
         return None;
     }
-    // Honor the JWT `exp` claim when present (epoch seconds).
-    if let Some(exp) = payload.get("exp").and_then(|v| v.as_i64()) {
-        if chrono::Utc::now().timestamp() >= exp {
-            return None;
-        }
+    // Require a present, unexpired `exp` claim (GHSA-w75j-gh4m-v8wr). An
+    // optional check let a token with no expiry stay valid forever on the
+    // public self-authenticating routes; the sibling verifiers already require
+    // it, so this resolver must too.
+    let Some(exp) = payload.get("exp").and_then(|v| v.as_i64()) else {
+        log::warn!("cloud-jwt session: token has no exp claim");
+        return None;
+    };
+    if chrono::Utc::now().timestamp() >= exp {
+        return None;
     }
     let email = payload
         .get("email")
@@ -377,6 +382,17 @@ fn resolve_cloud_jwt_user(token: &str) -> (String, Vec<String>, bool) {
     };
     let sub = payload.get("sub").and_then(|v| v.as_str()).unwrap_or("");
     if sub.is_empty() {
+        return (String::new(), Vec::new(), false);
+    }
+    // Require a present, unexpired `exp` claim (GHSA-w75j-gh4m-v8wr). This
+    // resolver is the identity gate on the public self-authenticating routes;
+    // without the check a revoked-by-age token kept working until it was
+    // removed from every log and referrer.
+    let Some(exp) = payload.get("exp").and_then(|v| v.as_i64()) else {
+        log::warn!("cloud-jwt user: token has no exp claim");
+        return (String::new(), Vec::new(), false);
+    };
+    if chrono::Utc::now().timestamp() >= exp {
         return (String::new(), Vec::new(), false);
     }
     // #2631/#2830 — do not resolve a just-logged-out JWT into a chat identity.

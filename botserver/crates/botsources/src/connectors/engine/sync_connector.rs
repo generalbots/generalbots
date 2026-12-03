@@ -24,10 +24,16 @@ impl ConnectorEngine {
 
         let base_url = config.auth_config.base_url.as_ref()
             .ok_or_else(|| "Base URL not configured".to_string())?.clone();
+        // #3177 — the stored target is re-validated before every request: a row
+        // written before the policy existed must not be used.
+        crate::connector_guard::validate_http_target(&base_url)
+            .map_err(|rejection| rejection.to_string())?;
 
         for ep in &config.endpoints {
             let ep_start = std::time::Instant::now();
             let url = format!("{}{}", base_url.trim_end_matches('/'), ep.url);
+            crate::connector_guard::validate_http_target(&url)
+                .map_err(|rejection| rejection.to_string())?;
 
             let ep_result = match client.get(&url).send() {
                 Ok(response) => {
@@ -60,13 +66,19 @@ impl ConnectorEngine {
                     }
                 }
                 Err(e) => {
+                    // #3177 — `reqwest::Error` can render the URL; log it
+                    // server-side and persist a constant, target-free message.
+                    log::warn!(
+                        "connector sync request for endpoint {} failed: {e}",
+                        ep.name
+                    );
                     total_failed += 1;
                     EndpointSyncResult {
                         endpoint_name: ep.name.clone(),
                         status: SyncStatus::Failed,
                         records_synced: 0,
                         records_failed: 1,
-                        error_message: Some(format!("HTTP request failed: {e}")),
+                        error_message: Some("HTTP request failed".to_string()),
                     }
                 }
             };

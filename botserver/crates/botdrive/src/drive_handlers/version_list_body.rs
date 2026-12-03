@@ -196,6 +196,11 @@ pub async fn restore_version(
             "version does not belong to this file",
         ));
     }
+    // #2799 / GHSA-7g4m-qrx4-c49j — the restore overwrites the live key, so
+    // every public link bound to it must be revoked first: otherwise an old
+    // token would serve the restored (possibly private) revision. Revocation
+    // is fail-closed — a DB failure returns 500 and no copy happens.
+    revoke_links_for_key(&state, &bucket, &key)?;
     // Keep the revision we are about to replace.
     snapshot_before_write(drive, &bucket, &key, &scope, &uid).await;
     drive

@@ -9,9 +9,10 @@ pub async fn handle_fill(
     let session = get_session(&sessions, &id, &caller).await?;
     match session.fill(&payload.selector, &payload.text).await {
         Ok(()) => Ok(Json(serde_json::json!({ "status": "filled" }))),
-        Err(e) => Err((
+        Err(e) => Err(log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_fill",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Fill failed: {e}"),
         )),
     }
 }
@@ -30,9 +31,10 @@ pub async fn handle_screenshot(
                 "size_bytes": data.len()
             })))
         }
-        Err(e) => Err((
+        Err(e) => Err(log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_screenshot",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Screenshot failed: {e}"),
         )),
     }
 }
@@ -56,7 +58,9 @@ pub(super) async fn handle_stream_inner(
         Ok(s) => s,
         Err(e) => {
             if let Err(send_err) = ws
-                .send(Message::Text(format!("{{\"error\":\"{}\"}}", e.1)))
+                .send(Message::Text(
+                    serde_json::json!({ "error": e.1 }).to_string(),
+                ))
                 .await
             {
                 log::warn!("Failed to send stream error to client: {send_err}");
@@ -78,7 +82,14 @@ pub(super) async fn handle_stream_inner(
                         log::debug!("Streamed {} bytes for session {}", len, id);
                     }
                     Err(e) => {
-                        let msg = format!("{{\"error\":\"screenshot: {e}\"}}");
+                        let msg = serde_json::json!({
+                            "error": log_and_sanitize_json(
+                                &e,
+                                "botbrowser::api::handle_fill::stream",
+                                None,
+                            ),
+                        })
+                        .to_string();
                         if let Err(send_err) = ws.send(Message::Text(msg)).await {
                             log::warn!("Failed to send screenshot error to client: {send_err}");
                         }
@@ -108,9 +119,10 @@ pub async fn handle_extract(
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
     let session = get_session(&sessions, &id, &caller).await?;
     let state = session.extract_page_state().await.map_err(|e| {
-        (
+        log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_extract",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Extract failed: {e}"),
         )
     })?;
     let links = session.extract_links().await.unwrap_or_else(|e| {

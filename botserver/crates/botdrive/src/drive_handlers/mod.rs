@@ -35,12 +35,6 @@ const QUOTA_SWEEP_CONCURRENCY: usize = 8;
 
 static QUOTA_CACHE: OnceLock<std::sync::Mutex<Option<(Instant, QuotaResponse)>>> = OnceLock::new();
 
-#[derive(diesel::QueryableByName)]
-struct BotName {
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    name: String,
-}
-
 // ====== Handlers ======
 
 #[derive(serde::Deserialize)]

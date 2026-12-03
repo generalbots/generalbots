@@ -14,6 +14,7 @@ pub mod state {
     pub use botsheet_core::state::*;
 }
 pub mod storage;
+pub mod tenant_access;
 pub mod ui_fragments;
 
 mod re_cache;

@@ -49,5 +49,53 @@ pub fn is_super_admin(
     botsecurity_auth::platform_admin::is_platform_admin(conn, headers)
 }
 
+/// Authorize a mutation on the organization named in the request path
+/// (GHSA-p2xh).
+///
+/// The routable RBAC entry only proves the caller is *an* admin — every tenant
+/// admin holds that. This binds the path organization to the caller: a platform
+/// admin may address any org, everyone else is confined to the org of their
+/// verified branch claim / membership. A caller with no resolvable tenant is
+/// denied rather than defaulted.
+pub(crate) fn authorize_org_scope(
+    headers: &HeaderMap,
+    conn: &mut diesel::PgConnection,
+    org_id: Uuid,
+) -> Result<(), (StatusCode, String)> {
+    let denied = || {
+        (
+            StatusCode::FORBIDDEN,
+            "Access denied for this organization".to_string(),
+        )
+    };
+    if is_super_admin(headers, conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Authorization: {e}")))?
+    {
+        return Ok(());
+    }
+    let Some(branch) = get_branch_id_from_jwt(headers, conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Authorization: {e}")))?
+    else {
+        return Err(denied());
+    };
+    #[derive(diesel::QueryableByName)]
+    struct OrgRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        org_id: Uuid,
+    }
+    let caller_org = diesel::sql_query("SELECT org_id FROM branches WHERE id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .get_result::<OrgRow>(conn)
+        .optional()
+        .ok()
+        .flatten()
+        .map(|row| row.org_id);
+    if caller_org == Some(org_id) {
+        Ok(())
+    } else {
+        Err(denied())
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Organizations

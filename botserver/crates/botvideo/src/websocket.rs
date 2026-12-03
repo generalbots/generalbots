@@ -1,16 +1,18 @@
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        Path, State,
+        Extension, Path, State,
     },
     response::IntoResponse,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use futures::{SinkExt, StreamExt};
 use std::sync::Arc;
 use tokio::sync::broadcast;
 use tracing::{info, warn};
 use uuid::Uuid;
 
+use crate::engine::{child_rejection, scope_for, VideoEngine};
 use crate::responses::ExportProgressEvent;
 use crate::routes::AppState;
 
@@ -56,9 +58,21 @@ impl Default for ExportProgressBroadcaster {
 
 pub async fn export_progress_websocket(
     ws: WebSocketUpgrade,
-    State(_state): State<Arc<AppState>>,
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(export_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    // The upgrade is only negotiated for the owner of the export's project:
+    // the stream carries output URLs and Drive paths (GHSA-rp5g-2pq5-ghh7).
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection.into_response(),
+    };
+    let engine = VideoEngine::new(state.conn.clone());
+    if let Err(error) = engine.owned_project_of_export(&scope, export_id).await {
+        return child_rejection(error, "Export").into_response();
+    }
+
     info!("WebSocket connection request for export: {export_id}");
     ws.on_upgrade(move |socket| handle_export_websocket(socket, export_id))
 }

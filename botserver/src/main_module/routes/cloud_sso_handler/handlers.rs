@@ -62,6 +62,24 @@ fn verified_org_id(claims: &VerifiedJwt) -> Option<String> {
     claims.org_id.map(|id| id.to_string())
 }
 
+/// Returns true when the token's `jti` is on the shared revocation blacklist.
+///
+/// `verify_hs256_jwt` checks signature/expiry but knows nothing about logout.
+/// Every path that mints a *new* suite session from a cloud JWT must consult
+/// the same blacklist as the normal SaaS provider (#7c77), otherwise a copied
+/// token keeps working after logout until its original `exp`.
+fn revoked_cloud_token(claims: &VerifiedJwt) -> bool {
+    let Some(jti) = claims.jti.as_deref() else {
+        // Legacy pre-#2631 token: not revocable, but still bounded by `exp`.
+        return false;
+    };
+    if botsecurity_auth::jwt::revocation::is_revoked_sync(jti) {
+        log::warn!("sso: JWT rejected: jti is on the revocation blacklist");
+        return true;
+    }
+    false
+}
+
 /// POST /api/auth/cloud-sso
 ///
 /// Exchanges a Cloud JWT for a Suite session token.
@@ -102,6 +120,15 @@ pub async fn handle_cloud_sso(
             )),
         )
     })?;
+    if revoked_cloud_token(&verified) {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(botcore::i18n::error_body(
+                &locale,
+                "error-token-invalid-format",
+            )),
+        ));
+    }
     let user_id = verified.sub.clone();
 
     let roles = resolve_session_roles(&state, &user_id);
@@ -180,6 +207,9 @@ pub async fn handle_suite_sso(
         log::warn!("suite-sso: JWT rejected: missing email claim");
         return Ok(redirect_to_login("invalid_token"));
     };
+    if revoked_cloud_token(&verified) {
+        return Ok(redirect_to_login("invalid_token"));
+    }
     let user_id = verified.sub.clone();
     let bucket = decode_jwt_claim_string(&query.token, "bucket");
 
@@ -251,16 +281,29 @@ pub async fn handle_unified_login(
     })?;
     let user_id = verified.sub.clone();
     let org_scope = verified_org_id(&verified);
+    if revoked_cloud_token(&verified) {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(botcore::i18n::error_body(
+                &locale,
+                "error-token-invalid-format",
+            )),
+        ));
+    }
 
     let roles = resolve_session_roles(&state, &user_id);
     let suite_token = create_suite_session(&email, &user_id, None, roles, org_scope).await;
 
     // Sign Cloud JWT
     let header = serde_json::json!({"alg": "HS256", "typ": "JWT"});
+    // #2631/#7c77 — every minted token carries a `jti` so logout can revoke it
+    // in the shared blacklist; a token without one stays valid until `exp`.
+    let jti = botsecurity_auth::jwt::revocation::generate_jti();
     let payload = serde_json::json!({
         "sub": user_id,
         "email": email,
         "exp": chrono::Utc::now().timestamp() + 3600,
+        "jti": jti,
     });
     let header_b64 = base64_url_encode(&serde_json::to_vec(&header).map_or_else(
         |_| {

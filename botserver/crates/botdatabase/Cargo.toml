@@ -7,6 +7,8 @@ license = "MIT"
 [dependencies]
 axum = { workspace = true, features = ["ws", "macros"] }
 botcore = { workspace = true }
+botsecurity-core = { workspace = true }
+botsecurity-auth = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
@@ -16,7 +18,7 @@ diesel = { workspace = true, features = ["postgres", "r2d2", "uuid"] }
 postgres = { version = "0.19", features = ["with-uuid-1", "with-chrono-0_4", "with-serde_json-1"] }
 chrono = { workspace = true, features = ["clock", "std"] }
 base64 = { workspace = true }
-uuid = { workspace = true, features = ["v4", "serde"] }
+uuid = { workspace = true, features = ["v4", "v5", "serde"] }
 
 [lints]
 workspace = true

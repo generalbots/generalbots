@@ -24,6 +24,19 @@ pub fn derive_stable_user_uuid(user_id: &str) -> Uuid {
     }
 }
 
+/// Stable identity for an anonymous chat socket.
+///
+/// The id is derived from the session UUID the client already holds, so a
+/// reconnect keeps the same guest identity without trusting a caller-supplied
+/// `user_id` (GHSA-qggc). It namespaces away from real ids: no account or group
+/// is ever keyed by this value.
+pub fn guest_session_uuid(session_id: Uuid) -> Uuid {
+    Uuid::new_v5(
+        &Uuid::NAMESPACE_DNS,
+        format!("guest-session:{session_id}").as_bytes(),
+    )
+}
+
 pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
     let mut conn = match pool.get() {
         Ok(c) => c,
@@ -134,6 +147,15 @@ const DEFAULT_DENY_ADMIN_ROUTES: &[(&str, &str)] = &[
     ("DELETE", "/api/cloud/organizations"),
     ("POST", "/api/ui/billing"),
     ("PUT", "/api/ui/billing"),
+    // #3171 — the generic SQL runner and the schema-shaping endpoints run
+    // arbitrary SQL/DDL against the workspace database; the HTTP middleware
+    // route table also lists them as administrator-only. The prefix keeps the
+    // LLM `api.exec`/catalog gate effective even when the deployment has not
+    // applied a DB matrix row. Reads (GET schema/grid/export) stay open.
+    ("POST", "/api/database/query"),
+    ("POST", "/api/database/table"),
+    ("PUT", "/api/database/table"),
+    ("DELETE", "/api/database/table"),
 ];
 
 /// Whether a (method, path) endpoint is denied to non-admin users, per the
@@ -268,6 +290,13 @@ mod tests {
             ),
             ("POST", "/api/ui/billing/subscription/upgrade"),
             ("PUT", "/api/ui/billing/subscription/cancel"),
+            // #3171 — SQL execution and schema DDL are administrator-only.
+            ("POST", "/api/database/query"),
+            ("POST", "/api/database/table"),
+            ("PUT", "/api/database/table/users"),
+            ("DELETE", "/api/database/table/users"),
+            ("POST", "/api/database/table/users/column"),
+            ("POST", "/api/database/table/users/rows/batch-delete"),
         ];
         for (method, path) in CASES {
             assert!(
@@ -296,6 +325,13 @@ mod tests {
             );
         }
         assert!(!static_admin_only_route("POST", "/api/chat/messages"));
+        // #3171 — database reads stay reachable; only SQL execution / DDL is
+        // administrator-only.
+        assert!(!static_admin_only_route("GET", "/api/database/schema"));
+        assert!(!static_admin_only_route(
+            "GET",
+            "/api/database/table/users/data"
+        ));
         assert!(!admin_only_decision_for_role(
             Ok(Vec::new()),
             ROLE_USER,

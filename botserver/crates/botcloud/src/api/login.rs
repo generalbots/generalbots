@@ -10,10 +10,16 @@ pub(crate) async fn handle_login(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    // Minimum email validation
-    if !body.email.contains('@') {
+    // A login body is untrusted text: the address goes into directory lookups
+    // and becomes a signed identity claim. The old `contains('@')` check let an
+    // address carrying quotes and JSON members reach both stages, so a caller
+    // could authenticate their own bare account and still mint a payload with
+    // attacker-chosen `sub`/`email`/`org_id`/`branch_id` claims (GHSA-6rm3).
+    // Only a strict ASCII address is accepted and only the normalized value is
+    // used from here on.
+    let Some(login_email) = normalize_login_email(&body.email) else {
         return Err((StatusCode::BAD_REQUEST, "Invalid email".to_string()));
-    }
+    };
 
     // Try Zitadel v2 sessions API for password verification.
     // Returns (stable Zitadel user id, password-verified flag): this Zitadel
@@ -48,8 +54,13 @@ pub(crate) async fn handle_login(
     // credentials" purely because the Zitadel round trip exceeded the client
     // timeout, which sends users chasing password resets that are not needed.
     let mut directory_unreachable = false;
-    let (zitadel_user_id, zitadel_password_verified, zitadel_session_id, zitadel_session_token) =
-        match (&service.config.directory_api_url, &effective_directory_token) {
+    let (
+        zitadel_user_id,
+        zitadel_password_verified,
+        zitadel_session_id,
+        zitadel_session_token,
+        full_email_verified,
+    ) = match (&service.config.directory_api_url, &effective_directory_token) {
         (Some(dir_url), Some(dir_token)) => {
             let client = reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(15))
@@ -60,15 +71,20 @@ pub(crate) async fn handle_login(
                     // (username + org-domain forms). For accounts created with a
                     // bare username, sending the full email fails; try the email
                     // first, then fall back to the username prefix.
-                    let username = body.email.split('@').next().unwrap_or(&body.email).to_string();
-                    let login_names = [body.email.clone(), username];
+                    let username = login_email.split('@').next().unwrap_or(&login_email).to_string();
+                    let login_names = [login_email.clone(), username];
 
                     let mut user_id: Option<String> = None;
                     let mut verified = false;
+                    // True only when the password was checked against the FULL
+                    // address. The bare-username fallback proves the account,
+                    // not the domain in `login_email`: scope and claims must not
+                    // be derived from an unverified address (#GHSA-6rm3).
+                    let mut full_email_verified = false;
                     let mut session_id: Option<String> = None;
                     let mut session_token: Option<String> = None;
 
-                    for login_name in &login_names {
+                    for (name_index, login_name) in login_names.iter().enumerate() {
                         // Use the v2 `checks` wrapper so the password is actually
                         // verified. A bare `{loginName, password}` flat shape makes
                         // Zitadel start a session WITHOUT checking credentials, so
@@ -89,6 +105,7 @@ pub(crate) async fn handle_login(
                         match rb.send().await {
                             Ok(r) if r.status().is_success() => {
                                 verified = true;
+                                full_email_verified = name_index == 0;
                                 // On a successful checks wrapper, the response carries
                                 // the verified user factor directly; use it as the
                                 // stable JWT subject (RBAC derives UUIDv5 from it).
@@ -127,12 +144,18 @@ pub(crate) async fn handle_login(
                         }
                     }
 
-                    (user_id, verified, session_id, session_token)
+                    (
+                        user_id,
+                        verified,
+                        session_id,
+                        session_token,
+                        full_email_verified,
+                    )
                 }
-                None => (None, false, None, None),
+                None => (None, false, None, None, false),
             }
         }
-        _ => (None, false, None, None),
+        _ => (None, false, None, None, false),
     };
 
     // The password was never checked because the directory did not answer.
@@ -140,7 +163,7 @@ pub(crate) async fn handle_login(
     if directory_unreachable && !zitadel_password_verified {
         tracing::error!(
             "login for {} could not be verified: directory service unreachable (Zitadel)",
-            body.email
+            login_email
         );
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
@@ -156,12 +179,20 @@ pub(crate) async fn handle_login(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
 
     use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, id, first_name, last_name, branch_id};
-    let contact_opt = crm_contacts
-        .filter(email.eq(&body.email))
-        .select((id, first_name, last_name, email, branch_id))
-        .first::<(Uuid, Option<String>, Option<String>, Option<String>, Uuid)>(&mut conn)
-        .optional()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?;
+    // A bare-username login proves the account, not the address typed into the
+    // form. Consult the CRM row (and its branch) only when the directory
+    // verified the FULL address; otherwise an attacker could authenticate their
+    // own bare login and borrow a victim's contact branch (#GHSA-6rm3).
+    let contact_opt = if full_email_verified {
+        crm_contacts
+            .filter(email.eq(&login_email))
+            .select((id, first_name, last_name, email, branch_id))
+            .first::<(Uuid, Option<String>, Option<String>, Option<String>, Uuid)>(&mut conn)
+            .optional()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
+    } else {
+        None
+    };
 
     // Generate JWT (HMAC-SHA256 with configured secret)
     let exp = SystemTime::now()
@@ -175,67 +206,25 @@ pub(crate) async fn handle_login(
     // 2) dev-only bootstrap admin (admin-credentials.json, present only in dev).
     // NEVER fall back to an unverified CRM contact row.
     let sub = zitadel_user_id
-        .map(|zid| resolve_login_subject(&mut conn, &zid, &body.email))
-        .or_else(|| {
-            if zitadel_password_verified {
-                // Zitadel verified the password but this build does not expose
-                // the user id via session factors. Derive a stable subject from
-                // the users table (keyed by the verified email) so JWT subs and
-                // the derived UUIDs used by RBAC/org membership stay constant
-                // across logins.
-                #[derive(QueryableByName)]
-                struct StableUserRow {
-                    // QueryableByName resolves columns by field name — the
-                    // SQL alias MUST match this field (a mismatch fails at
-                    // runtime, silently, and the login 401s with no log).
-                    #[diesel(sql_type = diesel::sql_types::Uuid)]
-                    user_id: Uuid,
-                }
-                match diesel::sql_query(
-                    "SELECT id AS user_id FROM users WHERE email = $1 AND is_active = true LIMIT 1",
-                )
-                .bind::<diesel::sql_types::Text, _>(body.email.as_str())
-                .get_result::<StableUserRow>(&mut conn)
-                .optional()
-                {
-                    Ok(Some(row)) => Some(row.user_id.to_string()),
-                    _ => {
-                        // Password just verified but no users row exists: this
-                        // is a legacy hollow account (created before signup
-                        // provisioned users rows — #1365). Provision one now,
-                        // keyed by a deterministic UUIDv5 of the verified
-                        // email, so future logins resolve the same subject.
-                        let derived = Uuid::new_v5(
-                            &Uuid::NAMESPACE_DNS,
-                            format!("zitadel:{}", body.email).as_bytes(),
-                        );
-                        let username = body.email.split('@').next().unwrap_or(&body.email).to_string();
-                        match diesel::sql_query(
-                            "INSERT INTO users (id, username, email, password_hash, created_at, updated_at, is_active) \
-                             VALUES ($1, $2, $3, '', NOW(), NOW(), true) \
-                             ON CONFLICT (id) DO NOTHING",
-                        )
-                        .bind::<diesel::sql_types::Uuid, _>(derived)
-                        .bind::<diesel::sql_types::Text, _>(username)
-                        .bind::<diesel::sql_types::Text, _>(body.email.as_str())
-                        .execute(&mut conn)
-                        {
-                            Ok(_) => {
-                                tracing::info!("Provisioned users row {derived} for verified legacy login {}", body.email);
-                                Some(derived.to_string())
-                            }
-                            Err(e) => {
-                                tracing::warn!("users row provisioning failed for {}: {e}", body.email);
-                                None
-                            }
-                        }
-                    }
-                }
+        .map(|zid| {
+            let subject_email = if full_email_verified {
+                login_email.as_str()
             } else {
-                None
-            }
+                ""
+            };
+            resolve_login_subject(&mut conn, &zid, subject_email)
         })
-        .or_else(|| lookup_admin_credentials_user_id(&body.email, &body.password))
+        .or_else(|| {
+            if !zitadel_password_verified {
+                return None;
+            }
+            resolve_subject_without_directory_id(
+                &mut conn,
+                &login_email,
+                full_email_verified,
+            )
+        })
+        .or_else(|| lookup_admin_credentials_user_id(&login_email, &body.password))
         .ok_or_else(|| {
             (
                 StatusCode::UNAUTHORIZED,
@@ -296,10 +285,19 @@ pub(crate) async fn handle_login(
     // apps scope to the caller's own workspace (issue #808 fix: prod admin
     // without a crm_contacts row got nil-branch scoping → empty grids).
     // The org owning the branch is resolved from the branches table.
-    let branch_scope: Option<Uuid> = contact_opt
-        .as_ref()
-        .map(|(_, _, _, _, br)| *br)
-        .or_else(|| resolve_branch_from_user_binding(&mut conn, &body.email));
+    // Tenant scope comes from the verified subject, never from the typed
+    // address: a bare-username login must not borrow a victim contact's branch.
+    // The CRM contact row is already gated by `full_email_verified`, and the
+    // address-keyed binding is only consulted when the FULL address was proven.
+    let branch_scope: Option<Uuid> = branch_for_subject(&mut conn, &sub)
+        .or_else(|| contact_opt.as_ref().map(|(_, _, _, _, br)| *br))
+        .or_else(|| {
+            if full_email_verified {
+                resolve_branch_from_user_binding(&mut conn, &login_email)
+            } else {
+                None
+            }
+        });
     let org_scope: Option<Uuid> = branch_scope.and_then(|b| {
         #[derive(diesel::QueryableByName)]
         struct OrgRow {
@@ -319,64 +317,52 @@ pub(crate) async fn handle_login(
     // shared revocation blacklist. UUIDv4 is URL/base64-safe and opaque.
     let jti = botsecurity_auth::jwt::revocation::generate_jti();
 
-    let payload_body = match (org_scope, branch_scope) {
-        (Some(org_id), Some(branch)) => {
-            // The caller's workspace bucket travels in the JWT so the suite
-            // shell (Drive in particular) lands in the caller's own org layout
-            // instead of probing garbage: `{branch_slug}.gborg` is the org
-            // workspace bucket the drive monitor materializes for the branch
-            // (`beiner.gborg/beiner.gbai/...`).
-            #[derive(diesel::QueryableByName)]
-            struct SlugRow {
-                #[diesel(sql_type = diesel::sql_types::Text)]
-                slug: String,
-            }
-            let branch_slug: Option<String> = diesel::sql_query(
-                "SELECT slug FROM branches WHERE id = $1 LIMIT 1",
+    // Claims are serialized, never interpolated: `sub`, `email` and the tenant
+    // scope are the only authority the verifier reads, so a value containing
+    // JSON syntax must not be able to add or replace members (GHSA-6rm3).
+    // The email claim comes from the verified subject when a users row exists;
+    // otherwise the strictly normalized login address is used.
+    let claim_email = canonical_email_for_subject(&mut conn, &sub)
+        .or_else(|| full_email_verified.then(|| login_email.clone()))
+        .unwrap_or_else(|| {
+            format!(
+                "{}@anonymous.local",
+                login_email.split('@').next().unwrap_or("user")
             )
-            .bind::<diesel::sql_types::Uuid, _>(branch)
-            .get_result::<SlugRow>(&mut conn)
-            .optional()
-            .ok()
-            .flatten()
-            .map(|r| r.slug);
-            let bucket_claim = branch_slug
-                .clone()
-                .map(|slug| format!("{slug}.gborg"));
-            match (&org_id, &branch, &bucket_claim) {
-                (_, _, Some(bucket)) => format!(
-                    "{{\"sub\":\"{}\",\"email\":\"{}\",\"exp\":{},\"jti\":\"{}\",\"org_id\":\"{}\",\"branch_id\":\"{}\",\"bucket\":\"{}\"}}",
-                    sub, body.email, exp, jti, org_id, branch, bucket
-                ),
-                _ => format!(
-                    "{{\"sub\":\"{}\",\"email\":\"{}\",\"exp\":{},\"jti\":\"{}\",\"org_id\":\"{}\",\"branch_id\":\"{}\"}}",
-                    sub, body.email, exp, jti, org_id, branch
-                ),
-            }
+        });
+    let mut claims = serde_json::Map::new();
+    claims.insert("sub".to_string(), serde_json::Value::String(sub.clone()));
+    claims.insert("email".to_string(), serde_json::Value::String(claim_email.clone()));
+    claims.insert("exp".to_string(), serde_json::Value::from(exp));
+    claims.insert("jti".to_string(), serde_json::Value::String(jti.clone()));
+    if let (Some(org_id), Some(branch)) = (org_scope, branch_scope) {
+        // The caller's workspace bucket travels in the JWT so the suite shell
+        // (Drive in particular) lands in the caller's own org layout instead of
+        // probing garbage: `{branch_slug}.gborg` is the org workspace bucket the
+        // drive monitor materializes for the branch
+        // (`beiner.gborg/beiner.gbai/...`).
+        claims.insert("org_id".to_string(), serde_json::Value::String(org_id.to_string()));
+        claims.insert("branch_id".to_string(), serde_json::Value::String(branch.to_string()));
+        if let Some(bucket) = branch_bucket_claim(&mut conn, branch) {
+            claims.insert("bucket".to_string(), serde_json::Value::String(bucket));
         }
-        _ => format!(
-            "{{\"sub\":\"{}\",\"email\":\"{}\",\"exp\":{},\"jti\":\"{}\"}}",
-            sub,
-            body.email,
-            exp,
-            jti
-        ),
-    };
+    }
+    let payload_body = serde_json::Value::Object(claims).to_string();
     let payload = base64_url_encode(payload_body.as_bytes());
     let token = jwt_sign(&header, &payload, service.config.jwt_secret.as_bytes())
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     tracing::info!(
         "cloud login minted JWT for {} (secret fp {:?})",
-        body.email,
+        claim_email,
         &service.config.jwt_secret[..8.min(service.config.jwt_secret.len())]
     );
 
     let (user_name, found) = if let Some((_, fn_, ln_, _, _)) = &contact_opt {
         let n = [fn_.as_deref().unwrap_or(""), ln_.as_deref().unwrap_or("")]
             .iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
-        (if n.is_empty() { body.email.split('@').next().unwrap_or("User").to_string() } else { n }, true)
+        (if n.is_empty() { claim_email.split('@').next().unwrap_or("User").to_string() } else { n }, true)
     } else {
-        (body.email.split('@').next().unwrap_or("User").to_string(), false)
+        (claim_email.split('@').next().unwrap_or("User").to_string(), false)
     };
 
     // Cache the session so /api/auth/me resolves the bearer token to a real
@@ -387,27 +373,15 @@ pub(crate) async fn handle_login(
     // The session carries the caller's workspace bucket, so /api/auth/me can
     // hand the suite its own org layout (Drive's discoverBuckets short-circuits
     // on it — with it null the UI probed wrong buckets and hung on loading).
-    let session_bucket: Option<String> = branch_scope.and_then(|b| {
-        #[derive(diesel::QueryableByName)]
-        struct BranchSlugRow {
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            slug: String,
-        }
-        diesel::sql_query("SELECT slug FROM branches WHERE id = $1 LIMIT 1")
-            .bind::<diesel::sql_types::Uuid, _>(b)
-            .get_result::<BranchSlugRow>(&mut conn)
-            .optional()
-            .ok()
-            .flatten()
-            .map(|r| format!("{}.gborg", r.slug))
-    });
+    let session_bucket: Option<String> =
+        branch_scope.and_then(|b| branch_bucket_claim(&mut conn, b));
     {
         use botcoredirectory::auth_routes::{SESSION_CACHE, persist_session};
         let mut cache = SESSION_CACHE.write().await;
         let session_user = botcoredirectory::auth_routes::SessionUserData {
             user_id: sub.clone(),
-            email: body.email.clone(),
-            username: body.email.split('@').next().unwrap_or("user").to_string(),
+            email: claim_email.clone(),
+            username: claim_email.split('@').next().unwrap_or("user").to_string(),
             first_name: contact_opt.as_ref().and_then(|(_, fn_, _, _, _)| fn_.clone()),
             last_name: contact_opt.as_ref().and_then(|(_, _, ln_, _, _)| ln_.clone()),
             display_name: Some(user_name.clone()),
@@ -423,7 +397,7 @@ pub(crate) async fn handle_login(
     Ok(Json(serde_json::json!({
         "status": "ok",
         "token": token,
-        "email": body.email,
+        "email": claim_email,
         "name": user_name,
         "is_new": !found,
     })))

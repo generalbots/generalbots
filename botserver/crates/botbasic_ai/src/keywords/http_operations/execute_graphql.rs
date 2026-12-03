@@ -21,58 +21,52 @@ pub(super) async fn execute_soap(
 
     let soap_body = build_soap_envelope(operation, &params);
 
-    let mut headers = HashMap::new();
-    headers.insert(
-        "Content-Type".to_string(),
-        "text/xml; charset=utf-8".to_string(),
+    let mut header_map = HeaderMap::new();
+    header_map.insert(
+        reqwest::header::CONTENT_TYPE,
+        HeaderValue::from_static("text/xml; charset=utf-8"),
     );
     let mut soap_action = String::new();
-    if let Err(e) = write!(soap_action, "\"{operation}\"") { log::warn!("SOAP action write failed: {e}"); }
-    headers.insert("SOAPAction".to_string(), soap_action);
-
-    let client = Client::builder()
-        .timeout(Duration::from_secs(120))
-        .connect_timeout(Duration::from_secs(10))
-        .build()
-        .map_err(|e| {
-            log::error!("Failed to build HTTP client: {e}");
-            e
-        })?;
-
-    let mut header_map = HeaderMap::new();
-    for (name, value) in headers {
-        if let (Ok(header_name), Ok(header_value)) = (
-            HeaderName::try_from(name.as_str()),
-            HeaderValue::try_from(value.as_str()),
-        ) {
-            header_map.insert(header_name, header_value);
+    if let Err(e) = write!(soap_action, "\"{operation}\"") {
+        log::warn!("SOAP action write failed: {e}");
+    }
+    match HeaderValue::try_from(soap_action.as_str()) {
+        Ok(value) => {
+            header_map.insert("SOAPAction", value);
         }
+        Err(e) => log::warn!("SOAPAction header rejected: {e}"),
     }
 
-    let response = client
-        .post(endpoint)
-        .headers(header_map)
-        .body(soap_body)
-        .send()
-        .await
-        .map_err(|e| {
-            log::error!("SOAP request failed for endpoint {endpoint}: {e}");
-            e
-        })?;
+    // #3176 — the endpoint is caller-supplied: same outbound policy as
+    // `POST`, including no redirects and a capped body.
+    let response = send_user_request(
+        Method::POST,
+        endpoint,
+        header_map,
+        Some(soap_body.into_bytes()),
+    )
+    .await
+    .map_err(|e| {
+        log::warn!(
+            "SOAP refused for {endpoint} ({}): {}",
+            e.kind().as_str(),
+            e.detail()
+        );
+        Box::new(e) as Box<dyn Error + Send + Sync>
+    })?;
 
-    let status = response.status();
-    let body_text = response.text().await.unwrap_or_else(|e| {
-        log::warn!("Failed to read SOAP response body for {endpoint}: {e}");
-        String::new()
-    });
-
+    let (body_text, truncated) = bounded_text(&response.body, response.truncated);
     let parsed_response = parse_soap_response(&body_text);
 
-    trace!("SOAP request to {endpoint} completed with status: {status}");
+    trace!(
+        "SOAP request to {endpoint} completed with status: {}",
+        response.status
+    );
 
     Ok(json!({
-        "status": status.as_u16(),
-        "data": parsed_response
+        "status": response.status,
+        "data": parsed_response,
+        "truncated": truncated
     }))
 }
 pub(super) fn build_soap_envelope(operation: &str, params: &Value) -> String {

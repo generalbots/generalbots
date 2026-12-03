@@ -2,6 +2,12 @@
 //! goes to `sh -c` inside the user's VM, so we inspect a normalized view:
 //! quotes are removed (rejoining `rm -r'f' /`), `${IFS}` expands to whitespace,
 //! separators/wrappers are peeled, and operators are kept for redirect checks.
+//!
+//! Delete targets are resolved **lexically** before they are matched: `~`,
+//! `$HOME` and `${HOME}` are expanded, `.` / `..` segments are collapsed and
+//! repeated slashes are removed. A target whose resolved path is root, the home
+//! directory, or a glob that can match an entry of either is treated as
+//! root-equivalent (#3178).
 
 /// Server-side re-check of destructive patterns. The consent card enforces
 /// similar checks client-side, but the server must not rely on it.
@@ -190,23 +196,17 @@ const BLOCK_DEVICES: &[&str] = &[
     "/dev/mmcblk",
     "/dev/loop",
 ];
-const ROOT_TARGETS: &[&str] = &[
-    "/",
-    "//",
-    "/*",
-    "/.",
-    "/..",
-    "~",
-    "~/",
-    "~/*",
-    "$home",
-    "${home}",
-    "$home/",
-    "${home}/",
-    "$home/*",
-    "${home}/*",
-    "$pwd",
-    "${pwd}",
+
+/// Segment standing in for the user's home directory. It is one component under
+/// `/`, so `~/..` and `$HOME/..` collapse to root while `$HOME/tmp/cache` keeps
+/// the depth that makes it a scoped delete.
+const HOME_SEGMENT: &str = "@home";
+
+/// System directories whose removal is never a scoped delete. `/tmp` is absent
+/// on purpose: `find /tmp … -delete` is an ordinary cleanup.
+const PROTECTED_ROOT_ENTRIES: &[&str] = &[
+    "bin", "boot", "dev", "etc", "home", "lib", "lib64", "proc", "root", "sbin", "sys", "usr",
+    "var",
 ];
 
 fn has_block_device_redirect(cmd: &str) -> bool {
@@ -221,10 +221,121 @@ fn is_block_device_path(path: &str) -> bool {
     BLOCK_DEVICES.iter().any(|dev| p.starts_with(dev))
 }
 
+/// Expands the leading home / cwd spellings the shell would expand so the
+/// result can be normalized as a path. `None` means a `${HOME…}` / `${PWD…}`
+/// form we cannot resolve lexically (for example `${HOME:0:1}`, which is `/`).
+fn expand_target(raw: &str) -> Option<String> {
+    let t = raw.trim();
+    if let Some(rest) = t.strip_prefix("${home}") {
+        return Some(home_path(rest));
+    }
+    if let Some(rest) = t.strip_prefix("$home") {
+        if rest.is_empty() || rest.starts_with('/') {
+            return Some(home_path(rest));
+        }
+    }
+    if let Some(rest) = t.strip_prefix("${pwd}") {
+        return Some(cwd_path(rest));
+    }
+    if let Some(rest) = t.strip_prefix("$pwd") {
+        if rest.is_empty() || rest.starts_with('/') {
+            return Some(cwd_path(rest));
+        }
+    }
+    if t.starts_with("${home") || t.starts_with("${pwd") {
+        // `${HOME:0:1}`, `${HOME##*/}`, …: an unresolved expansion of a root
+        // variable. Treat it as root-equivalent instead of guessing.
+        return None;
+    }
+    if t == "~" {
+        return Some(format!("/{HOME_SEGMENT}"));
+    }
+    if let Some(rest) = t.strip_prefix("~/") {
+        return Some(format!("/{HOME_SEGMENT}/{rest}"));
+    }
+    if let Some(rest) = t.strip_prefix('~') {
+        // `~user` is another account's home: still a single root entry.
+        return Some(format!("/{HOME_SEGMENT}{rest}"));
+    }
+    Some(t.to_string())
+}
+
+fn home_path(rest: &str) -> String {
+    match rest.strip_prefix('/') {
+        Some(tail) if !tail.is_empty() => format!("/{HOME_SEGMENT}/{tail}"),
+        _ if rest.is_empty() || rest == "/" => format!("/{HOME_SEGMENT}"),
+        // `${HOME}suffix` is a sibling name of the home directory, not inside it.
+        _ => format!("/{HOME_SEGMENT}{rest}"),
+    }
+}
+
+fn cwd_path(rest: &str) -> String {
+    let tail = rest.trim_start_matches('/');
+    if tail.is_empty() {
+        ".".to_string()
+    } else {
+        tail.to_string()
+    }
+}
+
+/// Lexically resolves a path: repeated slashes and `.` vanish, `..` pops the
+/// previous segment and is clamped at root (`/..` is `/`). Returns whether the
+/// path is absolute and its remaining segments.
+fn normalize_segments(path: &str) -> (bool, Vec<String>) {
+    let absolute = path.starts_with('/');
+    let mut segments: Vec<String> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if segments.last().is_some_and(|last| last.as_str() != "..") {
+                    segments.pop();
+                } else if !absolute {
+                    segments.push("..".to_string());
+                }
+            }
+            other => segments.push(other.to_string()),
+        }
+    }
+    (absolute, segments)
+}
+
+fn segment_is_glob(segment: &str) -> bool {
+    segment.contains('*')
+        || segment.contains('?')
+        || segment.contains('[')
+        || segment.contains(']')
+        || segment.contains('{')
+        || segment.contains('}')
+}
+
+/// True when deleting/mutating the target can reach root, the home directory or
+/// a glob over either. Backs the `rm`, `find`, `chmod`/`chown` and wipe checks.
 fn is_dangerous_root_target(target: &str) -> bool {
     let t = target.trim();
-    // `${HOME:0:1}` expands to `/`; substring expansions of root vars are unsafe.
-    ROOT_TARGETS.contains(&t) || t.starts_with("${home:") || t.starts_with("${pwd:")
+    if t.is_empty() {
+        return false;
+    }
+    let Some(expanded) = expand_target(t) else {
+        return true;
+    };
+    let (absolute, segments) = normalize_segments(&expanded);
+    if !absolute {
+        // `.`, `./`, `$PWD` and `..` name the working directory or its parent.
+        return segments.is_empty() || segments.iter().all(|s| s == "..");
+    }
+    // `/` after resolution, the home directory itself (`~`, `$HOME`) or a
+    // system directory reached through `..` (`/home/user/..`).
+    if segments.is_empty()
+        || (segments.len() == 1
+            && (segments[0].starts_with(HOME_SEGMENT)
+                || PROTECTED_ROOT_ENTRIES.contains(&segments[0].as_str())))
+    {
+        return true;
+    }
+    // A glob in one of the first two levels matches entries of `/` or of a
+    // top-level directory (`/*`, `/*/*`, `/home/*`, `/etc/../*`).
+    segment_is_glob(&segments[0]) || (segments.len() >= 2 && segment_is_glob(&segments[1]))
 }
 
 fn is_system_power_command(tokens: &[String]) -> bool {
@@ -331,114 +442,5 @@ fn is_truncate_block_device(tokens: &[String]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::blocked_pattern;
-
-    fn assert_blocked(cases: &[&str]) {
-        for command in cases {
-            assert!(
-                blocked_pattern(command).is_some(),
-                "{command} must be blocked"
-            );
-        }
-    }
-
-    #[test]
-    fn destructive_commands_are_refused_server_side() {
-        assert!(blocked_pattern("rm -rf /").is_some());
-        assert!(blocked_pattern("sudo SHUTDOWN now").is_some());
-        assert!(blocked_pattern("dd if=/dev/zero of=/dev/sda").is_some());
-        assert!(blocked_pattern(":(){ :|:& };:").is_some());
-    }
-
-    #[test]
-    fn documented_bypasses_are_blocked() {
-        let cases = [
-            "rm -rf ~",
-            "rm -rf $HOME",
-            "rm -rf ${HOME}",
-            "rm -rf -- /",
-            "rm -rf --no-preserve-root /",
-            "rm  -rf   /",
-            "rm -rf '/'",
-            "rm -rf \"/\"",
-            "dd of=/dev/sda if=/dev/zero",
-            ">/dev/sda",
-            "echo hi >/dev/nvme0n1",
-            "shred -u /dev/sda",
-            "wipefs -a /dev/sda",
-            "find / -delete",
-            "find ~ -delete",
-            "find / -exec rm -rf {} \\;",
-            "chmod -R 000 $HOME",
-            "chown -R nobody:nogroup /",
-            "truncate -s 0 /dev/sda",
-            "mkfs.ext4 /dev/sda",
-            "halt",
-            "poweroff",
-        ];
-        assert_blocked(&cases);
-    }
-
-    #[test]
-    fn issue_2738_recursive_delete_without_force_is_blocked() {
-        assert_blocked(&[
-            "rm -r /",
-            "rm -r ~",
-            "rm -r ~/",
-            "rm -r $HOME",
-            "rm -r ${HOME}",
-            "rm -r ${HOME}/",
-            "rm -R /",
-            "rm --recursive /",
-            "rm -r /*",
-            "rm -r /dev/sda",
-        ]);
-    }
-
-    #[test]
-    fn shell_wrappers_are_peeled() {
-        assert_blocked(&[
-            "sh -c 'rm -r /'",
-            "bash -c \"rm -rf ~\"",
-            "/bin/sh -c \"rm -rf $HOME\"",
-            "sudo -u root sh -c 'rm -r /'",
-            "env VAR=1 rm -r /",
-            "sh -c 'shutdown now'",
-            "bash -c 'init 0'",
-            "sh -c 'mkfs.ext4 /dev/sda'",
-            "sh -c ':(){ :|:& };:'",
-        ]);
-    }
-
-    #[test]
-    fn quoting_and_expansion_bypasses_are_blocked() {
-        assert_blocked(&[
-            "rm -r'f' /",
-            "rm -'r'f /",
-            "r''m -rf /",
-            "rm -rf' '/'",
-            "rm -rf ${IFS}/",
-            "rm -rf $IFS/",
-            "rm -r ${HOME:0:1}",
-            "sh -c 'rm -r' -- /",
-        ]);
-    }
-
-    #[test]
-    fn ordinary_commands_are_not_blocked() {
-        for command in [
-            "ls -la",
-            "python3 make_pdf.py",
-            "echo hi",
-            "git status",
-            "rm file.txt",
-            "find . -name '*.tmp'",
-            "rm -r /tmp/build",
-            "dd if=/dev/zero of=/tmp/file bs=1M",
-            "find /tmp -name '*.log' -delete",
-        ] {
-            assert_eq!(blocked_pattern(command), None, "{command} must be allowed");
-        }
-    }
-}
+#[path = "terminal_rules_tests.rs"]
+mod tests;

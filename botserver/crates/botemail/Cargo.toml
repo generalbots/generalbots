@@ -17,6 +17,9 @@ botschema = { workspace = true, features = ["mail", "people"] }
 botlib = { workspace = true, features = ["database"] }
 botsecurity-auth = { workspace = true }
 botsecurity-core = { workspace = true }
+botsecurity-crypto = { workspace = true }
+aes-gcm = { workspace = true }
+rand = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "uuid", "serde_json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

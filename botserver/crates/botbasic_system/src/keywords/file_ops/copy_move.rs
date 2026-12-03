@@ -56,8 +56,12 @@ pub async fn execute_copy(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let source_key = loc.key_for(source);
-    let dest_key = loc.key_for(destination);
+    let source_key = loc
+        .checked_key_for(source)
+        .map_err(|e| format!("COPY rejected source path: {e}"))?;
+    let dest_key = loc
+        .checked_key_for(destination)
+        .map_err(|e| format!("COPY rejected destination path: {e}"))?;
 
     client
         .copy_object(&bucket_name, &source_key, &dest_key).await
@@ -196,7 +200,9 @@ pub async fn read_from_local(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(path);
+    let key = loc
+        .checked_key_for(path)
+        .map_err(|e| format!("local read rejected path: {e}"))?;
 
     let bytes = client
         .get_object(&bucket_name, &key)
@@ -216,7 +222,9 @@ pub async fn write_to_local(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(path);
+    let key = loc
+        .checked_key_for(path)
+        .map_err(|e| format!("local write rejected path: {e}"))?;
 
     client
         .put_object(&bucket_name, &key, content.to_vec(), None)

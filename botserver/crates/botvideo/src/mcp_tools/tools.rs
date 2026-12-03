@@ -1,5 +1,11 @@
 //! MCP tool implementations for botvideo. Each function accepts a
 //! deserialized input payload and returns a [`McpToolResponse`] envelope.
+//!
+//! Every tool takes the verified [`ProjectScope`] of the calling session
+//! (GHSA-rp5g-2pq5-ghh7): a project is created with the caller's tenant and
+//! creator, and every project id in the input is authorized against that
+//! scope before it is read or written. A foreign id is refused exactly like a
+//! missing one, so a tool call cannot probe another tenant.
 
 use std::sync::Arc;
 
@@ -7,13 +13,30 @@ use tracing::info;
 use uuid::Uuid;
 
 use crate::engine::CaptionRequest;
-use crate::engine::VideoEngine;
+use crate::engine::{ProjectScope, VideoEngine};
 use crate::requests::*;
 use crate::routes::DbPool;
 
 use super::types::*;
 
+/// Refusal message when the caller does not own the project.
+async fn project_refusal(
+    engine: &VideoEngine,
+    scope: &ProjectScope,
+    project_id: Uuid,
+) -> Option<&'static str> {
+    match engine.load_owned_project(scope, project_id).await {
+        Ok(_) => None,
+        Err(diesel::result::Error::NotFound) => Some("Project not found"),
+        Err(e) => {
+            log::error!("MCP: project lookup failed: {e}");
+            Some("Could not load the project")
+        }
+    }
+}
+
 pub async fn create_video_project_tool(
+    scope: &ProjectScope,
     db: DbPool,
     input: CreateVideoProjectInput,
 ) -> McpToolResponse<CreateProjectOutput> {
@@ -26,9 +49,12 @@ pub async fn create_video_project_tool(
         fps: input.fps,
     };
 
-    match engine.create_project(None, None, req).await {
+    match engine.create_project(scope, req).await {
         Ok(project) => {
-            info!("MCP: Created video project {} ({})", project.name, project.id);
+            info!(
+                "MCP: Created video project {} ({})",
+                project.name, project.id
+            );
             McpToolResponse::ok(CreateProjectOutput {
                 project_id: project.id.to_string(),
                 name: project.name,
@@ -38,12 +64,13 @@ pub async fn create_video_project_tool(
         }
         Err(e) => {
             log::error!("MCP: Failed to create video project: {e}");
-            McpToolResponse::err(format!("Failed to create project: {e}"))
+            McpToolResponse::err("Could not create the project")
         }
     }
 }
 
 pub async fn add_video_clip_tool(
+    scope: &ProjectScope,
     db: DbPool,
     input: AddVideoClipInput,
 ) -> McpToolResponse<AddClipOutput> {
@@ -53,6 +80,9 @@ pub async fn add_video_clip_tool(
     };
 
     let engine = VideoEngine::new(db);
+    if let Some(refusal) = project_refusal(&engine, scope, project_id).await {
+        return McpToolResponse::err(refusal);
+    }
     let req = AddClipRequest {
         name: input.name,
         source_url: input.source_url,
@@ -73,12 +103,13 @@ pub async fn add_video_clip_tool(
         }
         Err(e) => {
             log::error!("MCP: Failed to add clip: {e}");
-            McpToolResponse::err(format!("Failed to add clip: {e}"))
+            McpToolResponse::err("Could not add the clip")
         }
     }
 }
 
 pub async fn generate_captions_tool(
+    scope: &ProjectScope,
     db: DbPool,
     input: GenerateCaptionsInput,
 ) -> McpToolResponse<GenerateCaptionsOutput> {
@@ -88,6 +119,9 @@ pub async fn generate_captions_tool(
     };
 
     let engine = VideoEngine::new(db);
+    if let Some(refusal) = project_refusal(&engine, scope, project_id).await {
+        return McpToolResponse::err(refusal);
+    }
 
     let transcription = match engine
         .transcribe_audio(project_id, None, input.language.clone())
@@ -96,7 +130,7 @@ pub async fn generate_captions_tool(
         Ok(t) => t,
         Err(e) => {
             log::error!("MCP: Transcription failed: {e}");
-            return McpToolResponse::err(format!("Transcription failed: {e}"));
+            return McpToolResponse::err("Transcription failed");
         }
     };
 
@@ -119,7 +153,11 @@ pub async fn generate_captions_tool(
         .await
     {
         Ok(layers) => {
-            info!("MCP: Generated {} captions for project {}", layers.len(), project_id);
+            info!(
+                "MCP: Generated {} captions for project {}",
+                layers.len(),
+                project_id
+            );
             McpToolResponse::ok(GenerateCaptionsOutput {
                 project_id: project_id.to_string(),
                 captions_count: layers.len(),
@@ -129,12 +167,13 @@ pub async fn generate_captions_tool(
         }
         Err(e) => {
             log::error!("MCP: Failed to generate captions: {e}");
-            McpToolResponse::err(format!("Failed to generate captions: {e}"))
+            McpToolResponse::err("Could not generate captions")
         }
     }
 }
 
 pub async fn export_video_tool(
+    scope: &ProjectScope,
     db: DbPool,
     cache: Option<Arc<redis::Client>>,
     input: ExportVideoInput,
@@ -145,6 +184,9 @@ pub async fn export_video_tool(
     };
 
     let engine = VideoEngine::new(db);
+    if let Some(refusal) = project_refusal(&engine, scope, project_id).await {
+        return McpToolResponse::err(refusal);
+    }
     let format = input.format.clone().unwrap_or_else(|| "mp4".to_string());
     let quality = input.quality.clone().unwrap_or_else(|| "high".to_string());
 
@@ -156,7 +198,10 @@ pub async fn export_video_tool(
 
     match engine.start_export(project_id, req, cache.as_ref()).await {
         Ok(export) => {
-            info!("MCP: Started export {} for project {}", export.id, project_id);
+            info!(
+                "MCP: Started export {} for project {}",
+                export.id, project_id
+            );
             McpToolResponse::ok(ExportVideoOutput {
                 export_id: export.id.to_string(),
                 project_id: export.project_id.to_string(),
@@ -167,12 +212,13 @@ pub async fn export_video_tool(
         }
         Err(e) => {
             log::error!("MCP: Failed to start export: {e}");
-            McpToolResponse::err(format!("Failed to start export: {e}"))
+            McpToolResponse::err("Could not start the export")
         }
     }
 }
 
 pub async fn add_text_overlay_tool(
+    scope: &ProjectScope,
     db: DbPool,
     input: AddTextOverlayInput,
 ) -> McpToolResponse<AddTextOverlayOutput> {
@@ -182,6 +228,9 @@ pub async fn add_text_overlay_tool(
     };
 
     let engine = VideoEngine::new(db);
+    if let Some(refusal) = project_refusal(&engine, scope, project_id).await {
+        return McpToolResponse::err(refusal);
+    }
     let start_ms = input.at_ms.unwrap_or(0);
     let duration_ms = input.duration_ms.unwrap_or(5000);
     let end_ms = start_ms + duration_ms;
@@ -206,7 +255,10 @@ pub async fn add_text_overlay_tool(
 
     match engine.add_layer(project_id, req).await {
         Ok(layer) => {
-            info!("MCP: Added text overlay {} to project {}", layer.id, project_id);
+            info!(
+                "MCP: Added text overlay {} to project {}",
+                layer.id, project_id
+            );
             McpToolResponse::ok(AddTextOverlayOutput {
                 layer_id: layer.id.to_string(),
                 project_id: layer.project_id.to_string(),
@@ -217,12 +269,13 @@ pub async fn add_text_overlay_tool(
         }
         Err(e) => {
             log::error!("MCP: Failed to add text overlay: {e}");
-            McpToolResponse::err(format!("Failed to add text overlay: {e}"))
+            McpToolResponse::err("Could not add the text overlay")
         }
     }
 }
 
 pub async fn add_audio_track_tool(
+    scope: &ProjectScope,
     db: DbPool,
     input: AddAudioTrackInput,
 ) -> McpToolResponse<AddAudioTrackOutput> {
@@ -232,7 +285,13 @@ pub async fn add_audio_track_tool(
     };
 
     let engine = VideoEngine::new(db);
-    let track_type = input.track_type.clone().unwrap_or_else(|| "music".to_string());
+    if let Some(refusal) = project_refusal(&engine, scope, project_id).await {
+        return McpToolResponse::err(refusal);
+    }
+    let track_type = input
+        .track_type
+        .clone()
+        .unwrap_or_else(|| "music".to_string());
 
     let req = AddAudioRequest {
         name: input.name,
@@ -245,7 +304,10 @@ pub async fn add_audio_track_tool(
 
     match engine.add_audio_track(project_id, req).await {
         Ok(track) => {
-            info!("MCP: Added audio track {} to project {}", track.id, project_id);
+            info!(
+                "MCP: Added audio track {} to project {}",
+                track.id, project_id
+            );
             McpToolResponse::ok(AddAudioTrackOutput {
                 track_id: track.id.to_string(),
                 project_id: track.project_id.to_string(),
@@ -255,7 +317,7 @@ pub async fn add_audio_track_tool(
         }
         Err(e) => {
             log::error!("MCP: Failed to add audio track: {e}");
-            McpToolResponse::err(format!("Failed to add audio track: {e}"))
+            McpToolResponse::err("Could not add the audio track")
         }
     }
 }

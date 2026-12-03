@@ -1,11 +1,13 @@
-use axum::extract::{Path, State};
+use axum::extract::{Extension, Path, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse};
 use std::sync::Arc;
 
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use uuid::Uuid;
 
 use crate::engine::VideoEngine;
+use crate::engine::{require_project, scope_for};
 use crate::requests::*;
 use crate::responses::*;
 use crate::routes::AppState;
@@ -55,10 +57,19 @@ pub async fn list_templates(State(_state): State<Arc<AppState>>) -> impl IntoRes
 
 pub async fn apply_template_handler(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<ApplyTemplateRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    // Applying a template writes clips into the project.
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
     let customizations = req.customizations.map(|h| serde_json::json!(h));
 
     match engine
@@ -81,10 +92,19 @@ pub async fn apply_template_handler(
 
 pub async fn chat_edit(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
     axum::Json(req): axum::Json<ChatEditRequest>,
 ) -> impl IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    // A chat command mutates the timeline, so it is an owner-only write.
+    if let Err(rejection) = require_project(&engine, &scope, project_id).await {
+        return rejection;
+    }
     match engine
         .process_chat_command(project_id, &req.message, req.playhead_ms, req.selection)
         .await

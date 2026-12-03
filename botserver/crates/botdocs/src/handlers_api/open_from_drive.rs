@@ -1,0 +1,141 @@
+//! `POST /api/docs/open-from-drive` (#3172).
+//!
+//! Split from `crud.rs` to keep every file under the 450-line limit. The
+//! tenant gate is the one in [`botdrive::tenant_access`], shared with the other
+//! Drive readers.
+
+use crate::auth::DocUser;
+use crate::state::DocState;
+use crate::types::Document;
+use axum::{extract::State, http::StatusCode, Json};
+use std::sync::Arc;
+
+/// Open a file the caller is allowed to read from Drive inside the docs editor.
+///
+/// The request names a bucket, but the name is only a *request*: it is checked
+/// against the caller's tenant (personal, instance default, own org buckets)
+/// before the repository is touched, and a foreign bucket is refused with 403
+/// (#3172). Reads the object bytes from OtterIO/S3 and converts binary office
+/// formats (.docx/.doc/.odt/.rtf) to HTML so the content is editable. Plain text
+/// files (.txt/.md/.html) are used as-is.
+pub async fn handle_open_from_drive(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Json(req): Json<crate::types::OpenFromDriveRequest>,
+) -> Result<Json<Document>, (StatusCode, Json<serde_json::Value>)> {
+    let bucket = req.bucket.trim();
+    if bucket.is_empty() || req.path.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "bucket and path are required" })),
+        ));
+    }
+
+    // #3172 — the Drive repository applies no per-user bucket scoping, so the
+    // tenant gate has to run here, before `get_object`. Deny means 403; there is
+    // deliberately no fallback to another bucket.
+    let access = botdrive::tenant_access::authorize(
+        state.pool.as_ref(),
+        botdrive::tenant_access::BucketRequest::new(user.id(), &state.bucket_name, bucket),
+    );
+    if !access.is_allowed() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Access denied for this bucket" })),
+        ));
+    }
+    // Same tenant is not the same user: a `users/<other>/...` key must not be
+    // readable just because the bucket is shared (#3172 "path scoped").
+    let owner = crate::storage_core::sanitize_owner(user.id());
+    if !botdrive::tenant_access::path_belongs_to_owner(&req.path, &owner) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Access denied for this path" })),
+        ));
+    }
+
+    let bytes = match state.drive.get_object(bucket, &req.path).await {
+        Ok(b) => b,
+        Err(e) => {
+            // The drive error text names the bucket and object path; the client
+            // only needs the lookup result. The detail goes to the log.
+            log::warn!(
+                "docs editor: drive read of {}/{} failed: {}",
+                bucket,
+                req.path,
+                e
+            );
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "File not found in drive" })),
+            ));
+        }
+    };
+
+    let file_name = req.path.rsplit('/').next().unwrap_or(&req.path).to_string();
+    let ext = file_name.rsplit('.').next().unwrap_or("").to_lowercase();
+
+    let content = match ext.as_str() {
+        // #2254 — a PDF opened from Drive becomes editable paragraphs.
+        "pdf" => match crate::import_pdf::pdf_to_editor_html(&bytes) {
+            Ok(html) => html,
+            Err(e) => {
+                log::warn!("docs editor: PDF import of {} failed: {e}", req.path);
+                return Err((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({ "error": e })),
+                ));
+            }
+        },
+        "docx" | "doc" | "odt" | "rtf" => match crate::storage::convert_docx_to_html(&bytes) {
+            Ok(html) => html,
+            Err(e) => {
+                log::error!("Failed to convert {} to HTML: {}", req.path, e);
+                return Err((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(
+                        serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::crud", None) }),
+                    ),
+                ));
+            }
+        },
+        "txt" | "md" | "html" | "htm" | "json" | "xml" | "csv" => {
+            String::from_utf8_lossy(&bytes).into_owned()
+        }
+        _ => {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(
+                    serde_json::json!({ "error": format!("Unsupported file type for docs editor: .{ext}") }),
+                ),
+            ));
+        }
+    };
+
+    let now = chrono::Utc::now();
+    let title = file_name
+        .rsplit('.')
+        .next_back()
+        .map(|stem| file_name.trim_end_matches(&format!(".{stem}")).to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(file_name.clone());
+
+    Ok(Json(Document {
+        id: format!("drive-{}", req.path.replace(['/', '.', ':'], "-")),
+        title,
+        content,
+        owner_id: user.id().to_string(),
+        storage_path: format!("{}/{}", bucket, req.path),
+        created_at: now,
+        updated_at: now,
+        collaborators: Vec::new(),
+        version: 1,
+        track_changes: None,
+        comments: None,
+        footnotes: None,
+        endnotes: None,
+        styles: None,
+        toc: None,
+        track_changes_enabled: false,
+    }))
+}

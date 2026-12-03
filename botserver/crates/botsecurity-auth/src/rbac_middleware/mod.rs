@@ -26,6 +26,7 @@ mod admin_group;
 mod manager;
 mod middleware;
 mod routes_admin;
+mod routes_admin_database;
 mod routes_public;
 mod routes_user;
 mod types;
@@ -65,6 +66,7 @@ pub fn build_default_route_permissions() -> Vec<RoutePermission> {
     routes.extend(routes_user::authenticated_routes());
     routes.extend(routes_user::ui_routes());
     routes.extend(routes_admin::admin_routes());
+    routes.extend(routes_admin_database::database_routes());
     routes.extend(routes_admin::rbac_self_service_routes());
     routes.extend(routes_admin::super_admin_routes());
     routes

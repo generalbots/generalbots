@@ -32,7 +32,7 @@ use log::trace;
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tar::Archive;
 use uuid::Uuid;
@@ -78,7 +78,9 @@ pub async fn execute_compress(
     let archive_content = fs::read(&archive_path)?;
     let client = state.drive_repository().ok_or("S3 client not configured")?;
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(archive_name);
+    let key = loc
+        .checked_key_for(archive_name)
+        .map_err(|e| format!("COMPRESS rejected archive path: {e}"))?;
 
     client
         .put_object(&bucket_name, &key, archive_content, None)
@@ -133,34 +135,11 @@ fn safe_archive_filename(name: &str) -> Result<String, Box<dyn Error + Send + Sy
     Ok(file_name.to_string())
 }
 
+/// #3175 — the single validator now lives in `botbasic_core`; this wrapper
+/// only adapts the typed error to the boxed one the archive keywords use.
 fn validate_relative_path(input: &str) -> Result<String, Box<dyn Error + Send + Sync>> {
-    if input.is_empty() || input.contains('\0') {
-        return Err("Invalid path".into());
-    }
-    let path = Path::new(input);
-    if path.is_absolute() {
-        return Err("Absolute paths are not allowed".into());
-    }
-    let mut parts: Vec<String> = Vec::new();
-    for component in path.components() {
-        match component {
-            Component::Normal(part) => {
-                let s = part.to_str().ok_or("Invalid path")?;
-                if s.is_empty() || s == "." || s == ".." {
-                    return Err("Invalid path".into());
-                }
-                parts.push(s.to_string());
-            }
-            Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err("Path traversal is not allowed".into());
-            }
-        }
-    }
-    if parts.is_empty() {
-        return Err("Invalid path".into());
-    }
-    Ok(parts.join("/"))
+    botbasic_core::utils::normalize_drive_relative_path(input)
+        .map_err(|e| format!("Invalid path: {e}").into())
 }
 
 fn join_destination(
@@ -223,7 +202,9 @@ pub async fn execute_extract(
     };
     let bucket_name = loc.bucket.clone();
     let safe_archive = safe_archive_filename(archive)?;
-    let archive_key = loc.key_for(archive);
+    let archive_key = loc
+        .checked_key_for(archive)
+        .map_err(|e| format!("EXTRACT rejected archive path: {e}"))?;
 
     let data = client
         .get_object(&bucket_name, &archive_key)
@@ -263,7 +244,9 @@ pub async fn execute_extract(
             total_bytes = total_bytes.saturating_add(content.len() as u64);
             entries += 1;
 
-            let dest_key = loc.key_for(&dest_path);
+            let dest_key = loc
+                .checked_key_for(&dest_path)
+                .map_err(|e| format!("EXTRACT rejected entry path: {e}"))?;
             client
                 .put_object(&bucket_name, &dest_key, content, None)
                 .await
@@ -299,7 +282,9 @@ pub async fn execute_extract(
             total_bytes = total_bytes.saturating_add(content.len() as u64);
             entries += 1;
 
-            let dest_key = loc.key_for(&dest_path);
+            let dest_key = loc
+                .checked_key_for(&dest_path)
+                .map_err(|e| format!("EXTRACT rejected entry path: {e}"))?;
             client
                 .put_object(&bucket_name, &dest_key, content, None)
                 .await

@@ -130,20 +130,28 @@ fn tokens_are_refreshed_when_they_are_expired_or_about_to_expire() {
 }
 
 #[test]
-fn encode_secret_matches_the_rfc_4648_standard_vectors() {
-    let vectors = [
-        ("", ""),
-        ("f", "Zg=="),
-        ("fo", "Zm8="),
-        ("foo", "Zm9v"),
-        ("foob", "Zm9vYg=="),
-        ("fooba", "Zm9vYmE="),
-        ("foobar", "Zm9vYmFy"),
-    ];
-    for (plain, encoded) in vectors {
-        assert_eq!(encode_secret(plain), encoded, "plain {plain}");
-        assert_eq!(decode_secret(encoded), Ok(plain.to_string()));
-    }
+fn encode_secret_seals_with_the_versioned_envelope() {
+    let sealed = encode_secret("suite-session-token");
+
+    assert!(sealed.starts_with("v1:"), "{sealed}");
+    assert_ne!(sealed, "c3VpdGUtc2Vzc2lvbi10b2tlbg==", "Base64 is reversible");
+    assert_eq!(decode_secret(&sealed), Ok("suite-session-token".to_string()));
+    assert_ne!(
+        encode_secret("suite-session-token"),
+        sealed,
+        "each row must use a fresh nonce"
+    );
+    assert_eq!(encode_secret(""), "");
+    assert_eq!(decode_secret(""), Ok(String::new()));
+}
+
+#[test]
+fn decode_secret_accepts_legacy_base64_rows() {
+    use base64::Engine as _;
+
+    let legacy = base64::engine::general_purpose::STANDARD.encode("legacy-password");
+
+    assert_eq!(decode_secret(&legacy), Ok("legacy-password".to_string()));
 }
 
 #[test]

@@ -17,7 +17,6 @@
 //! General Bots mail accounts can also reuse the suite's Zitadel session token,
 //! stored directly by the account connect flow with provider `zitadel`.
 
-use base64::{engine::general_purpose, Engine as _};
 use chrono::{DateTime, Duration, Utc};
 use diesel::prelude::*;
 use serde::Deserialize;
@@ -325,11 +324,12 @@ pub fn resolve_credentials(
     let provider = MailOAuthProvider::parse(&provider_name)
         .ok_or_else(|| format!("Unknown OAuth2 provider '{provider_name}'"))?;
 
-    let stored_token = account
-        .access_token_encrypted
-        .as_deref()
-        .map(decode_secret)
-        .transpose()?;
+    // An empty column (or one whose seal failed) means "no token": refresh or
+    // ask the user to reconnect, never send an empty bearer credential.
+    let stored_token = match account.access_token_encrypted.as_deref() {
+        Some(value) if !value.trim().is_empty() => Some(decode_secret(value)?),
+        _ => None,
+    };
     let token_is_usable = matches!(
         (stored_token.as_ref(), account.token_expires_at),
         (Some(_), Some(expiry)) if expiry > Utc::now() + Duration::seconds(EXPIRY_SKEW_SECS)
@@ -399,22 +399,23 @@ fn persist_tokens(
     Ok(())
 }
 
-/// Encodes a password or token for storage.
+/// Seals a password or token for storage (`crate::secret_box`).
 ///
-/// This matches the encoding already used for `password_encrypted`; moving both
-/// to real encryption at rest is tracked separately, since changing the format
-/// requires migrating every stored credential.
+/// Legacy Base64 rows stay readable and are migrated by their next write. A
+/// seal failure yields an empty value, which every caller already treats as
+/// "reconnect the mailbox"; the secret is never stored unencrypted.
 #[must_use]
 pub fn encode_secret(value: &str) -> String {
-    general_purpose::STANDARD.encode(value.as_bytes())
+    crate::secret_box::seal(value).unwrap_or_else(|error| {
+        log::error!("Mail credential could not be encrypted at rest: {error}");
+        String::new()
+    })
 }
 
-/// Decodes a stored password or token.
+/// Decodes a stored credential: the versioned envelope or pre-fix Base64. A
+/// tampered envelope fails authentication instead of yielding plaintext.
 fn decode_secret(value: &str) -> Result<String, String> {
-    let bytes = general_purpose::STANDARD
-        .decode(value)
-        .map_err(|e| format!("Stored credential could not be decoded: {e}"))?;
-    String::from_utf8(bytes).map_err(|e| format!("Stored credential is not valid UTF-8: {e}"))
+    crate::secret_box::open(value)
 }
 
 async fn post_token_request(url: &str, form: &[(&str, &str)]) -> Result<TokenSet, String> {

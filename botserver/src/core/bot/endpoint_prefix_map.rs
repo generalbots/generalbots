@@ -106,6 +106,13 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
 
 /// Prefixes that are infrastructure rather than an app surface: they have no
 /// owning application, so no curated verb is expected for them.
+///
+/// #3104 — `/api/migration` and `/api/translation` are mounted platform-depth
+/// surfaces: the guided importer has no suite app yet and the translation
+/// workspace is a panel inside Docs. Both are reachable from chat through the
+/// declarative catalog tables (`api_catalog::migration_verbs` and
+/// `translation_verbs`), not through a curated app verb, so they belong here
+/// rather than in `ENDPOINT_PREFIX_APPS`.
 pub(crate) static PLATFORM_ENDPOINT_PREFIXES: &[&str] = &[
     "/api/activity",
     "/api/auth",
@@ -115,6 +122,7 @@ pub(crate) static PLATFORM_ENDPOINT_PREFIXES: &[&str] = &[
     "/api/features",
     "/api/i18n",
     "/api/manifest",
+    "/api/migration",
     "/api/oauth",
     "/api/product",
     "/api/services",
@@ -122,6 +130,7 @@ pub(crate) static PLATFORM_ENDPOINT_PREFIXES: &[&str] = &[
     "/api/setup",
     "/api/system",
     "/api/telegram",
+    "/api/translation",
     "/api/ui",
     "/api/v2",
     "/cloud",

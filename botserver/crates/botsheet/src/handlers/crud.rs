@@ -9,8 +9,8 @@ use crate::storage::import::{
 };
 use crate::storage::retains_snapshot;
 use crate::types::{
-    LoadFromDriveRequest, LoadQuery, SaveRequest, SaveResponse, SearchQuery, ShareRequest,
-    Spreadsheet, SpreadsheetMetadata,
+    LoadQuery, SaveRequest, SaveResponse, SearchQuery, ShareRequest, Spreadsheet,
+    SpreadsheetMetadata,
 };
 use crate::ui_fragments::Lang;
 use axum::{
@@ -131,12 +131,30 @@ pub async fn handle_load_sheet(
     Ok(Json(sheet))
 }
 
+/// Body of `POST /api/sheet/load-from-drive`.
+///
+/// `path` names the file; `bucket` names the Drive bucket the user selected.
+/// The bucket is a request, never an authority: it is resolved against the
+/// caller's tenant by [`crate::tenant_access`] and a foreign bucket answers
+/// `403` (#3173).
+#[derive(serde::Deserialize)]
+pub struct LoadFromDriveBody {
+    #[serde(default)]
+    bucket: Option<String>,
+    path: String,
+}
+
 pub async fn handle_load_from_drive(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     headers: HeaderMap,
-    Json(req): Json<LoadFromDriveRequest>,
+    Json(req): Json<LoadFromDriveBody>,
 ) -> Result<Json<Spreadsheet>, (StatusCode, Json<serde_json::Value>)> {
+    let user_id = resolve_user_id(user.as_deref())?;
+    // #3173 — resolve (and validate) the bucket BEFORE the repository read.
+    let bucket = crate::tenant_access::resolve_tenant_bucket(&user_id, req.bucket.as_deref())?;
+    crate::tenant_access::ensure_owner_path(&user_id, &req.path)?;
+
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -145,17 +163,12 @@ pub async fn handle_load_from_drive(
     })?;
 
     let bytes = drive
-        .get_object(&req.bucket, &req.path)
+        .get_object(&bucket, &req.path)
         .await
         .map_err(|e| {
             // The drive error names the bucket and object path — log it and answer
             // with the lookup result only.
-            log::warn!(
-                "sheet load: drive read of {}/{} failed: {}",
-                req.bucket,
-                req.path,
-                e
-            );
+            log::warn!("sheet load: drive read of {}/{} failed: {}", bucket, req.path, e);
             (
                 StatusCode::NOT_FOUND,
                 Json(serde_json::json!({ "error": "File not found" })),
@@ -206,10 +219,9 @@ pub async fn handle_load_from_drive(
         }
     };
 
-    let user_id = resolve_user_id(user.as_deref())?;
     // Deterministic working-copy id: SHA-256(bucket|path) truncated to a v4
     // UUID, so reopening the same source reuses its prior edits.
-    let digest = sha2::Sha256::digest(format!("{}|{}", req.bucket, req.path).as_bytes());
+    let digest = sha2::Sha256::digest(format!("{}|{}", bucket, req.path).as_bytes());
     let mut id_bytes = [0u8; 16];
     id_bytes.copy_from_slice(&digest[..16]);
     let sheet_id = Uuid::from_bytes(id_bytes).to_string();
@@ -231,7 +243,7 @@ pub async fn handle_load_from_drive(
         updated_at: Utc::now(),
         named_ranges: None,
         external_links: None,
-        source_bucket: Some(req.bucket.clone()),
+        source_bucket: Some(bucket.clone()),
         source_path: Some(req.path.clone()),
         // Retain the original package for the save-back merge (#788).
         // #2043 — keep it for .ods/.xls too: the snapshot is what makes the

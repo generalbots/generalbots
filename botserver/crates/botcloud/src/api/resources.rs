@@ -118,15 +118,32 @@ pub(crate) async fn provision_compute_resource(
 /// `DELETE /api/cloud/organizations/{org_id}/workspaces/{ws_id}/resources/{res_id}`
 pub(crate) async fn remove_resource(
     State(service): State<Arc<SaasService>>,
-    axum::extract::Path((_org_id, _ws_id, res_id_param)): axum::extract::Path<(Uuid, Uuid, Uuid)>,
+    headers: HeaderMap,
+    axum::extract::Path((org_id_param, ws_id_param, res_id_param)): axum::extract::Path<(Uuid, Uuid, Uuid)>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
-    use crate::schema_ext::workspace_resources::dsl as wr;
-    diesel::delete(wr::workspace_resources.filter(wr::id.eq(res_id_param)))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete: {e}")))?;
+    // The resource id alone is not an authority: delete only when the resource
+    // belongs to the workspace named in the path and that workspace belongs to
+    // the path organization (GHSA-p2xh nested-route rule).
+    let deleted = diesel::sql_query(
+        "DELETE FROM workspace_resources \
+          WHERE id = $1 AND workspace_id = $2 \
+            AND workspace_id IN ( \
+                SELECT cw.id FROM cloud_workspaces cw \
+                 JOIN branches b ON b.id = cw.branch_id \
+                 WHERE b.org_id = $3)",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(res_id_param)
+    .bind::<diesel::sql_types::Uuid, _>(ws_id_param)
+    .bind::<diesel::sql_types::Uuid, _>(org_id_param)
+    .execute(&mut conn)
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete: {e}")))?;
+    if deleted == 0 {
+        return Err((StatusCode::NOT_FOUND, "Resource not found".to_string()));
+    }
 
     Ok(Json(serde_json::json!({ "status": "removed" })))
 }

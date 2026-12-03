@@ -8,6 +8,7 @@ repository = "https://github.com/generalbots/generalbots"
 
 [dependencies]
 botlib = { workspace = true }
+botdrive = { workspace = true }
 botsecurity-core = { workspace = true }
 botuifragments = { workspace = true }
 botsheet-core = { workspace = true }

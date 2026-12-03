@@ -18,8 +18,20 @@ pub(super) async fn handle_proxy(
     // Keep the BAD_REQUEST mapping for malformed/private URLs. The shared
     // fetch re-validates every hop (#2131) and, unlike the raw reqwest path
     // used here before, caps both body bytes and wall time (#2779).
-    botsecurity_core::validation::validate_url_ssrf_strict(target)
-        .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e.to_string()))?;
+    //
+    // #3179 — `SsrfError::Display` is a constant, user-facing message by design
+    // (the host/address lives in `detail()`, log-only); the body is rebuilt
+    // from `kind()` so no error value is ever formatted into a response.
+    botsecurity_core::validation::validate_url_ssrf_strict(target).map_err(|e| {
+        log::warn!("browser proxy: target rejected ({})", e.kind().as_str());
+        (
+            axum::http::StatusCode::BAD_REQUEST,
+            format!(
+                "the requested URL cannot be fetched ({})",
+                e.kind().as_str()
+            ),
+        )
+    })?;
 
     let policy = FetchPolicy::default()
         .with_timeout(Duration::from_secs(15))
@@ -33,7 +45,11 @@ pub(super) async fn handle_proxy(
                 err.kind().as_str(),
                 err.detail()
             );
-            return Err((axum::http::StatusCode::BAD_GATEWAY, err.to_string()));
+            return Err(log_and_sanitize_tuple(
+                &err,
+                "botbrowser::api::handle_proxy",
+                axum::http::StatusCode::BAD_GATEWAY,
+            ));
         }
     };
 
