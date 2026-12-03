@@ -273,7 +273,7 @@ The webhook tells Meta where to send incoming messages.
 │                                                                         │
 │  Callback URL:                                                          │
 │  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ https://your-bot-server.com/webhook/whatsapp                    │   │
+│  │ https://your-bot-server.com/api/whatsapp/webhook                 │   │
 │  └─────────────────────────────────────────────────────────────────┘   │
 │                                                                         │
 │  Verify Token:                                                          │
@@ -294,7 +294,7 @@ The webhook tells Meta where to send incoming messages.
 
 | Field | Value |
 |-------|-------|
-| Callback URL | `https://your-server.com/webhook/whatsapp` |
+| Callback URL | `https://your-server.com/api/whatsapp/webhook` |
 | Verify Token | A secret string you create (e.g., `my_bot_verify_123`) |
 
 3. Click **Verify and Save**
@@ -331,100 +331,47 @@ At minimum, select:
 
 ## Step 4: Configure General Bots
 
-### 4.1 Open Bot Settings
+The suite has no WhatsApp form today. Configure the bot over its own files:
+`config.csv` for the two non-sensitive keys and Vault for the three secrets.
 
-1. In General Bots, go to **Sources**
-2. Click **⚙️** on your bot
-3. Go to the **Channels** tab
+### 4.1 Phone number id
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Bot Settings: support                                            [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ┌──────────┬──────────┬──────────┬──────────┬──────────┐              │
-│  │ General  │    AI    │*Channels*│ Security │ Advanced │              │
-│  └──────────┴──────────┴──────────┴──────────┴──────────┘              │
-│                                                                         │
-│  CONNECTED CHANNELS                                                     │
-│  ──────────────────                                                     │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ 🌐 Web Chat                                      Status: ● On   │   │
-│  │    Embedded widget on your website                              │   │
-│  │    [Configure]                                                  │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ 📱 WhatsApp                                      Status: ○ Off  │   │
-│  │    Not configured                                               │   │
-│  │    [Configure] ◄── Click here                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
+Add the phone number id to the bot's `config.csv`. It is what binds a delivery
+to a bot: a webhook whose `phone_number_id` matches no bot is answered by the
+first active bot instead.
+
+```csv
+name,value
+whatsapp-phone-number-id,123456789012345
+whatsapp-business-account-id,987654321098765
 ```
 
-### 4.2 Enter WhatsApp Credentials
+### 4.2 Secrets
 
-Click **Configure** for WhatsApp and enter your credentials:
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  WhatsApp Configuration                                           [×]   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  META API CREDENTIALS                                                   │
-│  ────────────────────                                                   │
-│                                                                         │
-│  Phone Number ID:                                                       │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ 123456789012345                                                 │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Access Token:                                                          │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ ••••••••••••••••••••••••••••••••••••••                          │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Verify Token:                                                          │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ my_bot_verify_123                                               │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│  ⚠️ Must match the token you set in Meta Developer Portal               │
-│                                                                         │
-│  ─────────────────────────────────────────────────────────────────────  │
-│                                                                         │
-│  WEBHOOK URL (provide this to Meta)                                     │
-│  ──────────────────────────────────                                     │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ https://your-server.com/webhook/whatsapp                [Copy]  │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────┐  ┌─────────────────┐                              │
-│  │  Test Connection │  │      Save       │                              │
-│  └─────────────────┘  └─────────────────┘                              │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
+```bash
+vault kv put secret/gbo/00000000-0000-0000-0000-000000000000/<bot_id>/whatsapp \
+  whatsapp_api_key=<access-token> \
+  whatsapp_verify_token=<verify-token> \
+  whatsapp_app_secret=<app-secret>
 ```
 
-### 4.3 Test the Connection
+The verify token must be the exact string entered in Meta; the app secret is the
+one from **App Settings → Basic**.
 
-1. Click **Test Connection**
-2. You should see "Connection successful!"
+### 4.3 Restart and check
 
-If the test fails, check:
-- Token is correct and not expired
-- Phone Number ID is correct
-- Your server is accessible from the internet
+The adapter reads Vault when the router is built, so restart botserver. Then:
 
-### 4.4 Save and Enable
+```bash
+curl -s http://localhost:8080/api/whatsapp/status
+# {"status":"configured","webhook":"/api/whatsapp/webhook"}
+```
 
-1. Click **Save**
-2. Toggle WhatsApp to **On**
-
-✅ **Checkpoint**: WhatsApp should now show Status: ● On
+`not_configured` means the verify token or the API key did not resolve — check
+the Vault path and the restart, then try again.
 
 ---
+
 
 ## Step 5: Test Your WhatsApp Bot
 
@@ -559,7 +506,7 @@ For proactive messages (not replies), you need approved templates:
 
 **Solution:**
 1. Check the verify token matches exactly in both places
-2. Verify your server is accessible: `curl https://your-server.com/webhook/whatsapp`
+2. Verify your server is accessible: `curl https://your-server.com/api/whatsapp/status`
 3. Ensure you have a valid SSL certificate
 
 ---
@@ -677,19 +624,28 @@ Keep quality high by:
 | WhatsApp Cloud API Docs | https://developers.facebook.com/docs/whatsapp |
 | API Status | https://metastatus.com |
 
-### Configuration via config.csv
+### Configuration
 
-Configure WhatsApp in your bot's `config.csv`:
+Two keys are stored in the bot's `config.csv`; the other three are secrets and
+belong in Vault:
 
 ```csv
 name,value
 whatsapp-phone-number-id,123456789012345
-whatsapp-access-token,EAAGm0PX4ZCp...
-whatsapp-verify-token,my_bot_verify_123
 whatsapp-business-account-id,987654321098765
 ```
 
-**Note**: Do not use environment variables for WhatsApp configuration. All settings belong in `config.csv`.
+```bash
+vault kv put secret/gbo/00000000-0000-0000-0000-000000000000/<bot_id>/whatsapp \
+  whatsapp_api_key=<access-token> \
+  whatsapp_verify_token=<verify-token> \
+  whatsapp_app_secret=<app-secret>
+```
+
+The app secret is the key Meta signs each delivery with; without it the webhook
+refuses every request. The adapter reads Vault once at boot, so restart the
+server after storing a secret. [WhatsApp Channel](../../06-channels/whatsapp-channel.md)
+has the full key table.
 
 ---
 

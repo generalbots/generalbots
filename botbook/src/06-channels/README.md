@@ -31,7 +31,7 @@ Infrastructure services (database, storage, cache) are automatically managed by 
 | `LLM` | LLM Provider | `llm-provider`, `llm-key` |
 | `WEATHER` | OpenWeatherMap | `weather-api-key` |
 | `SEND MAIL` | SMTP Server | Managed by Directory service |
-| `SEND WHATSAPP` | WhatsApp Business API | `whatsapp-api-key`, `whatsapp-phone-number-id` |
+| `TALK` (channel reply), `POST /api/whatsapp/send` | WhatsApp Cloud API | Vault `whatsapp_api_key`, `config.csv` `whatsapp-phone-number-id` |
 | `SEND TEAMS` | Microsoft Teams | `teams-app-id`, `teams-app-password` |
 | `SEND INSTAGRAM` | Instagram Graph API | `instagram-access-token`, `instagram-page-id` |
 | `GET` (with http/https URL) | Any HTTP endpoint | N/A |
@@ -52,9 +52,7 @@ llm-provider,openai
 llm-api-key,YOUR_API_KEY
 llm-model,claude-sonnet-4.5
 weather-api-key,YOUR_OPENWEATHERMAP_KEY
-whatsapp-api-key,YOUR_WHATSAPP_KEY
 whatsapp-phone-number-id,YOUR_PHONE_ID
-whatsapp-verify-token,YOUR_WEBHOOK_VERIFY_TOKEN
 teams-app-id,YOUR_TEAMS_APP_ID
 teams-app-password,YOUR_TEAMS_PASSWORD
 instagram-access-token,YOUR_INSTAGRAM_TOKEN
@@ -111,7 +109,7 @@ The routes, their handlers and the documented credential resolution are:
 | Telegram | `POST /webhook/telegram` | optional `telegram-webhook-secret` (`X-Telegram-Bot-Api-Secret-Token`) |
 | Teams | `POST /api/msteams/messages` | Bot Framework JWT (`Authorization: Bearer`) or outgoing-webhook `HMAC` |
 | Instagram | `GET/POST /api/instagram/webhook` | verification token (`hub.verify_token`) + payload signature |
-| WhatsApp | `GET/POST /webhook/whatsapp` | Meta verify token (`hub.verify_token`) on GET, `X-Hub-Signature-256` on POST |
+| WhatsApp | `GET/POST /api/whatsapp/webhook` | Meta verify token (`hub.verify_token`) on GET, `X-Hub-Signature-256` on POST |
 
 Channels addressed directly (outside `/api`) also need a proxy route in the UI
 server, which is what `/webhook/*path` provides.

@@ -295,25 +295,27 @@ See [SMS Provider Configuration](./sms-providers.md) for detailed setup instruct
 
 ## WhatsApp Parameters
 
-| Parameter | Description | Default | Type |
-|-----------|-------------|---------|------|
-| `whatsapp-api-key` | Access token from Meta Business | Not set | String |
-| `whatsapp-phone-number-id` | Phone number ID from WhatsApp Business | Not set | String |
-| `whatsapp-verify-token` | Token for webhook verification | Not set | String |
-| `whatsapp-business-account-id` | WhatsApp Business Account ID | Not set | String |
+| Parameter | Where | Description | Default |
+|-----------|-------|-------------|---------|
+| `whatsapp-api-key` | Vault | Access token from Meta Business | not set |
+| `whatsapp-verify-token` | Vault | Expected `hub.verify_token` on the handshake | not set |
+| `whatsapp-app-secret` | Vault | HMAC key for `X-Hub-Signature-256` | not set |
+| `whatsapp-phone-number-id` | `config.csv` | Phone number id used in the Graph URL and to bind deliveries to a bot | not set |
+| `whatsapp-business-account-id` | `config.csv` | WhatsApp Business Account id | not set |
+| `whatsapp-api-url` | `config.csv` | Graph base URL, which carries the API version | `https://graph.facebook.com/v21.0` |
 
-The Graph API version is not configurable — it is set by the client, not by a bot
-setting.
+`api-key`, `verify-token` and `app-secret` contain `key`/`token`/`secret`, so
+they are sensitive keys and are read from Vault only.
 
 ### Example: WhatsApp Configuration
 ```csv
-whatsapp-api-key,EAABs...your_access_token
+name,value
 whatsapp-phone-number-id,123456789012345
-whatsapp-verify-token,my-secret-verify-token
 whatsapp-business-account-id,987654321098765
+whatsapp-api-url,https://graph.facebook.com/v21.0
 ```
 
-See [WhatsApp Channel Configuration](./whatsapp-channel.md) for detailed setup instructions.
+See [WhatsApp Channel](../06-channels/whatsapp-channel.md) for detailed setup instructions.
 
 ## Multi-Agent Parameters
 

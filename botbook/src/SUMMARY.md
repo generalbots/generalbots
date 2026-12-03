@@ -314,9 +314,7 @@
    - [Connectors — Social & Messaging](./06-channels/connectors/social_messaging.md)
    - [Connectors — Lifestyle](./06-channels/connectors/lifestyle.md)
 <!-- END GENERATED CONNECTOR CATALOG -->
-    - [WhatsApp Quick Start](./06-channels/whatsapp-quick-start.md)
-    - [WhatsApp Admin Automation](./06-channels/whatsapp-admin-automation.md)
-    - [WhatsApp Webhooks](./06-channels/whatsapp-webhooks.md)
+   - [WhatsApp Channel](./06-channels/whatsapp-channel.md)
    - [Teams Channel](./06-channels/teams-channel.md)
    - [Telegram Channel](./06-channels/telegram-channel.md)
    - [Attendance Queue](./06-channels/attendance-queue.md)
@@ -329,9 +327,6 @@
    - [NVIDIA GPU Module](./06-channels/nvidia.md)
    - [Time-Series Database Module](./06-channels/timeseries.md)
    - [Weather API Integration](./06-channels/weather.md)
-   - [Code Examples for WhatsApp Integration](./06-channels/whatsapp-examples.md)
-   - [Quick Reference Guide](./06-channels/whatsapp-quick-reference.md)
-   - [Troubleshooting Guide](./06-channels/whatsapp-troubleshooting.md)
 
 ---
 
@@ -695,7 +690,6 @@
    - [Integrations OAuth Administration Runbook](./10-configuration-deployment/integrations-oauth-admin.md)
    - [SMS Provider Configuration](./10-configuration-deployment/sms-providers.md)
    - [Sources Sync Strategy](./10-configuration-deployment/sources-sync-strategy.md)
-   - [WhatsApp Channel Configuration](./10-configuration-deployment/whatsapp-channel.md)
    - [Production Readiness Gate](./10-configuration-deployment/production-readiness.md)
    - [Operations: on-call, SLOs and runbooks](./10-configuration-deployment/operations/README.md)
       - [Runbook: deploy and rollback](./10-configuration-deployment/operations/runbook-deploy-rollback.md)

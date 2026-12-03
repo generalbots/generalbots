@@ -195,9 +195,8 @@ are refused. That blocklist does not cover `172.16.0.0/12`, IPv4-mapped IPv6
 
 ## Related pages
 
-- [WhatsApp Webhooks](./whatsapp-webhooks.md) — envelope, retries and payloads.
-- [WhatsApp Channel Configuration](../10-configuration-deployment/whatsapp-channel.md)
-  — Vault keys and app secret setup.
+- [WhatsApp Channel](./whatsapp-channel.md) — envelope, dedup, Vault keys and
+  app secret setup.
 - [Telegram Channel](./telegram-channel.md) — bot registration.
 - [Teams Channel](./teams-channel.md) — Bot Framework registration.
 - [Security Features](../09-security/security-features.md) — the wider model.

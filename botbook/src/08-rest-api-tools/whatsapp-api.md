@@ -1,207 +1,127 @@
 # WhatsApp API 🟡 BETA
 
-> **Send and receive WhatsApp messages via the WhatsApp Business API integration.**
+Five routes, all mounted by the `botwhatsapp` crate when the `whatsapp` feature
+is compiled in (`botwhatsapp/src/lib.rs:28-35`). The webhook pair is public;
+the other three require `Authorization: Bearer <token>`
+(`botsecurity-auth/src/auth_api/public_routes.rs:143-144`).
 
----
+Setup, credentials and behaviour are on the
+[WhatsApp Channel](../06-channels/whatsapp-channel.md) page.
 
-## Base URL
+> This page is hand-written. `scripts/gen_api_reference.py` reads
+> `.route("…", get(…))` literals, and these routes are declared with `const`
+> paths plus handler paths, so the generated reference does not include them.
 
-```
-/api/whatsapp
-```
+## Webhook — receive deliveries
 
-## Authentication
+`POST /api/whatsapp/webhook`
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header. The webhook verification endpoint is exempt from authentication.
+Called by Meta. The body must be the **raw** bytes: the signature covers the
+exact serialisation Meta sent. Requires `X-Hub-Signature-256: sha256=<hex>`
+keyed with the app secret; an unconfigured secret refuses every delivery
+(`botwhatsapp/src/webhooks.rs:228-312`).
 
----
+| Status | Body | When |
+|---|---|---|
+| `200` | `ok` | delivery accepted (turns run asynchronously) |
+| `200` | `ignored` | `object` is not `whatsapp_business_account` |
+| `400` | `Invalid payload` | body is not valid JSON for the envelope |
+| `403` | `Invalid signature` | header missing or digest mismatch |
+| `403` | `Webhook signature not configured` | `whatsapp_app_secret` empty |
 
-## Overview
+Repeated message ids are dropped (last 1,000 remembered); `statuses` entries are
+logged only.
 
-The WhatsApp API provides integration with the WhatsApp Business Platform (Meta). It enables:
+## Webhook — subscription handshake
 
-- Receiving inbound messages via webhooks
-- Sending outbound text messages
-- Monitoring connection status
-- Managing active WhatsApp sessions
-- Automatic session management with user lookup and creation
-- Audio message transcription (when available)
+`GET /api/whatsapp/webhook`
 
-> **Feature Flag:** This API is only available when the `whatsapp` feature is enabled at compile time (included in default features). The integration follows the same ChannelState dependency injection pattern as Telegram, Instagram, and Microsoft Teams channels.
+Meta's verification call. Query parameters `hub.mode`, `hub.verify_token` and
+`hub.challenge`.
 
----
+| Status | Body | When |
+|---|---|---|
+| `200` | the challenge, verbatim | mode is `subscribe` and the token matches |
+| `400` | `Missing challenge` | no `hub.challenge` |
+| `403` | `Invalid mode` | `hub.mode` is not `subscribe` |
+| `403` | `Invalid verify token` | token absent or different |
+| `403` | `Verification token not configured` | `whatsapp_verify_token` empty |
 
-## Endpoints
+The comparison is constant time (`webhooks.rs:100-123`).
 
-### Webhook (Receive Messages)
+## Send a text message
 
-**`POST /api/whatsapp/webhook`**
+`POST /api/whatsapp/send`
 
-Receive incoming WhatsApp messages and status updates from Meta. This endpoint is called by the WhatsApp Business Platform whenever a message is delivered or a status changes.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| body | object | Yes | WhatsApp webhook payload (see Meta documentation) |
-
-**Request Body (Meta Verification):**
-```json
-{
-  "object": "whatsapp_business_account",
-  "entry": [...]
-}
-```
-
-**Response:**
-```json
-{
-  "status": "ok"
-}
-```
-
----
-
-### Webhook Verification
-
-**`GET /api/whatsapp/webhook`**
-
-Verify the webhook URL with Meta during setup. Meta sends a `GET` request with `hub.mode`, `hub.verify_token`, and `hub.challenge` query parameters. The endpoint responds with the challenge value to confirm ownership.
-
-**Query Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| hub.mode | string | Yes | Must be `"subscribe"` |
-| hub.verify_token | string | Yes | Verification token configured in Meta |
-| hub.challenge | string | Yes | Challenge string to echo back |
-
-**Response:**
-```
-ok
-```
-
----
-
-### Send Message
-
-**`POST /api/whatsapp/send`**
-
-Send a text message to a WhatsApp user.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| to | string | Yes | Recipient phone number (E.164 format, e.g., `+5511999990000`) |
-| message | string | Yes | Text message content |
-
-**Request Body:**
-```json
-{
-  "to": "+5511999990000",
-  "message": "Hello from BotServer!"
-}
-```
-
-**Response:**
-```json
-{
-  "status": "ok",
-  "to": "+5511999990000"
-}
-```
-
----
-
-### Get Status
-
-**`GET /api/whatsapp/status`**
-
-Check the current status of the WhatsApp integration.
-
-**Response:**
-```json
-{
-  "status": "ok"
-}
-```
-
----
-
-### Get Sessions
-
-**`GET /api/whatsapp/sessions`**
-
-List all active WhatsApp sessions.
-
-**Response:**
-```json
-{
-  "sessions": []
-}
-```
-
----
-
-## Examples
-
-### Send a Message
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `to` | string | yes | phone number; digits are kept and `55` is prefixed when the number does not start with `5` (`utils.rs:1`) |
+| `message` | string | yes | text, split at 4,096 bytes for delivery |
+| `bot_id` | string (uuid) | no | bot that sends; an invalid value falls back to the nil uuid |
 
 ```bash
 curl -X POST http://localhost:8080/api/whatsapp/send \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{
-    "to": "+5511999990000",
-    "message": "Your order #1234 has been shipped!"
-  }'
+  -d '{"to": "+5511999990000", "message": "Your order #1234 has been shipped!"}'
 ```
 
-### Check WhatsApp Status
+| Status | Body |
+|---|---|
+| `200` | `{"status":"sent"}` |
+| `500` | `{"error":"<sanitized message>"}` — provider refusal, or no bot resolved |
 
-```bash
-curl -X GET http://localhost:8080/api/whatsapp/status \
-  -H "Authorization: Bearer $TOKEN"
+The turn is also written to `message_history` with `role: 2`
+(`message_processing.rs:78-99`). Text only: there is no media, template, button or
+list parameter.
+
+## Status
+
+`GET /api/whatsapp/status`
+
+```json
+{"status": "configured", "webhook": "/api/whatsapp/webhook"}
 ```
 
-### List Active Sessions
+`status` is `configured` only when both `whatsapp_verify_token` and
+`whatsapp_api_key` resolve; otherwise `not_configured`
+(`botwhatsapp/src/api.rs:57-72`). It does not call Meta.
 
-```bash
-curl -X GET http://localhost:8080/api/whatsapp/sessions \
-  -H "Authorization: Bearer $TOKEN"
+## Sessions
+
+`GET /api/whatsapp/sessions`
+
+Returns the **most recent 100 rows of `user_sessions`**, not a WhatsApp-scoped
+list: the query has no channel filter and no ordering
+(`botwhatsapp/src/api.rs:74-103`).
+
+```json
+{"sessions": [{"id": "…", "user_id": "…", "bot_id": "…", "message_count": 4}]}
 ```
 
-### Test Webhook Verification
+| Status | Body |
+|---|---|
+| `200` | `{"sessions":[…]}` |
+| `500` | `{"error":"<sanitized message>"}` |
 
-```bash
-curl -X GET "http://localhost:8080/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=MY_TOKEN&hub.challenge=CHALLENGE_VALUE"
-```
+## Credentials
 
----
+Read at boot from Vault first, then `config.csv`
+(`botserver/src/whatsapp/mod.rs:150-185`). `api-key`, `verify-token` and
+`app-secret` are sensitive keys and belong in Vault.
 
-## Response Codes
-
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 400 | Bad Request (invalid phone number or payload) |
-| 401 | Unauthorized |
-| 500 | Internal Server Error |
-
----
-
-## Configuration
-
-The WhatsApp integration requires the following credentials in the bot's `config.csv`:
-
-| Key | Description |
-|-----|-------------|
-| `whatsapp-api-key` | API key from Meta Business Suite |
-| `whatsapp-verify-token` | Custom token for webhook verification |
-| `whatsapp-phone-number-id` | Phone Number ID from Meta |
-| `whatsapp-business-account-id` | Business Account ID from Meta |
-
----
+| Key | Vault field | Required |
+|---|---|---|
+| `whatsapp-phone-number-id` | `whatsapp_phone_number_id` | yes |
+| `whatsapp-api-key` | `whatsapp_api_key` | yes |
+| `whatsapp-verify-token` | `whatsapp_verify_token` | yes |
+| `whatsapp-app-secret` | `whatsapp_app_secret` | yes |
+| `whatsapp-business-account-id` | `whatsapp_business_account_id` | no |
+| `whatsapp-api-url` | `whatsapp_api_url` | no (default `https://graph.facebook.com/v21.0`) |
 
 ## See Also
 
-- [Conversations API](./conversations-api.md) — Chat and message handling
-- [Email API](./email-api.md) — Email channel integration
-- [Notifications API](./notifications-api.md) — Multi-channel notifications
+- [WhatsApp Channel](../06-channels/whatsapp-channel.md) — setup, media, limits
+- [Conversations API](./conversations-api.md) — chat and message handling
+- [Email API](./email-api.md) — email channel
+- [Notifications API](./notifications-api.md) — multi-channel notifications

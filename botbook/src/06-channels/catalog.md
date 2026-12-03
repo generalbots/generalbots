@@ -124,11 +124,11 @@ TALK weather
 
 | Property | Value |
 |----------|-------|
-| **Service URL** | `https://graph.facebook.com/v17.0` |
-| **Config Keys** | `whatsapp-api-key`, `whatsapp-phone-number-id`, `whatsapp-business-account-id` |
+| **Service URL** | `https://graph.facebook.com/v21.0` (override with `whatsapp-api-url`) |
+| **Config Keys** | `whatsapp-phone-number-id`, `whatsapp-business-account-id`, `whatsapp-api-url` in `config.csv`; `whatsapp-api-key`, `whatsapp-verify-token`, `whatsapp-app-secret` in Vault |
 | **Documentation** | [developers.facebook.com/docs/whatsapp](https://developers.facebook.com/docs/whatsapp) |
-| **BASIC Keywords** | `SEND WHATSAPP`, `SEND FILE` (WhatsApp) |
-| **Webhook URL** | `/api/channels/whatsapp/webhook` |
+| **BASIC Keywords** | none for outbound; reply with `TALK` or call `POST /api/whatsapp/send` |
+| **Webhook URL** | `/api/whatsapp/webhook` |
 
 ### Microsoft Teams
 

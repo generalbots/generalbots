@@ -568,7 +568,7 @@ If webhooks are configured, delivery status is received automatically. Otherwise
 - [SEND SMS Keyword](../04-basic-scripting/keyword-sms.md) — BASIC keyword reference
 - [Universal Messaging](../04-basic-scripting/universal-messaging.md) — Multi-channel messaging
 - [Secrets Management](./secrets-management.md) — Secure credential storage
-- [WhatsApp Configuration](./whatsapp-channel.md) — WhatsApp setup guide
+- [WhatsApp Channel](../06-channels/whatsapp-channel.md) — WhatsApp setup guide
 - [Teams Channel](../06-channels/teams-channel.md) — Microsoft Teams setup (owned by the Channels chapter)
 
 ---
