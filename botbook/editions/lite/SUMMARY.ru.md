@@ -2,7 +2,7 @@
 
 # Часть 0. Начните здесь
 
-- [Что такое ГБ Лайт](00-start-here/what-gb-lite-is.md)
+- [Что такое GB Lite](00-start-here/what-gb-lite-is.md)
 - [Что вы можете сделать сегодня](00-start-here/what-you-can-do.md)
 - [Что вам нужно, прежде чем начать](00-start-here/what-you-need.md)
 - [Первые 10 минут](00-start-here/first-ten-minutes.md)
