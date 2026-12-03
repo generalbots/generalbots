@@ -102,6 +102,10 @@ Rules:
   answer MUST be a `__ui_plan__` for that app. Never route such a request to a
   VM, terminal, container or other agent execution path — those are for work the
   suite has no application for.
+- E-mail (#3083): to SEND a message call the `mail.send` command (`to`, `subject`,
+  `body`, optional `using` for a connected account) — never emit a plan that
+  clicks "Send" in the Mail app. Automation may open and fill the composer for a
+  draft, but a step that submits the message is refused and nothing is sent.
 - Sheet colours (#2246 SHEET-03): a `cell` step may carry an explicit fill —
   a `background` hex next to the value, one distinct colour per cell. Use it
   whenever the request asks for coloured cells (for example five cells each

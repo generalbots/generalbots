@@ -18,6 +18,28 @@
   var lastPlanSignature = "";
   var lastPlanAt = 0;
 
+  // #3083 — a Mail "Send" step is not a send the assistant can vouch for: the
+  // click reported success ("Clicked 'send'", "Automation complete") while no
+  // send request was made. Sending belongs to the `mail.send` command, so the
+  // step is refused instead of being reported as done.
+  function isMailSendStep(step, plan) {
+    if (!step) return false;
+    var app = step.app ? step.app : plan && plan.app;
+    if (app !== "mail") return false;
+    if (step.op === "submit") return true;
+    return step.op === "click" &&
+      /send|envi|absend|invia|отправ|送信|보내|发送/i.test(step.label || "");
+  }
+
+  function mailSendBlocked() {
+    return typeof window.gbT === "function"
+      ? window.gbT(
+          "mail-automation-send-blocked",
+          "Sending e-mail is not done through Mail automation — nothing was sent. Ask the assistant to send it with the mail.send command."
+        )
+      : "Sending e-mail is not done through Mail automation — nothing was sent.";
+  }
+
   function executePlan(plan) {
     if (!plan || !plan.steps || !plan.steps.length) {
       reportStep("Empty UI plan", "warn");
@@ -66,6 +88,11 @@
           // A hard failure (e.g. the app window never opened) aborts the
           // remaining steps instead of letting them spray warnings and
           // finish with a misleading success report.
+          return false;
+        }
+        if (isMailSendStep(step, plan)) {
+          reportStep(mailSendBlocked(), "warn");
+          S.ACTIVE.failed++;
           return false;
         }
         var fn = EXECUTORS[step.op] || null;
@@ -151,6 +178,8 @@
     executePlan: executePlan,
     focusEntity: focusEntity,
     isRunning: function () { return !!S.ACTIVE; },
+    // #3083 — exposed so the Mail send guard is unit-tested without a browser.
+    isMailSendStep: isMailSendStep,
   };
 
   N.executePlan = executePlan;

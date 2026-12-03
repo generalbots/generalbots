@@ -5,7 +5,6 @@ pub use botcore::bootstrap;
 pub use botcore::bot_database;
 pub use botcore::config;
 pub use botcore::config_reload;
-pub use botcore::dns;
 pub use botcore::features;
 pub use botcore::i18n;
 #[cfg(any(feature = "research", feature = "llm"))]

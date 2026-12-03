@@ -199,6 +199,11 @@
   function mailAuthHeaders(token) {
     var headers = { "Content-Type": "application/json" };
     if (token) headers["Authorization"] = "Bearer " + token;
+    // The send error is authored by the API in the user's language.
+    var locale = window.gbI18n && typeof window.gbI18n.getLocale === "function"
+      ? window.gbI18n.getLocale()
+      : "";
+    if (locale) headers["X-Locale"] = locale;
     return headers;
   }
 
@@ -308,16 +313,15 @@
     }
   }
 
-  function notifySendFailure() {
-    mailStatus(
-      mailT("error-email-send-failed", "Failed to send email", {
-        message: mailT(
-          "gb-state-error-desc",
-          "The request failed. Check your connection and try again."
-        ),
-      }),
-      "error"
-    );
+  function notifySendFailure(detail) {
+    var reason = String(detail || "").trim();
+    // The API answers the cause as plain text (missing setting, unreachable relay).
+    if (!reason) {
+      reason = mailT("gb-state-error-desc", "The request failed. Check your connection and try again.");
+    }
+    mailStatus(mailT("error-email-send-failed", "Failed to send email: { $message }", {
+      message: reason.slice(0, 400),
+    }), "error");
   }
 
   // #3075 — attachments travel as standard base64 in the send payload.
@@ -357,7 +361,7 @@
 
     var accountId = currentAccountId();
     if (!accountId) {
-      notifySendFailure();
+      notifySendFailure(mailT("mail-ui-no-account", "No mail account is selected: set up an account (smtp_server, smtp_port, username, password) in Settings › Mail."));
       return;
     }
     var hiddenBody = document.getElementById("compose-body-hidden");
@@ -390,16 +394,33 @@
         return connectAccountOAuth(accountId, oauthToken);
       })
       .then(function (connected) {
-        if (!connected) return false;
+        if (!connected) {
+          return {
+            ok: false,
+            detail: mailT(
+              "mail-ui-oauth-not-connected",
+              "The mail account has no OAuth2 token: reconnect the account in Settings › Mail (auth_mode = oauth2)."
+            ),
+          };
+        }
         return fetch("/api/email/send", {
           method: "POST",
           headers: mailAuthHeaders(suiteToken),
           body: JSON.stringify(payload),
-        }).then(function (response) { return response.ok; });
+        }).then(function (response) {
+          if (response.ok) return { ok: true, detail: "" };
+          // Keep the API's explanation (missing smtp_server, unreachable
+          // relay); a proxy/HTML error page is not a usable explanation.
+          return response.text().then(function (text) {
+            var detail = String(text || "").trim();
+            if (detail.length > 400 || detail.indexOf("<") !== -1) detail = "";
+            return { ok: false, detail: detail };
+          }).catch(function () { return { ok: false, detail: "" }; });
+        });
       })
-      .then(function (sent) {
-        if (!sent) {
-          notifySendFailure();
+      .then(function (result) {
+        if (!result.ok) {
+          notifySendFailure(result.detail);
           return;
         }
         window.__mailPendingAttachments = [];
