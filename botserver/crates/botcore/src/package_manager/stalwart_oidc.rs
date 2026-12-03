@@ -322,6 +322,27 @@ fn is_storage_directory_line(line: &str) -> bool {
     rest.trim_start().starts_with('=')
 }
 
+/// `directory = "..."` inside the `[storage]` table (the generated base file
+/// writes the table form, not the dotted key).
+fn is_directory_key_line(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    let Some(rest) = trimmed.strip_prefix("directory") else {
+        return false;
+    };
+    rest.trim_start().starts_with('=')
+}
+
+/// Bounds of the first `header` table: its line index and the index of the next
+/// table header (or the end of the text).
+fn table_bounds(lines: &[String], header: &str) -> Option<(usize, usize)> {
+    let start = lines.iter().position(|line| line.trim() == header)?;
+    let mut end = start + 1;
+    while end < lines.len() && !is_table_header(&lines[end]) {
+        end += 1;
+    }
+    Some((start, end))
+}
+
 /// True when the text already carries a relay policy, either as a
 /// `[session.rcpt]` table or as a flat `session.rcpt.relay` dotted key.
 fn has_rcpt_relay_policy(lines: &[String]) -> bool {
@@ -329,6 +350,40 @@ fn has_rcpt_relay_policy(lines: &[String]) -> bool {
         let trimmed = line.trim();
         trimmed == RCPT_RELAY_HEADER || trimmed.starts_with("session.rcpt.relay")
     })
+}
+
+/// Point Stalwart's directory at Zitadel, inserting the key only when neither
+/// form is present. The generated base file carries `directory = "internal"`
+/// inside `[storage]`; the dotted `storage.directory` form is kept for files
+/// written by older versions.
+fn set_storage_directory(lines: &mut Vec<String>) {
+    if let Some(line) = lines
+        .iter_mut()
+        .find(|line| is_storage_directory_line(line))
+    {
+        *line = STORAGE_DIRECTORY_LINE.to_string();
+        return;
+    }
+    if let Some((start, end)) = table_bounds(lines, "[storage]") {
+        if let Some(line) = lines[start + 1..end]
+            .iter_mut()
+            .find(|line| is_directory_key_line(line))
+        {
+            *line = format!("directory = {}", toml_string("zitadel"));
+            return;
+        }
+    }
+    let insert_at = lines
+        .iter()
+        .position(|line| line.trim() == "[storage]")
+        .map(|index| index + 1)
+        .unwrap_or_else(|| {
+            lines
+                .iter()
+                .position(|line| is_table_header(line))
+                .unwrap_or(lines.len())
+        });
+    lines.insert(insert_at, STORAGE_DIRECTORY_LINE.to_string());
 }
 
 /// Pure, idempotent merge of the directory block, the authenticated-relay
@@ -356,21 +411,7 @@ fn merge_stalwart_config(
         }
     }
 
-    if let Some(line) = lines.iter_mut().find(|line| is_storage_directory_line(line)) {
-        *line = STORAGE_DIRECTORY_LINE.to_string();
-    } else {
-        let insert_at = lines
-            .iter()
-            .position(|line| line.trim() == "[storage]")
-            .map(|index| index + 1)
-            .unwrap_or_else(|| {
-                lines
-                    .iter()
-                    .position(|line| is_table_header(line))
-                    .unwrap_or(lines.len())
-            });
-        lines.insert(insert_at, STORAGE_DIRECTORY_LINE.to_string());
-    }
+    set_storage_directory(&mut lines);
 
     let mut result = lines.join("\n");
     if !result.is_empty() {
@@ -386,139 +427,5 @@ fn merge_stalwart_config(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_introspection_url_strips_trailing_slashes() {
-        assert_eq!(
-            introspection_url("https://zitadel.example/"),
-            "https://zitadel.example/oauth/v2/introspect"
-        );
-        assert_eq!(
-            introspection_url("http://localhost:8300//"),
-            "http://localhost:8300/oauth/v2/introspect"
-        );
-    }
-
-    #[test]
-    fn test_directory_block_text() {
-        let block = directory_block(
-            "https://zitadel.example/oauth/v2/introspect",
-            "test-client",
-            "test-secret",
-        );
-        let expected = concat!(
-            "[directory.\"zitadel\"]\n",
-            "type = \"oidc\"\n",
-            "timeout = \"15s\"\n",
-            "endpoint.method = \"introspect\"\n",
-            "endpoint.url = \"https://zitadel.example/oauth/v2/introspect\"\n",
-            "auth.method = \"client_secret_post\"\n",
-            "auth.username = \"test-client\"\n",
-            "auth.secret = \"test-secret\"\n",
-            "fields.email = \"email\"\n",
-            "fields.username = \"preferred_username\"\n",
-            "fields.full-name = \"name\"\n",
-        );
-        assert_eq!(block, expected);
-
-        let escaped = directory_block("endpoint", "client", "a\"b\\c");
-        assert!(escaped.contains("auth.secret = \"a\\\"b\\\\c\"\n"));
-    }
-
-    #[test]
-    fn test_merge_inserts_block_and_storage_line_without_touching_other_content() {
-        let merged = merge_stalwart_config(
-            "[server]\nport = 8080\n",
-            "https://zitadel.example/oauth/v2/introspect",
-            "test-client",
-            "test-secret",
-        );
-        assert!(merged.contains("[server]\nport = 8080"));
-        assert_eq!(merged.matches("storage.directory = \"zitadel\"").count(), 1);
-        assert_eq!(merged.matches("[directory.\"zitadel\"]").count(), 1);
-        assert!(merged.ends_with("fields.full-name = \"name\"\n"));
-    }
-
-    #[test]
-    fn test_merge_replaces_existing_block_and_line_idempotently() {
-        let existing = concat!(
-            "storage.directory = \"local\"\n",
-            "[directory.\"zitadel\"]\n",
-            "type = \"local\"\n",
-            "auth.secret = \"stale\"\n",
-            "\n",
-            "[server]\n",
-            "port = 8080\n",
-        );
-        let first = merge_stalwart_config(
-            existing,
-            "https://zitadel.example/oauth/v2/introspect",
-            "new-client",
-            "new-secret",
-        );
-        let second = merge_stalwart_config(
-            &first,
-            "https://zitadel.example/oauth/v2/introspect",
-            "new-client",
-            "new-secret",
-        );
-
-        assert_eq!(first, second);
-        assert_eq!(first.matches("storage.directory = \"zitadel\"").count(), 1);
-        assert_eq!(first.matches("[directory.\"zitadel\"]").count(), 1);
-        assert_eq!(first.matches("auth.secret = \"new-secret\"").count(), 1);
-        assert!(!first.contains("stale"));
-        assert!(!first.contains("\"local\""));
-        assert!(first.contains("[server]\nport = 8080"));
-    }
-
-    #[test]
-    fn test_merge_adds_authenticated_relay_policy_once() {
-        let merged = merge_stalwart_config(
-            "[server]\nport = 8080\n",
-            "https://zitadel.example/oauth/v2/introspect",
-            "test-client",
-            "test-secret",
-        );
-        assert_eq!(merged.matches(RCPT_RELAY_HEADER).count(), 1);
-        assert_eq!(merged.matches("authenticated-as").count(), 1);
-        assert!(merged.contains(
-            "relay = [{ if = \"authenticated-as\", ne = \"\", then = true }, { else = false }]"
-        ));
-    }
-
-    #[test]
-    fn test_merge_preserves_existing_relay_policy() {
-        let existing = concat!(
-            "[session.rcpt]\n",
-            "relay = [{ if = \"remote-ip\", eq = \"203.0.113.30\", then = true }]\n",
-            "\n",
-            "[server]\n",
-            "port = 8080\n",
-        );
-        let merged = merge_stalwart_config(
-            existing,
-            "https://zitadel.example/oauth/v2/introspect",
-            "client",
-            "secret",
-        );
-        assert_eq!(merged.matches(RCPT_RELAY_HEADER).count(), 1);
-        assert!(merged.contains("remote-ip"));
-        assert!(!merged.contains("authenticated-as"));
-    }
-
-    #[test]
-    fn test_merge_skips_relay_block_for_flat_dotted_policy() {
-        let existing = "session.rcpt.relay = \"!is_empty(authenticated_as)\"\n";
-        let merged = merge_stalwart_config(
-            existing,
-            "https://zitadel.example/oauth/v2/introspect",
-            "client",
-            "secret",
-        );
-        assert_eq!(merged.matches(RCPT_RELAY_HEADER).count(), 0);
-        assert!(merged.contains("!is_empty(authenticated_as)"));
-    }
-}
+#[path = "stalwart_oidc_tests.rs"]
+mod tests;

@@ -2,7 +2,14 @@ use super::*;
 
 impl PackageManager {
     pub fn install_container(&self, component: &ComponentConfig) -> Result<InstallResult> {
-        let container_name = format!("{}-{}", self.tenant, component.name);
+        // #3112 — the run contract is declared, not improvised here: container
+        // name, isolation profile, resource ceilings, resolvers and published
+        // ports all come from the component's `ContainerSettings`. A component
+        // that declared none gets the documented defaults, which reproduce the
+        // pre-#3112 install exactly.
+        let settings = component.container_settings(&self.tenant);
+        let container_name = settings.container_name.clone();
+        let launch_config = settings.incus_launch_config();
 
         drop(safe_incus_admin(&["init", "--auto"]));
 
@@ -18,13 +25,17 @@ impl PackageManager {
 
         for image in &images {
             info!("Attempting to create container with image: {}", image);
-            let output = safe_incus(&[
-                "launch",
-                image,
-                &container_name,
-                "-c",
-                "security.privileged=true",
-            ]);
+            let mut args: Vec<String> = vec![
+                "launch".to_string(),
+                image.to_string(),
+                container_name.clone(),
+            ];
+            for entry in &launch_config {
+                args.push("-c".to_string());
+                args.push(entry.clone());
+            }
+            let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+            let output = safe_incus(&argv);
 
             let output = match output {
                 Some(o) => o,
@@ -48,20 +59,45 @@ impl PackageManager {
                 last_error
             ));
         }
+        // A root-disk ceiling is a device property, so it is applied once the
+        // container exists. No component declares one today (the default is
+        // unlimited); the pool may still refuse the quota, hence the warning.
+        if let Some(size) = settings.resources.root_disk.as_deref() {
+            let size_arg = format!("size={size}");
+            if let Some(output) = safe_incus(&[
+                "config",
+                "device",
+                "set",
+                &container_name,
+                "root",
+                &size_arg,
+            ]) {
+                if !output.status.success() {
+                    warn!(
+                        "Could not apply the {size} root disk ceiling to {container_name}: {}",
+                        String::from_utf8_lossy(&output.stderr).trim()
+                    );
+                }
+            }
+        }
         std::thread::sleep(std::time::Duration::from_secs(15));
         self.exec_in_container(
             &container_name,
-            "mkdir -p /opt/gbo/bin /opt/gbo/data /opt/gbo/conf /opt/gbo/logs",
+            &format!(
+                "mkdir -p {root}/bin {root}/data {root}/conf {root}/logs",
+                root = botcorepkg::container::DEFAULT_CONTAINER_ROOT
+            ),
         )?;
 
-        self.exec_in_container(
-            &container_name,
-            "echo 'nameserver 8.8.8.8' > /etc/resolv.conf",
-        )?;
-        self.exec_in_container(
-            &container_name,
-            "echo 'nameserver 8.8.4.4' >> /etc/resolv.conf",
-        )?;
+        // The resolver list comes from the network contract; an empty list
+        // leaves the image's own `/etc/resolv.conf` untouched.
+        let resolv_conf = settings.network.resolv_conf();
+        if !resolv_conf.is_empty() {
+            self.exec_in_container(
+                &container_name,
+                &format!("printf '%s' '{resolv_conf}' > /etc/resolv.conf"),
+            )?;
+        }
 
         self.exec_in_container(&container_name, "apt-get update -qq")?;
         self.exec_in_container(
@@ -94,6 +130,19 @@ impl PackageManager {
                     )
                 })?;
         }
+        // #3105 — the mail service reads `conf/email/config.toml`; render it on
+        // the host and push it (0600) before the binary is downloaded.
+        if component.name == "email" {
+            botcorepkg::stalwart_config::push_container_stalwart_config(
+                &container_name,
+                &self.base_path,
+            )
+            .map_err(|error| {
+                anyhow::anyhow!(
+                    "cannot write the Stalwart config into {container_name}: {error:#}"
+                )
+            })?;
+        }
         let packages = match self.os_type {
             OsType::Linux => &component.linux_packages,
             OsType::MacOS => &component.macos_packages,
@@ -121,7 +170,10 @@ impl PackageManager {
         self.run_commands(post_cmds, &container_name, &component.name)?;
         self.exec_in_container(
             &container_name,
-            "useradd --system --no-create-home --shell /bin/false gbuser",
+            &format!(
+                "useradd --system --no-create-home --shell /bin/false {}",
+                settings.user
+            ),
         )?;
         self.mount_container_directories(&container_name, &component.name)?;
         if !component.exec_cmd.is_empty() {
@@ -132,7 +184,9 @@ impl PackageManager {
                 &component.env_vars,
             )?;
         }
-        self.setup_port_forwarding(&container_name, &component.ports)?;
+        // #3112 — publish exactly the contract's `published_ports`; internal
+        // listeners never get a proxy device.
+        self.setup_port_forwarding(&settings)?;
 
         let container_ip = Self::get_container_ip(&container_name)?;
 
@@ -141,7 +195,7 @@ impl PackageManager {
         }
 
         let (connection_info, env_vars) =
-            self.generate_connection_info(&component.name, &container_ip, &component.ports);
+            self.generate_connection_info(&component.name, &container_ip, &settings.internal_ports);
 
         trace!(
             "Container installation of '{}' completed in {}",
@@ -153,7 +207,7 @@ impl PackageManager {
             component: component.name.clone(),
             container_name,
             container_ip,
-            ports: component.ports.clone(),
+            ports: settings.internal_ports,
             env_vars,
             connection_info,
         })

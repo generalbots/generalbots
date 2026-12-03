@@ -192,6 +192,15 @@ impl PackageManager {
                 .map_err(|error| anyhow::anyhow!("cannot prepare the default Caddyfile: {error}"))?;
             }
 
+            // #3105 — `exec_cmd` reads `conf/email/config.toml`, which nothing
+            // else writes on a fresh host. Render it (0600) before the health
+            // probe and the spawn, so a restart repairs a missing file too.
+            if component.name == "email" {
+                crate::stalwart_config::ensure_stalwart_config(&self.base_path).map_err(
+                    |error| anyhow::anyhow!("cannot render the Stalwart config: {error:#}"),
+                )?;
+            }
+
             let check_cmd = component
                 .effective_check_cmd()
                 .replace("{{BIN_PATH}}", &bin_path.to_string_lossy())

@@ -115,7 +115,13 @@ impl DirectorySetup {
         let endpoint = stalwart_oidc::introspection_url(issuer);
 
         let stack_path = crate::shared::utils::get_stack_path();
-        let config_path = PathBuf::from(stack_path).join("conf/email/config.toml");
+        let config_path = PathBuf::from(&stack_path).join("conf/email/config.toml");
+        // #3105 — the OIDC merge below runs on top of the generated base file,
+        // so a fresh install always starts from a complete configuration.
+        botcorepkg::stalwart_config::ensure_stalwart_config(std::path::Path::new(&stack_path))
+            .map_err(|error| {
+                anyhow::anyhow!("cannot render the Stalwart base config: {error:#}")
+            })?;
         stalwart_oidc::write_stalwart_config(&config_path, &endpoint, &client_id, &client_secret)?;
 
         config.stalwart_client_id = Some(client_id);

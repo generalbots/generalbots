@@ -61,8 +61,11 @@ pub trait ContainerOperations {
     /// Reload DNS zones with new IPs
     fn reload_dns_zones(&self) -> impl std::future::Future<Output = Result<()>> + Send;
 
-    /// Get container settings for a component
-    fn get_container_settings(&self, container: &str) -> Result<&ContainerSettings>;
+    /// Resolve the container contract for `container` (#3112). A component
+    /// that declared `container: None` gets the documented defaults, so the NAT
+    /// and service paths consume declared values instead of failing with
+    /// "Container settings not found".
+    fn resolved_container_settings(&self, container: &str) -> Result<ContainerSettings>;
 
     /// Install binary to container from URL
     fn install_binary_to_container(
@@ -227,7 +230,5 @@ pub const SERVICE_MAP: &[(&str, &str, &str, u16, u16)] = &[
 
 mod configure_iptables_nat;
 mod nat_rule_guard;
+mod resolve_settings;
 mod bootstrap_container_inner;
-mod bootstrap_tenant;
-
-pub use bootstrap_tenant::*;

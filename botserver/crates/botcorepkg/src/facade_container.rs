@@ -44,7 +44,7 @@ pub fn install_container(
     tenant: &str,
     component: &ComponentConfig,
     os_type: &OsType,
-    _base_path: &std::path::Path,
+    base_path: &std::path::Path,
 ) -> Result<InstallResult> {
     let container_name = format!("{}-{}", tenant, component.name);
     drop(safe_incus_admin(&["init", "--auto"]));
@@ -106,6 +106,16 @@ pub fn install_container(
                 )
             },
         )?;
+    }
+    // #3105 — the mail service reads `conf/email/config.toml`; render it on the
+    // host and push it (0600) before the binary is downloaded and starts.
+    if component.name == "email" {
+        crate::stalwart_config::push_container_stalwart_config(&container_name, base_path)
+            .map_err(|error| {
+                anyhow::anyhow!(
+                    "cannot write the Stalwart config into {container_name}: {error:#}"
+                )
+            })?;
     }
     let packages = match os_type {
         OsType::Linux => &component.linux_packages,

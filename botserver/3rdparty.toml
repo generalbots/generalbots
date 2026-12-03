@@ -127,12 +127,12 @@ sha256_win = "ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472"
 
 [components.email]
 name = "Stalwart Mail Server"
-url = "https://github.com/stalwartlabs/mail-server/releases/download/v1.0.3/stalwart-x86_64-unknown-linux-gnu.tar.gz"
+url = "https://github.com/stalwartlabs/mail-server/releases/download/v0.15.5/stalwart-x86_64-unknown-linux-gnu.tar.gz"
 filename = "stalwart-x86_64-unknown-linux-gnu.tar.gz"
-url_win = "https://github.com/stalwartlabs/mail-server/releases/download/v1.0.3/stalwart-x86_64-pc-windows-msvc.zip"
+url_win = "https://github.com/stalwartlabs/mail-server/releases/download/v0.15.5/stalwart-x86_64-pc-windows-msvc.zip"
 filename_win = "stalwart-x86_64-pc-windows-msvc.zip"
-sha256 = "8ae481ff410cd09dd53d7f49f528dcad35d90b4b2ffb0c49c9ae23aaf43c4831"
-sha256_win = "b06071564806d6c09a91520fb3ab657bad108cdee571ddaa0f0a57802148e811"
+sha256 = "38ea325845c6de77e062d3295b107d01cb804205de1f8186a78f6ffdec1a2832"
+sha256_win = "54e79f026de6882fe3459a9347aa4e50e7b764168274444f86464ab7a262a499"
 
 [components.directory]
 name = "Zitadel Identity Provider"

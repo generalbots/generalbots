@@ -226,6 +226,9 @@ pub fn register_email(components: &mut HashMap<String, ComponentConfig>) {
         "email".to_string(),
         ComponentConfig {
             name: "email".to_string(),
+            // #3105 — every port here is a listener declared by the generated
+            // `conf/email/config.toml` (`botcorepkg::stalwart_config`), and the
+            // probe below uses the scheme of `[server.listener.http]`.
             ports: vec![25, 143, 465, 993, 8025],
             dependencies: Vec::new(),
             linux_packages: Vec::new(),
@@ -234,11 +237,20 @@ pub fn register_email(components: &mut HashMap<String, ComponentConfig>) {
             download_url: get_component_url("email"),
             binary_name: Some("stalwart-mail".to_string()),
             pre_install_cmds_linux: Vec::new(),
-            post_install_cmds_linux: Vec::new(),
+            // The release archive extracts `stalwart`, while the start command
+            // (and the reference host) use `stalwart-mail`; link it once so the
+            // process can actually be spawned after the download (#3105).
+            post_install_cmds_linux: vec![
+                "if [ -x {{BIN_PATH}}/stalwart ] && [ ! -e {{BIN_PATH}}/stalwart-mail ]; then ln -s {{BIN_PATH}}/stalwart {{BIN_PATH}}/stalwart-mail; fi".to_string(),
+            ],
             pre_install_cmds_macos: Vec::new(),
-            post_install_cmds_macos: Vec::new(),
+            post_install_cmds_macos: vec![
+                "if [ -x {{BIN_PATH}}/stalwart ] && [ ! -e {{BIN_PATH}}/stalwart-mail ]; then ln -s {{BIN_PATH}}/stalwart {{BIN_PATH}}/stalwart-mail; fi".to_string(),
+            ],
             pre_install_cmds_windows: Vec::new(),
-            post_install_cmds_windows: Vec::new(),
+            post_install_cmds_windows: vec![
+                "if exist {{BIN_PATH}}\\stalwart.exe if not exist {{BIN_PATH}}\\stalwart-mail.exe copy /Y {{BIN_PATH}}\\stalwart.exe {{BIN_PATH}}\\stalwart-mail.exe".to_string(),
+            ],
             env_vars: HashMap::from([
                 ("STALWART_TLS_ENABLE".to_string(), "true".to_string()),
                 ("STALWART_TLS_CERT".to_string(), "{{CONF_PATH}}/system/certificates/email/server.crt".to_string()),
@@ -246,6 +258,7 @@ pub fn register_email(components: &mut HashMap<String, ComponentConfig>) {
             ]),
             data_download_list: Vec::new(),
             exec_cmd: "{{BIN_PATH}}/stalwart-mail --config {{CONF_PATH}}/email/config.toml".to_string(),
+            // The generated `[server.listener.http]` uses implicit TLS on 8025.
             check_cmd: "curl -f -k --connect-timeout 2 -m 5 https://localhost:8025/health >/dev/null 2>&1".to_string(),
             exec_cmd_windows: Some("start /B {{BIN_PATH}}\\stalwart-mail.exe --config {{CONF_PATH}}\\email\\config.toml".to_string()),
             check_cmd_windows: Some("curl -f -k --connect-timeout 2 -m 5 https://localhost:8025/health >NUL 2>&1".to_string()),

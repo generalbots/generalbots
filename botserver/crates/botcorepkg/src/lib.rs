@@ -19,6 +19,7 @@ pub mod installer_regs;
 pub mod installer_vault;
 pub mod infra_defaults;
 pub mod dns_config;
+pub mod stalwart_config;
 pub mod os;
 pub mod observability_config;
 pub mod safe_staging;

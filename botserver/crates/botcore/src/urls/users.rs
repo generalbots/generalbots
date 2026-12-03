@@ -167,8 +167,6 @@ impl ApiUrls {
     pub const VOICE_STATUS: &'static str = "/api/voice/status";
 
     // DNS - JSON APIs
-    pub const DNS_REGISTER: &'static str = "/api/dns/register";
-    pub const DNS_REMOVE: &'static str = "/api/dns/remove";
     pub const DNS_LIST: &'static str = "/api/dns/list";
     pub const DNS_UPDATE: &'static str = "/api/dns/update";
 

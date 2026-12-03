@@ -18,7 +18,15 @@ mod unpinned_checksum_tests;
 
 impl ContainerOperations for PackageManager {
     async fn configure_iptables_nat(&self, container: &str) -> Result<()> {
-        let settings = self.get_container_settings(container)?;
+        let settings = self.resolved_container_settings(container)?;
+        let nat_rules = settings.effective_nat_rules();
+        // The destination comes from the container contract when it declares an
+        // address, otherwise from the live container.
+        let destination_ip = if settings.ip.trim().is_empty() {
+            self.live_container_ip(container)?
+        } else {
+            settings.ip.clone()
+        };
 
         // #2617 — never create an unscoped DNAT rule. An explicit external
         // interface is required; without it the host keeps its existing rules.
@@ -42,14 +50,14 @@ impl ContainerOperations for PackageManager {
             log::warn!("Could not scope route_localnet to {iface}: {e}");
         }
 
-        for rule in &settings.nat_rules {
+        for rule in &nat_rules {
             // Pre-allocate strings to satisfy lifetime requirements
             let port_str = rule.port.to_string();
-            let dest = format!("{}:{}", settings.ip, rule.port);
+            let dest = format!("{destination_ip}:{}", rule.port);
             let dest_ref = dest.as_str();
             let port_ref = port_str.as_str();
             let protocol_ref = rule.protocol.as_str();
-            let ip_ref = settings.ip.as_str();
+            let ip_ref = destination_ip.as_str();
 
             // #2617 — never DNAT an internal/admin port from the public
             // interface. Local OUTPUT/FORWARD rules below still let the host
@@ -98,7 +106,7 @@ impl ContainerOperations for PackageManager {
                 .and_then(|cmd| cmd.execute())?;
         }
 
-        let settings_ip_ref = settings.ip.as_str();
+        let settings_ip_ref = destination_ip.as_str();
 
         // POSTROUTING MASQUERADE for return traffic
         SafeCommand::new("sudo")
@@ -163,11 +171,8 @@ impl ContainerOperations for PackageManager {
         Ok(())
     }
 
-    fn get_container_settings(&self, container: &str) -> Result<&ContainerSettings> {
-        self.components
-            .get(container)
-            .and_then(|c| c.container.as_ref())
-            .context("Container settings not found")
+    fn resolved_container_settings(&self, container: &str) -> Result<ContainerSettings> {
+        self.resolve_container_settings(container)
     }
 
     async fn install_binary_to_container(

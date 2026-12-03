@@ -1,5 +1,7 @@
 use std::collections::HashMap;
-use crate::container::ContainerSettings;
+use crate::container::{
+    ContainerSettings, DEFAULT_CONTAINER_ROOT, DEFAULT_CONTAINER_USER,
+};
 
 #[derive(Debug, Clone)]
 pub struct InstallResult {
@@ -58,6 +60,46 @@ pub struct ComponentConfig {
 }
 
 impl ComponentConfig {
+    /// The container contract this component runs with (#3112).
+    ///
+    /// A registration that declares `container: Some(...)` keeps every field it
+    /// set; fields it left at their default keep the documented default. A
+    /// registration with `container: None` gets the contract derived from the
+    /// registration itself: `{tenant}-{name}`, `gbuser`, `/opt/gbo`, every
+    /// declared port both internal and published, privileged and unlimited —
+    /// exactly the containers a fresh install produced before the contract was
+    /// declared. An explicit `published_ports` list is therefore the only way to
+    /// keep a listener (database, cache, vault) off the host.
+    pub fn container_settings(&self, tenant: &str) -> ContainerSettings {
+        match &self.container {
+            Some(declared) => {
+                let mut settings = declared.clone();
+                if settings.container_name.is_empty() {
+                    settings.container_name = format!("{tenant}-{}", self.name);
+                }
+                if settings.internal_ports.is_empty() {
+                    settings.internal_ports = self.ports.clone();
+                }
+                settings
+            }
+            None => {
+                let binary = self.binary_name.as_deref().unwrap_or(&self.name);
+                let mut settings = ContainerSettings::new(
+                    &format!("{tenant}-{}", self.name),
+                    "",
+                    DEFAULT_CONTAINER_USER,
+                    &format!("{DEFAULT_CONTAINER_ROOT}/bin/{binary}"),
+                    &format!("{DEFAULT_CONTAINER_ROOT}/conf/{}", self.name),
+                );
+                settings.internal_ports = self.ports.clone();
+                // The pre-#3112 install published every declared port on every
+                // host interface; the derived contract declares the same set.
+                settings.published_ports = self.ports.clone();
+                settings
+            }
+        }
+    }
+
     pub fn effective_exec_cmd(&self) -> &str {
         if cfg!(target_os = "windows") {
             self.exec_cmd_windows.as_deref().unwrap_or("")
@@ -111,6 +153,7 @@ impl ComponentConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::container::{ContainerResources, ContainerSettings, IsolationProfile};
 
     /// Build a minimal `ComponentConfig` for testing.
     fn stub(binary_name: Option<&str>, exec_cmd_windows: Option<&str>) -> ComponentConfig {
@@ -170,5 +213,93 @@ mod tests {
     fn windows_binary_name_from_exec_none_when_no_cmd() {
         let c = stub(None, None);
         assert_eq!(c.windows_binary_name_from_exec(), None);
+    }
+
+    /// #3112 — a registration with no `container` declaration still gets a
+    /// complete contract, and that contract is the pre-#3112 install.
+    #[test]
+    fn no_declared_container_gets_the_documented_defaults() {
+        let mut component = stub(Some("valkey-server"), None);
+        component.name = "cache".into();
+        component.ports = vec![6379];
+
+        let settings = component.container_settings("acme");
+
+        assert_eq!(settings.container_name, "acme-cache");
+        assert_eq!(settings.user, "gbuser");
+        assert_eq!(settings.binary_path, "/opt/gbo/bin/valkey-server");
+        assert_eq!(settings.config_path, "/opt/gbo/conf/cache");
+        assert_eq!(
+            settings.incus_launch_config(),
+            vec!["security.privileged=true"],
+            "a fresh install launches privileged and unlimited"
+        );
+        assert!(settings.resources.is_unlimited());
+        assert_eq!(settings.internal_ports, vec![6379]);
+        assert_eq!(
+            settings.published_ports,
+            vec![6379],
+            "the derived contract publishes the declared ports, as the improvised install did"
+        );
+        assert_eq!(settings.published_bind, "0.0.0.0");
+        assert_eq!(settings.publish_target, "127.0.0.1");
+    }
+
+    /// #3112 — declared ports land 1:1 in the NAT rules the iptables path
+    /// consumes, and an explicit published list is respected as declared.
+    #[test]
+    fn declared_ports_map_one_to_one_into_the_nat_rules() {
+        let mut component = stub(None, None);
+        component.name = "vault".into();
+        component.ports = vec![8200];
+
+        let settings = component.container_settings("acme");
+        let rules = settings.effective_nat_rules();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].port, 8200);
+        assert_eq!(rules[0].protocol, "tcp");
+
+        component.container = Some(
+            ContainerSettings::new("", "", "gbuser", "/opt/gbo/bin/openbao", "/opt/gbo/conf/vault")
+                .with_internal_ports(vec![8200, 8201])
+                .with_published_ports(vec![]),
+        );
+        let internal_only = component.container_settings("acme");
+        assert_eq!(internal_only.container_name, "acme-vault");
+        assert_eq!(internal_only.internal_ports, vec![8200, 8201]);
+        assert!(
+            internal_only.effective_nat_rules().is_empty(),
+            "a listener absent from published_ports never reaches a NAT rule"
+        );
+    }
+
+    /// #3112 — an explicit contract keeps what it declared.
+    #[test]
+    fn a_declared_contract_is_kept() {
+        let mut component = stub(None, None);
+        component.name = "tables".into();
+        component.ports = vec![5432];
+        component.container = Some(
+            ContainerSettings::new("acme-tables", "", "gbuser", "/opt/gbo/bin/postgres", "/opt/gbo/conf/tables")
+                .with_isolation(IsolationProfile::unprivileged())
+                .with_resources(ContainerResources {
+                    cpu: Some("2".to_string()),
+                    memory: Some("2GiB".to_string()),
+                    root_disk: None,
+                })
+                .with_published_ports(vec![]),
+        );
+
+        let settings = component.container_settings("acme");
+        assert_eq!(
+            settings.incus_launch_config(),
+            vec![
+                "security.privileged=false",
+                "limits.cpu=2",
+                "limits.memory=2GiB",
+            ]
+        );
+        assert!(settings.published_ports.is_empty());
+        assert!(settings.effective_nat_rules().is_empty());
     }
 }

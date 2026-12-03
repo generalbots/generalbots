@@ -11,7 +11,7 @@
 //!
 //! Everything is configuration: no tenant domain, address or resolver is
 //! embedded in this module. The only fallback is the development domain
-//! `botserver.local`, which is also what `botcore::dns` used before.
+//! `botserver.local`.
 //!
 //! Environment variables read by [`InfraDefaults::from_env`]:
 //!

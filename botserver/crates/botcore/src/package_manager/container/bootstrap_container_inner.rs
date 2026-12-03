@@ -173,7 +173,7 @@ impl PackageManager {
     }
 
     pub(crate) async fn fix_permissions_inner(&self, container: &str) -> Result<()> {
-        let settings = self.get_container_settings(container)?;
+        let settings = self.resolved_container_settings(container)?;
 
         let owner = match &settings.group {
             Some(group) => format!("{}:{}", settings.user, group),
@@ -207,7 +207,14 @@ impl PackageManager {
     }
 
     pub(crate) async fn install_systemd_service_inner(&self, container: &str) -> Result<()> {
-        let settings = self.get_container_settings(container)?;
+        let settings = self.resolved_container_settings(container)?;
+        // #3112 — a container without a declared service template cannot be
+        // started; fail loudly instead of pushing an empty unit file.
+        if settings.service_template.trim().is_empty() {
+            return Err(anyhow::anyhow!(
+                "no service template for container '{container}'; declare `container: Some(...)` for that component"
+            ));
+        }
 
         let service_name = format!("{container}.service");
         // #2616 — private unpredictable staging; create_new + 0600 refuses

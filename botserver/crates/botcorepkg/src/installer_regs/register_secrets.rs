@@ -62,6 +62,16 @@ EOF"#.to_string(),
                 "openssl req -new -key {{CONF_PATH}}/system/certificates/tables/server.key -out {{CONF_PATH}}/system/certificates/tables/server.csr -subj '/C=BR/ST=SP/L=São Paulo/O=BotServer/CN=localhost' 2>/dev/null".to_string(),
                 "echo -e 'subjectAltName = DNS:localhost,IP:127.0.0.1\\nkeyUsage = digitalSignature,keyEncipherment\\nextendedKeyUsage = serverAuth' > {{CONF_PATH}}/system/certificates/tables/server.ext".to_string(),
                 "openssl x509 -req -days 3650 -in {{CONF_PATH}}/system/certificates/tables/server.csr -CA {{CONF_PATH}}/system/certificates/ca/ca.crt -CAkey {{CONF_PATH}}/system/certificates/ca/ca.key -CAcreateserial -out {{CONF_PATH}}/system/certificates/tables/server.crt -extfile {{CONF_PATH}}/system/certificates/tables/server.ext 2>/dev/null".to_string(),
+                // #3105 — the mail listener presents a certificate from the
+                // internal CA. The generated `conf/email/config.toml` points at
+                // these two files when they exist and falls back to Stalwart's
+                // self-signed certificate when they do not, so a missing pair
+                // never blocks the first boot.
+                "mkdir -p {{CONF_PATH}}/system/certificates/email".to_string(),
+                "openssl genrsa -out {{CONF_PATH}}/system/certificates/email/server.key 4096 2>/dev/null".to_string(),
+                "openssl req -new -key {{CONF_PATH}}/system/certificates/email/server.key -out {{CONF_PATH}}/system/certificates/email/server.csr -subj '/C=BR/ST=SP/L=São Paulo/O=BotServer/CN=localhost' 2>/dev/null".to_string(),
+                "echo -e 'subjectAltName = DNS:localhost,IP:127.0.0.1\\nkeyUsage = digitalSignature,keyEncipherment\\nextendedKeyUsage = serverAuth' > {{CONF_PATH}}/system/certificates/email/server.ext".to_string(),
+                "openssl x509 -req -days 3650 -in {{CONF_PATH}}/system/certificates/email/server.csr -CA {{CONF_PATH}}/system/certificates/ca/ca.crt -CAkey {{CONF_PATH}}/system/certificates/ca/ca.key -CAcreateserial -out {{CONF_PATH}}/system/certificates/email/server.crt -extfile {{CONF_PATH}}/system/certificates/email/server.ext 2>/dev/null".to_string(),
                 "echo 'Certificates generated successfully'".to_string(),
             ],
             pre_install_cmds_macos: vec![

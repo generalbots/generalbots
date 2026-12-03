@@ -106,6 +106,14 @@ impl PackageManager {
                 anyhow::anyhow!("cannot render the default Caddyfile: {error}")
             })?;
         }
+        // #3105 — Stalwart reads `conf/email/config.toml`, which nothing else
+        // writes. Render it before the binary is fetched so a fresh install
+        // never starts the mail service against a missing file.
+        if component.name == "email" {
+            crate::stalwart_config::ensure_stalwart_config(&self.base_path).map_err(|error| {
+                anyhow::anyhow!("cannot render the Stalwart config: {error:#}")
+            })?;
+        }
         crate::facade_download::install_system_packages(component, &self.os_type)?;
         if let Some(url) = &component.download_url {
             let url = url.clone();

@@ -1,12 +1,19 @@
 use super::*;
+use crate::package_manager::ContainerSettings;
 
 impl PackageManager {
-    pub fn setup_port_forwarding(&self, container: &str, ports: &[u16]) -> Result<()> {
-        for port in ports {
+    /// Publish exactly the ports the container contract declares (#3112): a
+    /// proxy device exists only for `published_ports`. An internal listener
+    /// (database, cache, vault, admin API) has no device because the component
+    /// keeps it out of that list. Bind address and forward target are contract
+    /// fields, never literals here.
+    pub fn setup_port_forwarding(&self, settings: &ContainerSettings) -> Result<()> {
+        let container = settings.container_name.as_str();
+        for port in &settings.published_ports {
             let device_name = format!("port-{}", port);
             drop(safe_incus(&["config", "device", "remove", container, &device_name]));
-            let listen_arg = format!("listen=tcp:0.0.0.0:{port}");
-            let connect_arg = format!("connect=tcp:127.0.0.1:{port}");
+            let listen_arg = format!("listen=tcp:{}:{}", settings.published_bind, port);
+            let connect_arg = format!("connect=tcp:{}:{}", settings.publish_target, port);
             let output = safe_incus(&[
                 "config",
                 "device",
