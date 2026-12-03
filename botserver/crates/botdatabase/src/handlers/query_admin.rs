@@ -173,10 +173,10 @@ mod tests {
         let numeric = "380726576955786242";
         assert_eq!(
             stable_user_uuid(numeric),
-            Some(uuid::Uuid::new_v5(
+            uuid::Uuid::new_v5(
                 &uuid::Uuid::NAMESPACE_DNS,
                 b"zitadel:380726576955786242"
-            ))
+            )
         );
         // Surrounding whitespace from a claim must not change the identity.
         assert_eq!(stable_user_uuid(" 1234 "), stable_user_uuid("1234"));
