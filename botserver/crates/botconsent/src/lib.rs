@@ -15,6 +15,9 @@ pub mod models;
 pub mod schema;
 pub mod store;
 
+#[cfg(test)]
+mod store_tests;
+
 
 pub use botlib::db_pool::DbPool;
 
