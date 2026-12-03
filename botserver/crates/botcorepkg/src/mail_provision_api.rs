@@ -102,7 +102,7 @@ impl StalwartAdmin {
     pub fn wait_until_ready(&self, timeout: Duration) -> Result<()> {
         let client = self.client()?;
         let deadline = Instant::now() + timeout;
-        let mut last = String::from("no response");
+        let mut last;
         loop {
             let url = format!("{}/health", self.base_url);
             match block_on(client.get(&url).send())? {

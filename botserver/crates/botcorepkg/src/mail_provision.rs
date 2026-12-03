@@ -64,7 +64,11 @@ pub const VAULT_MAIL_PATH: &str = "secret/gbo/email";
 pub const POSTMASTER_PASSWORD_LENGTH: usize = 32;
 
 /// Where the DKIM material and the records were mirrored to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// Not `Copy`: [`VaultMirror::Skipped`] owns the reason string, and the enum
+/// compiled only while every variant was field-less. Callers clone when they
+/// need a second value.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VaultMirror {
     /// The secrets were patched into `secret/gbo/email`.
     Written,
