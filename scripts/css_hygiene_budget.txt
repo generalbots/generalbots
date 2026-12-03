@@ -8,7 +8,6 @@ raw-hex:botui/ui/suite/assistant/assistant-drive.css 2
 raw-hex:botui/ui/suite/assistant/assistant-feedback.css 2
 raw-hex:botui/ui/suite/assistant/assistant-garage.css 2
 raw-hex:botui/ui/suite/assistant/titlebar.css 10
-raw-hex:botui/ui/suite/chat/assistant-parity/assistant-parity.css 26
 raw-hex:botui/ui/suite/docs/docs-theme.css 5
 raw-hex:botui/ui/suite/identity/lockup.css 3
 raw-hex:botui/ui/suite/slides/slides-shared.css 14
