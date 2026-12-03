@@ -67,8 +67,13 @@ On Windows use the PowerShell entry points:
 ```powershell
 .\install.ps1           # offline: install from .\wheelhouse
 .\install.ps1 -Online -Yes     # explicit PyPI fallback (~4 GiB download)
-.\run.ps1               # BotModels on :8085
+.\run.ps1               # BotModels on 127.0.0.1:8085
 ```
+
+`run.ps1` binds loopback, reuses `$env:API_KEY` when set (or
+`$env:BOTMODELS_API_KEY`), and otherwise generates a key once and stores it in
+`%LOCALAPPDATA%\GeneralBots\botmodels-api-key`. Pass the same value to
+botserver as `botmodels-api-key`.
 
 The wheelhouse is built by `scripts/wheelhouse.py` (see `plan`, `build`,
 `inspect` and `estimate`). It downloads torch/torchaudio/torchvision from
@@ -89,18 +94,32 @@ System libraries are not installable with pip:
 
 ### Configuration
 
+BotModels refuses to start without a usable API key. There is no default
+credential. Generate one and export it (never commit a real key):
+
+```bash
+export API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+```
+
 Copy the example environment file and configure:
 
 ```bash
 cp .env.example .env
 ```
 
+The example file contains placeholders only; startup refuses to bind until
+`API_KEY` is replaced with a generated value (and `HOST` is left at — or set
+to — a loopback address unless you are exposing the service on purpose).
+
 Edit `.env` with your settings:
 
 ```env
-HOST=0.0.0.0
+# Loopback by default. Binding 0.0.0.0 (or ::) is an explicit opt-in and
+# requires a generated key: see "API keys and bind addresses" below.
+HOST=127.0.0.1
 PORT=8085
-API_KEY=your-secret-key
+# Paste the generated key here; empty, placeholder or short keys stop startup.
+API_KEY=
 DEVICE=cuda
 IMAGE_MODEL_PATH=./models/stable-diffusion-v1-5
 VIDEO_MODEL_PATH=./models/zeroscope-v2
@@ -110,17 +129,34 @@ ACESTEP_API_URL=http://127.0.0.1:8001
 ACESTEP_API_KEY=
 ```
 
+### API keys and bind addresses
+
+| Rule | Behaviour |
+|------|-----------|
+| Missing/empty `API_KEY` | Startup fails with `RuntimeError`; every request is rejected |
+| Known placeholder (`change-me`, `changeme`, `change-me-in-production`, `default`, `password`, `secret`) | Startup fails |
+| Shorter than 32 characters | Startup fails |
+| `HOST` = `127.0.0.1`, `localhost` or `::1` | Allowed; the only bind that can use the local dev key |
+| `HOST` = `0.0.0.0` or `::` | Explicit opt-in; requires a generated key |
+| `API_KEY=starter` | Local development only (set by `restart.sh`); refused on a non-loopback bind |
+
+The check runs at startup (also for `--host` passed to uvicorn) and the auth
+dependencies fail closed at request time: if the configured key is empty or a
+placeholder, no request is authenticated, including one sending an empty header.
+
 ### Running the Server
 
 ```bash
-# Development mode
-python -m uvicorn src.main:app --host 0.0.0.0 --port 8085 --reload
+# Development mode (loopback only; API_KEY exported above)
+python -m uvicorn src.main:app --host 127.0.0.1 --port 8085 --reload
 
-# Production mode
+# Expose remotely on purpose: loopback is the default, so name the bind
+# explicitly and keep the generated key.
 python -m uvicorn src.main:app --host 0.0.0.0 --port 8085 --workers 4
 
 # With HTTPS (production)
-python -m uvicorn src.main:app --host 0.0.0.0 --port 8085 --ssl-keyfile key.pem --ssl-certfile cert.pem
+python -m uvicorn src.main:app --host 0.0.0.0 --port 8085 \
+  --ssl-keyfile key.pem --ssl-certfile cert.pem
 ```
 
 ---
@@ -305,9 +341,9 @@ Interactive API documentation:
 ```csv
 key,value
 botmodels-enabled,true
-botmodels-host,0.0.0.0
+botmodels-host,127.0.0.1
 botmodels-port,8085
-botmodels-api-key,your-secret-key
+botmodels-api-key,<same key as API_KEY>
 botmodels-https,false
 image-generator-model,../../../../data/diffusion/sd_turbo_f16.gguf
 image-generator-steps,4
@@ -446,10 +482,15 @@ pytest tests/
 ## Security
 
 1. **Always use HTTPS in production**
-2. Use strong, unique API keys
-3. Restrict network access to the service
+2. Use strong, unique API keys (at least 32 characters; startup rejects weak,
+   empty or placeholder values)
+3. Keep the default loopback bind and restrict network access to the service;
+   `0.0.0.0`/`::` is an explicit opt-in that requires a generated key
 4. Consider running on a separate GPU server
 5. Monitor resource usage and set appropriate limits
+6. Request bodies are capped at 58 MiB at the ASGI layer for both declared and
+   chunked (`Transfer-Encoding: chunked`) uploads, so an unbounded body is
+   refused before Starlette spools it to disk
 
 ---
 

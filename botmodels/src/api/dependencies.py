@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import Header, HTTPException, Query
 
-from ..core.config import settings
+from ..core.config import api_key_credential_problem, settings
 from ..utils.error_codes import text as error_text
 
 
@@ -13,11 +13,15 @@ def _compare(candidate: str, expected: str) -> bool:
 
 
 def is_valid_api_key(candidate: Optional[str]) -> bool:
-    """Pure predicate: True only when ``candidate`` matches the configured key.
+    """Pure predicate: True only when ``candidate`` matches a usable key.
 
-    Shared by the HTTP/WS dependencies and the static-artifact gate so there is
-    a single constant-time comparison point. Unit-testable without a server.
+    Fail closed: an empty, placeholder or too-short configured key rejects every
+    candidate, including an empty one — otherwise two empty strings compare
+    equal and the API would be open. Shared by the HTTP/WS dependencies and the
+    static-artifact gate so there is a single constant-time comparison point.
     """
+    if api_key_credential_problem(settings.api_key) is not None:
+        return False
     if candidate is None:
         return False
     return _compare(candidate, settings.api_key)

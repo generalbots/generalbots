@@ -8,7 +8,7 @@ tiers mid-run would unload models from under in-flight requests.
 
 from typing import Optional
 
-from .config import settings
+from .config import api_key_problem, is_loopback_host, resolve_bind_host, settings
 from .hardware import HardwareProfile
 from .logging import get_logger
 from .mode import InvalidModeError, backends_for, resolve_mode, summary
@@ -17,6 +17,25 @@ logger = get_logger("startup")
 
 _finalized = False
 _cached_hw: Optional[HardwareProfile] = None
+
+
+def validate_security() -> None:
+    """Refuse to start with a missing, placeholder or weak API key.
+
+    Runs before any model is loaded so a misconfiguration fails immediately and
+    visibly instead of serving paid inference to the network. Raises a plain
+    ``RuntimeError`` with the remediation in the message; there is no fallback
+    key. ``make dev``/restart.sh export ``starter`` for loopback runs only.
+    """
+    host = resolve_bind_host()
+    problem = api_key_problem(settings.api_key, host)
+    if problem is not None:
+        raise RuntimeError(f"BotModels refuses to start: {problem}")
+    logger.info(
+        "API key policy satisfied",
+        bind_host=host,
+        loopback=is_loopback_host(host),
+    )
 
 
 def finalize_mode() -> None:
@@ -83,4 +102,5 @@ __all__ = [
     "finalize_mode",
     "health_summary",
     "is_finalized",
+    "validate_security",
 ]

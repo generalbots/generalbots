@@ -20,7 +20,7 @@ from .api.v1.endpoints import (
 from .core.config import settings
 from .core.logging import get_logger
 from .core.mode import InvalidModeError
-from .core.startup import finalize_mode, health_summary
+from .core.startup import finalize_mode, health_summary, validate_security
 from .services.backends import registry
 from .services.errors import BotModelsError
 from .services.media_capabilities import media_capabilities
@@ -77,6 +77,10 @@ class AuthenticatedStaticFiles(StaticFiles):
 async def lifespan(app: FastAPI):
     logger.info("Starting BotModels API", version=settings.version)
 
+    # Fail closed on a missing/placeholder/weak API key (GHSA-vgpv-3cg8-r7jx):
+    # no fallback credential, no silent start.
+    validate_security()
+
     try:
         finalize_mode()
     except InvalidModeError as exc:
@@ -128,8 +132,9 @@ ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
-# #2802 — declared bodies above the media ceiling are refused before they
-# reach a route (multipart overhead included).
+# GHSA-p855-5gfc-4q8v — bodies above the media ceiling are refused before they
+# reach a route: declared lengths up front, chunked bodies by counting each
+# ASGI chunk (multipart overhead included).
 app.add_middleware(MaxBodySizeMiddleware, max_bytes=58 * 1024 * 1024)
 
 app.add_middleware(
@@ -198,4 +203,7 @@ async def health():
 if __name__ == "__main__":
     import uvicorn
 
+    # Validate before uvicorn writes a traceback: a bad key is a configuration
+    # error, and the message names the remediation.
+    validate_security()
     uvicorn.run("src.main:app", host=settings.host, port=settings.port, reload=True)
