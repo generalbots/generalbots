@@ -34,7 +34,6 @@ use log::{info, warn};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 #[path = "mail_provision_inputs.rs"]
 mod inputs;
@@ -46,12 +45,12 @@ pub use dkim::{ensure_dkim_key, read_dkim_key, DkimKeyMaterial};
 
 #[path = "mail_provision_api.rs"]
 mod api;
-pub use api::{ProvisionStatus, StalwartAdmin};
+pub use api::{classify, percent_encode, ProvisionStatus, StalwartAdmin, READY_TIMEOUT};
 
 #[path = "mail_provision_records.rs"]
 mod records;
 pub use records::{
-    build_records, log_records, quoted_txt, read_records, records_path, write_records, zone_lines,
+    build_records, log_records, quoted_txt, read_records, write_records, zone_lines,
     MailDnsRecord, MailDnsRecords, RecordOutcome, TXT_CHUNK,
 };
 
@@ -64,17 +63,14 @@ pub const VAULT_MAIL_PATH: &str = "secret/gbo/email";
 /// Length of the generated service password.
 pub const POSTMASTER_PASSWORD_LENGTH: usize = 32;
 
-/// How long the start hook waits for the management API.
-pub const READY_TIMEOUT: Duration = Duration::from_secs(20);
-
 /// Where the DKIM material and the records were mirrored to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VaultMirror {
     /// The secrets were patched into `secret/gbo/email`.
     Written,
-    /// No Vault is reachable from this process; the `0600` files are the
-    /// authoritative copy and the reason is logged.
-    Skipped(&'static str),
+    /// The secrets were not mirrored; the `0600` files are the authoritative
+    /// copy and this is the reason.
+    Skipped(String),
 }
 
 impl std::fmt::Display for VaultMirror {
@@ -161,9 +157,32 @@ pub fn dkim_signature(defaults: &InfraDefaults) -> Option<StalwartDkim> {
 /// and the Vault mirror. No network call to the mail server, so this runs
 /// before the mail binary is installed and before it is spawned.
 pub fn prepare_mail_defaults(stack_root: &Path) -> Result<PreparedMail> {
-    prepare_mail_defaults_with(stack_root, |inputs, key, password| {
-        mirror_mail_secrets(inputs, key, password)
-    })
+    prepare_mail_defaults_with(stack_root, mirror_mail_secrets_reporting)
+}
+
+/// Mirror the secrets, and turn a mirror failure into a reported skip: the key
+/// and the password exist at `0600` under the stack, and the configuration is
+/// rendered from those files, so a Vault copy that could not be written must not
+/// stop the mail service from starting. The error is logged with its reason.
+fn mirror_mail_secrets_reporting(
+    inputs: &MailProvisionInputs,
+    key: &DkimKeyMaterial,
+    password: &str,
+) -> Result<VaultMirror> {
+    match mirror_mail_secrets(inputs, key, password) {
+        Ok(VaultMirror::Written) => Ok(VaultMirror::Written),
+        Ok(VaultMirror::Skipped(reason)) => {
+            info!("Vault mirror skipped: {reason}");
+            Ok(VaultMirror::Skipped(reason))
+        }
+        Err(error) => {
+            log::error!(
+                "Cannot mirror the tenant mail secrets to Vault {VAULT_MAIL_PATH}; the 0600 files \
+                 under conf/email remain authoritative: {error:#}"
+            );
+            Ok(VaultMirror::Skipped(format!("Vault mirror failed: {error:#}")))
+        }
+    }
 }
 
 /// [`prepare_mail_defaults`] with an injectable Vault mirror, so a test can
@@ -277,11 +296,17 @@ pub fn mirror_mail_secrets(
 ) -> Result<VaultMirror> {
     let token = match botcoresecrets::token_source::vault_token() {
         Some(token) => token,
-        None => return Ok(VaultMirror::Skipped("no Vault token in the environment")),
+        None => {
+            return Ok(VaultMirror::Skipped(
+                "no Vault token in the environment".to_string(),
+            ))
+        }
     };
     let address = botcoresecrets::vault_addr::vault_addr_from_env();
     if address.trim().is_empty() {
-        return Ok(VaultMirror::Skipped("no Vault address configured"));
+        return Ok(VaultMirror::Skipped(
+            "no Vault address configured".to_string(),
+        ));
     }
     let binary = vault_binary(&inputs.stack_path);
     let ca_cert = inputs

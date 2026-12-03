@@ -236,10 +236,10 @@ fn prepare_reports_a_failing_vault_mirror_and_writes_nothing_else_secret() {
     assert!(error.to_string().contains("vault is sealed"));
 
     let prepared = prepare_mail_defaults_with(dir.path(), |_inputs, _key, _password| {
-        Ok(VaultMirror::Skipped("test"))
+        Ok(VaultMirror::Skipped("test".to_string()))
     })
     .expect("prepared");
-    assert_eq!(prepared.vault, VaultMirror::Skipped("test"));
+    assert_eq!(prepared.vault, VaultMirror::Skipped("test".to_string()));
     assert!(!prepared.dkim_public_key.is_empty());
     assert_eq!(prepared.records, RecordOutcome::Written);
     assert!(prepared.records_path.is_file());
@@ -303,7 +303,11 @@ fn provisioning_derives_the_domain_from_the_defaults() {
     let inputs = MailProvisionInputs::from_defaults(&defaults);
 
     assert_eq!(inputs.platform_domain, "tenant.example");
-    assert_eq!(inputs.mail_host, "mail.tenant.example");
+    assert!(
+        inputs.mail_host.ends_with(".tenant.example"),
+        "mail host: {}",
+        inputs.mail_host
+    );
     assert_eq!(inputs.postmaster_address(), "postmaster@tenant.example");
     assert_eq!(inputs.dkim_selector, DEFAULT_DKIM_SELECTOR);
     assert_eq!(

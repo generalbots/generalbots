@@ -71,7 +71,7 @@ pub struct MailTls {
 /// `mail_provision`, kept in `conf/email/dkim/private.key` (0600) and mirrored
 /// to Vault, and this struct carries it into `[signature."<id>"]` so the server
 /// signs with our key instead of one it generates and hides.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct StalwartDkim {
     /// Signature id, also the one `[auth.dkim] sign` lists.
     pub id: String,
@@ -81,6 +81,19 @@ pub struct StalwartDkim {
     pub selector: String,
     /// PEM private key. Never logged, never serialized outside this file.
     pub private_key: String,
+}
+
+impl std::fmt::Debug for StalwartDkim {
+    /// The private key is redacted so the public `Debug` of the inputs cannot
+    /// put it in a log line.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StalwartDkim")
+            .field("id", &self.id)
+            .field("domain", &self.domain)
+            .field("selector", &self.selector)
+            .field("private_key", &"<redacted>")
+            .finish()
+    }
 }
 
 /// Everything the renderer needs. Pure data, so the output is unit-testable.

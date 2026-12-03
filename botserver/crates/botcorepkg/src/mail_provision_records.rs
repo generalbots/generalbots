@@ -14,7 +14,7 @@ use log::info;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::MailProvisionInputs;
 
@@ -212,12 +212,6 @@ pub fn quoted_txt(value: &str) -> String {
         chunks.push(format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"")));
     }
     chunks.join(" ")
-}
-
-/// Path the records are written to for a stack root.
-#[must_use]
-pub fn records_path(stack_root: &Path) -> PathBuf {
-    MailProvisionInputs::records_path_for(stack_root)
 }
 
 fn set_mode(path: &Path, mode: u32) -> io::Result<()> {

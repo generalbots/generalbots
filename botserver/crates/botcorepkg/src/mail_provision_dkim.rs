@@ -30,12 +30,23 @@ pub const RSA_BITS: u32 = 2048;
 const PEM_BEGIN: &str = "-----BEGIN";
 
 /// The signing material of the tenant domain.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DkimKeyMaterial {
     /// PEM body of the private key. Never logged, never serialized.
     pub private_pem: String,
     /// Base64 PKCS#1 public key, the `p=` value of the DNS TXT record.
     pub public_key: String,
+}
+
+impl std::fmt::Debug for DkimKeyMaterial {
+    /// The private key is redacted so a stray `debug!("{material:?}")` cannot
+    /// leak it into the log.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DkimKeyMaterial")
+            .field("private_pem", &"<redacted>")
+            .field("public_key", &self.public_key)
+            .finish()
+    }
 }
 
 /// Ensure the tenant key pair exists, generating it on first use.
@@ -72,8 +83,14 @@ pub fn ensure_dkim_key(inputs: &MailProvisionInputs) -> Result<DkimKeyMaterial> 
 pub fn read_dkim_key(inputs: &MailProvisionInputs) -> Option<DkimKeyMaterial> {
     let private_pem = fs::read_to_string(inputs.dkim_private_key_path()).ok()?;
     validate_private_pem(&private_pem).ok()?;
-    let public_key = fs::read_to_string(inputs.dkim_public_key_path()).ok()?;
-    let public_key = public_key.trim().to_string();
+    let text = fs::read_to_string(inputs.dkim_public_key_path()).ok()?;
+    // `public.txt` carries a two-line header, so the value is its first
+    // non-comment line, exactly like the generated secret files.
+    let public_key = text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))?
+        .to_string();
     if public_key.is_empty() || public_key.contains("PRIVATE") {
         return None;
     }
