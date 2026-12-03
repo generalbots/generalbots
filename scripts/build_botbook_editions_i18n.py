@@ -91,7 +91,10 @@ def stage_locale(data: dict, edition: Path, locale: str, stage: Path) -> None:
                 continue
             title = page["titles"][locale]
             target.parent.mkdir(parents=True, exist_ok=True)
-            if content:
+            override = data.get("page_content", {}).get(page["slug"], {}).get(locale)
+            if override:
+                body = f"# {title}\n\n{override}\n"
+            elif content:
                 intro = content["intro"][locale].replace("[[TITLE]]", title)
                 heading = content["learn_heading"][locale]
                 bullets = "\n".join(f"- {item}" for item in content["bullets"][locale])
