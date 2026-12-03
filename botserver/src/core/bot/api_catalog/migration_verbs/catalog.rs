@@ -107,9 +107,13 @@ pub fn render_endpoint(endpoint: &MigrationEndpoint) -> Value {
     })
 }
 
-/// The importer routes, each with its parameters and returned JSON shape.
-pub fn migration_catalog() -> Vec<Value> {
-    MIGRATION_ENDPOINTS.iter().map(render_endpoint).collect()
+/// `(method, path, admin_only)` for every declared importer route. The fields
+/// stay private to this module so no caller can ad-hoc compare them; the
+/// platform guard and the executor read the same projection.
+pub fn migration_declared_routes() -> impl Iterator<Item = (&'static str, &'static str, bool)> {
+    MIGRATION_ENDPOINTS
+        .iter()
+        .map(|endpoint| (endpoint.method, endpoint.path, endpoint.admin_only))
 }
 
 /// Importer matches for an `api.find` query, RBAC-filtered like every other
@@ -160,7 +164,7 @@ mod tests {
     /// it answers, so a model can call a real route.
     #[test]
     fn the_importer_surface_is_declared_with_params_and_shape() {
-        let catalog = migration_catalog();
+        let catalog: Vec<Value> = MIGRATION_ENDPOINTS.iter().map(render_endpoint).collect();
         assert_eq!(catalog.len(), 5, "five importer routes");
         for entry in &catalog {
             assert!(entry["method"].is_string());

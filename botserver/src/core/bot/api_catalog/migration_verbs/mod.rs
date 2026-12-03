@@ -9,6 +9,4 @@
 
 pub(super) mod catalog;
 
-pub(super) use catalog::{
-    migration_catalog, migration_matches, render_endpoint, MigrationEndpoint, MIGRATION_ENDPOINTS,
-};
+pub(super) use catalog::{migration_declared_routes, migration_matches};

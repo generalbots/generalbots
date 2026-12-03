@@ -291,6 +291,20 @@ pub async fn execute_command(
                     return Err(error.into());
                 }
             }
+            // #3104 — the importer and translation tables declare their own
+            // admin flag. The RBAC matrix has no row for those prefixes yet, so
+            // the catalog classification is the authority here: a regular
+            // session is refused before the loopback hop is even built.
+            if platform_route_admin(&method, &path) == Some(true) {
+                let role = resolve_gated_role(state, user_id);
+                if let Err(error) = authorize_admin_command(role.as_deref(), true) {
+                    botlog::safe_info!(
+                        "api.exec '{method} {path}' denied by the platform catalog: {}",
+                        error.sanitized_message()
+                    );
+                    return Err(error.into());
+                }
+            }
             let mut params = serde_json::Map::new();
             if let Some(Value::Object(map)) = obj.get("params") {
                 params = map.clone();

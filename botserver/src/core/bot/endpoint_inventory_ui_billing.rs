@@ -232,5 +232,32 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/workspaces/{workspace_id}", summary: "registered in crates/botworkspaces/src/lib.rs" },
     ApiEndpoint { method: "DELETE", path: "/api/workspaces/{workspace_id}/members/{user_id}", summary: "registered in crates/botworkspaces/src/lib.rs" },
     ApiEndpoint { method: "GET", path: "/api/workspaces/{workspace_id}/pages", summary: "registered in crates/botworkspaces/src/lib.rs" },
-    ApiEndpoint { method: "GET", path: "/cloud/partials/sidebar.html", summary: "registered in crates/botcloud/src/cloud_ui.rs" }
+    ApiEndpoint { method: "GET", path: "/cloud/partials/sidebar.html", summary: "registered in crates/botcloud/src/cloud_ui.rs" },
+    // #3104 — the platform-depth surfaces live outside the app routers but are
+    // mounted on the same authenticated API. `api.exec` only runs a route the
+    // inventory declares, so without these rows `api.find` proposed an importer
+    // or translation call that failed with "not a registered route". The
+    // parameters and the returned JSON live in the chat catalog tables
+    // (`api_catalog::migration_verbs` / `api_catalog::translation_verbs`).
+    ApiEndpoint { method: "POST", path: "/api/migration/import", summary: "upload an external assistant export bundle and answer its dry-run plan; nothing is imported; admin-only" },
+    ApiEndpoint { method: "POST", path: "/api/migration/import/:import_id/apply", summary: "apply a dry-run plan; idempotent, so a second apply creates no duplicates; admin-only" },
+    ApiEndpoint { method: "GET", path: "/api/migration/import/:import_id/report", summary: "download the verification report of one import as JSON" },
+    ApiEndpoint { method: "GET", path: "/api/migration/import/:import_id/audit", summary: "every audit event of one import, oldest first" },
+    ApiEndpoint { method: "GET", path: "/api/migration/imports", summary: "this workspace's import history, newest first" },
+    ApiEndpoint { method: "GET", path: "/api/translation/strategies", summary: "the translation strategies and target languages the workspace offers" },
+    ApiEndpoint { method: "POST", path: "/api/translation/detect", summary: "name the language of a text; costs nothing and needs no draft" },
+    ApiEndpoint { method: "GET", path: "/api/translation/jobs", summary: "list the caller's translation drafts, most recently touched first" },
+    ApiEndpoint { method: "POST", path: "/api/translation/jobs", summary: "create a draft from a document body or a chat turn and segment it" },
+    ApiEndpoint { method: "GET", path: "/api/translation/jobs/:job_id", summary: "read one draft with its segments and per-segment glossary hits" },
+    ApiEndpoint { method: "POST", path: "/api/translation/jobs/:job_id/translate", summary: "translate every pending segment with the draft's glossaries and charge the budget" },
+    ApiEndpoint { method: "POST", path: "/api/translation/jobs/:job_id/approve", summary: "approve a draft into a numbered version that stays restorable" },
+    ApiEndpoint { method: "GET", path: "/api/translation/jobs/:job_id/versions", summary: "list the approved versions of one draft" },
+    ApiEndpoint { method: "GET", path: "/api/translation/jobs/:job_id/versions/:version", summary: "read one approved version with its segments" },
+    ApiEndpoint { method: "POST", path: "/api/translation/jobs/:job_id/versions/:version/restore", summary: "load an earlier version back into the workspace as a new version" },
+    ApiEndpoint { method: "GET", path: "/api/translation/jobs/:job_id/stream", summary: "stream one translation run as server-sent events, segment by segment" },
+    ApiEndpoint { method: "PATCH", path: "/api/translation/segments/:segment_id", summary: "save a reviewer's edit of one segment; the glossary pass runs again on it" },
+    ApiEndpoint { method: "GET", path: "/api/translation/glossaries", summary: "list the caller's glossaries with their terms" },
+    ApiEndpoint { method: "POST", path: "/api/translation/glossaries", summary: "create a glossary from an uploaded term list" },
+    ApiEndpoint { method: "GET", path: "/api/translation/glossaries/:glossary_id", summary: "read one glossary with its terms" },
+    ApiEndpoint { method: "GET", path: "/api/translation/budget", summary: "the caller's translation budget: cap, today's spend and what is left" }
 ];

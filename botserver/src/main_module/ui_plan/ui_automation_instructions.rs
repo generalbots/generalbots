@@ -28,6 +28,28 @@ where
     (apps, deep_links, seq_hints)
 }
 
+/// #3104 — where the translation workspace lives and which routes do the work.
+///
+/// The workspace is a panel inside the Docs app (`#docsTranslationBtn` in
+/// `botui/ui/suite/docs/docs.html`), not an app of its own, so a plan opens Docs
+/// instead of inventing a `translation` app id. A plan cannot carry a document
+/// body, so the actual translation is named as a command rather than clicked.
+fn translation_workspace_notes() -> Vec<String> {
+    vec![
+        "The translation workspace is inside the Docs app (id: docs): open Docs and click \
+         \"Translation workspace\". There is no separate translation app, so never plan one."
+            .to_string(),
+        "A click cannot carry a document body, so run the work as commands: \
+         POST /api/translation/detect (text) names the language; \
+         POST /api/translation/jobs (text, target_language, glossary_ids) creates the \
+         segmented draft; POST /api/translation/jobs/:job_id/translate runs it against the \
+         draft's glossaries; POST /api/translation/jobs/:job_id/approve snapshots a version; \
+         GET /api/translation/budget reports the cap and what is left. Answer with the \
+         segment count, cost and glossary hits that came back."
+            .to_string(),
+    ]
+}
+
 /// Builds the system-prompt fragment teaching the LLM the `__ui_plan__`
 /// contract. Includes the app catalog so the model only references apps
 /// that actually exist in this build.
@@ -66,6 +88,7 @@ pub fn ui_automation_instructions(client_caps: Option<&serde_json::Value>) -> St
         }
     };
     let (apps, deep_links, seq_hints) = catalog_lines(available);
+    let translation_notes = translation_workspace_notes();
     format!(
         r##"---
 ## Agentic UI Automation
@@ -174,11 +197,15 @@ plan should navigate the app realistically instead of guessing buttons.
 
 ### Migration import (web only)
 {migration_notes}
+
+### Translation workspace (web only)
+{translation_notes}
 "##,
         apps = apps.join("\n"),
         deep_links = deep_links.join("\n"),
         seq_hints = seq_hints.join("\n"),
         migration_notes = crate::main_module::migration::automation_instructions().join("\n"),
+        translation_notes = translation_notes.join("\n"),
     )
 }
 #[cfg(test)]
@@ -215,6 +242,29 @@ mod tests {
         for line in crate::main_module::migration::automation_instructions() {
             assert!(prompt.contains(line.trim()), "missing: {line}");
         }
+    }
+
+    /// #3104 — the translation workspace is a panel in Docs, so the prompt has
+    /// to say so and name the routes that actually translate. Without it the
+    /// model planned a "translation" app id that does not exist.
+    #[test]
+    fn the_translation_workspace_instructions_reach_the_prompt() {
+        let prompt = ui_automation_instructions(None);
+        assert!(
+            prompt.contains("### Translation workspace (web only)"),
+            "the translation section is missing"
+        );
+        for line in translation_workspace_notes() {
+            assert!(prompt.contains(line.trim()), "missing: {line}");
+        }
+        assert!(
+            prompt.contains("inside the Docs app (id: docs)"),
+            "the prompt must name the app that hosts the workspace"
+        );
+        assert!(
+            prompt.contains("POST /api/translation/jobs"),
+            "the prompt must name the draft route"
+        );
     }
 
     #[test]
