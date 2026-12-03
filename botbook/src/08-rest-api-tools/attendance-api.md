@@ -1,699 +1,341 @@
 # Attendance API 🟡 BETA
 
-> **Queue management, attendant assignment, session handling, webhooks, and LLM-powered assistance**
-
----
-
-## Base URL
-
-```
-/api/attendance
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Queue & Session Endpoints
-
-### Get Queue
-
-**`GET /api/attendance/queue`**
-
-Returns all sessions currently waiting in the queue.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | Filter: `waiting`, `active`, `resolved`, `all` (default: `waiting`) |
-| `priority` | string | No | Filter: `high`, `medium`, `low` |
-| `channel` | string | No | Filter: `chat`, `voice`, `email`, `webhook` |
-| `limit` | integer | No | Max results (default: 50) |
-
-**Response:**
-```json
-{
-  "queue": [
-    {
-      "session_id": "sess_001",
-      "user_name": "João Silva",
-      "user_email": "joao@example.com",
-      "channel": "chat",
-      "priority": "high",
-      "status": "waiting",
-      "wait_time_seconds": 120,
-      "queue_position": 1,
-      "first_message": "Preciso de ajuda com meu pedido",
-      "tags": ["billing", "urgent"]
-    }
-  ],
-  "total_waiting": 8,
-  "average_wait_seconds": 95
-}
-```
-
----
-
-### Get Attendants
-
-**`GET /api/attendance/attendants`**
-
-Returns all available attendants and their current status.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | Filter: `available`, `busy`, `offline`, `all` |
-| `skill` | string | No | Filter by skill tag |
-
-**Response:**
-```json
-{
-  "attendants": [
-    {
-      "id": "agent_001",
-      "name": "Maria Santos",
-      "status": "available",
-      "current_sessions": 2,
-      "max_sessions": 5,
-      "skills": ["billing", "technical"],
-      "average_resolution_time_seconds": 300,
-      "satisfaction_score": 4.7
-    }
-  ],
-  "total_available": 5,
-  "total_busy": 3
-}
-```
-
----
-
-### Assign Session
-
-**`POST /api/attendance/assign`**
-
-Manually assigns a waiting session to an available attendant.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Session to assign |
-| `attendant_id` | string | Yes | Attendant to receive the session |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "attendant_id": "agent_001",
-  "attendant_name": "Maria Santos",
-  "assigned_at": "2026-06-04T10:05:00Z",
-  "status": "active"
-}
-```
-
----
-
-### Assign by Skill
-
-**`POST /api/attendance/assign-by-skill`**
-
-Assigns a session to the best available attendant based on required skills.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Session to assign |
-| `skills` | string[] | Yes | Required skills for the session |
-| `priority` | string | No | `high`, `medium`, `low` (default: `medium`) |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "attendant_id": "agent_001",
-  "attendant_name": "Maria Santos",
-  "matched_skills": ["billing"],
-  "assigned_at": "2026-06-04T10:05:00Z"
-}
-```
-
----
-
-### Transfer Session
-
-**`POST /api/attendance/transfer`**
-
-Transfers a session from one attendant to another.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Session to transfer |
-| `to_attendant_id` | string | Yes | Target attendant |
-| `reason` | string | No | Transfer reason |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "from_attendant_id": "agent_001",
-  "to_attendant_id": "agent_002",
-  "transferred_at": "2026-06-04T10:15:00Z",
-  "transfer_history": [
-    {
-      "from": "agent_001",
-      "to": "agent_002",
-      "reason": "Specialized in billing",
-      "at": "2026-06-04T10:15:00Z"
-    }
-  ]
-}
-```
-
----
-
-### Resolve Session
-
-**`POST /api/attendance/resolve`**
-
-Marks a session as resolved with optional resolution notes.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Session to resolve |
-| `resolution` | string | No | Resolution notes |
-| `satisfaction_rating` | integer | No | Rating 1-5 |
-| `tags` | string[] | No | Resolution tags |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "status": "resolved",
-  "resolved_at": "2026-06-04T10:30:00Z",
-  "resolution": "Order refunded successfully",
-  "satisfaction_rating": 5,
-  "resolution_time_seconds": 900
-}
-```
-
----
-
-### Session Insights
-
-**`GET /api/attendance/insights/:session_id`**
-
-Returns AI-generated insights and sentiment analysis for a session.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | path | Yes | Session identifier |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "sentiment": {
-    "overall": "neutral",
-    "score": 0.6,
-    "trend": "improving",
-    "detected_emotions": ["frustrated", "hopeful"]
-  },
-  "key_topics": ["billing", "refund", "order #1234"],
-  "urgency_score": 0.7,
-  "suggested_actions": [
-    "Offer partial refund",
-    "Explain billing policy",
-    "Escalate to supervisor if not resolved"
-  ],
-  "conversation_quality": {
-    "response_time_avg_seconds": 45,
-    "resolution_attempted": true,
-    "customer_engagement": "medium"
-  }
-}
-```
-
----
-
-### Kanban View
-
-**`GET /api/attendance/kanban`**
-
-Returns sessions organized in Kanban columns for visual queue management.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `filter` | string | No | Comma-separated status filter |
-
-**Response:**
-```json
-{
-  "columns": {
-    "waiting": [
-      {
-        "session_id": "sess_002",
-        "user_name": "Ana Costa",
-        "priority": "medium",
-        "wait_time_seconds": 60,
-        "channel": "chat"
-      }
-    ],
-    "active": [
-      {
-        "session_id": "sess_001",
-        "user_name": "João Silva",
-        "attendant_name": "Maria Santos",
-        "duration_seconds": 300,
-        "channel": "chat"
-      }
-    ],
-    "resolved": [
-      {
-        "session_id": "sess_000",
-        "user_name": "Carlos Lima",
-        "resolved_at": "2026-06-04T09:50:00Z",
-        "satisfaction_rating": 5,
-        "channel": "voice"
-      }
-    ]
-  },
-  "summary": {
-    "waiting": 3,
-    "active": 5,
-    "resolved": 12
-  }
-}
-```
-
----
-
-### Respond to Session
-
-**`POST /api/attendance/respond`**
-
-Sends a message to a session from the attendance system.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Target session |
-| `message` | string | Yes | Message content |
-| `attendant_id` | string | No | Attendant sending (auto-detected if omitted) |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "message_id": "msg_005",
-  "sent_at": "2026-06-04T10:10:00Z",
-  "delivered": true
-}
-```
-
----
-
-### WebSocket Connection
-
-**`GET /api/attendance/ws`**
-
-Establishes a WebSocket connection for real-time queue updates.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `token` | query | Yes | Authentication token |
-
-**WebSocket Messages (Server → Client):**
-```json
-{
-  "event": "session_queued",
-  "data": {
-    "session_id": "sess_002",
-    "user_name": "Ana Costa",
-    "priority": "medium",
-    "queue_position": 2
-  }
-}
-```
+> **The HTTP contract behind the Attendant console.** The route list is generated
+> from the router — [API / attendance](./generated/api-attendance.md) — and this
+> page documents the bodies, answers and record model.
+
+The code is `botserver/crates/botattendance/`. Its router,
+`configure_attendance_routes()` (`botserver/crates/botattendance/src/routes.rs:20-46`),
+is mounted by `make_attendant_router()`
+(`botserver/src/main_module/routes/feature_routers/make_saas_router.rs:346-370`)
+and merged into the API router only under the `attendant` feature
+(`botserver/src/main_module/routes/feature_merge_platform/channels.rs:52-58`,
+`botserver/Cargo.toml:143`).
+
+A second feature, `attendance`, depends on the same crate
+(`botserver/Cargo.toml:166`) but mounts no router: enabling it alone adds the
+crate to the build and no route to the server.
+
+## What is mounted
+
+Thirteen paths, sixteen method-and-path pairs, all in the one router:
+
+| Method | Path | Handler |
+|---|---|---|
+| GET | `/api/attendance/queue` | `queue_handlers::list_queue` |
+| GET | `/api/attendance/attendants` | `queue_handlers::list_attendants` |
+| POST | `/api/attendance/assign` | `queue_handlers::assign_conversation` |
+| POST | `/api/attendance/assign-by-skill` | `queue_handlers::assign_by_skill` |
+| POST | `/api/attendance/transfer` | `queue_handlers::transfer_conversation` |
+| POST | `/api/attendance/resolve` | `queue_handlers::resolve_conversation` |
+| GET | `/api/attendance/insights/:session_id` | `queue_handlers::get_insights` |
+| GET | `/api/attendance/kanban` | `queue_handlers::get_kanban` |
+| POST | `/api/attendance/respond` | `routes::attendant_respond` |
+| GET | `/api/attendance/ws` | `routes::attendant_websocket_handler` |
+| GET, POST | `/api/attendance/webhooks` | `webhooks::list_webhooks`, `create_webhook` |
+| GET, PUT, DELETE | `/api/attendance/webhooks/:id` | `webhooks::get_webhook`, `update_webhook`, `delete_webhook` |
+| POST | `/api/attendance/webhooks/:id/test` | `webhooks::test_webhook` |
+
+> **The generated page over-reports.** `scripts/gen_api_reference.py` reads every
+> verb in the 400 characters after a `.route(` call
+> (`scripts/gen_api_reference.py:113-116`) and does not evaluate `#[cfg]`. It
+> writes 45 rows for the 16 pairs above: the six compiled-out `llm-assist`
+> routes below are counted, and verbs are lent between adjacent registrations, so
+> `GET`, `PUT` and `DELETE` appear under paths that register none (for example
+> `DELETE /api/attendance/ws`). The table above is authoritative.
+
+### Declared but not in the shipped build
+
+The six `llm-assist` routes sit behind the crate's own `llm` feature
+(`routes.rs:36-43`, `botserver/crates/botattendance/Cargo.toml` `[features] llm = []`).
+Nothing in the workspace enables that feature — `botserver/Cargo.toml:510`
+depends on `botattendance` without features — so the routes are compiled out of
+every build, including the default `all-apps` build.
+
+Two other surfaces in the crate are also not reachable:
+
+| Surface | State |
+|---|---|
+| SLA policies and breach monitor | `attendance_sla_policies`/`attendance_sla_events` are read by `sla.rs:28-104`, but `start_sla_breach_monitor` is called nowhere and no route serves the tables |
+| Attendance/payroll services in `botpeople` | `botserver/crates/botpeople/src/attendance.rs:1-100` keeps an in-memory `HashMap` with no router; it is not this API and not the HR API |
+
+## Authentication and roles
+
+No `/api/attendance/**` path appears in `platform_public_routes()`
+(`botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs:21`), so
+the auth middleware requires a session. RBAC then admits `GET` and `POST` for
+**any** authenticated caller (`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_admin.rs:133-134`);
+the middleware's default is deny, and no `PUT`/`DELETE` rule is registered, so a
+non-admin `PUT` or `DELETE` on this family is denied.
+
+The tenant model is weak: the queue, insights and Kanban handlers read
+`user_sessions` **without any branch filter**
+(`queue_handlers/list_queue.rs:12-16`, `resolve_conversation.rs:60-72`), so every
+authenticated tenant sees every session in the database. Webhook rows are the
+exception — list and create resolve one branch from the default bot
+(`webhooks.rs:135-141`), while the by-id routes filter on nothing but the UUID
+(`webhooks.rs:201-269`).
+
+## Response conventions
+
+| Situation | Answer |
+|---|---|
+| Read or create a record | The resource JSON itself, no envelope |
+| List | A bare array |
+| Pagination | None on any route; `list_queue` hard-codes 50 and `insights` reads the last ten messages |
+| Successful delete | `204 No Content` (`webhooks.rs:259-269`) |
+| Validation failure | `400`, `404` or `500` with the localized envelope below |
+| Missing query/body field | Axum's own `422` rejection (`Json`/`Query` extractors) |
+
+Errors are `{code, message, error}` where `error` repeats `message` for legacy
+clients and the database cause is logged, never returned
+(`botserver/crates/botattendance/src/errors.rs:13-33`). Codes used by this family:
+`error-attendance-session-id-invalid`, `error-attendance-session-not-found`,
+`error-attendance-attendant-id-required`, `error-attendance-webhook-not-found`,
+`error-db-unavailable`, `error-http-400`, `error-http-500`.
+
+## The queue record
+
+`QueueItem` (`botserver/crates/botattendance/src/queue_types.rs:4-19`) is built
+per request, not stored:
+
+| Field | Type | Source |
+|---|---|---|
+| `session_id`, `user_id`, `bot_id` | UUID | `user_sessions` row; `user_id` falls back to the nil UUID when the text column does not parse |
+| `channel` | string | `context_data.channel`, else `web` |
+| `user_name`, `user_email` | string, string or null | `users` row; a missing user becomes `user_<id>` / `<id>@unknown.local` |
+| `last_message` | string | the session `title` column |
+| `last_message_time` | string | `updated_at` as RFC 3339 |
+| `waiting_time_seconds` | integer | now minus `updated_at` |
+| `priority` | integer | `2` when the wait exceeds 300 seconds, otherwise `1` |
+| `status` | enum | always `waiting` — the list never derives it |
+| `assigned_to`, `assigned_to_name` | UUID or null, string or null | always null in the list |
+
+One row, as `GET /api/attendance/queue` returns it:
 
 ```json
 {
-  "event": "session_assigned",
-  "data": {
-    "session_id": "sess_001",
-    "attendant_id": "agent_001",
-    "attendant_name": "Maria Santos"
-  }
+  "session_id": "0b7c1d2e-3f40-4a5b-8c9d-0e1f2a3b4c5d",
+  "user_id": "6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d",
+  "bot_id": "11111111-2222-4333-8444-555555555555",
+  "channel": "web",
+  "user_name": "Ana Costa",
+  "user_email": "ana@example.com",
+  "last_message": "Order 1234 refund",
+  "last_message_time": "2026-12-03T09:58:00Z",
+  "waiting_time_seconds": 420,
+  "priority": 2,
+  "status": "waiting",
+  "assigned_to": null,
+  "assigned_to_name": null
 }
 ```
 
-```json
-{
-  "event": "queue_stats",
-  "data": {
-    "waiting": 3,
-    "active": 5,
-    "available_agents": 2
-  }
-}
-```
+`attendants` answers `AttendantStats[]` instead
+(`queue_types.rs:31-41`): `attendant_id`, `attendant_name`, `channel`,
+`preferences`, `active_conversations`, `total_handled_today`,
+`avg_response_time_seconds`, `status`. The last four are literals: `0`, `0`,
+`0` and `online` (`queue_handlers/list_queue.rs:96-105`).
 
----
+## Queue and session routes
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/attendance/queue` | none used | `QueueItem[]`, at most 50, newest session first |
+| GET | `/api/attendance/attendants` | `bot_id` (optional UUID) | `AttendantStats[]`, or `[]` when transfer is disabled |
+| POST | `/api/attendance/assign` | `{session_id, attendant_id}` | `{success, session_id, attendant_id, assigned_at}` |
+| POST | `/api/attendance/assign-by-skill` | `{session_id, required_skills[], channel?}` | `{success, session_id, assigned_to, assigned_to_name, assignment_type, assigned_at}` or `{success, session_id, message, assignment_type}` |
+| POST | `/api/attendance/transfer` | `{session_id, from_attendant_id, to_attendant_id, reason?}` | `{success, session_id, from_attendant, to_attendant, transferred_at}` |
+| POST | `/api/attendance/resolve` | `{session_id}` (free-form JSON) | `{success, session_id, resolved_at}` |
+| POST | `/api/attendance/respond` | `{session_id, message, attendant_id}` | `{success, message}` or `{success, message, error}` |
+| GET | `/api/attendance/insights/:session_id` | path UUID | the insights object below |
+| GET | `/api/attendance/kanban` | `bot_id` (optional UUID), `channel` (optional string) | `{columns: KanbanColumn[]}` |
+
+### What each handler actually does
+
+`queue` deserializes `QueueFilters` (`queue_types.rs:80-85`) and then ignores
+every field: `channel`, `status` and `assigned_to` change nothing, and the
+session query has no `WHERE` clause beyond the 50-row limit
+(`queue_handlers/list_queue.rs:3-63`).
+
+`attendants` resolves `bot_id`, and when it is absent takes the first active bot
+row. It then requires `crm-enabled=true` (or the legacy `transfer=true`) in the
+bot's `config.csv`; otherwise it answers `200` with `[]`
+(`queue_handlers/list_queue.rs:64-109`, `queue_csv.rs:6-46`). Names come from
+`work/{bot_id}.gbai/attendant.csv`, whose first row is skipped and whose columns
+are `id,name,channel,preferences,department,aliases,phone,email,teams,google`
+(`queue_csv.rs:48-87`) — at least four must be present or the row is dropped.
+
+`assign` merges `assigned_to`, `assigned_at` and `status: "assigned"` into
+`context_data` and emits `session.assigned` (`queue_handlers/list_queue.rs:110-157`).
+A session id that does not exist is a `500`, not a `404`.
+
+`assign-by-skill` reads a **different, absolute** path,
+`/opt/gbo/data/{bot_id}/attendants.csv` (`queue_handlers/list_queue.rs:177`),
+not the `attendant.csv` the console uses. It scores each row by counting the
+required skills that occur as substrings of `preferences` (ten points each, one
+point for a `general` or empty preference) and assigns the best row, tagging the
+session `assignment_reason: "skill_based"`
+(`queue_handlers/list_queue.rs:158-257`).
+
+`transfer` requires `from_attendant_id` in the body but never verifies it against
+the current assignment; it writes `to_attendant_id` as `assigned_to`, stores the
+reason and emits `session.transferred` (`queue_handlers/list_queue.rs:258-310`).
+
+`resolve` takes an untyped JSON body, so a missing or malformed `session_id`
+becomes the nil UUID and the request fails with a `500`
+(`queue_handlers/resolve_conversation.rs:3-47`). It sets `status: "resolved"`,
+`resolved_at` and `resolved: true`, and emits `session.resolved`.
+
+`respond` persists the text as a `message_history` row with `role = 2`
+(`routes.rs:63-194`) and then calls the optional delivery hooks. The mounted
+router passes `send_bot_response: None` and `broadcast_notification: None`
+(`make_saas_router.rs:365-366`), so in the shipped server an attendant reply is
+**stored and never delivered** to the customer.
+
+`insights` is keyword analysis, not a model call: the last ten messages are
+decrypted, and a user message containing `urgent`, `problem` or `issue` yields
+`negative`, one containing `thanks` or `great` yields `positive`, anything else
+`neutral`. It answers `session_id`, `sentiment`, `message_count`,
+`suggested_reply`, `key_topics` (always `["support", "technical"]`), `priority`
+(`high` for negative, else `normal`) and `language` (always `en`)
+(`queue_handlers/resolve_conversation.rs:48-116`).
+
+`kanban` filters the bot's sessions with `context_data.contains({"status": ""})`
+(`resolve_conversation.rs:134`) — only rows whose status is the *empty string*
+pass — then buckets them into five fixed columns: `new`, `waiting`, `active`,
+`pending_customer`, `resolved`. A session with status `assigned` lands in
+`waiting`; `closed` and `abandoned` land in `resolved`
+(`resolve_conversation.rs:170-185`).
+
+## WebSocket
+
+`GET /api/attendance/ws?attendant_id=<id>` (`routes.rs:196-210`). The auth
+middleware authenticates the upgrade; the handler itself reads only
+`attendant_id` and answers `400` without it. After the upgrade it sends one
+`{"type":"connected", ...}` frame, one `{"type":"keepalive", ...}` frame, and
+then returns, closing the socket (`routes.rs:212-256`). There is no broadcast of
+queue changes, so the console receives no live updates.
 
 ## Webhooks
 
-### List Webhooks
-
-**`GET /api/attendance/webhooks`**
-
-Returns all configured webhooks for the attendance system.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `active` | boolean | No | Filter by active status |
-
-**Response:**
-```json
-{
-  "webhooks": [
-    {
-      "id": "wh_001",
-      "name": "Slack Notification",
-      "url": "https://hooks.slack.com/services/T00/B00/xxx",
-      "events": ["session_queued", "session_resolved"],
-      "active": true,
-      "created_at": "2026-06-01T10:00:00Z"
-    }
-  ]
-}
-```
-
----
-
-### Create Webhook
-
-**`POST /api/attendance/webhooks`**
-
-Creates a new webhook subscription.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Webhook name |
-| `url` | string | Yes | Target URL |
-| `events` | string[] | Yes | Events to subscribe: `session_queued`, `session_assigned`, `session_resolved`, `session_transferred` |
-| `headers` | object | No | Custom headers |
-| `active` | boolean | No | Enable immediately (default: true) |
-
-**Response:**
-```json
-{
-  "id": "wh_002",
-  "name": "CRM Sync",
-  "url": "https://crm.example.com/webhook",
-  "events": ["session_resolved"],
-  "headers": { "X-API-Key": "secret_key" },
-  "active": true,
-  "secret": "webhook_secret_abc"
-}
-```
-
----
-
-### Get Webhook
-
-**`GET /api/attendance/webhooks/:id`**
-
-Returns details of a specific webhook.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Webhook identifier |
-
-**Response:**
-```json
-{
-  "id": "wh_001",
-  "name": "Slack Notification",
-  "url": "https://hooks.slack.com/services/T00/B00/xxx",
-  "events": ["session_queued", "session_resolved"],
-  "active": true,
-  "last_triggered_at": "2026-06-04T10:30:00Z",
-  "total_deliveries": 342,
-  "failed_deliveries": 2
-}
-```
-
----
-
-### Update Webhook
-
-**`PUT /api/attendance/webhooks/:id`**
-
-Updates an existing webhook configuration.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Webhook identifier |
-| `name` | string | No | Updated name |
-| `url` | string | No | Updated URL |
-| `events` | string[] | No | Updated events |
-| `active` | boolean | No | Toggle active status |
-
-**Response:**
-```json
-{
-  "id": "wh_001",
-  "name": "Slack Notification",
-  "updated_at": "2026-06-04T10:45:00Z"
-}
-```
-
----
-
-### Delete Webhook
-
-**`DELETE /api/attendance/webhooks/:id`**
-
-Deletes a webhook subscription.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Webhook identifier |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "wh_001"
-}
-```
-
----
-
-### Test Webhook
-
-**`POST /api/attendance/webhooks/:id/test`**
-
-Sends a test payload to the webhook URL.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Webhook identifier |
-
-**Response:**
-```json
-{
-  "webhook_id": "wh_001",
-  "test_sent": true,
-  "response_status": 200,
-  "response_body": "ok",
-  "delivered_at": "2026-06-04T10:50:00Z"
-}
-```
-
----
-
-## LLM Assist API
-
-### Get Tips
-
-**`POST /api/attendance/llm-assist/tips`**
-
-Returns AI-generated response tips for the current conversation context.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Session identifier |
-| `context` | string | No | Additional context about the conversation |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "tips": [
-    {
-      "type": "suggestion",
-      "text": "Mentione que o reembolso será processado em até 3 dias úteis",
-      "confidence": 0.85,
-      "category": "billing"
-    },
-    {
-      "type": "warning",
-      "text": "Cliente demonstra frustração. Considere oferecer desconto de 10%",
-      "confidence": 0.72,
-      "category": "escalation"
-    }
-  ],
-  "generated_at": "2026-06-04T10:05:00Z"
-}
-```
-
----
-
-### Polish Response
-
-**`POST /api/attendance/llm-assist/polish`**
-
-Refines a draft response for better clarity and professionalism.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `text` | string | Yes | Draft response to polish |
-| `tone` | string | No | `formal`, `friendly`, `empathetic` (default: `formal`) |
-| `language` | string | No | Target language (default: `pt-BR`) |
-
-**Response:**
-```json
-{
-  "original": "Seu pedido foi cancelado. O dinheiro volta em 3 dias.",
-  "polished": "Prezado(a) cliente, informamos que seu pedido foi cancelado com sucesso. O valor será estornado em sua conta em até 3 dias úteis.",
-  "tone": "formal",
-  "changes": [
-    {
-      "type": "greeting",
-      "before": "(none)",
-      "after": "Prezado(a) cliente"
-    },
-    {
-      "type": "formality",
-      "before": "O dinheiro volta",
-      "after": "O valor será estornado"
-    }
-  ]
-}
-```
-
----
-
-### Suggest Replies
-
-**`POST /api/attendance/llm-assist/replies`**
-
-Generates multiple suggested replies for the attendant to choose from.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Session identifier |
-| `count` | integer | No | Number of suggestions (default: 3) |
-| `context` | string | No | Additional context |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "replies": [
-    {
-      "text": "Entendo sua frustração, João. Vou verificar o status do seu pedido agora mesmo.",
-      "tone": "empathetic",
-      "confidence": 0.91
-    },
-    {
-      "text": "Olá! Peço desculpas pelo inconveniente. Permita-me verificar os detalhes do seu pedido.",
-      "tone": "formal",
-      "confidence": 0.87
-    },
-    {
-      "text": "Oi João! Vou dar uma olhada no seu pedido. Um momento, por favor.",
-      "tone": "friendly",
-      "confidence": 0.82
-    }
-  ],
-  "generated_at": "2026-06-04T10:05:00Z"
-}
-```
-
----
-
-### Session Summary
-
-**`GET /api/attendance/llm-assist/summary/:session_id`**
-
-Returns an AI-generated summary of the entire session.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | path | Yes | Session identifier |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "summary": "Cliente João Silva entrou em contato sobre cancelamento do pedido #12345. Motivo: produto com defeito. Atendente Maria Santos processou reembolso de R$ 149,90. Cliente satisfeito com resolução.",
-  "key_points": [
-    "Pedido #12345 cancelado por defeito",
-    "Reembolso de R$ 149,90 processado",
-    "Cliente satisfeito com resolução"
-  ],
-  "resolution_type": "refund",
-  "duration_seconds": 600,
-  "satisfaction_rating": 5,
-  "follow_up_required": false
-}
-```
-
----
-
-### Sentiment Analysis
-
-**`POST /api/attendance/llm-assist/sentiment`**
-
-Returns real-time sentiment analysis for a conversation.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `session_id` | string | Yes | Session identifier |
-| `messages` | string[] | No | Specific messages to analyze |
-
-**Response:**
-```json
-{
-  "session_id": "sess_001",
-  "overall_sentiment": "neutral",
-  "score": 0.6,
-  "trend": "improving",
-  "timeline": [
-    {
-      "message_index": 0,
-      "sentiment": "negative",
-      "score": 0.2
-    },
-    {
-      "message_index": 1,
-      "sentiment": "neutral",
-      "score": 0.5
-    },
-    {
-      "message_index": 2,
-      "sentiment": "positive",
-      "score": 0.8
-    }
-  ],
-  "emotions_detected": ["frustration", "relief", "satisfaction"],
-  "escalation_risk": "low"
-}
-```
-
----
-
-## See Also
-
-- [Attendant API](attendant-api.md) — attendant console and agent management
-- [Conversations API](conversations-api.md) — chat and message management
-- [Meet API](meet-api.md) — video and voice channel integration
-- [Analytics API](analytics-api.md) — reporting and dashboards
+`GET /api/attendance/webhooks` and `POST` (`webhooks.rs:154-199`),
+`GET`/`PUT`/`DELETE /api/attendance/webhooks/:id` (`webhooks.rs:201-269`), and
+`POST /api/attendance/webhooks/:id/test` (`webhooks.rs:271-322`).
+
+A row is `AttendanceWebhook`: `id`, `org_id`, `branch_id`, `webhook_url`,
+`events` (string array or null), `is_active`, `secret_key`, `created_at`,
+`updated_at` (`webhooks.rs:15-27`). Create takes `{webhook_url, events[],
+secret_key?}`, defaults `is_active` to `true`, and returns the row — **including
+`secret_key`**. Update takes `{webhook_url?, events?, is_active?, secret_key?}`
+and returns the row.
+
+Both create and update validate the URL with
+`validate_url_ssrf_strict` and answer `400` for loopback, link-local, private or
+non-HTTP targets (`webhooks.rs:176-178`, `224-228`). The same check runs again at
+dispatch time (`webhooks.rs:94`), because DNS can change after storage.
+
+`DELETE` answers `204`. The by-id routes are not branch-scoped, so any
+authenticated caller holding a UUID can read, retarget or delete another
+tenant's webhook.
+
+Dispatch happens inside `emit_webhook_event` (`webhooks.rs:68-133`), which
+resolves the branch from the bot row, loads that branch's active webhooks, keeps
+the ones whose `events` array contains the event name, and POSTs
+`{event, timestamp, bot_id, data}` with a five-second timeout. When a
+`secret_key` is set the request carries `X-Webhook-Signature`: the hex HMAC-SHA256
+of the exact body (`webhooks.rs:52-66`).
+
+Events actually emitted today:
+
+| Event | Emitted by |
+|---|---|
+| `session.assigned` | `POST /assign` (`list_queue.rs:136`) |
+| `session.transferred` | `POST /transfer` (`list_queue.rs:287`) |
+| `session.resolved` | `POST /resolve` (`resolve_conversation.rs:27`) |
+| `test` | `POST /webhooks/:id/test` (`webhooks.rs:286-289`) |
+| `sla.breached` | `sla.rs:86-95`, only if the monitor ran — it never starts |
+
+Event names use dots, so there is no `session_queued` and no underscore
+spelling, and `POST /respond` emits nothing. `test` returns
+`{success, status_code, response_bytes, response}` where `response` is a fixed
+redaction string — the remote body is never echoed (`webhooks.rs:304-321`). The
+test payload's `bot_id` field is filled with `branch_id`, a mismatch worth
+knowing when writing a receiver (`webhooks.rs:287`).
+
+## LLM assist (compiled out)
+
+Six routes are declared for the Attendant console's assist panel, all behind the
+crate's `llm` feature and therefore absent from the binary:
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| POST | `/api/attendance/llm-assist/tips` | `{session_id, customer_message, history[]?}` | `{success, tips[], error?}` |
+| POST | `/api/attendance/llm-assist/polish` | `{session_id, message, tone?}` | `{success, original, polished, changes[], error?}` |
+| POST | `/api/attendance/llm-assist/replies` | `{session_id, history[]?}` | `{success, replies[], error?}` |
+| GET | `/api/attendance/llm-assist/summary/:session_id` | path UUID | `{success, summary, error?}` |
+| POST | `/api/attendance/llm-assist/sentiment` | `{session_id, message, history[]?}` | `{success, sentiment, error?}` |
+| GET | `/api/attendance/llm-assist/config/:bot_id` | path UUID | five booleans plus `any_enabled` |
+
+The request and response shapes are
+`botserver/crates/botattendance/src/llm_assist_types.rs:25-166`; `tone` defaults
+to `professional`; `history` entries are `{role, content, timestamp?}`. Each
+feature is switched by a `config.csv` key — `attendant-llm-tips`,
+`attendant-polish-message`, `attendant-smart-replies`,
+`attendant-auto-summary`, `attendant-sentiment-analysis`
+(`llm_assist_config.rs:35-57`) — and a disabled feature answers `200` with an
+empty payload and an explanatory `error` string.
+
+Even with the feature enabled the assist panel would not answer: the mounted
+router supplies an `llm_generate` stub that returns an empty string and a
+`config_get` stub that returns `""` (`make_saas_router.rs:354-364`), so every
+call would fall through to the keyword/template fallback.
+
+The console does not call these paths. It calls `/api/attendance/llm/tips`,
+`/llm/polish`, `/llm/smart-replies`, `/llm/sentiment`, `/llm/summary/:id` and
+`/llm/config/:id` (`botui/ui/suite/attendant/attendant-transfer.js:169,181,198,248,311,389`),
+a prefix that exists in no router.
+
+## What the console calls
+
+The Attendant app (`botui/ui/suite/attendant/index.html`) uses the API directly
+with `fetch`, not through HTMX fragments:
+
+| Call | Site | Works |
+|---|---|---|
+| `GET /api/attendance/attendants` | `attendant-events/01_init_queue.js:14` | yes |
+| `GET /api/attendance/queue` | `attendant-events/01_init_queue.js:90` | yes |
+| `POST /api/attendance/assign` | `attendant-events/02_chat_transfer.js:152` | yes |
+| `POST /api/attendance/respond` | `attendant-events/02_chat_transfer.js:99` | yes (stored, not delivered) |
+| `POST /api/attendance/transfer` | `attendant-transfer.js:51` | yes |
+| `POST /api/attendance/resolve/{id}` | `attendant-transfer.js:88` | **no** — the route is `POST /resolve` with a body, so this is a `404` |
+| `PUT /api/attendance/attendants/{id}/status` | `attendant-transfer.js:141` | **no** — no such route |
+| `/api/attendance/llm/*` | `attendant-transfer.js:169-389` | **no** — see above |
+
+The crate has no `/api/ui/attendance/**` fragments and this page therefore
+documents none.
+
+## Not present
+
+| Claim | Reality |
+|---|---|
+| Queue filters `status`, `priority`, `channel`, `limit` | `channel`, `status` and `assigned_to` are parsed and ignored; the limit is fixed at 50 |
+| `{queue[], total_waiting, average_wait_seconds}` | A bare `QueueItem[]`; no totals are computed |
+| Attendant `skills[]`, `max_sessions`, `satisfaction_score`, `average_resolution_time_seconds` | The row carries `preferences` and three counters that are always zero |
+| `POST /assign-by-skill {skills[]}` | The field is `required_skills` |
+| `POST /transfer` without `from_attendant_id` | Required body field (`422` when absent) |
+| `POST /resolve {resolution, satisfaction_rating, tags}` | Only `session_id` is read; there is no rating or tag column |
+| `POST /respond` delivering the message | Delivery hooks are `None` in the mounted router |
+| WebSocket events `session_queued`, `session_assigned`, `queue_stats` | Two fixed frames, then the socket closes |
+| `webhooks[].name`, `.url`, `.headers`, `.total_deliveries` | The row has `webhook_url`, `events`, `is_active`, `secret_key`; no name, headers or counters |
+| `PUT/DELETE` answering `{deleted: true}` or an updated-at stub | `DELETE` is `204`; `PUT` returns the whole row |
+| `/api/attendance/insights/:id` returning an emotional timeline, urgency score or action list | One sentiment word, one canned reply, constant topics and language |
+| SLA endpoints, compliance percentages, breach counters | No routes; the monitor is never started |
+| `/api/attendance/llm-assist/*` in the shipped build | Compiled out behind an unused crate feature |
+
+## See also
+
+- [API / attendance](./generated/api-attendance.md) — generated route inventory
+- [Attendance Queue](../06-channels/attendance-queue.md) — the queue model and CRM automations
+- [Attendant Console API](./attendant-api.md) — agent management routes
+- [Conversations API](./conversations-api.md) — chat and message storage
