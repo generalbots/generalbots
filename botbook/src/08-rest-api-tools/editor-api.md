@@ -1,194 +1,122 @@
 # Code Editor API 🟡 BETA
 
-> **File browsing and editing API for in-browser code editor**
+The file browser and text editor behind the Code Editor app. The crate is
+`botserver/crates/boteditor/`; the route inventory is generated from the
+router — [API / editor](./generated/api-editor.md) — and this page documents
+what those routes do.
 
----
+> **The generated page over-reports methods.** `scripts/gen_api_reference.py`
+> reads each `.route("…", …)` and every method name in the 400 characters that
+> follow it (`scripts/gen_api_reference.py:113-116`). Two adjacent `.route`
+> calls therefore lend their verbs to the path above, which is why the
+> generated page shows `GET`+`POST` on `/api/editor/files` and on
+> `/api/editor/save`. `botserver/crates/boteditor/src/routes.rs` is the
+> authority for the methods listed below.
 
-## Base URL
+## Mounting
 
-```
-/api/editor
-```
+| Item | Reality |
+|---|---|
+| Feature gate | Mounted only with the `editor` feature (`botserver/src/main_module/routes/feature_merge_office/sub_routes.rs:44-48`). Without it every path below is a 404. |
+| Prefix | `/api/editor`, the whole crate (`botserver/crates/boteditor/src/routes.rs:8-19`). |
+| Authentication | None in the handlers: no extractor reads a user or a token, and the RBAC table grants `/api/editor/**` with an empty permission string (`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs:124-127`). The namespace is chosen by the server's `bucket_name`, not by the caller. |
+| Storage | The server's temporary filesystem, not Drive: `$TMPDIR/gb-editor/{bucket_name}` when a bucket is set, otherwise `EDITOR_WORKSPACE`, otherwise `$TMPDIR/gb-editor/default` (`botserver/crates/boteditor/src/handlers/mod.rs:82-96`). The `editor_files` table helper in `storage.rs` has no caller and the table is never created. |
 
-## Authentication
+Paths are validated by `botsecurity_core::path_guard::PathGuard` with hidden
+files allowed, no denied extensions and a maximum depth of 64
+(`botserver/crates/boteditor/src/handlers/mod.rs:98-107`). An escape attempt
+answers `400` with the sanitized guard message.
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
+## Routes
 
----
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| `GET` | `/api/editor/files` | — | `{"files": ["name", …]}` |
+| `GET` | `/api/editor/file/*path` | — | `{"content": "…"}` |
+| `POST` | `/api/editor/file/*path` | JSON `{"content": "…"}` | `{"status": "success", "path": "…"}` |
+| `POST` | `/api/editor/save` | form `content`, query `path` | HTML span fragment |
+| `GET` | `/api/editor/save-as` | — | HTML dialog fragment |
+| `POST` | `/api/editor/undo` | form `content`, query `path` | HTML-escaped text |
+| `POST` | `/api/editor/redo` | form `content`, query `path` | HTML-escaped text |
+| `POST` | `/api/editor/format` | form `content` | HTML-escaped text |
+| `POST` | `/api/editor/magic` | JSON `{"code": "…"}` | `{improved_code?, explanation?, suggestions?}` |
 
-## Endpoints
+Every request and response type is declared in
+`botserver/crates/boteditor/src/handlers/mod.rs:19-57`.
 
-### List Files
+## List Files
 
-**`GET /api/editor/files`**
+`GET /api/editor/files` reads the workspace root only — no subdirectory is
+listed and no query parameter is read. It returns the entry names, sorted, with
+no type, size or modification time (`handlers/files.rs:4-19`). A directory that
+cannot be read yields an empty array rather than an error.
 
-Lists files and directories in the workspace.
+## Read and Write
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `path` | string | No | Directory path relative to workspace root (default: `/`) |
-| `include_hidden` | boolean | No | Include hidden files (default: false) |
+`GET /api/editor/file/*path` returns the file as UTF-8 text in `content`; a
+missing file answers `404 {"error": "File not found"}`, other read failures
+`500` with a sanitized message (`handlers/files.rs:21-43`).
 
-**Response:**
+`POST /api/editor/file/*path` accepts `SaveFileRequest` — `content` is optional
+and defaults to an empty string, `name` is accepted and ignored. Parent
+directories are created, and the body is written verbatim
+(`handlers/files.rs:45-86`). The answer is `{"status": "success", "path": …}`,
+not the `success`/`size`/`message` envelope earlier revisions of this page
+described.
+
+## Save Dialog and Form Save
+
+`GET /api/editor/save-as` returns an HTMX dialog whose form posts to
+`/api/editor/save` with `content` and a `path` field
+(`handlers/files.rs:88-105`). `POST /api/editor/save` reads `path` from the
+query string (default `untitled.txt`) and `content` from the form, creates
+parent directories and writes the file. It always answers `200` with one of two
+spans: `<span class="save-notification ok">Saved</span>` or
+`<span class="save-notification error">Save failed</span>`
+(`handlers/files.rs:107-159`).
+
+## Undo, Redo and Format
+
+`POST /api/editor/undo` and `POST /api/editor/redo` take the current editor text
+in the form field `content` and answer it HTML-escaped
+(`handlers/edits.rs:3-45`). They do **not** restore a previous save: the session
+registry is built by `editor_registry()`, which returns a fresh
+`Arc<Mutex<HashMap<…>>>` on every call (`handlers/mod.rs:60-70`), so the stack
+written by a save is dropped before the next request reads it. Treat these two
+routes as an echo until the registry becomes shared state.
+
+`POST /api/editor/format` reads `content` from the form and pretty-prints it
+when the trimmed text starts with `{` or `[` and parses as JSON; anything else
+is returned unchanged (`handlers/edits.rs:47-68`). The answer is HTML-escaped
+text, not a JSON document.
+
+## AI Assist
+
+`POST /api/editor/magic` takes `{"code": "…"}` and answers a `MagicResponse`:
+
 ```json
 {
-  "success": true,
-  "path": "/",
-  "entries": [
-    {
-      "name": "botserver",
-      "type": "directory",
-      "size": 4096,
-      "modified": "2026-01-15T10:30:00Z"
-    },
-    {
-      "name": "Cargo.toml",
-      "type": "file",
-      "size": 1024,
-      "modified": "2026-01-14T08:00:00Z"
-    }
-  ]
+  "improved_code": "optional replacement code",
+  "explanation": "optional explanation",
+  "suggestions": [{ "title": "…", "description": "…" }]
 }
 ```
 
----
+`improved_code` and `explanation` are omitted when absent; `suggestions` is
+present only for an empty body, a missing LLM provider, or a reply that is not
+valid JSON (`handlers/magic.rs:3-75`). A provider that is configured but fails
+answers `503 {"error": "AI service unavailable"}`. No keyword fallback exists.
 
-### Get File Contents
+## Errors
 
-**`GET /api/editor/file/*path`**
-
-Retrieves the contents of a file.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `*path` | string | Yes | File path relative to workspace root (path param) |
-
-**Response:**
-```json
-{
-  "success": true,
-  "path": "botserver/src/main.rs",
-  "content": "use axum::routing::get;\nuse axum::Router;\n\n#[tokio::main]\nasync fn main() {\n    let app = Router::new().route(\"/health\", get(health));\n}",
-  "size": 186,
-  "modified": "2026-01-15T10:30:00Z",
-  "language": "rust"
-}
-```
-
----
-
-### Save File Contents
-
-**`POST /api/editor/file/*path`**
-
-Creates or overwrites a file with the provided content.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `*path` | string | Yes | File path relative to workspace root (path param) |
-| `content` | string | Yes | File content (JSON body) |
-
-**Request Body:**
-```json
-{
-  "content": "fn main() {\n    println!(\"Hello, world!\");\n}\n"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "path": "examples/hello.rs",
-  "size": 48,
-  "message": "File saved"
-}
-```
-
----
-
-## Error Responses
-
-| Status | Description |
-|--------|-------------|
-| `400` | Invalid request (missing path or content) |
-| `401` | Unauthorized (missing or invalid token) |
-| `403` | Forbidden (path outside workspace or read-only) |
-| `404` | File or directory not found |
-| `413` | File too large (exceeds max size limit) |
-| `500` | Internal server error |
-
----
-
-## Supported Languages
-
-The editor auto-detects language from file extension for syntax highlighting:
-
-| Extension | Language |
-|-----------|----------|
-| `.rs` | Rust |
-| `.py` | Python |
-| `.js` | JavaScript |
-| `.ts` | TypeScript |
-| `.html` | HTML |
-| `.css` | CSS |
-| `.json` | JSON |
-| `.yaml` / `.yml` | YAML |
-| `.toml` | TOML |
-| `.sql` | SQL |
-| `.bas` | BASIC |
-| `.md` | Markdown |
-
----
-
-## Usage Example
-
-```javascript
-// List files in botserver/src
-const res = await fetch('/api/editor/files?path=botserver/src', {
-  headers: { 'Authorization': 'Bearer mytoken' }
-});
-const { entries } = await res.json();
-
-// Read a file
-const file = await fetch('/api/editor/file/botserver/src/main.rs', {
-  headers: { 'Authorization': 'Bearer mytoken' }
-});
-const { content } = await file.json();
-
-// Save a file
-await fetch('/api/editor/file/examples/test.rs', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({ content: 'fn main() {}' })
-});
-```
-
----
-
-## Editor Session Endpoints
-
-```http
-GET  /api/editor/files              # workspace file list
-GET  /api/editor/file/*path         # read file
-POST /api/editor/file/*path         # save file (JSON { content })
-POST /api/editor/save               # save form (path + content)
-GET  /api/editor/save-as            # save-as dialog fragment
-POST /api/editor/undo               # undo (form content)
-POST /api/editor/redo               # redo (form content)
-POST /api/editor/format             # pretty-print JSON (form content)
-POST /api/editor/magic              # { code } -> { improved_code, explanation } (LLM)
-POST /api/files/write               # { path, content (base64), bucket }
-GET  /api/files/list                # explorer file grid (HTML)
-GET  /api/files/download            # download file
-```
-
-Files are stored under `/tmp/gb-editor/{bucket}` on the server workspace.
+| Status | Cause |
+|---|---|
+| `400` | Path rejected by the guard (`handlers/mod.rs:114-120`) |
+| `404` | `GET` of a file that does not exist |
+| `500` | Read or write failure; the detail is logged and sanitized |
+| `503` | `/api/editor/magic` with a failing LLM provider |
 
 ## See Also
 
-- [Files API](files-api.md) — Upload, download, and manage bot files
-- [Storage API](files-api.md) — OtterIO/Drive storage operations
+- [Files API](files-api.md) — Drive file storage; the editor does not use it
+- [Git API](git-api.md) — commit the files edited here
