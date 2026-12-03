@@ -1284,5 +1284,83 @@
         }
       ]
     }
-  ]
+  ],
+  "content": {
+    "intro": {
+      "en": "This chapter focuses on the everyday workflow, the screens you use, and the result you should expect.",
+      "pt": "Este capítulo se concentra no fluxo de trabalho diário, nas telas que você usa e no resultado que você deve esperar.",
+      "es": "Este capítulo se centra en el flujo de trabajo diario, las pantallas que utiliza y el resultado que debe esperar.",
+      "fr": "Ce chapitre se concentre sur le flux de travail quotidien, les écrans que vous utilisez et le résultat auquel vous devez vous attendre.",
+      "de": "Dieses Kapitel konzentriert sich auf den alltäglichen Arbeitsablauf, die von Ihnen verwendeten Bildschirme und das Ergebnis, das Sie erwarten können.",
+      "it": "Questo capitolo si concentra sul flusso di lavoro quotidiano, sulle schermate che utilizzi e sul risultato che dovresti aspettarti.",
+      "ja": "この章では、日常のワークフロー、使用する画面、および期待される結果に焦点を当てます。",
+      "ko": "이 장에서는 일상적인 작업 흐름, 사용하는 화면 및 예상되는 결과에 중점을 둡니다.",
+      "ru": "В этой главе основное внимание уделяется повседневному рабочему процессу, используемым вами экранам и ожидаемым результатам.",
+      "zh-cn": "本章重点介绍日常工作流程、您使用的屏幕以及您应该期望的结果。"
+    },
+    "learn_heading": {
+      "en": "What you will learn",
+      "pt": "O que você aprenderá",
+      "es": "lo que aprenderás",
+      "fr": "Ce que vous apprendrez",
+      "de": "Was Sie lernen werden",
+      "it": "Cosa imparerai",
+      "ja": "何を学ぶか",
+      "ko": "무엇을 배울 것인가",
+      "ru": "Что вы узнаете",
+      "zh-cn": "你将学到什么"
+    },
+    "bullets": {
+      "en": [
+        "What the feature does",
+        "How to use it in your daily work",
+        "What to check when it is not available"
+      ],
+      "pt": [
+        "O que o recurso faz",
+        "Como usá-lo em seu trabalho diário",
+        "O que verificar quando não estiver disponível"
+      ],
+      "es": [
+        "Qué hace la característica",
+        "Cómo usarlo en tu trabajo diario",
+        "Qué comprobar cuando no está disponible"
+      ],
+      "fr": [
+        "Que fait la fonctionnalité",
+        "Comment l'utiliser dans votre travail quotidien",
+        "Que vérifier lorsqu'il n'est pas disponible"
+      ],
+      "de": [
+        "Was die Funktion bewirkt",
+        "Wie Sie es in Ihrer täglichen Arbeit nutzen",
+        "Was ist zu überprüfen, wenn es nicht verfügbar ist?"
+      ],
+      "it": [
+        "Cosa fa la funzionalità",
+        "Come usarlo nel tuo lavoro quotidiano",
+        "Cosa controllare quando non è disponibile"
+      ],
+      "ja": [
+        "機能の内容",
+        "日常業務での使い方",
+        "利用できない場合に確認すること"
+      ],
+      "ko": [
+        "기능의 역할",
+        "일상 업무에 활용하는 방법",
+        "사용할 수 없을 때 확인해야 할 사항"
+      ],
+      "ru": [
+        "Что делает эта функция",
+        "Как использовать его в повседневной работе",
+        "Что проверить, если он недоступен"
+      ],
+      "zh-cn": [
+        "该功能的作用是什么",
+        "如何在日常工作中使用它",
+        "不可用时要检查什么"
+      ]
+    }
+  }
 }

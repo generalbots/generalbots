@@ -1284,5 +1284,83 @@
         }
       ]
     }
-  ]
+  ],
+  "content": {
+    "intro": {
+      "en": "This chapter covers the setting, the operational checks, and the recovery path.",
+      "pt": "Este capítulo aborda a configuração, as verificações operacionais e o caminho de recuperação.",
+      "es": "Este capítulo cubre la configuración, las comprobaciones operativas y la ruta de recuperación.",
+      "fr": "Ce chapitre couvre le paramétrage, les vérifications opérationnelles et le chemin de récupération.",
+      "de": "In diesem Kapitel werden die Einstellungen, die Betriebsprüfungen und der Wiederherstellungspfad behandelt.",
+      "it": "Questo capitolo tratta l'impostazione, i controlli operativi e il percorso di ripristino.",
+      "ja": "この章では、設定、動作確認、復旧パスについて説明します。",
+      "ko": "이 장에서는 설정, 작동 확인 및 복구 경로에 대해 설명합니다.",
+      "ru": "В этой главе описываются настройки, эксплуатационные проверки и путь восстановления.",
+      "zh-cn": "本章介绍设置、操作检查和恢复路径。"
+    },
+    "learn_heading": {
+      "en": "What you will learn",
+      "pt": "O que você aprenderá",
+      "es": "lo que aprenderás",
+      "fr": "Ce que vous apprendrez",
+      "de": "Was Sie lernen werden",
+      "it": "Cosa imparerai",
+      "ja": "何を学ぶか",
+      "ko": "무엇을 배울 것인가",
+      "ru": "Что вы узнаете",
+      "zh-cn": "你将学到什么"
+    },
+    "bullets": {
+      "en": [
+        "What the setting controls",
+        "How to verify it is healthy",
+        "How to recover from a mistake"
+      ],
+      "pt": [
+        "O que a configuração controla",
+        "Como verificar se está saudável",
+        "Como se recuperar de um erro"
+      ],
+      "es": [
+        "Lo que controla la configuración",
+        "Cómo verificar que es saludable",
+        "Cómo recuperarse de un error"
+      ],
+      "fr": [
+        "Ce que contrôle le paramètre",
+        "Comment vérifier qu'il est sain",
+        "Comment se remettre d'une erreur"
+      ],
+      "de": [
+        "Was die Einstellung steuert",
+        "So überprüfen Sie, ob es gesund ist",
+        "Wie man sich von einem Fehler erholt"
+      ],
+      "it": [
+        "Cosa controlla l'impostazione",
+        "Come verificare che sia sano",
+        "Come riprendersi da un errore"
+      ],
+      "ja": [
+        "設定で制御される内容",
+        "健康であることを確認する方法",
+        "間違いから立ち直る方法"
+      ],
+      "ko": [
+        "설정이 제어하는 것",
+        "건강한지 확인하는 방법",
+        "실수로부터 회복하는 방법"
+      ],
+      "ru": [
+        "Что контролирует настройка",
+        "Как убедиться, что он здоров",
+        "Как исправить ошибку"
+      ],
+      "zh-cn": [
+        "设置控制什么",
+        "如何验证是否健康",
+        "如何从错误中恢复"
+      ]
+    }
+  }
 }

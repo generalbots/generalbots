@@ -1284,5 +1284,83 @@
         }
       ]
     }
-  ]
+  ],
+  "content": {
+    "intro": {
+      "en": "This chapter gives you a simple path, the steps that matter, and what to check when something does not work.",
+      "pt": "Este capítulo fornece um caminho simples, as etapas importantes e o que verificar quando algo não funciona.",
+      "es": "Este capítulo le ofrece un camino sencillo, los pasos importantes y qué comprobar cuando algo no funciona.",
+      "fr": "Ce chapitre vous donne un chemin simple, les étapes importantes et ce qu'il faut vérifier lorsque quelque chose ne fonctionne pas.",
+      "de": "In diesem Kapitel erfahren Sie einen einfachen Weg, die wichtigen Schritte und was Sie überprüfen müssen, wenn etwas nicht funktioniert.",
+      "it": "Questo capitolo fornisce un percorso semplice, i passaggi più importanti e cosa controllare quando qualcosa non funziona.",
+      "ja": "この章では、簡単な手順、重要な手順、および問題が動作しない場合に何を確認するかを説明します。",
+      "ko": "이 장에서는 간단한 경로, 중요한 단계, 작동하지 않을 때 확인해야 할 사항을 제공합니다.",
+      "ru": "В этой главе вы найдете простой путь, важные шаги и то, что следует проверить, если что-то не работает.",
+      "zh-cn": "本章为您提供了一个简单的路径、重要的步骤，以及当出现问题时应检查的内容。"
+    },
+    "learn_heading": {
+      "en": "What you will learn",
+      "pt": "O que você aprenderá",
+      "es": "lo que aprenderás",
+      "fr": "Ce que vous apprendrez",
+      "de": "Was Sie lernen werden",
+      "it": "Cosa imparerai",
+      "ja": "何を学ぶか",
+      "ko": "무엇을 배울 것인가",
+      "ru": "Что вы узнаете",
+      "zh-cn": "你将学到什么"
+    },
+    "bullets": {
+      "en": [
+        "What the feature is",
+        "How to use it step by step",
+        "What to do if it does not work"
+      ],
+      "pt": [
+        "Qual é o recurso",
+        "Como usar passo a passo",
+        "O que fazer se não funcionar"
+      ],
+      "es": [
+        "¿Cuál es la característica?",
+        "Cómo usarlo paso a paso",
+        "Qué hacer si no funciona"
+      ],
+      "fr": [
+        "Quelle est la fonctionnalité",
+        "Comment l'utiliser étape par étape",
+        "Que faire si cela ne fonctionne pas"
+      ],
+      "de": [
+        "Was ist die Funktion?",
+        "So verwenden Sie es Schritt für Schritt",
+        "Was tun, wenn es nicht funktioniert?"
+      ],
+      "it": [
+        "Qual è la caratteristica",
+        "Come usarlo passo dopo passo",
+        "Cosa fare se non funziona"
+      ],
+      "ja": [
+        "特徴は何ですか",
+        "段階的に使用する方法",
+        "うまくいかない場合の対処法"
+      ],
+      "ko": [
+        "기능은 무엇입니까",
+        "단계별 사용 방법",
+        "작동하지 않으면 어떻게 해야 할까요?"
+      ],
+      "ru": [
+        "В чем особенность",
+        "Как использовать его шаг за шагом",
+        "Что делать, если это не работает"
+      ],
+      "zh-cn": [
+        "特点是什么",
+        "如何逐步使用它",
+        "如果不起作用怎么办"
+      ]
+    }
+  }
 }

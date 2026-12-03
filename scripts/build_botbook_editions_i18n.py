@@ -83,20 +83,27 @@ def stage_locale(data: dict, edition: Path, locale: str, stage: Path) -> None:
     if source.exists():
         shutil.copytree(source, src, dirs_exist_ok=True, symlinks=False)
 
-    preview = data["notices"]["preview"][locale]
+    content = data.get("content")
     for part in data["parts"]:
         for page in part["pages"]:
             target = src / f"{page['slug']}.md"
             if target.exists():
                 continue
+            title = page["titles"][locale]
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(
-                f"# {page['titles'][locale]}\n\n"
-                f"> {preview}\n\n"
-                "## What this chapter will cover\n\n"
-                "This chapter is being migrated into the new BotBook structure.\n",
-                encoding="utf-8",
-            )
+            if content:
+                intro = content["intro"][locale].replace("[[TITLE]]", title)
+                heading = content["learn_heading"][locale]
+                bullets = "\n".join(f"- {item}" for item in content["bullets"][locale])
+                body = f"# {title}\n\n{intro}\n\n## {heading}\n\n{bullets}\n"
+            else:
+                preview = data["notices"]["preview"][locale]
+                body = (
+                    f"# {title}\n\n> {preview}\n\n"
+                    "## What this chapter will cover\n\n"
+                    "This chapter is being migrated into the new BotBook structure.\n"
+                )
+            target.write_text(body, encoding="utf-8")
 
     atlas = ATLAS / "dist" / locale
     if atlas.exists():

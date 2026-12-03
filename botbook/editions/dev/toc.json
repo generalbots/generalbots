@@ -1203,5 +1203,83 @@
       "ru": "Предпросмотр: эта глава входит в новую книгу Dev. Полный текст переносится из старого BotBook и сверяется с текущим исходным кодом.",
       "zh-cn": "预览：本章属于新的 Dev 书。完整内容正在从旧版 BotBook 迁移，并依据当前源代码进行审校。"
     }
+  },
+  "content": {
+    "intro": {
+      "en": "This chapter connects the concept to the current Rust modules and the runtime behavior.",
+      "pt": "Este capítulo conecta o conceito aos módulos Rust atuais e ao comportamento do tempo de execução.",
+      "es": "Este capítulo conecta el concepto con los módulos actuales de Rust y el comportamiento en tiempo de ejecución.",
+      "fr": "Ce chapitre relie le concept aux modules Rust actuels et au comportement d'exécution.",
+      "de": "Dieses Kapitel verbindet das Konzept mit den aktuellen Rust-Modulen und dem Laufzeitverhalten.",
+      "it": "Questo capitolo collega il concetto agli attuali moduli Rust e al comportamento in fase di esecuzione.",
+      "ja": "この章では、その概念を現在の Rust モジュールおよび実行時の動作に結び付けます。",
+      "ko": "이 장에서는 개념을 현재 Rust 모듈과 런타임 동작에 연결합니다.",
+      "ru": "В этой главе эта концепция связывается с текущими модулями Rust и поведением во время выполнения.",
+      "zh-cn": "本章将这个概念与当前的 Rust 模块和运行时行为联系起来。"
+    },
+    "learn_heading": {
+      "en": "What you will learn",
+      "pt": "O que você aprenderá",
+      "es": "lo que aprenderás",
+      "fr": "Ce que vous apprendrez",
+      "de": "Was Sie lernen werden",
+      "it": "Cosa imparerai",
+      "ja": "何を学ぶか",
+      "ko": "무엇을 배울 것인가",
+      "ru": "Что вы узнаете",
+      "zh-cn": "你将学到什么"
+    },
+    "bullets": {
+      "en": [
+        "Where the code lives",
+        "How the runtime uses it",
+        "Which tests protect it"
+      ],
+      "pt": [
+        "Onde mora o código",
+        "Como o tempo de execução o usa",
+        "Quais testes o protegem"
+      ],
+      "es": [
+        "Donde vive el código",
+        "Cómo lo usa el tiempo de ejecución",
+        "¿Qué pruebas lo protegen?"
+      ],
+      "fr": [
+        "Où vit le code",
+        "Comment le runtime l'utilise",
+        "Quels tests le protègent"
+      ],
+      "de": [
+        "Wo der Code lebt",
+        "Wie die Laufzeit es verwendet",
+        "Welche Tests schützen es"
+      ],
+      "it": [
+        "Dove vive il codice",
+        "Come lo utilizza il runtime",
+        "Quali test lo proteggono"
+      ],
+      "ja": [
+        "コードが存在する場所",
+        "ランタイムがそれをどのように使用するか",
+        "どのテストがそれを保護するか"
+      ],
+      "ko": [
+        "코드가 사는 곳",
+        "런타임에서 이를 사용하는 방법",
+        "어떤 테스트가 이를 보호하는지"
+      ],
+      "ru": [
+        "Где живет код",
+        "Как его использует среда выполнения",
+        "Какие тесты защищают его"
+      ],
+      "zh-cn": [
+        "代码所在的地方",
+        "运行时如何使用它",
+        "哪些测试可以保护它"
+      ]
+    }
   }
 }
