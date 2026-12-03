@@ -58,7 +58,6 @@
    - [Creating Custom Keywords](./02-architecture-packages/custom-keywords.md)
    - [Adding Dependencies](./02-architecture-packages/dependencies.md)
    - [Example: Creating a New gbapp Virtual Crate](./02-architecture-packages/example-gbapp.md)
-   - [Chapter 02 – Package Documentation Overview](./02-architecture-packages/summary.md)
    - [Platform Analytics Template (analytics.gbai)](./02-architecture-packages/template-analytics.md)
    - [API Client Template (api-client.gbai)](./02-architecture-packages/template-api-client.md)
    - [Attendance CRM Template (attendance-crm.gbai)](./02-architecture-packages/template-attendance-crm.md)
@@ -106,7 +105,6 @@
    - [Platform Capabilities](./03-knowledge-ai/platform-comparison.md)
    - [Project App User Guide](./03-knowledge-ai/project-app.md)
    - [Projects](./03-knowledge-ai/projects.md)
-   - [Chapter 03 – Knowledge Base System Overview](./03-knowledge-ai/summary.md)
    - [What's New](./03-knowledge-ai/whats-new.md)
    - [Meeting Whiteboard User Guide](./03-knowledge-ai/whiteboard.md)
 

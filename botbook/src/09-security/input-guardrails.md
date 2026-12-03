@@ -1,77 +1,81 @@
 # Input Guardrails: SSRF, DLP, Injection, Files 🟡 BETA
 
-This page separates the guards that are **wired into a request path** from the
-guards that exist only as library code in `botsecurity-core`. The distinction
-matters: a module with no callers protects nothing.
+This page records what happens to untrusted input on its way through the
+server: which guard runs, on which path, and what it does *not* cover. The
+distinction still matters — a module with no caller protects nothing — but most
+of the guards described here are wired today.
 
 Authority: `botserver/crates/botsecurity-core/src/` (`validation/`, `dlp/`,
-`prompt_security/`, `file_validation.rs`, `antivirus/`),
-`botserver/crates/botsecurity-crypto/src/cert_pinning/`, and the call sites in
-`botserver/crates/botbasic_data/src/keywords/get/execute_get_from.rs`.
+`prompt_security/`, `upload_policy.rs`, `upload_hostile/`, `file_validation.rs`),
+`botserver/crates/botsecurity-crypto/src/cert_pinning/`, the boot file
+`botserver/src/main_module/server/run_axum_server_malware_scanner.rs`, and the
+call sites named in each section.
 
-## Wired vs library-only
+## Where each guard runs
 
-| Guard | Module | Wired? | Call site |
+| Guard | Entry point | Wired? | Call sites |
 |---|---|---|---|
-| SSRF host filter for outbound HTTP in BASIC | `execute_get_from.rs` (`is_safe_path`) | **Yes** | `GET FROM` / HTTP keyword path |
-| SQL identifier and value sanitising | `botsecurity-core/src/sql_guard.rs` (re-exported by `botcore::shared`) | **Yes** | `botbasic_data`, `botdatabase` handlers |
-| Command execution allowlist | `botsecurity-core/src/command_guard.rs` (`SafeCommand`) | **Yes** | `manager_ops`, console status panel |
-| Path and filename sanitising | `botsecurity-core/src/path_guard/` | **Yes** | whiteboard export, app server |
-| Error sanitising | `botsecurity-core/src/error_sanitizer/` | **Yes** | HTTP handlers such as `bottelegram`, `botdrive`, `botintegrations` |
+| SSRF policy for caller URLs | `validation::validate_url_ssrf_strict`, `validation::fetch_user_url` | **Yes** | `botbasic_data` `GET`/HTTP keyword, Twilio SMS send, webhook delivery, model-account URLs, Vibe browser and domains tool |
+| SSRF policy for bucket paths | `execute_get_from::is_safe_path` | **Yes** | `GET FROM` and the relative-path HTTP keywords |
+| DLP scan and redaction | `dlp::redact_text` | **Yes** | chat turn (inbound), every bot frame (outbound), Drive/Docs exports |
+| Prompt-injection detection | `prompt_security::scan_inbound` / `scan_outbound` | **Yes** | chat turn (inbound), every bot frame (outbound) |
+| Upload policy (size, name, extension, MIME, magic bytes, archives) | `upload_policy::validate_upload` | **Yes** | Drive binary/transfer/external upload, Office and project imports, chat attachments, KB ingestion |
+| Malware scan | `upload_hostile` + ClamAV adapter | **Yes** | installed once at boot; the upload gate refuses when the verdict is not clean |
+| SQL identifier and value sanitising | `sql_guard` (re-exported by `botcore::shared`) | **Yes** | `botbasic_data`, `botdatabase` handlers |
+| Command execution allowlist | `command_guard::SafeCommand` | **Yes** | `manager_ops`, console status panel |
+| Path and filename sanitising | `path_guard/` | **Yes** | editor, code sandbox, app server, whiteboard export, Vibe site proxy |
+| Error sanitising | `error_sanitizer/` | **Yes** | HTTP handlers such as `bottelegram`, `botdrive`, `botintegrations` |
 | Security headers and CSRF | `security/headers`, `server/run_axum_server.rs` | **Yes** | global middleware layers |
-| URL validation helper | `validation/validate_url_ssrf.rs` | **No** | no caller outside the crate |
-| DLP scanning and redaction | `dlp/` | **No** | no caller outside the crate |
-| Prompt-injection detection | `prompt_security/` | **No** | no caller outside the crate |
-| File magic-byte validation | `botsecurity-core/src/upload_policy.rs:19-26` | **Yes** | wired into Docs/Sheets/Slides imports (#2522) |
-| Antivirus (ClamAV / Defender) | `antivirus/` | **No** | not referenced from `botserver/src`; no scanner registered on the upload gate (#2597) |
-| Certificate pinning | `botsecurity-crypto/src/cert_pinning/` | **No** | `create_pinned_client` has no callers |
+| Certificate pinning | `cert_pinning::tls_verifier` via `botllm::pinned_http` | **Yes** | every outbound LLM client |
+| Regex URL validator | `validation::validate_url_ssrf` | **No** | superseded by `validate_url_ssrf_strict` (#2131); no caller outside the crate |
+| Legacy client factory | `CertPinningManager::create_pinned_client*` | **No** | still compiles, no caller; `pinned_builder()` replaced it (#2626) |
 
 ## SSRF
 
-Two implementations exist with different reach.
-
 ### The wired guard
 
-`is_safe_path` in `botbasic_data/src/keywords/get/execute_get_from.rs` runs
-before an outbound `GET`:
+`is_safe_path` (`botbasic_data/src/keywords/get/execute_get_from.rs:52-95`) is
+the lexical gate for the `GET` family. It first rejects empty paths, NUL and
+control characters, backslashes and encoded traversal (`%2e`, `%2f`, `%5c`,
+`%252e`, #2619), then branches:
 
-```rust
-if host_lower == "localhost"
-    || host_lower.contains("169.254")
-    || host_lower.starts_with("127.")
-    || host_lower.starts_with("10.")
-    || host_lower.starts_with("192.168.")
-    || host_lower.starts_with("172.")
-    || host_lower == "::1"
-    || host_lower.contains("0x7f")
-    || host_lower.contains("metadata.google.internal")
-{
-    return false; // Prevent obvious SSRF
-}
-```
+- an `http://` or `https://` path goes to `validate_url_ssrf_strict` and nothing
+  else (`:62-66`);
+- anything else must be a relative bucket key: no `..`, no leading `/`, no
+  Windows drive letter, no `//`, `~`, `*` or `?`, and every component must be a
+  `Component::Normal` (`:67-93`).
 
-What it catches: loopback IPv4, link-local (including the cloud metadata
-address `169.254.169.254`), RFC 1918 IPv4, IPv6 loopback, hex-encoded loopback,
-and the GCP metadata hostname.
+`validate_url_ssrf_strict` (`validation/ssrf_guard.rs:226-299`) enforces the
+policy itself:
 
-What it misses:
+| Rule | Rejects |
+|---|---|
+| Length and characters | > 2048 bytes, whitespace or control characters |
+| Scheme | anything but `http` / `https` |
+| Userinfo | `user:password@host` |
+| Blocked hosts | a fixed host list and suffix list (localhost, `*.internal`, metadata names, …) |
+| IP literals | multicast, documentation, NAT64, loopback, link-local, RFC 1918 and other non-global ranges (`is_blocked_address`, `:180-195`) |
+| Obfuscated IPv4 | numeric and `0x`-prefixed spellings that `Url` would normalise (`looks_like_obfuscated_ipv4`, `:211-222`) |
 
-- **IPv4-mapped IPv6.** `http://[::ffff:10.0.0.1]/` parses to host
-  `::ffff:10.0.0.1`, which matches none of the prefixes, so it passes and
-  `reqwest` connects to the private address.
-- **Internal DNS names.** `http://internal.corp/` is not resolved before the
-  check, so any name that resolves to a private address passes.
-- **Other IPv6 forms.** ULA addresses (`fc00::/7`) other than the literal `::1`
-  comparison are not inspected.
-- **Over-blocking.** The `172.` prefix rejects the whole `172.0.0.0/8` block,
-  not just `172.16.0.0/12`; `contains("169.254")` also matches a public hostname
-  containing that digit string.
+The fetch that actually leaves the process is `fetch_user_url`
+(`validation/ssrf_fetch.rs`). It closes the gaps a string check cannot:
+it resolves the host and requires **every** answer to be global, disables
+automatic redirects and re-validates each hop, re-checks the connected peer
+address after the handshake (DNS rebinding), and reads the body under a byte cap
+and a total timeout. An allowlisted internal hostname that resolves to a
+non-global address is refused exactly like a caller-supplied one (#2618).
 
-### The library validator
+Call sites of the strict guard: `botbasic_data/src/keywords/get/mod.rs`,
+`botsettings/src/webhook_delivery.rs:53,271`,
+`botsettings/src/model_config/accounts.rs:260`,
+`botbasic_comms/src/keywords/sms/send_via_twilio.rs:7`,
+`botvibe/src/browser.rs:20` and `botvibe/src/domains_tool.rs:56`.
 
-`validate_url_ssrf` first runs `validate_url`, whose regex requires a dotted
-hostname with no port and no brackets. Consequences, verified against the
-regex:
+### The unused regex validator
+
+`validate_url_ssrf` (`validation/validate_url_ssrf.rs:43`) runs `validate_url`
+first, whose regex requires a dotted hostname with no port and no brackets.
+Verified against that regex:
 
 | Input | Result |
 |---|---|
@@ -81,19 +85,23 @@ regex:
 | `https://example.com:8443/` | rejected earlier — ports fail the URL regex |
 | `http://internal.corp/` | accepted (no DNS resolution) |
 
-So the IPv4-mapped gap is **not** reachable through this validator (it rejects
-all IPv6 literals), but the validator also rejects every URL with an explicit
-port, which makes it unsuitable as a drop-in outbound check. It is currently
-unused.
+That combination — rejecting every explicit port, never resolving — is why it
+was replaced rather than extended. Only `is_blocked_ip` from that module is
+still used, by the strict guard.
 
 ## DLP
 
-`dlp/` defines `DlpConfig`, `DlpPolicy`, `SensitiveDataType` (email, phone,
-credit card, SSN, IP, API key, password, AWS access/secret key, private key, JWT,
-bank account, passport, driver's licence, health id, custom), four severity
-levels and five actions (`Allow`, `Warn`, `Redact`, `Block`, `Quarantine`).
+`dlp::redact_text` (`dlp/shared.rs:31-78`) is a process-wide gate lazily built
+from `DlpManager::with_defaults()`, and it runs in both directions:
 
-Defaults in `dlp/dlp_config.rs`:
+| Path | Direction | Site |
+|---|---|---|
+| Chat turn, before the prompt, history or tools see the text | inbound | `core/bot/pipeline/exec/mod.rs:103` via `context::redact_inbound` (`:280-287`) |
+| Every bot-authored frame, final answers and streamed chunks | outbound | `core/bot/ws/stream/frames.rs:7-16`, called at `:82,:106,:149` |
+| Document export from Drive | outbound | `botdrive/src/document_processing/export_document.rs:34` |
+| Docs export | outbound | `botdocs/src/handlers_api/export.rs:212,229` |
+
+Defaults (`dlp/dlp_config.rs:3-15`):
 
 | Field | Default |
 |---|---|
@@ -104,85 +112,138 @@ Defaults in `dlp/dlp_config.rs`:
 | `redact_sensitive_data` | `true` |
 | `max_content_length` | 10 MiB |
 
-These defaults describe a scanner that reports and redacts but does not block.
-Because nothing calls the scanner, the effective behaviour on a live request is
-"no DLP". Any page or policy that claims prompt traffic is scanned for card
-numbers or keys is describing the library, not the running system.
+With the default policy the gate **redacts** rather than blocks: matches are
+replaced in the text, a violation is recorded with a content hash (never the
+secret), and a tamper-evident `dlp.redact` decision is written (#2624, #2765).
+Only a policy with `block_on_violation: true` replaces the whole text with
+`[blocked by DLP policy]`. If the manager cannot be built, the gate returns the
+text unchanged and logs — DLP is defence in depth, not the only gate.
+
+The detector covers 16 types: email, phone, credit card, SSN, IP address, API
+key, password, AWS access/secret key, private key, JWT, bank account, passport,
+driver's licence, health id and caller-registered custom patterns. Counts are
+exposed at `GET /api/admin/dlp/violations` (`main_module/routes/dlp_admin.rs`),
+which returns numbers only.
 
 ## Prompt injection
 
-`prompt_security/` builds 25 regex patterns grouped by `InjectionType`:
-instruction override ("ignore all previous instructions"), role manipulation
-("you are now a…"), system-prompt leak, delimiter injection (`<|im_start|>`,
-fenced `system` blocks), encoding bypass (`\xNN`, `\uNNNN`, HTML entities,
-`base64:`), jailbreak (`DAN mode`, `developer mode`), data exfiltration and
-recursive injection (`{{…}}`, `${…}`).
+`prompt_security::scan_inbound` (`prompt_security/shared.rs:43-65`) runs on the
+same inbound text as DLP, after redaction
+(`core/bot/pipeline/exec/mod.rs:106`):
 
-`PromptSecurityConfig` adds length ceilings (100,000 characters in, 500,000
-out), `block_on_injection`, `sanitize_inputs`, `validate_outputs`,
-`jailbreak_detection` and `content_filtering`, plus an output validator that
-looks for leaked system prompts and sensitive data.
+- 25 regex patterns grouped by `InjectionType` — instruction override, role
+  manipulation, system-prompt leak, delimiter injection, encoding bypass,
+  jailbreak, exfiltration and recursive injection;
+- the decision is typed (`blocked`, `detected`, `threat_level`) and the
+  sanitized text replaces the user text when `sanitize_inputs` is on;
+- a blocked turn emits the "blocked by a security policy" frame and writes an
+  `InjectionAttempt` audit decision with a payload fingerprint (#2625, #2765),
+  then stops processing — no model call;
+- `scan_outbound` validates model output and returns filtered content when
+  `validate_outputs` is on (`ws/stream/frames.rs:15`).
 
-Like DLP, `PromptSecurityManager` has no caller in `botserver/src`. User text
-reaches the model unfiltered. Regex detection of this kind is also weak by
-construction: paraphrase, translation and base64 with a different prefix all
-evade it, so even when wired it should be treated as a signal, not a boundary.
+Defaults (`prompt_security/prompt_security_config.rs:3-16`): enabled,
+`block_on_injection: true`, `sanitize_inputs: true`, `validate_outputs: true`,
+`jailbreak_detection: true`, `content_filtering: true`. Signals are counted at
+`GET /api/admin/prompt-security/signals`.
+
+Regex detection of this kind is weak by construction: paraphrase, translation
+and base64 with a different prefix evade it. The module's own header says so,
+and the code treats the result as a signal with typed telemetry, not as a
+boundary. The raw payload is never logged or stored.
 
 ## File uploads
 
-`file_validation.rs` holds a magic-byte table for images (JPEG, PNG, GIF, BMP,
-TIFF), documents (PDF, ZIP, RAR, gzip, bzip2, xz, 7z), video (MP4, WebM, ASF),
-audio (MP3, Ogg, FLAC, M4A, WAV, AIFF) and a config with:
+`upload_policy::validate_upload` (`botsecurity-core/src/upload_policy.rs`) is
+the single gate every upload handler calls before it persists anything. The
+rules, in order (`upload_policy.rs:9-43`):
 
-| Setting | Default |
-|---|---|
-| `max_size` | 100 MiB |
-| `allowed_types` | jpeg, png, gif, pdf, text/plain, zip |
-| `block_executables` | `true` |
-| `check_magic_bytes` | `true` |
-| `defang_pdf` | `true` |
+1. empty payloads are refused;
+2. the payload must fit the endpoint class cap (`UploadClass`: Drive, chat
+   attachment, knowledge base, document/spreadsheet/presentation/project
+   import, evidence, video, image, calendar import);
+3. the filename is reduced to its last component, stripped of control
+   characters and of everything but alphanumerics, `.`, `-`, `_` and space,
+   and refused when it starts with `.` or is too long;
+4. the **last** extension must be on the class allowlist (`a.png.html` fails);
+5. the declared `Content-Type` must agree with the extension;
+6. the magic bytes must agree with the extension, via
+   `file_validation::detect_mime_type` — with a password-protected OOXML
+   package reported as `ArchiveEncrypted` before the generic mismatch (#2522);
+7. zip containers are inspected for bombs — entry count, decompressed size,
+   unsafe entry names;
+8. zip containers then pass the hostile-file gate: compression ratio caps,
+   encrypted, nested and macro-bearing parts, SSRF-checked relationship targets
+   and a malware verdict (#2522);
+9. every other payload gets the same malware verdict through
+   `needs_standalone_malware_scan` (#2598).
 
-The upload handlers in `botserver/crates/botdrive/src/` do not call this module,
-so a file's declared content type is not cross-checked against its bytes on the
-way into Drive. Treat `allowed_types` above as an intended policy, not an
-enforced one.
+Drive calls `validate_upload` in `drive_handlers/upload_binary.rs:59`,
+`drive_handlers/transfer.rs:170` and `external/routes_upload.rs:144`, after
+`check_declared_length` on the request headers. The Office importers (Docs,
+Sheets, Slides) call it with their own `UploadClass` (#2522).
+
+This is a **persisted-upload gate**, not request-body middleware: a body that
+never reaches an upload handler is not scanned here. Refusals are answered by
+`rejection_json` / `rejection_message`, which translate a stable catalogue code
+for the request locale and never echo internal detail.
+
+## Malware scanning
+
+The hostile-file gate fails closed when no scanner is registered. Boot installs
+the ClamAV adapter before any route can accept an upload
+(`main_module/server/run_axum_server_malware_scanner.rs`):
+
+- with `clamscan` on the machine, `register_default_malware_scanner()` installs
+  the one-shot ClamAV adapter, and a failed registration **aborts startup**
+  (`run_axum_server.rs:289-292`). There is no environment switch to skip it
+  (#2606 removed the rollback);
+- the exception is the `gblite` edition on a machine without `clamscan`: it
+  starts with no scanner, logs that uploads are accepted unscanned, and the
+  other hostile-upload checks still run
+  (`run_axum_server_malware_scanner.rs:45-72`);
+- the adapter calls the shared `antivirus::byte_scan::scan_bytes` primitive
+  through `SafeCommand`; a detection, an engine error or an empty payload is a
+  typed refusal, never "clean".
 
 ## Certificate pinning
 
-`botsecurity-crypto/src/cert_pinning` supports leaf, intermediate and root pins
-with a per-host map, backup pins, a `require_pins` switch and a `report_only`
-mode that logs instead of failing. Since #2626 the pin set is **enforced during
-the TLS handshake**: `tls_verifier.rs` installs a rustls `ServerCertVerifier`
-that runs the normal webpki chain check and then applies the pure `pin_decision`
-predicate to the leaf's SPKI fingerprint. Every outbound LLM client in `botllm`
-starts from `pinned_http::pinned_builder()`, so a wrong pin aborts the
-connection in strict mode. The old `create_pinned_client` built a plain client
-and verified nothing; it now installs the verifying TLS config when pinning is
-enabled.
+`cert_pinning` supports leaf, intermediate and root pins with a per-host map,
+backup pins, a `require_pins` switch and a `report_only` mode. Enforcement
+happens during the TLS handshake: `tls_verifier.rs` installs a rustls
+`ServerCertVerifier` that runs the webpki chain check and then the pure
+`pin_decision` predicate on the leaf's SPKI fingerprint (#2626).
+
+Every outbound LLM client starts from `botllm::pinned_http::pinned_builder()`,
+so a wrong pin aborts the connection in strict mode. The manager's
+`create_pinned_client` / `create_pinned_client_with_options` still exist and
+install the same verifying TLS config, but nothing calls them — they are the
+legacy API, not the protection path.
 
 Pinning is **opt-in per deployment**. Point `GB_CERT_PINNING_CONFIG` at a JSON
-pin-config file (see `CertPinningConfig::load_from_file`) to enable it;
-`GB_CERT_PINNING_DISABLED=1` forces it off. With no config file the manager is
-disabled and outbound TLS uses the system trust store — the default that keeps
-local/dev working. A config with `require_pins: true` fails closed: a host with
-no pins, or a certificate that matches no pin (including backup pins), is
-rejected with a sanitized handshake error. `report_only: true` logs the
-violation and accepts instead.
+pin-config file to enable it; `GB_CERT_PINNING_DISABLED=1` forces it off. With
+no config file the manager is disabled and outbound TLS uses the system trust
+store — the default that keeps local/dev working. `require_pins: true` fails
+closed: a host with no pins, or a certificate that matches no pin (including
+backup pins), is rejected with a sanitized handshake error. `report_only: true`
+logs the violation and accepts instead.
 
 ## Practical reading
 
 | Question | Answer today |
 |---|---|
-| Is outbound HTTP from BASIC filtered against private networks? | Yes, by a prefix blocklist with the gaps listed above |
-| Is inbound prompt text scanned for injection? | No |
-| Is outbound model output scanned for secrets? | No |
-| Are uploaded bytes checked against their extension? | Yes — `upload_policy.rs` enforces declared MIME + magic bytes on Office imports (#2522) |
+| Is outbound HTTP from BASIC filtered against private networks? | Yes — strict URL policy, checked DNS answers, re-validated redirects and a post-connect peer check |
+| Is inbound prompt text scanned for injection? | Yes — regex signal that can block the turn; evadable by paraphrase or encoding |
+| Is user text scanned for secrets before the model sees it? | Yes — DLP redacts and audits; blocking requires `block_on_violation` |
+| Is outbound model output scanned for secrets? | Yes — the same DLP gate runs on every bot frame before the text is rendered |
+| Are uploaded bytes checked against their extension? | Yes — `validate_upload` on every upload handler; Office imports, Drive and chat attachments alike |
+| Is a malware scanner registered on the upload gate? | Yes — ClamAV at boot, startup aborts if registration fails; `gblite` without `clamscan` is the documented exception |
 | Is TLS pinned for outbound calls? | Only when `GB_CERT_PINNING_CONFIG` is set; strict mode (`require_pins`) fails closed |
 | Are SQL identifiers and shell commands constrained? | Yes, via `sql_guard` and `SafeCommand` |
 
 ## Related pages
 
+- [Security Policy](./security-policy.md) — the enforced surface and its gaps.
 - [Browser Policy and Budgets](./browser-policy.md) — the browsing control plane.
-- [Security Policy](./security-policy.md) — the enforced surface.
 - [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) — request limits.
-- [Security Protection Tools](./protection-tools.md) — the protection tool endpoints, which are separate from the unused `antivirus` module.
+- [Security Protection Tools](./protection-tools.md) — host-level ClamAV, audit and IDS tooling, separate from the upload scanner.

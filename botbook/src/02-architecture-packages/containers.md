@@ -99,6 +99,26 @@ identical inputs produce identical bytes. An edited file is copied to
 `caddy validate --config conf/Caddyfile` must pass before the proxy starts; a
 rejected file aborts the start with Caddy's own output.
 
+### Mail administration UI
+
+The mail server's own administration UI is **not** part of the default routing,
+which is what the reference host does: the proxy owns 443 and publishes only the
+mail protocols. The decision is code-owned (`MailAdminExposure` in
+`proxy_config`) and reads one switch:
+
+| `GB_MAIL_ADMIN_PUBLIC` | Rendered site | URL |
+|---|---|---|
+| unset, `0`, `false`, `no`, `off` | none (default) | none |
+| `1`, `true`, `yes`, `on` | `mail-admin.<domain>` | `https://mail-admin.<domain>` |
+
+In the opt-in branch the upstream is the HTTP/admin listener declared by
+`stalwart_config` (`HTTP_PORT = 8025`, overridable with `GB_MAIL_ADMIN_PORT`).
+The proxy adds no authentication of its own, so the mail server's administrator
+login is the only gate — that is why the private default is the safer one. The
+renderer emits a comment inside that site block stating the same, and flipping
+the switch rewrites `conf/Caddyfile` (with the usual backup) instead of
+requiring an edit inside a container.
+
 ## Naming and mounts
 
 | Instance | Component |

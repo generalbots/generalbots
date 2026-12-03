@@ -226,28 +226,35 @@ The web interface uses **HTMX with server-side rendering** - minimal client-side
 
 ## Package Size Limits
 
-Default limits (configurable in `config.csv`):
+A `.gbai` folder cannot change the server's size limits: they are compile-time
+values, and no `config.csv` key overrides them. Uploads are capped per endpoint
+class by `upload_policy::UploadLimits`
+(`botserver/crates/botsecurity-core/src/upload_policy.rs:122-201`):
 
-| Setting | Default | config.csv key |
-|---------|---------|----------------|
-| Single file | 100 MiB | `MAX_FILE_SIZE_BYTES` |
-| Upload | 50 MiB | `MAX_UPLOAD_SIZE_BYTES` |
-| Documents per bot | 100,000 | `MAX_KB_DOCUMENTS_PER_BOT` |
-| Drive storage per tenant | 10 GiB | `MAX_DRIVE_STORAGE_BYTES` |
-| Indexed file | 10 MiB | fixed cap in `drive_vectordb.rs::should_index` |
+| Class | Cap |
+|-------|-----|
+| Drive (`/api/files/*`) | 100 MiB |
+| Chat attachment | 25 MiB |
+| Knowledge-base ingestion | 50 MiB |
+| Docs import | 25 MiB |
+| Sheets import | 25 MiB |
+| Slides import | 50 MiB |
+| Project-plan import | 25 MiB |
+| Compliance evidence | 25 MiB |
+| Video project media | 512 MiB |
+| Calendar import | 10 MiB |
+| Avatar / branding image | 10 MiB |
 
-These are compile-time constants in `botlib/src/limits/types.rs`, not per-package
-settings. An earlier revision listed `package-max-size`, `script-max-size`,
-`user-file-limit`, `user-file-count` and `kb-max-collections`; none of those keys
-exist — see [System Limits](../10-configuration-deployment/system-limits.md).
+Knowledge-base indexing adds a separate cap: `FileContentExtractor::should_index`
+skips files over 10 MiB and MIME types outside its text allowlist
+(`botqdrant/src/drive_vectordb/file_content_extractor.rs:81-93`).
 
-Example override in your bot's `config.csv`:
-
-```csv
-name,value
-package-max-size,209715200
-user-file-limit,52428800
-```
+An earlier revision of this page called these limits "configurable in
+`config.csv`" and then showed a working override with `package-max-size` and
+`user-file-limit`. Neither key exists and there is no override path. The
+`SystemLimits` struct in `botlib/src/limits/types.rs` declares further platform
+values (`MAX_DRIVE_STORAGE_BYTES`, `MAX_KB_DOCUMENTS_PER_BOT`, …); the full list
+is [System Limits](../10-configuration-deployment/system-limits.md).
 
 ## Troubleshooting
 

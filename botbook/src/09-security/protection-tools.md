@@ -1,6 +1,9 @@
 # Security Protection Tools 🟡 BETA
 
-The Security Protection module provides comprehensive host-level security through integration with industry-standard Linux security tools. This module allows administrators to manage security audits, rootkit detection and intrusion detection through the General Bots UI. No malware scanner is wired to the upload path (see the ClamAV section below).
+The Security Protection module manages host-level Linux security tools through
+the General Bots UI: audits, rootkit detection and intrusion detection. It is
+separate from the upload gate, which installs its own ClamAV scanner at boot
+(see the ClamAV section below).
 
 ## Overview
 
@@ -179,8 +182,9 @@ Access the Security Protection panel:
 - **Run Scan** - Execute the tool's scan. For ClamAV this runs a real `clamscan`
   byte scan over the hostile-file quarantine, or the single file named by
   `GB_CLAMAV_SCAN_TARGET` (`protection/manager/initialize.rs:238`,
-  `protection/clamav/mod.rs:23-82`). The upload gate has no scanner registered,
-  so imports that require one still fail closed (see the ClamAV section below).
+  `protection/clamav/mod.rs:23-82`). This is a host-level scan, separate from
+  the upload gate, which registers its own ClamAV scanner at boot (see the
+  ClamAV section below).
 - **Start/Stop** - Manage services (Suricata, and ClamAV via `clamav-daemon`;
   `protection/manager/binary_name.rs:43-48`)
 - **Update** - Update signatures/databases (for ClamAV this runs `freshclam`,
@@ -296,7 +300,7 @@ installer cache (#2603). Its behaviour is split across three paths:
 
 | Path | Behaviour | Authority |
 |------|-----------|-----------|
-| Upload gate | No scanner registered at boot; imports requiring a malware scan fail closed with `MalwareScannerMissing` | `register_default_malware_scanner` has no caller (#2597, #2598) |
+| Upload gate | ClamAV scanner registered once at boot; a failed registration aborts startup. Uploads whose verdict is not clean are refused with the catalogue's malware codes. | `main_module/server/run_axum_server_malware_scanner.rs`, `run_axum_server.rs:289-292` (#2597, #2606) |
 | Protection Run Scan | Real `clamscan` byte scan over the hostile-file quarantine, or the single file in `GB_CLAMAV_SCAN_TARGET` | `manager/initialize.rs:238`, `protection/clamav/mod.rs:23-82`, `antivirus/byte_scan.rs:37` |
 | Definition update | `sudo freshclam` | `manager/update_definitions.rs:14-18` |
 
