@@ -11,7 +11,10 @@ use log::{info, warn};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::{render_caddyfile, site_routes, tls_name, ProxyUpstreams, CADDYFILE_NAME, CONF_DIR};
+use super::{
+    render_caddyfile, site_routes, tls_name, MailAdminExposure, ProxyUpstreams, CADDYFILE_NAME,
+    CONF_DIR,
+};
 use crate::infra_defaults::{InfraDefaults, TlsMode};
 
 /// Result of reconciling the generated file with the disk.
@@ -52,6 +55,7 @@ pub struct CaddyfileWrite {
 pub fn ensure_default_caddyfile(
     defaults: &InfraDefaults,
     upstreams: ProxyUpstreams,
+    exposure: MailAdminExposure,
 ) -> Result<CaddyfileWrite> {
     let path = defaults.stack_path.join(CONF_DIR).join(CADDYFILE_NAME);
     let dir = path
@@ -59,14 +63,14 @@ pub fn ensure_default_caddyfile(
         .ok_or_else(|| anyhow!("Caddyfile path has no parent: {}", path.display()))?;
     std::fs::create_dir_all(dir)
         .with_context(|| format!("cannot create config directory {}", dir.display()))?;
-    let rendered = render_caddyfile(defaults, upstreams);
+    let rendered = render_caddyfile(defaults, upstreams, exposure);
 
     match std::fs::read(&path) {
         Ok(existing) if existing == rendered.as_bytes() => {
             info!(
                 "Caddyfile: {} is already current ({} sites, tls={})",
                 path.display(),
-                site_routes(defaults, upstreams).len(),
+                site_routes(defaults, upstreams, exposure).len(),
                 tls_name(defaults.tls_mode)
             );
             Ok(CaddyfileWrite {
@@ -90,7 +94,7 @@ pub fn ensure_default_caddyfile(
                 backup.display()
             );
             write_atomic(&path, &rendered)?;
-            log_written(defaults, upstreams, &path, "replaced");
+            log_written(defaults, upstreams, exposure, &path, "replaced");
             Ok(CaddyfileWrite {
                 path,
                 outcome: WriteOutcome::Replaced,
@@ -99,7 +103,7 @@ pub fn ensure_default_caddyfile(
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             write_atomic(&path, &rendered)?;
-            log_written(defaults, upstreams, &path, "created");
+            log_written(defaults, upstreams, exposure, &path, "created");
             Ok(CaddyfileWrite {
                 path,
                 outcome: WriteOutcome::Created,
@@ -116,19 +120,30 @@ pub fn ensure_default_caddyfile(
 fn log_written(
     defaults: &InfraDefaults,
     upstreams: ProxyUpstreams,
+    exposure: MailAdminExposure,
     path: &Path,
     action: &str,
 ) {
-    let routes: Vec<String> = site_routes(defaults, upstreams)
+    let routes: Vec<String> = site_routes(defaults, upstreams, exposure)
         .iter()
         .map(|site| format!("{} -> 127.0.0.1:{}", site.host, site.upstream_port))
         .collect();
     info!(
-        "Caddyfile: {action} {} (tls={}; {})",
+        "Caddyfile: {action} {} (tls={}; mail-admin={}; {})",
         path.display(),
         tls_name(defaults.tls_mode),
+        mail_admin_summary(defaults, exposure),
         routes.join(", ")
     );
+}
+
+/// Human-readable exposure state for the install log, with the documented URL
+/// when the operator opted in.
+fn mail_admin_summary(defaults: &InfraDefaults, exposure: MailAdminExposure) -> String {
+    match exposure.site_url(defaults) {
+        Some(url) => format!("public at {url}"),
+        None => "private (set GB_MAIL_ADMIN_PUBLIC=true to expose)".to_string(),
+    }
 }
 
 fn backup_path(path: &Path) -> PathBuf {
@@ -226,10 +241,16 @@ pub fn validate_caddyfile(caddy_bin: &Path, config: &Path) -> Result<()> {
 
 /// Render and write the default Caddyfile without validating it.
 ///
-/// Used by the install hook, where the proxy binary does not exist yet.
+/// Used by the install hook, where the proxy binary does not exist yet. The
+/// mail admin UI follows the operator switch [`MailAdminExposure::from_env`],
+/// so the decision is configuration and never a hand-edited container file.
 pub fn write_default_caddyfile(stack: &Path) -> Result<CaddyfileWrite> {
     let defaults = resolve_defaults(stack);
-    ensure_default_caddyfile(&defaults, ProxyUpstreams::from_env())
+    ensure_default_caddyfile(
+        &defaults,
+        ProxyUpstreams::from_env(),
+        MailAdminExposure::from_env(),
+    )
 }
 
 fn resolve_defaults(stack: &Path) -> InfraDefaults {

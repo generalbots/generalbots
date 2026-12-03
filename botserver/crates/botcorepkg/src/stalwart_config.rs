@@ -136,6 +136,33 @@ pub fn render_stalwart_config(inputs: &StalwartConfigInputs) -> String {
         out.push_str(&format!("secret = {}\n", toml_string(secret)));
     }
 
+    if let Some(dkim) = &inputs.dkim {
+        out.push_str(
+            "\n# DKIM signing (#3106). The key pair belongs to the tenant, is generated\n\
+             # once and kept in `conf/email/dkim/private.key` (0600) plus Vault\n\
+             # `secret/gbo/email`; its public half is the DKIM TXT record.\n\
+             [auth.dkim]\n",
+        );
+        out.push_str(&format!(
+            "sign = {}\n",
+            toml_string(&format!("['{}']", dkim.id))
+        ));
+        out.push_str(&format!(
+            "\n[signature.{}]\n",
+            toml_string(&dkim.id)
+        ));
+        out.push_str("algorithm = \"rsa-sha256\"\n");
+        out.push_str(&format!("domain = {}\n", toml_string(&dkim.domain)));
+        out.push_str(&format!("selector = {}\n", toml_string(&dkim.selector)));
+        out.push_str("canonicalization = \"relaxed/relaxed\"\n");
+        out.push_str("report = false\n");
+        out.push_str("headers = [\"From\", \"To\", \"Date\", \"Subject\", \"Message-ID\"]\n");
+        out.push_str(&format!(
+            "private-key = {}\n",
+            toml_string(&dkim.private_key)
+        ));
+    }
+
     for listener in LISTENERS {
         out.push_str(&format!("\n[server.listener.{}]\n", listener.id));
         out.push_str(&format!(
@@ -229,6 +256,50 @@ pub fn validate_rendered(config: &str) -> Result<(), String> {
         }
     }
 
+    validate_dkim(&value)?;
+
+    Ok(())
+}
+
+/// A DKIM signature is only useful when the signing list names it and the
+/// private key is present; a half-written block must fail the install instead
+/// of starting a server that silently signs nothing.
+fn validate_dkim(value: &toml::Value) -> Result<(), String> {
+    let signatures = match value.get("signature").and_then(toml::Value::as_table) {
+        Some(signatures) => signatures,
+        None => return Ok(()),
+    };
+    let sign = value
+        .get("auth")
+        .and_then(|auth| auth.get("dkim"))
+        .and_then(|dkim| dkim.get("sign"))
+        .and_then(toml::Value::as_str)
+        .unwrap_or_default();
+    if sign.trim().is_empty() {
+        return Err(
+            "generated Stalwart config declares a DKIM signature but [auth.dkim] sign is empty"
+                .to_string(),
+        );
+    }
+    for (id, signature) in signatures {
+        let private_key = signature
+            .get("private-key")
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default();
+        if private_key.trim().is_empty() {
+            return Err(format!("DKIM signature '{id}' has no private-key"));
+        }
+        for key in ["domain", "selector", "algorithm"] {
+            if signature.get(key).and_then(toml::Value::as_str).is_none() {
+                return Err(format!("DKIM signature '{id}' has no {key}"));
+            }
+        }
+        if !sign.contains(id.as_str()) {
+            return Err(format!(
+                "DKIM signature '{id}' is not listed in [auth.dkim] sign"
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -359,6 +430,10 @@ pub fn ensure_stalwart_config(stack_root: &Path) -> Result<PathBuf> {
     let mut inputs = StalwartConfigInputs::from_defaults(&defaults).with_detected_tls();
     inputs.admin_secret = ensure_admin_secret(&inputs)
         .with_context(|| format!("prepare {}", inputs.admin_secret_path().display()))?;
+    // #3106 — the tenant DKIM key pair is generated once and rendered into the
+    // configuration, so the server signs with our key and the public half can
+    // be published. Without a key the file is still valid and the reason is logged.
+    inputs.dkim = crate::mail_provision::dkim_signature(&defaults);
 
     fs::create_dir_all(inputs.conf_dir())
         .with_context(|| format!("create {}", inputs.conf_dir().display()))?;
@@ -389,6 +464,10 @@ pub fn push_container_stalwart_config(container: &str, host_stack_root: &Path) -
     let defaults = InfraDefaults::from_env(CONTAINER_STACK_PATH);
     let mut inputs = StalwartConfigInputs::from_defaults(&defaults).with_detected_tls();
     inputs.admin_secret = admin_secret;
+    // #3106 — the key pair belongs to the stack, not to the container: it is
+    // generated (or reused) on the host and rendered into the pushed file, so
+    // the container signs with the same key the tenant DNS record publishes.
+    inputs.dkim = crate::mail_provision::dkim_signature(&host_defaults);
 
     let rendered = render_stalwart_config(&inputs);
     validate_rendered(&rendered)

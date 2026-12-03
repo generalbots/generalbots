@@ -75,6 +75,16 @@ fn config_api_key(text: &str) -> Option<&str> {
     })
 }
 
+/// #3106 — create the tenant mail domain and service account through the
+/// management API once the mail server answers. Idempotent; a failure is
+/// reported and does not abort the start, because the mail process itself is
+/// healthy and the next start retries.
+fn provision_mail_if_email(component: &str, base_path: &Path) {
+    if component == "email" {
+        crate::mail_provision::provision_when_running(base_path);
+    }
+}
+
 /// An existing config is insecure when it still binds a wildcard interface or
 /// its credential is missing / differs from the one Vault now provides.
 fn qdrant_config_is_insecure(text: &str, expected_key: &str) -> bool {
@@ -199,6 +209,13 @@ impl PackageManager {
                 crate::stalwart_config::ensure_stalwart_config(&self.base_path).map_err(
                     |error| anyhow::anyhow!("cannot render the Stalwart config: {error:#}"),
                 )?;
+                // #3106 — the tenant mail material (DKIM key pair, service
+                // password, DNS records) must exist before the server starts, so
+                // a fresh host signs with the key the records publish. A failure
+                // aborts this start instead of running a mail server with no key.
+                crate::mail_provision::prepare_mail_defaults(&self.base_path).map_err(
+                    |error| anyhow::anyhow!("cannot prepare the tenant mail defaults: {error:#}"),
+                )?;
             }
 
             // #3110 — `exec_cmd` reads `conf/meet/config.yaml` and the
@@ -228,6 +245,10 @@ impl PackageManager {
                     "Component {} is already running, skipping start",
                     component.name
                 );
+                // #3106 — the mail server is up, so the domain and the service
+                // account can be created through its management API. Idempotent:
+                // a start of an already provisioned tenant creates nothing.
+                provision_mail_if_email(&component.name, &self.base_path);
                 return SafeCommand::noop_child()
                     .map_err(|e| anyhow::anyhow!("Failed to create noop process: {}", e));
             }
@@ -331,6 +352,11 @@ impl PackageManager {
             match child {
                 Ok(c) => {
                     trace!("Component {} started successfully", component.name);
+
+                    // #3106 — a just-spawned mail server needs a moment before
+                    // its management API answers; the objects are created here
+                    // so a fresh install is usable without a second restart.
+                    provision_mail_if_email(&component.name, &self.base_path);
 
                     if component.name == "vault" && self.mode == InstallMode::Local {
                         if let Some(addr) = evaluated_envs.get("VAULT_ADDR") {

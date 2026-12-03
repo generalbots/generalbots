@@ -113,6 +113,12 @@ impl PackageManager {
             crate::stalwart_config::ensure_stalwart_config(&self.base_path).map_err(|error| {
                 anyhow::anyhow!("cannot render the Stalwart config: {error:#}")
             })?;
+            // #3106 — the DKIM key pair, the service password and the DNS
+            // records the operator must publish. Local work only, so the
+            // install is complete before the binary is fetched and started.
+            crate::mail_provision::prepare_mail_defaults(&self.base_path).map_err(|error| {
+                anyhow::anyhow!("cannot prepare the tenant mail defaults: {error:#}")
+            })?;
         }
         // #3110 — LiveKit reads `conf/meet/config.yaml` and the certificate pair
         // the start command names; nothing else writes either. Render them before

@@ -21,6 +21,7 @@ pub mod infra_defaults;
 pub mod dns_config;
 pub mod meet_config;
 pub mod stalwart_config;
+pub mod mail_provision;
 pub mod os;
 pub mod observability_config;
 pub mod safe_staging;
