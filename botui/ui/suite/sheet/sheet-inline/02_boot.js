@@ -13,6 +13,14 @@
     inst = window.__SHEET_INSTANCES__[winId] = window.__SHEET_INSTANCES__[winId] || { windowId: winId, body: bodyEl, worksheetIndex: 0 };
   }
   function q(sel) { return bodyEl ? bodyEl.querySelector(sel) : document.querySelector(sel); }
+  // #3052 — a window that opens straight into a workbook (deep link, Drive
+  // path) still needs the file list so the sidebar "+ New" is reachable. This
+  // paints #sidebar-files only; the workbook/grid is never re-rendered.
+  function loadFilesSidebar() {
+    setTimeout(function () {
+      if (typeof loadSidebar === 'function') loadSidebar(bodyEl || inst);
+    }, 100);
+  }
   function setState(obj) {
     var D = window.SheetDefaults || {};
     var keepBinding = true;
@@ -107,6 +115,7 @@
     }).catch(function (err) {
       console.error('Sheet load error:', err);
     }) });
+    loadFilesSidebar();
     return;
   }
 
@@ -116,11 +125,12 @@
     // a deep link into a shared workbook names the real id moments later, and
     // the grid skips its first range read until then (02_grid_geometry.js).
     setState({ sheetId: "current", bootPromise: Promise.resolve() });
-    setTimeout(function () { if (typeof loadSidebar === 'function') loadSidebar(bodyEl || inst); }, 100);
+    loadFilesSidebar();
     return;
   }
 
   setState({ sheetId: "loading" });
+  loadFilesSidebar();
   var fileName = path.split('/').pop() || 'Spreadsheet';
   var nameInput = q('.sheet-name-input') || q('#sheetName');
   if (nameInput) nameInput.value = fileName;

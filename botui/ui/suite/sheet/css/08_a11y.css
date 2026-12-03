@@ -34,18 +34,21 @@
     z-index: 31;
 }
 
-/* 200% zoom: allow the toolbar to wrap and the sidebar to shrink instead of
-   clipping controls; the grid keeps its own scrollbars at every zoom level. */
+/* #3052 — at ≤1400px (a narrow window or 200% zoom) the toolbar used to wrap
+   into a four-row block (~270px tall): on a 800x513 viewport that consumed the
+   whole window body, `#sheet-content` fell to 37px and the virtual grid to
+   height 0, so no cell was hit-testable. Keep one row at every width and let
+   the #2290 overflow chevron plus the .toolbar-center scroller expose the
+   hidden commands; the sidebar still shrinks below. The grid keeps its own
+   scrollbars at every zoom level. */
 @media (max-width: 1400px) {
     .sheet-app .sheet-toolbar-row {
-        flex-wrap: wrap;
-        height: auto;
+        flex-wrap: nowrap;
         min-height: 40px;
-        row-gap: 4px;
     }
     .sheet-app .toolbar-center {
-        flex-wrap: wrap;
-        row-gap: 4px;
+        flex-wrap: nowrap;
+        min-width: 0;
     }
 }
 @media (max-width: 1100px) {

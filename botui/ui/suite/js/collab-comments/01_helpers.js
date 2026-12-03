@@ -36,7 +36,11 @@
     if (document.getElementById(CSS_ID)) return;
     var css = [
       "#gb-comments-panel{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:92vw;",
-      "background:#0f172a;border-left:1px solid #334155;z-index:var(--z-blocker);display:flex;flex-direction:column;",
+      // #3052 — a fullscreened app window is pinned at --z-blocker (3000); a
+      // drawer at the same layer lost the tie by DOM order and its composer
+      // became unclickable. --z-top is the documented layer above a blocker
+      // (the command palette already uses it for the same reason).
+      "background:#0f172a;border-left:1px solid #334155;z-index:var(--z-top);display:flex;flex-direction:column;",
       "box-shadow:-8px 0 24px rgba(0,0,0,.4);transform:translateX(100%);transition:transform .2s ease;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}",
       "#gb-comments-panel.gbc-open{transform:translateX(0);}",
       "#gb-comments-panel .gbc-header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #334155;background:#1e293b;}",
