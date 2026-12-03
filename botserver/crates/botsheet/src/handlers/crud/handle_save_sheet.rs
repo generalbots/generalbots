@@ -74,16 +74,32 @@ pub async fn handle_save_sheet(
         // No full snapshot: flush the live session (authoritative), or create
         // a blank document — the client never sends a viewport-only dump.
         if let Some(sheet_id) = req.id.as_deref() {
-            let session = state
-                .sessions
-                .get_or_load(&state, &user_id, sheet_id)
-                .await
-                .map_err(|e| {
-                    (
-                        StatusCode::NOT_FOUND,
-                        Json(serde_json::json!({ "error": e })),
-                    )
-                })?;
+            // #3052 — the app creates a draft locally and its first Save carries
+            // that id with no snapshot; get_or_load answered 404 because the
+            // workbook was never written, so "+ New" could never be saved.
+            // Persist the draft under the id the client already holds.
+            let session = match state.sessions.get_or_load(&state, &user_id, sheet_id).await {
+                Ok(session) => session,
+                Err(_) => {
+                    let mut sheet = create_new_spreadsheet(&user_id);
+                    sheet.id = sheet_id.to_string();
+                    if let Some(name) = req.name.as_deref() {
+                        sheet.name = name.to_string();
+                    }
+                    sheet.updated_at = Utc::now();
+                    if let Err(e) = save_sheet_to_drive(&state, &user_id, &sheet).await {
+                        return Err((
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None) })),
+                        ));
+                    }
+                    return Ok(Json(SaveResponse {
+                        id: sheet_id.to_string(),
+                        success: true,
+                        message: Some("Sheet saved".to_string()),
+                    }));
+                }
+            };
             {
                 let mut sheet = session.sheet.write().await;
                 if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name) {

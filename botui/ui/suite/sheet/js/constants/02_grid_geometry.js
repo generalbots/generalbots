@@ -185,7 +185,14 @@
   // was last active and must never decide another window's read.
   function boundSheetId(inst) {
     if (!inst) return "";
-    if (D.boundSheetId) return D.boundSheetId(inst);
+    // Delegate to the shell's reader (`01_constants.js`) when it is a different
+    // function. Comparing identities is required: this module used to call
+    // `D.boundSheetId` unconditionally, i.e. itself, and every range read threw
+    // a RangeError (stack overflow) on the sheet window.
+    var shellReader = D.boundSheetId;
+    if (typeof shellReader === "function" && shellReader !== boundSheetId) {
+      return shellReader(inst);
+    }
     return (inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId || "";
   }
   D.boundSheetId = boundSheetId;
