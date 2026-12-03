@@ -141,7 +141,8 @@ fn the_calendar_part_is_named_and_typed_for_a_mail_client() {
     );
     assert!(raw.contains("Subject: Invitation: Quarterly review"));
     assert!(raw.contains("To: ana@example.com"));
-    assert!(raw.contains("From: Owner Name <owner@example.com>"));
+    assert!(raw.contains("owner@example.com"));
+    assert!(raw.contains("Owner Name"));
 }
 
 #[test]

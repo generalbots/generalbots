@@ -154,8 +154,17 @@ pub fn parse_calendar_reply(raw: &str) -> Result<CalendarReply, ReplyError> {
             .filter(|value| !value.is_empty())
             .map(str::to_string),
         partstat: attendee.part_stat.map(partstat_name).map(str::to_string),
+        // RFC 5545 allows several COMMENT properties, so the parser keeps
+        // them in multi_properties and property_value() misses them.
         comment: event
             .property_value("COMMENT")
+            .or_else(|| {
+                event
+                    .multi_properties()
+                    .get("COMMENT")
+                    .and_then(|values| values.first())
+                    .map(|property| property.value())
+            })
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(str::to_string),
