@@ -94,11 +94,31 @@ impl CalendarEvent {
 fn reminder_minutes(event: &IcalEvent) -> Option<i32> {
     event.components().iter().find_map(|component| {
         let trigger = component.property_value("TRIGGER")?.trim();
-        let minutes = trigger
-            .strip_prefix("-PT")
-            .or_else(|| trigger.strip_prefix("PT"))?
-            .strip_suffix('M')?;
-        minutes.parse::<i32>().ok().filter(|value| *value > 0)
+        // RFC 5545 durations may use any combination of H/M/S; the serializer
+        // emits seconds (`-PT900S`), so parse the full duration instead of
+        // assuming minutes.
+        let raw = trigger.strip_prefix('-').unwrap_or(trigger);
+        let mut total = 0i64;
+        let mut digits = String::new();
+        for unit in raw.strip_prefix("PT")?.chars() {
+            if unit.is_ascii_digit() {
+                digits.push(unit);
+                continue;
+            }
+            let value: i64 = digits.parse().ok()?;
+            digits.clear();
+            total += match unit {
+                'H' => value * 3600,
+                'M' => value * 60,
+                'S' => value,
+                _ => return None,
+            };
+        }
+        if !digits.is_empty() {
+            return None;
+        }
+        let minutes = (total / 60) as i32;
+        (minutes > 0).then_some(minutes)
     })
 }
 

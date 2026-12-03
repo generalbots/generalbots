@@ -171,7 +171,7 @@ fn export_writes_a_nested_valarm_component() {
     let ical = export_to_ical(&[sample_event(calendar_id)], "Team");
 
     assert!(ical.contains("BEGIN:VALARM"), "{ical}");
-    assert!(ical.contains("TRIGGER:-PT15M"));
+    assert!(ical.contains("TRIGGER:-PT900S"));
     assert!(!ical.contains("VALARM:-PT"), "a VALARM property is invalid");
 }
 
