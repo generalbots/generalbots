@@ -14,6 +14,8 @@ fn published_app(name: &str, config: WebAppConfig) -> WebApp {
         template: WebAppTemplate::Blank,
         status: WebAppStatus::Published,
         config,
+        branch_id: Uuid::nil(),
+        org_id: Uuid::nil(),
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
     }

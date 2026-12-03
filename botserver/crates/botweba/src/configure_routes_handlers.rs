@@ -1,4 +1,5 @@
 use super::*;
+use axum::http::HeaderMap;
 
 pub(super) async fn list_apps(
     State(state): State<Arc<WebaState>>,
@@ -29,10 +30,28 @@ pub(super) async fn list_apps(
 
 pub(super) async fn create_app(
     State(state): State<Arc<WebaState>>,
+    headers: HeaderMap,
     Json(req): Json<CreateAppRequest>,
 ) -> Json<WebApp> {
     let now = chrono::Utc::now();
     let id = Uuid::new_v4();
+    // #3078 — the site row records the tenant that created it. Every capture
+    // and campaign attribution is then scoped by this branch; a process-wide
+    // "default bot" branch is only the fallback for a credential that carries
+    // no tenant (desktop-local / opaque token without a binding).
+    let owner = crate::weba_scope::requester_owner(&headers);
+    let owner = crate::weba_scope::resolve_site_owner(
+        owner.branch_id,
+        owner.org_id,
+        Uuid::nil(),
+        Uuid::nil(),
+        state.branch_id,
+    );
+    let org_id = if owner.org_id.is_nil() {
+        crate::weba_scope::owner_org_from_db(owner.branch_id).unwrap_or_else(Uuid::nil)
+    } else {
+        owner.org_id
+    };
     // The caller's slug wins when it survives `slugify`; otherwise the name is
     // the address, and a name with no usable characters still gets a stable
     // public URL (#3078).
@@ -43,7 +62,10 @@ pub(super) async fn create_app(
         .filter(|slug| !slug.is_empty())
         .unwrap_or_else(|| slugify(&req.name));
     let base = if requested.is_empty() {
-        format!("site-{}", id.to_string().chars().take(8).collect::<String>())
+        format!(
+            "site-{}",
+            id.to_string().chars().take(8).collect::<String>()
+        )
     } else {
         requested.chars().take(60).collect()
     };
@@ -62,6 +84,8 @@ pub(super) async fn create_app(
         template: req.template.unwrap_or_else(WebAppTemplate::default),
         status: WebAppStatus::Draft,
         config: WebAppConfig::default(),
+        branch_id: owner.branch_id,
+        org_id,
         created_at: now,
         updated_at: now,
     };
@@ -74,7 +98,11 @@ pub(super) async fn create_app(
     state.apps.write().await.insert(id, app.clone());
     state.pages.write().await.insert(page.id, page);
     state.persist().await;
-    log::info!("WEBA site {slug} created with seeded index page ({name})");
+    log::info!(
+        "WEBA site {slug} created with seeded index page ({name}) for branch {} org {}",
+        owner.branch_id,
+        org_id
+    );
 
     Json(app)
 }
@@ -95,7 +123,8 @@ fn unique_slug<'a>(taken: impl Iterator<Item = &'a str>, base: &str) -> String {
     format!("{base}-{}", Uuid::new_v4().simple())
 }
 
-pub(super) async fn get_app(    State(state): State<Arc<WebaState>>,
+pub(super) async fn get_app(
+    State(state): State<Arc<WebaState>>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<WebApp>, StatusCode> {
     state
@@ -290,12 +319,14 @@ pub(super) async fn delete_page(
 pub(super) async fn publish_app(
     State(state): State<Arc<WebaState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<WebApp>, StatusCode> {
     authorize_publisher(&user)?;
     // A site created before #3078 has no page: publishing it produced a live
     // snapshot with nothing to render. Seed the index form first (idempotent).
     ensure_index_page(&state, id).await?;
+    claim_legacy_site(&state, id, &headers).await;
     state.publish(id).await.ok_or(StatusCode::NOT_FOUND)?;
     let app = state
         .apps
@@ -305,6 +336,39 @@ pub(super) async fn publish_app(
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(app))
+}
+
+/// Claims a site created before the owner column existed into the publisher's
+/// tenant (#3078).
+///
+/// Such a site has no owner at all, so its captures fell back to the store
+/// branch. The publisher is an authenticated tenant member acting on the site,
+/// and the claim is written before [`WebaState::publish`] freezes the snapshot,
+/// so the published site and every later capture carry the same branch.
+async fn claim_legacy_site(state: &Arc<WebaState>, app_id: Uuid, headers: &HeaderMap) {
+    let Some(branch) = crate::weba_scope::requester_branch(headers) else {
+        return;
+    };
+    if branch.is_nil() {
+        return;
+    }
+    let mut claimed = false;
+    {
+        let mut apps = state.apps.write().await;
+        if let Some(app) = apps.get_mut(&app_id) {
+            if app.branch_id.is_nil() {
+                app.branch_id = branch;
+                if app.org_id.is_nil() {
+                    app.org_id =
+                        crate::weba_scope::owner_org_from_db(branch).unwrap_or_else(Uuid::nil);
+                }
+                claimed = true;
+            }
+        }
+    }
+    if claimed {
+        log::info!("WEBA legacy site {app_id} claimed by branch {branch}");
+    }
 }
 
 /// Adds the seeded index page when the site has none, so every published site

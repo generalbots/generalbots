@@ -4,7 +4,9 @@ use crate::persistence::{
     CampaignClick, DbStore, FileStore, FormSubmission, MemoryStore, PublishedSite, WebaSnapshot,
     WebaStore,
 };
-use crate::weba_scope::{adopt_unscoped_snapshot, resolve_branch_from_db};
+use crate::weba_scope::{
+    adopt_unscoped_snapshot, resolve_branch_from_db, resolve_site_owner, SiteOwner,
+};
 use std::path::PathBuf;
 
 /// Runtime state plus its durable backing store (#2538).
@@ -19,7 +21,7 @@ pub struct WebaState {
     pub(crate) clicks: RwLock<Vec<CampaignClick>>,
     pub(crate) publish_counter: std::sync::atomic::AtomicI64,
     pub(crate) rate_limiter: crate::forms::RateLimiter,
-    /// One async lock per `(slug, e-mail)`, so two simultaneous posts of the
+    /// One async lock per `(site id, e-mail)`, so two simultaneous posts of the
     /// same form are serialized instead of both creating a CRM lead (#3078).
     pub(crate) submission_locks: std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     pub(crate) branch_id: Uuid,
@@ -34,8 +36,9 @@ impl WebaState {
     pub fn new() -> Self {
         // #3078 — a nil store cannot own a form: `resolve_form_branch` rejects
         // it, so every published form answered 409 `site_not_bound`. Resolve
-        // the branch from the environment, then from the default bot, and say
-        // so once at boot when neither exists.
+        // the branch of the snapshot store from the environment, then from the
+        // default bot, and say so once at boot when neither exists. Sites carry
+        // their own owner ([`SiteOwner`]); this branch is only the store's.
         let mut branch_id = branch_from_environment();
         if branch_id.is_nil() {
             branch_id = resolve_branch_from_db().unwrap_or_else(Uuid::nil);
@@ -52,7 +55,10 @@ impl WebaState {
             return Self::with_store(store, branch_id);
         }
         if let Some(directory) = std::env::var_os("WEBA_SNAPSHOT_DIR") {
-            return Self::with_store(Arc::new(FileStore::new(PathBuf::from(directory))), branch_id);
+            return Self::with_store(
+                Arc::new(FileStore::new(PathBuf::from(directory))),
+                branch_id,
+            );
         }
         Self::with_store(Arc::new(MemoryStore::default()), branch_id)
     }
@@ -73,7 +79,11 @@ impl WebaState {
         };
         let counter = snapshot.publish_counter;
         let apps = snapshot.apps.into_iter().map(|app| (app.id, app)).collect();
-        let pages = snapshot.pages.into_iter().map(|page| (page.id, page)).collect();
+        let pages = snapshot
+            .pages
+            .into_iter()
+            .map(|page| (page.id, page))
+            .collect();
         let published = snapshot
             .published
             .into_iter()
@@ -156,7 +166,9 @@ impl WebaState {
                 published: published.values().cloned().collect(),
                 submissions: submissions.clone(),
                 clicks: clicks.clone(),
-                publish_counter: self.publish_counter.load(std::sync::atomic::Ordering::SeqCst),
+                publish_counter: self
+                    .publish_counter
+                    .load(std::sync::atomic::Ordering::SeqCst),
             }
         }
     }
@@ -181,15 +193,27 @@ impl WebaState {
     /// app to published. Repeated publishes create new versions; drafts never
     /// mutate an already published snapshot.
     pub async fn publish(&self, app_id: Uuid) -> Option<PublishedSite> {
-        let version = self.publish_counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-        let (slug, name) = {
+        let version = self
+            .publish_counter
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            + 1;
+        let (slug, name, branch_id, org_id) = {
             let apps = self.apps.read().await;
             let app = apps.get(&app_id)?;
-            (app.slug.clone(), app.name.clone())
+            (
+                app.slug.clone(),
+                app.name.clone(),
+                app.branch_id,
+                app.org_id,
+            )
         };
         let pages = {
             let pages = self.pages.read().await;
-            pages.values().filter(|page| page.app_id == app_id).cloned().collect::<Vec<_>>()
+            pages
+                .values()
+                .filter(|page| page.app_id == app_id)
+                .cloned()
+                .collect::<Vec<_>>()
         };
         let site = PublishedSite {
             app_id,
@@ -198,6 +222,8 @@ impl WebaState {
             version,
             published_at: chrono::Utc::now(),
             pages,
+            branch_id,
+            org_id,
         };
         self.published.write().await.insert(app_id, site.clone());
         if let Some(app) = self.apps.write().await.get_mut(&app_id) {
@@ -243,6 +269,26 @@ impl WebaState {
         }
     }
 
+    /// Tenant that owns a published site (#3078).
+    ///
+    /// Resolved from the site row itself — never from the process-wide default
+    /// bot. The published snapshot is consulted for sites created before the
+    /// owner column existed; the store branch is the last resort.
+    pub(crate) async fn site_owner(&self, site: &PublishedSite) -> SiteOwner {
+        let app = self.apps.read().await.get(&site.app_id).cloned();
+        let (app_branch, app_org) = match app {
+            Some(app) => (app.branch_id, app.org_id),
+            None => (Uuid::nil(), Uuid::nil()),
+        };
+        resolve_site_owner(
+            app_branch,
+            app_org,
+            site.branch_id,
+            site.org_id,
+            self.branch_id,
+        )
+    }
+
     /// Adds or updates a submission, keyed by normalised e-mail within a slug.
     pub async fn record_submission(&self, submission: FormSubmission) {
         let mut submissions = self.submissions.write().await;
@@ -274,116 +320,4 @@ fn branch_from_environment() -> Uuid {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::forms::{upsert_submission, FormSubmitRequest};
-    use crate::persistence::FormSubmission;
-
-    fn app(id: Uuid, slug: &str) -> WebApp {
-        WebApp {
-            id,
-            name: "Test".to_string(),
-            slug: slug.to_string(),
-            description: None,
-            template: WebAppTemplate::Blank,
-            status: WebAppStatus::Draft,
-            config: WebAppConfig::default(),
-            created_at: chrono::Utc::now(),
-            updated_at: chrono::Utc::now(),
-        }
-    }
-
-    fn page(id: Uuid, app_id: Uuid, content: &str) -> WebAppPage {
-        WebAppPage {
-            id,
-            app_id,
-            path: "/".to_string(),
-            title: "Home".to_string(),
-            content: content.to_string(),
-            layout: None,
-            is_index: true,
-            created_at: chrono::Utc::now(),
-            updated_at: chrono::Utc::now(),
-        }
-    }
-
-    fn request() -> FormSubmitRequest {
-        FormSubmitRequest {
-            email: "Person@Example.com".to_string(),
-            name: Some("Person".to_string()),
-            message: None,
-            fields: HashMap::new(),
-            website: None,
-            campaign: None,
-        }
-    }
-
-    #[tokio::test]
-    async fn persists_and_reloads_from_file() {
-        let directory = std::env::temp_dir().join(format!("weba-test-{}", Uuid::new_v4()));
-        let branch = Uuid::new_v4();
-        let state = WebaState::with_file_store(&directory, branch);
-        let app_id = Uuid::new_v4();
-        state.apps.write().await.insert(app_id, app(app_id, "site"));
-        let page_id = Uuid::new_v4();
-        state.pages.write().await.insert(page_id, page(page_id, app_id, "v1"));
-        state.persist().await;
-
-        let reloaded = WebaState::with_file_store(&directory, branch);
-        assert_eq!(reloaded.apps.read().await.len(), 1);
-        assert_eq!(reloaded.pages.read().await.len(), 1);
-        let _ = std::fs::remove_dir_all(directory);
-    }
-
-    #[tokio::test]
-    async fn branch_scoping_is_respected() {
-        let directory = std::env::temp_dir().join(format!("weba-test-{}", Uuid::new_v4()));
-        let first = Uuid::new_v4();
-        let second = Uuid::new_v4();
-        let state = WebaState::with_file_store(&directory, first);
-        let app_id = Uuid::new_v4();
-        state.apps.write().await.insert(app_id, app(app_id, "private"));
-        state.persist().await;
-
-        let other = WebaState::with_file_store(&directory, second);
-        assert!(other.apps.read().await.is_empty());
-        let _ = std::fs::remove_dir_all(directory);
-    }
-
-    #[tokio::test]
-    async fn publish_freezes_an_immutable_snapshot() {
-        let state = WebaState::with_memory(Uuid::nil());
-        let app_id = Uuid::new_v4();
-        let page_id = Uuid::new_v4();
-        state.apps.write().await.insert(app_id, app(app_id, "site"));
-        state.pages.write().await.insert(page_id, page(page_id, app_id, "published text"));
-
-        let first = state.publish(app_id).await.expect("publish creates a snapshot");
-        assert_eq!(first.version, 1);
-        state.pages.write().await.get_mut(&page_id).expect("page exists").content = "draft edit".to_string();
-        let live = state.live_site("site").await.expect("site is live");
-        assert_eq!(live.pages[0].content, "published text");
-        let second = state.publish(app_id).await.expect("republish creates a new version");
-        assert_eq!(second.version, 2);
-    }
-
-    #[tokio::test]
-    async fn unpublish_removes_the_live_snapshot() {
-        let state = WebaState::with_memory(Uuid::nil());
-        let app_id = Uuid::new_v4();
-        state.apps.write().await.insert(app_id, app(app_id, "site"));
-        assert!(state.publish(app_id).await.is_some());
-        assert!(state.unpublish(app_id).await);
-        assert!(state.live_site("site").await.is_none());
-    }
-
-    #[tokio::test]
-    async fn submissions_dedupe_by_email() {
-        let state = WebaState::with_memory(Uuid::nil());
-        let first = upsert_submission(None, Uuid::nil(), &request(), "site", None);
-        state.record_submission(first.clone()).await;
-        let updated = upsert_submission(Some(&first), Uuid::nil(), &request(), "site", None);
-        state.record_submission(updated).await;
-        assert_eq!(state.submissions.read().await.len(), 1);
-    }
-}
+mod tests;

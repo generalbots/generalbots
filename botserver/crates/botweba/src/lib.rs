@@ -36,6 +36,15 @@ pub struct WebApp {
     pub template: WebAppTemplate,
     pub status: WebAppStatus,
     pub config: WebAppConfig,
+    /// Tenant that owns the site (#3078). Stamped from the creating caller's
+    /// verified branch; the reason a form capture can never fall back to a
+    /// process-wide "default bot" branch. Nil only on sites created before
+    /// this field existed — those fall back to the process branch.
+    #[serde(default)]
+    pub branch_id: Uuid,
+    /// Owning organization of `branch_id`, resolved from the site's branch.
+    #[serde(default)]
+    pub org_id: Uuid,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }

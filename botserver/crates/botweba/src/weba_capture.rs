@@ -8,16 +8,17 @@ use super::*;
 use tokio::sync::OwnedMutexGuard;
 
 impl WebaState {
-    /// Serializes the whole capture sequence for one visitor (`slug` + e-mail).
+    /// Serializes the whole capture sequence for one visitor (`site_id` + e-mail).
     ///
     /// Reading "is this submission already synced?" and writing the CRM lead
     /// used to be two separate steps: a double click (or a browser retry) ran
     /// both requests with `crm_synced == false` and created two contacts/leads
     /// (#3078). Holding this claim from the lookup until the synced flag is
     /// stored makes the second request see the first one's result. The claim is
-    /// per visitor, so unrelated visitors never queue behind each other.
-    pub async fn claim_submission(&self, slug: &str, email: &str) -> OwnedMutexGuard<()> {
-        let key = format!("{}|{}", slug, normalize_email(email));
+    /// per site and visitor, so unrelated visitors (or sites of other branches)
+    /// never queue behind each other.
+    pub async fn claim_submission(&self, site_id: Uuid, email: &str) -> OwnedMutexGuard<()> {
+        let key = format!("{}|{}", site_id, normalize_email(email));
         let lock = {
             let mut locks = match self.submission_locks.lock() {
                 Ok(locks) => locks,
@@ -55,6 +56,30 @@ impl WebaState {
             let mut submissions = self.submissions.write().await;
             if let Some(item) = submissions.iter_mut().find(|item| item.id == id) {
                 item.crm_synced = true;
+                found = true;
+            }
+        }
+        if found {
+            self.persist().await;
+        }
+    }
+
+    /// Records the campaign attribution result on the stored submission
+    /// (#3078). An attribution is never downgraded: a later failed retry keeps
+    /// the earlier success and only reports the new error while `attributed`
+    /// stays true.
+    pub async fn mark_submission_attribution(
+        &self,
+        id: Uuid,
+        attributed: bool,
+        error: Option<String>,
+    ) {
+        let mut found = false;
+        {
+            let mut submissions = self.submissions.write().await;
+            if let Some(item) = submissions.iter_mut().find(|item| item.id == id) {
+                item.attributed = item.attributed || attributed;
+                item.attribution_error = if item.attributed { None } else { error };
                 found = true;
             }
         }
@@ -135,6 +160,7 @@ mod tests {
     #[tokio::test]
     async fn concurrent_posts_write_the_crm_once() {
         let state = Arc::new(WebaState::with_memory(Uuid::new_v4()));
+        let site_id = Uuid::new_v4();
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let mut tasks = Vec::new();
         for _ in 0..2 {
@@ -143,11 +169,11 @@ mod tests {
             tasks.push(tokio::spawn(async move {
                 let request = request();
                 // Same critical section as `form_endpoints::submit_form_inner`.
-                let claim = state.claim_submission("site", &request.email).await;
+                let claim = state.claim_submission(site_id, &request.email).await;
                 let existing = state.submission("site", &request.email).await;
                 let already_synced = existing.as_ref().is_some_and(|item| item.crm_synced);
                 let submission =
-                    upsert_submission(existing.as_ref(), Uuid::nil(), &request, "site", None);
+                    upsert_submission(existing.as_ref(), site_id, &request, "site", None);
                 let id = submission.id;
                 state.record_submission(submission).await;
                 if !already_synced {
@@ -174,6 +200,23 @@ mod tests {
     async fn forgetting_a_site_drops_its_submissions_and_clicks() {
         let state = WebaState::with_memory(Uuid::nil());
         let app_id = Uuid::new_v4();
+        let now = chrono::Utc::now();
+        state.apps.write().await.insert(
+            app_id,
+            WebApp {
+                id: app_id,
+                name: "Site".to_string(),
+                slug: "site".to_string(),
+                description: None,
+                template: WebAppTemplate::Blank,
+                status: WebAppStatus::Published,
+                config: WebAppConfig::default(),
+                branch_id: Uuid::nil(),
+                org_id: Uuid::nil(),
+                created_at: now,
+                updated_at: now,
+            },
+        );
         let submission = upsert_submission(None, app_id, &request(), "site", None);
         state.record_submission(submission).await;
         state

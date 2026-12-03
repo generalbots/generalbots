@@ -33,9 +33,9 @@ pub fn configure_routes(state: Arc<WebaState>) -> Router {
 }
 
 /// #2888 — A captured form may only be written to the tenant that owns the
-/// published site. `site_branch` is resolved server-side from the form's site
-/// (the branch-scoped WebA state that owns the form id); `claimed_branch` is
-/// the visitor's verified JWT branch when one is present. This is deliberately
+/// published site. `site_branch` is the owner recorded on the site row itself
+/// (#3078), never a process-wide default bot; `claimed_branch` is the
+/// visitor's verified JWT branch when one is present. This is deliberately
 /// pure so the tenant rule is testable without a database or a running server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormTenantError {

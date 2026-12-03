@@ -156,6 +156,7 @@ pub(super) fn test_component_types() {
 pub(super) fn test_create_app_request() {
     let request = CreateAppRequest {
         name: "My Test App".to_string(),
+        slug: None,
         description: Some("A test application".to_string()),
         template: Some(WebAppTemplate::Dashboard),
     };
@@ -187,6 +188,8 @@ pub(super) fn test_render_html_basic() {
         template: WebAppTemplate::Blank,
         status: WebAppStatus::Published,
         config: WebAppConfig::default(),
+        branch_id: Uuid::nil(),
+        org_id: Uuid::nil(),
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
     };
@@ -214,6 +217,8 @@ pub(super) fn test_render_html_with_meta_tags() {
         template: WebAppTemplate::Blank,
         status: WebAppStatus::Published,
         config,
+        branch_id: Uuid::nil(),
+        org_id: Uuid::nil(),
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
     };

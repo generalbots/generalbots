@@ -8,7 +8,6 @@
 
 use super::persistence::FormSubmission;
 use super::*;
-use crate::campaign_attr::attribute_campaign;
 
 pub use crate::campaign_attr::{campaign_id, request_campaign, request_from_form};
 use std::sync::Mutex;
@@ -149,6 +148,39 @@ fn contact_change(conn: &mut diesel::PgConnection, id: Uuid, action: &str, user:
     drop((conn, id, action, user));
 }
 
+/// True when this site already produced a lead for the e-mail inside the
+/// branch (#3078). The lead form records `source = site:{slug}` on every deal,
+/// so the check is a durable idempotency key even when the in-memory capture
+/// claim was lost to a restart or another process served the retry.
+fn site_lead_exists(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    slug: &str,
+    email: &str,
+) -> bool {
+    use diesel::prelude::*;
+    #[derive(diesel::QueryableByName)]
+    struct PresentRow {
+        #[diesel(sql_type = diesel::sql_types::Integer)]
+        present: i32,
+    }
+    let source = format!("site:{slug}");
+    diesel::sql_query(
+        "SELECT 1 AS present FROM crm_deals d \
+         JOIN crm_contacts c ON c.id = d.contact_id \
+         WHERE d.branch_id = $1 AND d.source = $2 AND c.email ILIKE $3 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Text, _>(source)
+    .bind::<diesel::sql_types::Text, _>(email.to_string())
+    .load::<PresentRow>(conn)
+    .map(|rows| rows.first().is_some_and(|row| row.present == 1))
+    .unwrap_or_else(|error| {
+        log::warn!("WEBA lead lookup for site {slug} failed: {error}");
+        false
+    })
+}
+
 fn deal_stage_change(conn: &mut diesel::PgConnection, id: Uuid, old: &str, next: &str, user: Uuid) {
     drop((conn, id, old, next, user));
 }
@@ -178,6 +210,22 @@ pub async fn sync_crm(
         let (status, detail) = error;
         format!("pool status {} detail {detail}", status.as_u16())
     })?;
+    {
+        // #3078 — a second process (or a lost in-memory claim) must not create
+        // a duplicate lead for the same site + e-mail. The stored snapshot's
+        // `crm_synced` flag covers the common case; this durable lookup keeps
+        // the double-submit claim true across restarts.
+        let mut conn = pool
+            .get()
+            .map_err(|error| format!("pool checkout failed: {error}"))?;
+        if site_lead_exists(&mut conn, branch, slug, &submission.email) {
+            log::info!(
+                "WEBA lead for {} on site {slug} already exists in branch {branch}",
+                submission.email
+            );
+            return Ok(());
+        }
+    }
     let bot_lookup: botcontacts::GetDefaultBotFn = std::sync::Arc::new(
         move |conn: &mut diesel::PgConnection| default_bot_in_branch(conn, branch),
     );
@@ -210,12 +258,7 @@ pub async fn sync_crm(
     )
     .await
     {
-        Ok(_) => {
-            if let Some(campaign_id) = submission.campaign_id.as_deref() {
-                attribute_campaign(branch, campaign_id, submission);
-            }
-            Ok(())
-        }
+        Ok(_) => Ok(()),
         Err((status, detail)) => Err(format!("CRM status {} detail {detail}", status.as_u16())),
     }
 }
@@ -247,6 +290,9 @@ pub fn upsert_submission(
                 .map(str::to_string)
                 .or_else(|| previous.campaign_id.clone()),
             crm_synced: previous.crm_synced,
+            branch_id: previous.branch_id,
+            attributed: previous.attributed,
+            attribution_error: previous.attribution_error.clone(),
             created_at: previous.created_at,
             updated_at: now,
         },
@@ -261,6 +307,9 @@ pub fn upsert_submission(
             source,
             campaign_id: campaign.map(str::to_string),
             crm_synced: false,
+            branch_id: Uuid::nil(),
+            attributed: false,
+            attribution_error: None,
             created_at: now,
             updated_at: now,
         },

@@ -44,7 +44,9 @@ pub fn request_campaign(
             let query = referer.split_once('?')?.1;
             query.split('&').find_map(|pair| {
                 let (name, value) = pair.split_once('=')?;
-                (name == "utm_campaign").then(|| campaign_id(value)).flatten()
+                (name == "utm_campaign")
+                    .then(|| campaign_id(value))
+                    .flatten()
             })
         })
 }
@@ -83,29 +85,38 @@ pub fn request_from_form(values: HashMap<String, String>) -> FormSubmitRequest {
 ///
 /// The row lands in `marketing_campaign_events` — the table the Campaign Studio
 /// monitor already reads (`GET /api/crm/campaigns/:id/events`) — so the
-/// attribution is durable and visible to both actors. Attribution to a campaign
-/// of another branch is refused by the `WHERE` clause, and the `NOT EXISTS`
-/// guard keeps a resubmit from recording the same lead twice.
+/// attribution is durable and visible to both actors. The write is scoped to
+/// the branch that owns the site (#3078): a campaign of another tenant is
+/// reported as an error instead of silently matching no row, and the
+/// `NOT EXISTS` guard keeps a resubmit from recording the same lead twice.
+///
+/// Returns `Ok(true)` when the event exists after the call (inserted now or
+/// already recorded), so a retry of an earlier successful attribution is not
+/// treated as a failure.
 pub(crate) fn attribute_campaign(
     site_branch: Uuid,
     campaign_id: &str,
     submission: &FormSubmission,
-) {
-    let Ok(pool) = botcore::shared::utils::pool() else {
-        return;
-    };
-    let Ok(mut conn) = pool.get() else {
-        return;
-    };
-    // The campaign link accepts the campaign id (UUID) or its slug-like name;
-    // the join compares both as text so either shape resolves inside the
-    // site's own branch.
+) -> Result<bool, String> {
+    if site_branch.is_nil() {
+        return Err("site has no owning branch".to_string());
+    }
+    let pool = botcore::shared::utils::pool()
+        .map_err(|(status, detail)| format!("pool status {} detail {detail}", status.as_u16()))?;
+    let mut conn = pool
+        .get()
+        .map_err(|error| format!("pool checkout failed: {error}"))?;
+    if campaign_event_exists(&mut conn, site_branch, campaign_id, &submission.email) {
+        return Ok(true);
+    }
+    let campaign = campaign_in_branch(&mut conn, site_branch, campaign_id)
+        .ok_or_else(|| format!("campaign {campaign_id} not found in branch {site_branch}"))?;
     let inserted = diesel::sql_query(
         "INSERT INTO marketing_campaign_events \
              (id, branch_id, campaign_id, channel, event_type, recipient_email, status) \
          SELECT $1, c.branch_id, c.id, 'site', 'form_submit', $2, 'captured' \
          FROM marketing_campaigns c \
-         WHERE (c.id::text = $3 OR c.name = $3) AND c.branch_id = $4 \
+         WHERE c.id = $3 AND c.branch_id = $4 \
            AND NOT EXISTS ( \
                SELECT 1 FROM marketing_campaign_events e \
                WHERE e.campaign_id = c.id AND e.event_type = 'form_submit' \
@@ -114,18 +125,74 @@ pub(crate) fn attribute_campaign(
     )
     .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
     .bind::<diesel::sql_types::Text, _>(submission.email.clone())
-    .bind::<diesel::sql_types::Text, _>(campaign_id.to_string())
+    .bind::<diesel::sql_types::Uuid, _>(campaign)
     .bind::<diesel::sql_types::Uuid, _>(site_branch)
     .execute(&mut conn)
-    .unwrap_or_else(|error| {
-        log::warn!("WEBA campaign attribution failed for {campaign_id}: {error}");
-        0
-    });
-    if inserted == 0 {
-        log::info!(
-            "WEBA campaign {campaign_id} not attributed: unknown campaign in branch \
-             {site_branch} or already recorded for this e-mail"
-        );
+    .map_err(|error| format!("event insert failed: {error}"))?;
+    if inserted > 0 || campaign_event_exists(&mut conn, site_branch, campaign_id, &submission.email)
+    {
+        Ok(true)
+    } else {
+        Err(format!(
+            "campaign {campaign_id} was not recorded for {}",
+            submission.email
+        ))
+    }
+}
+
+/// Resolves a campaign by id or name inside one branch. A campaign of another
+/// tenant is never a valid attribution target.
+fn campaign_in_branch(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    campaign_id: &str,
+) -> Option<Uuid> {
+    #[derive(diesel::QueryableByName)]
+    struct CampaignRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    diesel::sql_query(
+        "SELECT id FROM marketing_campaigns \
+         WHERE (id::text = $1 OR name = $1) AND branch_id = $2 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Text, _>(campaign_id.to_string())
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .get_result::<CampaignRow>(conn)
+    .optional()
+    .ok()
+    .flatten()
+    .map(|row| row.id)
+}
+
+/// True when this e-mail already has a `form_submit` event for the campaign.
+fn campaign_event_exists(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    campaign_id: &str,
+    email: &str,
+) -> bool {
+    #[derive(diesel::QueryableByName)]
+    struct PresentRow {
+        #[diesel(sql_type = diesel::sql_types::Integer)]
+        present: i32,
+    }
+    let rows = diesel::sql_query(
+        "SELECT 1 AS present FROM marketing_campaign_events e \
+         JOIN marketing_campaigns c ON c.id = e.campaign_id \
+         WHERE (c.id::text = $1 OR c.name = $1) AND c.branch_id = $2 \
+           AND e.event_type = 'form_submit' AND e.recipient_email = $3 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Text, _>(campaign_id.to_string())
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Text, _>(email.to_string())
+    .load::<PresentRow>(conn);
+    match rows {
+        Ok(rows) => rows.first().is_some_and(|row| row.present == 1),
+        Err(error) => {
+            log::warn!("WEBA attribution lookup failed for {campaign_id}: {error}");
+            false
+        }
     }
 }
 
@@ -146,7 +213,10 @@ mod tests {
 
     #[test]
     fn accepts_only_mintable_campaign_ids() {
-        assert_eq!(campaign_id("spring-promo_2"), Some("spring-promo_2".to_string()));
+        assert_eq!(
+            campaign_id("spring-promo_2"),
+            Some("spring-promo_2".to_string())
+        );
         assert_eq!(campaign_id("  lead-gen  "), Some("lead-gen".to_string()));
         assert_eq!(campaign_id("x y"), None);
         assert_eq!(campaign_id("<script>"), None);

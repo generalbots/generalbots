@@ -28,6 +28,13 @@ pub struct PublishedSite {
     pub version: i64,
     pub published_at: chrono::DateTime<chrono::Utc>,
     pub pages: Vec<WebAppPage>,
+    /// Tenant that owns the site, frozen at publish time (#3078). A snapshot
+    /// written before this field existed decodes as nil and the site row's
+    /// branch is used instead.
+    #[serde(default)]
+    pub branch_id: Uuid,
+    #[serde(default)]
+    pub org_id: Uuid,
 }
 
 /// One captured form submission. `email` is the dedupe key inside a site.
@@ -49,6 +56,18 @@ pub struct FormSubmission {
     /// the same e-mail reuses this flag instead of creating a second lead.
     #[serde(default)]
     pub crm_synced: bool,
+    /// Tenant that owns the site this submission came from (#3078). Resolved
+    /// from the site row, never from a process-wide default bot, so the CRM
+    /// write and the campaign attribution land in the site owner's branch.
+    #[serde(default)]
+    pub branch_id: Uuid,
+    /// True once the campaign attribution row exists. A failed attribution is
+    /// surfaced in the submissions payload together with `attribution_error`
+    /// instead of being swallowed (#3078).
+    #[serde(default)]
+    pub attributed: bool,
+    #[serde(default)]
+    pub attribution_error: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
