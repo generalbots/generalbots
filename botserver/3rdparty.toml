@@ -220,11 +220,15 @@ sha256_win = "6d13553584fd0411f00637519e293331ff0aa1fb79bd9e30db45839bb75de2be"
 
 [components.timeseries_db]
 name = "InfluxDB Time Series Database"
-url = "https://download.influxdata.com/influxdb/releases/influxdb2-2.7.10-linux-amd64.tar.gz"
-filename = "influxdb2-2.7.10-linux-amd64.tar.gz"
-url_win = "https://download.influxdata.com/influxdb/releases/influxdb2-2.7.10-windows.zip"
-filename_win = "influxdb2-2.7.10-windows.zip"
-sha256 = ""
+# InfluxData renamed its archives (hyphen -> underscore before the OS) and the
+# old 2.7.10 paths answer 404, which aborted the observability install before
+# the generated Vector config could land. Digests from the release sidecar,
+# re-computed against the downloaded archive (#3183).
+url = "https://download.influxdata.com/influxdb/releases/influxdb2-2.10.1_linux_amd64.tar.gz"
+filename = "influxdb2-2.10.1_linux_amd64.tar.gz"
+url_win = "https://download.influxdata.com/influxdb/releases/influxdb2-2.10.1-windows_amd64.zip"
+filename_win = "influxdb2-2.10.1-windows_amd64.zip"
+sha256 = "115250640933330c2a50ef9f251c09df8b9ef513960f799935a1d6cb2ca7b33f"
 
 # The bundled secrets server: OpenBao (MPL-2.0), the open-source fork of
 # Vault. The installer component keeps the id `vault` (VAULT_* env, data/conf
