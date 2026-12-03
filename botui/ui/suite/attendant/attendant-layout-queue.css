@@ -4,8 +4,8 @@
     display: flex;
     height: 100%;
     min-height: 0;
-    background: var(--bg, var(--bg-primary, var(--palette-0a0a0f)));
-    color: var(--text, var(--text-primary, var(--palette-ffffff)));
+    background: var(--bg, var(--bg-primary, var(--id-paper)));
+    color: var(--text, var(--text-primary, var(--id-ink)));
 }
 
 /* Queue Panel */
@@ -56,7 +56,7 @@
 
 .queue-item.active {
     background: var(--primary-light);
-    border-left: 3px solid var(--primary);
+    border-left: 3px solid var(--id-accent);
 }
 
 .queue-avatar {
@@ -98,7 +98,7 @@
 }
 
 .queue-badge {
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -119,7 +119,7 @@
     justify-content: space-between;
     padding: 12px 20px;
     border-bottom: 1px solid var(--border);
-    background: var(--card);
+    background: var(--id-surface-solid);
 }
 
 .conversation-user {
@@ -160,7 +160,7 @@
 }
 
 .message.user .message-bubble {
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border-bottom-right-radius: var(--id-radius-sm);
 }
@@ -185,7 +185,7 @@
 .conversation-input {
     padding: 16px 20px;
     border-top: 1px solid var(--border);
-    background: var(--card);
+    background: var(--id-surface-solid);
 }
 
 .input-row {
@@ -206,7 +206,7 @@
 
 .message-input:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 /* Quick Replies */

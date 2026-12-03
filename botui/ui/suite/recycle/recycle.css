@@ -3,8 +3,8 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--bg, var(--palette-f7f8fa));
-    color: var(--text, var(--palette-1f2430));
+    background: var(--bg, var(--id-paper));
+    color: var(--text, var(--id-ink));
 }
 .gb-recycle .recycle-toolbar {
     display: flex;
@@ -15,7 +15,7 @@
 }
 .gb-recycle .recycle-toolbar h2 { margin: 0; font-size: var(--id-text-md); }
 .gb-recycle .recycle-empty-btn {
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
     color: var(--id-surface-solid);
     border: none;
     border-radius: var(--id-radius-sm);
@@ -31,7 +31,7 @@
     padding: 7px 14px;
     font-size: var(--text-2xs);
     cursor: pointer;
-    color: var(--text, var(--palette-1f2430));
+    color: var(--text, var(--id-ink));
 }
 .gb-recycle .recycle-list { flex: 1; overflow-y: auto; padding: 12px 16px; }
 .gb-recycle .recycle-item {
@@ -46,10 +46,10 @@
     font-size: var(--id-text-xs);
 }
 .gb-recycle .recycle-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gb-recycle .recycle-time { font-size: var(--text-2xs); color: var(--palette-9ca3af); }
+.gb-recycle .recycle-time { font-size: var(--text-2xs); color: var(--id-muted); }
 .gb-recycle .recycle-restore {
-    background: var(--palette-3b82f6);
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
     border: none;
     border-radius: var(--id-radius-sm);
     padding: 6px 12px;
@@ -58,14 +58,14 @@
 }
 .gb-recycle .recycle-empty {
     text-align: center;
-    color: var(--palette-9ca3af);
+    color: var(--id-muted);
     padding: 60px 0;
     font-size: var(--id-text-xs);
 }
 
 @media (prefers-color-scheme: dark) {
-    .gb-recycle { background: var(--palette-14161d); color: var(--palette-e6e8ee); }
+    .gb-recycle { background: var(--id-paper); color: var(--id-muted); }
     .gb-recycle .recycle-toolbar { border-bottom-color: color-mix(in srgb, var(--id-surface-solid) 8%, transparent); }
-    .gb-recycle .recycle-refresh { border-color: color-mix(in srgb, var(--id-surface-solid) 20%, transparent); color: var(--palette-e6e8ee); }
-    .gb-recycle .recycle-item { background: var(--palette-1d2029); border-color: color-mix(in srgb, var(--id-surface-solid) 8%, transparent); }
+    .gb-recycle .recycle-refresh { border-color: color-mix(in srgb, var(--id-surface-solid) 20%, transparent); color: var(--id-muted); }
+    .gb-recycle .recycle-item { background: var(--id-surface-solid); border-color: color-mix(in srgb, var(--id-surface-solid) 8%, transparent); }
 }

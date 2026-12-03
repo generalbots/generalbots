@@ -31,7 +31,7 @@
   min-width: 240px;
 }
 .plan-title-input:hover { border-color: var(--border-color); }
-.plan-title-input:focus { outline: none; border-color: var(--accent); background: var(--bg-primary); }
+.plan-title-input:focus { outline: none; border-color: var(--id-accent); background: var(--bg-primary); }
 .plan-view-tabs {
   display: flex;
   background: var(--bg-primary);
@@ -51,7 +51,7 @@
   transition: all 0.15s;
 }
 .plan-view-tab:hover { color: var(--text-primary); }
-.plan-view-tab.active { background: var(--accent); color: var(--palette-000000); }
+.plan-view-tab.active { background: var(--id-accent); color: var(--id-ink); }
 .plan-toolbar-divider {
   width: 1px;
   height: 24px;
@@ -70,7 +70,7 @@
   color: var(--text-primary);
 }
 .plan-btn:hover { background: var(--border-color); }
-.plan-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--palette-000000); }
+.plan-btn-primary { background: var(--id-accent); border-color: var(--id-accent); color: var(--id-ink); }
 .plan-btn-primary:hover { background: var(--accent-hover); }
 .plan-btn-secondary { background: var(--bg-secondary); }
 
@@ -127,7 +127,7 @@
   display: flex;
   overflow: hidden;
 }
-.plan-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+.plan-card:hover { border-color: var(--id-accent); transform: translateY(-1px); box-shadow: var(--shadow); }
 .plan-card:active { cursor: grabbing; }
 .plan-card-priority-bar { width: 3px; flex-shrink: 0; }
 .plan-card-body { flex: 1; padding: 8px 10px; min-width: 0; }
@@ -141,8 +141,8 @@
   justify-content: center;
   width: 22px; height: 22px;
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--palette-000000);
+  background: var(--id-accent);
+  color: var(--id-ink);
   font-size: var(--text-2xs);
   font-weight: 600;
 }
@@ -179,7 +179,7 @@
   color: var(--text-secondary);
 }
 .plan-gantt-day.weekend { background: var(--bg-primary); }
-.plan-gantt-day.today { background: var(--accent); color: var(--palette-000000); font-weight: 600; }
+.plan-gantt-day.today { background: var(--id-accent); color: var(--id-ink); font-weight: 600; }
 .plan-gantt-day-num { font-weight: 600; }
 .plan-gantt-day-name { font-size: var(--text-2xs); }
 .plan-gantt-today-line { position: absolute; width: 2px; background: var(--danger); z-index: 3; pointer-events: none; }
@@ -228,7 +228,7 @@
   border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   font-weight: 500;
-  color: var(--palette-ffffff);
+  color: var(--id-muted);
 }
 .plan-list-progress { width: 80px; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; }
 .plan-list-progress-fill { height: 100%; background: var(--success); }
@@ -289,7 +289,7 @@
   border-radius: var(--id-radius-sm);
   font-size: var(--id-text-xs);
 }
-.plan-modal-body input:focus, .plan-modal-body select:focus { outline: none; border-color: var(--accent); }
+.plan-modal-body input:focus, .plan-modal-body select:focus { outline: none; border-color: var(--id-accent); }
 .plan-modal-footer {
   display: flex; gap: 8px; justify-content: flex-end;
   padding: 14px 20px;

@@ -86,11 +86,11 @@ function getFolderIcon() {
 function getFileIcon(filename) {
     const ext = (filename || "").split(".").pop().toLowerCase();
     const colors = {
-        pdf: "var(--palette-ea4335)", doc: "var(--palette-4285f4)", docx: "var(--palette-4285f4)",
-        xls: "var(--palette-16a34a)", xlsx: "var(--palette-16a34a)",
-        ppt: "var(--palette-fbbc04)", pptx: "var(--palette-fbbc04)",
+        pdf: "var(--id-danger)", doc: "var(--id-accent)", docx: "var(--id-accent)",
+        xls: "var(--id-success-text)", xlsx: "var(--id-success-text)",
+        ppt: "var(--id-warn)", pptx: "var(--id-warn)",
     };
-    const color = colors[ext] || "var(--palette-606769)";
+    const color = colors[ext] || "var(--id-fill)";
     return '<svg width="20" height="20" viewBox="0 0 24 24" fill="' + color + '" stroke="none"><path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"/></svg>';
 }
 
@@ -130,10 +130,10 @@ function showNotification(message, type) {
     const notification = document.createElement("div");
     notification.className = "drive-notification notification-" + (type || "info");
     notification.textContent = message;
-    notification.style.cssText = "position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius: var(--id-radius-sm);background:var(--palette-333333);color:var(--id-surface-solid);z-index:var(--z-system);animation:slideIn 0.3s ease;";
+    notification.style.cssText = "position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius: var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-surface-solid);z-index:var(--z-system);animation:slideIn 0.3s ease;";
     if (type === "error") notification.style.background = "var(--id-danger-icon)";
     if (type === "success") notification.style.background = "var(--id-success)";
-    if (type === "warning") notification.style.background = "var(--palette-f59e0b)";
+    if (type === "warning") notification.style.background = "var(--id-warn)";
     document.body.appendChild(notification);
     var liveId = type === "error" ? "drive-live-alert" : "drive-live-status";
     var live = document.getElementById(liveId);

@@ -35,7 +35,7 @@ body {
 .stat-card .value.success { color: var(--success); }
 .stat-card .value.warning { color: var(--warning); }
 .stat-card .value.danger { color: var(--danger); }
-.stat-card .value.accent { color: var(--accent); }
+.stat-card .value.accent { color: var(--id-accent-text); }
 .tabs {
   display: flex;
   gap: 0;
@@ -57,7 +57,7 @@ body {
   border-right: none;
 }
 .tab:hover { color: var(--text-primary); }
-.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab.active { color: var(--id-accent-text); border-bottom-color: var(--id-accent); }
 .content { padding: 24px; }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
@@ -205,7 +205,7 @@ tr:hover td { background: var(--bg-tertiary); }
 .form-group select:focus,
 .form-group textarea:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--id-accent);
 }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sped-grid {

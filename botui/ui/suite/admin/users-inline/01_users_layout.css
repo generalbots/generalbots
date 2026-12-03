@@ -130,7 +130,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
     display: flex;
     align-items: center;
@@ -165,18 +165,18 @@
 }
 
 .status-badge.active {
-    background: color-mix(in srgb, var(--palette-10b981) 10%, transparent);
-    color: var(--palette-10b981);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 
 .status-badge.inactive {
     background: color-mix(in srgb, var(--id-gray-500) 10%, transparent);
-    color: var(--palette-6b7280);
+    color: var(--id-muted);
 }
 
 .status-badge.suspended {
     background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .status-dot {
@@ -196,18 +196,18 @@
 }
 
 .role-badge.admin {
-    background: color-mix(in srgb, var(--palette-a855f7) 10%, transparent);
-    color: var(--palette-a855f7);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 
 .role-badge.moderator {
-    background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
-    color: var(--palette-3b82f6);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 
 .role-badge.user {
     background: color-mix(in srgb, var(--id-gray-500) 10%, transparent);
-    color: var(--palette-6b7280);
+    color: var(--id-muted);
 }
 
 /* Action Buttons */
@@ -233,8 +233,8 @@
 
 .action-btn.danger:hover {
     background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
-    border-color: var(--palette-ef4444);
-    color: var(--palette-ef4444);
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
 }
 
 /* Pagination */
@@ -267,8 +267,8 @@
 }
 
 .page-btn.active {
-    background: var(--primary);
-    border-color: var(--primary);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
     color: var(--id-on-accent);
 }
 

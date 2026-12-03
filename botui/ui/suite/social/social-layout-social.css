@@ -40,7 +40,7 @@
 }
 
 .social-tab.active {
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
@@ -54,7 +54,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
-    background: var(--primary);
+    background: var(--id-accent);
     border: none;
     border-radius: var(--id-radius-sm);
     color: var(--id-on-accent);
@@ -120,7 +120,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: var(--primary);
+    background: var(--id-accent);
 }
 
 .composer-input {
@@ -136,7 +136,7 @@
 }
 
 .composer-input:hover {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
     background: var(--surface-hover);
 }
 
@@ -161,7 +161,7 @@
 
 .composer-btn:hover {
     background: var(--surface-hover);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .post-card {

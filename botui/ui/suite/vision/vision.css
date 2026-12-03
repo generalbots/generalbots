@@ -35,7 +35,7 @@ body {
   border-right: none;
 }
 .tab:hover { color: var(--text-primary); }
-.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab.active { color: var(--id-accent-text); border-bottom-color: var(--id-accent); }
 .content { padding: 24px; }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
@@ -52,8 +52,8 @@ body {
   align-items: center;
   gap: 12px;
 }
-.upload-area:hover { border-color: var(--accent); background: color-mix(in srgb, var(--id-accent) 5%, transparent); }
-.upload-area.dragover { border-color: var(--accent); background: color-mix(in srgb, var(--id-accent) 10%, transparent); }
+.upload-area:hover { border-color: var(--id-accent); background: color-mix(in srgb, var(--id-accent) 5%, transparent); }
+.upload-area.dragover { border-color: var(--id-accent); background: color-mix(in srgb, var(--id-accent) 10%, transparent); }
 .upload-area .icon { font-size: var(--text-5xl); opacity: 0.5; }
 .upload-area .text { color: var(--text-secondary); font-size: var(--id-text-sm); }
 .upload-area .hint { color: var(--text-muted); font-size: var(--text-2xs); }
@@ -96,7 +96,7 @@ body {
 }
 .result-confidence {
   font-size: var(--text-2xs);
-  color: var(--accent);
+  color: var(--id-accent-text);
   font-weight: 600;
 }
 .confidence-bar {
@@ -202,7 +202,7 @@ body {
 .progress-bar.active { display: block; }
 .progress-fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--id-accent);
   border-radius: 2px;
   animation: progress 1.5s ease-in-out infinite;
 }

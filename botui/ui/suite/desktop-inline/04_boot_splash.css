@@ -2,16 +2,16 @@
                 position: fixed; inset: 0; z-index: var(--z-top);
                 display: flex; flex-direction: column; gap: 14px;
                 align-items: center; justify-content: center;
-                background: var(--bg, var(--palette-0f1117));
-                color: var(--text, var(--palette-e5e5e5));
+                background: var(--bg, var(--id-paper));
+                color: var(--text, var(--id-ink));
                 font-family: "Fira Code", "Fira Sans", Arial, sans-serif;
                 transition: opacity 320ms ease;
             }
             #gbBootSplash.gb-boot-hidden { opacity: 0; pointer-events: none; }
             .gb-boot-spinner {
                 width: 34px; height: 34px; border-radius: 50%;
-                border: 3px solid color-mix(in srgb, var(--palette-84d669) 25%, transparent);
-                border-top-color: var(--primary, var(--palette-84d669));
+                border: 3px solid color-mix(in srgb, var(--id-accent) 25%, transparent);
+                border-top-color: var(--id-accent);
             }
             .gb-boot-text { font-size: var(--id-text-xs); letter-spacing: 0.08em; opacity: 0.75; }
         

@@ -35,7 +35,7 @@
 
     .chat-form input:focus {
         outline: none;
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .room-controls {
@@ -43,7 +43,7 @@
         justify-content: center;
         align-items: center;
         padding: 1rem;
-        background: color-mix(in srgb, var(--palette-000000) 90%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 90%, transparent);
         gap: 2rem;
     }
 
@@ -75,7 +75,7 @@
     }
 
     .control-btn-lg.active {
-        background: var(--primary);
+        background: var(--id-accent);
     }
 
     .control-btn-lg.btn-danger {
@@ -83,7 +83,7 @@
     }
 
     .control-btn-lg.btn-danger:hover {
-        background: var(--palette-dc2626);
+        background: var(--id-danger);
     }
 
     .control-btn-lg.muted {
@@ -112,7 +112,7 @@
     }
 
     .modal::backdrop {
-        background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 50%, transparent);
     }
 
     .modal-content {
@@ -168,7 +168,7 @@
     .form-group input:focus,
     .form-group textarea:focus {
         outline: none;
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .form-group textarea {
@@ -196,7 +196,7 @@
 
     .preview-container {
         position: relative;
-        background: var(--palette-000000);
+        background: var(--id-paper);
         border-radius: var(--id-radius-sm);
         overflow: hidden;
         aspect-ratio: 16 / 9;

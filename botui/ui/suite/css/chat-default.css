@@ -16,38 +16,38 @@
 
 :root[data-theme="default"] #chat-app,
 :root[data-theme="default"] .chat-sidebar {
-    --gb-bg: var(--palette-fff8f2);
-    --gb-surface: var(--palette-ffffff);
-    --gb-surface-muted: var(--palette-f3f4f6);
-    --gb-text: var(--palette-2c2c2c);
-    --gb-muted: var(--palette-5f6673);
-    --gb-border: var(--palette-e5e7eb);
-    --gb-border-soft: var(--palette-f3f4f6);
-    --gb-border-strong: var(--palette-d1d5db);
-    --gb-accent: var(--palette-f28c28);
-    --gb-accent-soft: color-mix(in srgb, var(--palette-f28c28) 10%, transparent);
-    --gb-shadow-bubble: 0 1px 2px color-mix(in srgb, var(--palette-000000) 5%, transparent);
-    --gb-shadow-raised: 0 10px 15px -3px color-mix(in srgb, var(--palette-000000) 4%, transparent),
-        0 4px 6px -4px color-mix(in srgb, var(--palette-000000) 4%, transparent);
-    --gb-focus-ring: 0 0 0 2px var(--palette-b45309);
+    --gb-bg: var(--id-paper);
+    --gb-surface: var(--id-surface-solid);
+    --gb-surface-muted: var(--id-fill);
+    --gb-text: var(--id-ink);
+    --gb-muted: var(--id-muted);
+    --gb-border: var(--id-line);
+    --gb-border-soft: var(--id-line-soft);
+    --gb-border-strong: var(--id-muted);
+    --gb-accent: var(--id-accent);
+    --gb-accent-soft: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    --gb-shadow-bubble: 0 1px 2px color-mix(in srgb, var(--id-overlay) 5%, transparent);
+    --gb-shadow-raised: 0 10px 15px -3px color-mix(in srgb, var(--id-overlay) 4%, transparent),
+        0 4px 6px -4px color-mix(in srgb, var(--id-overlay) 4%, transparent);
+    --gb-focus-ring: 0 0 0 2px var(--id-accent-text);
 }
 
 :root[data-theme="default"][data-color-scheme="dark"] #chat-app,
 :root[data-theme="default"][data-color-scheme="dark"] .chat-sidebar {
-    --gb-bg: var(--palette-221f1b);
-    --gb-surface: var(--palette-262633);
-    --gb-surface-muted: var(--palette-2a2a36);
-    --gb-text: var(--palette-e4e4ea);
-    --gb-muted: var(--palette-808898);
-    --gb-border: color-mix(in srgb, var(--palette-ffffff) 10%, transparent);
-    --gb-border-soft: color-mix(in srgb, var(--palette-ffffff) 6%, transparent);
-    --gb-border-strong: color-mix(in srgb, var(--palette-ffffff) 18%, transparent);
-    --gb-accent: var(--palette-f28c28);
-    --gb-accent-soft: color-mix(in srgb, var(--palette-f28c28) 16%, transparent);
-    --gb-shadow-bubble: 0 1px 3px color-mix(in srgb, var(--palette-000000) 30%, transparent);
-    --gb-shadow-raised: 0 10px 15px -3px color-mix(in srgb, var(--palette-000000) 30%, transparent),
-        0 4px 6px -4px color-mix(in srgb, var(--palette-000000) 20%, transparent);
-    --gb-focus-ring: 0 0 0 2px var(--palette-fdb96a);
+    --gb-bg: var(--id-paper);
+    --gb-surface: var(--id-surface-solid);
+    --gb-surface-muted: var(--id-fill);
+    --gb-text: var(--id-ink);
+    --gb-muted: var(--id-muted);
+    --gb-border: color-mix(in srgb, var(--id-line) 10%, transparent);
+    --gb-border-soft: color-mix(in srgb, var(--id-line) 6%, transparent);
+    --gb-border-strong: color-mix(in srgb, var(--id-muted) 18%, transparent);
+    --gb-accent: var(--id-accent);
+    --gb-accent-soft: color-mix(in srgb, var(--id-accent) 16%, transparent);
+    --gb-shadow-bubble: 0 1px 3px color-mix(in srgb, var(--id-overlay) 30%, transparent);
+    --gb-shadow-raised: 0 10px 15px -3px color-mix(in srgb, var(--id-overlay) 30%, transparent),
+        0 4px 6px -4px color-mix(in srgb, var(--id-overlay) 20%, transparent);
+    --gb-focus-ring: 0 0 0 2px var(--id-accent-text);
 }
 
 /* == Centred conversation column ==================================== */
@@ -111,15 +111,15 @@
 }
 
 :root[data-theme="default"] #chat-app .bot-message a {
-    color: var(--palette-b45309) !important;
+    color: var(--id-accent-text) !important;
     text-decoration: underline;
     text-underline-offset: 2px;
-    text-decoration-color: color-mix(in srgb, var(--palette-b45309) 40%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--id-accent-text) 40%, transparent);
 }
 
 :root[data-theme="default"][data-color-scheme="dark"] #chat-app .bot-message a {
-    color: var(--palette-fdb96a) !important;
-    text-decoration-color: color-mix(in srgb, var(--palette-fdb96a) 40%, transparent);
+    color: var(--id-accent-text) !important;
+    text-decoration-color: color-mix(in srgb, var(--id-accent-text) 40%, transparent);
 }
 
 /* The person's turn is the white card with the hairline stroke. */
@@ -213,8 +213,8 @@
 :root[data-theme="default"] #chat-app .tts-speak-btn:hover,
 :root[data-theme="default"] #chat-app .copy-msg-btn:hover,
 :root[data-theme="default"] #chat-app .copy-msg-btn.copied {
-    color: var(--palette-b45309);
-    border-color: color-mix(in srgb, var(--palette-f28c28) 45%, transparent);
+    color: var(--id-accent-text);
+    border-color: color-mix(in srgb, var(--id-accent) 45%, transparent);
 }
 
 /* == Suggestions ==================================================== */
@@ -232,11 +232,11 @@
 :root[data-theme="default"] #chat-app .suggestion-chip:hover {
     background: var(--gb-accent-soft);
     border-color: var(--gb-accent);
-    color: var(--palette-b45309);
+    color: var(--id-accent-text);
 }
 
 :root[data-theme="default"][data-color-scheme="dark"] #chat-app .suggestion-chip:hover {
-    color: var(--palette-fdb96a);
+    color: var(--id-accent-text);
 }
 
 /* == Composer ======================================================= */
@@ -253,14 +253,14 @@
     background: var(--gb-surface);
     border: 1px solid var(--gb-border);
     border-radius: 20px;
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-000000) 5%, transparent);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--id-overlay) 5%, transparent);
     padding: 8px 10px 8px 8px;
     transition: border-color 150ms ease, box-shadow 200ms ease;
 }
 
 :root[data-theme="default"] #chat-app .input-container:focus-within {
     border-color: var(--gb-accent);
-    box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--palette-000000) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--palette-000000) 5%, transparent);
+    box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--id-overlay) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--id-overlay) 5%, transparent);
 }
 
 :root[data-theme="default"] #chat-app #messageInput {
@@ -270,13 +270,13 @@
 }
 
 :root[data-theme="default"] #chat-app #messageInput::placeholder {
-    color: var(--palette-9ca3af);
+    color: var(--id-muted);
 }
 
 :root[data-theme="default"] #chat-app #sendBtn {
     background: var(--gb-accent);
-    color: var(--palette-ffffff);
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-000000) 8%, transparent);
+    color: var(--id-muted);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--id-overlay) 8%, transparent);
 }
 
 :root[data-theme="default"] #chat-app #sendBtn:hover {

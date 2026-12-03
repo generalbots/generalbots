@@ -113,7 +113,7 @@ Object.assign(app, {
             </div>
             <div class="csat-score-card">
                 <span class="csat-score-label">Resolution Score</span>
-                <div class="csat-score-value" style="color:var(--palette-60a5fa)">${(c.resolution_score || 0).toFixed(1)}</div>
+                <div class="csat-score-value" style="color:var(--id-accent-text)">${(c.resolution_score || 0).toFixed(1)}</div>
                 <span class="csat-score-label">Problem solved</span>
             </div>
             <div class="csat-ratings">

@@ -210,7 +210,7 @@
         .view-toggle button.active {
             background: var(--bg-primary);
             color: var(--text-primary);
-            box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+            box-shadow: 0 1px 2px color-mix(in srgb, var(--id-overlay) 10%, transparent);
         }
 
         /* Contacts List */
@@ -329,23 +329,23 @@
         }
 
         .contact-status.active {
-            background: var(--palette-dcfce7);
-            color: var(--palette-166534);
+            background: var(--id-fill);
+            color: var(--id-success-text);
         }
 
         .contact-status.lead {
-            background: var(--palette-fef3c7);
-            color: var(--palette-92400e);
+            background: var(--id-warn-soft);
+            color: var(--id-warn-text);
         }
 
         .contact-status.customer {
-            background: var(--palette-dbeafe);
-            color: var(--palette-1e40af);
+            background: var(--id-fill);
+            color: var(--id-accent-text);
         }
 
         .contact-status.prospect {
-            background: var(--palette-f3e8ff);
-            color: var(--palette-7c3aed);
+            background: var(--id-fill);
+            color: var(--id-accent-text);
         }
 
         .contact-status.inactive {
@@ -383,7 +383,7 @@
         }
 
         .favorite-btn.active {
-            color: var(--palette-f59e0b);
+            color: var(--id-warn-text);
         }
 
 @media (prefers-reduced-motion: reduce) {

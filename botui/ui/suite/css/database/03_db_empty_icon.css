@@ -6,7 +6,7 @@
   justify-content: center;
   border-radius: 18px;
   background: var(--surface-hover);
-  color: var(--primary);
+  color: var(--id-accent-text);
   opacity: 0.8;
 }
 
@@ -29,15 +29,15 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 16px;
-  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
-  border-top: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  background: color-mix(in srgb, var(--id-accent) 10%, var(--surface));
+  border-top: 1px solid color-mix(in srgb, var(--id-accent) 30%, transparent);
   flex-shrink: 0;
 }
 
 .db-sel-count {
   font-size: var(--text-2xs);
   font-weight: 600;
-  color: var(--primary);
+  color: var(--id-accent-text);
 }
 
 .db-selection-actions {
@@ -128,7 +128,7 @@
 .db-modal-overlay {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+  background: color-mix(in srgb, var(--id-paper) 60%, transparent);
   backdrop-filter: blur(2px);
 }
 
@@ -141,7 +141,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--palette-000000) 50%, transparent);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--id-overlay) 50%, transparent);
   z-index: 1;
 }
 
@@ -186,14 +186,14 @@
 }
 
 .db-input:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+  border-color: var(--id-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 15%, transparent);
 }
 
 .db-bool-input {
   width: 18px;
   height: 18px;
-  accent-color: var(--primary);
+  accent-color: var(--id-accent-text);
   cursor: pointer;
 }
 
@@ -239,7 +239,7 @@
 }
 
 .db-checkbox input {
-  accent-color: var(--primary);
+  accent-color: var(--id-accent-text);
   cursor: pointer;
 }
 
@@ -284,7 +284,7 @@
 
 .db-field-card:hover {
   border-color: var(--border-light);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--palette-000000) 30%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--id-overlay) 30%, transparent);
   transform: translateY(-1px);
 }
 
@@ -295,8 +295,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--primary) 15%, transparent);
-  color: var(--primary);
+  background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+  color: var(--id-accent-text);
   font-size: var(--text-md);
   flex-shrink: 0;
 }
@@ -346,7 +346,7 @@
   height: 14px;
   margin-left: 8px;
   border: 2px solid var(--border-light);
-  border-top-color: var(--primary);
+  border-top-color: var(--id-accent);
   border-radius: 50%;
   vertical-align: middle;
   animation: db-spin 0.7s linear infinite;

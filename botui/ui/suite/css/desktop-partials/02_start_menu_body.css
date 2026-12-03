@@ -33,13 +33,13 @@
 }
 
 .start-menu-app:hover {
-    background: color-mix(in srgb, var(--palette-ffffff) 8%, transparent);
-    border-color: color-mix(in srgb, var(--palette-ffffff) 10%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 8%, transparent);
+    border-color: color-mix(in srgb, var(--id-line) 10%, transparent);
 }
 
 .start-menu-app:active {
     transform: scale(0.95);
-    background: color-mix(in srgb, var(--palette-ffffff) 12%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 12%, transparent);
 }
 
 .start-menu-app-icon {
@@ -74,7 +74,7 @@
 }
 
 .start-menu-recent {
-    border-top: 1px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 6%, transparent));
+    border-top: 1px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 6%, transparent));
     padding: 4px 8px 8px;
 }
 
@@ -83,7 +83,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 16px;
-    border-top: 1px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 6%, transparent));
+    border-top: 1px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 6%, transparent));
 }
 
 .start-menu-user {
@@ -96,13 +96,13 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--primary);
+    background: var(--id-accent);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--palette-000000);
+    color: var(--id-ink);
 }
 
 .start-menu-user-name {
@@ -124,7 +124,7 @@
 }
 
 .start-menu-power:hover {
-    background: color-mix(in srgb, var(--palette-ef4444) 20%, transparent);
+    background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
     color: var(--error);
 }
 
@@ -148,15 +148,15 @@
     justify-content: center;
     cursor: pointer;
     transition: all 0.2s ease;
-    background: color-mix(in srgb, var(--palette-ffffff) 6%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
     border: 1px solid transparent;
     margin-right: 4px;
     flex-shrink: 0;
 }
 
 #startBtn:hover {
-    background: color-mix(in srgb, var(--palette-ffffff) 12%, transparent);
-    border-color: color-mix(in srgb, var(--palette-ffffff) 15%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 12%, transparent);
+    border-color: color-mix(in srgb, var(--id-line) 15%, transparent);
 }
 
 #startBtn svg {
@@ -167,16 +167,16 @@
 }
 
 #startBtn:hover svg {
-    stroke: var(--primary);
+    stroke: var(--id-accent);
 }
 
 .start-menu-open #startBtn {
-    background: color-mix(in srgb, var(--palette-ffffff) 15%, transparent);
-    border-color: var(--primary);
+    background: color-mix(in srgb, var(--id-surface-solid) 15%, transparent);
+    border-color: var(--id-accent);
 }
 
 .start-menu-open #startBtn svg {
-    stroke: var(--primary);
+    stroke: var(--id-accent);
 }
 
 /* ============================================ */
@@ -186,10 +186,10 @@
 .chat-sidebar {
     width: 300px;
     height: 100%;
-    background: var(--glass-bg, color-mix(in srgb, var(--palette-141623) 60%, transparent));
+    background: var(--glass-bg, color-mix(in srgb, var(--id-paper) 60%, transparent));
     backdrop-filter: var(--glass-backdrop, blur(16px) saturate(150%));
     -webkit-backdrop-filter: var(--glass-backdrop, blur(16px) saturate(150%));
-    border-right: 2px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 12%, transparent));
+    border-right: 2px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 12%, transparent));
     display: flex;
     flex-direction: column;
     z-index: var(--z-sticky);
@@ -217,12 +217,12 @@ body.sidebar-hidden .chat-sidebar {
     justify-content: center;
     cursor: pointer;
     transition: all 0.2s;
-    border-bottom: 2px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
+    border-bottom: 2px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 10%, transparent));
     flex-shrink: 0;
 }
 
 .chat-sidebar-toggle:hover {
-    background: color-mix(in srgb, var(--palette-ffffff) 6%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
 }
 
 .chat-sidebar-toggle svg {
@@ -233,7 +233,7 @@ body.sidebar-hidden .chat-sidebar {
 }
 
 .chat-sidebar-toggle:hover svg {
-    stroke: var(--primary);
+    stroke: var(--id-accent);
 }
 
 .chat-sidebar.collapsed .chat-sidebar-toggle {
@@ -253,7 +253,7 @@ body.sidebar-hidden .chat-sidebar {
 
 .chat-sidebar-header {
     padding: 14px 16px 10px;
-    border-bottom: 2px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
+    border-bottom: 2px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 10%, transparent));
 }
 
 .chat-sidebar-title {
@@ -269,8 +269,8 @@ body.sidebar-hidden .chat-sidebar {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--primary);
-    box-shadow: 0 0 8px var(--primary);
+    background: var(--id-accent);
+    box-shadow: 0 0 8px var(--id-accent);
     animation: chatDotPulse 2s ease-in-out infinite;
 }
 
@@ -297,19 +297,19 @@ body.sidebar-hidden .chat-sidebar {
 }
 
 .chat-sidebar-conv-item:hover {
-    background: color-mix(in srgb, var(--palette-ffffff) 6%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
 }
 
 .chat-sidebar-conv-item.active {
-    background: color-mix(in srgb, var(--palette-ffffff) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--palette-ffffff) 8%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--id-line) 8%, transparent);
 }
 
 .chat-sidebar-conv-icon {
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    background: var(--primary);
+    background: var(--id-accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -319,7 +319,7 @@ body.sidebar-hidden .chat-sidebar {
 .chat-sidebar-conv-icon svg {
     width: 16px;
     height: 16px;
-    stroke: var(--palette-111111);
+    stroke: var(--id-line);
 }
 
 .chat-sidebar-conv-info {
@@ -355,7 +355,7 @@ body.sidebar-hidden .chat-sidebar {
     margin: 8px;
     padding: 10px;
     border-radius: 10px;
-    border: 1px dashed color-mix(in srgb, var(--palette-ffffff) 10%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--id-line) 10%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -367,9 +367,9 @@ body.sidebar-hidden .chat-sidebar {
 }
 
 .chat-sidebar-new-chat:hover {
-    border-color: var(--primary);
-    color: var(--primary);
-    background: color-mix(in srgb, var(--palette-ffffff) 4%, transparent);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+    background: color-mix(in srgb, var(--id-surface-solid) 4%, transparent);
 }
 
 .chat-sidebar-collapsed-icons {

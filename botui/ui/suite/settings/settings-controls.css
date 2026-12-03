@@ -39,7 +39,7 @@
     }
 
     .toggle input:checked+.toggle-slider {
-        background: var(--primary);
+        background: var(--id-accent);
     }
 
     .toggle input:checked+.toggle-slider::before {
@@ -57,7 +57,7 @@
         width: 80px;
         height: 80px;
         border-radius: 50%;
-        background: var(--primary);
+        background: var(--id-accent);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -82,11 +82,11 @@
     }
 
     .theme-card:hover {
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .theme-card.active {
-        border-color: var(--primary);
+        border-color: var(--id-accent);
         background: color-mix(in srgb, var(--id-accent) 10%, transparent);
     }
 
@@ -112,7 +112,7 @@
 
     .storage-bar-fill {
         height: 100%;
-        background: var(--primary);
+        background: var(--id-accent);
         border-radius: var(--id-radius-sm);
         transition: width 0.3s;
     }
@@ -159,7 +159,7 @@
     }
 
     .plan-badge {
-        background: var(--primary);
+        background: var(--id-accent);
         color: var(--id-on-accent);
         padding: 6px 16px;
         border-radius: var(--id-radius-card);
@@ -256,7 +256,7 @@
     }
 
     .invoice-link {
-        color: var(--primary);
+        color: var(--id-accent-text);
         text-decoration: none;
     }
 
@@ -297,9 +297,9 @@
 
 
     .modal-content {
-        background: var(--surface, var(--palette-1a1a24));
+        background: var(--surface, var(--id-surface-solid));
         border-radius: var(--id-radius-panel);
-        border: 1px solid var(--border, var(--palette-2a2a2a));
+        border: 1px solid var(--border, var(--id-line));
         overflow: hidden;
         box-shadow: 0 20px 60px color-mix(in srgb, var(--id-ink) 50%, transparent);
         max-width: 500px;
@@ -376,7 +376,7 @@
         width: 56px;
         height: 56px;
         border-radius: 50%;
-        background: var(--primary);
+        background: var(--id-accent);
         color: var(--id-on-accent);
         border: none;
         cursor: pointer;

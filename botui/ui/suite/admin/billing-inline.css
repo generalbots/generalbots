@@ -348,7 +348,7 @@
 }
 
 .billing-modal::backdrop {
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 .modal-header {

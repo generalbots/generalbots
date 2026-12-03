@@ -15,7 +15,7 @@
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--palette-000000) 70%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 70%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -176,8 +176,8 @@
 
 .form-input:focus {
     outline: none;
-    border-color: var(--accent, var(--primary));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--palette-d4f505) 10%, transparent);
+    border-color: var(--id-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 10%, transparent);
 }
 
 .form-input::placeholder {

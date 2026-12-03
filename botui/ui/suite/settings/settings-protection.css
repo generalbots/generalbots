@@ -1,7 +1,7 @@
 /* #2604 — Protection panel: status is data-driven, warnings are visible.
  * Colours use the shared semantic tokens so every theme stays legible. */
 .protection-tools { display: grid; gap: .75rem; margin-top: .75rem; }
-.protection-card { border: 1px solid var(--border, var(--palette-d9e0ea)); border-radius: var(--id-radius-sm); padding: .75rem; }
+.protection-card { border: 1px solid var(--border, var(--id-line)); border-radius: var(--id-radius-sm); padding: .75rem; }
 .protection-card h3 { margin: 0 0 .35rem; }
 .protection-state { font-weight: 600; }
 .protection-state--off { color: var(--id-danger-text); }

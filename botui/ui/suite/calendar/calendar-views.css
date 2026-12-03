@@ -9,7 +9,7 @@
     width: 90%;
     max-width: 480px;
     max-height: 90vh;
-    background: var(--card);
+    background: var(--id-surface-solid);
     border-radius: var(--id-radius-control);
     overflow: hidden;
     display: flex;
@@ -54,7 +54,7 @@
 .event-form .form-group label {
     font-size: var(--text-2xs);
     font-weight: 500;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
 }
 
 .event-form .form-row {
@@ -68,13 +68,13 @@
     font-weight: 600;
     border: none;
     background: transparent;
-    color: var(--foreground);
+    color: var(--id-ink);
     padding: 8px 0;
     outline: none;
 }
 
 .input-title::placeholder {
-    color: var(--muted-foreground);
+    color: var(--id-muted);
 }
 
 .event-form input[type="text"],
@@ -84,8 +84,8 @@
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--background);
-    color: var(--foreground);
+    background: var(--id-paper);
+    color: var(--id-ink);
     font-size: var(--id-text-sm);
 }
 
@@ -100,11 +100,11 @@
     padding: 0 12px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--background);
+    background: var(--id-paper);
 }
 
 .input-with-icon svg {
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     flex-shrink: 0;
 }
 
@@ -114,7 +114,7 @@
     background: transparent;
     padding: 10px 0;
     outline: none;
-    color: var(--foreground);
+    color: var(--id-ink);
 }
 
 .color-options {
@@ -146,7 +146,7 @@
 .color-option input:checked + .color-dot {
     transform: scale(1.2);
     box-shadow:
-        0 0 0 3px var(--background),
+        0 0 0 3px var(--id-paper),
         0 0 0 5px currentColor;
 }
 
@@ -162,10 +162,10 @@
 .event-popup {
     position: absolute;
     width: 300px;
-    background: var(--card);
+    background: var(--id-surface-solid);
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 12%, transparent);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 12%, transparent);
     z-index: var(--z-sticky);
 }
 
@@ -215,7 +215,7 @@
 }
 
 .popup-detail svg {
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     flex-shrink: 0;
     margin-top: 2px;
 }

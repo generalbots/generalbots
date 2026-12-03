@@ -27,7 +27,7 @@
 }
 
 #model-section .gb-prov-search:focus-within {
-    border-color: var(--accent);
+    border-color: var(--id-accent);
     box-shadow: 0 0 0 3px var(--primary-light);
 }
 
@@ -72,13 +72,13 @@
 }
 
 #model-section .gb-prov-row:hover {
-    border-color: var(--accent);
+    border-color: var(--id-accent);
     box-shadow: 0 4px 14px color-mix(in srgb, var(--id-ink) 18%, transparent);
     transform: translateY(-1px);
 }
 
 #model-section .gb-prov-row.is-on {
-    border: 2px solid var(--accent);
+    border: 2px solid var(--id-accent);
     background: var(--primary-light);
     padding: 11px 15px;
 }
@@ -108,7 +108,7 @@
 }
 
 #model-section .gb-prov-logo--org {
-    color: var(--accent);
+    color: var(--id-accent-text);
     background: var(--primary-light);
     border-color: transparent;
 }
@@ -146,7 +146,7 @@
     border-radius: var(--id-radius-pill);
     font-size: var(--id-text-xs);
     font-weight: 600;
-    background: var(--accent);
+    background: var(--id-accent);
     color: var(--bg);
 }
 
@@ -155,13 +155,13 @@
 }
 
 #model-section .gb-prov-row:hover .gb-prov-btn {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
 }
 
 #model-section .gb-prov-btn:focus-visible,
 #model-section .gb-prov-row:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--id-accent);
     outline-offset: 2px;
 }
 
@@ -210,7 +210,7 @@
     margin-left: 6px;
     font-weight: 400;
     font-size: var(--id-text-xs);
-    color: var(--accent);
+    color: var(--id-accent-text);
     text-decoration: none;
 }
 
@@ -290,11 +290,11 @@
 #model-section .gb-km-toggle {
     flex-shrink: 0;
     margin: 0;
-    accent-color: var(--accent);
+    accent-color: var(--id-accent-text);
 }
 
 #model-section .gb-km-toggle:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--id-accent);
     outline-offset: 2px;
 }
 

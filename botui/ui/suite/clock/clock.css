@@ -7,8 +7,8 @@
   flex-direction: column;
   gap: 14px;
   padding: 12px;
-  background: var(--surface, var(--palette-141623));
-  color: var(--text, var(--palette-e5e5e5));
+  background: var(--surface, var(--id-surface-solid));
+  color: var(--text, var(--id-ink));
   font-family: "Fira Code", "Fira Sans", monospace;
 }
 
@@ -24,7 +24,7 @@
 .gb-clock-tab {
   border: none;
   background: transparent;
-  color: var(--text-secondary, var(--palette-929798));
+  color: var(--text-secondary, var(--id-muted));
   font-size: var(--text-2xs);
   font-family: inherit;
   padding: 6px 12px;
@@ -35,12 +35,12 @@
 
 .gb-clock-tab:hover {
   background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
-  color: var(--text, var(--palette-f0f0f0));
+  color: var(--text, var(--id-ink));
 }
 
 .gb-clock-tab.active {
-  background: color-mix(in srgb, var(--palette-84d669) 14%, transparent);
-  color: var(--primary, var(--palette-84d669));
+  background: color-mix(in srgb, var(--id-accent) 14%, transparent);
+  color: var(--id-accent-text);
   font-weight: 600;
 }
 
@@ -59,19 +59,19 @@
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.1;
-  text-shadow: 0 2px 16px color-mix(in srgb, var(--palette-000000) 35%, transparent);
+  text-shadow: 0 2px 16px color-mix(in srgb, var(--id-overlay) 35%, transparent);
   font-variant-numeric: tabular-nums;
 }
 
 .gb-clock-date {
   font-size: var(--id-text-xs);
-  color: var(--text-secondary, var(--palette-929798));
+  color: var(--text-secondary, var(--id-muted));
 }
 
 /* #2261 — "GMT-3 · +0h vs local": the offset/diff line under the date. */
 .gb-clock-diff {
   font-size: var(--text-2xs);
-  color: var(--text-secondary, var(--palette-929798));
+  color: var(--text-secondary, var(--id-muted));
   font-variant-numeric: tabular-nums;
 }
 
@@ -80,7 +80,7 @@
   border-radius: var(--id-radius-sm);
   border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
   background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-  color: var(--text, var(--palette-f0f0f0));
+  color: var(--text, var(--id-ink));
   font-family: inherit;
   font-size: var(--id-text-xs);
   outline: none;
@@ -96,7 +96,7 @@
 .gb-clock-btn {
   border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
   background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-  color: var(--text, var(--palette-d8ddde));
+  color: var(--text, var(--id-ink));
   font-family: inherit;
   font-size: var(--id-text-xs);
   padding: 8px 18px;
@@ -110,9 +110,9 @@
 }
 
 .gb-clock-btn.primary {
-  background: var(--primary, var(--palette-84d669));
+  background: var(--id-accent);
   border-color: transparent;
-  color: var(--palette-06120a);
+  color: var(--id-ink);
   font-weight: 700;
 }
 
@@ -120,7 +120,7 @@
 
 .gb-clock-btn.warn:hover {
   background: color-mix(in srgb, var(--id-danger-icon) 16%, transparent);
-  color: var(--palette-f87171);
+  color: var(--id-danger-text);
 }
 
 .gb-clock-laps {
@@ -145,14 +145,14 @@
   background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 4%, transparent));
 }
 
-.gb-clock-laps li span:first-child { color: var(--text-secondary, var(--palette-929798)); }
+.gb-clock-laps li span:first-child { color: var(--text-secondary, var(--id-muted)); }
 
 .gb-clock-timer-inputs {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: var(--id-text-xs);
-  color: var(--text-secondary, var(--palette-929798));
+  color: var(--text-secondary, var(--id-muted));
 }
 
 .gb-clock-timer-inputs input {
@@ -161,7 +161,7 @@
   border-radius: var(--id-radius-sm);
   border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
   background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-  color: var(--text, var(--palette-f0f0f0));
+  color: var(--text, var(--id-ink));
   font-family: inherit;
   font-size: var(--id-text-md);
   text-align: center;
@@ -170,7 +170,7 @@
 }
 
 .gb-clock-timer-inputs input:focus {
-  border-color: var(--primary, var(--palette-84d669));
+  border-color: var(--id-accent);
 }
 
 /* Hide number spinners for a cleaner timer input. */
@@ -193,7 +193,7 @@
   height: 100%;
   width: 100%;
   border-radius: var(--id-radius-sm);
-  background: linear-gradient(90deg, var(--primary, var(--palette-84d669)), var(--palette-22c55e));
+  background: linear-gradient(90deg, var(--id-accent), var(--id-success));
   transition: width 200ms linear;
 }
 

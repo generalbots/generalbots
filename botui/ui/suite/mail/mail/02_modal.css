@@ -24,7 +24,7 @@ dialog.modal[open] {
 }
 
 dialog.modal::backdrop {
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 .modal-content {
@@ -364,7 +364,7 @@ dialog.modal::backdrop {
 }
 
 input:checked + .toggle-switch {
-    background: var(--primary);
+    background: var(--id-accent);
 }
 
 input:checked + .toggle-switch::after {

@@ -6,13 +6,13 @@
   border-radius: var(--id-radius-pill);
   font-size: var(--text-2xs);
   font-weight: 600;
-  color: var(--text, var(--palette-e8e8e8));
+  color: var(--text, var(--id-ink));
   background: color-mix(in srgb, var(--id-surface-solid) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--id-surface-solid) 14%, transparent);
 }
-.drive-sync-chip.is-syncing { color: var(--palette-6cc4ff); border-color: color-mix(in srgb, var(--palette-6cc4ff) 50%, transparent); }
-.drive-sync-chip.is-conflict { color: var(--palette-ffc861); border-color: color-mix(in srgb, var(--palette-ffc861) 55%, transparent); }
-.drive-sync-chip.is-error { color: var(--palette-ff8e8e); border-color: color-mix(in srgb, var(--palette-ff8e8e) 55%, transparent); }
+.drive-sync-chip.is-syncing { color: var(--id-accent-text); border-color: color-mix(in srgb, var(--id-accent) 50%, transparent); }
+.drive-sync-chip.is-conflict { color: var(--id-warn-text); border-color: color-mix(in srgb, var(--id-warn) 55%, transparent); }
+.drive-sync-chip.is-error { color: var(--id-danger-text); border-color: color-mix(in srgb, var(--id-danger-line) 55%, transparent); }
 
 .drive-sync-modal.hidden { display: none; }
 .drive-sync-modal {
@@ -26,7 +26,7 @@
 .drive-sync-overlay {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--palette-000000) 55%, transparent);
+  background: color-mix(in srgb, var(--id-paper) 55%, transparent);
 }
 .drive-sync-dialog {
   position: relative;
@@ -34,11 +34,11 @@
   max-height: 86vh;
   display: flex;
   flex-direction: column;
-  background: var(--surface, var(--palette-171b26));
-  color: var(--text, var(--palette-e8e8e8));
+  background: var(--surface, var(--id-surface-solid));
+  color: var(--text, var(--id-ink));
   border: 1px solid color-mix(in srgb, var(--id-surface-solid) 12%, transparent);
   border-radius: var(--id-radius-control);
-  box-shadow: 0 24px 70px color-mix(in srgb, var(--palette-000000) 55%, transparent);
+  box-shadow: 0 24px 70px color-mix(in srgb, var(--id-overlay) 55%, transparent);
   overflow: hidden;
 }
 .drive-sync-dialog > header {
@@ -83,13 +83,13 @@
   border-radius: var(--id-radius-pill);
   background: color-mix(in srgb, var(--id-surface-solid) 8%, transparent);
 }
-.drive-sync-badge.is-error { background: color-mix(in srgb, var(--palette-ff8e8e) 18%, transparent); color: var(--palette-ff8e8e); }
-.drive-sync-badge.is-conflict { background: color-mix(in srgb, var(--palette-ffc861) 18%, transparent); color: var(--palette-ffc861); }
-.drive-sync-badge.is-ok { background: color-mix(in srgb, var(--palette-84d669) 18%, transparent); color: var(--palette-84d669); }
-.drive-sync-badge.is-syncing { background: color-mix(in srgb, var(--palette-6cc4ff) 18%, transparent); color: var(--palette-6cc4ff); }
+.drive-sync-badge.is-error { background: color-mix(in srgb, var(--id-danger) 18%, transparent); color: var(--id-danger-text); }
+.drive-sync-badge.is-conflict { background: color-mix(in srgb, var(--id-warn) 18%, transparent); color: var(--id-warn-text); }
+.drive-sync-badge.is-ok { background: color-mix(in srgb, var(--id-accent) 18%, transparent); color: var(--id-accent-text); }
+.drive-sync-badge.is-syncing { background: color-mix(in srgb, var(--id-accent) 18%, transparent); color: var(--id-accent-text); }
 .drive-sync-paths { font-size: var(--text-2xs); margin: 6px 0 4px; word-break: break-all; }
 .drive-sync-meta { font-size: var(--text-2xs); opacity: 0.7; }
-.drive-sync-error { margin-top: 6px; font-size: var(--text-2xs); color: var(--palette-ff8e8e); }
+.drive-sync-error { margin-top: 6px; font-size: var(--text-2xs); color: var(--id-danger-text); }
 .drive-sync-job-actions { display: flex; gap: 8px; margin-top: 8px; }
 .drive-sync-job-actions button,
 .drive-sync-primary,
@@ -102,7 +102,7 @@
   font-size: var(--text-2xs);
   cursor: pointer;
 }
-.drive-sync-primary { background: var(--palette-2f6fed); border-color: var(--palette-2f6fed); }
+.drive-sync-primary { background: var(--id-accent); border-color: var(--id-accent); }
 .drive-sync-conflicts { list-style: none; margin: 8px 0 0; padding: 0; }
 .drive-sync-conflict {
   display: flex;
@@ -126,7 +126,7 @@
   font-size: var(--text-2xs);
 }
 .drive-sync-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.drive-sync-err { font-size: var(--text-2xs); color: var(--palette-ff8e8e); }
+.drive-sync-err { font-size: var(--text-2xs); color: var(--id-danger-text); }
 @media (max-width: 640px) {
   .drive-sync-grid { grid-template-columns: 1fr; }
 }

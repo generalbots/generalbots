@@ -60,7 +60,7 @@
         '<button type="button" class="btn gb-pin-cancel" style="padding:8px 14px;border-radius:8px;' +
         'border:1px solid var(--border,#333);background:transparent;color:inherit;cursor:pointer">' + t("pin-cancel", "Cancel") + '</button>' +
         '<button type="button" class="btn btn-primary gb-pin-ok" style="padding:8px 14px;border-radius:8px;' +
-        'border:1px solid transparent;background:var(--accent,#2563eb);color:#fff;cursor:pointer"></button>' +
+        'border:1px solid transparent;background:var(--id-accent,#2563eb);color:#fff;cursor:pointer"></button>' +
         "</div></div></div>";
       var titleEl = overlay.querySelector("#gbPinTitle");
       var submit = overlay.querySelector(".gb-pin-ok");

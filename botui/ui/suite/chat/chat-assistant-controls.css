@@ -321,7 +321,7 @@ body.gb-printing #chat-app {
     html,
     body {
         background: var(--id-surface-solid) !important;
-        color: var(--palette-000000) !important;
+        color: var(--id-ink) !important;
     }
 
     #chat-app #messages {
@@ -331,9 +331,9 @@ body.gb-printing #chat-app {
     }
 
     #chat-app .user-message {
-        background: var(--palette-f3f4f6) !important;
-        color: var(--palette-000000) !important;
-        border: 1px solid var(--palette-d8ddde) !important;
+        background: var(--id-fill) !important;
+        color: var(--id-ink) !important;
+        border: 1px solid var(--id-line) !important;
         page-break-inside: avoid;
     }
 
@@ -341,14 +341,14 @@ body.gb-printing #chat-app {
     #chat-app .bot-message p,
     #chat-app .bot-message span,
     #chat-app .bot-message li {
-        color: var(--palette-000000) !important;
+        color: var(--id-ink) !important;
     }
 
     #chat-app .bot-message pre,
     #chat-app .bot-message code {
-        background: var(--palette-f5f5f5) !important;
-        color: var(--palette-000000) !important;
-        border: 1px solid var(--palette-d8ddde);
+        background: var(--id-fill) !important;
+        color: var(--id-ink) !important;
+        border: 1px solid var(--id-line);
         white-space: pre-wrap;
         word-break: break-word;
     }

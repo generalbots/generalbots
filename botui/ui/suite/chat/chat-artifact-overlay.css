@@ -13,7 +13,7 @@
     align-items: stretch;
     justify-content: center;
     padding: 16px;
-    background: color-mix(in srgb, var(--palette-0f172a) 55%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 55%, transparent);
     overflow: hidden;
 }
 
@@ -27,7 +27,7 @@
     min-height: 0;
     border-radius: var(--id-radius-control);
     background: var(--gb-surface, var(--id-surface-solid));
-    box-shadow: 0 24px 64px color-mix(in srgb, var(--palette-0f172a) 35%, transparent);
+    box-shadow: 0 24px 64px color-mix(in srgb, var(--id-overlay) 35%, transparent);
     overflow: hidden;
 }
 

@@ -48,7 +48,7 @@
 
 .metric-icon.requests {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 .metric-icon.latency {
     background: color-mix(in srgb, var(--id-success) 10%, transparent);
@@ -60,14 +60,14 @@
 }
 .metric-icon.users {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 .metric-icon.conversations {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 .metric-icon.uptime {
-    background: color-mix(in srgb, var(--palette-f59e0b) 10%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
     color: var(--warning);
 }
 
@@ -209,7 +209,7 @@
     background: var(--error);
 }
 .legend-dot.incoming {
-    background: var(--primary);
+    background: var(--id-accent);
 }
 .legend-dot.outgoing {
     background: var(--success);
@@ -280,7 +280,7 @@
     display: inline-block;
     padding: 0.125rem 0.375rem;
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
     border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 500;

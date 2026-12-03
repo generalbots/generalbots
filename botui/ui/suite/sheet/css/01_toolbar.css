@@ -74,7 +74,7 @@
 }
 .sheet-toolbar-row-format .btn-icon[aria-pressed="true"] {
     background: var(--id-accent);
-    color: var(--id-surface-solid);
+    color: var(--id-on-accent);
 }
 .sheet-numfmt {
     font: 600 12px/1 system-ui, sans-serif;
@@ -91,7 +91,7 @@
     width: 30px;
     height: 26px;
     padding: 0;
-    border: 1px solid var(--sheet-border, var(--palette-cbd5e1));
+    border: 1px solid var(--sheet-border, var(--id-line));
     border-radius: var(--id-radius-sm);
     color: var(--id-ink);
 }

@@ -99,7 +99,7 @@
 
 .ss-row-header.row-selected {
     background: var(--id-accent);
-    color: var(--id-surface-solid);
+    color: var(--id-on-accent);
 }
 /* Column header resize handle */
 .ss-col-resize, .ss-row-resize {
@@ -171,8 +171,8 @@
     gap: 4px;
     align-items: center;
     padding: 6px 12px;
-    background: var(--sheet-tabbar-bg, var(--sheet-bg, var(--palette-0f172a)));
-    border-top: 1px solid var(--sheet-tabbar-border, var(--sheet-border, var(--palette-334155)));
+    background: var(--sheet-tabbar-bg, var(--sheet-bg, var(--id-paper)));
+    border-top: 1px solid var(--sheet-tabbar-border, var(--sheet-border, var(--id-line)));
     flex-shrink: 0;
     overflow-x: auto;
     min-height: 36px;
@@ -205,9 +205,9 @@
     align-items: center;
     gap: 6px;
     padding: 5px 10px;
-    background: var(--sheet-tab-bg, var(--sheet-bg, var(--palette-0f172a)));
-    color: var(--sheet-tab-fg, var(--sheet-muted, var(--palette-94a3b8)));
-    border: 1px solid var(--sheet-tab-border, var(--sheet-border, var(--palette-334155)));
+    background: var(--sheet-tab-bg, var(--sheet-bg, var(--id-paper)));
+    color: var(--sheet-tab-fg, var(--sheet-muted, var(--id-muted)));
+    border: 1px solid var(--sheet-tab-border, var(--sheet-border, var(--id-line)));
     border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     cursor: pointer;
     font-size: var(--text-2xs);
@@ -218,13 +218,13 @@
 }
 
 .ss-tab:hover {
-    background: var(--sheet-tab-hover, var(--sheet-bg-elevated, var(--palette-1e293b)));
-    color: var(--sheet-fg, var(--palette-f8fafc));
+    background: var(--sheet-tab-hover, var(--sheet-bg-elevated, var(--id-surface-solid)));
+    color: var(--sheet-fg, var(--id-ink));
 }
 
 .ss-tab.ss-tab-active {
-    background: var(--sheet-tab-active-bg, var(--sheet-bg-elevated, var(--palette-1e293b)));
-    color: var(--sheet-fg, var(--palette-f8fafc));
+    background: var(--sheet-tab-active-bg, var(--sheet-bg-elevated, var(--id-surface-solid)));
+    color: var(--sheet-fg, var(--id-ink));
     border-color: var(--id-accent);
     font-weight: 600;
 }
@@ -232,7 +232,7 @@
 .ss-tab-del {
     background: none;
     border: none;
-    color: var(--palette-64748b);
+    color: var(--id-muted);
     cursor: pointer;
     font-size: var(--id-text-xs);
     line-height: 1;
@@ -241,7 +241,7 @@
 }
 
 .ss-tab-del:hover {
-    color: var(--palette-f87171);
+    color: var(--id-danger-text);
     background: color-mix(in srgb, var(--id-danger) 15%, transparent);
 }
 

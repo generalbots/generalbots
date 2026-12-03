@@ -40,7 +40,7 @@
   right: 0;
   top: calc(100% + 4px);
   min-width: 220px;
-  background: var(--gb-surface, var(--palette-1e1f22));
+  background: var(--gb-surface, var(--id-surface-solid));
   border: 1px solid var(--gb-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
   border-radius: var(--id-radius-sm);
   padding: 6px;
@@ -63,4 +63,4 @@
 .gb-chat-conversation-menu button:hover {
   background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
 }
-.gb-chat-conversation-menu button.danger { color: var(--palette-ff6b6b); }
+.gb-chat-conversation-menu button.danger { color: var(--id-danger-text); }

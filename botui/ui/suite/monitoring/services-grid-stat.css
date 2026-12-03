@@ -46,7 +46,7 @@
 .stat-item.running .stat-number { color: var(--success); }
 .stat-item.warning .stat-number { color: var(--warning); }
 .stat-item.stopped .stat-number { color: var(--error); }
-.stat-item.total .stat-number { color: var(--primary); }
+.stat-item.total .stat-number { color: var(--id-accent-text); }
 
 .header-actions {
     display: flex;
@@ -94,7 +94,7 @@
 
 .header-actions select:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .action-btn {
@@ -102,7 +102,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border: none;
     border-radius: var(--id-radius-sm);
@@ -132,8 +132,8 @@
 }
 
 .service-card:hover {
-    border-color: var(--primary);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-000000) 15%, transparent);
+    border-color: var(--id-accent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 15%, transparent);
 }
 
 .service-card.hidden {
@@ -157,7 +157,7 @@
     justify-content: center;
     background: var(--primary-light);
     border-radius: var(--id-radius-sm);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .status-badge {
@@ -176,7 +176,7 @@
 }
 
 .status-badge.warning {
-    background: color-mix(in srgb, var(--palette-f59e0b) 10%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
     color: var(--warning);
 }
 

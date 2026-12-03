@@ -106,7 +106,7 @@
 }
 
 .bot-item.active {
-    background: color-mix(in srgb, var(--palette-6366f1) 15%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
     color: hsl(var(--primary, 217 91% 60%));
 }
 
@@ -127,14 +127,14 @@
 .bot-card:hover {
     border-color: hsl(var(--primary, 217 91% 60%));
     transform: translateY(-2px);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 15%, transparent);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 15%, transparent);
 }
 
 .bot-card-icon {
     width: 56px;
     height: 56px;
     border-radius: var(--id-radius-control);
-    background: linear-gradient(135deg, var(--primary, var(--palette-6366f1)), var(--palette-4f46e5));
+    background: linear-gradient(135deg, var(--id-accent), var(--id-accent));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -181,7 +181,7 @@
 
 .folder-tile:hover {
     border-color: hsl(var(--primary, 217 91% 60%));
-    background: color-mix(in srgb, var(--palette-6366f1) 5%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 5%, transparent);
     transform: translateY(-1px);
 }
 

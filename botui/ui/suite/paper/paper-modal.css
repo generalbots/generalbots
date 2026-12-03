@@ -16,7 +16,7 @@
     .modal-content {
         width: 90%;
         max-width: 480px;
-        background: var(--card);
+        background: var(--id-surface-solid);
         border-radius: var(--id-radius-control);
         overflow: hidden;
     }
@@ -52,15 +52,15 @@
         padding: 20px 12px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--background);
-        color: var(--foreground);
+        background: var(--id-paper);
+        color: var(--id-ink);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .export-option:hover {
-        background: var(--accent);
-        border-color: var(--primary);
+        background: var(--id-accent);
+        border-color: var(--id-accent);
     }
 
     .export-icon {

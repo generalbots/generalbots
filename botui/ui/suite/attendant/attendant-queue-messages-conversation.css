@@ -26,7 +26,7 @@
 
             .status-text {
                 font-size: var(--text-2xs);
-                color: var(--text-secondary, var(--palette-94a3b8));
+                color: var(--text-secondary, var(--id-muted));
             }
 
             .status-dropdown {
@@ -34,8 +34,8 @@
                 top: 100%;
                 left: 0;
                 right: 0;
-                background: var(--surface, var(--palette-1e293b));
-                border: 1px solid var(--border, var(--palette-334155));
+                background: var(--surface, var(--id-surface-solid));
+                border: 1px solid var(--border, var(--id-line));
                 border-radius: var(--id-radius-sm);
                 margin-top: 4px;
                 padding: 8px;
@@ -58,7 +58,7 @@
             }
 
             .status-option:hover {
-                background: var(--surface-hover, var(--palette-334155));
+                background: var(--surface-hover, var(--id-fill));
             }
 
             /* Queue Stats */
@@ -66,14 +66,14 @@
                 display: flex;
                 gap: 8px;
                 padding: 16px 20px;
-                border-bottom: 1px solid var(--border, var(--palette-334155));
+                border-bottom: 1px solid var(--border, var(--id-line));
             }
 
             .stat-item {
                 flex: 1;
                 text-align: center;
                 padding: 8px;
-                background: var(--surface-hover, var(--palette-334155));
+                background: var(--surface-hover, var(--id-fill));
                 border-radius: var(--id-radius-sm);
             }
 
@@ -101,10 +101,10 @@
 
             .filter-btn {
                 padding: 6px 12px;
-                background: var(--surface-hover, var(--palette-334155));
+                background: var(--surface-hover, var(--id-fill));
                 border: 1px solid transparent;
                 border-radius: var(--id-radius-card);
-                color: var(--text-secondary, var(--palette-94a3b8));
+                color: var(--text-secondary, var(--id-muted));
                 font-size: var(--text-2xs);
                 cursor: pointer;
                 transition: all 0.2s;
@@ -114,11 +114,11 @@
             }
 
             .filter-btn:hover {
-                background: var(--border-light, var(--palette-475569));
+                background: var(--border-light, var(--id-line-soft));
             }
 
             .filter-btn.active {
-                background: var(--primary, var(--palette-3b82f6));
+                background: var(--id-accent);
                 color: var(--id-on-accent);
             }
 
@@ -167,7 +167,7 @@
                 transform: translateY(-50%);
                 width: 8px;
                 height: 8px;
-                background: var(--primary, var(--palette-3b82f6));
+                background: var(--id-accent);
                 border-radius: 50%;
             }
 
@@ -185,12 +185,12 @@
 
             .conversation-time {
                 font-size: var(--text-2xs);
-                color: var(--text-tertiary, var(--palette-64748b));
+                color: var(--text-tertiary, var(--id-muted));
             }
 
             .conversation-preview {
                 font-size: var(--id-text-xs);
-                color: var(--text-secondary, var(--palette-94a3b8));
+                color: var(--text-secondary, var(--id-muted));
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -207,8 +207,8 @@
                 font-size: var(--text-2xs);
                 padding: 2px 8px;
                 border-radius: var(--id-radius-control);
-                background: var(--border-light, var(--palette-475569));
-                color: var(--text-secondary, var(--palette-94a3b8));
+                background: var(--border-light, var(--id-line-soft));
+                color: var(--text-secondary, var(--id-muted));
             }
 
 @media (prefers-reduced-motion: reduce) {

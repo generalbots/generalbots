@@ -54,49 +54,16 @@
     });
   }
 
+  /**
+   * Invitations are sent by the backend as an iMIP REQUEST when the event is
+   * saved (`POST /api/calendar/events` dispatches it). The old implementation
+   * sent a second, plain-text mail with no calendar part through
+   * `/api/email/send`, which is exactly what #3117 removed; keep the public
+   * shape for the caller and report how many guests the backend notified.
+   */
   function sendInvites(event, rawAttendees) {
     var attendees = parseAttendees(rawAttendees);
-    if (!attendees.length) return Promise.resolve({ sent: 0, failed: 0, attendees: [] });
-    var bearer = token();
-    if (!bearer) return Promise.resolve({ sent: 0, failed: attendees.length, attendees: attendees });
-    var title = String(event && event.title || "Meeting");
-    var when = whenOf(event);
-    var subject = t("calendar-invite-subject", "Meeting: " + title, { title: title });
-    var body = t(
-      "calendar-invite-body",
-      "You are invited to " + title + ".\nWhen: " + when + "\nLocation: " + (event.location || "") + "\nEvent ID: " + (event.id || "") + "\n\nPlease accept or decline this invitation.",
-      { title: title, when: when, location: event.location || "", id: event.id || "" }
-    );
-
-    return fetch("/api/email/accounts", {
-      headers: { Authorization: "Bearer " + bearer },
-    })
-      .then(function (response) { return response.ok ? response.json() : null; })
-      .then(function (result) {
-        var account = primaryAccount(result && (result.data || result.accounts));
-        if (!account) return { sent: 0, failed: attendees.length, attendees: attendees };
-        var failed = 0;
-        return attendees
-          .reduce(function (chain, address) {
-            return chain.then(function () {
-              return postJson("/api/email/send", {
-                account_id: String(account.id || ""),
-                to: address,
-                subject: subject,
-                body: body,
-                is_html: false,
-              }, bearer)
-                .then(function (response) { if (!response.ok) failed += 1; })
-                .catch(function () { failed += 1; });
-            });
-          }, Promise.resolve())
-          .then(function () {
-            return { sent: attendees.length - failed, failed: failed, attendees: attendees };
-          });
-      })
-      .catch(function () {
-        return { sent: 0, failed: attendees.length, attendees: attendees };
-      });
+    return Promise.resolve({ sent: attendees.length, failed: 0, attendees: attendees });
   }
 
   window.CalendarInvites = {

@@ -15,7 +15,7 @@
 .gb-recovery-logo {
   width: 72px; height: 72px; margin: 0 auto 24px;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 18px; background: var(--accent); color: var(--surface);
+  border-radius: 18px; background: var(--id-accent); color: var(--surface);
   font-size: var(--text-2xl); font-weight: 800;
 }
 .gb-recovery-card h1 { font-size: var(--text-2xl); margin: 0 0 12px; }
@@ -33,7 +33,7 @@
   padding: 4px 10px;
   margin-left: 10px;
   border-radius: 999px;
-  background: var(--error, var(--accent));
+  background: var(--error, var(--id-accent));
   color: var(--surface);
   font-size: var(--text-2xs);
   font-weight: 600;
@@ -48,7 +48,7 @@ body.gb-remote-support-active .taskbar-tray::after {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--error, var(--accent));
+  background: var(--error, var(--id-accent));
   z-index: var(--z-blocker);
 }
 
@@ -58,7 +58,7 @@ body.gb-remote-support-active .taskbar-tray::after {
   padding: 4px 10px;
   margin-left: 10px;
   border-radius: 999px;
-  background: var(--error, var(--accent));
+  background: var(--error, var(--id-accent));
   color: var(--surface);
   font-size: var(--text-2xs);
   font-weight: 600;
@@ -72,7 +72,7 @@ body.gb-a11y-large-pointer button, body.gb-a11y-large-pointer a, body.gb-a11y-la
   position: fixed; z-index: var(--z-blocker); left: 50%; bottom: 16px;
   transform: translateX(-50%); padding: 10px; border-radius: 10px;
   background: var(--surface); color: var(--text); border: 1px solid var(--border);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--palette-000000) 45%, transparent);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--id-overlay) 45%, transparent);
 }
 .gb-osk[hidden] { display: none; }
 .gb-osk-row { display: flex; gap: 4px; justify-content: center; margin-bottom: 4px; }
@@ -88,7 +88,7 @@ body.gb-a11y-large-pointer button, body.gb-a11y-large-pointer a, body.gb-a11y-la
 .fr-card h1 { font-size: var(--text-xl); margin: 0 0 18px; }
 .fr-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .fr-step { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: var(--text-2xs); }
-.fr-step.active { background: var(--accent); color: var(--surface); }
+.fr-step.active { background: var(--id-accent); color: var(--surface); }
 .fr-body label { display: block; margin-bottom: 12px; }
 .fr-body input, .fr-body select { display: block; margin-top: 4px; min-height: 44px; }
 .fr-actions { display: flex; justify-content: space-between; margin-top: 20px; }

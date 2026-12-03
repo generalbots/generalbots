@@ -16,14 +16,14 @@ dialog.modal[open] {
     grid-template-columns: 260px 1fr;
     height: 100%;
     min-height: 0;
-    background: var(--bg, var(--bg-primary, var(--palette-0a0a0f)));
-    color: var(--text, var(--text-primary, var(--palette-ffffff)));
+    background: var(--bg, var(--bg-primary, var(--id-paper)));
+    color: var(--text, var(--text-primary, var(--id-ink)));
 }
 
 /* Sidebar */
 .admin-sidebar {
-    background: var(--surface, var(--bg-secondary, var(--palette-12121a)));
-    border-right: 1px solid var(--border, var(--palette-2a2a3a));
+    background: var(--surface, var(--bg-secondary, var(--id-surface-solid)));
+    border-right: 1px solid var(--border, var(--id-line));
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -41,7 +41,7 @@ dialog.modal[open] {
 }
 
 .admin-header svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .admin-nav {
@@ -68,7 +68,7 @@ dialog.modal[open] {
 }
 
 .admin-nav .nav-item.active {
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
@@ -92,7 +92,7 @@ dialog.modal[open] {
 }
 
 .back-link:hover {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 /* Main Content */
@@ -150,20 +150,20 @@ dialog.modal[open] {
 }
 
 .stat-icon.users {
-    background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
-    color: var(--palette-3b82f6);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 .stat-icon.groups {
-    background: color-mix(in srgb, var(--palette-10b981) 10%, transparent);
-    color: var(--palette-10b981);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 .stat-icon.bots {
-    background: color-mix(in srgb, var(--palette-a855f7) 10%, transparent);
-    color: var(--palette-a855f7);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 .stat-icon.storage {
-    background: color-mix(in srgb, var(--palette-f97316) 10%, transparent);
-    color: var(--palette-f97316);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    color: var(--id-warn-text);
 }
 
 .stat-content {
@@ -217,12 +217,12 @@ dialog.modal[open] {
 }
 
 .action-card:hover {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
     background: var(--surface-hover);
 }
 
 .action-card svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .action-card span {

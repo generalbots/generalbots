@@ -103,7 +103,7 @@ window.VibeMetrics = window.VibeMetrics || {
             html +=
                 '<div style="background: var(--bg, #0d1117); border: 1px solid var(--border, #222); border-radius: var(--id-radius-sm); padding: 10px 8px; text-align: center;">' +
                 '<div style="font-size: var(--id-text-lg); font-weight: 700; color: ' +
-                (c.cls === "vm-bad" ? "#f77" : "var(--accent, #84d669)") +
+                (c.cls === "vm-bad" ? "#f77" : "var(--id-accent, #84d669)") +
                 ';">' +
                 this.esc(c.value) +
                 "</div>" +
@@ -153,7 +153,7 @@ window.VibeMetrics = window.VibeMetrics || {
                     '<div style="height: 6px; border-radius: 3px; background: var(--border, #222); overflow: hidden;">' +
                     '<div style="height: 100%; width: ' +
                     pct +
-                    "%; background: var(--accent, #84d669);\"></div></div></div>";
+                    "%; background: var(--id-accent, #84d669);\"></div></div></div>";
             });
         }
         return html;

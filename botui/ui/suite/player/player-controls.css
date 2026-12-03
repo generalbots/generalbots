@@ -176,7 +176,7 @@
     }
 
     .playlist-row-delete:hover {
-        color: var(--palette-ef4444);
+        color: var(--id-danger-text);
         background: color-mix(in srgb, var(--id-danger) 12%, transparent);
     }
 
@@ -243,7 +243,7 @@
     }
 
     .playlist-item-remove:hover {
-        color: var(--palette-ef4444);
+        color: var(--id-danger-text);
     }
 
     .btn-icon {

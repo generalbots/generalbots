@@ -39,7 +39,7 @@
 }
 
 .btn-accent:hover {
-    background: var(--palette-059669);
+    background: var(--id-accent);
 }
 
 .btn-danger {
@@ -48,7 +48,7 @@
 }
 
 .btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 .btn-ghost {

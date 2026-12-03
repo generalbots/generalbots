@@ -7,8 +7,8 @@
         min-width: 44px;
         min-height: 44px;
         border-radius: 50%;
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
     }
 
     .week-days-header {
@@ -48,7 +48,7 @@
         justify-content: flex-end;
         padding-right: 8px;
         font-size: var(--text-2xs);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .week-grid {
@@ -81,7 +81,7 @@
 
     .month-header {
         border-bottom: 1px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
     }
 
     .month-weekdays {
@@ -94,7 +94,7 @@
         text-align: center;
         font-size: var(--text-2xs);
         font-weight: 600;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         text-transform: uppercase;
     }
 
@@ -115,7 +115,7 @@
     }
 
     .month-day:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .month-day:nth-child(7n) {
@@ -123,11 +123,11 @@
     }
 
     .month-day.other-month {
-        background: var(--muted);
+        background: var(--id-fill);
     }
 
     .month-day.other-month .month-day-number {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .month-day-number {
@@ -142,8 +142,8 @@
     }
 
     .month-day.today .month-day-number {
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
     }
 
     .month-day-events {
@@ -164,35 +164,35 @@
     }
 
     .month-event.blue {
-        background: color-mix(in srgb, var(--palette-3b82f6) 20%, transparent);
-        color: var(--palette-3b82f6);
+        background: color-mix(in srgb, var(--id-accent) 20%, transparent);
+        color: var(--id-accent-text);
     }
     .month-event.green {
         background: color-mix(in srgb, var(--id-success) 20%, transparent);
-        color: var(--palette-22c55e);
+        color: var(--id-success-text);
     }
     .month-event.red {
         background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
-        color: var(--palette-ef4444);
+        color: var(--id-danger-text);
     }
     .month-event.purple {
-        background: color-mix(in srgb, var(--palette-a855f7) 20%, transparent);
-        color: var(--palette-a855f7);
+        background: color-mix(in srgb, var(--id-accent) 20%, transparent);
+        color: var(--id-accent-text);
     }
     .month-event.orange {
-        background: color-mix(in srgb, var(--palette-f97316) 20%, transparent);
-        color: var(--palette-f97316);
+        background: color-mix(in srgb, var(--id-warn) 20%, transparent);
+        color: var(--id-warn-text);
     }
 
     .more-events {
         font-size: var(--text-2xs);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         padding: 2px 6px;
         cursor: pointer;
     }
 
     .more-events:hover {
-        color: var(--primary);
+        color: var(--id-accent-text);
     }
 
     /* Event in Week/Day View */
@@ -209,7 +209,7 @@
     }
 
     .calendar-event.blue {
-        background: color-mix(in srgb, var(--palette-3b82f6) 90%, transparent);
+        background: color-mix(in srgb, var(--id-accent) 90%, transparent);
         color: white;
     }
     .calendar-event.green {
@@ -221,11 +221,11 @@
         color: white;
     }
     .calendar-event.purple {
-        background: color-mix(in srgb, var(--palette-a855f7) 90%, transparent);
+        background: color-mix(in srgb, var(--id-accent) 90%, transparent);
         color: white;
     }
     .calendar-event.orange {
-        background: color-mix(in srgb, var(--palette-f97316) 90%, transparent);
+        background: color-mix(in srgb, var(--id-warn) 90%, transparent);
         color: white;
     }
 
@@ -247,7 +247,7 @@
         left: 60px;
         right: 0;
         height: 2px;
-        background: var(--destructive);
+        background: var(--id-danger);
         z-index: 20;
         pointer-events: none;
     }
@@ -260,14 +260,14 @@
         width: 10px;
         height: 10px;
         border-radius: 50%;
-        background: var(--destructive);
+        background: var(--id-danger);
     }
 
     /* Modal */
     .modal {
         position: fixed;
         inset: 0;
-        background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 50%, transparent);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -282,7 +282,7 @@
         width: 90%;
         max-width: 480px;
         max-height: 90vh;
-        background: var(--card);
+        background: var(--id-surface-solid);
         border-radius: var(--id-radius-control);
         overflow: hidden;
         display: flex;
@@ -327,7 +327,7 @@
     .form-group label {
         font-size: var(--text-2xs);
         font-weight: 500;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .form-row {
@@ -341,13 +341,13 @@
         font-weight: 600;
         border: none;
         background: transparent;
-        color: var(--foreground);
+        color: var(--id-ink);
         padding: 8px 0;
         outline: none;
     }
 
     .input-title::placeholder {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .event-form input[type="text"],
@@ -357,8 +357,8 @@
         padding: 10px 12px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--background);
-        color: var(--foreground);
+        background: var(--id-paper);
+        color: var(--id-ink);
         font-size: var(--id-text-sm);
     }
 
@@ -373,11 +373,11 @@
         padding: 0 12px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--background);
+        background: var(--id-paper);
     }
 
     .input-with-icon svg {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         flex-shrink: 0;
     }
 

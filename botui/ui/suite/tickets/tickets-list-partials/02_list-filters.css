@@ -3,15 +3,15 @@
     flex: 1;
     padding: 6px 10px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
     font-size: var(--text-2xs);
     cursor: pointer;
 }
 
 .list-filters select option {
-    background: var(--bg-primary, var(--palette-0a0a0a));
+    background: var(--bg-primary, var(--id-paper));
 }
 
 .tickets-list-body {
@@ -24,7 +24,7 @@
     display: flex;
     gap: 12px;
     padding: 14px 16px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
     cursor: pointer;
     transition: background 0.15s ease;
 }
@@ -35,7 +35,7 @@
 
 .ticket-item.selected {
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
-    border-left: 3px solid var(--accent, var(--palette-d4f505));
+    border-left: 3px solid var(--id-accent);
 }
 
 .ticket-priority {
@@ -45,19 +45,19 @@
 }
 
 .ticket-priority.low {
-    background: var(--palette-6b7280);
+    background: var(--id-muted);
 }
 
 .ticket-priority.medium {
-    background: var(--palette-3b82f6);
+    background: var(--id-accent);
 }
 
 .ticket-priority.high {
-    background: var(--palette-f59e0b);
+    background: var(--id-warn);
 }
 
 .ticket-priority.urgent {
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
 }
 
 .ticket-item-content {
@@ -75,7 +75,7 @@
 .ticket-item-number {
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--accent, var(--palette-d4f505));
+    color: var(--id-accent-text);
 }
 
 .ticket-item-time {
@@ -86,7 +86,7 @@
 .ticket-item-subject {
     font-size: var(--id-text-xs);
     font-weight: 500;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
     margin-bottom: 4px;
     white-space: nowrap;
     overflow: hidden;
@@ -145,7 +145,7 @@
     align-items: flex-start;
     justify-content: space-between;
     padding: 20px 24px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .ticket-detail-title {
@@ -154,7 +154,7 @@
 
 .ticket-detail-number {
     font-size: var(--text-2xs);
-    color: var(--accent, var(--palette-d4f505));
+    color: var(--id-accent-text);
     font-weight: 600;
     margin-bottom: 4px;
 }
@@ -162,7 +162,7 @@
 .ticket-detail-subject {
     font-size: var(--id-text-lg);
     font-weight: 600;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
     margin: 0 0 8px 0;
 }
 
@@ -190,37 +190,37 @@
 
 .status-badge.open {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    color: var(--palette-3b82f6);
+    color: var(--id-accent-text);
 }
 
 .status-badge.pending {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
 }
 
 .status-badge.resolved {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
 }
 
 .status-badge.closed {
     background: color-mix(in srgb, var(--id-muted) 15%, transparent);
-    color: var(--palette-6b7280);
+    color: var(--id-muted);
 }
 
 .priority-badge.low {
     background: color-mix(in srgb, var(--id-muted) 15%, transparent);
-    color: var(--palette-6b7280);
+    color: var(--id-muted);
 }
 
 .priority-badge.medium {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    color: var(--palette-3b82f6);
+    color: var(--id-accent-text);
 }
 
 .priority-badge.high {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

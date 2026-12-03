@@ -3,7 +3,7 @@
 .integrations-run-history {
     margin-top: 0.6rem;
     padding: 0.7rem;
-    border: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 28%, transparent));
+    border: 1px solid var(--integrations-border, color-mix(in srgb, var(--id-line) 28%, transparent));
     border-radius: var(--id-radius-sm);
 }
 
@@ -33,12 +33,12 @@
 }
 
 .integrations-run-history-list [aria-current="true"] {
-    outline: 2px solid var(--integrations-accent, var(--palette-2563eb));
+    outline: 2px solid var(--integrations-accent, var(--id-accent));
     outline-offset: 1px;
 }
 
 .integrations-run-outcome-view {
-    border-top: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 28%, transparent));
+    border-top: 1px solid var(--integrations-border, color-mix(in srgb, var(--id-line) 28%, transparent));
     padding-top: 0.5rem;
 }
 

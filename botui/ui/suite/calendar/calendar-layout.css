@@ -2,7 +2,7 @@
 
 
 .upcoming-event:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .upcoming-color {
@@ -26,7 +26,7 @@
 
 .upcoming-time {
     font-size: var(--text-2xs);
-    color: var(--muted-foreground);
+    color: var(--id-muted);
 }
 
 /* Main Calendar */
@@ -45,7 +45,7 @@
     justify-content: space-between;
     padding: 12px 20px;
     border-bottom: 1px solid var(--border);
-    background: var(--card);
+    background: var(--id-surface-solid);
 }
 
 .header-left {
@@ -58,8 +58,8 @@
     padding: 8px 16px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--background);
-    color: var(--foreground);
+    background: var(--id-paper);
+    color: var(--id-ink);
     font-size: var(--id-text-xs);
     font-weight: 500;
     cursor: pointer;
@@ -67,7 +67,7 @@
 }
 
 .btn-today:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .nav-buttons {
@@ -97,8 +97,8 @@
 .view-btn {
     padding: 8px 16px;
     border: none;
-    background: var(--background);
-    color: var(--foreground);
+    background: var(--id-paper);
+    color: var(--id-ink);
     font-size: var(--id-text-xs);
     cursor: pointer;
     transition: all 0.15s;
@@ -109,12 +109,12 @@
 }
 
 .view-btn:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .view-btn.active {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 /* Calendar Grid */
@@ -142,7 +142,7 @@
 .week-header {
     display: flex;
     border-bottom: 1px solid var(--border);
-    background: var(--card);
+    background: var(--id-surface-solid);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -163,7 +163,7 @@
 
 .day-name {
     font-size: var(--text-2xs);
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     text-transform: uppercase;
 }
 
@@ -181,8 +181,8 @@
     min-width: 44px;
     min-height: 44px;
     border-radius: 50%;
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .week-days-header {

@@ -22,7 +22,7 @@
 
 .post-actions button:hover {
     background: var(--surface-hover);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .comments-section {
@@ -53,7 +53,7 @@
     width: 32px;
     height: 32px;
     border: 3px solid var(--border);
-    border-top-color: var(--primary);
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
 }
@@ -174,7 +174,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: var(--primary);
+    background: var(--id-accent);
 }
 
 .author-info {
@@ -209,7 +209,7 @@
 
 .post-textarea:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .post-textarea::placeholder {

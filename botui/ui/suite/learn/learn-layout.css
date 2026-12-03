@@ -203,18 +203,18 @@
 }
 
 .difficulty-badge.beginner {
-    background: var(--palette-dcfce7);
-    color: var(--palette-166534);
+    background: var(--id-fill);
+    color: var(--id-success-text);
 }
 
 .difficulty-badge.intermediate {
-    background: var(--palette-fef3c7);
-    color: var(--palette-92400e);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
 }
 
 .difficulty-badge.advanced {
-    background: var(--palette-fee2e2);
-    color: var(--palette-991b1b);
+    background: var(--id-fill);
+    color: var(--id-danger-text);
 }
 
 /* Certificates Preview */
@@ -346,8 +346,8 @@
 }
 
 .tab .badge.warning {
-    background: var(--palette-fef3c7);
-    color: var(--palette-92400e);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
 }
 
 /* Search Box */
@@ -398,8 +398,8 @@
     gap: 16px;
     margin: 16px 24px;
     padding: 16px;
-    background: linear-gradient(135deg, var(--palette-fef3c7), var(--palette-fef9c3));
-    border: 1px solid var(--palette-f59e0b);
+    background: linear-gradient(135deg, var(--id-warn-soft), var(--id-warn-soft));
+    border: 1px solid var(--id-warn);
     border-radius: var(--id-radius-control);
 }
 
@@ -413,19 +413,19 @@
 
 .alert-content strong {
     display: block;
-    color: var(--palette-92400e);
+    color: var(--id-warn-text);
     margin-bottom: 4px;
 }
 
 .alert-content p {
     margin: 0;
     font-size: var(--id-text-sm);
-    color: var(--palette-78350f);
+    color: var(--id-warn-text);
 }
 
 .btn-primary-sm {
     padding: 8px 16px;
-    background: var(--palette-f59e0b);
+    background: var(--id-warn);
     color: white;
     border: none;
     border-radius: var(--id-radius-sm);
@@ -436,7 +436,7 @@
 }
 
 .btn-primary-sm:hover {
-    background: var(--palette-d97706);
+    background: var(--id-warn);
 }
 /* Tab Content */
 .tab-content {

@@ -2,11 +2,11 @@
 
 
 .status-dot.status-completed {
-    background: var(--success, var(--success, var(--palette-22c55e)));
+    background: var(--success, var(--success, var(--id-success)));
 }
 
 .status-dot.status-error {
-    background: var(--error, var(--error, var(--palette-ef4444)));
+    background: var(--error, var(--error, var(--id-danger)));
 }
 
 @keyframes pulse-status-dot {
@@ -42,18 +42,18 @@
     gap: 10px;
     padding: 14px 18px;
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 15%, transparent));
-    border: 2px solid var(--error, var(--error, var(--palette-ef4444)));
+    border: 2px solid var(--error, var(--error, var(--id-danger)));
     border-radius: var(--id-radius-sm);
     margin-bottom: 16px;
 }
 
 .error-icon {
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
     font-size: 1.1rem;
 }
 
 .error-text {
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
     font-size: 0.85rem;
 }
 
@@ -74,7 +74,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--primary, var(--palette-c5f82a));
+    background: var(--id-accent);
 }
 
 .status-indicator.active {
@@ -91,7 +91,7 @@
     font-size: 0.85rem;
     margin-left: auto;
     padding: 4px 10px;
-    background: var(--surface-hover, var(--palette-1e1e1e));
+    background: var(--surface-hover, var(--id-fill));
     border-radius: var(--id-radius-sm);
 }
 
@@ -102,15 +102,15 @@
 
 .progress-bar-rich {
     height: 10px;
-    background: var(--surface, var(--palette-161616));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: var(--id-radius-sm);
     overflow: hidden;
-    border: 2px solid var(--border, var(--palette-2a2a2a));
+    border: 2px solid var(--border, var(--id-line));
 }
 
 .progress-fill-rich {
     height: 100%;
-    background: var(--primary, var(--palette-c5f82a));
+    background: var(--id-accent);
     border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
     box-shadow: 0 0 8px rgba(197, 248, 42, 0.4);
@@ -156,15 +156,15 @@
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
-    background: var(--surface-hover, var(--palette-1e1e1e));
-    border: 2px solid var(--border, var(--palette-2a2a2a));
+    background: var(--surface-hover, var(--id-fill));
+    border: 2px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     cursor: pointer;
     transition: background 0.2s;
 }
 
 .log-group-header:hover {
-    background: var(--surface-active, var(--palette-252525));
+    background: var(--surface-active, var(--id-accent-soft));
 }
 
 .log-group-name {
@@ -181,7 +181,7 @@
 
 .log-step-badge {
     padding: 4px 12px;
-    background: var(--primary, var(--palette-c5f82a));
+    background: var(--id-accent);
     color: var(--bg, var(--id-ink));
     font-size: 0.75rem;
     font-weight: 700;
@@ -193,18 +193,18 @@
     font-size: 0.75rem;
     font-weight: 600;
     border-radius: var(--id-radius-sm);
-    background: var(--surface-active, var(--palette-252525));
+    background: var(--surface-active, var(--id-accent-soft));
     color: var(--text-secondary, var(--id-muted));
 }
 
 .log-status-badge.completed {
     background: var(--success-light, color-mix(in srgb, var(--id-success) 15%, transparent));
-    color: var(--success, var(--success, var(--palette-22c55e)));
+    color: var(--success, var(--success, var(--id-success-text)));
 }
 
 .log-group-items {
     padding: 12px 0 0 20px;
-    border-left: 3px solid var(--border, var(--palette-2a2a2a));
+    border-left: 3px solid var(--border, var(--id-line));
     margin-left: 16px;
     margin-top: 10px;
 }
@@ -214,8 +214,8 @@
     align-items: center;
     gap: 12px;
     padding: 10px 14px;
-    background: var(--surface, var(--palette-161616));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     margin-bottom: 8px;
 }

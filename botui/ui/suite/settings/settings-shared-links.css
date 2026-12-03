@@ -3,17 +3,17 @@
 .shared-links-reach-note {
     margin: 0 0 18px;
     padding: 14px 16px;
-    border: 1px solid var(--palette-f59e0b);
+    border: 1px solid var(--id-warn);
     border-left-width: 4px;
     border-radius: var(--id-radius-sm);
     background: color-mix(in srgb, var(--id-accent) 10%, transparent);
-    color: var(--text, var(--palette-e5e7eb));
+    color: var(--text, var(--id-ink));
     font-size: var(--id-text-xs);
     line-height: 1.55;
 }
 
 .shared-links-reach-note strong {
-    color: var(--palette-fbbf24);
+    color: var(--id-warn-text);
 }
 
 .shared-links-tiers {
@@ -45,12 +45,12 @@
 .shared-tier-title h2 {
     margin: 0 0 4px;
     font-size: var(--id-text-lg);
-    color: var(--text, var(--palette-e5e7eb));
+    color: var(--text, var(--id-ink));
 }
 
 .shared-tier-title p {
     margin: 0;
-    color: var(--text-secondary, var(--palette-9ca3af));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--id-text-xs);
 }
 
@@ -62,9 +62,9 @@
     height: 28px;
     flex: 0 0 auto;
     border-radius: 50%;
-    background: var(--surface-2, var(--palette-2a2a2a));
-    border: 1px solid var(--border, var(--palette-334155));
-    color: var(--text-secondary, var(--palette-9ca3af));
+    background: var(--surface-2, var(--id-fill));
+    border: 1px solid var(--border, var(--id-line));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--id-text-xs);
     font-weight: 700;
 }
@@ -76,7 +76,7 @@
     flex: 0 0 auto;
     padding: 4px 10px;
     border-radius: var(--id-radius-pill);
-    border: 1px solid var(--border, var(--palette-334155));
+    border: 1px solid var(--border, var(--id-line));
     font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -93,21 +93,21 @@
 .shared-status-ready {
     border-color: color-mix(in srgb, var(--id-success) 45%, transparent);
     background: color-mix(in srgb, var(--id-success) 12%, transparent);
-    color: var(--palette-4ade80);
+    color: var(--id-success-text);
 }
 
 .shared-status-pending {
-    color: var(--text-secondary, var(--palette-9ca3af));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .shared-status-warn {
     border-color: color-mix(in srgb, var(--id-accent) 45%, transparent);
     background: color-mix(in srgb, var(--id-accent) 12%, transparent);
-    color: var(--palette-fbbf24);
+    color: var(--id-warn-text);
 }
 
 .shared-status-off {
-    color: var(--text-secondary, var(--palette-9ca3af));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .shared-url-row {
@@ -116,14 +116,14 @@
     gap: 12px;
     margin-top: 12px;
     padding: 10px 12px;
-    border: 1px solid var(--border, var(--palette-334155));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    background: var(--bg, var(--palette-0f172a));
+    background: var(--bg, var(--id-paper));
 }
 
 .shared-url-label {
     flex: 0 0 110px;
-    color: var(--text-secondary, var(--palette-9ca3af));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
 }
 
@@ -131,7 +131,7 @@
 .shared-config code {
     font-family: "Fira Code", monospace;
     font-size: var(--text-2xs);
-    color: var(--text, var(--palette-e5e7eb));
+    color: var(--text, var(--id-ink));
     overflow-wrap: anywhere;
 }
 
@@ -146,7 +146,7 @@
 
 .shared-tier-detail {
     margin: 12px 0 0;
-    color: var(--text-secondary, var(--palette-9ca3af));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--id-text-xs);
     line-height: 1.5;
 }
@@ -154,20 +154,20 @@
 .shared-config {
     margin-top: 16px;
     padding-top: 14px;
-    border-top: 1px solid var(--border, var(--palette-334155));
+    border-top: 1px solid var(--border, var(--id-line));
 }
 
 .shared-config h3 {
     margin: 0 0 8px;
     font-size: var(--id-text-xs);
     font-weight: 600;
-    color: var(--text, var(--palette-e5e7eb));
+    color: var(--text, var(--id-ink));
 }
 
 .shared-config p,
 .shared-steps {
     margin: 0 0 10px;
-    color: var(--text-secondary, var(--palette-9ca3af));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--id-text-xs);
     line-height: 1.6;
 }
@@ -183,9 +183,9 @@
 .shared-config pre {
     margin: 8px 0 0;
     padding: 9px 12px;
-    border: 1px solid var(--border, var(--palette-334155));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    background: var(--palette-0b0f14);
+    background: var(--id-paper);
     overflow-x: auto;
 }
 
@@ -202,7 +202,7 @@
 }
 
 .shared-links-checked {
-    color: var(--text-secondary, var(--palette-9ca3af));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
 }
 

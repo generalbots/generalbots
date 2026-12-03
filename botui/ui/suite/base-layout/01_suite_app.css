@@ -126,7 +126,7 @@
     background: var(--id-accent);
     border: none;
     border-radius: var(--id-radius-sm);
-    color: var(--palette-000000);
+    color: var(--id-ink);
     font-family: var(--id-font-sans);
     font-size: var(--id-text-xs);
     font-weight: 600;
@@ -135,7 +135,7 @@
 }
 
 .topbar-btn-primary:hover {
-    background: var(--palette-d4ff4a);
+    background: var(--id-success);
     box-shadow: 0 0 20px var(--id-accent-glow);
 }
 
@@ -282,7 +282,7 @@
 
 .ai-message.user .ai-message-bubble {
     background: var(--id-accent);
-    color: var(--palette-000000);
+    color: var(--id-ink);
     border-bottom-right-radius: var(--id-radius-sm);
 }
 
@@ -296,7 +296,7 @@
     display: inline-block;
     padding: 8px 12px;
     background: var(--id-accent);
-    color: var(--palette-000000);
+    color: var(--id-ink);
     border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 500;
@@ -307,7 +307,7 @@
 }
 
 .ai-message-action:hover {
-    background: var(--palette-d4ff4a);
+    background: var(--id-success);
 }
 
 .ai-typing-indicator {

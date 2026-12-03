@@ -15,7 +15,7 @@
 
             .insight-label {
                 font-size: var(--text-2xs);
-                color: var(--text-secondary, var(--palette-94a3b8));
+                color: var(--text-secondary, var(--id-muted));
             }
 
             .insight-value {
@@ -34,7 +34,7 @@
             }
 
             .suggested-reply:hover {
-                background: var(--border-light, var(--palette-475569));
+                background: var(--border-light, var(--id-line-soft));
             }
 
             .suggested-reply-text {
@@ -51,12 +51,12 @@
 
             .suggestion-confidence {
                 font-size: var(--text-2xs);
-                color: var(--success, var(--palette-10b981));
+                color: var(--success, var(--id-success-text));
             }
 
             .suggestion-source {
                 font-size: var(--text-2xs);
-                color: var(--text-tertiary, var(--palette-64748b));
+                color: var(--text-tertiary, var(--id-muted));
             }
 
             /* Customer Details */
@@ -68,7 +68,7 @@
                 font-size: var(--text-2xs);
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
-                color: var(--text-tertiary, var(--palette-64748b));
+                color: var(--text-tertiary, var(--id-muted));
                 margin-bottom: 4px;
             }
 
@@ -78,7 +78,7 @@
             }
 
             .detail-value a {
-                color: var(--primary, var(--palette-3b82f6));
+                color: var(--id-accent-text);
                 text-decoration: none;
             }
 
@@ -89,7 +89,7 @@
             /* Conversation History */
             .history-item {
                 padding: 12px;
-                background: var(--surface-hover, var(--palette-334155));
+                background: var(--surface-hover, var(--id-fill));
                 border-radius: var(--id-radius-sm);
                 margin-bottom: 8px;
                 cursor: pointer;
@@ -97,7 +97,7 @@
             }
 
             .history-item:hover {
-                background: var(--border-light, var(--palette-475569));
+                background: var(--border-light, var(--id-line-soft));
             }
 
             .history-header {
@@ -115,7 +115,7 @@
                 font-size: var(--text-2xs);
                 padding: 2px 6px;
                 border-radius: var(--id-radius-sm);
-                background: var(--success, var(--palette-10b981));
+                background: var(--success, var(--id-success));
                 color: white;
             }
 
@@ -135,18 +135,18 @@
             }
 
             .sentiment-positive {
-                background: color-mix(in srgb, var(--palette-10b981) 20%, transparent);
-                color: var(--success, var(--palette-10b981));
+                background: color-mix(in srgb, var(--id-accent) 20%, transparent);
+                color: var(--success, var(--id-success-text));
             }
 
             .sentiment-neutral {
-                background: var(--border-light, var(--palette-475569));
-                color: var(--text-secondary, var(--palette-94a3b8));
+                background: var(--border-light, var(--id-line-soft));
+                color: var(--text-secondary, var(--id-muted));
             }
 
             .sentiment-negative {
                 background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
-                color: var(--error, var(--palette-ef4444));
+                color: var(--error, var(--id-danger-text));
             }
 
             /* Tags */
@@ -159,9 +159,9 @@
             .tag {
                 font-size: var(--text-2xs);
                 padding: 4px 8px;
-                background: var(--border-light, var(--palette-475569));
+                background: var(--border-light, var(--id-line-soft));
                 border-radius: var(--id-radius-sm);
-                color: var(--text-secondary, var(--palette-94a3b8));
+                color: var(--text-secondary, var(--id-muted));
             }
 
             /* Transfer Modal */
@@ -183,8 +183,8 @@
             }
 
             .modal {
-                background: var(--surface, var(--palette-1e293b));
-                border: 1px solid var(--border, var(--palette-334155));
+                background: var(--surface, var(--id-surface-solid));
+                border: 1px solid var(--border, var(--id-line));
                 border-radius: var(--id-radius-panel);
                 width: 100%;
                 max-width: 400px;
@@ -194,7 +194,7 @@
 
             .modal-header {
                 padding: 20px;
-                border-bottom: 1px solid var(--border, var(--palette-334155));
+                border-bottom: 1px solid var(--border, var(--id-line));
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
@@ -212,8 +212,8 @@
                 min-height: 44px;
                 border: none;
                 border-radius: var(--id-radius-sm);
-                background: var(--surface-hover, var(--palette-334155));
-                color: var(--text-secondary, var(--palette-94a3b8));
+                background: var(--surface-hover, var(--id-fill));
+                color: var(--text-secondary, var(--id-muted));
                 cursor: pointer;
                 display: flex;
                 align-items: center;

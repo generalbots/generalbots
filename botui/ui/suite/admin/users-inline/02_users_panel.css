@@ -55,8 +55,8 @@
 }
 
 .tab-btn.active {
-    color: var(--primary);
-    border-bottom-color: var(--primary);
+    color: var(--id-accent-text);
+    border-bottom-color: var(--id-accent);
 }
 
 .panel-content {
@@ -71,7 +71,7 @@
     border: none;
     border-radius: var(--id-radius-panel);
     background: var(--surface);
-    box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 25%, transparent);
+    box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 25%, transparent);
     max-width: 560px;
     width: 90%;
 }
@@ -81,7 +81,7 @@
 }
 
 .modal::backdrop {
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 .modal-header {
@@ -104,7 +104,7 @@
 }
 
 .warning-icon {
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
     margin-bottom: 16px;
 }
 
@@ -135,7 +135,7 @@
 }
 
 .form-group label .required {
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .form-group input,
@@ -153,7 +153,7 @@
 .form-group input:focus,
 .form-group select:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .checkbox-label {
@@ -211,7 +211,7 @@
 
 .btn-danger {
     padding: 10px 20px;
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
     color: white;
     border: none;
     border-radius: var(--id-radius-sm);
@@ -221,7 +221,7 @@
 }
 
 .btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -90,7 +90,7 @@
 }
 
 .docs-status.gb-state-error {
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .docs-freshness {
@@ -100,7 +100,7 @@
 }
 
 .docs-freshness.docs-stale {
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
     font-weight: 600;
 }
 
@@ -172,7 +172,7 @@
 }
 
 .docs-message.gb-state-error {
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .docs-loading {

@@ -46,7 +46,7 @@
 }
 
 .detail-header h3 svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .detail-header select {
@@ -77,8 +77,8 @@
 
 .refresh-btn:hover {
     background: var(--surface-hover);
-    color: var(--primary);
-    border-color: var(--primary);
+    color: var(--id-accent-text);
+    border-color: var(--id-accent);
 }
 
 .detail-content {
@@ -137,7 +137,7 @@
 
 .usage-fill {
     height: 100%;
-    background: var(--primary);
+    background: var(--id-accent);
     border-radius: var(--id-radius-sm);
     transition: width 0.5s ease;
 }
@@ -206,7 +206,7 @@
 
 .process-status.sleeping {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .process-status.stopped {

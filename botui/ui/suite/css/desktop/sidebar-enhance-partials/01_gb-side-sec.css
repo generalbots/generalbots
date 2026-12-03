@@ -7,7 +7,7 @@
 /* ── Section wrapper ── */
 .gb-side-sec {
   padding: 0 8px 10px;
-  border-bottom: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 8%, transparent));
+  border-bottom: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 8%, transparent));
   flex-shrink: 0;
 }
 
@@ -44,7 +44,7 @@
 }
 
 .gb-side-pin:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
   color: var(--text);
   transform: translateY(-1px);
 }
@@ -68,15 +68,15 @@
 }
 
 .gb-side-pin-plus {
-  border: 1px dashed var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 22%, transparent));
-  color: var(--primary, var(--accent, var(--primary)));
+  border: 1px dashed var(--shell-border, color-mix(in srgb, var(--id-line) 22%, transparent));
+  color: var(--id-accent-text, var(--id-accent-text));
   font-size: var(--text-md);
   font-weight: 600;
 }
 
 .gb-side-pin-plus:hover {
-  border-color: var(--primary, var(--accent, var(--primary)));
-  color: var(--primary, var(--accent, var(--primary)));
+  border-color: var(--id-accent, var(--id-accent));
+  color: var(--id-accent-text, var(--id-accent-text));
 }
 
 /* ── 2. Workspace cards ── */
@@ -87,19 +87,19 @@
   padding: 8px 10px;
   border-radius: 9px;
   cursor: pointer;
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
-  background: var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 3%, transparent));
+  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 10%, transparent));
+  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 3%, transparent));
   transition: background 140ms, border-color 140ms;
   user-select: none;
 }
 
 .gb-side-ws-card:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 8%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
 }
 
 .gb-side-ws-card.active {
-  border-color: var(--accent, var(--primary));
-  background: color-mix(in srgb, var(--palette-84d669) 8%, transparent);
+  border-color: var(--id-accent);
+  background: color-mix(in srgb, var(--id-accent) 8%, transparent);
 }
 
 .gb-side-ws-dot {
@@ -112,8 +112,8 @@
 }
 
 .gb-side-ws-card.active .gb-side-ws-dot {
-  background: var(--accent, var(--primary));
-  box-shadow: 0 0 8px var(--accent, var(--primary));
+  background: var(--id-accent);
+  box-shadow: 0 0 8px var(--id-accent);
 }
 
 .gb-side-ws-name {
@@ -151,8 +151,8 @@
   margin: 0 10px 8px;
   padding: 6px 10px;
   border-radius: 8px;
-  background: var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 5%, transparent));
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
+  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 10%, transparent));
   color: var(--text-secondary);
 }
 
@@ -193,7 +193,7 @@
 }
 
 .gb-file-item:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 8%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
 }
 
 .gb-file-icon {
@@ -203,7 +203,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--primary, var(--accent, var(--primary)));
+  color: var(--id-accent-text, var(--id-accent-text));
   font-size: var(--text-xs);
 }
 

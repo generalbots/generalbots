@@ -10,28 +10,28 @@
 }
 
 .file-icon.folder {
-    background: color-mix(in srgb, var(--palette-f97316) 10%, transparent);
-    color: var(--palette-f97316);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    color: var(--id-warn-text);
 }
 
 .file-icon.document {
-    background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
-    color: var(--palette-3b82f6);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 
 .file-icon.image {
-    background: color-mix(in srgb, var(--palette-a855f7) 10%, transparent);
-    color: var(--palette-a855f7);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 
 .file-icon.video {
     background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .file-icon.audio {
     background: color-mix(in srgb, var(--id-success) 10%, transparent);
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
 }
 
 .file-meta {
@@ -83,7 +83,7 @@
 
 .file-list-item.selected,
 .drive-file-item.selected {
-    background: var(--primary-light, color-mix(in srgb, var(--palette-6366f1) 10%, transparent));
+    background: var(--primary-light, color-mix(in srgb, var(--id-accent) 10%, transparent));
 }
 
 .file-list-name,
@@ -175,20 +175,20 @@
 .search-box input {
     width: 100%;
     padding: 8px 12px 8px 40px;
-    border: 1px solid var(--border, var(--palette-2a2a3a));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    background: var(--surface, var(--palette-12121a));
-    color: var(--text, var(--palette-ffffff));
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
     font-size: var(--id-text-sm);
 }
 
 .search-box input:focus {
     outline: none;
-    border-color: var(--primary, var(--palette-3b82f6));
+    border-color: var(--id-accent);
 }
 
 .search-box input::placeholder {
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 /* #1638 — keyboard hint for the always-visible Drive search box. */
@@ -201,11 +201,11 @@
     top: 50%;
     transform: translateY(-50%);
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-6b6b80));
-    border: 1px solid var(--border, var(--palette-2a2a3a));
+    color: var(--text-secondary, var(--id-muted));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     padding: 1px 5px;
-    background: var(--surface-2, var(--palette-1a1a24));
+    background: var(--surface-2, var(--id-fill));
     pointer-events: none;
 }
 
@@ -229,15 +229,15 @@
     flex-direction: column;
     align-items: center;
     padding: 40px 60px;
-    border: 3px dashed var(--primary, var(--palette-3b82f6));
+    border: 3px dashed var(--id-accent);
     border-radius: var(--id-radius-panel);
-    background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
-    color: var(--text, var(--palette-ffffff));
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--text, var(--id-ink));
 }
 
 .drop-zone svg {
     margin-bottom: 16px;
-    color: var(--primary, var(--palette-3b82f6));
+    color: var(--id-accent-text);
 }
 
 .drop-zone p {

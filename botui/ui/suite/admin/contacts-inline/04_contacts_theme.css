@@ -1,49 +1,49 @@
         /* CSS Variables for theming */
         :root {
-            --bg-primary: var(--palette-ffffff);
-            --bg-secondary: var(--palette-f9fafb);
-            --bg-tertiary: var(--palette-f3f4f6);
-            --bg-hover: var(--palette-f3f4f6);
-            --text-primary: var(--palette-111827);
-            --text-secondary: var(--palette-6b7280);
-            --border-color: var(--palette-e5e7eb);
-            --accent-color: var(--palette-3b82f6);
-            --accent-hover: var(--palette-2563eb);
-            --accent-bg: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
+            --bg-primary: var(--id-paper);
+            --bg-secondary: var(--id-surface-solid);
+            --bg-tertiary: var(--id-fill);
+            --bg-hover: var(--id-fill);
+            --text-primary: var(--id-ink);
+            --text-secondary: var(--id-muted);
+            --border-color: var(--id-line);
+            --accent-color: var(--id-accent);
+            --accent-hover: var(--id-accent-hover);
+            --accent-bg: color-mix(in srgb, var(--id-accent) 10%, transparent);
         }
 
         @media (prefers-color-scheme: dark) {
             :root {
-                --bg-primary: var(--palette-111827);
-                --bg-secondary: var(--palette-1f2937);
-                --bg-tertiary: var(--palette-374151);
-                --bg-hover: var(--palette-374151);
-                --text-primary: var(--palette-f9fafb);
-                --text-secondary: var(--palette-9ca3af);
-                --border-color: var(--palette-374151);
-                --accent-color: var(--palette-60a5fa);
-                --accent-hover: var(--palette-3b82f6);
-                --accent-bg: color-mix(in srgb, var(--palette-60a5fa) 10%, transparent);
+                --bg-primary: var(--id-paper);
+                --bg-secondary: var(--id-surface-solid);
+                --bg-tertiary: var(--id-fill);
+                --bg-hover: var(--id-fill);
+                --text-primary: var(--id-ink);
+                --text-secondary: var(--id-muted);
+                --border-color: var(--id-line);
+                --accent-color: var(--id-accent);
+                --accent-hover: var(--id-accent-hover);
+                --accent-bg: color-mix(in srgb, var(--id-accent) 10%, transparent);
             }
 
             .contact-status.active {
                 background: color-mix(in srgb, var(--id-success) 20%, transparent);
-                color: var(--palette-4ade80);
+                color: var(--id-success-text);
             }
 
             .contact-status.lead {
-                background: color-mix(in srgb, var(--palette-f59e0b) 20%, transparent);
-                color: var(--palette-fbbf24);
+                background: color-mix(in srgb, var(--id-warn) 20%, transparent);
+                color: var(--id-warn-text);
             }
 
             .contact-status.customer {
-                background: color-mix(in srgb, var(--palette-3b82f6) 20%, transparent);
-                color: var(--palette-60a5fa);
+                background: color-mix(in srgb, var(--id-accent) 20%, transparent);
+                color: var(--id-accent-text);
             }
 
             .contact-status.prospect {
-                background: color-mix(in srgb, var(--palette-8b5cf6) 20%, transparent);
-                color: var(--palette-a78bfa);
+                background: color-mix(in srgb, var(--id-accent) 20%, transparent);
+                color: var(--id-accent-text);
             }
         }
 

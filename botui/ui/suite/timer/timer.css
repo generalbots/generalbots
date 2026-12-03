@@ -7,8 +7,8 @@
     height: 100%;
     padding: 20px;
     gap: 14px;
-    background: var(--bg, var(--palette-f7f8fa));
-    color: var(--text, var(--palette-1f2430));
+    background: var(--bg, var(--id-paper));
+    color: var(--text, var(--id-ink));
 }
 .gb-timer .timer-modes { display: flex; gap: 8px; }
 .gb-timer .timer-mode {
@@ -18,15 +18,15 @@
     padding: 7px 16px;
     font-size: var(--text-2xs);
     cursor: pointer;
-    color: var(--text, var(--palette-1f2430));
+    color: var(--text, var(--id-ink));
 }
-.gb-timer .timer-mode.active { background: var(--primary); border-color: var(--primary); color: var(--id-surface-solid); }
+.gb-timer .timer-mode.active { background: var(--id-accent); border-color: var(--id-accent); color: var(--id-on-accent); }
 .gb-timer .timer-display {
     font-size: var(--text-6xl);
     font-weight: 200;
     font-variant-numeric: tabular-nums;
     letter-spacing: 2px;
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 .gb-timer .timer-controls { display: flex; gap: 10px; }
 .gb-timer .timer-btn {
@@ -37,9 +37,9 @@
     font-weight: 600;
     cursor: pointer;
 }
-.gb-timer .timer-start { background: var(--primary); color: var(--id-surface-solid); }
+.gb-timer .timer-start { background: var(--id-accent); color: var(--id-on-accent); }
 .gb-timer .timer-start.running { background: var(--error); }
-.gb-timer .timer-reset { background: var(--surface-hover, color-mix(in srgb, var(--id-ink) 8%, transparent)); color: var(--text, var(--palette-1f2430)); }
+.gb-timer .timer-reset { background: var(--surface-hover, color-mix(in srgb, var(--id-ink) 8%, transparent)); color: var(--text, var(--id-ink)); }
 .gb-timer .timer-label { font-size: var(--id-text-xs); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.08em; }
 .gb-timer .timer-sessions { font-size: var(--text-2xs); color: var(--text-tertiary); }
 

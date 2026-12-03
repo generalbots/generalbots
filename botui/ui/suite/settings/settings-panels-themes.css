@@ -10,7 +10,7 @@
 
 .theme-option.active .theme-preview,
 .theme-option input:checked + .theme-preview {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 /* Theme preview internal structure */
@@ -35,81 +35,81 @@
 
 /* Theme-specific preview colors */
 .theme-preview.dark {
-    background: var(--palette-0f172a);
+    background: var(--id-paper);
 }
 .theme-preview.dark .preview-sidebar {
-    background: var(--palette-1e293b);
+    background: var(--id-surface-solid);
 }
 .theme-preview.dark .preview-header {
-    background: var(--palette-334155);
+    background: var(--id-surface-solid);
 }
 .theme-preview.dark .preview-body {
-    background: var(--palette-1e293b);
+    background: var(--id-surface-solid);
 }
 
 .theme-preview.light {
-    background: var(--palette-f8fafc);
+    background: var(--id-paper);
 }
 .theme-preview.light .preview-sidebar {
-    background: var(--palette-e2e8f0);
+    background: var(--id-fill);
 }
 .theme-preview.light .preview-header {
-    background: var(--palette-cbd5e1);
+    background: var(--id-fill);
 }
 .theme-preview.light .preview-body {
-    background: var(--palette-f1f5f9);
+    background: var(--id-fill);
 }
 
 .theme-preview.blue {
-    background: var(--palette-0c1929);
+    background: var(--id-paper);
 }
 .theme-preview.blue .preview-sidebar {
-    background: var(--palette-1a2f47);
+    background: var(--id-accent);
 }
 .theme-preview.blue .preview-header {
-    background: var(--palette-2d4a6f);
+    background: var(--id-accent);
 }
 .theme-preview.blue .preview-body {
-    background: var(--palette-1a2f47);
+    background: var(--id-accent);
 }
 
 .theme-preview.purple {
-    background: var(--palette-1a0a2e);
+    background: var(--id-paper);
 }
 .theme-preview.purple .preview-sidebar {
-    background: var(--palette-2d1b4e);
+    background: var(--id-accent);
 }
 .theme-preview.purple .preview-header {
-    background: var(--palette-4c2f7e);
+    background: var(--id-accent);
 }
 .theme-preview.purple .preview-body {
-    background: var(--palette-2d1b4e);
+    background: var(--id-accent);
 }
 
 .theme-preview.green {
-    background: var(--palette-0a1f15);
+    background: var(--id-paper);
 }
 .theme-preview.green .preview-sidebar {
-    background: var(--palette-14332a);
+    background: var(--id-surface-solid);
 }
 .theme-preview.green .preview-header {
-    background: var(--palette-28604f);
+    background: var(--id-accent);
 }
 .theme-preview.green .preview-body {
-    background: var(--palette-14332a);
+    background: var(--id-surface-solid);
 }
 
 .theme-preview.orange {
-    background: var(--palette-1a1008);
+    background: var(--id-paper);
 }
 .theme-preview.orange .preview-sidebar {
-    background: var(--palette-2d1c0f);
+    background: var(--id-paper);
 }
 .theme-preview.orange .preview-header {
-    background: var(--palette-5c3a1e);
+    background: var(--id-warn);
 }
 .theme-preview.orange .preview-body {
-    background: var(--palette-2d1c0f);
+    background: var(--id-paper);
 }
 
 @media (prefers-reduced-motion: reduce) {

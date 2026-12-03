@@ -49,11 +49,11 @@
     align-items: center;
     gap: 8px;
     padding: 10px 14px;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: var(--id-radius-panel);
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
     max-width: none;
-    color: var(--text-secondary, var(--palette-9aa0aa));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--id-text-xs);
 }
 
@@ -62,8 +62,8 @@
     width: 13px;
     height: 13px;
     flex: 0 0 auto;
-    border: 2px solid color-mix(in srgb, var(--accent, var(--palette-2563eb)) 28%, transparent);
-    border-top-color: var(--accent, var(--palette-2563eb));
+    border: 2px solid color-mix(in srgb, var(--id-accent) 28%, transparent);
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: thinkingSpin 0.8s linear infinite;
 }
@@ -90,7 +90,7 @@
 .thinking-dot {
     width: 8px;
     height: 8px;
-    background: var(--accent, var(--palette-2563eb));
+    background: var(--id-accent);
     border-radius: 50%;
     animation: bounce 1.4s infinite ease-in-out;
 }
@@ -127,8 +127,8 @@
     left: 0;
     right: 0;
     padding: 8px 16px;
-    background: var(--warning, var(--palette-f59e0b));
-    color: var(--palette-000000);
+    background: var(--warning, var(--id-warn));
+    color: var(--id-ink);
     font-size: var(--text-2xs);
     font-weight: 500;
     display: flex;
@@ -149,7 +149,7 @@
 }
 
 .connection-status.connected {
-    background: var(--success, var(--palette-22c55e));
+    background: var(--success, var(--id-success));
 }
 
 .connection-status.connected .connection-status-dot {
@@ -157,7 +157,7 @@
 }
 
 .connection-status.disconnected {
-    background: var(--error, var(--palette-ef4444));
+    background: var(--error, var(--id-danger));
     color: white;
 }
 
@@ -166,7 +166,7 @@
 }
 
 .connection-status.connecting {
-    background: var(--warning, var(--palette-f59e0b));
+    background: var(--warning, var(--id-warn));
 }
 
 /* Light theme message styles */
@@ -186,14 +186,14 @@
     width: 12px;
     height: 12px;
     background: inherit;
-    border-left: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-bottom: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    border-left: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-bottom: 1px solid var(--border, var(--border-color, var(--id-line)));
     transform: rotate(45deg);
     border-radius: 0 0 0 var(--id-radius-sm);
 }
 
 .message.bot:hover .message-content::before {
-    background: var(--surface-hover, color-mix(in srgb, var(--palette-000000) 5%, transparent));
+    background: var(--surface-hover, color-mix(in srgb, var(--id-paper) 5%, transparent));
 }
 
 .message.user .message-content {
@@ -201,7 +201,7 @@
 }
 
 .message.user:hover .message-content {
-    background: var(--accent-hover, var(--palette-1d4ed8));
+    background: var(--accent-hover, var(--id-accent-hover));
 }
 
 /* Messages container for light theme */
@@ -215,7 +215,7 @@
     top: 8px;
     right: 8px;
     padding: 4px 12px;
-    background: var(--accent, var(--palette-2563eb));
+    background: var(--id-accent);
     color: var(--id-on-accent);
     font-size: var(--text-2xs);
     font-weight: 500;
@@ -233,7 +233,7 @@
 }
 
 .new-message-indicator:hover {
-    background: var(--accent-hover, var(--palette-1d4ed8));
+    background: var(--accent-hover, var(--id-accent-hover));
 }
 
 /* Typing Indicator */
@@ -242,15 +242,15 @@
     align-items: center;
     gap: 4px;
     padding: 8px 12px;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: var(--id-radius-control);
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
 }
 
 .typing-indicator span {
     width: 6px;
     height: 6px;
-    background: var(--text-secondary, var(--palette-888888));
+    background: var(--text-secondary, var(--id-muted));
     border-radius: 50%;
     animation: typing 1.4s infinite ease-in-out;
 }
@@ -292,7 +292,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-secondary, var(--palette-888888));
+  color: var(--text-secondary, var(--id-muted));
   font-style: italic;
 }
 
@@ -302,9 +302,9 @@
   gap: 4px;
   width: 24px;
   height: 8px;
-  background-image: radial-gradient(circle, var(--accent, var(--palette-2563eb)) 2px, transparent 2px),
-                    radial-gradient(circle, var(--accent, var(--palette-2563eb)) 2px, transparent 2px),
-                    radial-gradient(circle, var(--accent, var(--palette-2563eb)) 2px, transparent 2px);
+  background-image: radial-gradient(circle, var(--id-accent) 2px, transparent 2px),
+                    radial-gradient(circle, var(--id-accent) 2px, transparent 2px),
+                    radial-gradient(circle, var(--id-accent) 2px, transparent 2px);
   background-size: 8px 8px;
   background-position: 0 50%, 50% 50%, 100% 50%;
   background-repeat: no-repeat;

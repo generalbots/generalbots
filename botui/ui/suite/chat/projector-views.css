@@ -5,7 +5,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: color-mix(in srgb, var(--palette-000000) 80%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 80%, transparent);
         z-index: var(--z-system);
         display: flex;
         align-items: center;
@@ -33,12 +33,12 @@
         max-width: 1400px;
         height: 90%;
         max-height: 900px;
-        background: var(--bg, var(--palette-1a1a1a));
+        background: var(--bg, var(--id-paper));
         border-radius: var(--id-radius-control);
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        box-shadow: 0 20px 60px color-mix(in srgb, var(--palette-000000) 50%, transparent);
+        box-shadow: 0 20px 60px color-mix(in srgb, var(--id-overlay) 50%, transparent);
     }
 
     .projector-container.fullscreen {
@@ -55,8 +55,8 @@
         justify-content: space-between;
         align-items: center;
         padding: 12px 20px;
-        background: var(--surface, var(--palette-252525));
-        border-bottom: 1px solid var(--border, var(--palette-333333));
+        background: var(--surface, var(--id-surface-solid));
+        border-bottom: 1px solid var(--border, var(--id-line));
     }
 
     .projector-title-section {
@@ -87,7 +87,7 @@
     .projector-btn {
         background: transparent;
         border: none;
-        color: var(--text-muted, var(--palette-a6adaf));
+        color: var(--text-muted, var(--id-muted));
         font-size: var(--id-text-lg);
         padding: 8px;
         cursor: pointer;
@@ -96,12 +96,12 @@
     }
 
     .projector-btn:hover {
-        background: var(--surface-hover, var(--palette-333333));
+        background: var(--surface-hover, var(--id-fill));
         color: var(--text, var(--id-surface-solid));
     }
 
     .projector-btn.close-btn:hover {
-        background: var(--error, var(--palette-e74c3c));
+        background: var(--error, var(--id-danger));
         color: var(--text, var(--id-surface-solid));
     }
 
@@ -113,7 +113,7 @@
         justify-content: center;
         overflow: hidden;
         position: relative;
-        background: var(--bg, var(--palette-000000));
+        background: var(--bg, var(--id-paper));
     }
 
     /* Loading */
@@ -122,7 +122,7 @@
         flex-direction: column;
         align-items: center;
         gap: 16px;
-        color: var(--text-muted, var(--palette-888888));
+        color: var(--text-muted, var(--id-muted));
     }
 
     .projector-loading.hidden {
@@ -132,8 +132,8 @@
     .loading-spinner {
         width: 40px;
         height: 40px;
-        border: 3px solid var(--surface-hover, var(--palette-333333));
-        border-top-color: var(--accent, var(--palette-667eea));
+        border: 3px solid var(--surface-hover, var(--id-fill));
+        border-top-color: var(--id-accent);
         border-radius: 50%;
         animation: spin 1s linear infinite;
     }
@@ -161,7 +161,7 @@
     .audio-visualizer {
         width: 100%;
         height: 200px;
-        background: linear-gradient(180deg, var(--palette-1a1a2e) 0%, var(--palette-16213e) 100%);
+        background: linear-gradient(180deg, var(--id-surface-solid) 0%, var(--id-surface-solid) 100%);
         border-radius: var(--id-radius-sm);
         margin-bottom: 20px;
     }
@@ -186,7 +186,7 @@
         width: 100%;
         height: 100%;
         overflow: auto;
-        background: var(--bg, var(--palette-1e1e1e));
+        background: var(--bg, var(--id-paper));
         padding: 20px;
     }
 
@@ -195,7 +195,7 @@
         font-family: 'Fira Code', 'Monaco', 'Consolas', monospace;
         font-size: var(--id-text-sm);
         line-height: 1.5;
-        color: var(--text, var(--palette-d4d4d4));
+        color: var(--text, var(--id-ink));
     }
 
     .projector-code.line-numbers pre {
@@ -208,7 +208,7 @@
         display: inline-block;
         width: 40px;
         padding-right: 20px;
-        color: var(--text-muted, var(--palette-666666));
+        color: var(--text-muted, var(--id-muted));
         text-align: right;
     }
 
@@ -254,19 +254,19 @@
         overflow: auto;
         padding: 40px;
         background: var(--bg, var(--id-surface-solid));
-        color: var(--text, var(--palette-333333));
+        color: var(--text, var(--id-ink));
     }
 
     .projector-markdown h1,
     .projector-markdown h2,
     .projector-markdown h3 {
-        color: var(--text, var(--palette-1a1a1a));
+        color: var(--text, var(--id-ink));
         margin-top: 24px;
         margin-bottom: 12px;
     }
 
     .projector-markdown code {
-        background: var(--surface, var(--palette-f0f0f0));
+        background: var(--surface, var(--id-surface-solid));
         padding: 2px 6px;
         border-radius: var(--id-radius-sm);
         font-family: monospace;
@@ -281,8 +281,8 @@
     /* Controls */
     .projector-controls {
         padding: 12px 20px;
-        background: var(--surface, var(--palette-252525));
-        border-top: 1px solid var(--border, var(--palette-333333));
+        background: var(--surface, var(--id-surface-solid));
+        border-top: 1px solid var(--border, var(--id-line));
     }
 
     .media-controls,
@@ -303,7 +303,7 @@
     }
 
     .control-btn {
-        background: var(--surface-hover, var(--palette-333333));
+        background: var(--surface-hover, var(--id-fill));
         border: none;
         color: var(--text, var(--id-surface-solid));
         padding: 8px 12px;
@@ -314,11 +314,11 @@
     }
 
     .control-btn:hover {
-        background: var(--surface-active, var(--palette-444444));
+        background: var(--surface-active, var(--id-accent-soft));
     }
 
     .control-btn.active {
-        background: var(--accent, var(--palette-667eea));
+        background: var(--id-accent);
     }
 
     .play-btn {
@@ -340,7 +340,7 @@
         height: 6px;
         -webkit-appearance: none;
         appearance: none;
-        background: var(--surface-active, var(--palette-444444));
+        background: var(--surface-active, var(--id-accent-soft));
         border-radius: 3px;
         cursor: pointer;
     }
@@ -349,7 +349,7 @@
         -webkit-appearance: none;
         width: 14px;
         height: 14px;
-        background: var(--accent, var(--palette-667eea));
+        background: var(--id-accent);
         border-radius: 50%;
         cursor: pointer;
     }
@@ -357,14 +357,14 @@
     .progress-bar::-moz-range-thumb {
         width: 14px;
         height: 14px;
-        background: var(--accent, var(--palette-667eea));
+        background: var(--id-accent);
         border-radius: 50%;
         cursor: pointer;
         border: none;
     }
 
     .time-display {
-        color: var(--text-muted, var(--palette-888888));
+        color: var(--text-muted, var(--id-muted));
         font-size: var(--text-2xs);
         min-width: 100px;
         text-align: right;
@@ -376,7 +376,7 @@
         height: 4px;
         -webkit-appearance: none;
         appearance: none;
-        background: var(--surface-active, var(--palette-444444));
+        background: var(--surface-active, var(--id-accent-soft));
         border-radius: 2px;
         cursor: pointer;
     }
@@ -393,7 +393,7 @@
     /* Speed/Theme Select */
     .speed-select,
     .theme-select {
-        background: var(--surface-hover, var(--palette-333333));
+        background: var(--surface-hover, var(--id-fill));
         color: var(--text, var(--id-surface-solid));
         border: none;
         padding: 6px 10px;
@@ -406,13 +406,13 @@
     .image-info,
     .code-info,
     .zoom-level {
-        color: var(--text-muted, var(--palette-888888));
+        color: var(--text-muted, var(--id-muted));
         font-size: var(--id-text-sm);
     }
 
     .slide-nav input {
         width: 50px;
-        background: var(--surface-hover, var(--palette-333333));
+        background: var(--surface-hover, var(--id-fill));
         border: none;
         color: var(--text, var(--id-surface-solid));
         padding: 6px;
@@ -426,7 +426,7 @@
         flex-direction: column;
         align-items: center;
         gap: 16px;
-        color: var(--error, var(--palette-e74c3c));
+        color: var(--error, var(--id-danger-text));
     }
 
     .projector-error-icon {
@@ -435,7 +435,7 @@
 
     .projector-error-message {
         font-size: var(--id-text-md);
-        color: var(--text-muted, var(--palette-888888));
+        color: var(--text-muted, var(--id-muted));
     }
 
     /* Responsive */

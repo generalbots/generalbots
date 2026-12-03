@@ -19,7 +19,7 @@
         justify-content: space-between;
         padding: 8px 16px;
         border-bottom: 2px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
         box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 15%, transparent);
         gap: 16px;
     }
@@ -49,8 +49,8 @@
         padding: 4px 8px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--background);
-        color: var(--foreground);
+        background: var(--id-paper);
+        color: var(--id-ink);
         font-size: var(--id-text-xs);
         cursor: pointer;
     }
@@ -64,18 +64,18 @@
         border: none;
         border-radius: var(--id-radius-sm);
         background: transparent;
-        color: var(--foreground);
+        color: var(--id-ink);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .btn-icon:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .btn-icon.active {
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
     }
 
     .btn-ai {
@@ -85,7 +85,7 @@
         padding: 6px 12px;
         border: none;
         border-radius: var(--id-radius-sm);
-        background: linear-gradient(135deg, var(--primary), var(--chart-2));
+        background: linear-gradient(135deg, var(--id-accent), var(--chart-2));
         color: var(--id-on-accent);
         font-size: var(--id-text-xs);
         font-weight: 500;
@@ -115,7 +115,7 @@
         padding: 40px;
         display: flex;
         justify-content: center;
-        background: var(--muted);
+        background: var(--id-fill);
     }
 
     .paper-page {
@@ -123,7 +123,7 @@
         max-width: 800px;
         min-height: calc(100vh - 200px);
         padding: 60px 80px;
-        background: var(--card);
+        background: var(--id-surface-solid);
         border-radius: 2px;
         box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 8%, transparent);
     }
@@ -138,7 +138,7 @@
 
     .paper-title:empty:before {
         content: attr(data-placeholder);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .editor-content {
@@ -150,7 +150,7 @@
 
     .editor-content:empty:before {
         content: attr(data-placeholder);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .editor-content h1 {
@@ -180,21 +180,21 @@
         margin: 4px 0;
     }
     .editor-content blockquote {
-        border-left: 4px solid var(--primary);
+        border-left: 4px solid var(--id-accent);
         padding-left: 16px;
         margin: 16px 0;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         font-style: italic;
     }
     .editor-content code {
-        background: var(--muted);
+        background: var(--id-fill);
         padding: 2px 6px;
         border-radius: var(--id-radius-sm);
         font-family: monospace;
         font-size: var(--id-text-sm);
     }
     .editor-content pre {
-        background: var(--muted);
+        background: var(--id-fill);
         padding: 16px;
         border-radius: var(--id-radius-sm);
         overflow-x: auto;
@@ -205,7 +205,7 @@
         border-radius: 2px;
     }
     .editor-content a {
-        color: var(--primary);
+        color: var(--id-accent-text);
         text-decoration: underline;
     }
     .editor-content hr {
@@ -214,8 +214,8 @@
         margin: 24px 0;
     }
     .editor-content .callout {
-        background: var(--accent);
-        border-left: 4px solid var(--primary);
+        background: var(--id-accent);
+        border-left: 4px solid var(--id-accent);
         padding: 16px;
         border-radius: var(--id-radius-sm);
         margin: 16px 0;
@@ -235,7 +235,7 @@
         width: 320px;
         max-height: 400px;
         overflow-y: auto;
-        background: var(--card);
+        background: var(--id-surface-solid);
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
         box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 12%, transparent);
@@ -251,8 +251,8 @@
         font-size: var(--text-2xs);
         font-weight: 600;
         text-transform: uppercase;
-        color: var(--muted-foreground);
-        background: var(--muted);
+        color: var(--id-muted);
+        background: var(--id-fill);
     }
 
     .slash-menu-items {
@@ -274,14 +274,14 @@
         border: none;
         border-radius: var(--id-radius-sm);
         background: transparent;
-        color: var(--foreground);
+        color: var(--id-ink);
         text-align: left;
         cursor: pointer;
         transition: background 0.15s;
     }
 
     .slash-item:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .slash-item.ai-item {
@@ -295,7 +295,7 @@
     .slash-item.ai-item:hover {
         background: linear-gradient(
             90deg,
-            var(--accent),
+            var(--id-accent),
             rgba(var(--primary-rgb), 0.1)
         );
     }
@@ -307,7 +307,7 @@
         align-items: center;
         justify-content: center;
         border-radius: var(--id-radius-sm);
-        background: var(--muted);
+        background: var(--id-fill);
         font-size: var(--id-text-sm);
         font-weight: 600;
     }
@@ -324,6 +324,6 @@
 
     .slash-desc {
         font-size: var(--text-2xs);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

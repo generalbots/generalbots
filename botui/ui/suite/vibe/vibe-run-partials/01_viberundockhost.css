@@ -115,14 +115,14 @@
     text-transform: uppercase;
 }
 
-.vibe-chip.state-pending { background: var(--warning-light, var(--palette-fef3c7)); color: var(--palette-92400e); }
-.vibe-chip.state-running { background: color-mix(in srgb, var(--id-accent) 18%, transparent); color: var(--palette-b45309); }
-.vibe-chip.state-awaiting_approval { background: color-mix(in srgb, var(--id-accent) 22%, transparent); color: var(--palette-92400e); }
-.vibe-chip.state-completed { background: rgba(132, 214, 105, 0.18); color: var(--palette-3d7a24); }
-.vibe-chip.state-failed { background: color-mix(in srgb, var(--id-danger) 18%, transparent); color: var(--palette-b91c1c); }
-.vibe-chip.state-cancelled { background: var(--surface-active, var(--palette-e5e7eb)); color: var(--text-muted); }
+.vibe-chip.state-pending { background: var(--warning-light, var(--id-warn)); color: var(--id-warn-text); }
+.vibe-chip.state-running { background: color-mix(in srgb, var(--id-accent) 18%, transparent); color: var(--id-accent-text); }
+.vibe-chip.state-awaiting_approval { background: color-mix(in srgb, var(--id-accent) 22%, transparent); color: var(--id-warn-text); }
+.vibe-chip.state-completed { background: rgba(132, 214, 105, 0.18); color: var(--id-success-text); }
+.vibe-chip.state-failed { background: color-mix(in srgb, var(--id-danger) 18%, transparent); color: var(--id-danger-text); }
+.vibe-chip.state-cancelled { background: var(--surface-active, var(--id-accent-soft)); color: var(--text-muted); }
 
-.vibe-chip.phase-chip { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--palette-4a6cf7); }
+.vibe-chip.phase-chip { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
 
 .vibe-rc-intent {
     font-size: var(--text-2xs);
@@ -143,14 +143,14 @@
 .vibe-progress-track {
     height: 6px;
     border-radius: 3px;
-    background: var(--surface-active, var(--palette-e5e7eb));
+    background: var(--surface-active, var(--id-accent-soft));
     overflow: hidden;
 }
 
 .vibe-progress-fill {
     height: 100%;
     width: 0%;
-    background: var(--accent);
+    background: var(--id-accent);
     border-radius: 3px;
     transition: width 0.5s;
 }
@@ -158,20 +158,20 @@
 .vibe-budget-bar {
     height: 6px;
     border-radius: 3px;
-    background: var(--surface-active, var(--palette-e5e7eb));
+    background: var(--surface-active, var(--id-accent-soft));
     overflow: hidden;
 }
 
 .vibe-budget-fill {
     height: 100%;
     width: 0%;
-    background: var(--palette-4a6cf7);
+    background: var(--id-accent);
     border-radius: 3px;
     transition: width 0.5s;
 }
 
 .vibe-budget-fill.near-cap {
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
 }
 
 .vibe-budget-meta {
@@ -181,8 +181,8 @@
     color: var(--text-muted);
 }
 
-.vibe-budget-meta .spend { color: var(--palette-4a6cf7); }
-.vibe-budget-meta .spend.near-cap { color: var(--palette-ef4444); font-weight: 700; }
+.vibe-budget-meta .spend { color: var(--id-accent-text); }
+.vibe-budget-meta .spend.near-cap { color: var(--id-danger-text); font-weight: 700; }
 
 .vibe-pipeline-strip {
     display: flex;
@@ -200,11 +200,11 @@
     background: transparent;
 }
 
-.vibe-stage-chip.active { border-color: var(--accent); color: var(--accent); }
-.vibe-stage-chip.done { background: rgba(132, 214, 105, 0.18); border-color: var(--accent); color: var(--palette-3d7a24); }
+.vibe-stage-chip.active { border-color: var(--id-accent); color: var(--id-accent-text); }
+.vibe-stage-chip.done { background: rgba(132, 214, 105, 0.18); border-color: var(--id-accent); color: var(--id-success-text); }
 
 .vibe-approval-card {
-    border: 1px solid var(--palette-f7b500);
+    border: 1px solid var(--id-warn);
     background: color-mix(in srgb, var(--id-accent) 8%, transparent);
     border-radius: var(--id-radius-sm);
     padding: 10px 12px;
@@ -221,7 +221,7 @@
     margin: 0;
     font-size: var(--text-2xs);
     font-weight: 800;
-    color: var(--palette-92400e);
+    color: var(--id-warn-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

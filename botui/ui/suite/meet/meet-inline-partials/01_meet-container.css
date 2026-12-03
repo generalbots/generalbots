@@ -79,7 +79,7 @@
     }
 
     .room-count {
-        background: var(--primary);
+        background: var(--id-accent);
         color: var(--id-on-accent);
         padding: 0.125rem 0.5rem;
         border-radius: var(--id-radius-pill);
@@ -107,7 +107,7 @@
         width: 24px;
         height: 24px;
         border: 2px solid var(--border);
-        border-top-color: var(--primary);
+        border-top-color: var(--id-accent);
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
         margin-bottom: 0.5rem;
@@ -125,7 +125,7 @@
         inset: 0;
         display: flex;
         flex-direction: column;
-        background: var(--palette-000000);
+        background: var(--id-paper);
         z-index: var(--z-sticky);
     }
 
@@ -138,7 +138,7 @@
         justify-content: space-between;
         align-items: center;
         padding: 0.75rem 1rem;
-        background: color-mix(in srgb, var(--palette-000000) 80%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 80%, transparent);
     }
 
     .room-info {
@@ -168,13 +168,13 @@
     }
 
     .connection-status.connected {
-        background: color-mix(in srgb, var(--palette-2e7d32) 30%, transparent);
-        color: var(--palette-81c784);
+        background: color-mix(in srgb, var(--id-success) 30%, transparent);
+        color: var(--id-success-text);
     }
 
     .connection-status.disconnected {
-        background: color-mix(in srgb, var(--palette-c62828) 30%, transparent);
-        color: var(--palette-ef9a9a);
+        background: color-mix(in srgb, var(--id-danger) 30%, transparent);
+        color: var(--id-danger-text);
     }
 
     .room-controls-top {
@@ -201,7 +201,7 @@
     }
 
     .control-btn.active {
-        background: var(--primary);
+        background: var(--id-accent);
     }
 
     .control-btn .badge {
@@ -223,12 +223,12 @@
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
         gap: 0.5rem;
         padding: 0.5rem;
-        background: var(--palette-111111);
+        background: var(--id-paper);
     }
 
     .video-tile {
         position: relative;
-        background: var(--palette-222222);
+        background: var(--id-paper);
         border-radius: var(--id-radius-sm);
         overflow: hidden;
         aspect-ratio: 16 / 9;
@@ -269,7 +269,7 @@
         justify-content: center;
         width: 24px;
         height: 24px;
-        background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 50%, transparent);
         border-radius: var(--id-radius-sm);
         color: white;
     }

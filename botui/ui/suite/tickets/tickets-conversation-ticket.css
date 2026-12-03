@@ -1,7 +1,7 @@
 
 .priority-badge.urgent {
     background: color-mix(in srgb, var(--id-danger) 15%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 /* Ticket Info */
@@ -11,7 +11,7 @@
     gap: 16px;
     padding: 16px 24px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .info-item {
@@ -27,7 +27,7 @@
 
 .info-value {
     font-size: var(--id-text-xs);
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 /* Ticket Body (conversation) */
@@ -47,7 +47,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: var(--accent, var(--palette-d4f505));
+    background: var(--id-accent);
     color: var(--id-ink);
     display: flex;
     align-items: center;
@@ -59,7 +59,7 @@
 
 .ticket-message-avatar.ai {
     background: rgba(168, 85, 247, 0.2);
-    color: var(--palette-a855f7);
+    color: var(--id-accent-text);
 }
 
 .ticket-message-content {
@@ -76,7 +76,7 @@
 .ticket-message-author {
     font-size: var(--id-text-xs);
     font-weight: 600;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .ticket-message-time {
@@ -87,7 +87,7 @@
 .ticket-message-badge {
     padding: 2px 6px;
     background: rgba(168, 85, 247, 0.15);
-    color: var(--palette-a855f7);
+    color: var(--id-accent-text);
     font-size: var(--text-2xs);
     font-weight: 600;
     border-radius: var(--id-radius-sm);
@@ -96,7 +96,7 @@
 .ticket-message-text {
     font-size: var(--id-text-sm);
     line-height: 1.6;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 /* AI Suggestion Box */
@@ -115,13 +115,13 @@
     margin-bottom: 8px;
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--palette-a855f7);
+    color: var(--id-accent-text);
 }
 
 .ai-suggestion-content {
     font-size: var(--id-text-xs);
     line-height: 1.5;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .ai-suggestion-actions {
@@ -133,17 +133,17 @@
 /* Reply box */
 .ticket-reply {
     padding: 16px 24px;
-    border-top: 1px solid var(--border, var(--palette-2a2a2a));
+    border-top: 1px solid var(--border, var(--id-line));
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
 }
 
 .ticket-reply textarea {
     width: 100%;
     padding: 12px;
-    background: var(--bg-primary, var(--palette-0a0a0a));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
+    background: var(--bg-primary, var(--id-paper));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
     font-size: var(--id-text-sm);
     resize: none;
     min-height: 80px;
@@ -152,7 +152,7 @@
 
 .ticket-reply textarea:focus {
     outline: none;
-    border-color: var(--accent, var(--palette-d4f505));
+    border-color: var(--id-accent);
 }
 
 .ticket-reply-actions {
@@ -174,7 +174,7 @@
 .action-btn {
     padding: 6px 12px;
     background: transparent;
-    border: 1px solid var(--border, var(--palette-2a2a2a));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
@@ -183,13 +183,13 @@
 }
 
 .action-btn:hover {
-    border-color: var(--accent, var(--palette-d4f505));
-    color: var(--accent, var(--palette-d4f505));
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
 }
 
 .action-btn.danger:hover {
-    border-color: var(--error, var(--palette-ef4444));
-    color: var(--error, var(--palette-ef4444));
+    border-color: var(--error, var(--id-danger));
+    color: var(--error, var(--id-danger-text));
 }
 
 /* Modal */

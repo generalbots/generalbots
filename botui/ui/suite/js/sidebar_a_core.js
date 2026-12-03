@@ -266,7 +266,7 @@
 
     var header = document.createElement("div");
     header.style.cssText = "padding:10px 14px;font-size:12px;color:var(--text-secondary,#888);border-bottom:1px solid var(--border,#333)";
-    header.innerHTML = displayName + '<br><span style="font-size:11px;color:var(--muted,#666)">' + (email || "") + "</span>";
+    header.innerHTML = displayName + '<br><span style="font-size:11px;color:var(--id-muted,#666)">' + (email || "") + "</span>";
     menu.appendChild(header);
 
     var settingsBtn = document.createElement("div");

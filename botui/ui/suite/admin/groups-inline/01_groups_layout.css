@@ -97,7 +97,7 @@
 }
 
 .view-btn.active {
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
@@ -123,8 +123,8 @@
 }
 
 .group-card:hover {
-    border-color: var(--primary);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+    border-color: var(--id-accent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
 }
 
 .group-card-header {
@@ -138,7 +138,7 @@
     width: 48px;
     height: 48px;
     border-radius: var(--id-radius-control);
-    background: linear-gradient(135deg, var(--primary), var(--palette-a855f7));
+    background: linear-gradient(135deg, var(--id-accent), var(--id-accent));
     color: var(--id-on-accent);
     display: flex;
     align-items: center;
@@ -210,18 +210,18 @@
 }
 
 .visibility-badge.public {
-    background: color-mix(in srgb, var(--palette-10b981) 10%, transparent);
-    color: var(--palette-10b981);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 
 .visibility-badge.private {
-    background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
-    color: var(--palette-3b82f6);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 
 .visibility-badge.hidden {
     background: color-mix(in srgb, var(--id-gray-500) 10%, transparent);
-    color: var(--palette-6b7280);
+    color: var(--id-muted);
 }
 
 .group-card-actions {
@@ -253,8 +253,8 @@
 }
 
 .card-action-btn.primary {
-    background: var(--primary);
-    border-color: var(--primary);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
     color: var(--id-on-accent);
 }
 

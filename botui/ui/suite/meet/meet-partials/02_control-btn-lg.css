@@ -1,6 +1,6 @@
 
 .control-btn-lg.active {
-    background: var(--primary);
+    background: var(--id-accent);
 }
 
 .control-btn-lg.btn-danger {
@@ -8,7 +8,7 @@
 }
 
 .control-btn-lg.btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 .control-btn-lg.muted {
@@ -22,7 +22,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
     z-index: var(--z-header);
     border: none;
     padding: 0;
@@ -33,7 +33,7 @@
 }
 
 .modal::backdrop {
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 .modal-content {
@@ -89,7 +89,7 @@
 .form-group input:focus,
 .form-group textarea:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .form-group textarea {
@@ -117,7 +117,7 @@
 
 .preview-container {
     position: relative;
-    background: var(--palette-000000);
+    background: var(--id-paper);
     border-radius: var(--id-radius-sm);
     overflow: hidden;
     aspect-ratio: 16 / 9;
@@ -258,7 +258,7 @@
     padding: 0.4rem 0.7rem;
     border-radius: var(--id-radius-pill);
     background: color-mix(in srgb, var(--id-danger-icon) 18%, transparent);
-    color: var(--palette-f87171);
+    color: var(--id-danger-text);
     font-size: var(--text-2xs);
     font-weight: 600;
 }
@@ -271,7 +271,7 @@
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
     animation: gb-rec-pulse 1.2s infinite;
 }
 
@@ -299,10 +299,10 @@
     max-height: 70vh;
     display: flex;
     flex-direction: column;
-    background: var(--surface, var(--palette-1e293b));
+    background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
     border-radius: var(--id-radius-control);
-    box-shadow: 0 12px 32px color-mix(in srgb, var(--palette-000000) 35%, transparent);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--id-overlay) 35%, transparent);
     z-index: 50;
     overflow: hidden;
 }
@@ -335,7 +335,7 @@
 .recordings-empty {
     padding: 1.5rem;
     text-align: center;
-    color: var(--text-secondary, var(--palette-94a3b8));
+    color: var(--text-secondary, var(--id-muted));
     font-size: 0.85rem;
 }
 
@@ -363,7 +363,7 @@
 
 .recording-item-meta {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-94a3b8));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .recording-item-actions {

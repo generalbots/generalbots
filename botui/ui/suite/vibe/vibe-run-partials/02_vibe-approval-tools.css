@@ -23,14 +23,14 @@
 }
 
 #vibeApproveBtn {
-    background: var(--accent);
+    background: var(--id-accent);
     color: var(--bg);
 }
 
 #vibeDenyBtn {
     background: transparent;
-    border: 1px solid var(--palette-ef4444);
-    color: var(--palette-ef4444);
+    border: 1px solid var(--id-danger-line);
+    color: var(--id-danger-text);
 }
 
 .vibe-rd-section {
@@ -81,9 +81,9 @@
     font-weight: 700;
     padding: 3px 8px;
     border-radius: var(--id-radius-sm);
-    border: 1px solid var(--accent);
+    border: 1px solid var(--id-accent);
     background: transparent;
-    color: var(--accent);
+    color: var(--id-accent-text);
     cursor: pointer;
 }
 
@@ -144,18 +144,18 @@
 }
 
 .vibe-member-chip.working {
-    border-color: var(--palette-f59e0b);
-    color: var(--palette-b45309);
+    border-color: var(--id-warn);
+    color: var(--id-accent-text);
 }
 
 .vibe-member-chip.done {
-    border-color: var(--accent);
-    color: var(--palette-3d7a24);
+    border-color: var(--id-accent);
+    color: var(--id-success-text);
 }
 
 .vibe-member-chip.failed {
-    border-color: var(--palette-ef4444);
-    color: var(--palette-b91c1c);
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
 }
 
 .vibe-todo-list {
@@ -182,8 +182,8 @@
     font-weight: 800;
 }
 
-.vibe-todo-item.active { border-color: var(--accent); color: var(--text); }
-.vibe-todo-item.done { color: var(--palette-3d7a24); }
+.vibe-todo-item.active { border-color: var(--id-accent); color: var(--text); }
+.vibe-todo-item.done { color: var(--id-success-text); }
 
 .vibe-rd-empty {
     font-size: var(--text-2xs);
@@ -211,7 +211,7 @@
 }
 
 .vibe-runner-log-ts {
-    color: var(--palette-3d7a24);
+    color: var(--id-success-text);
     margin-right: 4px;
 }
 
@@ -219,7 +219,7 @@
     display: inline-block;
     min-width: 44px;
     font-weight: 700;
-    color: var(--accent, var(--palette-84d669));
+    color: var(--id-accent-text);
     margin-right: 4px;
 }
 

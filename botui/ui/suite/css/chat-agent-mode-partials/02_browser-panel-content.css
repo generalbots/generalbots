@@ -39,11 +39,11 @@
     gap: 8px;
     padding: 6px 12px;
     background: var(--surface);
-    border-bottom: 1px solid var(--palette-333333);
+    border-bottom: 1px solid var(--id-line);
     font-family: 'Fira Code', monospace;
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--accent);
+    color: var(--id-accent-text);
 }
 
 .terminal-panel-content {
@@ -104,7 +104,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .agent-level-badge {
@@ -119,7 +119,7 @@
 }
 
 .badge-evolved {
-    background: var(--accent);
+    background: var(--id-accent);
     color: var(--bg);
 }
 
@@ -167,7 +167,7 @@
 }
 
 .agent-toggle-switch.on {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .agent-toggle-switch::after {
@@ -231,8 +231,8 @@
 }
 
 .step-nav-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
 }
 
 .step-action-btns {
@@ -245,7 +245,7 @@
     height: 36px;
     border-radius: 50%;
     border: none;
-    background: var(--accent);
+    background: var(--id-accent);
     color: var(--bg);
     cursor: pointer;
     display: flex;
@@ -258,7 +258,7 @@
 
 .step-action-btn:hover {
     transform: scale(1.1);
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--palette-84d669) 30%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--id-accent) 30%, transparent);
 }
 
 /* ============================================
@@ -285,7 +285,7 @@
 }
 
 .agent-todo-count {
-    background: var(--accent);
+    background: var(--id-accent);
     color: var(--bg);
     padding: 1px 6px;
     border-radius: 10px;
@@ -320,8 +320,8 @@
 }
 
 .agent-todo-item.done .agent-todo-check {
-    background: var(--accent);
-    border-color: var(--accent);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
     color: var(--bg);
     font-size: var(--text-2xs);
 }

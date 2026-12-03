@@ -1,17 +1,17 @@
 @import "vdi-extras.css";
 
 :root {
-    --vdi-primary: var(--palette-3b82f6);
-    --vdi-primary-hover: var(--palette-2563eb);
-    --vdi-accent: var(--palette-10b981);
-    --vdi-danger: var(--palette-ef4444);
-    --vdi-warning: var(--palette-f59e0b);
-    --vdi-bg: var(--palette-0f172a);
-    --vdi-bg-card: var(--palette-1e293b);
-    --vdi-bg-hover: var(--palette-334155);
-    --vdi-text: var(--palette-f1f5f9);
-    --vdi-text-muted: var(--palette-94a3b8);
-    --vdi-border: var(--palette-334155);
+    --vdi-primary: var(--id-accent);
+    --vdi-primary-hover: var(--id-accent-hover);
+    --vdi-accent: var(--id-accent);
+    --vdi-danger: var(--id-danger);
+    --vdi-warning: var(--id-warn);
+    --vdi-bg: var(--id-paper);
+    --vdi-bg-card: var(--id-surface-solid);
+    --vdi-bg-hover: var(--id-fill);
+    --vdi-text: var(--id-ink);
+    --vdi-text-muted: var(--id-muted);
+    --vdi-border: var(--id-line);
     --vdi-radius: 8px;
 }
 
@@ -200,7 +200,7 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    background: var(--palette-000000);
+    background: var(--id-paper);
 }
 
 .vdi-canvas.hidden {
@@ -232,17 +232,17 @@
 }
 
 .status-connecting {
-    background: color-mix(in srgb, var(--palette-f59e0b) 20%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 20%, transparent);
     color: var(--vdi-warning);
 }
 
 .status-connected {
-    background: color-mix(in srgb, var(--palette-10b981) 20%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 20%, transparent);
     color: var(--vdi-accent);
 }
 
 .status-disconnected {
-    background: color-mix(in srgb, var(--palette-ef4444) 20%, transparent);
+    background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
     color: var(--vdi-danger);
 }
 
@@ -294,7 +294,7 @@
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 60%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -387,17 +387,17 @@
 }
 
 .toast-success {
-    background: color-mix(in srgb, var(--palette-10b981) 90%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 90%, transparent);
     color: white;
 }
 
 .toast-error {
-    background: color-mix(in srgb, var(--palette-ef4444) 90%, transparent);
+    background: color-mix(in srgb, var(--id-danger-icon) 90%, transparent);
     color: white;
 }
 
 .toast-info {
-    background: color-mix(in srgb, var(--palette-3b82f6) 90%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 90%, transparent);
     color: white;
 }
 

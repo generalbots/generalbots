@@ -2,14 +2,14 @@
 #instructions-section .instr-label {
     display: block;
     font-size: var(--text-2xs);
-    color: var(--text-muted, var(--palette-8b93a7));
+    color: var(--text-muted, var(--id-muted));
     margin: 12px 0 6px;
 }
 
 #instructions-section .instr-textarea {
     width: 100%;
     padding: 10px;
-    border: 1px solid var(--border, var(--palette-262b36));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: var(--surface, transparent);
     color: inherit;
@@ -22,7 +22,7 @@
     display: block;
     text-align: right;
     font-size: var(--text-2xs);
-    color: var(--text-muted, var(--palette-8b93a7));
+    color: var(--text-muted, var(--id-muted));
     margin-top: 4px;
 }
 
@@ -38,7 +38,7 @@
 
 #shortcuts-section .sc-table td {
     padding: 8px 10px;
-    border-bottom: 1px solid var(--border, var(--palette-262b36));
+    border-bottom: 1px solid var(--border, var(--id-line));
     vertical-align: middle;
 }
 
@@ -50,7 +50,7 @@
 #shortcuts-section kbd {
     display: inline-block;
     padding: 2px 8px;
-    border: 1px solid var(--border, var(--palette-262b36));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: color-mix(in srgb, var(--id-muted) 8%, transparent);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -65,7 +65,7 @@
 
 #appearance-section .ts-btn {
     padding: 7px 14px;
-    border: 1px solid var(--border, var(--palette-262b36));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: var(--surface, transparent);
     color: inherit;
@@ -74,8 +74,8 @@
 }
 
 #appearance-section .ts-btn-active {
-    border-color: var(--accent, var(--palette-7c9cff));
-    box-shadow: 0 0 0 1px var(--accent, var(--palette-7c9cff)) inset;
+    border-color: var(--id-accent);
+    box-shadow: 0 0 0 1px var(--id-accent) inset;
 }
 
 /* Chat background pattern picker (same patterns chat-assistant-look.css paints) */

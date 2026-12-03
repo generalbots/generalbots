@@ -3,7 +3,7 @@
         flex: 1;
         position: relative;
         overflow: hidden;
-        background: var(--palette-f0f0f0);
+        background: var(--id-fill);
         cursor: crosshair;
     }
 
@@ -35,7 +35,7 @@
     .selection-box {
         position: absolute;
         border: 2px dashed var(--accent-color);
-        background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
+        background: color-mix(in srgb, var(--id-accent) 10%, transparent);
         pointer-events: none;
     }
 
@@ -97,7 +97,7 @@
     .viewport-indicator {
         position: absolute;
         border: 2px solid var(--accent-color);
-        background: color-mix(in srgb, var(--palette-3b82f6) 20%, transparent);
+        background: color-mix(in srgb, var(--id-accent) 20%, transparent);
         pointer-events: none;
     }
 

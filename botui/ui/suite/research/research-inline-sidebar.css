@@ -2,7 +2,7 @@
 
 
     .source-category:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .category-icon {
@@ -17,8 +17,8 @@
         font-size: var(--text-2xs);
         padding: 2px 6px;
         border-radius: var(--id-radius-sm);
-        background: var(--muted);
-        color: var(--muted-foreground);
+        background: var(--id-fill);
+        color: var(--id-muted);
     }
 
     /* Main Content */
@@ -33,7 +33,7 @@
     .search-header {
         padding: 24px 32px;
         border-bottom: 1px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
     }
 
     .search-form {
@@ -48,16 +48,16 @@
         padding: 16px 20px;
         border: 2px solid var(--border);
         border-radius: var(--id-radius-control);
-        background: var(--background);
+        background: var(--id-paper);
         transition: border-color 0.2s;
     }
 
     .search-input-wrapper:focus-within {
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .search-icon {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         margin-top: 2px;
         flex-shrink: 0;
     }
@@ -66,7 +66,7 @@
         flex: 1;
         border: none;
         background: transparent;
-        color: var(--foreground);
+        color: var(--id-ink);
         font-size: var(--id-text-md);
         line-height: 1.5;
         resize: none;
@@ -76,7 +76,7 @@
     }
 
     .search-input-wrapper textarea::placeholder {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .search-options {
@@ -104,15 +104,15 @@
         gap: 6px;
         padding: 6px 12px;
         border-radius: var(--id-radius-panel);
-        background: var(--muted);
-        color: var(--muted-foreground);
+        background: var(--id-fill);
+        color: var(--id-muted);
         font-size: var(--text-2xs);
         transition: all 0.15s;
     }
 
     .option-toggle input:checked + .toggle-label {
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
     }
 
     .search-btn {
@@ -122,8 +122,8 @@
         padding: 10px 20px;
         border: none;
         border-radius: var(--id-radius-sm);
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
         font-size: var(--id-text-sm);
         font-weight: 500;
         cursor: pointer;
@@ -158,7 +158,7 @@
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--primary);
+        background: var(--id-accent);
         animation: bounce 1.4s infinite ease-in-out both;
     }
 
@@ -181,7 +181,7 @@
     }
 
     .indicator-text {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         font-size: var(--id-text-sm);
     }
 
@@ -202,7 +202,7 @@
     .suggestions-panel h3 {
         font-size: var(--id-text-sm);
         font-weight: 600;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         margin: 0 0 16px 0;
     }
 

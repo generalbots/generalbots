@@ -29,7 +29,7 @@ nav {
 nav .logo {
     font-size: 1.5rem;
     font-weight: bold;
-    background: linear-gradient(135deg, var(--primary), var(--palette-8b5cf6));
+    background: linear-gradient(135deg, var(--id-accent), var(--id-accent));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     margin-right: auto;
@@ -50,7 +50,7 @@ nav a:hover {
 }
 
 nav a.active {
-    background: var(--primary);
+    background: var(--id-accent);
     color: white;
 }
 

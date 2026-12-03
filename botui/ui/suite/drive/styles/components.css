@@ -10,7 +10,7 @@
     align-items: center;
     gap: 12px;
     font-weight: 500;
-    color: var(--text, var(--text-primary, var(--palette-ffffff)));
+    color: var(--text, var(--text-primary, var(--id-ink)));
 }
 
 .file-name {
@@ -32,8 +32,8 @@
     align-items: center;
     gap: 16px;
     padding: 12px 20px;
-    background: var(--surface, var(--palette-12121a));
-    border: 1px solid var(--border, var(--palette-2a2a3a));
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-control);
     box-shadow: 0 8px 32px var(--id-overlay);
     z-index: var(--z-sticky);
@@ -42,7 +42,7 @@
 .selection-count {
     font-size: var(--id-text-sm);
     font-weight: 500;
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
 }
 
 .selection-actions {
@@ -62,19 +62,19 @@
     border: none;
     border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     transition: all 0.15s;
 }
 
 .action-btn:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
 }
 
 .action-btn.danger:hover {
     background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .close-selection {
@@ -88,7 +88,7 @@
     border: none;
     border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     margin-left: 8px;
 }
@@ -105,14 +105,14 @@
     align-items: center;
     justify-content: center;
     padding: 60px 20px;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .spinner {
     width: 40px;
     height: 40px;
-    border: 3px solid var(--border, var(--palette-2a2a3a));
-    border-top-color: var(--primary, var(--palette-3b82f6));
+    border: 3px solid var(--border, var(--id-line));
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin-bottom: 16px;
@@ -132,7 +132,7 @@
     justify-content: center;
     padding: 60px 20px;
     text-align: center;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .empty-state svg {
@@ -143,7 +143,7 @@
 .empty-state h3 {
     font-size: var(--id-text-lg);
     font-weight: 600;
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
     margin-bottom: 8px;
 }
 
@@ -156,7 +156,7 @@
     padding: 10px 20px;
     border: none;
     border-radius: var(--id-radius-sm);
-    background: var(--primary, var(--palette-3b82f6));
+    background: var(--id-accent);
     color: var(--id-on-accent);
     font-size: var(--id-text-sm);
     cursor: pointer;
@@ -177,10 +177,10 @@
 
 .empty-state .btn-secondary-empty {
     padding: 10px 20px;
-    border: 1px solid var(--border, var(--palette-2a2a3a));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    background: var(--surface, var(--palette-12121a));
-    color: var(--text, var(--palette-ffffff));
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
     font-size: var(--id-text-sm);
     cursor: pointer;
 }
@@ -195,7 +195,7 @@
     height: 16px;
     margin-right: 8px;
     cursor: pointer;
-    accent-color: var(--primary, var(--palette-3b82f6));
+    accent-color: var(--id-accent-text);
 }
 
 /* Button Icon Small */
@@ -210,7 +210,7 @@
     border: none;
     border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     font-size: var(--id-text-sm);
     transition: all 0.15s;
@@ -218,7 +218,7 @@
 
 .btn-icon-sm:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
 }
 
 /* Notification Animation */
@@ -246,8 +246,8 @@
     gap: 6px;
     padding: 8px 16px;
     background: transparent;
-    color: var(--text-secondary, var(--palette-6b6b80));
-    border: 1px solid var(--border, var(--palette-2a2a3a));
+    color: var(--text-secondary, var(--id-muted));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     font-size: var(--id-text-sm);
     cursor: pointer;
@@ -255,8 +255,8 @@
 }
 
 .btn-secondary:hover {
-    background: var(--surface-hover, var(--palette-1a1a24));
-    color: var(--text, var(--palette-ffffff));
+    background: var(--surface-hover, var(--id-fill));
+    color: var(--text, var(--id-ink));
 }
 
 /* KB Tags */
@@ -274,14 +274,14 @@
 
 .kb-tag.public {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
     border: 1px solid color-mix(in srgb, var(--id-success) 30%, transparent);
 }
 
 .kb-tag.private {
-    background: color-mix(in srgb, var(--palette-f59e0b) 15%, transparent);
-    color: var(--palette-f59e0b);
-    border: 1px solid color-mix(in srgb, var(--palette-f59e0b) 30%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
+    color: var(--id-warn-text);
+    border: 1px solid color-mix(in srgb, var(--id-warn) 30%, transparent);
 }
 
 /* Sidebar Actions */
@@ -308,7 +308,7 @@
 }
 
 .btn-primary-full {
-    background: var(--primary, var(--palette-3b82f6));
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
@@ -318,8 +318,8 @@
 
 .btn-secondary-full {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    color: var(--text, var(--palette-ffffff));
-    border: 1px solid var(--border, var(--palette-2a2a3a));
+    color: var(--text, var(--id-ink));
+    border: 1px solid var(--border, var(--id-line));
 }
 
 .btn-secondary-full:hover {
@@ -333,7 +333,7 @@
 
 .file-card-meta {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
     margin-top: 4px;
 }
 
@@ -348,14 +348,14 @@
 /* Division Selector Styles */
 .drive-divisions {
     padding: 4px 8px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a3a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .division-label {
     font-size: var(--text-2xs);
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: var(--text-muted, var(--palette-6b7280));
+    color: var(--text-muted, var(--id-muted));
     padding: 8px 12px 4px;
     font-weight: 600;
 }
@@ -366,13 +366,13 @@
 }
 
 .division-item.active {
-    background: color-mix(in srgb, var(--palette-3b82f6) 15%, transparent);
-    color: var(--palette-60a5fa);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
 }
 
 .division-divider {
     height: 1px;
-    background: var(--border, var(--palette-2a2a3a));
+    background: var(--border, var(--id-line));
     margin: 8px 0;
 }
 

@@ -155,11 +155,11 @@
 
   function indicatorColor(state) {
     if (state === "synced") return "var(--id-success)";
-    if (state === "syncing" || state === "conflict") return "var(--palette-f59e0b)";
+    if (state === "syncing" || state === "conflict") return "var(--id-warn)";
     if (state === "error") return "var(--id-danger-icon)";
-    if (state === "unsupported" || state === "no-folder" || state === "idle") return "var(--palette-64748b)";
-    if (state === "offline") return "var(--palette-94a3b8)";
-    return "var(--palette-64748b)";
+    if (state === "unsupported" || state === "no-folder" || state === "idle") return "var(--id-fill)";
+    if (state === "offline") return "var(--id-fill)";
+    return "var(--id-fill)";
   }
 
   function updateIndicator() {

@@ -12,7 +12,7 @@
   font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: var(--palette-94a3b8);
+  color: var(--id-muted);
 }
 
 .autotask-items-list {
@@ -25,7 +25,7 @@
 
 .autotask-items-empty {
   font-size: var(--text-2xs);
-  color: var(--palette-64748b);
+  color: var(--id-muted);
   padding: 6px 2px;
 }
 
@@ -46,17 +46,17 @@
   padding: 2px 7px;
   border-radius: var(--id-radius-pill);
   background: color-mix(in srgb, var(--id-muted) 30%, transparent);
-  color: var(--palette-cbd5e1);
+  color: var(--id-muted);
 }
 
-.autotask-item-status.st-completed { background: color-mix(in srgb, var(--id-success) 22%, transparent); color: var(--palette-86efac); }
-.autotask-item-status.st-failed { background: color-mix(in srgb, var(--id-danger) 22%, transparent); color: var(--palette-fca5a5); }
-.autotask-item-status.st-running { background: color-mix(in srgb, var(--id-accent) 25%, transparent); color: var(--palette-93c5fd); }
+.autotask-item-status.st-completed { background: color-mix(in srgb, var(--id-success) 22%, transparent); color: var(--id-success-text); }
+.autotask-item-status.st-failed { background: color-mix(in srgb, var(--id-danger) 22%, transparent); color: var(--id-danger-text); }
+.autotask-item-status.st-running { background: color-mix(in srgb, var(--id-accent) 25%, transparent); color: var(--id-accent-text); }
 
 .autotask-item-title {
   flex: 1 1 auto;
   font-size: var(--text-2xs);
-  color: var(--palette-e2e8f0);
+  color: var(--id-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -65,7 +65,7 @@
 .autotask-item-date {
   flex: 0 0 auto;
   font-size: var(--text-2xs);
-  color: var(--palette-64748b);
+  color: var(--id-muted);
 }
 
 .autotask-item-edit {

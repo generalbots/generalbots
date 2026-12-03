@@ -62,7 +62,7 @@
     background: var(--text-secondary);
 }
 .stat-dot.info {
-    background: var(--primary);
+    background: var(--id-accent);
 }
 .stat-dot.warn {
     background: var(--warning);
@@ -219,11 +219,11 @@
 
 .log-entry[data-level="info"] .log-level {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .log-entry[data-level="warn"] .log-level {
-    background: color-mix(in srgb, var(--palette-f59e0b) 15%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
     color: var(--warning);
 }
 
@@ -238,7 +238,7 @@
 }
 
 .log-service {
-    color: var(--primary);
+    color: var(--id-accent-text);
     font-size: 0.75rem;
     white-space: nowrap;
     flex-shrink: 0;
@@ -277,7 +277,7 @@
 
 .log-expand:hover {
     background: var(--surface-hover);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 /* Scroll Controls */
@@ -304,19 +304,19 @@
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s ease;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--palette-000000) 15%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--id-overlay) 15%, transparent);
 }
 
 .scroll-btn:hover {
     background: var(--surface-hover);
     color: var(--text);
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .scroll-btn.active {
     background: var(--primary-light);
-    color: var(--primary);
-    border-color: var(--primary);
+    color: var(--id-accent-text);
+    border-color: var(--id-accent);
 }
 
 /* Log Detail Panel */
@@ -397,7 +397,7 @@
 }
 
 .log-level.info {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .log-level.warn {

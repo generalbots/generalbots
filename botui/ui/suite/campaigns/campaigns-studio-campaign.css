@@ -6,15 +6,15 @@
 }
 
 .campaign-card {
-    background: var(--surface, var(--palette-1a1a1a));
-    border: 1px solid var(--border, var(--palette-333333));
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     padding: 16px;
     transition: all 0.15s ease;
 }
 
 .campaign-card:hover {
-    border-color: var(--accent, var(--palette-d4f505));
+    border-color: var(--id-accent);
     transform: translateY(-2px);
 }
 
@@ -28,7 +28,7 @@
 .campaign-card-title {
     font-size: var(--id-text-md);
     font-weight: 600;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
     margin: 0;
 }
 
@@ -43,23 +43,23 @@
 }
 
 .campaign-status.draft {
-    background: color-mix(in srgb, var(--palette-fbbf24) 15%, transparent);
-    color: var(--palette-fbbf24);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
+    color: var(--id-warn-text);
 }
 
 .campaign-status.scheduled {
-    background: color-mix(in srgb, var(--palette-60a5fa) 15%, transparent);
-    color: var(--palette-60a5fa);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
 }
 
 .campaign-status.running {
-    background: color-mix(in srgb, var(--palette-34d399) 15%, transparent);
-    color: var(--palette-34d399);
+    background: color-mix(in srgb, var(--id-success) 15%, transparent);
+    color: var(--id-success-text);
 }
 
 .campaign-status.completed {
     background: color-mix(in srgb, var(--id-gray-400) 15%, transparent);
-    color: var(--palette-9ca3af);
+    color: var(--id-muted);
 }
 
 .campaign-channels {
@@ -76,14 +76,14 @@
     background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
     border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .campaign-metrics {
     display: flex;
     gap: 16px;
     padding-top: 12px;
-    border-top: 1px solid var(--border, var(--palette-333333));
+    border-top: 1px solid var(--border, var(--id-line));
 }
 
 .campaign-metric {
@@ -96,12 +96,12 @@
 .campaign-metric-value {
     font-size: var(--id-text-lg);
     font-weight: 700;
-    color: var(--accent, var(--palette-d4f505));
+    color: var(--id-accent-text);
 }
 
 .campaign-metric-label {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     margin-top: 2px;
 }
@@ -111,16 +111,16 @@
     gap: 8px;
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid var(--border, var(--palette-333333));
+    border-top: 1px solid var(--border, var(--id-line));
 }
 
 .campaign-action-btn {
     flex: 1;
     padding: 6px 12px;
     background: transparent;
-    border: 1px solid var(--border, var(--palette-333333));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
     cursor: pointer;
     transition: all 0.15s ease;
@@ -128,14 +128,14 @@
 
 .campaign-action-btn:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    color: var(--text, var(--palette-f8fafc));
-    border-color: var(--text-secondary, var(--palette-888888));
+    color: var(--text, var(--id-ink));
+    border-color: var(--text-secondary, var(--id-muted));
 }
 
 .campaign-action-btn.primary {
-    background: var(--accent, var(--palette-d4f505));
-    color: var(--bg, var(--palette-0a0a0a));
-    border-color: var(--accent, var(--palette-d4f505));
+    background: var(--id-accent);
+    color: var(--bg, var(--id-ink));
+    border-color: var(--id-accent);
 }
 
 .campaign-action-btn.primary:hover {
@@ -156,7 +156,7 @@
 }
 
 .studio-editor-area {
-    border: 1px solid var(--border, var(--palette-333333));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     overflow: hidden;
     margin-bottom: 16px;
@@ -168,14 +168,14 @@
     flex-wrap: wrap;
     gap: 4px;
     padding: 6px 8px;
-    background: var(--surface-2, var(--palette-111827));
-    border-bottom: 1px solid var(--border, var(--palette-333333));
+    background: var(--surface-2, var(--id-fill));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .studio-tool-btn {
     border: 1px solid transparent;
     background: transparent;
-    color: var(--text, var(--palette-e2e8f0));
+    color: var(--text, var(--id-ink));
     border-radius: var(--id-radius-sm);
     min-width: 28px;
     padding: 4px 8px;
@@ -184,27 +184,27 @@
 }
 
 .studio-tool-btn:hover {
-    border-color: var(--accent, var(--palette-3b82f6));
-    background: var(--surface-active, var(--palette-1e293b));
+    border-color: var(--id-accent);
+    background: var(--surface-active, var(--id-accent-soft));
 }
 
 .studio-tool-sep {
     width: 1px;
     height: 18px;
-    background: var(--border, var(--palette-333333));
+    background: var(--border, var(--id-line));
     margin: 0 4px;
 }
 
 .studio-var-label {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     margin-right: 4px;
 }
 
 .studio-var-btn {
-    border: 1px dashed var(--accent, var(--palette-3b82f6));
+    border: 1px dashed var(--id-accent);
     background: transparent;
-    color: var(--accent, var(--palette-3b82f6));
+    color: var(--id-accent-text);
     border-radius: var(--id-radius-sm);
     padding: 2px 6px;
     font-size: var(--text-2xs);
@@ -213,15 +213,15 @@
 }
 
 .studio-var-btn:hover {
-    background: var(--accent, var(--palette-3b82f6));
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .studio-var {
-    background: color-mix(in srgb, var(--palette-3b82f6) 15%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
     border-radius: 3px;
     padding: 0 3px;
-    color: var(--accent, var(--palette-3b82f6));
+    color: var(--id-accent-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

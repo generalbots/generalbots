@@ -32,7 +32,7 @@
 
 .btn-danger {
     padding: 10px 20px;
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
     color: white;
     border: none;
     border-radius: var(--id-radius-sm);
@@ -42,7 +42,7 @@
 }
 
 .btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 .btn-sm {
@@ -65,7 +65,7 @@
     width: 32px;
     height: 32px;
     border: 3px solid var(--border);
-    border-top-color: var(--primary);
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin-bottom: 12px;
@@ -98,8 +98,8 @@
 }
 
 .page-btn.active {
-    background: var(--primary);
-    border-color: var(--primary);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
     color: var(--id-on-accent);
 }
 

@@ -308,9 +308,9 @@
 .integrations-runner {
     margin-top: 0.75rem;
     padding: 0.85rem;
-    border: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 28%, transparent));
+    border: 1px solid var(--integrations-border, color-mix(in srgb, var(--id-line) 28%, transparent));
     border-radius: var(--id-radius-control);
-    background: var(--integrations-surface-soft, color-mix(in srgb, var(--palette-94a3b8) 8%, transparent));
+    background: var(--integrations-surface-soft, color-mix(in srgb, var(--id-fill) 8%, transparent));
 }
 
 .integrations-run-grid {
@@ -322,7 +322,7 @@
     display: grid;
     gap: 0.3rem;
     font-size: 0.8rem;
-    color: var(--integrations-text-muted, var(--palette-64748b));
+    color: var(--integrations-text-muted, var(--id-muted));
 }
 
 .integrations-run-field input,
@@ -331,7 +331,7 @@
     color: inherit;
     padding: 0.45rem 0.6rem;
     border-radius: var(--id-radius-sm);
-    border: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 35%, transparent));
+    border: 1px solid var(--integrations-border, color-mix(in srgb, var(--id-line) 35%, transparent));
     background: var(--integrations-surface, var(--id-surface-solid));
     width: 100%;
     box-sizing: border-box;
@@ -359,7 +359,7 @@
     line-height: 1.45;
     border-radius: var(--id-radius-sm);
     padding: 0.7rem;
-    background: var(--integrations-code-bg, color-mix(in srgb, var(--palette-0f172a) 6%, transparent));
+    background: var(--integrations-code-bg, color-mix(in srgb, var(--id-paper) 6%, transparent));
     white-space: pre-wrap;
     word-break: break-word;
 }

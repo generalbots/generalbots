@@ -32,7 +32,7 @@
     .color-option input:checked + .color-dot {
         transform: scale(1.2);
         box-shadow:
-            0 0 0 3px var(--background),
+            0 0 0 3px var(--id-paper),
             0 0 0 5px currentColor;
     }
 
@@ -48,15 +48,15 @@
         padding: 10px 20px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--background);
-        color: var(--foreground);
+        background: var(--id-paper);
+        color: var(--id-ink);
         font-size: var(--id-text-sm);
         cursor: pointer;
         transition: background 0.15s;
     }
 
     .btn-secondary:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     /* .btn-primary now comes from the shared primitives: components/01_button.css
@@ -68,10 +68,10 @@
     .event-popup {
         position: absolute;
         width: 300px;
-        background: var(--card);
+        background: var(--id-surface-solid);
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 12%, transparent);
+        box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 12%, transparent);
         z-index: var(--z-sticky);
     }
 
@@ -121,7 +121,7 @@
     }
 
     .popup-detail svg {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         flex-shrink: 0;
         margin-top: 2px;
     }
@@ -138,13 +138,13 @@
         border: none;
         border-radius: var(--id-radius-sm);
         background: transparent;
-        color: var(--foreground);
+        color: var(--id-ink);
         cursor: pointer;
         transition: background 0.15s;
     }
 
     .btn-icon:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .btn-icon-sm {
@@ -155,7 +155,7 @@
         border: none;
         border-radius: var(--id-radius-sm);
         background: transparent;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         cursor: pointer;
         display: flex;
         align-items: center;
@@ -163,8 +163,8 @@
     }
 
     .btn-icon-sm:hover {
-        background: var(--accent);
-        color: var(--foreground);
+        background: var(--id-accent);
+        color: var(--id-ink);
     }
 
     /* Responsive */
@@ -192,7 +192,7 @@
 
     .ical-btn:hover {
         background: var(--surface-hover);
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .ical-btn svg {

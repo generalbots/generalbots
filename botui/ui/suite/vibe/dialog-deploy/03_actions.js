@@ -21,9 +21,9 @@
             var html = "";
             if (url) {
                 // The whole point of deploy: a clickable link to the running app.
-                html += '<div class="vibe-card" style="margin-bottom:10px;padding:12px;border:1px solid var(--accent,#84d669);">' +
+                html += '<div class="vibe-card" style="margin-bottom:10px;padding:12px;border:1px solid var(--id-accent,#84d669);">' +
                     '<div style="font-size: var(--id-text-xs);color:var(--text-muted);margin-bottom:6px;">🚀 OPEN YOUR APP</div>' +
-                    '<a href="' + D.esc(url) + '" target="_blank" rel="noopener noreferrer" style="font-size: var(--id-text-sm);font-weight:700;color:var(--accent,#84d669);text-decoration:none;">' +
+                    '<a href="' + D.esc(url) + '" target="_blank" rel="noopener noreferrer" style="font-size: var(--id-text-sm);font-weight:700;color:var(--id-accent-text,#84d669);text-decoration:none;">' +
                     D.esc(url) + " ↗</a>" +
                     '<div style="font-size: var(--id-text-xs);color:var(--text-muted);margin-top:6px;">env ' + D.esc(env) +
                     (probe.http_code ? " · http " + probe.http_code : "") +
@@ -53,10 +53,10 @@
         ).then(function (data) {
             var url = data && (data.url || (data.data && data.data.url));
             if (grid) {
-                grid.innerHTML = '<div class="vibe-card" style="margin-bottom:10px;padding:12px;border:1px solid var(--accent,#84d669);">' +
+                grid.innerHTML = '<div class="vibe-card" style="margin-bottom:10px;padding:12px;border:1px solid var(--id-accent,#84d669);">' +
                     '<div style="font-size: var(--id-text-xs);color:var(--text-muted);margin-bottom:6px;">✅ PUBLIC SITE UPDATED</div>' +
                     (url
-                        ? '<a href="' + D.esc(url) + '" target="_blank" rel="noopener noreferrer" style="font-size: var(--id-text-sm);font-weight:700;color:var(--accent,#84d669);text-decoration:none;">' + D.esc(url) + " ↗</a>"
+                        ? '<a href="' + D.esc(url) + '" target="_blank" rel="noopener noreferrer" style="font-size: var(--id-text-sm);font-weight:700;color:var(--id-accent-text,#84d669);text-decoration:none;">' + D.esc(url) + " ↗</a>"
                         : "<div>Promoted.</div>") +
                     "</div>";
             }

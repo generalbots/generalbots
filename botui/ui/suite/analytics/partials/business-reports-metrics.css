@@ -23,12 +23,12 @@
 
     .kpi-trend.positive,
     .comparison-value.positive {
-        color: var(--palette-4caf50);
+        color: var(--id-success-text);
     }
 
     .kpi-trend.negative,
     .comparison-value.negative {
-        color: var(--palette-f44336);
+        color: var(--id-danger-text);
     }
 
     .kpi-details,
@@ -37,7 +37,7 @@
         display: flex;
         justify-content: space-around;
         padding-top: 16px;
-        border-top: 1px solid var(--border, var(--palette-2a2a2a));
+        border-top: 1px solid var(--border, var(--id-line));
     }
 
     .kpi-detail-item,
@@ -52,7 +52,7 @@
     .time-item span:first-child,
     .stat-label {
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
     }
 
     .detail-value,
@@ -96,7 +96,7 @@
 
     .donut-label {
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
     }
 
     .donut-legend {
@@ -136,7 +136,7 @@
 
     .revenue-label {
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
         display: block;
         margin-bottom: 8px;
     }
@@ -149,11 +149,11 @@
     }
 
     .revenue-value.warning {
-        color: var(--palette-ff9800);
+        color: var(--id-warn-text);
     }
 
     .revenue-value.danger {
-        color: var(--palette-f44336);
+        color: var(--id-danger-text);
     }
 
     .revenue-change {
@@ -163,7 +163,7 @@
     }
 
     .revenue-change.positive {
-        color: var(--palette-4caf50);
+        color: var(--id-success-text);
     }
 
     .aging-breakdown,
@@ -184,7 +184,7 @@
     .aging-label,
     .category-name {
         font-size: var(--id-text-xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
     }
 
     .aging-bar-container,
@@ -203,23 +203,23 @@
     }
 
     .aging-bar.current {
-        background: var(--palette-4caf50);
+        background: var(--id-success);
     }
     .aging-bar.days-30 {
-        background: var(--palette-8bc34a);
+        background: var(--id-success);
     }
     .aging-bar.days-60 {
-        background: var(--palette-ffc107);
+        background: var(--id-warn);
     }
     .aging-bar.days-90 {
-        background: var(--palette-ff9800);
+        background: var(--id-warn);
     }
     .aging-bar.days-over {
-        background: var(--palette-f44336);
+        background: var(--id-danger);
     }
 
     .category-bar {
-        background: var(--accent, var(--palette-3b82f6));
+        background: var(--id-accent);
     }
 
     .aging-value,
@@ -278,7 +278,7 @@
 
     .time-unit {
         font-size: var(--id-text-md);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
         margin-left: 4px;
     }
 
@@ -288,7 +288,7 @@
 
     .comparison-label {
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
         margin-right: 8px;
     }
 
@@ -330,21 +330,21 @@
         align-items: center;
         width: 40px;
         height: var(--height);
-        background: var(--accent-glow, color-mix(in srgb, var(--palette-3b82f6) 30%, transparent));
+        background: var(--accent-glow, color-mix(in srgb, var(--id-accent) 30%, transparent));
         border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
         position: relative;
         transition: height 0.3s;
     }
 
     .bar.current {
-        background: var(--accent, var(--palette-3b82f6));
+        background: var(--id-accent);
     }
 
     .bar-value {
         position: absolute;
         top: -20px;
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
         white-space: nowrap;
     }
 
@@ -352,7 +352,7 @@
         position: absolute;
         bottom: -20px;
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
     }
 
     .sparkline-container {
@@ -373,7 +373,7 @@
 
     .summary-label {
         font-size: var(--id-text-xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
     }
 
     .summary-value {
@@ -392,7 +392,7 @@
 
     .forecast-label {
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
         display: block;
         margin-bottom: 4px;
     }
@@ -413,14 +413,14 @@
 
     .forecast-progress {
         height: 100%;
-        background: var(--accent, var(--palette-3b82f6));
+        background: var(--id-accent);
         border-radius: var(--id-radius-sm);
         transition: width 0.3s;
     }
 
     .forecast-target {
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
     }
 
     .forecast-breakdown {
@@ -428,7 +428,7 @@
         justify-content: space-around;
         margin-top: 16px;
         padding-top: 16px;
-        border-top: 1px solid var(--border, var(--palette-2a2a2a));
+        border-top: 1px solid var(--border, var(--id-line));
     }
 
     .breakdown-item {
@@ -439,7 +439,7 @@
 
     .breakdown-item span:first-child {
         font-size: var(--text-2xs);
-        color: var(--text-secondary, var(--palette-888888));
+        color: var(--text-secondary, var(--id-muted));
     }
 
     .breakdown-item span:last-child {

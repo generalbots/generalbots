@@ -83,7 +83,7 @@
     --surface-raised: var(--surface-hover);
     --text-muted: var(--text-secondary);
     --danger: var(--error);
-    --focus-ring: var(--primary);
+    --focus-ring: var(--id-accent);
 }
 
 /* ========================================================================== *

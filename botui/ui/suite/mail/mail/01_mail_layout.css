@@ -35,7 +35,7 @@
     justify-content: center;
     gap: 0.5rem;
     padding: 0.75rem 1rem;
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border: none;
     border-radius: var(--id-radius-sm);
@@ -70,7 +70,7 @@
 
 .nav-item.active {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .nav-item svg {
@@ -88,7 +88,7 @@
 }
 
 .folder-badge.unread {
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
@@ -237,7 +237,7 @@
 
 .selected-count {
     font-size: 0.875rem;
-    color: var(--primary);
+    color: var(--id-accent-text);
     font-weight: 500;
     margin-right: auto;
 }
@@ -283,7 +283,7 @@
 
 .mail-item.selected {
     background: var(--primary-light);
-    border-left: 3px solid var(--primary);
+    border-left: 3px solid var(--id-accent);
 }
 
 .mail-item-header {
@@ -386,7 +386,7 @@
     width: 24px;
     height: 24px;
     border: 2px solid var(--border);
-    border-top-color: var(--primary);
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
     margin-bottom: 0.5rem;

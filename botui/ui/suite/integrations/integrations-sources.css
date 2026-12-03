@@ -144,7 +144,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    border: 1px solid var(--gb-border, var(--palette-d7dbe2));
+    border: 1px solid var(--gb-border, var(--id-line));
     border-radius: var(--id-radius-sm);
     padding: 6px 8px;
 }
@@ -153,7 +153,7 @@
 .integrations-ui-preview-overlay {
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--palette-000000) 45%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 45%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -173,7 +173,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    border-bottom: 1px solid var(--gb-border, var(--palette-d7dbe2));
+    border-bottom: 1px solid var(--gb-border, var(--id-line));
     font-weight: 600;
 }
 .integrations-ui-preview-frame { flex: 1 1 auto; width: 100%; border: 0; background: var(--id-surface-solid); }

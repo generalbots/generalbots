@@ -18,7 +18,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: color-mix(in srgb, var(--palette-000000) 90%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 90%, transparent);
     z-index: var(--z-system);
     display: flex;
     align-items: center;
@@ -43,10 +43,10 @@
     width: 90%;
     max-width: 1200px;
     max-height: 90vh;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: var(--id-radius-panel);
     overflow: hidden;
-    box-shadow: 0 20px 60px color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    box-shadow: 0 20px 60px color-mix(in srgb, var(--id-overlay) 50%, transparent);
     display: flex;
     flex-direction: column;
 }
@@ -65,8 +65,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 16px 20px;
-    background: var(--surface-hover, color-mix(in srgb, var(--palette-000000) 20%, transparent));
-    border-bottom: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    background: var(--surface-hover, color-mix(in srgb, var(--id-paper) 20%, transparent));
+    border-bottom: 1px solid var(--border, var(--border-color, var(--id-line)));
 }
 
 .projector-title-section {
@@ -82,7 +82,7 @@
 .projector-title {
     font-size: var(--id-text-md);
     font-weight: 600;
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
     max-width: 400px;
     white-space: nowrap;
     overflow: hidden;
@@ -98,9 +98,9 @@
     width: 36px;
     height: 36px;
     border-radius: var(--id-radius-sm);
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -110,12 +110,12 @@
 
 .projector-btn:hover {
     background: var(--surface-active, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    border-color: var(--accent, var(--palette-2563eb));
+    border-color: var(--id-accent);
 }
 
 .projector-btn.close-btn:hover {
-    background: var(--error, var(--palette-ef4444));
-    border-color: var(--error, var(--palette-ef4444));
+    background: var(--error, var(--id-danger));
+    border-color: var(--error, var(--id-danger));
     color: white;
 }
 
@@ -127,7 +127,7 @@
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: var(--bg, var(--palette-0a0a0f));
+    background: var(--bg, var(--id-paper));
 }
 
 /* Projector Loading */
@@ -136,7 +136,7 @@
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .projector-loading.hidden {
@@ -146,8 +146,8 @@
 .loading-spinner {
     width: 40px;
     height: 40px;
-    border: 3px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-top-color: var(--accent, var(--palette-2563eb));
+    border: 3px solid var(--border, var(--border-color, var(--id-line)));
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
@@ -174,7 +174,7 @@
 .audio-visualizer {
     width: 100%;
     height: 100px;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: var(--id-radius-sm);
     margin-bottom: 16px;
 }
@@ -197,9 +197,9 @@
     width: 100%;
     max-height: 70vh;
     overflow: auto;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: var(--id-radius-sm);
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
 }
 
 .projector-code pre {
@@ -208,7 +208,7 @@
     font-family: "Fira Code", monospace;
     font-size: var(--id-text-xs);
     line-height: 1.6;
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
 }
 
 .projector-code.line-numbers pre {
@@ -222,8 +222,8 @@
     width: 40px;
     margin-right: 16px;
     text-align: right;
-    color: var(--text-secondary, var(--palette-888888));
-    border-right: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    color: var(--text-secondary, var(--id-muted));
+    border-right: 1px solid var(--border, var(--border-color, var(--id-line)));
     padding-right: 12px;
 }
 

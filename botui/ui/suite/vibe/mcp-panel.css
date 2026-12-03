@@ -38,7 +38,7 @@
 }
 
 .mcp-btn-icon:hover {
-    color: var(--accent);
+    color: var(--id-accent-text);
 }
 
 .mcp-server-list {
@@ -66,7 +66,7 @@
     border-radius: 50%;
 }
 
-.status-active { background-color: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.status-active { background-color: var(--id-accent); box-shadow: 0 0 6px var(--id-accent); }
 .status-inactive { background-color: var(--text-muted); }
 
 .mcp-server-info {
@@ -107,7 +107,7 @@
     transition: .4s;
     border-radius: 50%;
 }
-input:checked + .mcp-slider { background-color: var(--accent); }
+input:checked + .mcp-slider { background-color: var(--id-accent); }
 input:checked + .mcp-slider:before { transform: translateX(20px); }
 
 /* Tools styling */
@@ -129,7 +129,7 @@ input:checked + .mcp-slider:before { transform: translateX(20px); }
 
 .mcp-tool-more {
     font-size: var(--text-2xs);
-    color: var(--accent);
+    color: var(--id-accent-text);
     padding: 2px 4px;
     display: flex;
     align-items: center;
@@ -141,7 +141,7 @@ input:checked + .mcp-slider:before { transform: translateX(20px); }
     color: var(--text-muted);
     padding: 20px 0;
 }
-.mcp-error { color: var(--palette-f59e0b); }
+.mcp-error { color: var(--id-warn-text); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

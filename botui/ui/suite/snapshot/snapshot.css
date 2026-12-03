@@ -1,9 +1,9 @@
 /* GB Snapshot (#1154) */
-.gb-snap { height: 100%; min-height: 240px; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--surface, var(--palette-141623)); color: var(--text, var(--palette-e5e5e5)); font-family: "Fira Sans", sans-serif; }
+.gb-snap { height: 100%; min-height: 240px; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--surface, var(--id-surface-solid)); color: var(--text, var(--id-ink)); font-family: "Fira Sans", sans-serif; }
 .gb-snap-hint { margin: 0; font-size: var(--id-text-xs); color: var(--text-secondary, #99a); }
 .gb-snap-controls { display: flex; gap: 8px; }
 .gb-snap-btn { border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent)); background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent)); color: var(--text,var(--id-gray-200)); font-size: var(--id-text-xs); padding: 8px 16px; border-radius: var(--id-radius-sm); cursor: pointer; }
 .gb-snap-btn:disabled { opacity: .45; cursor: not-allowed; }
-.gb-snap-btn.primary { background: var(--primary,var(--palette-84d669)); border-color: transparent; color: var(--palette-06120a); font-weight: 700; }
+.gb-snap-btn.primary { background: var(--id-accent); border-color: transparent; color: var(--id-ink); font-weight: 700; }
 .gb-snap-preview { max-width: 100%; max-height: 55vh; border-radius: var(--id-radius-sm); border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent)); }
 .gb-snap [hidden] { display: none !important; }

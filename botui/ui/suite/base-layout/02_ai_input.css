@@ -28,14 +28,14 @@
     background: var(--id-accent);
     border: none;
     border-radius: var(--id-radius-control);
-    color: var(--palette-000000);
+    color: var(--id-ink);
     font-size: var(--id-text-md);
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
 .ai-send-btn:hover {
-    background: var(--palette-d4ff4a);
+    background: var(--id-success);
 }
 
 /* =============================================================================
@@ -132,7 +132,7 @@
     background: var(--id-accent);
     border: none;
     border-radius: var(--id-radius-sm);
-    color: var(--palette-000000);
+    color: var(--id-ink);
     font-family: var(--id-font-sans);
     font-size: var(--id-text-xs);
     font-weight: 600;
@@ -141,7 +141,7 @@
 }
 
 .app-btn-primary:hover {
-    background: var(--palette-d4ff4a);
+    background: var(--id-success);
 }
 
 .app-btn-secondary {
@@ -226,7 +226,7 @@
 }
 
 .status-badge.pending {
-    background: color-mix(in srgb, var(--palette-f59e0b) 15%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
     color: var(--id-warn);
 }
 
@@ -309,7 +309,7 @@
 .pagination-btn.active {
     background: var(--id-accent);
     border-color: var(--id-accent);
-    color: var(--palette-000000);
+    color: var(--id-ink);
 }
 
 /* =============================================================================

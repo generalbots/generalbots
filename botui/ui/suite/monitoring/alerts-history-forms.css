@@ -30,7 +30,7 @@
 }
 
 .btn.primary {
-    background: var(--primary);
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border: none;
 }
@@ -47,7 +47,7 @@
 
 .btn.secondary:hover {
     background: var(--surface-hover);
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 /* Form Styles */
@@ -100,7 +100,7 @@
 .form-group select:focus,
 .form-group textarea:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .form-group input::placeholder,
@@ -136,7 +136,7 @@
 }
 
 .checkbox-label:hover {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .checkbox-label input {
@@ -144,11 +144,11 @@
 }
 
 .checkbox-label input:checked + .checkbox-custom + svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .checkbox-label input:checked ~ span:last-child {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .checkbox-custom {
@@ -165,8 +165,8 @@
 }
 
 .checkbox-label input:checked + .checkbox-custom {
-    background: var(--primary);
-    border-color: var(--primary);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
 }
 
 .checkbox-label input:checked + .checkbox-custom::after {

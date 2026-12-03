@@ -36,7 +36,7 @@ var nodeId = "vibe-node-" + nodeIdCounter;
 
 var statusBg =
 status === "Done"
-? "var(--accent)"
+? "var(--id-accent)"
 : status === "Planning"
 ? "var(--success-light, #eef8eb)"
 : "var(--warning-light, var(--bg)3cd)";
@@ -44,7 +44,7 @@ var statusColor =
 status === "Done"
 ? "var(--bg)"
 : status === "Planning"
-? "var(--accent)"
+? "var(--id-accent)"
 : "var(--warning, #856404)";
 
 var subTasksHtml = "";
@@ -55,7 +55,7 @@ nodeId +
 '-files" style="display:none;padding:8px 16px;border-top:1px solid var(--border);font-size: var(--id-text-xs);color:var(--text-muted, var(--id-text));">';
 for (var fi = 0; fi < fileList.length; fi++) {
 subTasksHtml +=
-'<div style="padding:2px 0;display:flex;align-items:center;gap:4px;"><span style="color: var(--accent); display:inline-flex" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> ' +
+'<div style="padding:2px 0;display:flex;align-items:center;gap:4px;"><span style="color: var(--id-accent-text); display:inline-flex" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span> ' +
 esc(fileList[fi]) +
 "</div>";
 }
@@ -67,7 +67,7 @@ node.className = "vibe-task-node";
 node.style.cssText =
 "background: var(--bg);border:" +
 (isFirst
-? "2px solid var(--accent)"
+? "2px solid var(--id-accent)"
 : "1px solid var(--border)") +
 ";border-radius: var(--id-radius-sm);width:280px;box-shadow:0 " +
 (isFirst ? "4" : "2") +
@@ -121,12 +121,12 @@ subTasksHtml;
 if (isFirst || stepsContainer.children.length > 0) {
 var line = document.createElement("div");
 line.style.cssText =
-"position:absolute;right:-60px;top:50%;width:60px;height:2px;background:var(--accent);z-index:10;";
+"position:absolute;right:-60px;top:50%;width:60px;height:2px;background:var(--id-accent);z-index:10;";
 node.appendChild(line);
 if (!isFirst) {
 var dot = document.createElement("div");
 dot.style.cssText =
-"position:absolute;left:-5px;top:50%;transform:translateY(-50%);width:10px;height:10px;border-radius:50%;background:var(--accent);z-index:20;";
+"position:absolute;left:-5px;top:50%;transform:translateY(-50%);width:10px;height:10px;border-radius:50%;background:var(--id-accent);z-index:20;";
 node.appendChild(dot);
 }
 }

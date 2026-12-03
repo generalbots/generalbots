@@ -28,7 +28,7 @@
     }
 
     .nav-item.active {
-        border-bottom: 2px solid var(--primary);
+        border-bottom: 2px solid var(--id-accent);
     }
 
     .nav-item span:not(.alert-badge):not(.health-indicator) {

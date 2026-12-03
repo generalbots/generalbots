@@ -47,14 +47,14 @@
 </div> <div class="chart-container" id="spendingChart" role="status" aria-live="polite" hx-get="/api/ui/billing/dashboard/spending-chart" hx-trigger="load" hx-swap="innerHTML">
 <div class="chart-placeholder"> <svg viewBox="0 0 400 200" class="spending-svg">
 <defs> <linearGradient id="spendingGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-<stop offset="0%" style="stop-color:var(--primary);stop-opacity:0.3" /> <stop offset="100%" style="stop-color:var(--primary);stop-opacity:0" />
+<stop offset="0%" style="stop-color:var(--id-accent);stop-opacity:0.3" /> <stop offset="100%" style="stop-color:var(--id-accent);stop-opacity:0" />
 </linearGradient> </defs>
-<path class="chart-area" fill="url(#spendingGradient)" d="M0,150 L50,120 L100,130 L150,90 L200,100 L250,70 L300,80 L350,50 L400,60 L400,200 L0,200 Z"></path> <path class="chart-line" fill="none" stroke="var(--primary)" stroke-width="2" d="M0,150 L50,120 L100,130 L150,90 L200,100 L250,70 L300,80 L350,50 L400,60"></path>
-<g class="chart-points"> <circle cx="0" cy="150" r="4" fill="var(--primary)"></circle>
-<circle cx="50" cy="120" r="4" fill="var(--primary)"></circle> <circle cx="100" cy="130" r="4" fill="var(--primary)"></circle>
-<circle cx="150" cy="90" r="4" fill="var(--primary)"></circle> <circle cx="200" cy="100" r="4" fill="var(--primary)"></circle>
-<circle cx="250" cy="70" r="4" fill="var(--primary)"></circle> <circle cx="300" cy="80" r="4" fill="var(--primary)"></circle>
-<circle cx="350" cy="50" r="4" fill="var(--primary)"></circle> <circle cx="400" cy="60" r="4" fill="var(--primary)"></circle>
+<path class="chart-area" fill="url(#spendingGradient)" d="M0,150 L50,120 L100,130 L150,90 L200,100 L250,70 L300,80 L350,50 L400,60 L400,200 L0,200 Z"></path> <path class="chart-line" fill="none" stroke="var(--id-accent)" stroke-width="2" d="M0,150 L50,120 L100,130 L150,90 L200,100 L250,70 L300,80 L350,50 L400,60"></path>
+<g class="chart-points"> <circle cx="0" cy="150" r="4" fill="var(--id-accent)"></circle>
+<circle cx="50" cy="120" r="4" fill="var(--id-accent)"></circle> <circle cx="100" cy="130" r="4" fill="var(--id-accent)"></circle>
+<circle cx="150" cy="90" r="4" fill="var(--id-accent)"></circle> <circle cx="200" cy="100" r="4" fill="var(--id-accent)"></circle>
+<circle cx="250" cy="70" r="4" fill="var(--id-accent)"></circle> <circle cx="300" cy="80" r="4" fill="var(--id-accent)"></circle>
+<circle cx="350" cy="50" r="4" fill="var(--id-accent)"></circle> <circle cx="400" cy="60" r="4" fill="var(--id-accent)"></circle>
 </g> </svg>
 <div class="chart-labels"> <span>Jan 14</span>
 <span>Jan 15</span> <span>Jan 16</span>

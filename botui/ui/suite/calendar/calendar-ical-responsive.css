@@ -9,13 +9,13 @@
     border: none;
     border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--foreground);
+    color: var(--id-ink);
     cursor: pointer;
     transition: background 0.15s;
 }
 
 .btn-icon:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .btn-icon-sm {
@@ -26,7 +26,7 @@
     border: none;
     border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -34,8 +34,8 @@
 }
 
 .btn-icon-sm:hover {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--id-accent);
+    color: var(--id-ink);
 }
 
 /* iCal Import/Export */
@@ -62,7 +62,7 @@
 
 .ical-btn:hover {
     background: var(--surface-hover);
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .ical-btn svg {

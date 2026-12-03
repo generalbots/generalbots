@@ -10,15 +10,15 @@
     flex-direction: row;
     height: 100%;
     min-height: 0;
-    background: var(--background, var(--bg-primary, var(--palette-0a0a0f)));
-    color: var(--foreground, var(--text-primary, var(--palette-ffffff)));
+    background: var(--id-paper, var(--bg-primary, var(--id-paper)));
+    color: var(--id-ink, var(--text-primary, var(--id-ink)));
 }
 
 /* Sidebar */
 .calendar-sidebar {
     width: 260px;
     border-right: 1px solid var(--border);
-    background: var(--card);
+    background: var(--id-surface-solid);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -56,8 +56,8 @@
     padding: 12px 16px;
     border: none;
     border-radius: var(--id-radius-sm);
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
     font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
@@ -97,7 +97,7 @@
     text-align: center;
     font-size: var(--text-2xs);
     font-weight: 500;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     padding: 4px 0;
 }
 
@@ -119,25 +119,25 @@
     transition: all 0.15s;
     border: none;
     background: transparent;
-    color: var(--foreground);
+    color: var(--id-ink);
 }
 
 .mini-day:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .mini-day.other-month {
-    color: var(--muted-foreground);
+    color: var(--id-muted);
 }
 
 .mini-day.today {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .mini-day.selected {
-    background: var(--accent);
-    border: 2px solid var(--primary);
+    background: var(--id-accent);
+    border: 2px solid var(--id-accent);
 }
 
 .mini-day.has-events::after {
@@ -147,7 +147,7 @@
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: var(--primary);
+    background: var(--id-accent);
 }
 
 /* Sidebar Sections */
@@ -160,7 +160,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     margin: 0 0 12px 0;
 }
 
@@ -193,7 +193,7 @@
 }
 
 .calendar-item:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .calendar-checkbox {

@@ -235,11 +235,11 @@
         const wrapper = document.createElement('div');
         wrapper.style.textAlign = 'center';
         wrapper.style.padding = '40px';
-        wrapper.style.color = 'var(--text-muted, var(--palette-888888))';
+        wrapper.style.color = 'var(--text-muted, var(--id-muted))';
         wrapper.innerHTML = `
         <div class="projector-generic-icon" aria-hidden="true">${window.GBIcons ? window.GBIcons.html("folder", 56) : ""}</div>
         <div style="font-size: var(--id-text-lg); margin-bottom: 10px;">Cannot preview this file type</div>
-        <a href="${data.source_url}" download style="color: var(--accent, var(--palette-667eea)); text-decoration: none;">
+        <a href="${data.source_url}" download style="color: var(--id-accent-text); text-decoration: none;">
             <span data-icon="download"></span> Download File
         </a>
     `;

@@ -90,11 +90,11 @@
     gap: 8px;
     cursor: pointer;
     font-size: var(--text-xs);
-    border-bottom: 1px solid color-mix(in srgb, var(--palette-ffffff) 5%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--id-line) 5%, transparent);
 }
 
 .botcoder-git-file:hover {
-    background-color: color-mix(in srgb, var(--palette-ffffff) 5%, transparent);
+    background-color: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
 }
 
 .git-file-name { font-weight: 500; }
@@ -109,13 +109,13 @@
     justify-content: center;
     font-size: var(--text-2xs);
     font-weight: bold;
-    color: var(--palette-ffffff);
+    color: var(--id-muted);
 }
 
-.git-badge-modified { background: var(--palette-eab308); }
+.git-badge-modified { background: var(--id-warn); }
 .git-badge-added { background: var(--success); }
 .git-badge-deleted { background: var(--error); }
-.git-badge-untracked { background: var(--palette-a855f7); }
+.git-badge-untracked { background: var(--id-accent); }
 
 .botcoder-git-branches {
     border-top: 1px solid var(--border);
@@ -164,8 +164,8 @@
 }
 
 .botcoder-btn-primary {
-    background-color: var(--accent, var(--primary));
-    border-color: var(--accent, var(--primary));
+    background-color: var(--id-accent);
+    border-color: var(--id-accent);
 }
 
 .botcoder-btn:hover { opacity: 0.9; }

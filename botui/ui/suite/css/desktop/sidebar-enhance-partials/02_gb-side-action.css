@@ -1,8 +1,8 @@
 
 .gb-side-action:hover {
-  background: var(--primary, var(--accent, var(--primary)));
-  border-color: var(--primary, var(--accent, var(--primary)));
-  color: var(--palette-111111);
+  background: var(--id-accent, var(--id-accent));
+  border-color: var(--id-accent, var(--id-accent));
+  color: var(--id-ink);
 }
 
 /* ── 6. Rich user card ── */
@@ -36,7 +36,7 @@
   height: auto;
   border-radius: 999px;
   padding: 1px 8px;
-  background: color-mix(in srgb, var(--palette-22c55e) 18%, transparent);
+  background: color-mix(in srgb, var(--id-success) 18%, transparent);
   color: var(--success);
   font-size: var(--text-2xs);
   font-weight: 600;
@@ -75,7 +75,7 @@
 .gb-side-apps-count {
   font-size: var(--text-2xs);
   color: var(--text-tertiary);
-  background: var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 7%, transparent));
+  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 7%, transparent));
   border-radius: 999px;
   padding: 1px 7px;
 }
@@ -100,7 +100,7 @@
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 14%, transparent));
+  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 14%, transparent));
   transition: background 150ms;
 }
 
@@ -112,12 +112,12 @@
   left: 2px;
   top: 2px;
   border-radius: 50%;
-  background: var(--palette-ffffff);
+  background: var(--id-surface-solid);
   transition: transform 150ms;
 }
 
 .gb-side-switch input:checked + .gb-side-switch-slider {
-  background: var(--primary);
+  background: var(--id-accent);
 }
 
 .gb-side-switch input:checked + .gb-side-switch-slider::before {
@@ -140,7 +140,7 @@
   gap: 6px;
   padding: 4px 2px 6px;
   margin-bottom: 2px;
-  border-bottom: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 8%, transparent));
+  border-bottom: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 8%, transparent));
 }
 
 .gb-side-preview-label {
@@ -156,10 +156,10 @@
     45deg,
     transparent,
     transparent 4px,
-    var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 5%, transparent)) 4px,
-    var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 5%, transparent)) 8px
+    var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent)) 4px,
+    var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent)) 8px
   );
-  outline: 1px dashed var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 18%, transparent));
+  outline: 1px dashed var(--shell-border, color-mix(in srgb, var(--id-line) 18%, transparent));
   outline-offset: -1px;
 }
 
@@ -170,14 +170,14 @@
   padding: 5px 8px;
   font-size: var(--text-2xs);
   border-radius: 6px;
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
-  background: var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 5%, transparent));
+  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 10%, transparent));
+  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
   color: var(--text);
   outline: none;
 }
 
 .gb-side-apps-search:focus {
-  border-color: var(--primary);
+  border-color: var(--id-accent);
 }
 
 .gb-side-apps-grid {
@@ -201,7 +201,7 @@
 }
 
 .gb-side-app-tile:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 9%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 9%, transparent));
 }
 
 .gb-side-app-icon svg {
@@ -240,7 +240,7 @@
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--surface-hover, color-mix(in srgb, var(--palette-000000) 55%, transparent));
+  background: var(--surface-hover, color-mix(in srgb, var(--id-paper) 55%, transparent));
   color: var(--text-secondary);
   font-size: var(--text-2xs);
   line-height: 12px;
@@ -256,7 +256,7 @@
 
 .gb-side-app-hide:hover {
   background: var(--error);
-  color: var(--palette-ffffff);
+  color: var(--id-muted);
 }
 
 .gb-side-apps-empty {
@@ -271,7 +271,7 @@
 .gb-side-apps-manage {
   padding-top: 6px;
   margin-top: 4px;
-  border-top: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 8%, transparent));
+  border-top: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 8%, transparent));
 }
 
 .gb-side-manage-btn {
@@ -291,7 +291,7 @@
 
 .gb-side-manage-btn:hover,
 .gb-side-manage-btn[aria-expanded="true"] {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 9%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 9%, transparent));
   color: var(--text);
 }
 
@@ -310,9 +310,9 @@
 .gb-side-apps-manage-panel {
   margin-top: 4px;
   padding: 6px;
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 12%, transparent));
+  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 12%, transparent));
   border-radius: 8px;
-  background: var(--surface, color-mix(in srgb, var(--palette-12121a) 92%, transparent));
+  background: var(--surface, color-mix(in srgb, var(--id-paper) 92%, transparent));
 }
 
 .gb-side-manage-head {
@@ -350,7 +350,7 @@
   width: 100%;
   margin-bottom: 4px;
   padding: 3px 6px;
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 12%, transparent));
+  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 12%, transparent));
   border-radius: 5px;
   background: transparent;
   color: var(--text-secondary);
@@ -359,7 +359,7 @@
 }
 
 .gb-side-manage-all:hover {
-  border-color: var(--primary);
+  border-color: var(--id-accent);
   color: var(--text);
 }
 
@@ -379,7 +379,7 @@
 }
 
 .gb-side-manage-row:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 6%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 6%, transparent));
   border-radius: 4px;
 }
 
@@ -387,7 +387,7 @@
   flex-shrink: 0;
   width: 12px;
   height: 12px;
-  accent-color: var(--primary);
+  accent-color: var(--id-accent-text);
   cursor: pointer;
 }
 

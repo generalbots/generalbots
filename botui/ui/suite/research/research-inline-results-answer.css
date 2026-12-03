@@ -6,15 +6,15 @@
         padding: 16px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-control);
-        background: var(--card);
-        color: var(--foreground);
+        background: var(--id-surface-solid);
+        color: var(--id-ink);
         text-align: left;
         cursor: pointer;
         transition: all 0.2s;
     }
 
     .suggestion-card:hover {
-        border-color: var(--primary);
+        border-color: var(--id-accent);
         transform: translateY(-2px);
         box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 8%, transparent);
     }
@@ -46,16 +46,16 @@
         padding: 8px 14px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-card);
-        background: var(--background);
-        color: var(--foreground);
+        background: var(--id-paper);
+        color: var(--id-ink);
         font-size: var(--id-text-xs);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .trending-tag:hover {
-        background: var(--accent);
-        border-color: var(--primary);
+        background: var(--id-accent);
+        border-color: var(--id-accent);
     }
 
     .trending-tag .trend-icon {
@@ -84,7 +84,7 @@
     }
 
     .result-answer {
-        background: var(--card);
+        background: var(--id-surface-solid);
         border: 1px solid var(--border);
         border-radius: var(--id-radius-control);
         padding: 24px;
@@ -114,7 +114,7 @@
     }
 
     .answer-content code {
-        background: var(--muted);
+        background: var(--id-fill);
         padding: 2px 6px;
         border-radius: var(--id-radius-sm);
         font-family: monospace;
@@ -122,7 +122,7 @@
     }
 
     .answer-content pre {
-        background: var(--muted);
+        background: var(--id-fill);
         padding: 16px;
         border-radius: var(--id-radius-sm);
         overflow-x: auto;
@@ -138,8 +138,8 @@
         height: 18px;
         margin: 0 2px;
         border-radius: var(--id-radius-sm);
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
         font-size: var(--text-2xs);
         font-weight: 600;
         cursor: pointer;
@@ -181,16 +181,16 @@
         min-height: 44px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--background);
-        color: var(--muted-foreground);
+        background: var(--id-paper);
+        color: var(--id-muted);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .action-btn:hover {
-        background: var(--accent);
-        color: var(--foreground);
-        border-color: var(--primary);
+        background: var(--id-accent);
+        color: var(--id-ink);
+        border-color: var(--id-accent);
     }
 
     /* Related Questions */
@@ -201,7 +201,7 @@
     .related-questions h4 {
         font-size: var(--id-text-sm);
         font-weight: 600;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         margin: 0 0 12px 0;
     }
 
@@ -218,8 +218,8 @@
         padding: 12px 16px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--card);
-        color: var(--foreground);
+        background: var(--id-surface-solid);
+        color: var(--id-ink);
         font-size: var(--id-text-sm);
         text-align: left;
         cursor: pointer;
@@ -227,8 +227,8 @@
     }
 
     .related-item:hover {
-        background: var(--accent);
-        border-color: var(--primary);
+        background: var(--id-accent);
+        border-color: var(--id-accent);
     }
 
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

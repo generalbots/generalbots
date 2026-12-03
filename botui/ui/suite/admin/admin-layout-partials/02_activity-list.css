@@ -80,13 +80,13 @@
 }
 
 .health-status.healthy {
-    background: var(--palette-10b981);
+    background: var(--id-accent);
 }
 .health-status.warning {
-    background: var(--palette-f59e0b);
+    background: var(--id-warn);
 }
 .health-status.error {
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
 }
 
 .health-value {
@@ -105,13 +105,13 @@
     border: none;
     border-radius: var(--id-radius-panel);
     background: var(--surface);
-    box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 25%, transparent);
+    box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 25%, transparent);
     max-width: 480px;
     width: 90%;
 }
 
 .modal::backdrop {
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 .modal-content {
@@ -179,7 +179,7 @@
 .form-group select:focus,
 .form-group textarea:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .checkbox-label {
@@ -213,13 +213,13 @@
     margin-top: 12px;
 }
 .gb-admin-metric-card {
-    border: 1px solid var(--gb-border, var(--palette-d7dbe2));
+    border: 1px solid var(--gb-border, var(--id-line));
     border-radius: var(--id-radius-sm);
     padding: 10px 12px;
 }
-.gb-admin-metric-label { font-size: var(--text-2xs); color: var(--gb-text-muted, var(--palette-57606a)); }
+.gb-admin-metric-label { font-size: var(--text-2xs); color: var(--gb-text-muted, var(--id-muted)); }
 .gb-admin-metric-value { font-size: var(--id-text-2xl); font-weight: 700; font-variant-numeric: tabular-nums; }
-.gb-admin-metric-hint { font-size: var(--text-2xs); color: var(--gb-text-muted, var(--palette-57606a)); }
+.gb-admin-metric-hint { font-size: var(--text-2xs); color: var(--gb-text-muted, var(--id-muted)); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

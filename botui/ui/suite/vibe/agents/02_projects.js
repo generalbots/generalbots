@@ -88,7 +88,7 @@ function loadVibeProjects() {
                 item.className = "as-workspace-item";
                 item.innerHTML =
                     '<button class="as-workspace-toggle" type="button" style="background:' + (active ? "var(--bg);" : "var(--bg);") +
-                    (active ? "border-left: 3px solid var(--accent);" : "") +
+                    (active ? "border-left: 3px solid var(--id-accent);" : "") +
                     '">' +
                     '<span class="as-workspace-arrow" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("chevronRight", 12) : "") + '</span>' +
                     '<span style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +

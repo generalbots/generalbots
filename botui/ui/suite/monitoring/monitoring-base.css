@@ -31,7 +31,7 @@
 }
 
 .monitoring-header svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .monitoring-nav {
@@ -57,8 +57,8 @@
 
 .nav-item.active {
     background: var(--primary-light);
-    color: var(--primary);
-    border-right: 3px solid var(--primary);
+    color: var(--id-accent-text);
+    border-right: 3px solid var(--id-accent);
 }
 
 .nav-item svg {
@@ -194,7 +194,7 @@
 
 .time-range-selector select:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .toolbar-btn {
@@ -217,13 +217,13 @@
 .toolbar-btn:hover {
     background: var(--surface-hover);
     color: var(--text);
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .toolbar-btn.active {
     background: var(--primary-light);
-    color: var(--primary);
-    border-color: var(--primary);
+    color: var(--id-accent-text);
+    border-color: var(--id-accent);
 }
 
 .monitoring-content {
@@ -246,7 +246,7 @@
     width: 40px;
     height: 40px;
     border: 3px solid var(--border);
-    border-top-color: var(--primary);
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin-bottom: 1rem;
@@ -282,7 +282,7 @@
 }
 
 .quick-stat svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .stat-label {
@@ -333,12 +333,12 @@
 }
 
 .card-title svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .card-action {
     font-size: 0.75rem;
-    color: var(--primary);
+    color: var(--id-accent-text);
     text-decoration: none;
 }
 
@@ -365,7 +365,7 @@
 }
 
 .service-item:hover {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .service-status {

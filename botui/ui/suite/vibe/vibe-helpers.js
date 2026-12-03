@@ -65,11 +65,11 @@ if (!box) return null;
 var div = document.createElement("div");
 if (role === "user") {
 div.style.cssText =
-"align-self:flex-end;background:var(--accent,var(--id-hl-function));color:var(--id-surface-solid);font-weight:500;padding:6px 10px;border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 var(--id-radius-sm);max-width:92%;word-wrap:break-word;font-size: var(--id-text-xs);line-height:1.45;";
+"align-self:flex-end;background:var(--id-accent,var(--id-hl-function));color:var(--id-surface-solid);font-weight:500;padding:6px 10px;border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 var(--id-radius-sm);max-width:92%;word-wrap:break-word;font-size: var(--id-text-xs);line-height:1.45;";
 div.textContent = text;
 } else if (role === "system") {
 div.style.cssText =
-"align-self:flex-start;color:var(--accent,#84d669);padding:2px 0;font-size: var(--id-text-xs);line-height:1.5;word-wrap:break-word;";
+"align-self:flex-start;color:var(--id-accent-text,#84d669);padding:2px 0;font-size: var(--id-text-xs);line-height:1.5;word-wrap:break-word;";
 div.innerHTML = text;
 } else {
 div.style.cssText =

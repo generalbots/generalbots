@@ -53,7 +53,7 @@
     gap: 8px;
     cursor: pointer;
 }
-.botcoder-file-item:hover { background-color: color-mix(in srgb, var(--palette-ffffff) 5%, transparent); }
+.botcoder-file-item:hover { background-color: color-mix(in srgb, var(--id-surface-solid) 5%, transparent); }
 
 .file-icon { font-size: var(--text-sm); }
 
@@ -87,7 +87,7 @@
 .botcoder-tab.active {
     background-color: var(--surface);
     color: var(--text);
-    border-top: 2px solid var(--accent, var(--primary));
+    border-top: 2px solid var(--id-accent);
 }
 
 .botcoder-tab-close {
@@ -137,8 +137,8 @@
 .botcoder-btn:hover { background-color: var(--surface-hover); }
 
 .botcoder-btn-primary {
-    background-color: var(--accent, var(--primary));
-    border-color: var(--accent, var(--primary));
+    background-color: var(--id-accent);
+    border-color: var(--id-accent);
 }
 
 .botcoder-btn-primary:hover {

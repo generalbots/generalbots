@@ -201,7 +201,7 @@
     margin-top: 0.5rem;
     padding: 0.5rem;
     background: color-mix(in srgb, var(--id-success) 10%, transparent);
-    border-left: 3px solid var(--palette-22c55e);
+    border-left: 3px solid var(--id-success-line);
     border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
 }

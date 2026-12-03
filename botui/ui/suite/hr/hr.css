@@ -46,7 +46,7 @@ border-radius: var(--id-radius-sm);
 transition: all 0.2s;
 }
 .tab:hover { color: var(--text-primary); background: var(--bg-hover); }
-.tab.active { background: var(--accent); color: var(--id-surface-solid); }
+.tab.active { background: var(--id-accent); color: var(--id-on-accent); }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 .section-header {
@@ -71,7 +71,7 @@ padding: 10px 16px;
 border-radius: var(--radius);
 font-size: var(--id-text-sm);
 }
-.search-input:focus { outline: none; border-color: var(--accent); }
+.search-input:focus { outline: none; border-color: var(--id-accent); }
 .filter-select {
 background: var(--bg-card);
 border: 1px solid var(--border);
@@ -80,7 +80,7 @@ padding: 8px 12px;
 border-radius: var(--radius);
 font-size: var(--id-text-sm);
 }
-.filter-select:focus { outline: none; border-color: var(--accent); }
+.filter-select:focus { outline: none; border-color: var(--id-accent); }
 .employee-grid {
 display: grid;
 grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -95,7 +95,7 @@ display: flex;
 gap: 16px;
 transition: border-color 0.2s;
 }
-.employee-card:hover { border-color: var(--accent); }
+.employee-card:hover { border-color: var(--id-accent); }
 .avatar {
 width: 48px;
 height: 48px;
@@ -108,11 +108,11 @@ font-weight: 600;
 color: var(--id-surface-solid);
 flex-shrink: 0;
 }
-.avatar-1 { background: var(--palette-6366f1); }
-.avatar-2 { background: var(--palette-3b82f6); }
-.avatar-3 { background: var(--palette-22c55e); }
-.avatar-4 { background: var(--palette-f59e0b); }
-.avatar-5 { background: var(--palette-ef4444); }
+.avatar-1 { background: var(--id-accent); }
+.avatar-2 { background: var(--id-accent); }
+.avatar-3 { background: var(--id-success); }
+.avatar-4 { background: var(--id-warn); }
+.avatar-5 { background: var(--id-danger-icon); }
 .emp-info { flex: 1; min-width: 0; }
 .emp-name { font-size: var(--id-text-md); font-weight: 600; margin-bottom: 2px; }
 .emp-role { font-size: var(--id-text-xs); color: var(--text-secondary); margin-bottom: 4px; }
@@ -125,8 +125,8 @@ border-radius: var(--radius);
 cursor: pointer;
 border: none;
 }
-.btn-edit { background: color-mix(in srgb, var(--palette-6366f1) 15%, transparent); color: var(--accent); }
-.btn-edit:hover { background: color-mix(in srgb, var(--palette-6366f1) 25%, transparent); }
+.btn-edit { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
+.btn-edit:hover { background: color-mix(in srgb, var(--id-accent) 25%, transparent); }
 .btn-terminate { background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent); color: var(--danger); }
 .btn-terminate:hover { background: color-mix(in srgb, var(--id-danger-icon) 25%, transparent); }
 .badge {
@@ -137,9 +137,9 @@ font-size: var(--text-2xs);
 font-weight: 600;
 }
 .badge-success { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--success); }
-.badge-warning { background: color-mix(in srgb, var(--palette-f59e0b) 15%, transparent); color: var(--warning); }
+.badge-warning { background: color-mix(in srgb, var(--id-warn) 15%, transparent); color: var(--warning); }
 .badge-danger { background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent); color: var(--danger); }
-.badge-info { background: color-mix(in srgb, var(--palette-3b82f6) 15%, transparent); color: var(--info); }
+.badge-info { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--info); }
 .badge-neutral { background: color-mix(in srgb, var(--id-gray-500) 15%, transparent); color: var(--text-secondary); }
 /* .btn-primary + hover come from the shared pattern in css/components/01_button.css. */
 .btn-secondary {
@@ -154,19 +154,19 @@ cursor: pointer;
 .btn-secondary:hover { background: var(--bg-hover); }
 .btn-outline {
 background: transparent;
-color: var(--accent);
-border: 1px solid var(--accent);
+color: var(--id-accent-text);
+border: 1px solid var(--id-accent);
 padding: 6px 12px;
 border-radius: var(--radius);
 font-size: var(--id-text-xs);
 cursor: pointer;
 }
-.btn-outline:hover { background: color-mix(in srgb, var(--palette-6366f1) 10%, transparent); }
+.btn-outline:hover { background: color-mix(in srgb, var(--id-accent) 10%, transparent); }
 .modal-overlay {
 display: none;
 position: fixed;
 top: 0; left: 0; right: 0; bottom: 0;
-background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+background: color-mix(in srgb, var(--id-paper) 60%, transparent);
 z-index: var(--z-dropdown);
 justify-content: center;
 align-items: center;
@@ -215,7 +215,7 @@ font-size: var(--id-text-sm);
 }
 .form-group input:focus, .form-group select:focus {
 outline: none;
-border-color: var(--accent);
+border-color: var(--id-accent);
 }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-actions {
@@ -238,11 +238,11 @@ display: flex;
 justify-content: space-between;
 align-items: center;
 }
-.job-card:hover { border-color: var(--accent); }
+.job-card:hover { border-color: var(--id-accent); }
 .job-info { flex: 1; }
 .job-title { font-size: var(--id-text-md); font-weight: 600; margin-bottom: 4px; }
 .job-meta { font-size: var(--id-text-xs); color: var(--text-secondary); display: flex; gap: 12px; }
-.job-candidates { font-size: var(--id-text-xs); color: var(--accent); font-weight: 500; }
+.job-candidates { font-size: var(--id-text-xs); color: var(--id-accent-text); font-weight: 500; }
 .pipeline-grid {
 display: grid;
 grid-template-columns: repeat(4, 1fr);
@@ -259,7 +259,7 @@ text-align: center;
 .pipeline-count { font-size: var(--text-3xl); font-weight: 700; }
 .pipeline-stage:nth-child(1) .pipeline-count { color: var(--info); }
 .pipeline-stage:nth-child(2) .pipeline-count { color: var(--warning); }
-.pipeline-stage:nth-child(3) .pipeline-count { color: var(--accent); }
+.pipeline-stage:nth-child(3) .pipeline-count { color: var(--id-accent-text); }
 .pipeline-stage:nth-child(4) .pipeline-count { color: var(--success); }
 .data-table {
 width: 100%;
@@ -343,7 +343,7 @@ padding: 20px;
 }
 .goal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .goal-title { font-size: var(--id-text-sm); font-weight: 600; }
-.goal-percent { font-size: var(--id-text-sm); font-weight: 700; color: var(--accent); }
+.goal-percent { font-size: var(--id-text-sm); font-weight: 700; color: var(--id-accent-text); }
 .progress-bar {
 height: 6px;
 background: var(--bg-primary);

@@ -65,8 +65,8 @@
 }
 
 .db-sidebar-search input:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+  border-color: var(--id-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 18%, transparent);
 }
 
 .db-sidebar-search input::placeholder {
@@ -96,8 +96,8 @@
 }
 
 .db-table-item.active {
-  background: color-mix(in srgb, var(--primary) 13%, transparent);
-  border-color: color-mix(in srgb, var(--primary) 32%, transparent);
+  background: color-mix(in srgb, var(--id-accent) 13%, transparent);
+  border-color: color-mix(in srgb, var(--id-accent) 32%, transparent);
 }
 
 .db-table-icon {
@@ -107,15 +107,15 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--primary) 15%, transparent);
-  color: var(--primary);
+  background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+  color: var(--id-accent-text);
   font-size: var(--text-sm);
   flex-shrink: 0;
 }
 
 .db-table-item.active .db-table-icon {
-  background: var(--primary);
-  color: var(--palette-ffffff);
+  background: var(--id-accent);
+  color: var(--id-muted);
 }
 
 .db-table-info {
@@ -192,15 +192,15 @@
 }
 
 .db-btn-primary {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--palette-ffffff);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 30%, transparent);
+  background: var(--id-accent);
+  border-color: var(--id-accent);
+  color: var(--id-muted);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--id-accent) 30%, transparent);
 }
 
 .db-btn-primary:hover {
-  background: color-mix(in srgb, var(--primary) 85%, var(--palette-000000));
-  border-color: color-mix(in srgb, var(--primary) 85%, var(--palette-000000));
+  background: color-mix(in srgb, var(--id-accent) 85%, var(--id-paper));
+  border-color: color-mix(in srgb, var(--id-accent) 85%, var(--id-line));
 }
 
 .db-btn-danger-outline {
@@ -326,7 +326,7 @@
 }
 
 .db-select:focus {
-  border-color: var(--primary);
+  border-color: var(--id-accent);
 }
 
 /* ─── View tabs ───────────────────────────────────────────────────────────── */
@@ -362,8 +362,8 @@
 }
 
 .db-view-tab.active {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
+  color: var(--id-accent-text);
+  border-bottom-color: var(--id-accent);
   background: var(--surface);
 }
 

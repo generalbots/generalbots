@@ -6,7 +6,7 @@
 }
 
 .template-card {
-    background: var(--surface, var(--palette-1a1a1a));
+    background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-ink));
     border-radius: var(--id-radius-sm);
     padding: 16px;
@@ -15,7 +15,7 @@
 }
 
 .template-card:hover {
-    border-color: var(--accent, var(--palette-d4f505));
+    border-color: var(--id-accent);
     transform: translateY(-2px);
 }
 
@@ -29,7 +29,7 @@
 .template-card-title {
     font-size: var(--id-text-md);
     font-weight: 600;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
     margin: 0;
 }
 
@@ -42,13 +42,13 @@
     text-transform: uppercase;
 }
 
-.template-channel.email { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--palette-60a5fa); }
-.template-channel.whatsapp { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--palette-34d399); }
-.template-channel.instagram { background: rgba(236, 72, 153, 0.15); color: var(--palette-ec4899); }
-.template-channel.facebook { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--palette-3b82f6); }
-.template-channel.social { background: rgba(168, 85, 247, 0.15); color: var(--palette-a855f7); }
-.template-channel.bot { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--palette-22c55e); }
-.template-channel.notification { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--palette-eab308); }
+.template-channel.email { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
+.template-channel.whatsapp { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--id-success-text); }
+.template-channel.instagram { background: rgba(236, 72, 153, 0.15); color: var(--id-accent-text); }
+.template-channel.facebook { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
+.template-channel.social { background: rgba(168, 85, 247, 0.15); color: var(--id-accent-text); }
+.template-channel.bot { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--id-success-text); }
+.template-channel.notification { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-warn-text); }
 
 .template-preview {
     margin-top: 12px;
@@ -79,7 +79,7 @@
 
 .template-card-actions button:hover {
     background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .tpl-var-tag {
@@ -89,7 +89,7 @@
     border: 1px solid color-mix(in srgb, var(--id-accent) 20%, transparent);
     border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
-    color: var(--palette-60a5fa);
+    color: var(--id-accent-text);
     cursor: pointer;
     font-family: monospace;
 }
@@ -103,7 +103,7 @@
     padding: 12px;
     border: 1px solid var(--border, var(--id-ink));
     border-radius: var(--id-radius-sm);
-    background: var(--surface, var(--palette-1a1a1a));
+    background: var(--surface, var(--id-surface-solid));
 }
 
 /* #2016 — grid states: empty catalog, failed load, no match. Spans the grid so
@@ -115,7 +115,7 @@
     line-height: 1.6;
     max-width: 640px;
     margin: 0 auto;
-    color: var(--text-secondary, var(--palette-8b949e));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .templates-notice code {

@@ -34,7 +34,7 @@ body {
 .stat-card .value { font-size: var(--id-text-2xl); font-weight: 700; }
 .stat-card .value.success { color: var(--success); }
 .stat-card .value.warning { color: var(--warning); }
-.stat-card .value.accent { color: var(--accent); }
+.stat-card .value.accent { color: var(--id-accent-text); }
 .main-layout {
   display: grid;
   grid-template-columns: 1fr 380px;
@@ -61,7 +61,7 @@ body {
   overflow: hidden;
   transition: var(--transition);
 }
-.camera-card:hover { border-color: var(--accent); }
+.camera-card:hover { border-color: var(--id-accent); }
 .camera-preview {
   width: 100%;
   height: 180px;
@@ -263,7 +263,7 @@ body {
 .form-group input:focus,
 .form-group select:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--id-accent);
 }
 .loading {
   display: flex;

@@ -47,19 +47,19 @@
 }
 
 .chart-bar:nth-child(2) {
-    background: var(--palette-34a853);
+    background: var(--id-success);
 }
 
 .chart-bar:nth-child(3) {
-    background: var(--palette-fbbc04);
+    background: var(--id-warn);
 }
 
 .chart-bar:nth-child(4) {
-    background: var(--palette-ea4335);
+    background: var(--id-danger);
 }
 
 .chart-bar:nth-child(5) {
-    background: var(--palette-9c27b0);
+    background: var(--id-accent);
 }
 
 .chart-line {

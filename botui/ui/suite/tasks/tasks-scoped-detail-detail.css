@@ -2,7 +2,7 @@
 .task-detail-section {
     margin-bottom: 20px;
     padding: 16px;
-    background: var(--surface, var(--palette-1a1a1a));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: var(--id-radius-sm);
 }
 
@@ -29,7 +29,7 @@
 
 .task-detail-section .error-text {
     font-size: var(--id-text-xs);
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
     line-height: 1.5;
     margin: 0;
     font-family: monospace;
@@ -40,10 +40,10 @@
 .btn-review-decision {
     width: 100%;
     padding: 12px;
-    background: var(--surface-hover, var(--palette-1a1a1a));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
+    background: var(--surface-hover, var(--id-fill));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text-secondary, var(--palette-a1a1a1));
+    color: var(--text-secondary, var(--id-muted));
     font-family: inherit;
     font-size: var(--id-text-xs);
     font-weight: 500;
@@ -53,18 +53,18 @@
 
 .btn-detailed-view:hover,
 .btn-review-decision:hover {
-    background: var(--surface-hover, var(--palette-1f1f1f));
+    background: var(--surface-hover, var(--id-fill));
     color: var(--text, var(--id-surface-solid));
 }
 
 .btn-review-decision {
-    background: var(--primary, var(--palette-c5f82a));
-    border-color: var(--primary, var(--palette-c5f82a));
+    background: var(--id-accent);
+    border-color: var(--id-accent);
     color: var(--bg, var(--id-ink));
 }
 
 .btn-review-decision:hover {
-    background: var(--palette-d4ff4a);
+    background: var(--id-success);
     color: var(--bg, var(--id-ink));
 }
 
@@ -100,7 +100,7 @@
     align-items: center;
     gap: 16px;
     padding: 20px 24px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .btn-back {
@@ -111,17 +111,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--surface-hover, var(--palette-1a1a1a));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
+    background: var(--surface-hover, var(--id-fill));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text-secondary, var(--palette-a1a1a1));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--id-text-sm);
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
 .btn-back:hover {
-    background: var(--surface-hover, var(--palette-1f1f1f));
+    background: var(--surface-hover, var(--id-fill));
     color: var(--text, var(--id-surface-solid));
 }
 
@@ -148,12 +148,12 @@
 
 .status-badge.awaiting {
     background: var(--warning-light, color-mix(in srgb, var(--id-accent) 15%, transparent));
-    color: var(--warning, var(--warning, var(--palette-f59e0b)));
+    color: var(--warning, var(--warning, var(--id-warn-text)));
 }
 
 .status-badge.active {
     background: var(--primary-light, rgba(197, 248, 42, 0.15));
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
 }
 
 .btn-pause {
@@ -164,7 +164,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--primary, var(--palette-c5f82a));
+    background: var(--id-accent);
     border: none;
     border-radius: var(--id-radius-sm);
     color: var(--bg, var(--id-ink));
@@ -174,13 +174,13 @@
 }
 
 .btn-pause:hover {
-    background: var(--palette-d4ff4a);
+    background: var(--id-success);
 }
 
 /* Detail Progress */
 .detail-progress {
     padding: 16px 24px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .detail-progress .progress-bar {
@@ -214,7 +214,7 @@
 .decision-title {
     font-size: var(--id-text-sm);
     font-weight: 600;
-    color: var(--warning, var(--warning, var(--palette-f59e0b)));
+    color: var(--warning, var(--warning, var(--id-warn-text)));
     margin: 0 0 4px 0;
     text-transform: uppercase;
     letter-spacing: 0.5px;

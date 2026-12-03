@@ -71,7 +71,7 @@
 
 .course-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 12%, transparent);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 12%, transparent);
 }
 
 .course-thumbnail {
@@ -99,7 +99,7 @@
     top: 12px;
     left: 12px;
     padding: 4px 10px;
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
     color: white;
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -111,7 +111,7 @@
     top: 12px;
     right: 12px;
     padding: 4px 10px;
-    background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 60%, transparent);
     color: white;
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -161,7 +161,7 @@
 
 .progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--primary-color), var(--palette-10b981));
+    background: linear-gradient(90deg, var(--primary-color), var(--id-accent));
     border-radius: 3px;
     transition: width 0.3s ease;
 }
@@ -256,13 +256,13 @@
 }
 
 .mandatory-item.overdue {
-    border-color: var(--palette-dc2626);
-    background: var(--palette-fef2f2);
+    border-color: var(--id-danger-line);
+    background: var(--id-paper);
 }
 
 .mandatory-item.urgent {
-    border-color: var(--palette-f59e0b);
-    background: var(--palette-fffbeb);
+    border-color: var(--id-warn);
+    background: var(--id-fill);
 }
 
 .mandatory-icon {
@@ -295,12 +295,12 @@
 }
 
 .mandatory-due.overdue {
-    color: var(--palette-dc2626);
+    color: var(--id-danger-text);
     font-weight: 600;
 }
 
 .mandatory-due.urgent {
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
     font-weight: 600;
 }
 
@@ -322,7 +322,7 @@
 
 .certificate-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
 }
 
 .certificate-card-header {
@@ -376,7 +376,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
