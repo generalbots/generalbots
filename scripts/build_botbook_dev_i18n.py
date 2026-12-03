@@ -120,6 +120,55 @@ def build_locale(data: dict, locale: str) -> int:
     return 0
 
 
+def write_dev_index(data: dict) -> None:
+    """Write the /dev/ language chooser that mdBook does not build for us."""
+    cards = []
+    for entry in data["locales"]:
+        code = entry["code"]
+        cards.append(
+            f'<a class="card" href="/dev/{code}/">'
+            f'<strong>{entry["name"]}</strong><span>{code}</span></a>'
+        )
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>General Bots for developers</title>
+<style>
+:root{{color-scheme:dark}}
+*{{box-sizing:border-box}}
+body{{margin:0;background:#050505;color:#ededed;font-family:Geist,system-ui,-apple-system,'Segoe UI',sans-serif}}
+main{{max-width:980px;margin:0 auto;padding:72px 24px 56px}}
+.eyebrow{{margin:0 0 18px;color:#a1a1a1;font:600 12px 'Geist Mono',ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase}}
+h1{{margin:0;font-size:clamp(36px,6vw,64px);line-height:1;letter-spacing:-.05em;font-weight:600}}
+.lede{{margin:20px 0 40px;max-width:620px;color:#a1a1a1;font-size:18px;line-height:1.55}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}}
+.card{{display:flex;flex-direction:column;gap:22px;padding:20px;border:1px solid #262626;border-radius:14px;background:#0f0f0f;color:#ededed;text-decoration:none;transition:border-color .2s,background .2s,transform .2s}}
+.card:hover{{border-color:#f5b83d;background:#111111;transform:translateY(-2px)}}
+.card strong{{font-size:20px;font-weight:600;letter-spacing:-.02em}}
+.card span{{color:#737373;font:600 11px 'Geist Mono',ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}}
+footer{{margin-top:48px;padding-top:20px;border-top:1px solid #1f1f1f;color:#737373;font-size:13px;line-height:1.6}}
+a{{color:#f5b83d}}
+</style>
+</head>
+<body>
+<main>
+<p class="eyebrow">General Bots</p>
+<h1>Developer book</h1>
+<p class="lede">Choose your language. One canonical source, ten localized editions.</p>
+<div class="grid">
+{''.join(cards)}
+</div>
+<footer>Preview scaffold. The chapters are being migrated from the legacy BotBook and reviewed against the current source tree.</footer>
+</main>
+</body>
+</html>
+"""
+    (OUT / "index.html").write_text(html, encoding="utf-8", newline="\n")
+    print("build_botbook_dev_i18n: wrote botbook/book/dev/index.html")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--locale", help="build one locale only")
@@ -147,6 +196,7 @@ def main() -> int:
             failures += 1
     if failures:
         return 1
+    write_dev_index(data)
     print(f"build_botbook_dev_i18n: built {len(locales)} locale(s)")
     return 0
 

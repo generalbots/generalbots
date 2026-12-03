@@ -1,7 +1,8 @@
 # Developer book
 
 The new developer edition is available in the same ten languages as
-[generalbots.org](https://generalbots.org).
+[generalbots.org](https://generalbots.org). Choose a language on the
+[developer book start page](/dev/), or jump directly:
 
 - [English](/dev/en/)
 - [Português](/dev/pt/)
