@@ -276,6 +276,7 @@ mod execute_integrations;
 mod find_api_entries;
 mod is_api_call_trigger;
 mod list_people;
+mod mail_send;
 mod migration_verbs;
 mod sheet_verbs;
 #[cfg(feature = "sources")]

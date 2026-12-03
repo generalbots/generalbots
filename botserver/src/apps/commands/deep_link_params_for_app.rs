@@ -66,7 +66,11 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("learn", "learn.courses.list", "List courses", "List available learning courses and assessments.", &[], Some("app://learn?course_id={course_id?}"), false),
     // ——— Office ———
     cmd("mail", "mail.list", "List emails", "List emails from the unified inbox.", &[("folder", "optional folder"), ("limit", "optional")], Some("app://mail?message_id={message_id?}"), false),
-    cmd("mail", "mail.send", "Send an email", "Send an email message.", &[("to", "recipient"), ("subject", "subject"), ("body", "body")], None, true),
+    // #3083 — the chat `SEND MAIL` (and `SEND MAIL … USING`) surface. Without a
+    // chat-executable entry the model answered "I don't have a SEND MAIL tool"
+    // and tried to drive the Mail app instead. Sending through the same
+    // authenticated user as the Mail app is not an admin-only action.
+    cmd("mail", "mail.send", "Send an email", "Send an e-mail message. Use this for every e-mail request (never the Mail app to press Send); when it answers that outbound mail is not configured, tell the user which SMTP settings are missing.", &[("to", "recipient address"), ("subject", "subject"), ("body", "message body"), ("using", "optional connected account e-mail (Gmail/Outlook) instead of the bot relay")], None, false),
     cmd("calendar", "calendar.events.list", "List events", "List calendar events.", &[("start", "start date"), ("end", "end date")], Some("app://calendar?event_id={event_id?}"), false),
     cmd("meet", "meet.recordings.list", "List recordings", "List meeting recordings and transcriptions.", &[], Some("app://meet?meeting_id={meeting_id?}"), false),
     cmd("meet", "meet.recordings.start", "Start recording", "Start recording a meeting (host only).", &[("room_id", "meeting room id")], None, false),
@@ -266,7 +270,7 @@ pub static UI_SEQUENCE_HINTS: &[(&str, &str)] = &[
     ("banking", "open → transactions auto-load → use search → click a transaction to view details"),
     ("tasks", "open → task list auto-loads → use filter chips (all/active/completed) → click to edit"),
     ("project", "open → project list auto-loads → select a project → timeline/gantt renders"),
-    ("mail", "open → unified inbox auto-loads → click a message → reply/compose actions"),
+    ("mail", "open → unified inbox auto-loads → click a message → reply/compose actions; to SEND an e-mail call mail.send (to, subject, body, optional using) — never click Send in a plan"),
     ("calendar", "open → events load → click a day/event to open it"),
     ("meet", "open → join a room or list recordings"),
     ("minutes", "open → meetings/transcripts list → select one to view action items"),

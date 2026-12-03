@@ -226,3 +226,4 @@ mail-has-attachment = Has attachments
 mail-send-not-configured = Outbound e-mail is not configured for this bot: missing { $keys }. An administrator can add the SMTP settings for this bot.
 mail-send-delivery-failed = The e-mail could not be delivered: the mail server did not accept it. An administrator can check the server log.
 mail-send-disabled = Outbound e-mail is not available in this build (the mail feature is not enabled).
+mail-send-sent = Email sent: { $id }

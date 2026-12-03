@@ -37,6 +37,41 @@ socket; without it every `incus` command fails with a permission error.
 Images are tried in order: `ubuntu:24.04`, `ubuntu:22.04`, `images:debian/12`,
 `images:debian/11` — the first that launches wins.
 
+## Run contract of a container
+
+How a component is isolated, how much it may consume and which ports leave the
+instance is one typed declaration, not a set of literals spread over the
+installer: `botcorepkg::container::ContainerSettings`
+(`crates/botcorepkg/src/container.rs`). The container creation path
+(`facade/install_container.rs`), the proxy devices
+(`facade/setup_port_forwarding.rs`) and the host NAT path
+(`container/configure_iptables_nat.rs`) consume it; none of them decides a
+limit, a `security.*` flag or a bind address on its own.
+
+`ComponentConfig::container_settings(tenant)` resolves the contract for a
+registration. A registration with `container: None` gets the documented
+defaults, which are the pre-#3112 install: `{tenant}-{name}`, user `gbuser`,
+working directory `/opt/gbo`, `security.privileged=true`, no CPU, memory or
+disk ceiling, and every declared port in `ports` treated as both internal and
+published. Registering `container: Some(...)` overrides only the fields it sets.
+
+| Declaration | Consumed as |
+|---|---|
+| `isolation.privileged` / `isolation.nesting` | `incus launch -c security.privileged=…`, `security.nesting=true` |
+| `resources.cpu` / `resources.memory` | `incus launch -c limits.cpu=…`, `limits.memory=…` |
+| `resources.root_disk` | `incus config device set <name> root size=…` after creation |
+| `network.nameservers` | `/etc/resolv.conf` inside the instance (invalid entries dropped) |
+| `network.bridge` | the `eth0` network (default: the profile's network) |
+| `internal_ports` | listeners inside the container; reachable from the host and Incus network |
+| `published_ports` | one proxy device **and** one NAT rule per port; nothing else is published |
+| `published_bind` / `publish_target` | `listen=tcp:<bind>:<port>`, `connect=tcp:<target>:<port>` |
+
+The exposure rule is therefore: **a port is published only when it is listed in
+`published_ports`**. A database, cache or vault keeps its listener off the host
+by declaring `internal_ports` and leaving `published_ports` empty; the derived
+default publishes everything the registration declared, which is what a fresh
+install did before the contract existed.
+
 ## Generated reverse-proxy configuration
 
 The proxy is a registered component but, unlike the data services, it has no

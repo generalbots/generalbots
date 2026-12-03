@@ -130,6 +130,11 @@ error-llm-empty-response = Простите, я не могу сейчас об�
 # =============================================================================
 
 error-email-send-failed = Не удалось отправить по электронной почте:{ $message }
+mail-ui-no-account = Учётная запись почты не выбрана: настройте её (smtp_server, smtp_port, username, password) в разделе «Настройки › Почта».
+mail-ui-not-configured = Учётная запись почты не настроена: укажите { $keys } в разделе «Настройки › Почта».
+mail-ui-unreachable = Не удалось связаться с почтовым сервером { $server } на порту { $port }: проверьте настройки smtp_server и smtp_port этой учётной записи.
+mail-ui-auth-failed = Почтовый сервер { $server } отклонил учётные данные: проверьте настройки username и password этой учётной записи.
+mail-ui-oauth-not-connected = У учётной записи почты нет токена OAuth2: переподключите её в разделе «Настройки › Почта» (auth_mode = oauth2).
 error-email-invalid-recipient = Неверный адрес электронной почты получателя:{ $email }
 error-email-attachment-failed = Не удалось вложить файл:{ $filename }
 error-email-template-not-found = Не найден шаблон электронной почты:{ $template }

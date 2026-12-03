@@ -226,3 +226,4 @@ mail-has-attachment = Contient des pièces jointes
 mail-send-not-configured = L'envoi d'e-mails n'est pas configuré pour ce bot : champs manquants { $keys }. Un administrateur peut ajouter les paramètres SMTP de ce bot.
 mail-send-delivery-failed = L'e-mail n'a pas pu être remis : le serveur de messagerie ne l'a pas accepté. Un administrateur peut consulter le journal du serveur.
 mail-send-disabled = L'envoi d'e-mails n'est pas disponible dans cette compilation (la fonction mail n'est pas activée).
+mail-send-sent = E-mail envoyé : { $id }

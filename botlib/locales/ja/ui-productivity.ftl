@@ -105,6 +105,7 @@ mail-unread = { $count ->
 }
 mail-empty-inbox = 受信箱は空です
 mail-no-subject = (件名なし)
+mail-automation-send-blocked = メール送信は Mail の自動化では行われません — 何も送信されていません。アシスタントに mail.send コマンドでの送信を依頼してください。
 
 # -----------------------------------------------------------------------------
 # Paper (Document Editor)

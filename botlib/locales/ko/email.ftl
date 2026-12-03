@@ -226,3 +226,4 @@ mail-has-attachment = 첨부 파일 있음
 mail-send-not-configured = 이 봇의 이메일 발신이 구성되지 않았습니다: { $keys }이(가) 없습니다. 관리자가 이 봇의 SMTP 설정을 추가할 수 있습니다.
 mail-send-delivery-failed = 이메일을 전달하지 못했습니다: 메일 서버가 수락하지 않았습니다. 관리자가 서버 로그를 확인할 수 있습니다.
 mail-send-disabled = 이 빌드에서는 이메일 발신을 사용할 수 없습니다(메일 기능이 활성화되지 않음).
+mail-send-sent = 이메일을 보냈습니다: { $id }

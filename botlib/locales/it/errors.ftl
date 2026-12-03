@@ -130,6 +130,11 @@ error-llm-empty-response = Scusa, non ho potuto elaborare il tuo messaggio ora. 
 # =============================================================================
 
 error-email-send-failed = Impossibile inviare l'email: { $message }
+mail-ui-no-account = Nessun account di posta selezionato: configura un account (smtp_server, smtp_port, username, password) in Impostazioni › Mail.
+mail-ui-not-configured = L'account di posta non è configurato: imposta { $keys } in Impostazioni › Mail.
+mail-ui-unreachable = Impossibile raggiungere il server di posta { $server } sulla porta { $port }: controlla le impostazioni smtp_server e smtp_port di questo account.
+mail-ui-auth-failed = Il server di posta { $server } ha rifiutato le credenziali: controlla le impostazioni username e password di questo account.
+mail-ui-oauth-not-connected = L'account di posta non ha un token OAuth2: riconnetti l'account in Impostazioni › Mail (auth_mode = oauth2).
 error-email-invalid-recipient = Indirizzo email del destinatario non valido: { $email }
 error-email-attachment-failed = Impossibile allegare il file: { $filename }
 error-email-template-not-found = Modello email non trovato: { $template }

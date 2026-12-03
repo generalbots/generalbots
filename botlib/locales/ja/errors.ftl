@@ -124,6 +124,11 @@ error-llm-empty-response = 申し訳ありませんが、現在あなたのメ�
 # =============================================================================
 
 error-email-send-failed = 電子メールの送信に失敗しました: { $message }
+mail-ui-no-account = メールアカウントが選択されていません: 設定 › メールでアカウント（smtp_server、smtp_port、username、password）を設定してください。
+mail-ui-not-configured = メールアカウントが設定されていません: 設定 › メールで { $keys } を設定してください。
+mail-ui-unreachable = メールサーバー { $server }（ポート { $port }）に接続できません: このアカウントの smtp_server と smtp_port の設定を確認してください。
+mail-ui-auth-failed = メールサーバー { $server } が認証情報を拒否しました: このアカウントの username と password の設定を確認してください。
+mail-ui-oauth-not-connected = メールアカウントに OAuth2 トークンがありません: 設定 › メールでアカウントを再接続してください（auth_mode = oauth2）。
 error-email-invalid-recipient = 無効な受信者の電子メール アドレス: { $email }
 error-email-attachment-failed = ファイルの添付に失敗しました: { $filename }
 error-email-template-not-found = 電子メール テンプレートが見つかりません: { $template }

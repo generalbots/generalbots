@@ -7,7 +7,7 @@ use super::*;
 /// configuration problem, so it is reported by field name instead of pretending
 /// the message was saved as a draft.
 #[derive(Debug)]
-pub(super) enum SendMailError {
+pub enum SendMailError {
     #[cfg(feature = "mail")]
     NotConfigured {
         keys: Vec<&'static str>,
@@ -20,8 +20,32 @@ pub(super) enum SendMailError {
 }
 
 impl SendMailError {
+    /// True when nothing was attempted because the mailbox is incomplete. The
+    /// chat catalogue reports this as `success: false` with the field names, so
+    /// the model can name the settings instead of claiming a send.
+    pub fn is_not_configured(&self) -> bool {
+        match self {
+            #[cfg(feature = "mail")]
+            Self::NotConfigured { .. } => true,
+            Self::DeliveryFailed { .. } => false,
+            #[cfg(not(feature = "mail"))]
+            Self::Disabled => false,
+        }
+    }
+
+    /// The SMTP fields that must be filled in; empty for any other failure.
+    pub fn missing_keys(&self) -> &[&'static str] {
+        match self {
+            #[cfg(feature = "mail")]
+            Self::NotConfigured { keys } => keys.as_slice(),
+            Self::DeliveryFailed { .. } => &[],
+            #[cfg(not(feature = "mail"))]
+            Self::Disabled => &[],
+        }
+    }
+
     /// Internal reason for the server log. Never shown to the user.
-    pub(super) fn detail(&self) -> &str {
+    pub fn detail(&self) -> &str {
         match self {
             Self::DeliveryFailed { detail } => detail.as_str(),
             #[cfg(feature = "mail")]
@@ -31,7 +55,8 @@ impl SendMailError {
         }
     }
 
-    pub(super) fn user_message(&self, locale: &botlib::i18n::Locale) -> String {
+    /// The one catalogued sentence the user reads, in their language.
+    pub fn user_message(&self, locale: &botlib::i18n::Locale) -> String {
         use botlib::i18n::translate;
         match self {
             #[cfg(feature = "mail")]
@@ -76,8 +101,16 @@ pub(super) async fn execute_send_mail(
             })?;
 
         send_via_connected_account(&creds, to, subject, body, &message_id).await?;
-        track_email(&pool, user, &message_id, to, subject, "sent");
-        crm_activity::record_outbound(&pool, user, &message_id, to, subject);
+        track_email(
+            &pool,
+            user.user_id,
+            user.bot_id,
+            &message_id,
+            to,
+            subject,
+            "sent",
+        );
+        crm_activity::record_outbound(&pool, user.bot_id, user.user_id, &message_id, to, subject);
         return Ok(format!("Email sent: {message_id}"));
     }
 
@@ -87,8 +120,23 @@ pub(super) async fn execute_send_mail(
         match smtp_config::configured_for_bot(user.bot_id).await {
             smtp_config::SmtpDecision::Configured(config) => {
                 smtp::deliver(&config, to, subject, body, &attachments).map_err(delivery_failed)?;
-                track_email(&pool, user, &message_id, to, subject, "sent");
-                crm_activity::record_outbound(&pool, user, &message_id, to, subject);
+                track_email(
+                    &pool,
+                    user.user_id,
+                    user.bot_id,
+                    &message_id,
+                    to,
+                    subject,
+                    "sent",
+                );
+                crm_activity::record_outbound(
+                    &pool,
+                    user.bot_id,
+                    user.user_id,
+                    &message_id,
+                    to,
+                    subject,
+                );
                 info!("Email sent over SMTP: {message_id} to {to}");
                 Ok(format!("Email sent: {message_id}"))
             }
@@ -265,7 +313,8 @@ pub(super) async fn execute_send_template(
 
 pub(super) fn track_email(
     pool: &DbPool,
-    user: &UserSession,
+    user_id: Uuid,
+    bot_id: Uuid,
     message_id: &str,
     to: &str,
     subject: &str,
@@ -280,8 +329,8 @@ pub(super) fn track_email(
     };
 
     let log_id = Uuid::new_v4().to_string();
-    let user_id_str = user.user_id.to_string();
-    let bot_id_str = user.bot_id.to_string();
+    let user_id_str = user_id.to_string();
+    let bot_id_str = bot_id.to_string();
     let now = Utc::now();
 
     let query = diesel::sql_query(

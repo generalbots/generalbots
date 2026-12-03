@@ -105,6 +105,7 @@ mail-unread = { $count ->
 }
 mail-empty-inbox = Sua caixa de entrada está vazia
 mail-no-subject = (Sem assunto)
+mail-automation-send-blocked = O envio de e-mail não é feito pela automação do Mail — nada foi enviado. Peça ao assistente para enviar com o comando mail.send.
 
 # -----------------------------------------------------------------------------
 # Paper (Editor de Documentos)

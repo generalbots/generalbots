@@ -124,6 +124,11 @@ error-llm-empty-response = Lo siento, no pude procesar tu mensaje ahora. Intenta
 # =============================================================================
 
 error-email-send-failed = Error al enviar correo: { $message }
+mail-ui-no-account = No hay ninguna cuenta de correo seleccionada: configura una cuenta (smtp_server, smtp_port, username, password) en Configuración › Correo.
+mail-ui-not-configured = La cuenta de correo no está configurada: define { $keys } en Configuración › Correo.
+mail-ui-unreachable = No se pudo conectar con el servidor de correo { $server } en el puerto { $port }: revisa las opciones smtp_server y smtp_port de esta cuenta.
+mail-ui-auth-failed = El servidor de correo { $server } rechazó las credenciales: revisa las opciones username y password de esta cuenta.
+mail-ui-oauth-not-connected = La cuenta de correo no tiene token OAuth2: vuelve a conectar la cuenta en Configuración › Correo (auth_mode = oauth2).
 error-email-invalid-recipient = Dirección de correo del destinatario inválida: { $email }
 error-email-attachment-failed = Error al adjuntar archivo: { $filename }
 error-email-template-not-found = Plantilla de correo no encontrada: { $template }

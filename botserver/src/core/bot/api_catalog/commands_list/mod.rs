@@ -79,6 +79,7 @@ pub fn api_command_instructions(role: &str) -> String {
             "apps.find",
             "api.find",
             "api.exec",
+            "mail.send",
             "tasks.autotask.create",
             "tasks.autotask.list",
             "vibe.project.change",
@@ -147,6 +148,15 @@ pub fn api_command_instructions(role: &str) -> String {
          tasks.autotask.create with the request as the intent parameter."
     };
     lines.push(rules.to_string());
+    // #3083 — the model answered "I don't have a SEND MAIL tool" and instead
+    // ran Mail UI automation that claimed a send. Sending is a command, never a
+    // plan that presses Send, and a missing relay is reported field by field.
+    lines.push(
+        "To send an e-mail, call mail.send with to, subject and body (optional using: a connected \
+         account) — never open the Mail app to press Send and never claim a send it did not confirm. \
+         If it answers that outbound e-mail is not configured, name the missing settings."
+            .to_string(),
+    );
     // #3102 — a scan or a photo of a receipt has no text layer, so the layout
     // parser reads it. The verb takes a Drive path rather than a base64
     // payload, which a chat turn cannot produce; it answers with the page,
@@ -225,6 +235,35 @@ mod prompt_surface_tests {
         assert!(!prompt.contains("notes.create"));
         assert!(!prompt.contains("database.rows.insert"));
         assert!(!prompt.contains("sheet.cells.set"));
+    }
+
+    /// #3083 — `SEND MAIL` must be reachable from chat. The command was in the
+    /// catalogue but not chat-executable, so `api.find` filtered it out and the
+    /// model answered "I don't have a SEND MAIL tool" and faked a Mail-app send.
+    #[test]
+    fn the_send_mail_command_reaches_the_prompt_with_its_arguments() {
+        let prompt = api_command_instructions("user");
+        assert!(
+            prompt.contains("mail.send"),
+            "mail.send missing from the prompt"
+        );
+        assert!(
+            prompt.contains("never open the Mail app to press Send"),
+            "the prompt must forbid the Mail-app send fallback"
+        );
+        let cmd = crate::core::bot::api_catalog::command_by_name("mail.send")
+            .expect("mail.send in the catalogue");
+        assert!(
+            !cmd.admin_only,
+            "the Mail app sends as the same user, so chat cannot be admin-only"
+        );
+        for param in ["to", "subject", "body", "using"] {
+            assert!(
+                cmd.params.iter().any(|(name, _)| *name == param),
+                "mail.send is missing the {param} argument"
+            );
+        }
+        assert!(crate::core::bot::api_catalog::chat_executable::is_chat_executable("mail.send"));
     }
 
     /// #2372 — a curated command the deployment actually runs joins the

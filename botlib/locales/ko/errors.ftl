@@ -124,6 +124,11 @@ error-llm-empty-response = 죄송합니다. 지금은 메시지를 처리할 수
 # =============================================================================
 
 error-email-send-failed = 이메일 전송 실패: { $message }
+mail-ui-no-account = 선택된 메일 계정이 없습니다: 설정 › 메일에서 계정(smtp_server, smtp_port, username, password)을(를) 설정하세요.
+mail-ui-not-configured = 메일 계정이 설정되지 않았습니다: 설정 › 메일에서 { $keys }을(를) 설정하세요.
+mail-ui-unreachable = 메일 서버 { $server }({ $port } 포트)에 연결할 수 없습니다: 이 계정의 smtp_server 및 smtp_port 설정을 확인하세요.
+mail-ui-auth-failed = 메일 서버 { $server }이(가) 자격 증명을 거부했습니다: 이 계정의 username 및 password 설정을 확인하세요.
+mail-ui-oauth-not-connected = 메일 계정에 OAuth2 토큰이 없습니다: 설정 › 메일에서 계정을 다시 연결하세요(auth_mode = oauth2).
 error-email-invalid-recipient = 잘못된 수신자 이메일 주소: { $email }
 error-email-attachment-failed = 파일 첨부 실패: { $filename }
 error-email-template-not-found = 이메일 템플릿을 찾을 수 없습니다: { $template }

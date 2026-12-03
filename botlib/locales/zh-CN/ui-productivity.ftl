@@ -105,6 +105,7 @@ mail-unread = { $计数 ->
 }
 mail-empty-inbox = 您的收件箱是空的
 mail-no-subject = （无主题）
+mail-automation-send-blocked = 邮件发送不会通过 Mail 自动化完成——没有发送任何内容。请让助手使用 mail.send 命令发送。
 
 # -----------------------------------------------------------------------------
 # Paper (Document Editor)

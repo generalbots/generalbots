@@ -124,6 +124,11 @@ error-llm-empty-response = 抱歉，我现在无法处理您的消息。请几�
 # =============================================================================
 
 error-email-send-failed = 发送邮件失败：{ $message }
+mail-ui-no-account = 未选择邮件账户：请在“设置 › 邮件”中配置账户（smtp_server、smtp_port、username、password）。
+mail-ui-not-configured = 邮件账户未配置：请在“设置 › 邮件”中设置 { $keys }。
+mail-ui-unreachable = 无法连接到邮件服务器 { $server }（端口 { $port }）：请检查此账户的 smtp_server 和 smtp_port 设置。
+mail-ui-auth-failed = 邮件服务器 { $server } 拒绝了登录凭据：请检查此账户的 username 和 password 设置。
+mail-ui-oauth-not-connected = 邮件账户没有 OAuth2 令牌：请在“设置 › 邮件”中重新连接该账户（auth_mode = oauth2）。
 error-email-invalid-recipient = 收件人电子邮件地址无效：{ $email }
 error-email-attachment-failed = 附加文件失败：{ $filename }
 error-email-template-not-found = 未找到电子邮件模板：{ $template }

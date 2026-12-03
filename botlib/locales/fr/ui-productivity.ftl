@@ -105,6 +105,7 @@ mail-unread = { $compte ->
 }
 mail-empty-inbox = Votre boîte de réception est vide
 mail-no-subject = (Aucun sujet)
+mail-automation-send-blocked = L'envoi d'e-mails ne passe pas par l'automatisation de Mail — rien n'a été envoyé. Demandez à l'assistant de l'envoyer avec la commande mail.send.
 
 # -----------------------------------------------------------------------------
 # Paper (Document Editor)

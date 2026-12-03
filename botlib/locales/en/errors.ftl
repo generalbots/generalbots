@@ -130,6 +130,11 @@ error-llm-empty-response = Sorry, I could not process your message right now. Pl
 # =============================================================================
 
 error-email-send-failed = Failed to send email: { $message }
+mail-ui-no-account = No mail account is selected: set up an account (smtp_server, smtp_port, username, password) in Settings › Mail.
+mail-ui-not-configured = The mail account is not configured: set { $keys } in Settings › Mail.
+mail-ui-unreachable = Could not reach the mail server { $server } on port { $port }: check the smtp_server and smtp_port settings of this account.
+mail-ui-auth-failed = The mail server { $server } rejected the credentials: check the username and password settings of this account.
+mail-ui-oauth-not-connected = The mail account has no OAuth2 token: reconnect the account in Settings › Mail (auth_mode = oauth2).
 error-email-invalid-recipient = Invalid recipient email address: { $email }
 error-email-attachment-failed = Failed to attach file: { $filename }
 error-email-template-not-found = Email template not found: { $template }

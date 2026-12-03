@@ -105,6 +105,7 @@ mail-unread = { $count ->
 }
 mail-empty-inbox = Your inbox is empty
 mail-no-subject = (No subject)
+mail-automation-send-blocked = Sending e-mail is not done through Mail automation — nothing was sent. Ask the assistant to send it with the mail.send command.
 
 # -----------------------------------------------------------------------------
 # Paper (Document Editor)

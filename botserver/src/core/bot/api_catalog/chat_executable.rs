@@ -32,6 +32,8 @@ const IN_PROCESS: &[&str] = &[
     "crm.deal.create",
     "crm.deal.move-stage",
     "crm.contact.create",
+    // #3083 — `SEND MAIL` / `SEND MAIL … USING` from chat.
+    "mail.send",
     "billing.invoice.list",
     "billing.payment.list",
     "billing.payments.list",
@@ -100,6 +102,8 @@ mod tests {
             "apps.find",
             "drive.list",
             "drive.search",
+            // #3083 — `SEND MAIL` is a chat action, not a Mail-app plan.
+            "mail.send",
         ] {
             assert!(is_chat_executable(name), "{name}");
         }

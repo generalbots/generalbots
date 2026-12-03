@@ -1,15 +1,15 @@
 //! #3083 — the chat `SEND MAIL` keyword records outbound e-mail on the CRM
 //! contact timeline, the same way the Mail UI and the REST API do.
 //!
-//! The chat session already carries the trusted scope (`user.bot_id`,
-//! `user.user_id`), so no header parsing is needed here. Matching stays inside
-//! the bot's branch and applies the record-visibility rule: an admin sees the
-//! branch, a plain user sees owned, assigned (`crm_deals.am_id`) and unowned
-//! contacts. The activity is keyed by the message id so a retry or a duplicate
-//! delivery cannot produce a second row, names the actor, and a failed write is
-//! logged and retried instead of failing the send.
+//! The caller carries the trusted scope (`bot_id`, `user_id`) — the keyword
+//! from its session, the chat catalogue command from the verified identity — so
+//! no header parsing is needed here. Matching stays inside the bot's branch and
+//! applies the record-visibility rule: an admin sees the branch, a plain user
+//! sees owned, assigned (`crm_deals.am_id`) and unowned contacts. The activity
+//! is keyed by the message id so a retry or a duplicate delivery cannot produce
+//! a second row, names the actor, and a failed write is logged and retried
+//! instead of failing the send.
 
-use botcore::shared::UserSession;
 use botlib::db_pool::DbPool;
 use chrono::Utc;
 use diesel::prelude::*;
@@ -155,7 +155,8 @@ fn already_recorded(
 
 pub(super) fn record_outbound(
     pool: &DbPool,
-    user: &UserSession,
+    bot_id: Uuid,
+    user_id: Uuid,
     message_id: &str,
     to: &str,
     subject: &str,
@@ -170,12 +171,11 @@ pub(super) fn record_outbound(
 
     // The session is bound to a bot; that bot's branch is the trusted scope
     // for the activity, never a client-supplied value.
-    let tenant = match tenant(&mut conn, user.bot_id) {
+    let tenant = match tenant(&mut conn, bot_id) {
         Some(row) => row,
         None => {
             log::warn!(
-                "CRM activity skipped for chat e-mail {message_id}: bot {} could not be resolved",
-                user.bot_id
+                "CRM activity skipped for chat e-mail {message_id}: bot {bot_id} could not be resolved"
             );
             return;
         }
@@ -185,8 +185,8 @@ pub(super) fn record_outbound(
         return;
     }
 
-    let viewer_admin = actor_admin(&mut conn, user.user_id);
-    let viewer_id = Some(user.user_id);
+    let viewer_admin = actor_admin(&mut conn, user_id);
+    let viewer_id = Some(user_id);
     let subject = subject.chars().take(500).collect::<String>();
 
     for recipient in split_recipients(to) {

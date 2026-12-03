@@ -105,6 +105,7 @@ mail-unread = { $count ->
 }
 mail-empty-inbox = Ihr Posteingang ist leer
 mail-no-subject = (Kein Thema)
+mail-automation-send-blocked = E-Mails werden nicht über die Mail-Automatisierung gesendet — es wurde nichts gesendet. Bitten Sie den Assistenten, sie mit dem Befehl mail.send zu senden.
 
 # -----------------------------------------------------------------------------
 # Paper (Document Editor)

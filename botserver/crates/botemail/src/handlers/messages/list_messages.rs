@@ -32,8 +32,12 @@ pub async fn list_emails(
         .await
         .map_err(|e| EmailError(format!("Task join error: {e}")))?.map_err(EmailError)?;
 
-        (account_info.imap_server, account_info.imap_port,
-        account_info.username, account_info.password_encrypted)
+        (
+            account_info.imap_server,
+            account_info.imap_port,
+            account_info.username,
+            account_info.password_encrypted,
+        )
     };
 
     let password = decrypt_password(&encrypted_password).map_err(EmailError)?;
@@ -49,7 +53,9 @@ pub async fn list_emails(
     let folder = imap_folder_name(&requested_folder);
     if let Err(mapped_error) = session.select(&folder) {
         if folder == requested_folder {
-            return Err(EmailError(format!("Failed to select folder: {mapped_error:?}")));
+            return Err(EmailError(format!(
+                "Failed to select folder: {mapped_error:?}"
+            )));
         }
         log::warn!("IMAP folder {folder} unavailable, trying {requested_folder}: {mapped_error:?}");
         if let Err(requested_error) = session.select(&requested_folder) {
@@ -58,7 +64,9 @@ pub async fn list_emails(
                 "sent" | "drafts" | "draft" | "trash" | "deleted" | "spam" | "junk" | "archive"
             );
             if !optional {
-                return Err(EmailError(format!("Failed to select folder: {requested_error:?}")));
+                return Err(EmailError(format!(
+                    "Failed to select folder: {requested_error:?}"
+                )));
             }
             log::warn!("Optional mailbox {requested_folder} is absent; showing an empty folder");
             return Ok(Json(ApiResponse {
@@ -69,7 +77,8 @@ pub async fn list_emails(
         }
     }
 
-    let messages = session.search("ALL")
+    let messages = session
+        .search("ALL")
         .map_err(|e| EmailError(format!("Failed to search emails: {e:?}")))?;
 
     let mut email_list = Vec::new();
@@ -78,26 +87,42 @@ pub async fn list_emails(
 
     let mut recent_messages: Vec<_> = messages.iter().copied().collect();
     recent_messages.sort_by(|a, b| b.cmp(a));
-    let recent_messages: Vec<_> = recent_messages.into_iter().skip(offset).take(limit).collect();
+    let recent_messages: Vec<_> = recent_messages
+        .into_iter()
+        .skip(offset)
+        .take(limit)
+        .collect();
 
     for seq in recent_messages {
         let fetch_result = session.fetch(seq.to_string(), "RFC822");
         let msgs = fetch_result.map_err(|e| EmailError(format!("Failed to fetch email: {e:?}")))?;
 
         for msg in msgs.iter() {
-            let body = msg.body().ok_or_else(|| EmailError("No body found".to_string()))?;
-            let parsed = parse_mail(body).map_err(|e| EmailError(format!("Failed to parse email: {e:?}")))?;
+            let body = msg
+                .body()
+                .ok_or_else(|| EmailError("No body found".to_string()))?;
+            let parsed = parse_mail(body)
+                .map_err(|e| EmailError(format!("Failed to parse email: {e:?}")))?;
 
             let headers = parsed.get_headers();
-            let subject = headers.get_first_value("Subject").unwrap_or_else(String::new);
+            let subject = headers
+                .get_first_value("Subject")
+                .unwrap_or_else(String::new);
             let from = headers.get_first_value("From").unwrap_or_else(String::new);
             let to = headers.get_first_value("To").unwrap_or_else(String::new);
             let date = headers.get_first_value("Date").unwrap_or_else(String::new);
 
-            let body_text = parsed.subparts.iter()
+            let body_text = parsed
+                .subparts
+                .iter()
                 .find(|p| p.ctype.mimetype == "text/plain")
-                .map_or_else(|| body_or_empty(parsed.get_body()), |bp| body_or_empty(bp.get_body()));
-            let body_html = parsed.subparts.iter()
+                .map_or_else(
+                    || body_or_empty(parsed.get_body()),
+                    |bp| body_or_empty(bp.get_body()),
+                );
+            let body_html = parsed
+                .subparts
+                .iter()
                 .find(|p| p.ctype.mimetype == "text/html")
                 .map_or_else(String::new, |bp| body_or_empty(bp.get_body()));
 
@@ -109,11 +134,22 @@ pub async fn list_emails(
             let has_attachments = !crate::attachments::collect(&parsed).is_empty();
 
             email_list.push(EmailResponse {
-                id: seq.to_string(), from_name, from_email, to, subject,
+                id: seq.to_string(),
+                from_name,
+                from_email,
+                to,
+                subject,
                 preview: preview_truncated,
-                body: if body_html.is_empty() { body_text } else { body_html },
-                date: format_email_time(&date), time: format_email_time(&date),
-                read: false, folder: folder.clone(), has_attachments,
+                body: if body_html.is_empty() {
+                    body_text
+                } else {
+                    body_html
+                },
+                date: format_email_time(&date),
+                time: format_email_time(&date),
+                read: false,
+                folder: folder.clone(),
+                has_attachments,
             });
         }
     }
@@ -121,7 +157,11 @@ pub async fn list_emails(
     if let Err(e) = session.logout() {
         log::warn!("IMAP logout failed: {e}");
     }
-    Ok(Json(ApiResponse { success: true, data: Some(email_list), message: None }))
+    Ok(Json(ApiResponse {
+        success: true,
+        data: Some(email_list),
+        message: None,
+    }))
 }
 
 #[cfg(not(feature = "mail"))]
@@ -129,5 +169,9 @@ pub async fn list_emails(
     State(_state): State<Arc<AppState>>,
     Json(_request): Json<ListEmailsRequest>,
 ) -> Result<Json<ApiResponse<Vec<EmailResponse>>>, EmailError> {
-    Ok(Json(ApiResponse { success: false, data: Some(Vec::new()), message: Some("Mail feature not enabled".to_string()) }))
+    Ok(Json(ApiResponse {
+        success: false,
+        data: Some(Vec::new()),
+        message: Some("Mail feature not enabled".to_string()),
+    }))
 }

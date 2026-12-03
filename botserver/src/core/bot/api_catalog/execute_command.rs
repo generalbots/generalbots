@@ -403,6 +403,9 @@ pub async fn execute_command(
         name if docs_verbs::handles(name) => {
             docs_verbs::execute(state, user_id, bot_uuid, name, obj).await
         }
+        name if super::mail_send::handles(name) => {
+            super::mail_send::execute(state, user_id, bot_uuid, obj).await
+        }
         // Values plus styling in one call: the generic loopback below writes
         // cells and drops `styles`/`formats`/`conditional` (#2260, #2263).
         name if sheet_verbs::handles(name) => {

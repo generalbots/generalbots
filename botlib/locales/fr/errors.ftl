@@ -124,6 +124,11 @@ error-llm-empty-response = Désolé, je n'ai pas pu traiter votre message pour l
 # =============================================================================
 
 error-email-send-failed = Échec de l'envoi de l'e-mail : { $message }
+mail-ui-no-account = Aucun compte de messagerie sélectionné : configurez un compte (smtp_server, smtp_port, username, password) dans Paramètres › Mail.
+mail-ui-not-configured = Le compte de messagerie n'est pas configuré : renseignez { $keys } dans Paramètres › Mail.
+mail-ui-unreachable = Impossible de joindre le serveur de messagerie { $server } sur le port { $port } : vérifiez les paramètres smtp_server et smtp_port de ce compte.
+mail-ui-auth-failed = Le serveur de messagerie { $server } a refusé les identifiants : vérifiez les paramètres username et password de ce compte.
+mail-ui-oauth-not-connected = Le compte de messagerie n'a pas de jeton OAuth2 : reconnectez le compte dans Paramètres › Mail (auth_mode = oauth2).
 error-email-invalid-recipient = Adresse e-mail du destinataire invalide : { $email }
 error-email-attachment-failed = Échec de la pièce jointe : { $filename }
 error-email-template-not-found = Modèle d'e-mail introuvable : { $template }

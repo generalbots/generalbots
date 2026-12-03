@@ -6,7 +6,9 @@ pub async fn archive_emails_bulk(
 ) -> Result<Json<ApiResponse<()>>, EmailError> {
     let pool = state.pool.clone();
     tokio::task::spawn_blocking(move || {
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
+        let mut db_conn = pool
+            .get()
+            .map_err(|e| format!("DB connection error: {e}"))?;
         diesel::sql_query("UPDATE email_messages SET folder = 'archive' WHERE id = ANY($1)")
             .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&request.ids)
             .execute(&mut db_conn)
@@ -29,7 +31,9 @@ pub async fn mark_emails_read_bulk(
 ) -> Result<Json<ApiResponse<()>>, EmailError> {
     let pool = state.pool.clone();
     tokio::task::spawn_blocking(move || {
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
+        let mut db_conn = pool
+            .get()
+            .map_err(|e| format!("DB connection error: {e}"))?;
         diesel::sql_query("UPDATE email_messages SET is_read = $1 WHERE id = ANY($2)")
             .bind::<diesel::sql_types::Bool, _>(request.is_read)
             .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&request.ids)
@@ -53,7 +57,9 @@ pub async fn delete_emails_bulk(
 ) -> Result<Json<ApiResponse<()>>, EmailError> {
     let pool = state.pool.clone();
     tokio::task::spawn_blocking(move || {
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
+        let mut db_conn = pool
+            .get()
+            .map_err(|e| format!("DB connection error: {e}"))?;
         diesel::sql_query("UPDATE email_messages SET folder = 'trash' WHERE id = ANY($1)")
             .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&request.ids)
             .execute(&mut db_conn)

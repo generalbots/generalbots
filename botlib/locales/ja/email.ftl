@@ -226,3 +226,4 @@ mail-has-attachment = 添付ファイルあり
 mail-send-not-configured = このボットのメール送信は設定されていません: { $keys } が不足しています。管理者がこのボットの SMTP 設定を追加できます。
 mail-send-delivery-failed = メールを配信できませんでした: メールサーバーが受け付けませんでした。管理者がサーバーログを確認できます。
 mail-send-disabled = このビルドではメール送信を利用できません（メール機能が有効になっていません）。
+mail-send-sent = メールを送信しました: { $id }
