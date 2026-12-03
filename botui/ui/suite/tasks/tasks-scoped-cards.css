@@ -38,7 +38,7 @@
 }
 
 .task-card-title {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--text, var(--id-surface-solid));
     margin: 0;
@@ -54,7 +54,7 @@
     font-size: var(--text-2xs);
     font-weight: 700;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     text-transform: uppercase;
     white-space: nowrap;
     background: var(--surface, var(--palette-1a1a1a));
@@ -149,7 +149,7 @@
 .task-due-badge {
     font-size: var(--text-2xs);
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     font-weight: 600;
 }
 
@@ -255,7 +255,7 @@
 }
 
 .status-value {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
 }
 
@@ -278,13 +278,13 @@
 /* Task Card Detail */
 .task-card-detail {
     background: var(--surface, var(--palette-1a1a1a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 12px;
     margin-bottom: 12px;
 }
 
 .detail-label {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     color: var(--text, var(--id-surface-solid));
     margin-bottom: 4px;
@@ -326,7 +326,7 @@
 .integrity-badge {
     padding: 6px 12px;
     background: var(--surface, var(--palette-1a1a1a));
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--palette-a1a1a1));
 }
@@ -355,7 +355,7 @@
 }
 
 .task-detail-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     color: var(--text, var(--id-surface-solid));
     margin: 0;
@@ -368,7 +368,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     padding: 6px 12px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     text-transform: uppercase;
     white-space: nowrap;
 }
@@ -413,7 +413,7 @@
 }
 
 .meta-value {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text, var(--id-surface-solid));
 }
 
@@ -421,11 +421,11 @@
     margin-bottom: 20px;
     padding: 16px;
     background: var(--surface, var(--palette-1a1a1a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .task-detail-progress .progress-label {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     color: var(--text, var(--id-surface-solid));
     margin-bottom: 8px;
@@ -434,14 +434,14 @@
 .task-detail-progress .progress-bar-container {
     height: 8px;
     background: var(--bg, var(--palette-0a0a0a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
 .task-detail-progress .progress-bar-fill {
     height: 100%;
     background: var(--primary, var(--palette-c5f82a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}

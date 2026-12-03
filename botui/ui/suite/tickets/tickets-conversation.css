@@ -15,7 +15,7 @@
     max-height: 90vh;
     background: var(--bg-primary, var(--palette-0a0a0a));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: var(--shadow-xl);
     overflow-y: auto;
     transform: translateY(20px);
@@ -39,7 +39,7 @@
 }
 
 .ticket-form-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -52,7 +52,7 @@
     justify-content: center;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     transition: all 0.15s ease;
@@ -71,7 +71,7 @@
     padding: 12px 16px;
     background: rgba(168, 85, 247, 0.1);
     border: 1px solid rgba(168, 85, 247, 0.2);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 20px;
 }
 
@@ -82,13 +82,13 @@
     align-items: center;
     justify-content: center;
     background: rgba(168, 85, 247, 0.2);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--palette-a855f7);
     flex-shrink: 0;
 }
 
 .ai-suggestion-text {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text, var(--palette-f8fafc));
 }
 
@@ -105,7 +105,7 @@
     padding: 16px;
     background: rgba(168, 85, 247, 0.08);
     border: 1px solid rgba(168, 85, 247, 0.2);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .ai-suggestions-title {
@@ -124,7 +124,7 @@
     gap: 8px;
     padding: 10px;
     background: var(--bg-primary, var(--palette-0a0a0a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 8px;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -164,9 +164,9 @@
     padding: 10px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     transition: border-color 0.15s ease;
 }
 
@@ -197,8 +197,8 @@
 
 .form-btn {
     padding: 10px 20px;
-    border-radius: 6px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;

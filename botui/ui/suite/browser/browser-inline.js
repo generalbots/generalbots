@@ -100,19 +100,19 @@
         var connection = null;
         if (url && url.indexOf('https://') === 0) {
             protocolIcon.textContent = '\uD83D\uDD12';
-            protocolIcon.style.color = '#22c55e';
+            protocolIcon.style.color = 'var(--id-success)';
             securityInfo.textContent = 'Secure';
-            securityInfo.style.color = '#22c55e';
+            securityInfo.style.color = 'var(--id-success)';
             connection = { state: 'connected', text: 'Secure', title: 'HTTPS connection' };
         } else if (url && url.indexOf('http://') === 0) {
             protocolIcon.textContent = '\u26A0\uFE0F';
-            protocolIcon.style.color = '#eab308';
+            protocolIcon.style.color = 'var(--id-warn)';
             securityInfo.textContent = 'Not secure';
-            securityInfo.style.color = '#eab308';
+            securityInfo.style.color = 'var(--id-warn)';
             connection = { state: 'warn', text: 'Not secure', title: 'Plain HTTP connection' };
         } else {
             protocolIcon.textContent = '\uD83D\uDD10';
-            protocolIcon.style.color = '#64748b';
+            protocolIcon.style.color = 'var(--id-muted)';
             securityInfo.textContent = '';
         }
         if (window.GBStatus && typeof window.GBStatus.set === 'function') {
@@ -230,10 +230,10 @@
             var pageEl = viewport.querySelector('.browser-page[data-page="' + activePage + '"]');
             var iframe = ensureIframe(pageEl);
             if (iframe) {
-                iframe.srcdoc = '<div style="padding:40px;text-align:center;color:var(--palette-666666);font-family:sans-serif">'
+                iframe.srcdoc = '<div style="padding:40px;text-align:center;color:var(--id-muted);font-family:sans-serif">'
                     + '<h2>Unable to load page</h2>'
                     + '<p>' + sanitizeHtml(e.message) + '</p>'
-                    + '<p style="font-size:13px;color:var(--palette-929798)">URL: ' + sanitizeHtml(url) + '</p>'
+                    + '<p style="font-size: var(--id-text-xs);color:var(--id-muted)">URL: ' + sanitizeHtml(url) + '</p>'
                     + '</div>';
             }
         } finally {

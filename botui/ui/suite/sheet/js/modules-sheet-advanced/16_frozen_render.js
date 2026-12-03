@@ -98,7 +98,7 @@
         cell.style.cssText =
           "position:absolute;left:" + cx(c) + "px;top:" + rowTopAt(g, r) + "px;width:" + cw(c) + "px;height:" + rh(r) + "px;" +
           "background:var(--sheet-bg, var(--id-ink));color:var(--sheet-fg, var(--id-gray-100));border-right:1px solid var(--sheet-border, var(--id-ink));border-bottom:1px solid var(--sheet-border, var(--id-ink));" +
-          "padding:2px 4px;font-size:12px;overflow:hidden;box-sizing:border-box;";
+          "padding:2px 4px;font-size: var(--id-text-xs);overflow:hidden;box-sizing:border-box;";
         cell.textContent = data ? (data.value != null ? data.value : data.formula || "") : "";
         if (data && data.style) {
           const s = data.style;
@@ -144,7 +144,7 @@
         cell.style.cssText =
           "position:absolute;left:" + colX + "px;top:" + (r * rh(r)) + "px;width:" + cw(c) + "px;height:" + rh(r) + "px;" +
           "background:var(--sheet-bg, var(--id-ink));color:var(--sheet-fg, var(--id-gray-100));border-right:1px solid var(--sheet-border, var(--id-ink));border-bottom:1px solid var(--sheet-border, var(--id-ink));" +
-          "padding:2px 4px;font-size:12px;overflow:hidden;box-sizing:border-box;";
+          "padding:2px 4px;font-size: var(--id-text-xs);overflow:hidden;box-sizing:border-box;";
         cell.textContent = data ? (data.value != null ? data.value : data.formula || "") : "";
         if (data && data.style) {
           const s = data.style;

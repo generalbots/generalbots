@@ -21,7 +21,7 @@
     var frame = document.createElement("iframe");
     frame.id = "gb-browser-frame";
     frame.sandbox = "allow-scripts allow-forms";
-    frame.style.cssText = "position:fixed;bottom:60px;right:24px;width:480px;height:360px;border:1px solid #334155;border-radius:10px;z-index:var(--z-overlay);background:var(--id-surface-solid);display:none;box-shadow:0 8px 32px color-mix(in srgb, var(--palette-000000) 40%, transparent);";
+    frame.style.cssText = "position:fixed;bottom:60px;right:24px;width:480px;height:360px;border:1px solid #334155;border-radius: var(--id-radius-sm);z-index:var(--z-overlay);background:var(--id-surface-solid);display:none;box-shadow:0 8px 32px color-mix(in srgb, var(--palette-000000) 40%, transparent);";
     document.body.appendChild(frame);
     browserFrame = frame;
     return frame;

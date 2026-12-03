@@ -195,14 +195,14 @@
     border: 1px solid var(--integrations-accent);
     border-radius: 50%;
     color: var(--integrations-accent);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 750;
 }
 
 .integrations-app .integrations-guide strong {
     display: block;
     margin-bottom: 2px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .integrations-app .integrations-guide p {
@@ -215,7 +215,7 @@
     margin-bottom: 1rem;
     padding: 0.9rem;
     border: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 28%, transparent));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
 }
 
 .integrations-automation-form select,
@@ -223,7 +223,7 @@
     width: 100%;
     font: inherit;
     padding: 0.45rem 0.6rem;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 35%, transparent));
     background: var(--integrations-surface, var(--id-surface-solid));
     color: inherit;

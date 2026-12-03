@@ -22,7 +22,7 @@
   background: var(--palette-1e293b);
   color: var(--palette-e2e8f0);
   border: 1px solid var(--palette-334155);
-  border-radius: 12px;
+  border-radius: var(--id-radius-control);
   box-shadow: 0 18px 48px color-mix(in srgb, var(--palette-000000) 45%, transparent);
   font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -30,7 +30,7 @@
 .gb-large-dialog-title {
   margin: 0;
   padding: 14px 18px 6px;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   font-weight: 650;
   color: var(--palette-f8fafc);
 }
@@ -74,7 +74,7 @@
   background: var(--palette-334155);
   color: var(--palette-e2e8f0);
   border: 1px solid var(--palette-475569);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
   font: inherit;
 }
@@ -87,12 +87,12 @@
   padding: 10px 12px;
   background: var(--palette-0f172a);
   border: 1px solid var(--palette-334155);
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
 }
 
 .gb-large-section-title {
   margin: 0 0 8px;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   color: var(--palette-cbd5e1);
 }
 
@@ -111,7 +111,7 @@
   background: var(--palette-1e293b);
   color: var(--palette-e2e8f0);
   border: 1px solid var(--palette-475569);
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   font: inherit;
 }
 
@@ -121,7 +121,7 @@
 .gb-large-banner {
   margin: 0 0 8px;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: color-mix(in srgb, var(--id-success) 12%, transparent);
   color: var(--palette-86efac);
   font-size: var(--text-2xs);
@@ -142,7 +142,7 @@
   padding: 6px;
   background: var(--palette-020617);
   border: 1px solid var(--palette-334155);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   scrollbar-width: thin;
 }
 
@@ -156,7 +156,7 @@
 .gb-large-block[contenteditable="false"] { color: var(--palette-64748b); cursor: default; }
 .gb-large-block[contenteditable="true"]:focus { outline: 1px solid var(--palette-60a5fa); background: var(--palette-0f172a); }
 
-.gb-large-baseline-title { margin: 0 0 6px; font-size: var(--text-xs); color: var(--palette-cbd5e1); }
+.gb-large-baseline-title { margin: 0 0 6px; font-size: var(--id-text-xs); color: var(--palette-cbd5e1); }
 .gb-large-baseline-note { margin: 0 0 8px; font-size: var(--text-2xs); color: var(--palette-fcd34d); }
 
 .gb-large-baseline-table {

@@ -18,10 +18,19 @@
     return 0;
   };
 
+  /* Re-paint charts when the identity changes in Settings › Appearance. */
+  function watchIdentity() {
+    var tokens = window.GBIdentityTokens;
+    if (!tokens || typeof tokens.watch !== "function" || C.identityWatched) return;
+    C.identityWatched = true;
+    tokens.watch(function () { if (C.canvas) C.canvas.refresh(); });
+  }
+
   C.initUI = function () {
     C.init();
     C.link.refreshOnOpen(C.state);
     if (C.canvas) C.canvas.refresh();
+    watchIdentity();
     var button = document.getElementById("slChartsBtn");
     if (!button || bound) return;
     bound = true;

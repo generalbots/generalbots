@@ -11,14 +11,14 @@
   border-bottom: 1px solid var(--border-color, var(--palette-334155));
   padding-bottom: 12px;
 }
-.gb-appr-header h1 { margin: 0; font-size: var(--text-xl); }
+.gb-appr-header h1 { margin: 0; font-size: var(--id-text-xl); }
 .gb-appr-header p { margin: 4px 0 0; opacity: 0.75; font-size: var(--text-2xs); }
 .gb-appr-actions { display: flex; gap: 8px; }
 .gb-appr-btn {
   border: 1px solid var(--border-color, var(--palette-334155));
   background: var(--bg-secondary, var(--palette-1e293b));
   color: inherit;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   padding: 6px 10px;
   font-size: var(--text-2xs);
   cursor: pointer;
@@ -30,7 +30,7 @@
   min-height: 20px;
   margin: 10px 0;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   background: color-mix(in srgb, var(--palette-38bdf8) 10%, transparent);
 }
@@ -44,12 +44,12 @@
 @media (max-width: 1100px) { .gb-appr-layout { grid-template-columns: 1fr; } }
 .gb-appr-panel {
   border: 1px solid var(--border-color, var(--palette-334155));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   padding: 12px;
   background: var(--bg-panel, color-mix(in srgb, var(--palette-0f172a) 60%, transparent));
 }
-.gb-appr-panel h2 { margin: 0 0 10px; font-size: var(--text-md); }
-.gb-appr-panel h3 { margin: 14px 0 8px; font-size: var(--text-xs); }
+.gb-appr-panel h2 { margin: 0 0 10px; font-size: var(--id-text-md); }
+.gb-appr-panel h3 { margin: 14px 0 8px; font-size: var(--id-text-xs); }
 .gb-appr-panel form { display: flex; flex-direction: column; gap: 6px; }
 .gb-appr-panel label { font-size: var(--text-2xs); opacity: 0.8; }
 .gb-appr-panel input,
@@ -58,7 +58,7 @@
   background: var(--bg-primary, var(--palette-0f172a));
   color: inherit;
   border: 1px solid var(--border-color, var(--palette-334155));
-  border-radius: 5px;
+  border-radius: var(--id-radius-sm);
   padding: 6px 8px;
   font-size: var(--text-2xs);
   font-family: inherit;
@@ -73,7 +73,7 @@
 .gb-appr-badge {
   display: inline-block;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   font-size: var(--text-2xs);
   background: var(--palette-334155);
   color: var(--id-surface-solid);

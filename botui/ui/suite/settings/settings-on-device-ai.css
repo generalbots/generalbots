@@ -7,7 +7,7 @@
 #on-device-ai-section .oda-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 #on-device-ai-section .oda-table th {
@@ -95,7 +95,7 @@
     padding: 12px;
     margin: 10px 0;
     border: 1px solid var(--border, var(--palette-262b36));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 #on-device-ai-section .oda-recommended-label {

@@ -4,7 +4,7 @@
 }
 
 .projector-error-message {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     text-align: center;
 }
 
@@ -22,7 +22,7 @@
     }
 
     .projector-title {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         max-width: 200px;
     }
 
@@ -50,11 +50,11 @@
     gap: 8px;
     padding: 10px 14px;
     background: var(--surface, var(--card, var(--palette-1a1a24)));
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
     max-width: none;
     color: var(--text-secondary, var(--palette-9aa0aa));
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 /* #1797 — animated activity icon + elapsed seconds. */
@@ -189,7 +189,7 @@
     border-left: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
     border-bottom: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
     transform: rotate(45deg);
-    border-radius: 0 0 0 4px;
+    border-radius: 0 0 0 var(--id-radius-sm);
 }
 
 .message.bot:hover .message-content::before {
@@ -216,10 +216,10 @@
     right: 8px;
     padding: 4px 12px;
     background: var(--accent, var(--palette-2563eb));
-    color: white;
+    color: var(--id-on-accent);
     font-size: var(--text-2xs);
     font-weight: 500;
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     cursor: pointer;
     opacity: 0;
     transform: translateY(-10px);
@@ -243,7 +243,7 @@
     gap: 4px;
     padding: 8px 12px;
     background: var(--surface, var(--card, var(--palette-1a1a24)));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
 }
 

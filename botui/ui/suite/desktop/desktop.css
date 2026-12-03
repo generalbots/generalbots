@@ -25,7 +25,7 @@
 .session-badge {
     background: var(--primary-color, var(--palette-0066cc));
     color: var(--palette-ffffff);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 2px 8px;
     font-size: 0.75rem;
     font-weight: 600;
@@ -49,7 +49,7 @@
     margin-bottom: 1.5rem;
     padding: 1rem;
     background: var(--bg-card, var(--palette-1e1e3a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border-color, var(--palette-2a2a4a));
 }
 
@@ -66,7 +66,7 @@
 .connection-card {
     background: var(--bg-card, var(--palette-1e1e3a));
     border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 1rem;
     transition: border-color 0.2s;
 }
@@ -138,7 +138,7 @@
     border: 1px solid var(--border-color, var(--palette-2a2a4a));
     color: var(--text-primary, var(--palette-e0e0e0));
     padding: 0.4rem 0.75rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     font-size: 0.85rem;
 }
@@ -153,7 +153,7 @@
     border: 1px solid var(--border-color, var(--palette-2a2a4a));
     color: var(--text-primary, var(--palette-e0e0e0));
     padding: 0.4rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.85rem;
 }
 
@@ -221,7 +221,7 @@
 .modal {
     background: var(--bg-card, var(--palette-1e1e3a));
     border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     width: 90%;
     max-width: 500px;
     max-height: 90vh;
@@ -280,7 +280,7 @@
     width: 100%;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-primary, var(--palette-1a1a2e));
     color: var(--text-primary, var(--palette-e0e0e0));
     font-size: 0.9rem;
@@ -295,7 +295,7 @@
 .btn {
     padding: 0.5rem 1rem;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     font-size: 0.9rem;
     font-weight: 500;
@@ -342,7 +342,7 @@
     background: var(--palette-22c55e);
     color: var(--palette-ffffff);
     padding: 0.35rem 0.75rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     border: none;
     cursor: pointer;
     font-size: 0.85rem;
@@ -356,7 +356,7 @@
     background: transparent;
     color: var(--text-secondary, var(--palette-888888));
     padding: 0.35rem 0.75rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border-color, var(--palette-2a2a4a));
     cursor: pointer;
     font-size: 0.85rem;

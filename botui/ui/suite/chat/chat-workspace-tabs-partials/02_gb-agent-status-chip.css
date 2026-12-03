@@ -6,7 +6,7 @@
     align-items: center;
     gap: 5px;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -47,7 +47,7 @@
   appearance: none;
   border: 1px solid var(--border, var(--palette-2a2a3a));
   border-bottom: none;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
   background: transparent;
   color: var(--text-muted, var(--palette-888888));
   font-size: var(--text-2xs);
@@ -69,7 +69,7 @@
 /* ── Artifacts panel (GB7-09) ── */
 .gb-artifact-btn {
   display: inline-flex; align-items: center; gap: 4px; margin-top: 8px;
-  padding: 4px 12px; border-radius: 6px; border: 1px solid var(--border, var(--palette-333333));
+  padding: 4px 12px; border-radius: var(--id-radius-sm); border: 1px solid var(--border, var(--palette-333333));
   background: var(--surface-2, var(--palette-1e1e2e)); color: var(--accent, var(--palette-7aa2ff));
   font-size: var(--text-2xs); cursor: pointer; transition: background 0.15s;
 }
@@ -79,7 +79,7 @@
 .gb-attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .gb-attachment {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
-  padding: 4px 8px; border: 1px solid var(--border, var(--palette-333333)); border-radius: 6px;
+  padding: 4px 8px; border: 1px solid var(--border, var(--palette-333333)); border-radius: var(--id-radius-sm);
   background: var(--surface-2, var(--palette-1e1e2e)); font-size: var(--text-2xs);
 }
 .gb-attachment-icon {
@@ -91,7 +91,7 @@
   white-space: nowrap; max-width: 240px;
 }
 .gb-attachment-btn {
-  padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border, var(--palette-333333));
+  padding: 2px 8px; border-radius: var(--id-radius-sm); border: 1px solid var(--border, var(--palette-333333));
   background: transparent; color: var(--accent, var(--palette-7aa2ff)); cursor: pointer; font-size: var(--text-2xs);
 }
 .gb-attachment-btn:hover { background: var(--surface-3, var(--palette-2a2a3e)); }
@@ -99,12 +99,12 @@
 .gb-attachment-restored {
   display: inline-flex; align-items: center; gap: 6px;
   margin-top: 6px; margin-right: 6px; padding: 2px 4px 2px 9px;
-  border: 1px solid var(--gb-border, var(--palette-d7dbe2)); border-radius: 999px;
+  border: 1px solid var(--gb-border, var(--palette-d7dbe2)); border-radius: var(--id-radius-pill);
   font-size: var(--text-2xs); color: var(--gb-text-muted, var(--palette-57606a));
   background: var(--gb-surface-muted, var(--palette-f6f7f9));
 }
 .gb-attachment-restored .gb-attachment-btn {
-  border-radius: 999px; padding: 1px 8px;
+  border-radius: var(--id-radius-pill); padding: 1px 8px;
 }
 /* Inline preview frames default to ~150px; a document needs room to read.
    The frame scrolls internally and "Expand" grows it without leaving chat. */
@@ -139,20 +139,20 @@
 .gb-artifact-title { font-weight: 600; color: var(--text, var(--palette-e5e5e5)); text-transform: uppercase; font-size: var(--text-2xs); letter-spacing: 0.5px; }
 .gb-artifact-actions { display: flex; gap: 8px; }
 .gb-artifact-actions button {
-  padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border, var(--palette-333333));
+  padding: 4px 10px; border-radius: var(--id-radius-sm); border: 1px solid var(--border, var(--palette-333333));
   background: transparent; color: var(--text-secondary, var(--palette-888888)); cursor: pointer; font-size: var(--text-2xs);
 }
 .gb-artifact-actions button:hover { color: var(--text, var(--id-surface-solid)); background: var(--surface-2, var(--palette-1e1e2e)); }
 .gb-artifact-body { flex: 1; overflow: auto; padding: 16px; }
-.gb-artifact-iframe { width: 100%; height: 100%; border: none; background: var(--id-surface-solid); border-radius: 4px; }
-.gb-artifact-code { margin: 0; padding: 16px; font-size: var(--text-xs); line-height: 1.5; overflow: auto; }
+.gb-artifact-iframe { width: 100%; height: 100%; border: none; background: var(--id-surface-solid); border-radius: var(--id-radius-sm); }
+.gb-artifact-code { margin: 0; padding: 16px; font-size: var(--id-text-xs); line-height: 1.5; overflow: auto; }
 /* #1636 — prose and markdown artifacts render as a document, not as code. */
 .gb-artifact-sub {
   padding: 4px 16px 8px; font-size: var(--text-2xs); color: var(--text-secondary, var(--palette-888888));
   border-bottom: 1px solid var(--border, var(--palette-333333));
 }
 .gb-artifact-folder {
-  min-width: 140px; padding: 4px 8px; font-size: var(--text-2xs); border-radius: 4px;
+  min-width: 140px; padding: 4px 8px; font-size: var(--text-2xs); border-radius: var(--id-radius-sm);
   border: 1px solid var(--border, var(--palette-333333)); background: var(--surface-2, var(--palette-1e1e2e));
   color: var(--text, var(--palette-e5e5e5));
 }
@@ -174,7 +174,7 @@
 .gb-model-picker {
   appearance: none; -webkit-appearance: none;
   background: var(--surface-2, var(--palette-1e1e2e)); color: var(--text-secondary, var(--palette-888888));
-  border: 1px solid var(--border, var(--palette-333333)); border-radius: 6px;
+  border: 1px solid var(--border, var(--palette-333333)); border-radius: var(--id-radius-sm);
   padding: 4px 8px; font-size: var(--text-2xs); cursor: pointer;
   max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -182,7 +182,7 @@
 
 /* ── Chat drag-drop overlay (GB7-15) ── */
 .gb-chat-drag { outline: 2px dashed var(--accent, var(--palette-7aa2ff)); outline-offset: -4px; background: color-mix(in srgb, var(--id-hl-function) 5%, transparent); }
-#fileChip { cursor: pointer; padding: 2px 8px; border-radius: 4px; background: var(--surface-2, var(--palette-1e1e2e)); color: var(--text-secondary, var(--palette-888888)); font-size: var(--text-2xs); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fileChip { cursor: pointer; padding: 2px 8px; border-radius: var(--id-radius-sm); background: var(--surface-2, var(--palette-1e1e2e)); color: var(--text-secondary, var(--palette-888888)); font-size: var(--text-2xs); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* BBSIA: inline preview for VM attachment images/PDF (no new tab). */
 .gb-vm-preview {
@@ -217,7 +217,7 @@
   color: var(--id-surface-solid);
   background: color-mix(in srgb, var(--id-surface-solid) 14%, transparent);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   padding: 6px 10px;
   text-decoration: none;
   cursor: pointer;
@@ -228,7 +228,7 @@
   height: min(86vh, 820px);
   object-fit: contain;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background: var(--palette-111111);
 }
 
@@ -275,7 +275,7 @@
     color: var(--muted, var(--palette-888888));
     background: color-mix(in srgb, var(--palette-3fb950) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--palette-3fb950) 22%, transparent);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
 }
 
 .gb-autotask-status.persistent {
@@ -310,7 +310,7 @@
     color: inherit;
     font-size: var(--text-2xs);
     padding: 1px 8px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     cursor: pointer;
 }
 
@@ -334,7 +334,7 @@
   flex: 1 0 100%;
   order: 99;
   border: 1px solid var(--gb-border, var(--palette-d7dbe2));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   margin-top: 6px;
   overflow: hidden;
   background: var(--gb-surface, var(--id-surface-solid));
@@ -351,7 +351,7 @@
 .gb-attachment-inline-btn {
   border: 1px solid var(--gb-border, var(--palette-d7dbe2));
   background: transparent;
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   padding: 1px 6px;
   cursor: pointer;
   font: inherit;

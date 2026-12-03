@@ -22,7 +22,11 @@ SlidesInsertPlace.deck = function () {
 };
 
 SlidesInsertPlace.theme = function () {
-  var theme = { primary: "#3b82f6", bg: "#f8fafc" };
+  var T = window.GBIdentityTokens || {};
+  var theme = {
+    primary: T.color ? (T.color("accent") || "") : "",
+    bg: T.color ? (T.color("surface") || T.color("paper") || "") : ""
+  };
   var canvas = document.getElementById("slide-canvas");
   if (canvas && canvas.dataset.bg) theme.bg = canvas.dataset.bg;
   var dot = document.querySelector(".sl-status-bar span span");
@@ -118,7 +122,7 @@ SlidesInsertPlace.payload = function (item, options, at, overrides) {
   if (item.shapeType) payload.shape_type = item.shapeType;
   if (item.kind === "shape" || item.kind === "diagram" || item.kind === "icon") {
     payload.fill = theme.primary;
-    payload.color = "#ffffff";
+    payload.color = "var(--id-surface-solid)";
   }
   if (item.kind === "chart") {
     payload.chart_type = item.chartType || "bar";

@@ -43,7 +43,7 @@ function loadVibeProjects() {
     var list = document.getElementById("asProjectList");
     if (!list) return;
     list.innerHTML =
-        '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: 12px;">Loading projects…</div>';
+        '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: var(--id-text-xs);">Loading projects…</div>';
     vibeApi("/api/vibe/projects")
         .then(function (data) {
             var projects =
@@ -52,7 +52,7 @@ function loadVibeProjects() {
                 [];
             if (!projects.length) {
                 list.innerHTML =
-                    '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: 12px;">' +
+                    '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: var(--id-text-xs);">' +
                     "No projects yet — create one to start building.</div>";
                 return;
             }
@@ -130,7 +130,7 @@ function loadVibeProjects() {
         })
         .catch(function () {
             list.innerHTML =
-                '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: 12px;">' +
+                '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: var(--id-text-xs);">' +
                 "Could not load projects.</div>";
         });
 }

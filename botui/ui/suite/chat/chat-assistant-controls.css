@@ -280,7 +280,7 @@
 #chat-app .gb-math-error {
     background: var(--id-danger-soft);
     border: 1px solid var(--id-danger-line);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--id-danger-text);
     font-size: var(--id-text-xs);
     padding: 1px 4px;

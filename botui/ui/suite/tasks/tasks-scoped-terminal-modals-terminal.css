@@ -18,7 +18,7 @@
     align-items: center;
     gap: 10px;
     padding: 8px 0;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .log-dot {
@@ -48,7 +48,7 @@
 .terminal-section {
     background: var(--bg, var(--palette-0a0a0a));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     margin-top: 24px;
 }
 
@@ -56,7 +56,7 @@
     padding: 12px 16px;
     background: var(--surface, var(--id-ink));
     border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
     margin-bottom: 0;
 }
 
@@ -116,7 +116,7 @@
     padding: 6px 12px;
     background: var(--surface-hover, var(--palette-1a1a1a));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-a1a1a1));
     font-family: inherit;
     font-size: var(--text-2xs);
@@ -151,25 +151,25 @@
 }
 
 .empty-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     color: var(--text, var(--id-surface-solid));
     margin: 0 0 8px 0;
 }
 
 .empty-description {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text-secondary, var(--palette-6b6b6b));
     margin: 0 0 24px 0;
 }
 
 .empty-info {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary, var(--palette-a1a1a1));
     text-align: left;
     padding: 16px;
     background: var(--surface-hover, var(--palette-1a1a1a));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
 }
 
 .empty-info p {
@@ -208,7 +208,7 @@
     max-width: 500px;
     background: var(--surface, var(--id-ink));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 60%, transparent);
 }
 

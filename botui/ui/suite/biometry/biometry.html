@@ -67,7 +67,7 @@
         <div class="bio-panel" id="bio-panel-signatures" role="tabpanel" aria-labelledby="bio-tab-signatures" hidden>
             <div class="bio-table-wrapper">
                 <div style="padding:14px 16px;border-bottom:1px solid var(--border-color,#334155);display:flex;align-items:center;justify-content:space-between">
-                    <h3 style="font-size:14px;font-weight:600;margin:0" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
+                    <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
                     <button type="button" class="bio-btn" data-bio-action="refresh-signatures" data-i18n="action-refresh">Refresh</button>
                 </div>
                 <div style="overflow-x:auto">
@@ -80,14 +80,14 @@
             <div id="bio-signature-pad-area" style="margin-top:16px;display:none">
                 <div class="bio-table-wrapper">
                     <div style="padding:14px 16px;border-bottom:1px solid var(--border-color,#334155);display:flex;align-items:center;justify-content:space-between">
-                        <h3 style="font-size:14px;font-weight:600;margin:0" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
+                        <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
                         <div style="display:flex;gap:8px">
                             <button type="button" class="bio-btn" data-bio-action="clear-signature" data-i18n="action-clear">Clear</button>
                             <button type="button" class="bio-btn bio-btn-primary" data-bio-action="submit-signature" data-i18n="kyc-action-submit-signature">Submit Signature</button>
                         </div>
                     </div>
                     <div style="padding:16px;display:flex;justify-content:center">
-                        <canvas id="bio-signature-canvas" width="500" height="200" style="background:var(--palette-0f172a);border-radius:8px;touch-action:none;max-width:100%"></canvas>
+                        <canvas id="bio-signature-canvas" width="500" height="200" style="background:var(--palette-0f172a);border-radius: var(--id-radius-sm);touch-action:none;max-width:100%"></canvas>
                     </div>
                 </div>
             </div>

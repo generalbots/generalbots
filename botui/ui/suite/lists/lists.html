@@ -133,7 +133,7 @@
             <div style="text-align: center; color: var(--text-secondary);">Loading members...</div>
         </div>
         <div style="padding: 0 16px 16px; display: flex; gap: 8px;">
-            <input type="text" id="add-member-search" data-i18n-placeholder="lists-add-member-placeholder" style="flex:1; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text);">
+            <input type="text" id="add-member-search" data-i18n-placeholder="lists-add-member-placeholder" style="flex:1; padding: 8px; border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--surface); color: var(--text);">
             <button class="btn-primary" onclick="addMemberToList()">Add</button>
         </div>
     </div>
@@ -175,7 +175,7 @@
             </div>
             <div class="crm-form-group">
                 <label>Upload CSV</label>
-                <input type="file" id="import-csv-file" accept=".csv" style="width:100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text);">
+                <input type="file" id="import-csv-file" accept=".csv" style="width:100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--surface); color: var(--text);">
             </div>
             <div class="crm-form-actions">
                 <button class="btn-secondary" onclick="hideImportModal()">Cancel</button>

@@ -21,7 +21,7 @@
     max-height: calc(100% - 96px);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 20%, transparent);
     display: flex;
     flex-direction: column;
@@ -81,7 +81,7 @@
 
 .vibe-run-card {
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 10px 12px;
     background: var(--bg);
     display: none;
@@ -111,7 +111,7 @@
     font-weight: 700;
     letter-spacing: 0.4px;
     padding: 2px 8px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     text-transform: uppercase;
 }
 
@@ -194,7 +194,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     padding: 3px 8px;
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     border: 1px solid var(--border);
     color: var(--text-muted);
     background: transparent;
@@ -206,7 +206,7 @@
 .vibe-approval-card {
     border: 1px solid var(--palette-f7b500);
     background: color-mix(in srgb, var(--id-accent) 8%, transparent);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 10px 12px;
     display: none;
     flex-direction: column;

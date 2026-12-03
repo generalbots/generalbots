@@ -65,15 +65,15 @@ if (!box) return null;
 var div = document.createElement("div");
 if (role === "user") {
 div.style.cssText =
-"align-self:flex-end;background:var(--accent,var(--id-hl-function));color:var(--id-surface-solid);font-weight:500;padding:6px 10px;border-radius:8px 8px 0 8px;max-width:92%;word-wrap:break-word;font-size:11.5px;line-height:1.45;";
+"align-self:flex-end;background:var(--accent,var(--id-hl-function));color:var(--id-surface-solid);font-weight:500;padding:6px 10px;border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 var(--id-radius-sm);max-width:92%;word-wrap:break-word;font-size: var(--id-text-xs);line-height:1.45;";
 div.textContent = text;
 } else if (role === "system") {
 div.style.cssText =
-"align-self:flex-start;color:var(--accent,#84d669);padding:2px 0;font-size:11px;line-height:1.5;word-wrap:break-word;";
+"align-self:flex-start;color:var(--accent,#84d669);padding:2px 0;font-size: var(--id-text-xs);line-height:1.5;word-wrap:break-word;";
 div.innerHTML = text;
 } else {
 div.style.cssText =
-"align-self:flex-start;background:var(--surface-hover,transparent);color:var(--text,#263630);padding:6px 10px;border-radius:8px 8px 8px 0;max-width:92%;word-wrap:break-word;font-size:11.5px;line-height:1.5;border:1px solid var(--border,transparent);";
+"align-self:flex-start;background:var(--surface-hover,transparent);color:var(--text,#263630);padding:6px 10px;border-radius: var(--id-radius-sm) var(--id-radius-sm) var(--id-radius-sm) 0;max-width:92%;word-wrap:break-word;font-size: var(--id-text-xs);line-height:1.5;border:1px solid var(--border,transparent);";
 div.className = "vibe-bot-msg";
 if (typeof marked !== "undefined" && marked.parse) {
 div.innerHTML = marked.parse(text);
@@ -199,7 +199,7 @@ function vibeMakeWindowResizable(el, minW, minH) {
     grip.style.cssText =
         "position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:se-resize;" +
         "background:linear-gradient(135deg,transparent 50%,color-mix(in srgb, var(--id-surface-solid) 18%, transparent) 50%);" +
-        "border-bottom-right-radius:10px;z-index:5;";
+        "border-bottom-right-radius: var(--id-radius-sm);z-index:5;";
     el.style.position = "absolute";
     el.appendChild(grip);
     var startX = 0, startY = 0, origW = 0, origH = 0, resizing = false;

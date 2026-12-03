@@ -22,7 +22,7 @@
   gap: .5rem;
   font-size: var(--text-2xs);
   padding: .28rem .4rem;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--bg2);
 }
 .auto-step-mark {
@@ -144,7 +144,7 @@
   font-size: var(--text-2xs);
   font-weight: 600;
   padding: .34rem .8rem;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);

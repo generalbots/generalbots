@@ -32,13 +32,13 @@
 
 .os-label {
   color: var(--text-secondary, var(--palette-9ca3af));
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .os-info-row code {
   color: var(--text, var(--palette-e5e7eb));
   font-family: "Fira Code", monospace;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -76,7 +76,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
   color: var(--text, var(--palette-e5e7eb));
 }
 
@@ -112,7 +112,7 @@
 .os-disk-mount {
   color: var(--text, var(--palette-e5e7eb));
   font-family: "Fira Code", monospace;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   overflow-wrap: anywhere;
 }
 
@@ -124,7 +124,7 @@
 .os-disk-bar {
   width: 150px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: var(--surface-2, var(--palette-2a2a2a));
   overflow: hidden;
   flex: 0 0 auto;
@@ -155,7 +155,7 @@
   padding: 14px;
   max-height: 320px;
   overflow: auto;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background: var(--palette-0b0f14);
   color: var(--palette-d1d5db);
   font-family: "Fira Code", monospace;
@@ -194,7 +194,7 @@
 
 .os-log-file-service {
   color: var(--text, var(--palette-e5e7eb));
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
 }
 
 .os-log-file-path {
@@ -214,7 +214,7 @@
 .os-empty {
   margin: 0;
   color: var(--text-secondary, var(--palette-9ca3af));
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .os-error {

@@ -26,7 +26,7 @@
 .objective-card {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -51,7 +51,7 @@
 
 .objective-status {
     padding: 0.25rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.75rem;
     font-weight: 500;
 }
@@ -86,14 +86,14 @@
 .progress-bar-container {
     height: 8px;
     background: var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
 .progress-bar-fill {
     height: 100%;
     background: var(--accent-color);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s;
 }
 
@@ -128,7 +128,7 @@
 .kr-check-in {
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-secondary);
     font-size: 0.75rem;
@@ -144,7 +144,7 @@
 .objectives-table {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 

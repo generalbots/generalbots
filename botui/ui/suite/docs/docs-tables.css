@@ -22,7 +22,7 @@
   border: 1px solid var(--gb-border, var(--b-border, var(--palette-cbd5e1)));
   padding: 6px 10px;
   min-width: 60px;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   vertical-align: top;
   outline: none;
 }
@@ -101,7 +101,7 @@
   max-width: min(760px, 96vw);
   padding: 5px 6px;
   border: 1px solid var(--gb-border-strong, var(--palette-334155));
-  border-radius: 10px;
+  border-radius: var(--id-radius-sm);
   background: var(--gb-pane-bar, var(--palette-1e293b));
   color: var(--gb-surface, var(--palette-f8fafc));
   box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 35%, transparent);
@@ -124,7 +124,7 @@
   height: 28px;
   padding: 0 5px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: transparent;
   color: inherit;
   font-size: var(--text-2xs);
@@ -166,7 +166,7 @@
   overflow: auto;
   padding: 18px;
   border: 1px solid var(--gb-border-strong, var(--palette-334155));
-  border-radius: 12px;
+  border-radius: var(--id-radius-control);
   background: var(--gb-pane-bar, var(--palette-1e293b));
   color: var(--gb-surface, var(--palette-f8fafc));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -174,7 +174,7 @@
   flex-direction: column;
   gap: 12px;
 }
-.gb-dtbl-dialog h3 { margin: 0; font-size: var(--text-md) }
+.gb-dtbl-dialog h3 { margin: 0; font-size: var(--id-text-md) }
 .gb-dtbl-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-2xs); color: var(--gb-muted, var(--palette-94a3b8)); }
 .gb-dtbl-dialog textarea,
 .gb-dtbl-dialog input[type="text"],
@@ -184,21 +184,21 @@
   width: 100%;
   padding: 8px;
   border: 1px solid var(--gb-border-strong, var(--palette-334155));
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--gb-bg, var(--palette-0f172a));
   color: inherit;
   font: inherit;
-  font-size: var(--text-xs)
+  font-size: var(--id-text-xs)
 }
 .gb-dtbl-dialog textarea { min-height: 130px; resize: vertical; font-family: monospace; }
 .gb-dtbl-dialog .gb-dtbl-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .gb-dtbl-dialog button {
   padding: 8px 14px;
   border: 1px solid var(--gb-border-strong, var(--palette-334155));
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--gb-border, var(--palette-334155));
   color: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   cursor: pointer;
 }
 .gb-dtbl-dialog button.gb-dtbl-primary {
@@ -211,14 +211,14 @@
 .gb-dtbl-style-list button { text-align: left; }
 .gb-dtbl-style-list button[aria-pressed="true"] { border-color: var(--gb-accent, var(--palette-2563eb)); }
 
-.gb-dtbl-results { display: flex; flex-direction: column; gap: 6px; min-height: 60px; font-size: var(--text-xs) }
+.gb-dtbl-results { display: flex; flex-direction: column; gap: 6px; min-height: 60px; font-size: var(--id-text-xs) }
 .gb-dtbl-result {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--gb-border, var(--palette-334155));
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--gb-bg, var(--palette-0f172a));
 }
 .gb-dtbl-result .gb-dtbl-issue { flex: 1; }

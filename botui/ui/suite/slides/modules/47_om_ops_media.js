@@ -56,7 +56,7 @@
       var connector = {
         id: id, type: "connector", x: 0, y: 0, w: 0, h: 0, z: nextZ(s),
         groupId: null, locked: false, hidden: false,
-        stroke: "#64748b", strokeWidth: 2, lineStyle: "solid",
+        stroke: "token:muted", strokeWidth: 2, lineStyle: "solid",
         arrowStart: false, arrowEnd: true, opacity: 1, shadow: "none",
         from: { id: fromId, anchor: fromAnchor || "center" },
         to: { id: toId, anchor: toAnchor || "center" }
@@ -95,7 +95,7 @@
         w: Math.max.apply(null, xs) - Math.min.apply(null, xs),
         h: Math.max.apply(null, ys) - Math.min.apply(null, ys),
         z: nextZ(s), groupId: null, locked: false, hidden: false,
-        stroke: "#3b82f6", strokeWidth: 2, lineStyle: "solid",
+        stroke: "token:accent", strokeWidth: 2, lineStyle: "solid",
         arrowStart: false, arrowEnd: false, opacity: 1, shadow: "none",
         points: OM.clone(points), text: "", src: "", alt: "", decorative: false,
         hyperlink: { kind: "none", target: "" }, crop: null, from: null, to: null

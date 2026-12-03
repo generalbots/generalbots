@@ -24,7 +24,7 @@
 .session-id {
     background: var(--primary-color, var(--palette-0066cc));
     color: var(--palette-ffffff);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 2px 8px;
     font-size: 0.75rem;
     font-weight: 600;
@@ -56,7 +56,7 @@
     padding: 0.25rem 0.75rem;
     font-size: 0.8rem;
     border: 1px solid var(--border-color, var(--palette-3a3a5a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-secondary, var(--palette-16213e));
     color: var(--text-primary, var(--palette-e0e0e0));
     cursor: pointer;
@@ -178,7 +178,7 @@
     color: white;
     border: none;
     padding: 0.4rem 1rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
@@ -227,7 +227,7 @@
     max-width: 200px;
     padding: 0.2rem 0.55rem;
     border: 1px solid var(--palette-2f7d4d);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--palette-0f1f16);
     color: var(--palette-d7f5e3);
     font-size: var(--text-2xs);
@@ -264,7 +264,7 @@
     display: inline-flex;
     align-items: center;
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--palette-16a34a);
     color: var(--palette-ffffff);
     font-size: var(--text-2xs);
@@ -278,6 +278,6 @@
     font-size: var(--text-2xs);
     color: var(--palette-14532d);
     background: var(--palette-bbf7d0);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     padding: 1px 5px;
 }

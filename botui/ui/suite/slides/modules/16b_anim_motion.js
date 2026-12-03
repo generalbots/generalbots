@@ -19,6 +19,12 @@
     for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) n.setAttribute(k, attrs[k]);
     return n;
   }
+  /* Colours come from the active identity (SVG attributes cannot read var()). */
+  function token(name, fallback) {
+    var T = window.GBIdentityTokens;
+    var value = T && typeof T.color === "function" ? T.color(name) : "";
+    return value || fallback || "currentColor";
+  }
   function clamp(v) { return Math.max(0, Math.min(1, v)); }
   function snap(v, on) { return on ? Math.round(v / GUIDE) * GUIDE : Math.round(v * 100) / 100; }
 
@@ -30,20 +36,20 @@
     var i;
     for (i = 1; i <= 3; i++) {
       svg.appendChild(svgEl("line", {
-        x1: i * 25, y1: 0, x2: i * 25, y2: 100, stroke: "#334155", "stroke-width": "0.5"
+        x1: i * 25, y1: 0, x2: i * 25, y2: 100, stroke: token("line"), "stroke-width": "0.5"
       }));
       svg.appendChild(svgEl("line", {
-        x1: 0, y1: i * 25, x2: 100, y2: i * 25, stroke: "#334155", "stroke-width": "0.5"
+        x1: 0, y1: i * 25, x2: 100, y2: i * 25, stroke: token("line"), "stroke-width": "0.5"
       }));
     }
-    var pathLine = svgEl("path", { fill: "none", stroke: "#60a5fa", "stroke-width": "1.5" });
+    var pathLine = svgEl("path", { fill: "none", stroke: token("accent"), "stroke-width": "1.5" });
     svg.appendChild(pathLine);
     var points = fx.path || { x1: 0, y1: 0, cx: 0.5, cy: 0, x2: 1, y2: 0 };
     var keys = ["start", "control", "end"];
     var dots = [];
     for (i = 0; i < keys.length; i++) {
       (function (key) {
-        var c = svgEl("circle", { r: "3.5", fill: "#3b82f6", stroke: "#f8fafc", "stroke-width": "0.8", tabindex: "0" });
+        var c = svgEl("circle", { r: "3.5", fill: token("accent"), stroke: token("surface"), "stroke-width": "0.8", tabindex: "0" });
         c.setAttribute("aria-label", key === "start" ? A.saT("slides-anim-motion-start", "Path start")
           : key === "end" ? A.saT("slides-anim-motion-end", "Path end")
           : A.saT("slides-anim-cat-motion", "Motion path"));

@@ -80,7 +80,7 @@
 
 .detail-header h3 {
     margin: 0;
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     color: var(--text, var(--palette-f8fafc));
 }
@@ -89,7 +89,7 @@
     background: none;
     border: none;
     color: var(--text-secondary, var(--palette-94a3b8));
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     cursor: pointer;
     padding: 0;
     line-height: 1;
@@ -119,7 +119,7 @@
 }
 
 .detail-field span {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text, var(--palette-f8fafc));
 }
 
@@ -148,7 +148,7 @@
 .campaign-card {
     background: var(--surface, var(--palette-1a1a1a));
     border: 1px solid var(--border, var(--palette-333333));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 16px;
     transition: all 0.15s ease;
 }
@@ -166,7 +166,7 @@
 }
 
 .campaign-card-title {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
     color: var(--text, var(--palette-f8fafc));
     margin: 0;
@@ -175,7 +175,7 @@
 .campaign-status {
     display: inline-flex;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -196,7 +196,7 @@
     display: inline-flex;
     padding: 3px 8px;
     background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--palette-888888));
 }
@@ -216,7 +216,7 @@
 }
 
 .campaign-metric-value {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 700;
     color: var(--accent, var(--palette-d4f505));
 }
@@ -234,7 +234,7 @@
 /* #2313 — the lost-reason dialog is one field, so it explains why it is asked. */
 .crm-form-hint {
     margin: 0 0 12px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     opacity: 0.75;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}

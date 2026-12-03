@@ -3,7 +3,7 @@
 
 .gb-forms-btn {
   background: var(--palette-1e293b); color: var(--palette-e2e8f0); border: 1px solid var(--palette-475569);
-  border-radius: 5px; padding: 5px 10px; font-size: var(--text-2xs); cursor: pointer;
+  border-radius: var(--id-radius-sm); padding: 5px 10px; font-size: var(--text-2xs); cursor: pointer;
   margin: 3px 4px 3px 0;
 }
 .gb-forms-btn:hover { background: var(--palette-334155); }
@@ -15,8 +15,8 @@
 }
 .gb-forms-input {
   width: 100%; box-sizing: border-box; background: var(--palette-0f172a); color: var(--palette-f8fafc);
-  border: 1px solid var(--palette-475569); border-radius: 5px; padding: 7px 8px;
-  font: inherit; font-size: var(--text-xs);
+  border: 1px solid var(--palette-475569); border-radius: var(--id-radius-sm); padding: 7px 8px;
+  font: inherit; font-size: var(--id-text-xs);
 }
 textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .gb-forms-field { display: block; margin: 10px 0; font-size: var(--text-2xs); color: var(--palette-cbd5e1); }
@@ -32,10 +32,10 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 }
 .gb-forms-dialog {
   background: var(--palette-0f172a); color: var(--palette-f8fafc); border: 1px solid var(--palette-334155);
-  border-radius: 10px; width: min(820px, 96vw); max-height: 90vh;
+  border-radius: var(--id-radius-sm); width: min(820px, 96vw); max-height: 90vh;
   display: flex; flex-direction: column; box-shadow: 0 16px 48px color-mix(in srgb, var(--palette-000000) 50%, transparent);
 }
-.gb-forms-dialog-title { margin: 0; padding: 14px 18px 6px; font-size: var(--text-md); }
+.gb-forms-dialog-title { margin: 0; padding: 14px 18px 6px; font-size: var(--id-text-md); }
 .gb-forms-dialog-body { padding: 6px 18px; overflow-y: auto; flex: 1; }
 .gb-forms-status { padding: 8px 18px; color: var(--palette-93c5fd); font-size: var(--text-2xs); min-height: 18px; }
 .gb-forms-dialog-footer { padding: 8px 18px 14px; text-align: right; border-top: 1px solid var(--palette-1e293b); }
@@ -44,11 +44,11 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .gb-forms-template-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .gb-forms-template-card {
   background: var(--palette-1e293b); color: var(--palette-e2e8f0); border: 1px solid var(--palette-475569);
-  border-radius: 6px; padding: 8px 12px; font-size: var(--text-2xs); cursor: pointer;
+  border-radius: var(--id-radius-sm); padding: 8px 12px; font-size: var(--text-2xs); cursor: pointer;
 }
 .gb-forms-template-card:hover { border-color: var(--palette-60a5fa); }
 .gb-forms-template-preview {
-  background: var(--id-surface-solid); color: var(--palette-0f172a); border-radius: 4px; padding: 14px;
+  background: var(--id-surface-solid); color: var(--palette-0f172a); border-radius: var(--id-radius-sm); padding: 14px;
   min-height: 80px; font-size: var(--text-2xs); overflow: auto;
 }
 
@@ -57,7 +57,7 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .dc-template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; }
 .dc-template-card {
   padding: 20px; background: var(--palette-0f172a); border: 1px solid var(--palette-334155);
-  border-radius: 6px; color: var(--palette-f8fafc); cursor: pointer; text-align: left;
+  border-radius: var(--id-radius-sm); color: var(--palette-f8fafc); cursor: pointer; text-align: left;
 }
 .dc-template-card:hover { border-color: var(--palette-60a5fa); }
 .dc-template-card-title { display: block; font-weight: 600; }
@@ -68,11 +68,11 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .dc-form-label { color: var(--palette-f8fafc); font-size: var(--text-2xs); }
 .dc-form-select {
   width: 100%; padding: 8px; margin-top: 4px; background: var(--palette-0f172a);
-  border: 1px solid var(--palette-334155); border-radius: 4px; color: var(--palette-f8fafc);
+  border: 1px solid var(--palette-334155); border-radius: var(--id-radius-sm); color: var(--palette-f8fafc);
 }
 .dc-form-primary {
   background: var(--palette-3b82f6); color: var(--palette-f8fafc); border: none;
-  padding: 10px; border-radius: 4px; cursor: pointer; font-weight: 600;
+  padding: 10px; border-radius: var(--id-radius-sm); cursor: pointer; font-weight: 600;
 }
 
 /* Content controls + inspector */
@@ -80,14 +80,14 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .gb-forms-control-row { margin: 4px 0; }
 .gb-forms-control-pick {
   background: var(--palette-1e293b); color: var(--palette-e2e8f0); border: 1px solid var(--palette-475569);
-  border-radius: 4px; padding: 5px 8px; font-size: var(--text-2xs); cursor: pointer;
+  border-radius: var(--id-radius-sm); padding: 5px 8px; font-size: var(--text-2xs); cursor: pointer;
 }
 .gb-forms-inspector { border-top: 1px solid var(--palette-334155); margin-top: 8px; padding-top: 8px; }
 
 /* In-document controls, signature, redaction */
 .gb-forms-control {
   display: inline-flex; gap: 6px; align-items: center; margin: 0 2px;
-  padding: 1px 6px; border: 1px dashed var(--palette-60a5fa); border-radius: 4px;
+  padding: 1px 6px; border: 1px dashed var(--palette-60a5fa); border-radius: var(--id-radius-sm);
   background: color-mix(in srgb, var(--palette-60a5fa) 12%, transparent); font-size: .9em;
 }
 .gb-forms-control-label { color: var(--palette-93c5fd); font-weight: 600; }
@@ -104,12 +104,12 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .gb-forms-merge-record-bar { color: var(--palette-93c5fd); font-size: var(--text-2xs); margin-top: 8px; }
 .gb-forms-merge-record, .gb-forms-merge-result {
   background: var(--palette-0f172a); color: var(--palette-e2e8f0); border: 1px solid var(--palette-334155);
-  border-radius: 4px; padding: 8px; font-size: var(--text-2xs); white-space: pre-wrap;
+  border-radius: var(--id-radius-sm); padding: 8px; font-size: var(--text-2xs); white-space: pre-wrap;
   max-height: 180px; overflow: auto;
 }
 
 /* Protection banner */
 .gb-forms-protect-banner {
   background: var(--palette-7c2d12); color: var(--palette-fed7aa); border: 1px solid var(--palette-ea580c);
-  border-radius: 5px; padding: 6px 10px; font-size: var(--text-2xs); margin: 6px 0;
+  border-radius: var(--id-radius-sm); padding: 6px 10px; font-size: var(--text-2xs); margin: 6px 0;
 }

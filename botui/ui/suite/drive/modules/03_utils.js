@@ -130,7 +130,7 @@ function showNotification(message, type) {
     const notification = document.createElement("div");
     notification.className = "drive-notification notification-" + (type || "info");
     notification.textContent = message;
-    notification.style.cssText = "position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius:8px;background:var(--palette-333333);color:var(--id-surface-solid);z-index:var(--z-system);animation:slideIn 0.3s ease;";
+    notification.style.cssText = "position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius: var(--id-radius-sm);background:var(--palette-333333);color:var(--id-surface-solid);z-index:var(--z-system);animation:slideIn 0.3s ease;";
     if (type === "error") notification.style.background = "var(--id-danger-icon)";
     if (type === "success") notification.style.background = "var(--id-success)";
     if (type === "warning") notification.style.background = "var(--palette-f59e0b)";

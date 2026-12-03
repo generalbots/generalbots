@@ -6,10 +6,10 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 .product-card .product-price {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 700;
     color: var(--text, var(--palette-f8fafc));
 }
@@ -22,7 +22,7 @@
     display: inline-flex;
     align-items: center;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -46,7 +46,7 @@
     padding: 6px 12px;
     background: transparent;
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -131,7 +131,7 @@
 }
 
 .products-table td {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text, var(--palette-f8fafc));
 }
 
@@ -148,7 +148,7 @@
     display: inline-flex;
     align-items: center;
     padding: 4px 10px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -169,7 +169,7 @@
     display: inline-flex;
     align-items: center;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -198,7 +198,7 @@
     padding: 4px 8px;
     background: rgba(212, 245, 5, 0.15);
     color: var(--accent, var(--palette-d4f505));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
 }
@@ -208,7 +208,7 @@
     padding: 6px 12px;
     background: transparent;
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -257,7 +257,7 @@
     max-height: 90vh;
     background: var(--bg-primary, var(--palette-0a0a0a));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: var(--shadow-xl);
     overflow-y: auto;
     transform: translateY(20px);
@@ -283,7 +283,7 @@
 }
 
 .product-form-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -298,7 +298,7 @@
     justify-content: center;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     transition: all 0.15s ease;
@@ -342,9 +342,9 @@
     padding: 10px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     transition: border-color 0.15s ease;
 }
 
@@ -373,7 +373,7 @@
     padding: 32px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
     border: 2px dashed var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     transition: all 0.15s ease;
 }
@@ -388,7 +388,7 @@
 }
 
 .image-upload span {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary, var(--id-muted));
 }
 
@@ -404,8 +404,8 @@
 
 .form-btn {
     padding: 10px 20px;
-    border-radius: 6px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;

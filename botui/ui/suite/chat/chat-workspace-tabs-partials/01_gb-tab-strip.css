@@ -30,7 +30,7 @@
     padding: 6px 8px;
     border: 1px solid transparent;
     border-bottom: none;
-    border-radius: 8px 8px 0 0;
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     color: var(--text-secondary, var(--palette-888888));
     font-size: var(--text-2xs);
     line-height: 1;
@@ -63,7 +63,7 @@
 }
 
 .gb-tab-glyph {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1;
 }
 
@@ -78,7 +78,7 @@
     font-size: var(--text-2xs);
     padding: 2px 4px;
     border: 1px solid var(--accent, var(--palette-2563eb));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg, var(--id-surface-solid));
     color: var(--text, var(--palette-111111));
     outline: none;
@@ -112,7 +112,7 @@
     border: none;
     color: inherit;
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     line-height: 1;
     padding: 0 2px;
     opacity: 0.5;
@@ -133,10 +133,10 @@
     align-self: center;
     background: none;
     border: 1px dashed var(--border, var(--border-color, var(--palette-2a2a3a)));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-888888));
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     line-height: 1;
     padding: 3px 9px;
     margin-left: 2px;
@@ -155,7 +155,7 @@
     min-width: 150px;
     background: var(--surface, var(--card, var(--palette-1a1a24)));
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 35%, transparent);
     display: flex;
     flex-direction: column;
@@ -167,9 +167,9 @@
     border: none;
     text-align: left;
     color: var(--text, var(--palette-e5e5e5));
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     padding: 7px 10px;
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
@@ -202,7 +202,7 @@
 }
 
 .gb-tab-picker-glyph {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1;
 }
 
@@ -227,7 +227,7 @@
     gap: 6px;
     max-width: 220px;
     padding: 3px 9px 3px 3px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a3a)));
     background: var(--surface2, var(--surface, var(--palette-1e1e2e)));
     color: var(--text, var(--palette-e5e5e5));
@@ -287,10 +287,10 @@ sup.gb-cite-ref:hover {
 .gb-consent-card {
     margin-top: 10px;
     border: 1px solid var(--warning, var(--palette-f59e0b));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface2, var(--surface, var(--palette-1e1e2e)));
     padding: 12px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .gb-consent-card.resolved {
@@ -305,7 +305,7 @@ sup.gb-cite-ref:hover {
 }
 
 .gb-consent-glyph {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     line-height: 1;
 }
 
@@ -336,7 +336,7 @@ sup.gb-cite-ref:hover {
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a3a)));
     background: var(--surface, var(--card, var(--palette-1a1a24)));
     color: var(--text, var(--palette-e5e5e5));
-    border-radius: 7px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 12px;
     font-size: var(--text-2xs);
     cursor: pointer;

@@ -8,7 +8,7 @@
     min-width: 160px;
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border-color, var(--palette-e5e7eb));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     box-shadow: 0 8px 20px color-mix(in srgb, var(--palette-000000) 14%, transparent);
     display: flex;
     flex-direction: column;
@@ -22,7 +22,7 @@
     text-align: left;
     padding: 8px 12px;
     cursor: pointer;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-primary, var(--palette-111111));
 }
 .crm-new-dropdown button:hover { background: var(--surface-hover, var(--palette-f3f4f6)); }
@@ -31,7 +31,7 @@
     padding: 4px 8px;
     min-width: 180px;
     border: 1px solid var(--border-color, var(--palette-e5e7eb));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface, var(--id-surface-solid));
     color: var(--text-primary, var(--palette-111111));
 }
@@ -44,7 +44,7 @@ th.sortable[data-dir="desc"]::after { content: " ▴"; }
 .row-action {
     background: none;
     border: 1px solid var(--border-color, var(--palette-e5e7eb));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     padding: 2px 6px;
     margin-right: 4px;
     font-size: var(--text-2xs);
@@ -58,7 +58,7 @@ th.sortable[data-dir="desc"]::after { content: " ▴"; }
 
 .report-card { width: 100%; }
 .report-label { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary, var(--palette-888888)); }
-.report-value { font-size: var(--text-lg); font-weight: 700; margin: 2px 0; }
+.report-value { font-size: var(--id-text-lg); font-weight: 700; margin: 2px 0; }
 .report-meta { font-size: var(--text-2xs); color: var(--text-secondary, var(--palette-888888)); }
 .report-table { margin-top: 6px; }
 .report-empty { font-size: var(--text-2xs); color: var(--text-secondary, var(--palette-888888)); padding: 8px 0; }
@@ -72,11 +72,11 @@ th.sortable[data-dir="desc"]::after { content: " ▴"; }
     padding: 12px 16px;
     border-bottom: 1px solid var(--border-color, var(--palette-e5e7eb));
 }
-.record-detail-head strong { flex: 1; font-size: var(--text-md); }
+.record-detail-head strong { flex: 1; font-size: var(--id-text-md); }
 .record-detail-close {
     background: none;
     border: none;
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     line-height: 1;
     cursor: pointer;
     color: var(--text-secondary, var(--palette-666666));

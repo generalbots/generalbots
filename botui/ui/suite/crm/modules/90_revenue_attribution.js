@@ -61,7 +61,7 @@
         var style = document.createElement("style");
         style.id = STYLE_ID;
         style.textContent = [
-            ".crm-attr-panel{margin:.75rem 0;padding:.6rem .8rem;border:1px solid var(--gb-border,var(--palette-d0d7de));border-radius:6px}",
+            ".crm-attr-panel{margin:.75rem 0;padding:.6rem .8rem;border:1px solid var(--gb-border,var(--palette-d0d7de));border-radius: var(--id-radius-sm)}",
             ".crm-attr-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}",
             ".crm-attr-title{margin:0;font-size:.95rem;font-weight:600}",
             ".crm-attr-status{font-size:.8rem;opacity:.85;min-height:1.1em}",

@@ -21,7 +21,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: var(--text-sm);
+                font-size: var(--id-text-sm);
                 flex-shrink: 0;
             }
 
@@ -37,7 +37,7 @@
 
             .message-bubble {
                 padding: 12px 16px;
-                border-radius: 16px;
+                border-radius: var(--id-radius-panel);
                 background: var(--surface-hover, var(--palette-334155));
                 max-width: 100%;
             }
@@ -48,7 +48,7 @@
 
             .message.attendant .message-bubble {
                 background: var(--primary, var(--palette-3b82f6));
-                color: white;
+                color: var(--id-on-accent);
             }
 
             .message.bot .message-bubble {
@@ -83,7 +83,7 @@
                 padding: 2px 6px;
                 background: linear-gradient(135deg, var(--palette-667eea), var(--palette-764ba2));
                 color: white;
-                border-radius: 4px;
+                border-radius: var(--id-radius-sm);
             }
 
             /* Chat Input */
@@ -105,7 +105,7 @@
                 padding: 8px 12px;
                 background: var(--surface-hover, var(--palette-334155));
                 border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 color: var(--text-secondary, var(--palette-94a3b8));
                 font-size: var(--text-2xs);
                 cursor: pointer;
@@ -135,7 +135,7 @@
                 min-width: 44px;
                 min-height: 44px;
                 border: none;
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 background: var(--surface-hover, var(--palette-334155));
                 color: var(--text-secondary, var(--palette-94a3b8));
                 cursor: pointer;
@@ -154,10 +154,10 @@
                 flex: 1;
                 padding: 12px 16px;
                 border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 12px;
+                border-radius: var(--id-radius-control);
                 background: var(--surface-hover, var(--palette-334155));
                 color: var(--text, var(--palette-f1f5f9));
-                font-size: var(--text-sm);
+                font-size: var(--id-text-sm);
                 resize: none;
                 min-height: 44px;
                 max-height: 120px;
@@ -177,9 +177,9 @@
                 width: 44px;
                 height: 44px;
                 border: none;
-                border-radius: 12px;
+                border-radius: var(--id-radius-control);
                 background: var(--primary, var(--palette-3b82f6));
-                color: white;
+                color: var(--id-on-accent);
                 cursor: pointer;
                 display: flex;
                 align-items: center;
@@ -226,7 +226,7 @@
             .ai-insight {
                 background: var(--primary-light, color-mix(in srgb, var(--palette-3b82f6) 10%, transparent));
                 border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 padding: 12px;
                 margin-bottom: 12px;
             }

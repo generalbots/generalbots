@@ -30,7 +30,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
     margin: 0;
 }
@@ -47,7 +47,7 @@
     justify-content: center;
     border: none;
     background: transparent;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     color: var(--paper-text-light);
 }
@@ -81,8 +81,8 @@
     background: var(--paper-bg);
     color: var(--paper-text);
     border: 1px solid var(--paper-border);
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s;
@@ -126,13 +126,13 @@
 }
 
 .modal-processing h3 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0 0 8px 0;
 }
 
 .modal-processing p {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--paper-text-light);
     margin: 0;
 }
@@ -149,11 +149,11 @@
     text-align: center;
     padding: 12px;
     background: var(--paper-bg);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .summary-item .count {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     font-weight: 700;
     color: var(--paper-primary);
 }
@@ -176,7 +176,7 @@
     gap: 12px;
     padding: 12px;
     background: var(--paper-bg);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border-left: 3px solid transparent;
 }
 
@@ -191,8 +191,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    font-size: var(--text-md);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-md);
 }
 
 .result-item.task .result-item-icon { background: color-mix(in srgb, var(--id-accent) 10%, transparent); }
@@ -238,15 +238,15 @@
 }
 
 .setting-group label {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--paper-text);
 }
 
 .setting-group select {
     padding: 8px 12px;
     border: 1px solid var(--paper-border);
-    border-radius: 6px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     background: var(--paper-surface);
 }
 
@@ -272,7 +272,7 @@
     right: 0;
     height: 24px;
     background: var(--paper-border);
-    border-radius: 24px;
+    border-radius: var(--id-radius-hero);
     transition: 0.3s;
 }
 

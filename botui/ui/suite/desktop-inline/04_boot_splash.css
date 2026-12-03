@@ -13,7 +13,7 @@
                 border: 3px solid color-mix(in srgb, var(--palette-84d669) 25%, transparent);
                 border-top-color: var(--primary, var(--palette-84d669));
             }
-            .gb-boot-text { font-size: var(--text-xs); letter-spacing: 0.08em; opacity: 0.75; }
+            .gb-boot-text { font-size: var(--id-text-xs); letter-spacing: 0.08em; opacity: 0.75; }
         
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

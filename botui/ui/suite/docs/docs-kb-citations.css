@@ -21,7 +21,7 @@
   text-align: left;
   padding: 6px 10px;
   border: 1px solid var(--palette-334155);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--palette-0f172a);
   color: var(--palette-e2e8f0);
   font: inherit;
@@ -43,7 +43,7 @@
 .docs-kb-citation-flash {
   outline: 2px solid var(--palette-3b82f6);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
 }
 
 .docs-kb-citation-status {

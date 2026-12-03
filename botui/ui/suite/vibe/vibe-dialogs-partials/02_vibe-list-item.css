@@ -53,7 +53,7 @@
 .vibe-status {
     font-size: var(--text-2xs);
     padding: 3px 8px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     font-weight: 600;
     letter-spacing: 0.4px;
 }
@@ -153,7 +153,7 @@
 
 .vibe-browser-frame img {
     max-width: 100%;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     box-shadow: 0 8px 32px color-mix(in srgb, var(--id-ink) 50%, transparent);
 }
 
@@ -186,7 +186,7 @@
     gap: 8px;
     padding: 5px 10px;
     font-size: var(--text-2xs);
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     color: var(--text, var(--id-gray-200));
 }

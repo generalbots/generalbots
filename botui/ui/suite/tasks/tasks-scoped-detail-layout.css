@@ -18,7 +18,7 @@
 }
 
 .section-name {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     color: var(--text, var(--palette-ffffff));
     flex: 1;
@@ -29,14 +29,14 @@
     padding: 4px 12px;
     background: var(--primary, var(--palette-c5f82a));
     color: var(--bg, var(--palette-0a0a0a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-weight: 600;
 }
 
 .section-status-badge {
     font-size: var(--text-2xs);
     padding: 4px 12px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-weight: 500;
     min-width: 80px;
     text-align: center;
@@ -97,7 +97,7 @@
 }
 
 .child-name {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text, var(--palette-e0e0e0));
     flex: 1;
 }
@@ -107,14 +107,14 @@
     padding: 3px 10px;
     background: var(--primary, var(--palette-c5f82a));
     color: var(--bg, var(--palette-0a0a0a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-weight: 600;
 }
 
 .child-status-badge {
     font-size: var(--text-2xs);
     padding: 3px 10px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     min-width: 70px;
     text-align: center;
 }
@@ -138,7 +138,7 @@
     align-items: center;
     gap: 12px;
     padding: 10px 20px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .item-dot {
@@ -179,7 +179,7 @@
 }
 
 .item-check {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
 }
 
 .item-check.completed {
@@ -227,7 +227,7 @@
 .detail-section-box {
     background: var(--surface, var(--palette-111111));
     border: 1px solid var(--border, var(--palette-1a1a24));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     flex-shrink: 0;
 }
@@ -331,7 +331,7 @@
 .terminal-output-rich {
     padding: 16px 20px;
     font-family: "JetBrains Mono", "Fira Code", "Monaco", monospace;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1.7;
     flex: 1;
     min-height: 0;
@@ -364,7 +364,7 @@
     background: var(--primary, var(--palette-c5f82a));
     color: var(--bg, var(--palette-0a0a0a));
     border: none;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     cursor: pointer;
@@ -392,7 +392,7 @@
 }
 
 .status-section-box .status-title {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 500;
     color: var(--text, var(--id-surface-solid));
     margin-bottom: 12px;
@@ -414,12 +414,12 @@
 
 .status-section-box .status-current .status-text {
     color: var(--text, var(--palette-e0e0e0));
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .status-section-box .status-time {
     margin-left: auto;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-muted, var(--id-text));
 }
 
@@ -442,7 +442,7 @@
 .status-section-box .decision-badge {
     padding: 4px 10px;
     background: var(--surface-active, var(--palette-1a1a24));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--text-muted, var(--id-muted));
 }

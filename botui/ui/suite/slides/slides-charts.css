@@ -8,7 +8,7 @@
 }
 .gbch-dialog {
   background: var(--gb-surface, var(--id-surface-solid));
-  color: var(--gb-text, var(--palette-0f172a));
+  color: var(--id-ink);
   border-radius: 10px;
   width: min(860px, 96vw);
   max-height: 92vh;
@@ -75,12 +75,12 @@
   min-width: 84px; max-width: 130px; padding: 4px 6px;
   border: 1px solid var(--palette-cbd5e1); border-radius: 4px; font-size: .82rem;
 }
-.gbch-grid-cell .gbch-btn { padding: 3px 7px; font-size: var(--text-2xs); }
+.gbch-grid-cell .gbch-btn { padding: 3px 7px; font-size: var(--id-text-xs); }
 .gbch-grid-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .gbch-link-status { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
 .gbch-badge {
   display: inline-block; padding: 2px 8px; border-radius: 999px;
-  font-size: var(--text-2xs); font-weight: 700; letter-spacing: .04em;
+  font-size: var(--id-text-xs); font-weight: 700; letter-spacing: .04em;
   background: var(--palette-e2e8f0); color: var(--palette-334155);
 }
 .gbch-badge-danger { background: var(--palette-fee2e2); color: var(--palette-b91c1c); }

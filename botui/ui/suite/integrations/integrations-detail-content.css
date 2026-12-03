@@ -17,7 +17,7 @@
 
 .integrations-app .integrations-detail-section h4 {
     margin: 0;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     letter-spacing: -.01em;
 }
 
@@ -309,7 +309,7 @@
     margin-top: 0.75rem;
     padding: 0.85rem;
     border: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 28%, transparent));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     background: var(--integrations-surface-soft, color-mix(in srgb, var(--palette-94a3b8) 8%, transparent));
 }
 
@@ -330,7 +330,7 @@
     font: inherit;
     color: inherit;
     padding: 0.45rem 0.6rem;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--integrations-border, color-mix(in srgb, var(--palette-94a3b8) 35%, transparent));
     background: var(--integrations-surface, var(--id-surface-solid));
     width: 100%;
@@ -357,7 +357,7 @@
     overflow: auto;
     font-size: 0.78rem;
     line-height: 1.45;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     padding: 0.7rem;
     background: var(--integrations-code-bg, color-mix(in srgb, var(--palette-0f172a) 6%, transparent));
     white-space: pre-wrap;

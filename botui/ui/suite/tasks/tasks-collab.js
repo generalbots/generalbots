@@ -44,7 +44,7 @@
     btn.textContent = "\uD83D\uDCAC " + tasksT("tasks-comments-button", "Comments");
     btn.style.cssText =
       "display:block;width:calc(100% - 24px);margin:12px;background:var(--id-ink);color:var(--id-gray-100);" +
-      "border:1px solid var(--id-ink);border-radius:var(--id-radius-control);padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;";
+      "border:1px solid var(--id-ink);border-radius:var(--id-radius-control);padding:8px 12px;font-size: var(--id-text-xs);cursor:pointer;text-align:left;";
     btn.addEventListener("click", function () {
       var taskId = selectedTaskId();
       if (!taskId) {
@@ -71,7 +71,7 @@
       share.textContent = "\uD83D\uDD17 " + tasksT("tasks-share-button", "Share task");
       share.style.cssText =
         "display:block;width:calc(100% - 24px);margin:0 12px 12px;background:var(--id-surface-solid);color:var(--id-ink);" +
-        "border:1px solid var(--id-border);border-radius:var(--id-radius-control);padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;";
+        "border:1px solid var(--id-border);border-radius:var(--id-radius-control);padding:8px 12px;font-size: var(--id-text-xs);cursor:pointer;text-align:left;";
       share.addEventListener("click", function () {
         var taskId = selectedTaskId();
         if (!taskId) return;

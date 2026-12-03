@@ -14,9 +14,9 @@
   background: var(--sheet-bg-elevated, var(--palette-1e293b));
   color: var(--sheet-fg, var(--palette-f8fafc));
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   box-shadow: 0 18px 48px color-mix(in srgb, var(--id-ink) 45%, transparent);
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .ss-rpt-header {
@@ -30,7 +30,7 @@
 
 .ss-rpt-header h2 {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   font-weight: 600;
 }
 
@@ -38,7 +38,7 @@
   background: none;
   border: none;
   color: var(--sheet-muted, var(--palette-94a3b8));
-  font-size: var(--text-2xl);
+  font-size: var(--id-text-2xl);
   line-height: 1;
   cursor: pointer;
   padding: 0 4px;
@@ -104,13 +104,13 @@
 .ss-rpt-section {
   margin-bottom: 18px;
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   padding: 10px 12px 14px;
 }
 
 .ss-rpt-section-title {
   margin: 0 0 10px;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
   font-weight: 600;
 }
 
@@ -143,7 +143,7 @@
 .ss-rpt-input {
   padding: 6px 8px;
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   background: var(--sheet-bg, var(--palette-0f172a));
   color: var(--sheet-fg, var(--palette-f8fafc));
   font-size: var(--text-2xs);
@@ -159,7 +159,7 @@
 .ss-rpt-button-quiet {
   padding: 6px 12px;
   border: 1px solid var(--id-accent);
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   background: var(--id-accent);
   color: var(--id-surface-solid);
   cursor: pointer;
@@ -191,7 +191,7 @@
 .ss-rpt-summary {
   padding: 6px 8px;
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   overflow-wrap: anywhere;
 }
@@ -207,7 +207,7 @@
 
 .ss-rpt-page {
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   padding: 18px 16px;
   margin: 12px auto;
   max-width: 620px;
@@ -289,7 +289,7 @@
 
 .ss-rpt-widget {
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   padding: 8px;
   overflow: hidden;
   background: var(--sheet-bg, var(--palette-0f172a));

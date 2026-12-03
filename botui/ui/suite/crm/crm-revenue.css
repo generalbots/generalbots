@@ -3,7 +3,7 @@
     margin: 0.5rem 0;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--gb-border, var(--palette-d0d7de));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
 }
 .crm-revenue-totals {
     display: flex;
@@ -27,7 +27,7 @@
     display: inline-block;
     margin-inline-start: 0.35rem;
     padding: 0 0.4rem;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--gb-surface-muted, var(--palette-afb8c1));
     font-variant-numeric: tabular-nums;
 }

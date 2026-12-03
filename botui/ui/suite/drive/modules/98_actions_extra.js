@@ -141,7 +141,7 @@ function shareFolder(path, bucket) {
     modal.id = "share-folder-modal";
     modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:color-mix(in srgb, var(--palette-0f172a) 85%, transparent);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);backdrop-filter:blur(8px);";
     var container = document.createElement("div");
-    container.style.cssText = "background:var(--palette-1e293b);border:1px solid var(--palette-334155);border-radius:12px;width:90%;max-width:480px;padding:24px;box-shadow:0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 50%, transparent);";
+    container.style.cssText = "background:var(--palette-1e293b);border:1px solid var(--palette-334155);border-radius: var(--id-radius-control);width:90%;max-width:480px;padding:24px;box-shadow:0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 50%, transparent);";
 
     var header = document.createElement("div");
     header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;";
@@ -151,7 +151,7 @@ function shareFolder(path, bucket) {
     var close = document.createElement("button");
     close.type = "button";
     close.setAttribute("aria-label", driveT("action-close", "Close"));
-    close.style.cssText = "background:none;border:none;color:var(--palette-94a3b8);font-size:24px;cursor:pointer;";
+    close.style.cssText = "background:none;border:none;color:var(--palette-94a3b8);font-size: var(--id-text-3xl);cursor:pointer;";
     close.innerHTML = (window.GBIcons ? window.GBIcons.html("close", 22) : "");
     close.addEventListener("click", function () { modal.remove(); });
     header.appendChild(title);
@@ -163,21 +163,21 @@ function shareFolder(path, bucket) {
 
     var emailLabel = document.createElement("label");
     emailLabel.textContent = driveT("drive-recipient-email", "Recipient email");
-    emailLabel.style.cssText = "color:var(--palette-94a3b8);font-size:12px;";
+    emailLabel.style.cssText = "color:var(--palette-94a3b8);font-size: var(--id-text-xs);";
     var email = document.createElement("input");
     email.type = "email";
     email.name = "email";
     email.required = true;
     email.placeholder = "colleague@example.com";
-    email.style.cssText = "width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
+    email.style.cssText = "width:100%;padding:8px 10px;border-radius: var(--id-radius-sm);border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
 
     var roleLabel = document.createElement("label");
     roleLabel.textContent = driveT("drive-permission", "Permission");
-    roleLabel.style.cssText = "color:var(--palette-94a3b8);font-size:12px;";
+    roleLabel.style.cssText = "color:var(--palette-94a3b8);font-size: var(--id-text-xs);";
     var role = document.createElement("select");
     role.name = "permission";
     role.id = "share-role";
-    role.style.cssText = "width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
+    role.style.cssText = "width:100%;padding:8px 10px;border-radius: var(--id-radius-sm);border:1px solid var(--palette-334155);background:var(--palette-0f172a);color:var(--palette-f8fafc);";
     [ ["read", driveT("drive-can-view", "Can view")], ["write", driveT("drive-can-edit", "Can edit")] ].forEach(function (option) {
         var item = document.createElement("option");
         item.value = option[0];
@@ -189,19 +189,19 @@ function shareFolder(path, bucket) {
     status.id = "share-folder-status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    status.style.cssText = "margin:0;font-size:12px;color:var(--palette-94a3b8);";
+    status.style.cssText = "margin:0;font-size: var(--id-text-xs);color:var(--palette-94a3b8);";
 
     var actions = document.createElement("div");
     actions.style.cssText = "display:flex;justify-content:flex-end;gap:8px;";
     var cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = driveT("action-close", "Close");
-    cancel.style.cssText = "background:var(--palette-334155);border:none;border-radius:6px;color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size:13px;";
+    cancel.style.cssText = "background:var(--palette-334155);border:none;border-radius: var(--id-radius-sm);color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size: var(--id-text-xs);";
     cancel.addEventListener("click", function () { modal.remove(); });
     var submit = document.createElement("button");
     submit.type = "submit";
     submit.textContent = driveT("action-share", "Share");
-    submit.style.cssText = "background:var(--palette-3b82f6);border:none;border-radius:6px;color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size:13px;";
+    submit.style.cssText = "background:var(--palette-3b82f6);border:none;border-radius: var(--id-radius-sm);color:var(--palette-f8fafc);padding:8px 16px;cursor:pointer;font-size: var(--id-text-xs);";
     actions.appendChild(cancel);
     actions.appendChild(submit);
 

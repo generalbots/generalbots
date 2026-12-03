@@ -10,7 +10,7 @@
     margin-right: 10px;
     padding: 2px 6px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface-hover);
 }
 
@@ -19,12 +19,12 @@
        a glance; the other ribbon commands flow below into a second row. */
     width: 44px;
     height: 44px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border);
     background: var(--bg);
     color: var(--text);
     cursor: pointer;
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     line-height: 1;
     display: inline-flex;
     align-items: center;

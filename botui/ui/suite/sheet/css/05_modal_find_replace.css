@@ -1,7 +1,7 @@
 
 
 .chart-wrapper.selected {
-    border-color: var(--sentient-accent, var(--id-accent));
+    border-color: var(--id-accent);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--id-accent) 20%, transparent);
 }
 
@@ -10,8 +10,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    background: var(--sentient-bg-secondary, var(--palette-f5f5f5));
-    border-bottom: 1px solid var(--sentient-border, var(--palette-e0e0e0));
+    background: var(--id-surface-solid);
+    border-bottom: 1px solid var(--id-line);
     cursor: move;
 }
 
@@ -25,8 +25,8 @@
     height: 24px;
     border: none;
     background: transparent;
-    color: var(--sentient-text-secondary, var(--id-text));
-    border-radius: 4px;
+    color: var(--id-text);
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -34,13 +34,13 @@
 }
 
 .chart-actions button:hover {
-    background: var(--sentient-bg-tertiary, var(--palette-e0e0e0));
+    background: var(--id-gray-100);
 }
 
 .chart-bar {
     flex: 1;
-    background: var(--sentient-accent, var(--id-accent));
-    border-radius: 4px 4px 0 0;
+    background: var(--id-accent);
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     min-width: 20px;
     max-width: 60px;
     transition: height 0.3s ease;
@@ -64,7 +64,7 @@
 
 .chart-line {
     fill: none;
-    stroke: var(--sentient-accent, var(--id-accent));
+    stroke: var(--id-accent);
     stroke-width: 2;
 }
 
@@ -73,7 +73,7 @@
     flex-wrap: wrap;
     gap: 8px;
     padding: 8px 16px;
-    border-top: 1px solid var(--sentient-border, var(--palette-e0e0e0));
+    border-top: 1px solid var(--id-line);
     font-size: var(--text-2xs);
 }
 
@@ -90,7 +90,7 @@
 }
 
 .image-wrapper.selected {
-    border-color: var(--sentient-accent, var(--id-accent));
+    border-color: var(--id-accent);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--id-accent) 20%, transparent);
 }
 
@@ -103,15 +103,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--text-xs);
-    color: var(--sentient-text-primary, var(--palette-212121));
+    font-size: var(--id-text-xs);
+    color: var(--id-ink);
     cursor: pointer;
 }
 
 .checkbox-label input[type="checkbox"] {
     width: 16px;
     height: 16px;
-    accent-color: var(--sentient-accent, var(--id-accent));
+    accent-color: var(--id-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

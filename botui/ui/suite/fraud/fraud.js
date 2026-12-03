@@ -117,7 +117,7 @@ function renderRules(data) {
         ${data.map(r => `
           <tr>
             <td>${r.name || r.nome || '-'}</td>
-            <td><code style="font-size:12px;background:var(--bg-primary);padding:2px 6px;border-radius:4px;">${r.condition || r.condicao || '-'}</code></td>
+            <td><code style="font-size: var(--id-text-xs);background:var(--bg-primary);padding:2px 6px;border-radius: var(--id-radius-sm);">${r.condition || r.condicao || '-'}</code></td>
             <td>${r.action || r.acao || '-'}</td>
             <td>${r.priority || r.prioridade || '-'}</td>
             <td>

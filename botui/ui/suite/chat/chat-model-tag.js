@@ -286,11 +286,11 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
     style.id = "gbChatEngineErrorStyles";
     style.textContent = [
       ".gb-engine-error .message-content{display:block}",
-      ".gb-engine-error-card{display:block;padding:9px 11px;border:1px solid var(--id-danger,#dc2626);border-radius:9px;background:var(--id-danger-soft,#fee2e2);color:var(--id-danger-text,#991b1b);font-size:var(--id-text-sm,13px)}",
+      ".gb-engine-error-card{display:block;padding:9px 11px;border:1px solid var(--id-danger);border-radius: var(--id-radius-sm);background:var(--id-danger-soft);color:var(--id-danger-text);font-size:var(--id-text-sm)}",
       ".gb-engine-error-card strong{display:block;margin-bottom:3px}",
       ".gb-engine-error-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}",
-      ".gb-engine-error-actions button{padding:5px 11px;border:1px solid var(--id-line,#d7dde5);border-radius:7px;background:var(--id-surface-solid,#fff);color:inherit;cursor:pointer;font:inherit}",
-      ".gb-engine-error-actions button:focus-visible{outline:2px solid var(--id-focus,#2563eb);outline-offset:2px}"
+      ".gb-engine-error-actions button{padding:5px 11px;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);background:var(--id-surface-solid);color:inherit;cursor:pointer;font:inherit}",
+      ".gb-engine-error-actions button:focus-visible{box-shadow:var(--id-focus)}"
     ].join("");
     (document.head || document.documentElement).appendChild(style);
   }

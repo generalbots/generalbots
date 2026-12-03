@@ -43,7 +43,7 @@
 #vibeGitCount {
     font-size: var(--text-2xs);
     padding: 2px 8px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     white-space: nowrap;
 }
 
@@ -61,7 +61,7 @@
     flex-direction: column;
     min-width: 0;
     border: 1px solid var(--border, var(--id-ink));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface-2, var(--palette-0e0e1e));
     overflow: hidden;
 }
@@ -149,7 +149,7 @@
     font-size: var(--text-2xs);
     font-weight: 700;
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: color-mix(in srgb, var(--id-muted) 20%, transparent);
     color: var(--text, var(--id-gray-200));
 }
@@ -186,7 +186,7 @@
     flex-direction: column;
     gap: 8px;
     border: 1px solid var(--border, var(--id-ink));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 10px;
     background: var(--surface-2, var(--palette-0e0e1e));
     min-height: 0;

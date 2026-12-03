@@ -30,7 +30,7 @@
     padding: 0.75rem 1rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 1rem;
 }
 
@@ -40,7 +40,7 @@
     gap: 0.5rem;
     cursor: pointer;
     padding: 0.25rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: background 0.2s ease;
 }
 
@@ -104,7 +104,7 @@
     margin-left: auto;
     padding: 0.375rem 0.75rem;
     background: var(--bg);
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     font-size: 0.75rem;
 }
 
@@ -143,7 +143,7 @@
     position: relative;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -182,7 +182,7 @@
     align-items: flex-start;
     gap: 0.75rem;
     padding: 0.375rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: background 0.15s ease;
 }
 
@@ -267,7 +267,7 @@
     cursor: pointer;
     opacity: 0;
     transition: all 0.2s ease;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     flex-shrink: 0;
 }
 
@@ -300,7 +300,7 @@
     min-height: 44px;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s ease;
@@ -376,7 +376,7 @@
     color: var(--text);
     background: var(--bg);
     padding: 0.5rem 0.75rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     white-space: pre-wrap;
     word-break: break-all;
 }

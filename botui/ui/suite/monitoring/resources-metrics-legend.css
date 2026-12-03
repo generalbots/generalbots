@@ -20,7 +20,7 @@
     padding: 1.25rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     transition: all 0.2s ease;
 }
 
@@ -36,7 +36,7 @@
     align-items: center;
     justify-content: center;
     background: var(--primary-light);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     color: var(--primary);
     flex-shrink: 0;
 }
@@ -148,7 +148,7 @@
 .chart-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     overflow: hidden;
 }
 

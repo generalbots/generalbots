@@ -13,11 +13,11 @@
     padding: 12px 16px;
     border-bottom: 1px solid color-mix(in srgb, var(--id-ink) 8%, transparent);
 }
-.gb-photos .photos-toolbar h2 { margin: 0; font-size: var(--text-md); }
+.gb-photos .photos-toolbar h2 { margin: 0; font-size: var(--id-text-md); }
 .gb-photos .photos-refresh {
     background: transparent;
     border: 1px solid color-mix(in srgb, var(--id-ink) 20%, transparent);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 12px;
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -35,7 +35,7 @@
 }
 .gb-photos .photo-tile {
     aspect-ratio: 1;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     cursor: pointer;
     background: color-mix(in srgb, var(--id-ink) 6%, transparent);
@@ -67,7 +67,7 @@
 .gb-photos .photos-lightbox img {
     max-width: 90vw;
     max-height: 90vh;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 .gb-photos .photos-lb-close {
     position: absolute;
@@ -79,7 +79,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     cursor: pointer;
 }
 

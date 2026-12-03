@@ -6,7 +6,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     padding: 1px 6px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     line-height: 1.4;
     letter-spacing: 0.3px;
     display: none;
@@ -81,7 +81,7 @@
 .shares-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .shares-table th {
@@ -108,7 +108,7 @@
     font-size: var(--text-2xs);
     background: var(--surface, var(--palette-f5f5f5));
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-666666));
 }
 
@@ -120,7 +120,7 @@
 }
 
 .share-icon {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     line-height: 1;
 }
 
@@ -129,7 +129,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     padding: 2px 8px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     text-transform: uppercase;
 }
 
@@ -154,7 +154,7 @@
     color: var(--id-surface-solid);
     border: none;
     padding: 5px 12px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     cursor: pointer;
     transition: opacity 0.15s;
@@ -175,7 +175,7 @@
 .bot-config-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 24px 16px;
     text-align: center;
     cursor: pointer;
@@ -195,7 +195,7 @@
 .bot-config-icon {
     width: 56px;
     height: 56px;
-    border-radius: 14px;
+    border-radius: var(--id-radius-control);
     background: color-mix(in srgb, var(--palette-6366f1) 10%, transparent);
     display: flex;
     align-items: center;
@@ -204,7 +204,7 @@
 }
 
 .bot-config-name {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
     color: var(--text);
 }
@@ -215,7 +215,7 @@
 }
 
 .other-folders-heading {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 600;
     color: var(--text-secondary);
     text-transform: uppercase;

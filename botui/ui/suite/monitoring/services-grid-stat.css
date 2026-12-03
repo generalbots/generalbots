@@ -26,7 +26,7 @@
     padding: 0.75rem 1.25rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     min-width: 80px;
 }
 
@@ -60,7 +60,7 @@
     gap: 0.5rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 0.5rem 0.75rem;
 }
 
@@ -87,7 +87,7 @@
     border: 1px solid var(--border);
     color: var(--text);
     padding: 0.5rem 0.75rem;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.875rem;
     cursor: pointer;
 }
@@ -103,9 +103,9 @@
     gap: 0.5rem;
     padding: 0.5rem 1rem;
     background: var(--primary);
-    color: white;
+    color: var(--id-on-accent);
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
@@ -126,7 +126,7 @@
 .service-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     overflow: hidden;
     transition: all 0.2s ease;
 }
@@ -156,7 +156,7 @@
     align-items: center;
     justify-content: center;
     background: var(--primary-light);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--primary);
 }
 
@@ -165,7 +165,7 @@
     align-items: center;
     gap: 0.375rem;
     padding: 0.25rem 0.625rem;
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     font-size: 0.75rem;
     font-weight: 500;
 }

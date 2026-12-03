@@ -99,12 +99,12 @@
     padding: 10px 14px;
     background: var(--surface, var(--palette-161616));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     font-family: monospace;
 }
 
 .task-url-bar .url-icon {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     opacity: 0.6;
 }
 
@@ -124,7 +124,7 @@
     cursor: pointer;
     opacity: 0.6;
     transition: opacity 0.2s;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .task-url-bar .btn-copy-url:hover {
@@ -150,7 +150,7 @@
 
 .status-badge-rich {
     padding: 8px 16px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.8rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -183,7 +183,7 @@
 .detail-section-box {
     background: var(--surface, var(--palette-161616));
     border: 2px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 20px;
 }
 

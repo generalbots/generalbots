@@ -20,7 +20,7 @@
     gap: 8px;
     padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
     color: var(--text-muted);
     transition: border-color 150ms ease;
@@ -45,7 +45,7 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     padding: 10px 0;
 }
 
@@ -65,7 +65,7 @@
     gap: 12px;
     padding: 12px 16px;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
     cursor: pointer;
     transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
@@ -92,7 +92,7 @@
     flex-shrink: 0;
     width: 40px;
     height: 40px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -129,13 +129,13 @@
 
 #model-section .gb-prov-co {
     font-weight: 400;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-muted);
 }
 
 #model-section .gb-prov-desc {
     margin-top: 2px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text-muted);
     overflow-wrap: anywhere;
 }
@@ -143,8 +143,8 @@
 #model-section .gb-prov-badge {
     align-self: center;
     padding: 1px 8px;
-    border-radius: 999px;
-    font-size: var(--text-xs);
+    border-radius: var(--id-radius-pill);
+    font-size: var(--id-text-xs);
     font-weight: 600;
     background: var(--accent);
     color: var(--bg);
@@ -190,7 +190,7 @@
 }
 
 #model-section .gb-prov-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     color: var(--text);
 }
@@ -198,18 +198,18 @@
 #model-section .gb-prov-url {
     padding: 9px 12px;
     border: 1px dashed var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
     color: var(--text-muted);
     font-family: monospace;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     overflow-wrap: anywhere;
 }
 
 #model-section .gb-prov-link {
     margin-left: 6px;
     font-weight: 400;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--accent);
     text-decoration: none;
 }
@@ -220,7 +220,7 @@
 
 #model-section .gb-prov-msg p {
     margin: 6px 0 0;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 #model-section .gb-prov-msg .gb-prov-ok {
@@ -248,7 +248,7 @@
 }
 
 #model-section .gb-km-title {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
 }
 
 #model-section .gb-km-list {
@@ -257,7 +257,7 @@
     max-height: 320px;
     overflow-y: auto;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
 }
 
@@ -283,7 +283,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
     font-family: monospace;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text);
 }
 

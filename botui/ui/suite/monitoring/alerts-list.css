@@ -19,7 +19,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     flex-shrink: 0;
 }
 
@@ -90,7 +90,7 @@
     min-height: 44px;
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s ease;
@@ -134,7 +134,7 @@
 .rule-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     transition: all 0.2s ease;
 }
@@ -190,7 +190,7 @@
     right: 0;
     height: 20px;
     background: var(--border);
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     transition: 0.3s;
 }
 

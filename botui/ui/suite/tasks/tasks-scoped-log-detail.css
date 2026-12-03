@@ -68,7 +68,7 @@
     align-items: center;
     gap: 10px;
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.85rem;
 }
 
@@ -136,7 +136,7 @@
     padding: 10px 14px;
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 10%, transparent));
     border: 1px solid var(--error, var(--error, var(--palette-ef4444)));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     margin-top: 10px;
 }
 

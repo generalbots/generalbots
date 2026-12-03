@@ -26,7 +26,7 @@
 }
 
 .panel-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -43,7 +43,7 @@
     border: none;
     background: none;
     color: var(--text-secondary);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     cursor: pointer;
     border-bottom: 2px solid transparent;
     transition: all 0.2s;
@@ -85,7 +85,7 @@
     gap: 12px;
     padding: 12px;
     background: var(--bg);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .member-avatar {
@@ -93,11 +93,11 @@
     height: 36px;
     border-radius: 50%;
     background: var(--primary);
-    color: white;
+    color: var(--id-on-accent);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
 }
 
@@ -107,7 +107,7 @@
 
 .member-name {
     font-weight: 500;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .member-role {
@@ -124,7 +124,7 @@
 .modal {
     padding: 0;
     border: none;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     background: var(--surface);
     box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 25%, transparent);
     max-width: 520px;
@@ -148,7 +148,7 @@
 }
 
 .modal-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -164,7 +164,7 @@
 }
 
 .warning-text {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary);
 }
 
@@ -184,7 +184,7 @@
 
 .form-group label {
     display: block;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     margin-bottom: 8px;
 }
@@ -199,10 +199,10 @@
     width: 100%;
     padding: 10px 14px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg);
     color: var(--text);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     box-sizing: border-box;
     font-family: inherit;
 }
@@ -225,7 +225,7 @@
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .checkbox-label input {
@@ -239,7 +239,7 @@
     padding: 16px 24px;
     border-top: 1px solid var(--border);
     background: var(--surface-hover);
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--id-radius-panel) var(--id-radius-panel);
 }
 
 /* User Search */
@@ -247,7 +247,7 @@
     max-height: 200px;
     overflow-y: auto;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     margin-top: 8px;
 }
 
@@ -271,7 +271,7 @@
     min-height: 40px;
     padding: 8px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg);
 }
 
@@ -281,9 +281,9 @@
     gap: 6px;
     padding: 4px 10px;
     background: var(--primary);
-    color: white;
-    border-radius: 20px;
-    font-size: var(--text-xs);
+    color: var(--id-on-accent);
+    border-radius: var(--id-radius-card);
+    font-size: var(--id-text-xs);
 }
 
 .selected-user-tag button {
@@ -297,7 +297,7 @@
 
 .empty-text {
     color: var(--text-secondary);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     margin: 0;
 }
 

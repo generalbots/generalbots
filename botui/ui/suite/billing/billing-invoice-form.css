@@ -12,7 +12,7 @@
 }
 
 .invoice-form-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -25,7 +25,7 @@
     justify-content: center;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-888888));
     cursor: pointer;
     transition: all 0.15s ease;
@@ -41,7 +41,7 @@
 }
 
 .form-section-title {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--text, var(--palette-f8fafc));
     margin-bottom: 12px;
@@ -72,9 +72,9 @@
     padding: 10px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     transition: border-color 0.15s ease;
 }
 
@@ -100,7 +100,7 @@
     gap: 12px;
     padding: 8px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     font-size: var(--text-2xs);
     font-weight: 600;
     color: var(--text-secondary, var(--palette-888888));
@@ -118,16 +118,16 @@
 }
 
 .line-item:last-child {
-    border-radius: 0 0 6px 6px;
+    border-radius: 0 0 var(--id-radius-sm) var(--id-radius-sm);
 }
 
 .line-item input {
     padding: 8px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .line-item input:focus {
@@ -148,7 +148,7 @@
     justify-content: center;
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-888888));
     cursor: pointer;
     transition: all 0.15s ease;
@@ -167,9 +167,9 @@
     padding: 8px 12px;
     background: transparent;
     border: 1px dashed var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-888888));
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     cursor: pointer;
     transition: all 0.15s ease;
 }
@@ -193,7 +193,7 @@
 .invoice-total-row {
     display: flex;
     gap: 24px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .invoice-total-row .label {
@@ -212,7 +212,7 @@
     margin-top: 8px;
     padding-top: 12px;
     border-top: 1px solid var(--border, var(--palette-2a2a2a));
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 700;
 }
 
@@ -232,8 +232,8 @@
 
 .form-btn {
     padding: 10px 20px;
-    border-radius: 6px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;

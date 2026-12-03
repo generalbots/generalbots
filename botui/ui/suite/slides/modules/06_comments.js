@@ -48,7 +48,7 @@
       b.style.cssText =
         "display:block;width:100%;padding:8px 14px;background:none;border:none;color:var(--id-gray-100);" +
         "text-align:left;font-size:13px;cursor:pointer;";
-      b.addEventListener("mouseover", function () { b.style.background = "#334155"; });
+      b.addEventListener("mouseover", function () { b.style.background = "var(--id-fill)"; });
       b.addEventListener("mouseout", function () { b.style.background = "none"; });
       b.addEventListener("click", function () { closeMenu(); fn(); });
       return b;

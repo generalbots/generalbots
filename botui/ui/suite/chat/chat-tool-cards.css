@@ -9,7 +9,7 @@
     gap: 10px;
     padding: 10px 12px;
     margin: 6px 0;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border, color-mix(in srgb, var(--palette-808789) 28%, transparent));
     background: var(--bg2, color-mix(in srgb, var(--palette-808789) 8%, transparent));
     max-width: 520px;
@@ -27,7 +27,7 @@
 .gb-tool-icon {
     width: 16px; height: 16px;
     margin-top: 2px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 700;
     text-align: center;
     flex-shrink: 0;
@@ -36,7 +36,7 @@
 .gb-tool-error .gb-tool-icon { color: var(--palette-f85149); }
 .gb-tool-awaiting .gb-tool-icon { color: var(--palette-d29922); }
 .gb-tool-info { min-width: 0; }
-.gb-tool-name { font-weight: 600; font-size: var(--text-xs); }
+.gb-tool-name { font-weight: 600; font-size: var(--id-text-xs); }
 .gb-tool-args {
     font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
     font-size: var(--text-2xs);

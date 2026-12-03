@@ -12,7 +12,7 @@
     display: inline-flex;
     align-items: center;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -48,7 +48,7 @@
     padding: 6px 10px;
     background: transparent;
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-888888));
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -102,7 +102,7 @@
     max-height: 90vh;
     background: var(--bg, var(--palette-0a0a0a));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: var(--shadow-xl);
     overflow-y: auto;
     transform: translateY(20px);
@@ -126,7 +126,7 @@
 }
 
 .crm-form-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -139,7 +139,7 @@
     justify-content: center;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary, var(--palette-888888));
     cursor: pointer;
     transition: all 0.15s ease;
@@ -169,9 +169,9 @@
     padding: 10px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     transition: border-color 0.15s ease;
 }
 
@@ -204,8 +204,8 @@
 
 .crm-form-btn {
     padding: 10px 20px;
-    border-radius: 6px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;

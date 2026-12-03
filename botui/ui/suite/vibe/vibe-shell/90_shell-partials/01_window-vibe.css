@@ -104,11 +104,11 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     gap: 5px;
     border: 1px solid var(--border, var(--palette-2a2a4a));
     background: var(--bg, var(--palette-0d0d1f));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
 }
 
 .vibe-shell-tb-run-group .vibe-shell-tb-icon {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
 }
 
 .vibe-shell-tb-run-group .vibe-shell-tb-icon svg {
@@ -152,11 +152,11 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     padding: 4px 12px;
     border: 1px solid var(--border, var(--palette-2a2a4a));
     background: var(--bg, var(--palette-0d0d1f));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
 }
 
 .vibe-shell-tb-deploy-group .vibe-shell-tb-icon {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
 }
 
 .vibe-shell-tb-deploy-group .vibe-shell-tb-icon svg {
@@ -240,7 +240,7 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 
 .vibe-shell-tb-closeall .vibe-shell-tb-icon {
     color: var(--palette-ef4444);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 700;
 }
 
@@ -271,7 +271,7 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     height: 44px;
     padding: 2px 6px;
     border: 1px solid var(--border, var(--palette-2a2a4a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg, var(--palette-0d0d1f));
     color: var(--text, var(--palette-e8e8f2));
     font-size: var(--text-2xs);
@@ -308,7 +308,7 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     border: 1px solid transparent;
     background: transparent;
     color: var(--text, var(--palette-e8e8f2));
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     white-space: nowrap;
     transition: border-color 0.15s, color 0.15s, background 0.15s;

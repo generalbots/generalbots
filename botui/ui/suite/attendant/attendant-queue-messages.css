@@ -22,7 +22,7 @@
             }
             .channel-web {
                 background: var(--accent-color);
-                color: white;
+                color: var(--id-on-accent);
             }
             .channel-telegram {
                 background: var(--palette-0088cc);
@@ -36,7 +36,7 @@
             .priority-tag {
                 font-size: var(--text-2xs);
                 padding: 2px 8px;
-                border-radius: 4px;
+                border-radius: var(--id-radius-sm);
             }
 
             .priority-high {
@@ -128,11 +128,11 @@
                 align-items: center;
                 justify-content: center;
                 font-weight: 600;
-                font-size: var(--text-lg);
+                font-size: var(--id-text-lg);
             }
 
             .customer-details h3 {
-                font-size: var(--text-md);
+                font-size: var(--id-text-md);
                 font-weight: 500;
             }
 
@@ -183,10 +183,10 @@
             .action-btn {
                 padding: 8px 12px;
                 border: none;
-                border-radius: 6px;
+                border-radius: var(--id-radius-sm);
                 background: var(--bg-tertiary);
                 color: var(--text-primary);
-                font-size: var(--text-xs);
+                font-size: var(--id-text-xs);
                 cursor: pointer;
                 transition: all 0.2s;
                 display: flex;

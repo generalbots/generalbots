@@ -8,7 +8,7 @@
   width: 100%;
   background: var(--surface-hover, var(--palette-334155));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   padding: 6px 8px;
   color: var(--text, var(--palette-f8fafc));
   font-size: var(--text-2xs);
@@ -111,7 +111,7 @@
   padding: 24px 16px;
   text-align: center;
   color: var(--text-secondary, var(--palette-94a3b8));
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .properties-content {
@@ -145,10 +145,10 @@
   width: 100%;
   background: var(--surface-hover, var(--palette-334155));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   padding: 8px 10px;
   color: var(--text, var(--palette-f8fafc));
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .property-input:focus {
@@ -215,7 +215,7 @@
   color: var(--text, var(--palette-f8fafc));
   width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -236,7 +236,7 @@
   position: fixed;
   background: var(--surface, var(--palette-1e293b));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   padding: 8px 0;
   min-width: 160px;
   box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 40%, transparent);
@@ -253,9 +253,9 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .context-menu-item:hover {
@@ -290,7 +290,7 @@
 .modal {
   background: var(--surface, var(--palette-1e293b));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 12px;
+  border-radius: var(--id-radius-control);
   width: 100%;
   max-width: 500px;
   max-height: 80vh;
@@ -315,7 +315,7 @@
 
 .modal-title {
   font-weight: 600;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
 }
 
 .modal-close {
@@ -355,7 +355,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -376,7 +376,7 @@
 
 .file-name {
   flex: 1;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
 }
 
 .file-path {
@@ -423,7 +423,7 @@
   height: 100px;
   background: var(--surface, var(--palette-1e293b));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   overflow: hidden;
 }
 

@@ -32,7 +32,7 @@
     gap: 8px;
     padding: 6px 4px;
     color: var(--id-text);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 .drive-conv-title { font-weight: 600; }
 .drive-conv-count {
@@ -42,7 +42,7 @@
     min-width: 20px;
     height: 18px;
     padding: 0 5px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--id-surface-alt);
     color: var(--id-muted);
     font-size: var(--text-2xs);

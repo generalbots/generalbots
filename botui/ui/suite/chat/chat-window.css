@@ -58,7 +58,7 @@
 #chat-app .mention-results::-webkit-scrollbar-thumb {
   background: transparent;
   border: 3px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background-clip: padding-box;
 }
 #chat-app #messages:hover::-webkit-scrollbar-thumb,
@@ -81,10 +81,10 @@
   padding: 10px 18px;
   align-items: center;
   gap: 10px;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: color-mix(in srgb, var(--surface, var(--palette-1a1a24)) 72%, transparent);
   box-shadow: 0 1px 6px color-mix(in srgb, var(--palette-000000) 8%, transparent);
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   color: var(--text-secondary, var(--palette-9aa0aa));
 }
 /* Replaces the 6px red bar with a small status dot */
@@ -121,7 +121,7 @@
   /* Files are content, not actions: a neutral card keeps the conversation
      calm and lets the accent stay on the controls that do something. */
   border: 1px solid var(--gb-border, var(--palette-e4e4e7));
-  border-radius: 11px;
+  border-radius: var(--id-radius-control);
   background: var(--gb-surface-muted, var(--palette-fafafa));
   box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-111827) 4%, transparent);
   font-size: var(--text-2xs);
@@ -138,11 +138,11 @@
   width: 26px;
   height: 26px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background: var(--gb-surface, var(--palette-f4f4f5));
   border: 1px solid var(--gb-border, var(--palette-e4e4e7));
   color: var(--palette-52525b);
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   line-height: 1;
 }
 #chat-app .gb-attachment-name {
@@ -164,7 +164,7 @@
 #chat-app .gb-attachment-btn {
   padding: 3px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--id-radius-sm);
   background: transparent;
   color: var(--text-secondary, var(--palette-9aa0aa));
   font-size: var(--text-2xs);
@@ -197,7 +197,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: var(--gb-surface, var(--palette-f4f4f5));
   border: 1px solid var(--gb-border, var(--palette-e4e4e7));
   color: var(--text-secondary, var(--palette-71717a));
@@ -210,7 +210,7 @@
   display: inline-flex;
   align-items: center;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: color-mix(in srgb, var(--accent, var(--palette-7c5cff)) 12%, transparent);
   color: var(--accent, var(--palette-7c5cff));
   font-size: var(--text-2xs);
@@ -232,7 +232,7 @@
   display: none;
   align-items: center;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: color-mix(in srgb, var(--palette-4f46e5) 10%, var(--gb-surface, var(--id-surface-solid)));
   color: var(--palette-4f46e5);
   font-size: var(--text-2xs);
@@ -250,7 +250,7 @@
   margin: 8px 0 4px;
   max-width: 560px;
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-  border-radius: 11px;
+  border-radius: var(--id-radius-control);
   background: color-mix(in srgb, currentColor 3%, transparent);
   overflow: hidden;
 }
@@ -296,7 +296,7 @@
 /* Inline file mentions in bot prose stay quiet: the chip is the object. */
 #chat-app .bot-message code {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
 }
 
@@ -304,7 +304,7 @@
 .gb-subagents {
     margin: 10px 0;
     border: 1px solid var(--gb-border-soft, var(--palette-e5e7eb));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: var(--gb-surface-muted, var(--palette-f7f8fa));
     font-size: var(--text-2xs);
     overflow: hidden;

@@ -19,7 +19,7 @@ body.docs-presenting article {
 .docs-present-exitbar {
     position: fixed; right: 18px; bottom: 18px; z-index: var(--z-overlay);
     display: flex; align-items: center; gap: 8px;
-    padding: 8px 12px; border-radius: 999px;
+    padding: 8px 12px; border-radius: var(--id-radius-pill);
     background: color-mix(in srgb, var(--palette-111827) 92%, transparent); color: var(--palette-f9fafb);
     font: 12px/1 ui-sans-serif, system-ui, sans-serif;
     box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 35%, transparent);
@@ -27,7 +27,7 @@ body.docs-presenting article {
 .docs-present-legend { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
 .docs-present-exitbar button {
     border: 1px solid color-mix(in srgb, var(--id-surface-solid) 25%, transparent); background: transparent; color: inherit;
-    border-radius: 999px; padding: 4px 10px; cursor: pointer; font: inherit;
+    border-radius: var(--id-radius-pill); padding: 4px 10px; cursor: pointer; font: inherit;
 }
 .docs-present-exitbar button:hover { background: color-mix(in srgb, var(--id-surface-solid) 15%, transparent); }
 .docs-present-stop { font-weight: 600; }
@@ -36,7 +36,7 @@ body.docs-presenting article {
    editing-related control left in the toolbar, so the state is never implicit. */
 .docs-readonly-badge {
     display: inline-flex; align-items: center; gap: 4px;
-    padding: 2px 8px; border-radius: 999px;
+    padding: 2px 8px; border-radius: var(--id-radius-pill);
     background: color-mix(in srgb, var(--palette-94a3b8) 18%, transparent); border: 1px solid color-mix(in srgb, var(--palette-94a3b8) 50%, transparent);
     color: var(--palette-cbd5f5); font: 600 10px/1.6 ui-sans-serif, system-ui, sans-serif;
     text-transform: uppercase; letter-spacing: .05em; white-space: nowrap;

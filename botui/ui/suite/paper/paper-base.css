@@ -44,7 +44,7 @@
     }
 
     .sidebar-header h2 {
-        font-size: var(--text-lg);
+        font-size: var(--id-text-lg);
         font-weight: 600;
         margin: 0;
     }
@@ -58,10 +58,10 @@
         width: 100%;
         padding: 8px 12px 8px 36px;
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         background: var(--background);
         color: var(--foreground);
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
     }
 
     .sidebar-search input:focus {
@@ -109,7 +109,7 @@
         gap: 4px;
         padding: 12px 8px;
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         background: var(--background);
         color: var(--foreground);
         font-size: var(--text-2xs);
@@ -123,6 +123,6 @@
     }
 
     .template-icon {
-        font-size: var(--text-xl);
+        font-size: var(--id-text-xl);
     }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

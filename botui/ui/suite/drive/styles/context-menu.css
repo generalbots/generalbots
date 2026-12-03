@@ -3,7 +3,7 @@
     position: fixed;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow:
         0 12px 40px color-mix(in srgb, var(--palette-000000) 20%, transparent),
         0 4px 12px color-mix(in srgb, var(--palette-000000) 10%, transparent);
@@ -35,11 +35,11 @@
     align-items: center;
     gap: 12px;
     padding: 10px 14px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--text);
 }
 

@@ -21,7 +21,7 @@
     cursor: pointer;
     border-bottom: 2px solid transparent;
     transition: var(--drive-transition, 0.18s ease);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
 }
 
@@ -65,10 +65,10 @@
 .bot-search {
     padding: 8px 12px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
     color: var(--text);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     margin: 0 4px 4px;
     width: calc(100% - 8px);
     box-sizing: border-box;
@@ -89,9 +89,9 @@
 }
 
 .bot-item {
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 8px 12px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -133,7 +133,7 @@
 .bot-card-icon {
     width: 56px;
     height: 56px;
-    border-radius: 14px;
+    border-radius: var(--id-radius-control);
     background: linear-gradient(135deg, var(--primary, var(--palette-6366f1)), var(--palette-4f46e5));
     display: flex;
     align-items: center;
@@ -142,7 +142,7 @@
 }
 
 .bot-card-name {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
     color: var(--text);
     margin-bottom: 6px;
@@ -199,7 +199,7 @@
 
 .folder-tile-name {
     font-weight: 600;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text);
     word-break: break-all;
 }
@@ -215,14 +215,14 @@
     display: flex;
     align-items: center;
     padding: 16px 20px 8px;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
     color: var(--text);
 }
 
 .drive-toolbar-secondary h4 {
     margin: 0;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
 }
 

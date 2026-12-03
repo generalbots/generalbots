@@ -6,7 +6,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .file-icon.folder {
@@ -91,7 +91,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     min-width: 0;
 }
 
@@ -108,7 +108,7 @@
 
 .file-col.file-modified-col,
 .file-col.file-size-col {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary);
 }
 
@@ -122,7 +122,7 @@
 /* Upload Zone */
 .upload-zone {
     border: 2px dashed var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 40px;
     text-align: center;
     cursor: pointer;
@@ -141,12 +141,12 @@
 }
 
 .upload-zone h3 {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     margin-bottom: 8px;
 }
 
 .upload-zone p {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text-secondary);
 }
 
@@ -176,10 +176,10 @@
     width: 100%;
     padding: 8px 12px 8px 40px;
     border: 1px solid var(--border, var(--palette-2a2a3a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface, var(--palette-12121a));
     color: var(--text, var(--palette-ffffff));
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .search-box input:focus {
@@ -203,7 +203,7 @@
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--palette-6b6b80));
     border: 1px solid var(--border, var(--palette-2a2a3a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     padding: 1px 5px;
     background: var(--surface-2, var(--palette-1a1a24));
     pointer-events: none;
@@ -230,7 +230,7 @@
     align-items: center;
     padding: 40px 60px;
     border: 3px dashed var(--primary, var(--palette-3b82f6));
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
     color: var(--text, var(--palette-ffffff));
 }
@@ -241,7 +241,7 @@
 }
 
 .drop-zone p {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 500;
 }
 

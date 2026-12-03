@@ -389,7 +389,7 @@ function GBDocsCompare(event) {
                     var before = diff.original_text || "";
                     var after = diff.modified_text || "";
                     html += '<div style="padding:6px;border-bottom:1px solid #334155;">' +
-                        '<div style="color:var(--palette-94a3b8);font-size:11px;">' +
+                        '<div style="color:var(--palette-94a3b8);font-size: var(--id-text-xs);">' +
                         gbDocsEscape(diff.diff_type) + " @ " + (diff.position || 0) + "</div>" +
                         (before ? '<div style="color:var(--palette-fca5a5);text-decoration:line-through;">' + gbDocsEscape(before) + "</div>" : "") +
                         (after ? '<div style="color:var(--palette-86efac);">' + gbDocsEscape(after) + "</div>" : "") +

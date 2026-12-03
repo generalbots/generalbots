@@ -38,7 +38,7 @@
 
   function renderTerminalOutput(text) {
     var el = document.createElement("pre");
-    el.style.cssText = "background:var(--palette-0f172a);color:var(--palette-e2e8f0);padding:12px 16px;border-radius:8px;font-size:12px;line-height:1.5;max-height:300px;overflow:auto;margin-top:8px;white-space:pre-wrap;word-break:break-all;";
+    el.style.cssText = "background:var(--palette-0f172a);color:var(--palette-e2e8f0);padding:12px 16px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);line-height:1.5;max-height:300px;overflow:auto;margin-top:8px;white-space:pre-wrap;word-break:break-all;";
     el.textContent = text;
     return el;
   }
@@ -177,8 +177,8 @@
     var cmdDisplay = action.command.length > 120 ? action.command.substring(0, 117) + "..." : action.command;
     card.innerHTML =
       '<div class="gb-consent-head"><span class="gb-consent-glyph" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("terminal", 20) : "") + '</span><div class="gb-consent-headings"><div class="gb-consent-title">Terminal Command</div><div class="gb-consent-app">shell</div></div></div>'
-      + '<div class="gb-consent-detail" style="font-family:monospace;font-size:13px;background:var(--palette-0f172a);padding:10px 14px;border-radius:6px;margin-bottom:10px;">' + escapeHtml(action.command) + '</div>'
-      + (action.reason ? '<div style="color:var(--palette-94a3b8);font-size:12px;margin-bottom:10px;">' + escapeHtml(action.reason) + '</div>' : '')
+      + '<div class="gb-consent-detail" style="font-family:monospace;font-size: var(--id-text-xs);background:var(--palette-0f172a);padding:10px 14px;border-radius: var(--id-radius-sm);margin-bottom:10px;">' + escapeHtml(action.command) + '</div>'
+      + (action.reason ? '<div style="color:var(--palette-94a3b8);font-size: var(--id-text-xs);margin-bottom:10px;">' + escapeHtml(action.reason) + '</div>' : '')
       + '<div class="gb-consent-actions"><button type="button" class="gb-consent-btn primary" data-decision="allow">Run</button><button type="button" class="gb-consent-btn danger" data-decision="deny">Deny</button></div>';
 
     if (window.GBSandbox) {
@@ -287,10 +287,10 @@
     overlay.id = "gb-terminal-audit";
     overlay.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--palette-0f172a) 80%, transparent);z-index:var(--z-system);display:flex;align-items:center;justify-content:center;";
     var panel = document.createElement("div");
-    panel.style.cssText = "background:var(--palette-1e293b);border:1px solid #334155;border-radius:12px;width:90%;max-width:760px;max-height:80vh;overflow:auto;padding:20px;color:var(--palette-e2e8f0);font:13px system-ui;";
+    panel.style.cssText = "background:var(--palette-1e293b);border:1px solid #334155;border-radius: var(--id-radius-control);width:90%;max-width:760px;max-height:80vh;overflow:auto;padding:20px;color:var(--palette-e2e8f0);font:13px system-ui;";
     panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
       '<strong>Terminal audit trail</strong>' +
-      '<button id="gbTerminalAuditClose" style="background:#334155;border:none;border-radius:6px;color:var(--palette-f8fafc);padding:6px 12px;cursor:pointer;">Close</button></div>' +
+      '<button id="gbTerminalAuditClose" style="background:#334155;border:none;border-radius: var(--id-radius-sm);color:var(--palette-f8fafc);padding:6px 12px;cursor:pointer;">Close</button></div>' +
       '<p style="color:var(--palette-94a3b8);margin:0 0 12px;">Last 50 commands · retained 90 days. Denied requests are listed too.</p>' +
       '<div id="gbTerminalAuditBody">Loading…</div>';
     overlay.appendChild(panel);

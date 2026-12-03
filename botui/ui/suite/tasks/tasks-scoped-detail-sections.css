@@ -43,7 +43,7 @@
     padding: 14px 18px;
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 15%, transparent));
     border: 2px solid var(--error, var(--error, var(--palette-ef4444)));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 16px;
 }
 
@@ -92,7 +92,7 @@
     margin-left: auto;
     padding: 4px 10px;
     background: var(--surface-hover, var(--palette-1e1e1e));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
 }
 
 /* Progress Bar Rich */
@@ -103,7 +103,7 @@
 .progress-bar-rich {
     height: 10px;
     background: var(--surface, var(--palette-161616));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     border: 2px solid var(--border, var(--palette-2a2a2a));
 }
@@ -111,7 +111,7 @@
 .progress-fill-rich {
     height: 100%;
     background: var(--primary, var(--palette-c5f82a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
     box-shadow: 0 0 8px rgba(197, 248, 42, 0.4);
 }
@@ -158,7 +158,7 @@
     padding: 12px 16px;
     background: var(--surface-hover, var(--palette-1e1e1e));
     border: 2px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     transition: background 0.2s;
 }
@@ -169,7 +169,7 @@
 
 .log-group-name {
     font-weight: 600;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text, var(--id-surface-solid));
     flex: 1;
 }
@@ -185,14 +185,14 @@
     color: var(--bg, var(--id-ink));
     font-size: 0.75rem;
     font-weight: 700;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
 }
 
 .log-status-badge {
     padding: 4px 12px;
     font-size: 0.75rem;
     font-weight: 600;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface-active, var(--palette-252525));
     color: var(--text-secondary, var(--id-muted));
 }
@@ -216,7 +216,7 @@
     padding: 10px 14px;
     background: var(--surface, var(--palette-161616));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 8px;
 }
 @media (prefers-reduced-motion: reduce) {

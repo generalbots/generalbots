@@ -198,7 +198,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
                     || "Category: " + (data.suggested_category || "-")
                     + ", Priority: " + (data.suggested_priority || "-")
                     + " — No suggestion available.";
-                el.innerHTML = '<div style="padding:12px;background:color-mix(in srgb, var(--id-accent) 10%, transparent);border-radius:8px;border:1px solid color-mix(in srgb, var(--id-accent) 20%, transparent)">'
+                el.innerHTML = '<div style="padding:12px;background:color-mix(in srgb, var(--id-accent) 10%, transparent);border-radius: var(--id-radius-sm);border:1px solid color-mix(in srgb, var(--id-accent) 20%, transparent)">'
                     + '<strong>AI Suggestion:</strong><br>' + suggestion
                     + '</div>';
             }

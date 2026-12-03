@@ -65,10 +65,10 @@ body:has(.tasks-app) {
     padding: 8px 16px;
     background: transparent;
     border: none;
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     color: var(--text-secondary, var(--palette-a1a1a1));
     font-family: inherit;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -84,13 +84,13 @@ body:has(.tasks-app) {
 }
 
 .filter-pill .pill-icon {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .filter-pill .pill-count {
     padding: 2px 8px;
     background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
 }
@@ -105,7 +105,7 @@ body:has(.tasks-app) {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .time-saved-badge .time-label {
@@ -139,10 +139,10 @@ body:has(.tasks-app) {
     padding: 14px 20px;
     background: var(--surface, var(--id-ink));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-surface-solid));
     font-family: inherit;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     transition: all 0.2s ease;
 }
 
@@ -164,10 +164,10 @@ body:has(.tasks-app) {
     padding: 14px 28px;
     background: var(--success, var(--palette-22c55e)) !important;
     border: none;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-surface-solid)) !important;
     font-family: inherit;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 700;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -223,7 +223,7 @@ body:has(.tasks-app) {
 .intent-result .result-card {
     background: var(--surface-hover, var(--palette-141414));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     padding: 16px 20px;
 }
 

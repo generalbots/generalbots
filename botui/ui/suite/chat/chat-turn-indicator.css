@@ -17,7 +17,7 @@
     color: var(--text-secondary, var(--palette-9aa0aa));
     background: transparent;
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 

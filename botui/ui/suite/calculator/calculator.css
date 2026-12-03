@@ -46,7 +46,7 @@
   font-size: var(--text-2xs);
   font-family: inherit;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
   transition: background 120ms, color 120ms;
 }
@@ -69,7 +69,7 @@
   font-size: var(--text-2xs);
   font-family: inherit;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
 }
 
@@ -87,7 +87,7 @@
 .gb-calc-screen {
   background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
   border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
-  border-radius: 10px;
+  border-radius: var(--id-radius-sm);
   padding: 10px 14px;
   text-align: right;
 }
@@ -99,7 +99,7 @@
   background: transparent;
   color: var(--text, var(--palette-f0f0f0));
   font-family: inherit;
-  font-size: var(--text-2xl);
+  font-size: var(--id-text-2xl);
   text-align: right;
   caret-color: var(--primary, var(--palette-84d669));
 }
@@ -107,7 +107,7 @@
 .gb-calc-preview {
   min-height: 18px;
   margin-top: 2px;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
   color: var(--text-secondary, var(--palette-9fa6a8));
 }
 
@@ -134,9 +134,9 @@
   border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
   background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
   color: var(--text, var(--palette-d8ddde));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   font-family: inherit;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   cursor: pointer;
   transition: background 120ms, transform 60ms;
 }
@@ -150,7 +150,7 @@
 }
 
 .gb-calc-key.op { color: var(--primary, var(--palette-84d669)); }
-.gb-calc-key.fn { font-size: var(--text-xs); }
+.gb-calc-key.fn { font-size: var(--id-text-xs); }
 .gb-calc-key.warn:hover { background: color-mix(in srgb, var(--id-danger-icon) 16%, transparent); color: var(--palette-f87171); }
 
 .gb-calc-key.equals {
@@ -182,12 +182,12 @@
 .gb-calc-select {
   width: 100%;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
   background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
   color: var(--text, var(--palette-f0f0f0));
   font-family: inherit;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   outline: none;
 }
 
@@ -241,7 +241,7 @@
 
 .gb-calc-history-item {
   padding: 7px 9px;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
   text-align: right;
   transition: background 120ms;
@@ -262,7 +262,7 @@
 
 .gb-calc-history-item .h-result {
   display: block;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   font-weight: 600;
   color: var(--text, var(--palette-f0f0f0));
 }

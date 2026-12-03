@@ -63,7 +63,7 @@
     min-width: 44px;
     min-height: 44px;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
@@ -124,7 +124,7 @@
     min-width: 44px;
     min-height: 44px;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;

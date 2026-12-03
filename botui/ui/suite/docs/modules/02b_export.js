@@ -131,12 +131,12 @@
     close();
     menu = document.createElement("div");
     menu.className = "dc-export-menu";
-    menu.style.cssText = "position:absolute;z-index:80;background:var(--palette-1e293b);border:1px solid #334155;border-radius:6px;box-shadow:0 8px 24px color-mix(in srgb, var(--palette-000000) 40%, transparent);min-width:150px;overflow:hidden;";
+    menu.style.cssText = "position:absolute;z-index:80;background:var(--palette-1e293b);border:1px solid #334155;border-radius: var(--id-radius-sm);box-shadow:0 8px 24px color-mix(in srgb, var(--palette-000000) 40%, transparent);min-width:150px;overflow:hidden;";
     FORMATS.forEach(function (entry) {
       var button = document.createElement("button");
       button.type = "button";
       button.textContent = entry[0];
-      button.style.cssText = "display:block;width:100%;padding:8px 14px;background:none;border:none;color:var(--palette-f8fafc);text-align:left;font-size:13px;cursor:pointer;";
+      button.style.cssText = "display:block;width:100%;padding:8px 14px;background:none;border:none;color:var(--palette-f8fafc);text-align:left;font-size: var(--id-text-xs);cursor:pointer;";
       button.addEventListener("mouseover", function () { button.style.background = "#334155"; });
       button.addEventListener("mouseout", function () { button.style.background = "none"; });
       button.addEventListener("click", function () { close(); exportAs(entry[1]); });
@@ -155,7 +155,7 @@
     // #2448 criterion 6: the Export action declares the catalog verb it
     // performs (`docs.export`, registered in botserver/src/apps/commands).
     var holder = document.createElement("div");
-    holder.innerHTML = '<button type="button" class="btn-icon" id="docsExportBtn" data-verb="docs.export" title="Export" aria-label="Export document" style="font-size:14px;padding:4px 6px;">' + (window.GBIcons ? window.GBIcons.html("download", 15) : "") + '</button>';
+    holder.innerHTML = '<button type="button" class="btn-icon" id="docsExportBtn" data-verb="docs.export" title="Export" aria-label="Export document" style="font-size: var(--id-text-sm);padding:4px 6px;">' + (window.GBIcons ? window.GBIcons.html("download", 15) : "") + '</button>';
     var button = holder.firstChild;
     button.addEventListener("click", function (event) {
       event.preventDefault(); event.stopPropagation(); open(button);

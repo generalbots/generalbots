@@ -2,13 +2,13 @@
 
 
 .decision-context {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary, var(--palette-a1a1a1));
     line-height: 1.6;
     margin-bottom: 16px;
     padding: 12px;
     background: var(--surface-hover, var(--palette-1a1a1a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
 }
 
 .decision-context strong {
@@ -30,10 +30,10 @@
     padding: 10px 20px;
     background: var(--surface-hover, var(--palette-1a1a1a));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-surface-solid));
     font-family: inherit;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -47,10 +47,10 @@
     padding: 10px 20px;
     background: transparent;
     border: 1px solid var(--danger, var(--palette-ef4444));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--danger, var(--palette-ef4444));
     font-family: inherit;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -112,12 +112,12 @@
     align-items: center;
     padding: 12px 16px;
     background: var(--surface-hover, var(--palette-1a1a1a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 8px;
 }
 
 .status-name {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text, var(--id-surface-solid));
 }
 
@@ -131,7 +131,7 @@
     align-items: center;
     gap: 12px;
     padding: 10px 16px 10px 32px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .substep-dot {
@@ -163,7 +163,7 @@
 /* Progress Log */
 .progress-log {
     background: var(--surface-hover, var(--palette-1a1a1a));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -189,7 +189,7 @@
 
 .log-name {
     flex: 1;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     color: var(--text, var(--id-surface-solid));
 }
@@ -207,7 +207,7 @@
 .log-step {
     padding: 4px 8px;
     background: var(--primary-light, rgba(197, 248, 42, 0.15));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     color: var(--primary, var(--palette-c5f82a));

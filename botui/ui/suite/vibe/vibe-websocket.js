@@ -29,7 +29,7 @@ function vibeSafeMsg(role, text) {
     var div = document.createElement("div");
     div.textContent = text;
     div.style.cssText =
-        "align-self:center;background:rgba(132,214,105,0.12);color:var(--accent);padding:6px 12px;border-radius:8px;font-size:11px;text-align:center;";
+        "align-self:center;background:rgba(132,214,105,0.12);color:var(--accent);padding:6px 12px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);text-align:center;";
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
     return div;

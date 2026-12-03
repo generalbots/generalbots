@@ -15,7 +15,7 @@
     padding: 14px 18px;
     background: var(--surface, var(--card, var(--palette-1a1a24)));
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: 0 4px 20px var(--id-overlay);
     min-width: 300px;
     max-width: 450px;
@@ -50,13 +50,13 @@
 }
 
 .toast-icon {
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     line-height: 1;
 }
 
 .toast-message {
     flex: 1;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text, var(--palette-e5e5e5));
 }
 
@@ -66,7 +66,7 @@
     color: var(--text-secondary, var(--palette-888888));
     cursor: pointer;
     padding: 4px;
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     line-height: 1;
     transition: color 0.15s ease;
 }
@@ -103,7 +103,7 @@
     padding: 0;
     box-sizing: border-box;
     background: var(--bg, var(--palette-ffffff));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -226,7 +226,7 @@
     transform: translateY(-50%);
     background: var(--surface, var(--card, var(--palette-1a1a24)));
     border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 10px;
     font-size: var(--text-2xs);
     color: var(--text, var(--palette-e5e5e5));

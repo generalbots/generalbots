@@ -5,15 +5,36 @@
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var S = (C.style = C.style || {});
-  var FALLBACK = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4"];
+  var T = window.GBIdentityTokens || {};
   S.PATTERNS = ["solid", "diagonal", "dots", "grid", "cross", "horizontal"];
-  S.BACKGROUND = "#ffffff";
+
+  function identity() { return typeof T.series === "function" ? T : null; }
+
+  /* Chart surface: the identity surface, never a literal white. */
+  S.background = function () {
+    return T.color ? (T.color("surface") || T.color("paper") || "") : "";
+  };
+  S.axisColor = function () { return T.color ? (T.color("muted") || "") : ""; };
+  S.gridColor = function () { return T.color ? (T.color("line") || "") : ""; };
+  S.titleColor = function () { return T.color ? (T.color("ink") || "") : ""; };
+  S.labelColor = function () { return T.color ? (T.color("text") || "") : ""; };
+  S.negativeColor = function () { return T.color ? (T.color("danger") || "") : ""; };
+  S.axisSize = function () { return T.px ? T.px(T.VARS.textXs, 11) : 11; };
+  S.titleSize = function () { return T.px ? T.px(T.VARS.textSm, 15) : 15; };
+  S.labelSize = function () { return T.px ? T.px(T.VARS.textXs, 10) : 10; };
 
   function tokens(theme) {
     if (!theme || !theme.flat) return {};
     return theme.flat;
   }
   S.tokens = tokens;
+
+  /* Accent ladder from the identity (accent + ink + muted greys), used when a
+   * theme carries no accents of its own. */
+  S.fallbackPalette = function () {
+    var source = identity();
+    return source ? source.series() : [];
+  };
 
   S.palette = function (theme, seen) {
     var flat = tokens(theme);
@@ -25,12 +46,14 @@
       var master = window.GBSlidesMasters.state.themes[window.GBSlidesMasters.state.master.defaultThemeId];
       if (master && (seen || []).indexOf(master) < 0) colors = S.palette(master, (seen || []).concat([theme, master]));
     }
-    return colors.length ? colors : FALLBACK.slice();
+    return colors.length ? colors : S.fallbackPalette();
   };
 
   S.font = function (theme, role) {
     var flat = tokens(theme);
-    return flat["font." + (role === "title" ? "major" : "minor")] || "Arial, Helvetica, sans-serif";
+    var stored = flat["font." + (role === "title" ? "major" : "minor")];
+    if (stored) return stored;
+    return T.font ? T.font(role === "title" ? "major" : "minor") : "";
   };
 
   S.seriesColor = function (chart, index, theme) {
@@ -81,7 +104,7 @@
 
   S.contrastWarnings = function (chart, theme, background) {
     if (!chart || !chart.a11y.contrastCheck) return [];
-    var bg = background || S.BACKGROUND;
+    var bg = background || S.background();
     return chart.series.map(function (series, index) {
       var color = S.seriesColor(chart, index, theme);
       var ratio = S.contrast(color, bg);

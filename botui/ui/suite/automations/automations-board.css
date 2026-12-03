@@ -116,7 +116,7 @@
   text-transform: uppercase;
   letter-spacing: .05em;
   padding: .14rem .42rem;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: color-mix(in srgb, var(--palette-34d399) 16%, transparent);
   color: var(--ok, var(--palette-34d399));
 }
@@ -165,7 +165,7 @@
   text-transform: uppercase;
   letter-spacing: .04em;
   padding: .12rem .45rem;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: var(--accent-dim);
   color: var(--muted);
 }

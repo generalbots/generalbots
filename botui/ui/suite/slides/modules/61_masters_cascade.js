@@ -20,7 +20,8 @@
   };
 
   /* Resolve one token for one slide. Returns the value and the level it came
-   * from. `explicit` is true only for a per-slide override. */
+   * from. `explicit` is true only for a per-slide override. A theme that still
+   * follows the identity resolves through the active --id-* values (#3169). */
   M.resolve = function (state, slideKey, key) {
     var slide = state.slides[slideKey] || {};
     if (has(slide.overrides, key)) {
@@ -32,7 +33,12 @@
     }
     var theme = M.themeFor(state, slide);
     if (theme && has(theme.flat, key)) {
-      return { value: theme.flat[key], source: "master", explicit: false };
+      var value = theme.flat[key];
+      if (theme.followIdentity !== false && M.identityFlat) {
+        var identity = M.identityFlat()[key];
+        if (identity) value = identity;
+      }
+      return { value: value, source: "master", explicit: false };
     }
     return { value: null, source: "none", explicit: false };
   };
@@ -117,7 +123,7 @@
   M.addLayout = function (name) {
     return M.mutate(function (state) {
       var item = {
-        id: M.uid("layout"), name: name, background: "#0f172a", footer: "",
+        id: M.uid("layout"), name: name, background: M.idValue("color.lt1"), footer: "",
         number: false, themeOverrides: {}, placeholders: {}
       };
       state.layouts.push(item);

@@ -100,7 +100,7 @@ function renderAudit(){
             +'<td>'+escapeHtml(a.action||'')+'</td>'
             +'<td><span class="bio-badge '+(a.result==='success'?'active':'failed')+'">'+escapeHtml(a.result)+'</span></td>'
             +'<td>'+escapeHtml(a.ip||'')+'</td>'
-            +'<td style="font-size:11px;color:var(--text-secondary)">'+escapeHtml(a.details||'')+'</td>'
+            +'<td style="font-size: var(--id-text-xs);color:var(--text-secondary)">'+escapeHtml(a.details||'')+'</td>'
             +'</tr>';
     }).join('');
 }

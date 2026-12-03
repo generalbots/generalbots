@@ -31,64 +31,64 @@
     display: flex;
     align-items: center;
     padding: 6px 12px;
-    background: var(--sentient-bg-primary, var(--palette-ffffff));
-    border-bottom: 1px solid var(--sentient-border, var(--palette-e0e0e0));
+    background: var(--id-paper);
+    border-bottom: 1px solid var(--id-line);
     gap: 12px;
     flex-shrink: 0;
 }
 .cell-address {
     min-width: 60px;
     padding: 4px 8px;
-    background: var(--sentient-bg-secondary, var(--palette-f5f5f5));
-    border: 1px solid var(--sentient-border, var(--palette-e0e0e0));
-    border-radius: var(--sentient-radius-sm, 4px);
-    font-size: var(--text-xs);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     font-family: monospace;
     text-align: center;
-    color: var(--sentient-text-primary, var(--palette-212121));
+    color: var(--id-ink);
 }
 
 .formula-icon {
-    color: var(--sentient-text-muted, var(--id-muted));
+    color: var(--id-gray-400);
     font-style: italic;
     font-weight: 500;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 .formula-input {
     flex: 1;
     padding: 6px 10px;
-    border: 1px solid var(--sentient-border, var(--palette-e0e0e0));
-    border-radius: var(--sentient-radius-sm, 4px);
-    font-size: var(--text-xs);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-xs);
     font-family: monospace;
-    background: var(--sentient-bg-primary, var(--palette-ffffff));
-    color: var(--sentient-text-primary, var(--palette-212121));
+    background: var(--id-paper);
+    color: var(--id-ink);
     transition: border-color 0.15s ease;
 }
 
 .formula-input:focus {
     outline: none;
-    border-color: var(--sentient-accent, var(--id-accent));
+    border-color: var(--id-accent);
 }
 .formula-input::placeholder {
-    color: var(--sentient-text-muted, var(--id-muted));
+    color: var(--id-gray-400);
 }
 
 /* #2515 — compact-phone guard. Row geometry is owned by the JS TOUCH_MODE
    path; the formula input carries an inline font size, so an id-qualified
    !important rule is the only way to keep iOS from zooming on focus. */
 @media (max-width: 720px) {
-    #sheet-app .formula-bar .formula-input { font-size: var(--text-md) !important; }
+    #sheet-app .formula-bar .formula-input { font-size: var(--id-text-md) !important; }
 }
 
 .column-header.selected {
-    background: var(--sentient-accent, var(--id-accent));
-    color: white;
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 .row-header.selected {
-    background: var(--sentient-accent, var(--id-accent));
-    color: white;
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 /* Row number header cells (virtual grid, live in the body layer) */
@@ -122,7 +122,7 @@
     cursor: row-resize;
 }
 .cell.selected {
-    outline: 2px solid var(--sentient-accent, var(--id-accent));
+    outline: 2px solid var(--id-accent);
     outline-offset: -1px;
     z-index: 5;
 }
@@ -137,8 +137,8 @@
    ============================================================================= */
 .selection-box {
     position: absolute;
-    border: 2px solid var(--sentient-accent, var(--id-accent));
-    background: var(--sentient-accent-light, color-mix(in srgb, var(--id-accent) 10%, transparent));
+    border: 2px solid var(--id-accent);
+    background: var(--id-accent-soft);
     pointer-events: none;
     z-index: 10;
     display: none;
@@ -184,14 +184,14 @@
 
 .ss-tab-add {
     background: var(--id-accent);
-    color: white;
+    color: var(--id-on-accent);
     border: none;
     width: 24px;
     height: 24px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     flex-shrink: 0;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     line-height: 1;
     transition: background 0.15s ease;
 }
@@ -208,7 +208,7 @@
     background: var(--sheet-tab-bg, var(--sheet-bg, var(--palette-0f172a)));
     color: var(--sheet-tab-fg, var(--sheet-muted, var(--palette-94a3b8)));
     border: 1px solid var(--sheet-tab-border, var(--sheet-border, var(--palette-334155)));
-    border-radius: 4px 4px 0 0;
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     cursor: pointer;
     font-size: var(--text-2xs);
     white-space: nowrap;
@@ -234,7 +234,7 @@
     border: none;
     color: var(--palette-64748b);
     cursor: pointer;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1;
     padding: 0 2px;
     border-radius: 3px;

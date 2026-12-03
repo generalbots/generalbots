@@ -109,10 +109,10 @@
     background: var(--sheet-bg-elevated, var(--palette-1e293b));
     color: var(--sheet-fg, var(--palette-f8fafc));
     border: 1px solid var(--sheet-border, var(--palette-334155));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     box-shadow: 0 12px 32px color-mix(in srgb, var(--id-ink) 40%, transparent);
     padding: 12px 14px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 .sheet-a11y-panel-header {
     display: flex;
@@ -121,15 +121,15 @@
     gap: 12px;
 }
 .sheet-a11y-panel-header h2 {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     margin: 0;
 }
 .sheet-a11y-panel-close {
     background: transparent;
     border: 1px solid var(--sheet-border, var(--palette-334155));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: inherit;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     line-height: 1;
     padding: 2px 8px;
     cursor: pointer;
@@ -152,7 +152,7 @@
     gap: 8px;
     border: 1px solid var(--sheet-border, var(--palette-334155));
     border-left-width: 4px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 8px;
 }
 .sheet-a11y-finding-badge {

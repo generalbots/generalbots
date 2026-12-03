@@ -19,14 +19,14 @@
             }
 
             .insight-value {
-                font-size: var(--text-sm);
+                font-size: var(--id-text-sm);
                 color: var(--text-primary);
             }
 
             /* Suggested Replies */
             .suggested-reply {
                 background: var(--bg-tertiary);
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 padding: 12px;
                 margin-bottom: 8px;
                 cursor: pointer;
@@ -38,7 +38,7 @@
             }
 
             .suggested-reply-text {
-                font-size: var(--text-xs);
+                font-size: var(--id-text-xs);
                 line-height: 1.4;
                 margin-bottom: 6px;
             }
@@ -73,7 +73,7 @@
             }
 
             .detail-value {
-                font-size: var(--text-sm);
+                font-size: var(--id-text-sm);
                 color: var(--text-primary);
             }
 
@@ -90,7 +90,7 @@
             .history-item {
                 padding: 12px;
                 background: var(--surface-hover, var(--palette-334155));
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 margin-bottom: 8px;
                 cursor: pointer;
                 transition: all 0.2s;
@@ -114,13 +114,13 @@
             .history-status {
                 font-size: var(--text-2xs);
                 padding: 2px 6px;
-                border-radius: 4px;
+                border-radius: var(--id-radius-sm);
                 background: var(--success, var(--palette-10b981));
                 color: white;
             }
 
             .history-summary {
-                font-size: var(--text-xs);
+                font-size: var(--id-text-xs);
                 color: var(--text-primary);
             }
 
@@ -130,7 +130,7 @@
                 align-items: center;
                 gap: 6px;
                 padding: 4px 10px;
-                border-radius: 12px;
+                border-radius: var(--id-radius-control);
                 font-size: var(--text-2xs);
             }
 
@@ -160,7 +160,7 @@
                 font-size: var(--text-2xs);
                 padding: 4px 8px;
                 background: var(--border-light, var(--palette-475569));
-                border-radius: 4px;
+                border-radius: var(--id-radius-sm);
                 color: var(--text-secondary, var(--palette-94a3b8));
             }
 
@@ -185,7 +185,7 @@
             .modal {
                 background: var(--surface, var(--palette-1e293b));
                 border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 16px;
+                border-radius: var(--id-radius-panel);
                 width: 100%;
                 max-width: 400px;
                 max-height: 80vh;
@@ -201,7 +201,7 @@
             }
 
             .modal-header h3 {
-                font-size: var(--text-lg);
+                font-size: var(--id-text-lg);
                 font-weight: 600;
             }
 
@@ -211,7 +211,7 @@
                 min-width: 44px;
                 min-height: 44px;
                 border: none;
-                border-radius: 6px;
+                border-radius: var(--id-radius-sm);
                 background: var(--surface-hover, var(--palette-334155));
                 color: var(--text-secondary, var(--palette-94a3b8));
                 cursor: pointer;

@@ -6,7 +6,7 @@
     }
 
     .category-icon {
-        font-size: var(--text-md);
+        font-size: var(--id-text-md);
     }
 
     .category-name {
@@ -16,7 +16,7 @@
     .category-count {
         font-size: var(--text-2xs);
         padding: 2px 6px;
-        border-radius: 10px;
+        border-radius: var(--id-radius-sm);
         background: var(--muted);
         color: var(--muted-foreground);
     }
@@ -47,7 +47,7 @@
         gap: 12px;
         padding: 16px 20px;
         border: 2px solid var(--border);
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         background: var(--background);
         transition: border-color 0.2s;
     }
@@ -67,7 +67,7 @@
         border: none;
         background: transparent;
         color: var(--foreground);
-        font-size: var(--text-md);
+        font-size: var(--id-text-md);
         line-height: 1.5;
         resize: none;
         outline: none;
@@ -103,7 +103,7 @@
         align-items: center;
         gap: 6px;
         padding: 6px 12px;
-        border-radius: 16px;
+        border-radius: var(--id-radius-panel);
         background: var(--muted);
         color: var(--muted-foreground);
         font-size: var(--text-2xs);
@@ -121,10 +121,10 @@
         gap: 8px;
         padding: 10px 20px;
         border: none;
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         background: var(--primary);
         color: var(--primary-foreground);
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 500;
         cursor: pointer;
         transition: all 0.2s;
@@ -182,7 +182,7 @@
 
     .indicator-text {
         color: var(--muted-foreground);
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
     }
 
     /* Suggestions Panel */
@@ -200,7 +200,7 @@
     }
 
     .suggestions-panel h3 {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
         color: var(--muted-foreground);
         margin: 0 0 16px 0;

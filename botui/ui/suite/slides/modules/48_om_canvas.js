@@ -14,6 +14,14 @@
     return (window.SlideCanvas && window.SlideCanvas.canvas) ||
       (typeof document !== "undefined" && document.getElementById("slide-canvas")) || null;
   }
+  /* Resolve a stored colour: literal hex passes through, a `token:` reference
+   * is read from the active identity at paint time (#3169). */
+  function paint(value, fallbackKey) {
+    var T = window.GBIdentityTokens;
+    if (!T || typeof T.resolve !== "function") return value || "";
+    return T.resolve(value) || (fallbackKey ? T.color(fallbackKey) : "");
+  }
+
   function el(tag, cls) {
     var node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -60,8 +68,8 @@
     box.style.left = r.x + "px"; box.style.top = r.y + "px";
     box.style.width = r.w + "px"; box.style.height = r.h + "px";
     box.style.zIndex = String(node.z || 1);
-    if (node.fill) box.style.background = node.fill;
-    if (node.stroke) box.style.borderColor = node.stroke;
+    if (node.fill) box.style.background = paint(node.fill, "accent");
+    if (node.stroke) box.style.borderColor = paint(node.stroke, "line");
     if (node.opacity != null) box.style.opacity = String(node.opacity);
     if (node.locked) box.classList.add("is-locked");
     if (node.hidden) box.classList.add("is-hidden");
@@ -85,7 +93,7 @@
         return (p.x - r.x) + "," + (p.y - r.y);
       }).join(" "));
       line.setAttribute("fill", "none");
-      line.setAttribute("stroke", node.stroke || "#3b82f6");
+      line.setAttribute("stroke", paint(node.stroke || "token:accent", "accent"));
       line.setAttribute("stroke-width", String(node.strokeWidth || 2));
       path.appendChild(line);
       box.appendChild(path);
@@ -120,7 +128,7 @@
       var line = svg("line");
       line.setAttribute("x1", String(o._a.x)); line.setAttribute("y1", String(o._a.y));
       line.setAttribute("x2", String(o._b.x)); line.setAttribute("y2", String(o._b.y));
-      line.setAttribute("stroke", o.stroke || "#64748b");
+      line.setAttribute("stroke", paint(o.stroke || "token:muted", "muted"));
       line.setAttribute("stroke-width", String(o.strokeWidth || 2));
       if (o.lineStyle === "dashed") line.setAttribute("stroke-dasharray", "8 5");
       if (o.lineStyle === "dotted") line.setAttribute("stroke-dasharray", "2 4");

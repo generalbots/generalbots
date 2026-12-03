@@ -25,16 +25,16 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: var(--id-space-4, 16px);
+    padding: var(--id-space-4);
 }
 
 /* == Card ============================================================ */
 .gb-login-card {
     width: min(380px, calc(100vw - 48px));
-    padding: var(--id-space-8, 32px);
+    padding: var(--id-space-8);
     background: var(--id-surface-solid);
     border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-card, 20px);
+    border-radius: var(--id-radius-card);
     box-shadow: var(--id-shadow-card);
 }
 
@@ -44,7 +44,7 @@ body {
     font-weight: 600;
     font-size: var(--id-text-3xl);
     color: var(--id-ink);
-    margin-bottom: var(--id-space-1, 4px);
+    margin-bottom: var(--id-space-1);
 }
 body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark { visibility: hidden; }
 .gb-login-wordmark .id-lockup { --lockup-h: 24px; }
@@ -56,19 +56,19 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
 .gb-login-subtitle {
     font-size: var(--id-text-sm);
     color: var(--id-muted);
-    margin-bottom: var(--id-space-6, 24px);
+    margin-bottom: var(--id-space-6);
 }
 
 /* == Form ============================================================ */
 .gb-login-field {
-    margin-bottom: var(--id-space-4, 16px);
+    margin-bottom: var(--id-space-4);
 }
 .gb-login-field label {
     display: block;
     font-size: var(--id-text-sm);
     font-weight: 500;
     color: var(--id-text);
-    margin-bottom: var(--id-space-1, 4px);
+    margin-bottom: var(--id-space-1);
 }
 
 .gb-login-field input {
@@ -76,12 +76,12 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
     box-sizing: border-box;
     padding: 10px 12px;
     border: 1px solid var(--id-gray-300);
-    border-radius: var(--id-radius-sm, 8px);
+    border-radius: var(--id-radius-sm);
     background: var(--id-surface-solid);
     color: var(--id-ink);
     font-family: var(--id-font-sans);
     font-size: var(--id-text-base);
-    transition: border-color var(--id-dur-fast, 150ms) var(--id-ease-standard);
+    transition: border-color var(--id-dur-fast) var(--id-ease-standard);
     outline: none;
 }
 .gb-login-field input::placeholder {
@@ -114,11 +114,11 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
     width: 32px;
     height: 32px;
     border: none;
-    border-radius: var(--id-radius-sm, 8px);
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--id-gray-400);
     cursor: pointer;
-    transition: color var(--id-dur-fast, 150ms) var(--id-ease-standard);
+    transition: color var(--id-dur-fast) var(--id-ease-standard);
 }
 .gb-login-pw-toggle:hover {
     color: var(--id-text);
@@ -131,20 +131,20 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
 /* -- Submit button -- */
 .gb-login-submit {
     width: 100%;
-    margin-top: var(--id-space-4, 16px);
+    margin-top: var(--id-space-4);
     padding: 11px 16px;
     border: none;
-    border-radius: var(--id-radius-sm, 8px);
-    background: var(--id-accent, var(--palette-f28c28));
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent);
     color: var(--id-on-accent);
     font-family: var(--id-font-heading);
     font-weight: 600;
     font-size: var(--id-text-md);
     cursor: pointer;
-    transition: background var(--id-dur-fast, 150ms) var(--id-ease-standard);
+    transition: background var(--id-dur-fast) var(--id-ease-standard);
 }
 .gb-login-submit:hover {
-    background: var(--id-accent-hover, var(--palette-d4751c));
+    background: var(--id-accent-hover);
 }
 .gb-login-submit:focus-visible {
     outline: none;
@@ -158,9 +158,9 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
 /* -- Error message -- */
 .gb-login-error {
     display: none;
-    margin-top: var(--id-space-3, 12px);
-    padding: var(--id-space-3, 12px);
-    border-radius: var(--id-radius-sm, 8px);
+    margin-top: var(--id-space-3);
+    padding: var(--id-space-3);
+    border-radius: var(--id-radius-sm);
     background: var(--id-danger-soft);
     border: 1px solid var(--id-danger-line);
     color: var(--id-danger-text);
@@ -177,7 +177,7 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
 #login-form[hidden], .gb-login-recovery[hidden] { display: none; }
 .gb-login-forgot {
     display: block;
-    margin: var(--id-space-4, 16px) auto 0;
+    margin: var(--id-space-4) auto 0;
     padding: 4px 6px;
     border: 0;
     background: none;
@@ -189,16 +189,16 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
 }
 .gb-login-forgot:focus-visible {
     outline: none;
-    border-radius: 4px;
-    box-shadow: 0 0 0 3px var(--id-accent-glow, rgba(242,140,40,.26));
+    border-radius: var(--id-radius-sm);
+    box-shadow: 0 0 0 3px var(--id-accent-glow);
 }
 .gb-login-recovery-title {
-    margin: 0 0 var(--id-space-2, 8px);
+    margin: 0 0 var(--id-space-2);
     font-weight: 600;
     color: var(--id-ink);
 }
 .gb-login-note {
-    margin: 0 0 var(--id-space-4, 16px);
+    margin: 0 0 var(--id-space-4);
     font-size: var(--text-2xs);
     line-height: 1.5;
     color: var(--id-muted);
@@ -207,7 +207,7 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 0 0 var(--id-space-3, 12px);
+    margin: 0 0 var(--id-space-3);
     font-size: var(--text-2xs);
     color: var(--id-text);
 }
@@ -215,7 +215,7 @@ body[data-pending] .gb-login-wordmark, body[data-pending] .gb-titlebar-wordmark 
 /* == Responsive: small window ======================================= */
 @media (max-width: 480px) {
     .gb-login-card {
-        padding: var(--id-space-6, 24px) var(--id-space-4, 16px);
+        padding: var(--id-space-6) var(--id-space-4);
         border-radius: var(--id-radius-panel);
     }
 }

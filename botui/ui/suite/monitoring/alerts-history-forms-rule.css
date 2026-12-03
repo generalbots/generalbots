@@ -6,7 +6,7 @@
     font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
     background: var(--bg);
     padding: 0.375rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 
 .rule-info {
@@ -22,7 +22,7 @@
 
 .rule-info .severity {
     padding: 0.125rem 0.375rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-weight: 500;
 }
 
@@ -86,7 +86,7 @@
     background: linear-gradient(90deg, var(--border) 25%, var(--surface-hover) 50%, var(--border) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 0.75rem;
 }
 
@@ -113,7 +113,7 @@
     padding: 0.875rem 1rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .history-time {
@@ -148,7 +148,7 @@
 .history-outcome {
     font-size: 0.75rem;
     padding: 0.125rem 0.375rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-weight: 500;
 }
 
@@ -192,7 +192,7 @@
 .modal {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     width: 100%;
     max-width: 560px;
     max-height: 90vh;
@@ -238,7 +238,7 @@
     border: none;
     color: var(--text-secondary);
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     transition: all 0.2s ease;
 }
 

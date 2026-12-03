@@ -24,7 +24,7 @@
     gap: 0.75rem;
     padding: 0.75rem 1rem;
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-secondary);
 }
 
@@ -45,7 +45,7 @@
     min-width: 9rem;
     padding: 0.35rem 0.5rem;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-tertiary);
     color: var(--text-primary);
     font-size: 0.8125rem;
@@ -61,7 +61,7 @@
 .docs-actions button {
     padding: 0.4rem 0.75rem;
     border: 1px solid var(--accent-color);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--accent-color);
     font-size: 0.8125rem;
@@ -119,7 +119,7 @@
 .docs-card {
     min-width: 0;
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-secondary);
     padding: 0.5rem 0.75rem 0.75rem;
     overflow-x: auto;

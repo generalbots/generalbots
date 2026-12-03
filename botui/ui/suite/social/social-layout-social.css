@@ -26,7 +26,7 @@
     padding: 0.5rem 1rem;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     font-size: 0.875rem;
     font-weight: 500;
@@ -41,7 +41,7 @@
 
 .social-tab.active {
     background: var(--primary);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .social-tab svg {
@@ -56,8 +56,8 @@
     padding: 0.5rem 1rem;
     background: var(--primary);
     border: none;
-    border-radius: 6px;
-    color: white;
+    border-radius: var(--id-radius-sm);
+    color: var(--id-on-accent);
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
@@ -87,7 +87,7 @@
 
 .sidebar-section {
     background: var(--surface);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 1rem;
     border: 1px solid var(--border);
 }
@@ -112,7 +112,7 @@
     gap: 0.75rem;
     padding: 1rem;
     background: var(--surface);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border);
 }
 
@@ -128,7 +128,7 @@
     padding: 0.75rem 1rem;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     color: var(--text-secondary);
     font-size: 0.875rem;
     cursor: pointer;
@@ -166,7 +166,7 @@
 
 .post-card {
     background: var(--surface);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border);
     overflow: hidden;
 }
@@ -227,7 +227,7 @@
     gap: 0.25rem;
     padding: 0.25rem 0.5rem;
     background: var(--bg);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     font-size: 0.75rem;
     color: var(--text-secondary);
 }

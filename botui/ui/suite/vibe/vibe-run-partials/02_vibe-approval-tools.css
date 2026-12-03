@@ -15,7 +15,7 @@
 .vibe-approval-actions button {
     flex: 1;
     padding: 6px 0;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     border: none;
     font-size: var(--text-2xs);
     font-weight: 700;
@@ -80,7 +80,7 @@
     font-size: var(--text-2xs);
     font-weight: 700;
     padding: 3px 8px;
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--accent);
     background: transparent;
     color: var(--accent);
@@ -98,7 +98,7 @@
     width: 100%;
     padding: 6px 8px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg);
     color: var(--text);
     font-size: var(--text-2xs);
@@ -113,7 +113,7 @@
 
 .vibe-team-card {
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 8px 10px;
     background: var(--bg);
     margin-bottom: 8px;
@@ -137,7 +137,7 @@
 .vibe-member-chip {
     font-size: var(--text-2xs);
     padding: 2px 7px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border);
     color: var(--text-secondary);
     background: var(--surface-hover);
@@ -170,7 +170,7 @@
     gap: 7px;
     padding: 6px 8px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--text-muted);
     background: var(--bg);
@@ -200,7 +200,7 @@
     line-height: 1.5;
     background: color-mix(in srgb, var(--id-ink) 25%, transparent);
     border: 1px solid var(--border, var(--id-ink));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 8px;
 }
 

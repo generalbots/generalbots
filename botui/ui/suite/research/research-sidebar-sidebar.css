@@ -48,7 +48,7 @@
 }
 
 .sidebar-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -68,7 +68,7 @@
     gap: 6px;
     padding: 8px 12px;
     border: 1px solid var(--border);
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     background: var(--background);
     color: var(--foreground);
     font-size: var(--text-2xs);
@@ -126,7 +126,7 @@
     min-width: 44px;
     min-height: 44px;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--muted-foreground);
     cursor: pointer;
@@ -149,11 +149,11 @@
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     border: none;
     color: var(--foreground);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     text-align: left;
     cursor: pointer;
     transition: background 0.15s;
@@ -164,7 +164,7 @@
 }
 
 .collection-icon {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 /* Recent Searches */
@@ -179,7 +179,7 @@
     align-items: center;
     gap: 8px;
     padding: 6px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     border: none;
     color: var(--muted-foreground);
@@ -204,7 +204,7 @@
 .prompt-chip {
     padding: 6px 10px;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--id-radius-control);
     background: var(--background);
     color: var(--foreground);
     font-size: var(--text-2xs);

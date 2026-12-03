@@ -22,7 +22,7 @@
             M.state.projectId = sel.value || null;
             M.loadHistory();
         });
-        projBar.innerHTML = "<div style='font-size:10px;color:var(--text-muted);margin-bottom:6px'>project</div>";
+        projBar.innerHTML = "<div style='font-size: var(--id-text-xs);color:var(--text-muted);margin-bottom:6px'>project</div>";
         projBar.appendChild(sel);
 
         var list = D.el("div", "vibe-list");
@@ -72,7 +72,7 @@
         secHead.textContent = "🔐 APP SECURITY";
         secHead.style.padding = "10px";
         var secHint = D.el("div");
-        secHint.style.cssText = "font-size:11px;color:var(--text-muted);padding:0 10px 8px;";
+        secHint.style.cssText = "font-size: var(--id-text-xs);color:var(--text-muted);padding:0 10px 8px;";
         secHint.textContent = "Who can open each domain. Public = anyone · Account = any signed-in user · Allowlist = only listed emails (JWT gate via Caddy).";
         var secBody = D.el("div");
         secBody.id = "vibeSecurityBody";

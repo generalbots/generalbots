@@ -198,11 +198,11 @@
     menu = document.createElement("div");
     menu.className = "ss-filter-menu";
     menu.style.cssText =
-      "position:absolute;z-index:60;background:var(--sheet-bg-elevated, var(--id-ink));border:1px solid var(--sheet-border, var(--id-ink));border-radius:6px;" +
+      "position:absolute;z-index:60;background:var(--sheet-bg-elevated, var(--id-ink));border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);" +
       "box-shadow:0 8px 24px color-mix(in srgb, var(--id-ink) 40%, transparent);min-width:230px;max-height:320px;overflow-y:auto;padding:8px;";
     const title = document.createElement("div");
     title.textContent = "Filter column " + (g && g.colName ? g.colName(col) : "");
-    title.style.cssText = "color:var(--sheet-muted, var(--id-gray-400));font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;";
+    title.style.cssText = "color:var(--sheet-muted, var(--id-gray-400));font-size: var(--id-text-xs);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;";
     menu.appendChild(title);
 
     const btnRow = document.createElement("div");
@@ -210,11 +210,11 @@
     const applyBtn = document.createElement("button");
     applyBtn.textContent = "Apply";
     applyBtn.type = "button";
-    applyBtn.style.cssText = "flex:1;background:var(--id-accent);color:var(--id-surface-solid);border:none;border-radius:4px;padding:6px;font-size:12px;cursor:pointer;";
+    applyBtn.style.cssText = "flex:1;background:var(--id-accent);color:var(--id-surface-solid);border:none;border-radius: var(--id-radius-sm);padding:6px;font-size: var(--id-text-xs);cursor:pointer;";
     const clearBtn = document.createElement("button");
     clearBtn.textContent = "Clear";
     clearBtn.type = "button";
-    clearBtn.style.cssText = "flex:1;background:var(--sheet-border, var(--id-ink));color:var(--sheet-fg, var(--id-gray-100));border:none;border-radius:4px;padding:6px;font-size:12px;cursor:pointer;";
+    clearBtn.style.cssText = "flex:1;background:var(--sheet-border, var(--id-ink));color:var(--sheet-fg, var(--id-gray-100));border:none;border-radius: var(--id-radius-sm);padding:6px;font-size: var(--id-text-xs);cursor:pointer;";
     btnRow.appendChild(applyBtn);
     btnRow.appendChild(clearBtn);
     menu.appendChild(btnRow);
@@ -231,7 +231,7 @@
     }
     vals.slice(0, 200).forEach(function (v) {
       const row = document.createElement("label");
-      row.style.cssText = "display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;color:var(--sheet-fg, var(--id-gray-100));cursor:pointer;";
+      row.style.cssText = "display:flex;align-items:center;gap:8px;padding:3px 0;font-size: var(--id-text-xs);color:var(--sheet-fg, var(--id-gray-100));cursor:pointer;";
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = checks[v] !== false;
@@ -244,7 +244,7 @@
       body.appendChild(row);
     });
     if (!vals.length) {
-      body.innerHTML = '<div style="color:var(--sheet-muted, var(--id-gray-400));font-size:12px;padding:8px;">No values in this column.</div>';
+      body.innerHTML = '<div style="color:var(--sheet-muted, var(--id-gray-400));font-size: var(--id-text-xs);padding:8px;">No values in this column.</div>';
     }
     menu.appendChild(body);
 
@@ -325,8 +325,8 @@
       head.dataset.col = c;
       head.title = "Filter";
       head.style.cssText =
-        "position:absolute;left:" + (baseX + w - 18) + "px;top:2px;width:16px;height:16px;color:" + (active[c] ? "var(--id-accent, #3b82f6)" : "#475569") +
-        ";cursor:pointer;z-index:6;font-size:10px;line-height:16px;text-align:center;";
+        "position:absolute;left:" + (baseX + w - 18) + "px;top:2px;width:16px;height:16px;color:" + (active[c] ? "var(--id-accent)" : "#475569") +
+        ";cursor:pointer;z-index:6;font-size: var(--id-text-xs);line-height:16px;text-align:center;";
       head.textContent = "▾";
       g.headerRow.appendChild(head);
     }

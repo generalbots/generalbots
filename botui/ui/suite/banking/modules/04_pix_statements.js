@@ -102,7 +102,7 @@ Object.assign(app, {
                 <td>${this.fmtBRL(parseFloat(s.closing)||0)}</td>
                 <td>${this.esc(this.fmtDate(s.generated_at))}</td>
                 <td>${this.esc(s.format || 'pdf')}</td>
-                <td><button class="btn-secondary" style="padding:4px 10px;font-size:12px" onclick="BankingApp.downloadStatement('${s.id}')">Download</button></td>
+                <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.downloadStatement('${s.id}')">Download</button></td>
             </tr>
         `).join('');
     },

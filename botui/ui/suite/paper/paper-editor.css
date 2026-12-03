@@ -48,10 +48,10 @@
     .toolbar-select {
         padding: 4px 8px;
         border: 1px solid var(--border);
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: var(--background);
         color: var(--foreground);
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         cursor: pointer;
     }
 
@@ -62,7 +62,7 @@
         width: 44px;
         height: 44px;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: transparent;
         color: var(--foreground);
         cursor: pointer;
@@ -84,10 +84,10 @@
         gap: 6px;
         padding: 6px 12px;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         background: linear-gradient(135deg, var(--primary), var(--chart-2));
-        color: white;
-        font-size: var(--text-xs);
+        color: var(--id-on-accent);
+        font-size: var(--id-text-xs);
         font-weight: 500;
         cursor: pointer;
         transition: all 0.2s;
@@ -103,7 +103,7 @@
         height: 44px;
         padding: 0;
         border: 1px solid var(--border);
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         cursor: pointer;
     }
 
@@ -142,7 +142,7 @@
     }
 
     .editor-content {
-        font-size: var(--text-md);
+        font-size: var(--id-text-md);
         line-height: 1.7;
         outline: none;
         min-height: 400px;
@@ -159,12 +159,12 @@
         margin: 24px 0 16px;
     }
     .editor-content h2 {
-        font-size: var(--text-2xl);
+        font-size: var(--id-text-2xl);
         font-weight: 600;
         margin: 20px 0 12px;
     }
     .editor-content h3 {
-        font-size: var(--text-xl);
+        font-size: var(--id-text-xl);
         font-weight: 600;
         margin: 16px 0 8px;
     }
@@ -189,14 +189,14 @@
     .editor-content code {
         background: var(--muted);
         padding: 2px 6px;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         font-family: monospace;
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
     }
     .editor-content pre {
         background: var(--muted);
         padding: 16px;
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         overflow-x: auto;
     }
     .editor-content mark {
@@ -217,7 +217,7 @@
         background: var(--accent);
         border-left: 4px solid var(--primary);
         padding: 16px;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         margin: 16px 0;
     }
     .editor-content .todo-item {
@@ -237,7 +237,7 @@
         overflow-y: auto;
         background: var(--card);
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 12%, transparent);
         z-index: var(--z-sticky);
     }
@@ -272,7 +272,7 @@
         width: 100%;
         padding: 8px 12px;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: transparent;
         color: var(--foreground);
         text-align: left;
@@ -306,9 +306,9 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: var(--muted);
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
     }
 
@@ -318,7 +318,7 @@
     }
 
     .slash-label {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 500;
     }
 

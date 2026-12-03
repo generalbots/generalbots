@@ -124,7 +124,7 @@
     width: 400px;
     background: var(--surface, var(--id-ink));
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 60%, transparent);
     z-index: var(--z-dropdown);
     overflow: hidden;
@@ -163,7 +163,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--text, var(--id-surface-solid));
 }
@@ -202,9 +202,9 @@
     background: transparent;
     border: none;
     color: var(--text-secondary, var(--palette-6b6b6b));
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: all 0.2s ease;
 }
 
@@ -220,7 +220,7 @@
 .floating-progress-bar {
     height: 8px;
     background: var(--surface-hover, var(--palette-1a1a1a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     margin-bottom: 12px;
 }
@@ -228,7 +228,7 @@
 .floating-progress-fill {
     height: 100%;
     background: var(--primary, var(--palette-c5f82a));
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
 }
 

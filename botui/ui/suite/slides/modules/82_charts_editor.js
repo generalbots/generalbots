@@ -29,10 +29,13 @@
     ["currency", "slides-charts-format-currency", "Currency"]
   ];
 
+  /* The chart style layer reads a resolved theme view, so previews and saved
+   * charts follow the active identity accent (#3169). */
   E.theme = function () {
     var M = window.GBSlidesMasters;
     if (!M || !M.state || !M.state.themes) return null;
-    return M.state.themes[M.state.master.defaultThemeId] || null;
+    var raw = M.state.themes[M.state.master.defaultThemeId] || null;
+    return raw && typeof M.view === "function" ? M.view(raw) : raw;
   };
 
   function onChange(node, handler) {

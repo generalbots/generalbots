@@ -26,7 +26,7 @@
 }
 
 .panel-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -43,7 +43,7 @@
     border: none;
     background: none;
     color: var(--text-secondary);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     cursor: pointer;
     border-bottom: 2px solid transparent;
     transition: all 0.2s;
@@ -69,7 +69,7 @@
 .modal {
     padding: 0;
     border: none;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     background: var(--surface);
     box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 25%, transparent);
     max-width: 560px;
@@ -93,7 +93,7 @@
 }
 
 .modal-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -109,7 +109,7 @@
 }
 
 .warning-text {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary);
 }
 
@@ -129,7 +129,7 @@
 
 .form-group label {
     display: block;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     margin-bottom: 8px;
 }
@@ -143,10 +143,10 @@
     width: 100%;
     padding: 10px 14px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg);
     color: var(--text);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     box-sizing: border-box;
 }
 
@@ -161,7 +161,7 @@
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .checkbox-label input {
@@ -175,7 +175,7 @@
     padding: 16px 24px;
     border-top: 1px solid var(--border);
     background: var(--surface-hover);
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--id-radius-panel) var(--id-radius-panel);
 }
 
 .close-btn {
@@ -184,7 +184,7 @@
     padding: 8px;
     cursor: pointer;
     color: var(--text-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .close-btn:hover {
@@ -199,8 +199,8 @@
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }
@@ -214,8 +214,8 @@
     background: var(--palette-ef4444);
     color: white;
     border: none;
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }

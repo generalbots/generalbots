@@ -1,7 +1,7 @@
     .report-card {
         background: var(--surface, var(--card, var(--palette-1a1a24)));
         border: 1px solid var(--border, var(--palette-2a2a2a));
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         overflow: hidden;
     }
 
@@ -18,7 +18,7 @@
     }
 
     .report-card-header h4 {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
         color: var(--text, var(--id-surface-solid));
         margin: 0;
@@ -29,7 +29,7 @@
         font-weight: 600;
         text-transform: uppercase;
         padding: 4px 8px;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: var(--accent-glow, color-mix(in srgb, var(--palette-3b82f6) 15%, transparent));
         color: var(--accent, var(--palette-3b82f6));
     }
@@ -50,7 +50,7 @@
         align-items: center;
         padding: 10px 16px;
         background: var(--color);
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         width: var(--width);
         margin: 0 auto;
         transition: width 0.3s;
@@ -59,7 +59,7 @@
     .stage-label,
     .stage-value {
         color: var(--id-surface-solid);
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         font-weight: 500;
     }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

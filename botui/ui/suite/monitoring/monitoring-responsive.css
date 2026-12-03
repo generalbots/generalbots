@@ -24,7 +24,7 @@
         font-size: 0.75rem;
         white-space: nowrap;
         border-right: none !important;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
     }
 
     .nav-item.active {

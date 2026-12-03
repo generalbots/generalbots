@@ -200,8 +200,8 @@
     button.textContent = (typeof window.gbT === "function" ? window.gbT("docs-toc-insert", "Insert into document") : "Insert into document");
     button.title = (typeof window.gbT === "function" ? window.gbT("docs-toc-insert-title", "Insert a table of contents with links to every heading") : "Insert a table of contents with links to every heading");
     button.style.cssText =
-      "background:var(--palette-0f766e);color:white;border:none;padding:4px 10px;border-radius:4px;" +
-      "cursor:pointer;font-size:12px;margin-left:6px;";
+      "background:var(--palette-0f766e);color:white;border:none;padding:4px 10px;border-radius: var(--id-radius-sm);" +
+      "cursor:pointer;font-size: var(--id-text-xs);margin-left:6px;";
     button.addEventListener("click", function (event) {
       event.preventDefault();
       event.stopPropagation();

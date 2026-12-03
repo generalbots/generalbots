@@ -51,15 +51,26 @@
     return cues;
   };
 
+  /* Caption defaults come from the identity ink/surface pair (#3169); the
+   * stored per-media CSS still wins. Resolved here because the result is a
+   * stylesheet string, never a CSS declaration that could carry var(). */
+  STM.captionTokens = function () {
+    var T = window.GBIdentityTokens;
+    var ink = T && typeof T.color === "function" ? T.color("ink") : "";
+    var surface = T && typeof T.color === "function" ? T.color("surface") : "";
+    return { ink: ink, surface: surface };
+  };
+
   STM.captionCssText = function (css) {
     var safe = css || {};
     function color(value, fallback) { return /^#[0-9a-f]{3,8}$/i.test(value || "") ? value : fallback; }
+    var palette = STM.captionTokens();
     var size = parseInt(safe.size, 10) || 18;
-    return "video::cue{color:" + color(safe.color, "#ffffff") +
-      ";background-color:" + color(safe.background, "rgba(0,0,0,0.75)") +
+    return "video::cue{color:" + color(safe.color, palette.surface) +
+      ";background-color:" + color(safe.background, palette.ink) +
       ";font-size:" + Math.max(10, Math.min(48, size)) + "px;}" +
-      ".stm-transcript-cue{color:" + color(safe.color, "#f8fafc") +
-      ";background:" + color(safe.background, "#1e293b") +
+      ".stm-transcript-cue{color:" + color(safe.color, palette.surface) +
+      ";background:" + color(safe.background, palette.ink) +
       ";font-size:" + Math.max(10, Math.min(48, size)) + "px;}";
   };
 
@@ -78,7 +89,8 @@
     if (!item) { STM.status("slides-stm-controls-select-media", "Select a media item on the slide first."); return; }
     var existing = STM.load();
     var vtt = existing.captions[id] || "";
-    var css = Object.assign({ color: "#ffffff", background: "#1e293b", size: 18 },
+    var palette = STM.captionTokens();
+    var css = Object.assign({ color: palette.surface, background: palette.ink, size: 18 },
       (existing.media[id] || {}).captionCss || {});
     var dialog = STM.openDialog({
       titleKey: "slides-stm-captions-title",

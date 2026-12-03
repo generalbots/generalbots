@@ -7,7 +7,7 @@
 
 .zoom-btn.active {
     background: var(--accent-color);
-    color: hsl(var(--accent-foreground));
+    color: var(--id-accent-text);
     border-color: var(--accent-color);
 }
 
@@ -26,7 +26,7 @@
 }
 
 .gantt-filters input[type="checkbox"] {
-    accent-color: hsl(var(--primary));
+    accent-color: var(--id-accent);
 }
 
 .gantt-container {
@@ -54,7 +54,7 @@
 
 .gantt-table-header {
     padding: 0.625rem 0.625rem;
-    background: hsl(var(--card));
+    background: var(--id-surface-solid);
     border-bottom: 1px solid var(--border-color);
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -97,14 +97,14 @@
 .progress-bar {
     height: 6px;
     background: var(--bg-hover);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     overflow: hidden;
 }
 
 .progress-fill {
     height: 100%;
     background: var(--accent-color);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
 }
 
 .gantt-chart {
@@ -116,7 +116,7 @@
 
 .gantt-timeline-header {
     display: flex;
-    background: hsl(var(--card));
+    background: var(--id-surface-solid);
     border-bottom: 1px solid var(--border-color);
     position: sticky;
     top: 0;
@@ -142,33 +142,33 @@
     top: 50%;
     transform: translateY(-50%);
     height: 22px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--accent-color);
-    color: hsl(var(--accent-foreground));
+    color: var(--id-accent-text);
     font-size: 0.75rem;
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     box-sizing: border-box;
-    box-shadow: var(--sentient-shadow-sm, 0 1px 2px hsla(var(--foreground) / 0.05));
+    box-shadow: var(--id-shadow-card);
     z-index: 2;
 }
 
 .gantt-bar.critical {
     background: var(--error-color);
-    color: hsl(var(--destructive-foreground));
+    color: var(--id-surface-solid);
 }
 
 .gantt-bar.summary {
     background: var(--warning-color);
-    color: hsl(var(--accent-foreground));
+    color: var(--id-accent-text);
 }
 
 .gantt-bar-fill {
     position: absolute;
     inset: 0;
-    background: hsla(var(--foreground) / 0.18);
+    background: color-mix(in srgb, var(--id-ink) 18%, transparent);
     border-radius: inherit;
     z-index: var(--z-base);
 }

@@ -35,7 +35,7 @@ function initUptimeTooltips() {
                 background: var(--surface);
                 border: 1px solid var(--border);
                 padding: 0.375rem 0.625rem;
-                border-radius: 4px;
+                border-radius: var(--id-radius-sm);
                 font-size: 0.75rem;
                 color: var(--text);
                 pointer-events: none;

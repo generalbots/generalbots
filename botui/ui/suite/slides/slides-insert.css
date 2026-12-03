@@ -9,7 +9,7 @@
   height: 28px;
 }
 .sl-insert-open-btn span {
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -36,7 +36,7 @@
   border-radius: 10px;
   box-shadow: 0 24px 64px color-mix(in srgb, var(--id-ink) 55%, transparent);
   overflow: hidden;
-  font-size: var(--text-xs)
+  font-size: var(--id-text-sm)
 }
 
 /* Header ----------------------------------------------------------------- */
@@ -49,7 +49,7 @@
 }
 .sl-insert-title {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--id-text-base);
   font-weight: 700;
   letter-spacing: 0.2px;
   white-space: nowrap;
@@ -62,12 +62,12 @@
   border: 1px solid var(--palette-334155);
   border-radius: 6px;
   color: var(--palette-f8fafc);
-  font-size: var(--text-xs)
+  font-size: var(--id-text-sm)
 }
 .sl-insert-search::placeholder { color: var(--palette-64748b); }
 .sl-insert-hint {
   color: var(--palette-94a3b8);
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   white-space: nowrap;
 }
 .sl-insert-close {
@@ -78,7 +78,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--palette-94a3b8);
-  font-size: var(--text-xl);
+  font-size: var(--id-text-2xl);
   line-height: 1;
   cursor: pointer;
 }
@@ -109,7 +109,7 @@
   border: 1px solid transparent;
   border-radius: 6px;
   color: var(--palette-94a3b8);
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   cursor: pointer;
 }
 .sl-insert-cat:hover { background: var(--palette-1e293b); color: var(--palette-f8fafc); }
@@ -159,12 +159,12 @@
   border-radius: 6px;
   background: var(--palette-0f172a);
   color: var(--palette-60a5fa);
-  font-size: var(--text-lg);
+  font-size: var(--id-text-lg);
   font-weight: 700;
 }
-.sl-insert-preview-icon { width: 64px; height: 64px; font-size: var(--text-2xl) }
+.sl-insert-preview-icon { width: 64px; height: 64px; font-size: var(--id-text-3xl) }
 .sl-insert-card-label {
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
@@ -192,7 +192,7 @@
 .sl-insert-glyph-mindmap,
 .sl-insert-glyph-field {
   color: var(--palette-94a3b8);
-  font-size: var(--text-md)
+  font-size: var(--id-text-base)
 }
 
 /* Preview and options side pane ----------------------------------------- */
@@ -236,7 +236,7 @@
 }
 .sl-insert-preview-caption {
   max-width: 100%;
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   color: var(--palette-cbd5e1);
   text-align: center;
   overflow-wrap: anywhere;
@@ -308,7 +308,7 @@
 }
 .sl-insert-field-label {
   color: var(--palette-94a3b8);
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 600;
 }
 .sl-insert-input {
@@ -318,7 +318,7 @@
   border: 1px solid var(--palette-334155);
   border-radius: 5px;
   color: var(--palette-f8fafc);
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-family: inherit;
 }
 .sl-insert-input::placeholder { color: var(--palette-64748b); }
@@ -333,14 +333,14 @@
   border: 1px solid var(--palette-3b82f6);
   border-radius: 5px;
   color: var(--palette-bfdbfe);
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   cursor: pointer;
 }
 .sl-insert-resolve:hover { background: var(--palette-243449); }
 .sl-insert-layout-note {
   margin: 0;
   color: var(--palette-64748b);
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   line-height: 1.4;
 }
 
@@ -357,13 +357,13 @@
   flex: 1;
   margin: 0;
   color: var(--palette-94a3b8);
-  font-size: var(--text-2xs)
+  font-size: var(--id-text-xs)
 }
 .sl-insert-cancel,
 .sl-insert-insert {
   padding: 8px 16px;
   border-radius: 6px;
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 600;
   cursor: pointer;
 }

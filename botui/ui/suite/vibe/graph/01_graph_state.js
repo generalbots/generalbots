@@ -125,7 +125,7 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
                     .then((d) => {
                         const text = String(d.content || '');
                         const lines = text.split('\n').slice(0, 40);
-                        box.innerHTML = '<div style="white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.5;opacity:.92;">' +
+                        box.innerHTML = '<div style="white-space:pre-wrap;word-break:break-word;font-size: var(--id-text-xs);line-height:1.5;opacity:.92;">' +
                             this.esc(lines.join('\n')) + (text.split('\n').length > 40 ? '\n…' : '') + '</div>';
                     });
             })
@@ -161,7 +161,7 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
         const mk = (label, title, fn) => {
             const b = document.createElement('button');
             b.type = 'button'; b.title = title; b.textContent = label;
-            b.style.cssText = 'background:rgba(20,20,46,.85);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:6px;padding:2px 9px;font-size:12px;cursor:pointer;';
+            b.style.cssText = 'background:rgba(20,20,46,.85);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius: var(--id-radius-sm);padding:2px 9px;font-size: var(--id-text-xs);cursor:pointer;';
             b.addEventListener('click', fn);
             return b;
         };
@@ -180,7 +180,7 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
         const status = document.createElement('div');
         status.className = 'vg-status';
         status.id = 'vibeGraphStatus';
-        status.style.cssText = 'position:absolute;left:10px;top:8px;font-size:10px;color:var(--text-muted,#94a3b8);z-index:4;background:rgba(0,0,0,.25);padding:2px 8px;border-radius:8px;pointer-events:none;';
+        status.style.cssText = 'position:absolute;left:10px;top:8px;font-size: var(--id-text-xs);color:var(--text-muted,#94a3b8);z-index:4;background:rgba(0,0,0,.25);padding:2px 8px;border-radius: var(--id-radius-sm);pointer-events:none;';
         status.textContent = 'scroll = zoom · drag background = pan · click node = details';
         parent.appendChild(status);
     },

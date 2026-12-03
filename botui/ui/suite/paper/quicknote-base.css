@@ -42,7 +42,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     color: var(--paper-text);
     margin: 0;
@@ -53,7 +53,7 @@
 }
 
 .paper-date {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--paper-text-light);
 }
 
@@ -90,7 +90,7 @@
     justify-content: center;
     border: none;
     background: transparent;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     color: var(--paper-text-light);
     transition: all 0.2s;
@@ -118,7 +118,7 @@
 
 .paper-note {
     background: var(--paper-note-bg);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 6%, transparent);
     min-height: calc(100vh - 280px);
     position: relative;
@@ -138,7 +138,7 @@
 .note-content {
     padding: 32px 32px 32px 80px;
     min-height: 400px;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     line-height: 2;
     color: var(--paper-text);
     outline: none;
@@ -190,7 +190,7 @@
     position: absolute;
     background: var(--paper-surface);
     border: 1px solid var(--paper-border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 15%, transparent);
     padding: 4px;
     display: flex;
@@ -211,10 +211,10 @@
     justify-content: center;
     border: none;
     background: transparent;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     color: var(--paper-text);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     transition: all 0.15s;
 }
 
@@ -251,7 +251,7 @@
     color: white;
     border: none;
     border-radius: 50px;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
     cursor: pointer;
     box-shadow: 0 4px 20px color-mix(in srgb, var(--id-accent) 40%, transparent);
@@ -291,7 +291,7 @@
     padding: 12px 24px;
     background: var(--paper-surface);
     border-top: 1px solid var(--paper-border);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--paper-text-light);
 }
 
@@ -306,9 +306,9 @@
     border: none;
     color: var(--paper-text-light);
     cursor: pointer;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: all 0.2s;
 }
 
@@ -343,7 +343,7 @@
 
 .modal-content {
     background: var(--paper-surface);
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     width: 90%;
     max-width: 500px;
     max-height: 85vh;

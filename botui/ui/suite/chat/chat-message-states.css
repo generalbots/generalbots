@@ -69,7 +69,7 @@
     gap: 6px;
     margin: 2px 4px 2px 0;
     padding: 6px 12px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid color-mix(in srgb, var(--palette-84d669) 50%, transparent);
     background: color-mix(in srgb, var(--palette-84d669) 12%, transparent);
     color: var(--text, inherit);
@@ -93,7 +93,7 @@
    ============================================ */
 .message .bot-message pre.gb-enhanced {
     margin: 8px 0;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     background: var(--bg2, var(--palette-0d1117));
     border: 1px solid var(--border, color-mix(in srgb, var(--palette-808789) 25%, transparent));
@@ -115,7 +115,7 @@
     border: 1px solid color-mix(in srgb, var(--palette-808789) 35%, transparent);
     background: transparent;
     color: inherit;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 2px 8px;
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -160,7 +160,7 @@
     margin: 6px auto 0;
     padding: 4px 12px;
     border: 1px solid var(--surface-border, var(--palette-334155));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-secondary, var(--palette-94a3b8));
     font-size: var(--text-2xs);
@@ -193,7 +193,7 @@
     color: var(--text-secondary, var(--palette-9aa0aa));
     background: transparent;
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
@@ -266,7 +266,7 @@
   border: 1px solid var(--border, var(--palette-334155));
   background: var(--surface-2, color-mix(in srgb, var(--id-surface-solid) 4%, transparent));
   color: var(--text-secondary, var(--palette-cbd5e1));
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   padding: 4px 8px;
   font-size: var(--text-2xs);
   line-height: 1.2;
@@ -293,7 +293,7 @@
   padding: 6px 12px;
   margin: 4px 8px 0;
   border: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background: var(--surface-1, color-mix(in srgb, var(--id-surface-solid) 3%, transparent));
   color: var(--text-secondary, var(--palette-cbd5e1));
   font-size: var(--text-2xs);
@@ -310,7 +310,7 @@
 .gb-chat-es-conn[data-state="offline"] .gb-chat-es-dot { background: var(--palette-ef4444); }
 .gb-chat-es-copy {
   appearance: none; border: 1px solid transparent; background: transparent; color: inherit;
-  cursor: pointer; padding: 0 4px; border-radius: 4px; font-size: var(--text-2xs); line-height: 1;
+  cursor: pointer; padding: 0 4px; border-radius: var(--id-radius-sm); font-size: var(--text-2xs); line-height: 1;
 }
 .gb-chat-es-copy:hover, .gb-chat-es-copy:focus-visible { border-color: var(--border, color-mix(in srgb, var(--id-surface-solid) 20%, transparent)); color: var(--text, var(--palette-e5e7eb)); outline: none; }
 .gb-chat-es-copy:disabled { opacity: 0.4; cursor: default; }

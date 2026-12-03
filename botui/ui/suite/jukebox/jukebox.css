@@ -43,7 +43,7 @@
     font: 700 10px/1 Consolas, monospace; letter-spacing: .08em;
 }
 .jukebox-brand div { display: grid; gap: 2px; }
-.jukebox-brand strong { font-size: var(--text-sm); line-height: 1; text-shadow: 0 1px var(--palette-000000); }
+.jukebox-brand strong { font-size: var(--id-text-sm); line-height: 1; text-shadow: 0 1px var(--palette-000000); }
 .jukebox-brand span:last-child { color: var(--palette-b0b7b9); font: 600 8px/1 Consolas, monospace; letter-spacing: .13em; text-transform: uppercase; }
 
 .jukebox-engine { display: flex; align-items: center; gap: 5px; color: var(--palette-bfc4c5); font: 700 8px/1 Consolas, monospace; letter-spacing: .08em; }
@@ -61,7 +61,7 @@
     color: var(--lcd-amber); font-family: Consolas, "Courier New", monospace;
 }
 .jukebox-display-top { display: flex; justify-content: space-between; color: var(--lcd-muted); font-size: var(--text-2xs); letter-spacing: .12em; }
-.jukebox-display > strong { display: block; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); font-weight: 500; letter-spacing: .04em; text-shadow: 0 0 7px color-mix(in srgb, var(--palette-ffc257) 45%, transparent); }
+.jukebox-display > strong { display: block; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--id-text-md); font-weight: 500; letter-spacing: .04em; text-shadow: 0 0 7px color-mix(in srgb, var(--palette-ffc257) 45%, transparent); }
 .jukebox-display > span { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lcd-muted); font-size: var(--text-2xs); letter-spacing: .08em; }
 .jukebox-spectrum { height: 39px; margin-top: 7px; display: flex; align-items: flex-end; gap: 3px; opacity: .38; }
 .jukebox-spectrum i { flex: 1; min-width: 2px; height: 18%; background: repeating-linear-gradient(to top, var(--lcd-amber) 0 2px, transparent 2px 4px); }

@@ -45,7 +45,7 @@
         align-items: center;
         gap: 0.5rem;
         padding: 0.625rem 1rem;
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         font-size: 0.875rem;
         font-weight: 500;
         cursor: pointer;
@@ -80,9 +80,9 @@
 
     .room-count {
         background: var(--primary);
-        color: white;
+        color: var(--id-on-accent);
         padding: 0.125rem 0.5rem;
-        border-radius: 9999px;
+        border-radius: var(--id-radius-pill);
         font-size: 0.75rem;
         font-weight: 600;
     }
@@ -163,7 +163,7 @@
 
     .connection-status {
         padding: 2px 8px;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
     }
 
@@ -189,7 +189,7 @@
         padding: 0.5rem 0.75rem;
         background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         color: white;
         font-size: 0.75rem;
         cursor: pointer;
@@ -208,7 +208,7 @@
         background: var(--error);
         color: white;
         padding: 0.125rem 0.375rem;
-        border-radius: 9999px;
+        border-radius: var(--id-radius-pill);
         font-size: var(--text-2xs);
         font-weight: 600;
     }
@@ -229,7 +229,7 @@
     .video-tile {
         position: relative;
         background: var(--palette-222222);
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         overflow: hidden;
         aspect-ratio: 16 / 9;
     }
@@ -270,7 +270,7 @@
         width: 24px;
         height: 24px;
         background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         color: white;
     }
 

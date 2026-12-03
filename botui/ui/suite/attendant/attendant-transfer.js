@@ -11,7 +11,7 @@
                         <div class="status-indicator ${a.status.toLowerCase()}"></div>
                         <div>
                             <div style="font-weight: 500;">${escapeHtml(a.attendant_name)}</div>
-                            <div style="font-size: 12px; color: var(--text-secondary);">${a.preferences} • ${a.channel}</div>
+                            <div style="font-size: var(--id-text-xs); color: var(--text-secondary);">${a.preferences} • ${a.channel}</div>
                         </div>
                     </div>
                 `,

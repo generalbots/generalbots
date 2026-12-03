@@ -35,7 +35,7 @@ function renderSharePoint(){
         return '<div class="o365-card">'
             +'<div class="o365-card-header"><span class="o365-card-icon" aria-hidden="true">'+(window.GBIcons ? window.GBIcons.html("folder", 18) : "")+'</span><span class="o365-card-title">'+escapeHtml(s.site_name||s.name||'')+'</span></div>'
             +'<div class="o365-card-body">'
-            +'<div class="o365-card-row"><span class="label">List</span><span style="font-size:12px">'+escapeHtml(s.list_name||'')+'</span></div>'
+            +'<div class="o365-card-row"><span class="label">List</span><span style="font-size: var(--id-text-xs)">'+escapeHtml(s.list_name||'')+'</span></div>'
             +'<div class="o365-card-row"><span class="label">Items</span><span>'+escapeHtml(String(s.item_count||0))+'</span></div>'
             +'<div class="o365-card-row"><span class="label">Last Modified</span><span>'+escapeHtml(s.last_modified||'')+'</span></div>'
             +'</div>'

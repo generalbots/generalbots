@@ -12,7 +12,7 @@
     margin-bottom: 28px;
     padding: 18px 22px;
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     background: var(--surface, var(--palette-17171d));
 }
 
@@ -25,20 +25,20 @@
 
 .workspace-card-head h2 {
     margin: 0 0 4px;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
 }
 
 .workspace-line {
     margin: 0;
     color: var(--text-secondary, var(--palette-9ca3af));
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .workspace-badge {
     flex: 0 0 auto;
     padding: 4px 10px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     border: 1px solid var(--border, var(--palette-2a2a2a));
     background: var(--surface-hover, var(--palette-202027));
     color: var(--text, var(--palette-e5e7eb));
@@ -67,7 +67,7 @@
 
 .workspace-chip {
     padding: 5px 11px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     border: 1px solid var(--border, var(--palette-2a2a2a));
     background: transparent;
     color: var(--text-secondary, var(--palette-9ca3af));

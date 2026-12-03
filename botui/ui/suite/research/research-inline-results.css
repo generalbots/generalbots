@@ -10,7 +10,7 @@
     .sources-preview {
         background: var(--card);
         border: 1px solid var(--border);
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         padding: 20px;
     }
 
@@ -22,7 +22,7 @@
     }
 
     .sources-preview-header h4 {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
         margin: 0;
     }
@@ -31,7 +31,7 @@
         background: none;
         border: none;
         color: var(--primary);
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         cursor: pointer;
     }
 
@@ -50,7 +50,7 @@
         gap: 12px;
         padding: 12px;
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         background: var(--background);
         cursor: pointer;
         transition: all 0.15s;
@@ -67,7 +67,7 @@
         justify-content: center;
         width: 24px;
         height: 24px;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: var(--muted);
         color: var(--foreground);
         font-size: var(--text-2xs);
@@ -81,7 +81,7 @@
     }
 
     .source-title {
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         font-weight: 500;
         margin-bottom: 4px;
         white-space: nowrap;
@@ -126,7 +126,7 @@
     }
 
     .sources-header h3 {
-        font-size: var(--text-md);
+        font-size: var(--id-text-md);
         font-weight: 600;
         margin: 0;
     }
@@ -145,7 +145,7 @@
     .source-detail-card {
         padding: 16px;
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         background: var(--background);
         margin-bottom: 12px;
     }
@@ -163,16 +163,16 @@
         justify-content: center;
         width: 28px;
         height: 28px;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         background: var(--primary);
         color: var(--primary-foreground);
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         font-weight: 600;
         flex-shrink: 0;
     }
 
     .source-detail-title {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
         line-height: 1.4;
         margin-bottom: 4px;
@@ -189,7 +189,7 @@
     }
 
     .source-detail-snippet {
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         color: var(--muted-foreground);
         line-height: 1.6;
         margin-bottom: 12px;
@@ -206,7 +206,7 @@
         gap: 6px;
         padding: 6px 10px;
         border: 1px solid var(--border);
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         background: var(--background);
         color: var(--foreground);
         font-size: var(--text-2xs);

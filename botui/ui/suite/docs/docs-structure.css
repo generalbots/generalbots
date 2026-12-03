@@ -30,7 +30,7 @@ article.docs-doc-view .gb-field-label {
 article.docs-doc-view .gb-caption {
     margin: 0.6em 0;
     padding: 2px 0;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--palette-334155);
     text-align: left;
 }
@@ -44,7 +44,7 @@ article.docs-doc-view .gb-structure-list {
     margin: 1em 0 1.4em;
     padding: 10px 14px;
     border: 1px solid var(--palette-cbd5e1);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--palette-f8fafc);
 }
 
@@ -56,7 +56,7 @@ article.docs-doc-view .gb-structure-list-title {
 
 article.docs-doc-view .gb-structure-list-entry {
     margin: 2px 0;
-    font-size: var(--text-sm)
+    font-size: var(--id-text-sm)
 }
 
 .gb-ds-backdrop {
@@ -78,7 +78,7 @@ article.docs-doc-view .gb-structure-list-entry {
     box-sizing: border-box;
     padding: 20px;
     border: 1px solid var(--palette-334155);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     color: var(--palette-f8fafc);
     background: var(--palette-1e293b);
     box-shadow: 0 24px 60px color-mix(in srgb, var(--palette-000000) 50%, transparent);
@@ -86,13 +86,13 @@ article.docs-doc-view .gb-structure-list-entry {
 
 .gb-ds-title {
     margin: 0 0 6px;
-    font-size: var(--text-lg)
+    font-size: var(--id-text-lg)
 }
 
 .gb-ds-note {
     margin: 0 0 12px;
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--palette-fbbf24);
     background: color-mix(in srgb, var(--palette-fbbf24) 10%, transparent);
@@ -107,13 +107,13 @@ article.docs-doc-view .gb-structure-list-entry {
 .gb-ds-section {
     padding: 10px 12px;
     border: 1px solid var(--palette-334155);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--palette-0f172a);
 }
 
 .gb-ds-section h4 {
     margin: 0 0 8px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--palette-93c5fd);
 }
 
@@ -140,7 +140,7 @@ article.docs-doc-view .gb-structure-list-entry {
 .gb-ds-field select {
     padding: 5px 7px;
     border: 1px solid var(--palette-334155);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--palette-f8fafc);
     background: var(--palette-1e293b);
     font-size: var(--text-2xs)
@@ -153,7 +153,7 @@ article.docs-doc-view .gb-structure-list-entry {
 .gb-ds-btn {
     padding: 6px 11px;
     border: 1px solid var(--palette-475569);
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     color: var(--palette-e2e8f0);
     background: var(--palette-334155);
     cursor: pointer;

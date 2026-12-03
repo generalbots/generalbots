@@ -10,7 +10,7 @@
             padding: 8px 16px;
             background: var(--surface-color, var(--palette-1e1e2e));
             border: 1px solid var(--border-color, var(--palette-313244));
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             cursor: pointer;
             transition: all 0.2s ease;
             min-width: 200px;
@@ -29,13 +29,13 @@
         .org-avatar {
             width: 32px;
             height: 32px;
-            border-radius: 6px;
+            border-radius: var(--id-radius-sm);
             background: linear-gradient(135deg, var(--primary-color, var(--palette-89b4fa)), var(--secondary-color, var(--palette-cba6f7)));
             display: flex;
             align-items: center;
             justify-content: center;
             font-weight: 600;
-            font-size: var(--text-sm);
+            font-size: var(--id-text-sm);
             color: var(--text-on-primary, var(--palette-1e1e2e));
             flex-shrink: 0;
         }
@@ -52,7 +52,7 @@
 
         .org-name {
             font-weight: 500;
-            font-size: var(--text-sm);
+            font-size: var(--id-text-sm);
             color: var(--text-primary, var(--palette-cdd6f4));
             white-space: nowrap;
             overflow: hidden;
@@ -85,7 +85,7 @@
             min-width: 280px;
             background: var(--surface-color, var(--palette-1e1e2e));
             border: 1px solid var(--border-color, var(--palette-313244));
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             box-shadow: 0 8px 32px color-mix(in srgb, var(--palette-000000) 40%, transparent);
             z-index: var(--z-dropdown);
             opacity: 0;
@@ -123,9 +123,9 @@
             padding: 8px 12px;
             background: var(--input-bg, var(--palette-11111b));
             border: 1px solid var(--border-color, var(--palette-313244));
-            border-radius: 6px;
+            border-radius: var(--id-radius-sm);
             color: var(--text-primary, var(--palette-cdd6f4));
-            font-size: var(--text-xs);
+            font-size: var(--id-text-xs);
             outline: none;
             transition: border-color 0.2s ease;
         }
@@ -149,7 +149,7 @@
             align-items: center;
             gap: 12px;
             padding: 10px 12px;
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             cursor: pointer;
             transition: background 0.15s ease;
         }
@@ -169,13 +169,13 @@
         .org-item-avatar {
             width: 36px;
             height: 36px;
-            border-radius: 6px;
+            border-radius: var(--id-radius-sm);
             background: linear-gradient(135deg, var(--primary-color, var(--palette-89b4fa)), var(--secondary-color, var(--palette-cba6f7)));
             display: flex;
             align-items: center;
             justify-content: center;
             font-weight: 600;
-            font-size: var(--text-sm);
+            font-size: var(--id-text-sm);
             color: var(--text-on-primary, var(--palette-1e1e2e));
             flex-shrink: 0;
         }
@@ -191,7 +191,7 @@
 
         .org-item-name {
             font-weight: 500;
-            font-size: var(--text-sm);
+            font-size: var(--id-text-sm);
             color: var(--text-primary, var(--palette-cdd6f4));
             white-space: nowrap;
             overflow: hidden;
@@ -209,7 +209,7 @@
         .org-item-role {
             padding: 2px 6px;
             background: var(--surface-hover, var(--palette-313244));
-            border-radius: 4px;
+            border-radius: var(--id-radius-sm);
             font-size: var(--text-2xs);
             text-transform: uppercase;
             letter-spacing: 0.3px;
@@ -250,9 +250,9 @@
             padding: 10px 12px;
             background: transparent;
             border: none;
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             color: var(--text-primary, var(--palette-cdd6f4));
-            font-size: var(--text-xs);
+            font-size: var(--id-text-xs);
             cursor: pointer;
             transition: background 0.15s ease;
             text-decoration: none;
@@ -321,7 +321,7 @@
             height: 18px;
             padding: 0 5px;
             background: var(--palette-f38ba8);
-            border-radius: 9px;
+            border-radius: var(--id-radius-sm);
             font-size: var(--text-2xs);
             font-weight: 600;
             color: var(--palette-1e1e2e);
@@ -346,7 +346,7 @@
                 right: 16px;
                 top: auto;
                 bottom: 16px;
-                border-radius: 16px;
+                border-radius: var(--id-radius-panel);
             }
         }
     

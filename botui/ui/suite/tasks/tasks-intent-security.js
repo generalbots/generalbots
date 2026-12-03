@@ -89,7 +89,7 @@ if (typeof TasksIntentSecurity === "undefined") {
           const meta = document.createElement("div");
           meta.setAttribute(
             "style",
-            "margin-top:8px;color:#666;font-size:13px;",
+            "margin-top:8px;color:#666;font-size: var(--id-text-xs);",
           );
           meta.innerHTML =
             S.t("tasks-intent-task-id", "Task ID:") +

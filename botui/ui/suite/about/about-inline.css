@@ -9,7 +9,7 @@
     margin-bottom: 3rem;
     padding: 2rem;
     background: linear-gradient(135deg, var(--surface) 0%, var(--surface-hover) 100%);
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     border: 1px solid var(--border);
 }
 
@@ -45,7 +45,7 @@
     padding: 0.5rem 1rem;
     background: var(--primary);
     color: var(--primary-contrast, var(--palette-000000));
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     font-weight: 600;
 }
 
@@ -70,7 +70,7 @@
     padding: 1.5rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     text-align: center;
     transition: all 0.2s;
 }
@@ -89,7 +89,7 @@
     align-items: center;
     justify-content: center;
     background: var(--primary-light, color-mix(in srgb, var(--palette-d4f505) 10%, transparent));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     color: var(--primary);
 }
 
@@ -123,7 +123,7 @@
     margin-bottom: 2rem;
     padding: 1.5rem;
     background: var(--surface);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     border: 1px solid var(--border);
 }
 
@@ -149,7 +149,7 @@
 
 .feature-badge {
     padding: 0.4rem 0.8rem;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.85rem;
     font-weight: 500;
     font-family: monospace;
@@ -186,7 +186,7 @@
 .tree-container {
     padding: 1.5rem;
     background: var(--surface);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     border: 1px solid var(--border);
     text-align: center;
     overflow-x: auto;
@@ -213,7 +213,7 @@
     flex-direction: column;
     padding: 1rem;
     background: var(--surface);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border);
 }
 
@@ -256,7 +256,7 @@
     padding: 0.75rem 1.5rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--text);
     text-decoration: none;
     font-weight: 500;
@@ -328,7 +328,7 @@ button.resource-link {
     padding: 1rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.8rem;
     line-height: 1.5;
 }

@@ -13,12 +13,12 @@
     padding: 12px 16px;
     border-bottom: 1px solid color-mix(in srgb, var(--id-ink) 8%, transparent);
 }
-.gb-recycle .recycle-toolbar h2 { margin: 0; font-size: var(--text-md); }
+.gb-recycle .recycle-toolbar h2 { margin: 0; font-size: var(--id-text-md); }
 .gb-recycle .recycle-empty-btn {
     background: var(--palette-ef4444);
     color: var(--id-surface-solid);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 7px 14px;
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -27,7 +27,7 @@
 .gb-recycle .recycle-refresh {
     background: transparent;
     border: 1px solid color-mix(in srgb, var(--id-ink) 20%, transparent);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 7px 14px;
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -40,10 +40,10 @@
     gap: 12px;
     background: var(--card-bg, var(--id-surface-solid));
     border: 1px solid color-mix(in srgb, var(--id-ink) 8%, transparent);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     padding: 10px 14px;
     margin-bottom: 8px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 .gb-recycle .recycle-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gb-recycle .recycle-time { font-size: var(--text-2xs); color: var(--palette-9ca3af); }
@@ -51,7 +51,7 @@
     background: var(--palette-3b82f6);
     color: var(--id-surface-solid);
     border: none;
-    border-radius: 7px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 12px;
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -60,7 +60,7 @@
     text-align: center;
     color: var(--palette-9ca3af);
     padding: 60px 0;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 @media (prefers-color-scheme: dark) {

@@ -25,7 +25,7 @@
     height: 100%;
     min-width: 0;
     min-height: 0;
-    border-radius: 14px;
+    border-radius: var(--id-radius-control);
     background: var(--gb-surface, var(--id-surface-solid));
     box-shadow: 0 24px 64px color-mix(in srgb, var(--palette-0f172a) 35%, transparent);
     overflow: hidden;

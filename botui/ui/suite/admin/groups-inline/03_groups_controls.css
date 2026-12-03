@@ -5,7 +5,7 @@
     padding: 8px;
     cursor: pointer;
     color: var(--text-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .close-btn:hover {
@@ -20,8 +20,8 @@
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }
@@ -35,8 +35,8 @@
     background: var(--palette-ef4444);
     color: white;
     border: none;
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }
@@ -87,7 +87,7 @@
 .page-btn {
     padding: 8px 14px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
     color: var(--text);
     cursor: pointer;
@@ -100,7 +100,7 @@
 .page-btn.active {
     background: var(--primary);
     border-color: var(--primary);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 /* Responsive */

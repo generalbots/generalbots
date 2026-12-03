@@ -14,9 +14,9 @@
   background: var(--sheet-bg-elevated, var(--palette-1e293b));
   color: var(--sheet-fg, var(--palette-f8fafc));
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   box-shadow: 0 18px 48px color-mix(in srgb, var(--id-ink) 45%, transparent);
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .ss-ctrl-header {
@@ -30,7 +30,7 @@
 
 .ss-ctrl-header h2 {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   font-weight: 600;
 }
 
@@ -38,7 +38,7 @@
   background: none;
   border: none;
   color: var(--sheet-muted, var(--palette-94a3b8));
-  font-size: var(--text-2xl);
+  font-size: var(--id-text-2xl);
   line-height: 1;
   cursor: pointer;
   padding: 0 4px;
@@ -122,7 +122,7 @@
 .ss-ctrl-input {
   padding: 6px 8px;
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   background: var(--sheet-bg, var(--palette-0f172a));
   color: var(--sheet-fg, var(--palette-f8fafc));
   font-size: var(--text-2xs);
@@ -133,7 +133,7 @@
 .ss-ctrl-button-small {
   padding: 6px 12px;
   border: 1px solid var(--id-accent);
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   background: var(--id-accent);
   color: var(--id-surface-solid);
   cursor: pointer;
@@ -155,7 +155,7 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   padding: 10px;
 }
 
@@ -179,7 +179,7 @@
 .ss-ctrl-empty {
   padding: 6px 8px;
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   overflow-wrap: anywhere;
 }
@@ -191,9 +191,9 @@
 .ss-ctrl-watermark {
   padding: 18px;
   border: 1px dashed var(--palette-64748b);
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   color: var(--sheet-muted, var(--palette-94a3b8));
-  font-size: var(--text-xl);
+  font-size: var(--id-text-xl);
   text-align: center;
   opacity: 0.7;
 }
@@ -214,7 +214,7 @@
 .ss-ctrl-badge-approved,
 .ss-ctrl-badge-blocked {
   padding: 2px 6px;
-  border-radius: 10px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
 }
 
@@ -245,7 +245,7 @@
 .ss-ctrl-snapshot-badge {
   padding: 8px 10px;
   border: 1px solid var(--sheet-border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   font-family: monospace;
   font-size: var(--text-2xs);
 }

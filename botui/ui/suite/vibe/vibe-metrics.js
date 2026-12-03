@@ -101,19 +101,19 @@ window.VibeMetrics = window.VibeMetrics || {
             '<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px;">';
         cells.forEach((c) => {
             html +=
-                '<div style="background: var(--bg, #0d1117); border: 1px solid var(--border, #222); border-radius: 8px; padding: 10px 8px; text-align: center;">' +
-                '<div style="font-size: 18px; font-weight: 700; color: ' +
+                '<div style="background: var(--bg, #0d1117); border: 1px solid var(--border, #222); border-radius: var(--id-radius-sm); padding: 10px 8px; text-align: center;">' +
+                '<div style="font-size: var(--id-text-lg); font-weight: 700; color: ' +
                 (c.cls === "vm-bad" ? "#f77" : "var(--accent, #84d669)") +
                 ';">' +
                 this.esc(c.value) +
                 "</div>" +
-                '<div style="font-size: 10px; color: var(--text-muted, #888); margin-top: 2px;">' +
+                '<div style="font-size: var(--id-text-xs); color: var(--text-muted, #888); margin-top: 2px;">' +
                 this.esc(c.label) +
                 "</div></div>";
         });
         html += "</div>";
         html +=
-            '<div style="display: flex; gap: 16px; font-size: 11px; color: var(--text-muted, #888); border-bottom: 1px solid var(--border, #222); padding-bottom: 8px; margin-bottom: 8px;">';
+            '<div style="display: flex; gap: 16px; font-size: var(--id-text-xs); color: var(--text-muted, #888); border-bottom: 1px solid var(--border, #222); padding-bottom: 8px; margin-bottom: 8px;">';
         extras.forEach((e) => {
             html +=
                 "<span><strong style='color: var(--text, var(--id-gray-100));'>" +
@@ -130,7 +130,7 @@ window.VibeMetrics = window.VibeMetrics || {
             html += '<div style="color: var(--text-muted, #888);">No runs recorded yet.</div>';
         } else {
             html +=
-                '<div style="font-size: 11px; font-weight: 700; color: var(--text-muted, #888); text-transform: uppercase; margin: 8px 0 6px;">By use case</div>';
+                '<div style="font-size: var(--id-text-xs); font-weight: 700; color: var(--text-muted, #888); text-transform: uppercase; margin: 8px 0 6px;">By use case</div>';
             keys.forEach((uc) => {
                 const u = byUseCase[uc] || {};
                 const ut = u.total_runs || 0;
@@ -139,7 +139,7 @@ window.VibeMetrics = window.VibeMetrics || {
                 const pct = ut > 0 ? Math.round((ud / ut) * 100) : 0;
                 html +=
                     '<div style="margin-bottom: 8px;">' +
-                    '<div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px;">' +
+                    '<div style="display: flex; justify-content: space-between; font-size: var(--id-text-xs); margin-bottom: 3px;">' +
                     "<span>" +
                     this.esc(uc.replace(/_/g, " ")) +
                     "</span>" +

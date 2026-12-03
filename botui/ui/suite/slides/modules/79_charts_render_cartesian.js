@@ -75,11 +75,11 @@
     shapes.push(U.shape("g", { "class": "gbch-secondary-axis" }, undefined, [
       U.shape("line", {
         x1: Math.round(axisX), y1: ctx.plot.y, x2: Math.round(axisX),
-        y2: Math.round(ctx.plot.y + ctx.plot.h), stroke: "#64748b", "class": "gbch-axis-line"
+        y2: Math.round(ctx.plot.y + ctx.plot.h), stroke: S.axisColor(), "class": "gbch-axis-line"
       }),
       U.shape("text", {
         x: Math.round(axisX - 4), y: ctx.plot.y + 10, "text-anchor": "end",
-        "class": "gbch-axis-title gbch-axis-title-secondary", fill: "#64748b", "font-size": 10
+        "class": "gbch-axis-title gbch-axis-title-secondary", fill: S.axisColor(), "font-size": S.axisSize()
       }, ctx.chart.axisTitles.y2)
     ]));
     return shapes;
@@ -100,21 +100,21 @@
       shapes.push(U.shape("rect", {
         x: Math.round(center - step / 2), y: Math.round(y),
         width: Math.max(1, Math.round(step)), height: Math.round(height),
-        fill: value < 0 ? "#ef4444" : ctx.colors[0], "class": "gbch-waterfall",
+        fill: value < 0 ? (S.negativeColor() || ctx.colors[0]) : ctx.colors[0], "class": "gbch-waterfall",
         "data-category": index
       }));
       if (index < centers.length - 1) {
         shapes.push(U.shape("line", {
           x1: Math.round(center + step / 2), y1: Math.round(U.scaleY(cumulative, ctx)),
           x2: Math.round(centers[index + 1] - step / 2), y2: Math.round(U.scaleY(cumulative, ctx)),
-          stroke: "#94a3b8", "stroke-dasharray": "3 2", "class": "gbch-waterfall-connector"
+          stroke: S.axisColor(), "stroke-dasharray": "3 2", "class": "gbch-waterfall-connector"
         }));
       }
       U.dataLabel(shapes, center, y, value, ctx);
     });
     shapes.push(U.shape("line", {
       x1: ctx.plot.x, y1: Math.round(baseline), x2: ctx.plot.x + ctx.plot.w,
-      y2: Math.round(baseline), stroke: "#94a3b8", "class": "gbch-baseline"
+      y2: Math.round(baseline), stroke: S.axisColor(), "class": "gbch-baseline"
     }));
     return shapes;
   };
@@ -157,29 +157,29 @@
         var y = plot.y + (plot.h / 4) * i;
         root.children.push(U.shape("line", {
           x1: plot.x, y1: Math.round(y), x2: plot.x + plot.w, y2: Math.round(y),
-          stroke: "#e2e8f0", "class": "gbch-gridline"
+          stroke: S.gridColor(), "class": "gbch-gridline"
         }));
       }
     }
     if (def.type !== "pie" && def.type !== "donut") {
       root.children.push(U.shape("line", {
         x1: plot.x, y1: plot.y, x2: plot.x, y2: plot.y + plot.h,
-        stroke: "#94a3b8", "class": "gbch-axis-line"
+        stroke: S.axisColor(), "class": "gbch-axis-line"
       }));
       root.children.push(U.shape("text", {
         x: plot.x + plot.w / 2, y: height - 8, "text-anchor": "middle",
-        "class": "gbch-axis-title", fill: "#475569", "font-size": 11
+        "class": "gbch-axis-title", fill: S.axisColor(), "font-size": S.axisSize()
       }, def.axisTitles.x));
       root.children.push(U.shape("text", {
         x: 12, y: plot.y + plot.h / 2, "text-anchor": "middle",
-        "class": "gbch-axis-title", fill: "#475569", "font-size": 11,
+        "class": "gbch-axis-title", fill: S.axisColor(), "font-size": S.axisSize(),
         transform: "rotate(-90 12 " + (plot.y + plot.h / 2) + ")"
       }, def.axisTitles.y));
     }
     if (def.title) {
       root.children.push(U.shape("text", {
         x: width / 2, y: 24, "text-anchor": "middle", "class": "gbch-title",
-        fill: "#0f172a", "font-size": 15, "font-family": S.font(theme, "title")
+        fill: S.titleColor(), "font-size": S.titleSize(), "font-family": S.font(theme, "title")
       }, def.title));
     }
     root.children.push(U.shape("g", { "class": "gbch-plot" }, undefined, shapes));
@@ -193,7 +193,7 @@
         }));
         legend.children.push(U.shape("text", {
           x: x + 14, y: height - 19, "class": "gbch-legend-label",
-          fill: "#334155", "font-size": 10
+          fill: S.labelColor(), "font-size": S.labelSize()
         }, series.name));
       });
       root.children.push(legend);

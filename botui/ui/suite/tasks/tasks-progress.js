@@ -63,7 +63,7 @@ function updateProgressUI(data) {
           <div class="result-progress">
             <div class="result-progress-bar" style="width: ${percent}%"></div>
           </div>
-          <div style="margin-top:8px;font-size:12px;color:var(--sentient-text-muted);">
+          <div style="margin-top:8px;font-size: var(--id-text-xs);color:var(--id-gray-400);">
             Step ${escapeProgressText(data.current_step)}/${escapeProgressText(data.total_steps)} (${percent}%)
           </div>
         </div>

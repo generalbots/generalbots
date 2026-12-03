@@ -40,7 +40,7 @@
     min-height: 34px;
     padding: 0 14px;
     gap: 6px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--surface-2, var(--surface, var(--id-surface-solid)));
     border: 1px solid var(--border, var(--border-color, var(--palette-d0d0d0)));
     color: var(--text, var(--palette-333333));
@@ -85,7 +85,7 @@ form.input-container {
     align-items: flex-end;
     gap: 6px;
     padding: 7px 7px 7px 8px;
-    border-radius: 28px;
+    border-radius: var(--id-radius-hero);
     border: 1px solid var(--border, var(--border-color, var(--palette-d0d0d0)));
     background: var(--surface-2, var(--surface, var(--id-surface-solid)));
     box-shadow:
@@ -116,7 +116,7 @@ textarea#messageInput {
     border-radius: 0;
     background: transparent;
     color: var(--text, var(--palette-222222));
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     line-height: 1.45;
     resize: none;
 }
@@ -158,7 +158,7 @@ textarea#messageInput {
     padding: 0 12px;
     margin-bottom: 2px;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: transparent;
     color: var(--text-secondary, var(--palette-888888));
     font-size: var(--text-2xs);
@@ -190,7 +190,7 @@ textarea#messageInput {
     align-items: center;
     justify-content: center;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: transparent;
     color: var(--text-secondary, var(--palette-888888));
     cursor: pointer;
@@ -246,7 +246,7 @@ textarea#messageInput {
     max-width: 116px;
     padding: 0 10px;
     margin-bottom: 2px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     border: 1px solid var(--border, var(--border-color, var(--palette-d0d0d0)));
     background: transparent;
     color: var(--text-secondary, var(--palette-888888));

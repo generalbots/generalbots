@@ -60,7 +60,7 @@
     .docs-toolbar .toolbar-center,
     .docs-toolbar .toolbar-right { flex: 0 0 auto; }
     .docs-title-input {
-        font-size: var(--text-md) !important;
+        font-size: var(--id-text-md) !important;
         min-height: 44px;
         min-width: 150px;
         max-width: 55vw;
@@ -88,12 +88,12 @@
         min-height: calc(100vh - 120px);
         margin: 8px auto !important;
         padding: 20px 16px calc(24px + var(--gb-vv-bottom, 0px)) !important;
-        font-size: var(--text-md);
+        font-size: var(--id-text-md);
         box-sizing: border-box;
     }
-    article.docs-doc-view h1 { font-size: var(--text-xl); }
-    article.docs-doc-view h2 { font-size: var(--text-lg); }
-    article.docs-doc-view h3 { font-size: var(--text-md); }
+    article.docs-doc-view h1 { font-size: var(--id-text-xl); }
+    article.docs-doc-view h2 { font-size: var(--id-text-lg); }
+    article.docs-doc-view h3 { font-size: var(--id-text-md); }
     article.docs-doc-view pre { max-width: 100%; }
     .docs-content { min-width: 0; overflow-x: hidden; }
 

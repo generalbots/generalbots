@@ -42,7 +42,7 @@
 }
 
 .vdi-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -62,7 +62,7 @@
     font-size: var(--text-2xs);
     padding: 4px 10px;
     background: var(--vdi-bg);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     color: var(--vdi-accent);
     border: 1px solid var(--vdi-border);
 }
@@ -106,7 +106,7 @@
 }
 
 .vdi-connections-header h2 {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 500;
     margin: 0;
 }
@@ -114,7 +114,7 @@
 .badge {
     font-size: var(--text-2xs);
     padding: 2px 8px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: var(--vdi-bg);
     color: var(--vdi-text-muted);
 }
@@ -147,14 +147,14 @@
 }
 
 .connection-card-name {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
 }
 
 .connection-card-protocol {
     font-size: var(--text-2xs);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: var(--vdi-primary);
     color: white;
     text-transform: uppercase;
@@ -227,7 +227,7 @@
 .status-badge {
     font-size: var(--text-2xs);
     padding: 3px 10px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     font-weight: 500;
 }
 
@@ -325,14 +325,14 @@
 
 .modal-header h3 {
     margin: 0;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
 }
 
 .btn-close {
     background: none;
     border: none;
     color: var(--vdi-text-muted);
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     cursor: pointer;
     padding: 0 4px;
 }
@@ -381,7 +381,7 @@
 .toast {
     padding: 10px 16px;
     border-radius: var(--vdi-radius);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     animation: slideIn 0.3s ease;
     max-width: 360px;
 }

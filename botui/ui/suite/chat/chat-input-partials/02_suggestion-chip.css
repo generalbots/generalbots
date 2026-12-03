@@ -7,7 +7,7 @@
   padding: 5px 10px;
   background: var(--surface, var(--id-surface-solid));
   border: 1px solid var(--border, var(--border-color, var(--palette-d0d0d0)));
-  border-radius: 16px;
+  border-radius: var(--id-radius-panel);
   color: var(--palette-333333);
   font-size: var(--text-2xs);
   cursor: pointer;
@@ -75,7 +75,7 @@ form.input-container {
     gap: 12px;
     background: transparent;
     border: 1px solid var(--border, var(--border-color, var(--palette-d0d0d0)));
-    border-radius: 24px;
+    border-radius: var(--id-radius-hero);
     padding: 8px 16px;
     transition:
         border-color 0.2s ease,
@@ -92,7 +92,7 @@ form.input-container {
     background: none;
     border: none;
     color: var(--text, var(--palette-e5e5e5));
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     outline: none;
     padding: 4px 0;
 }
@@ -116,7 +116,7 @@ form.input-container {
     justify-content: center;
     cursor: pointer;
     transition: all 0.2s ease;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
 }
 
 /* #1593 — web-search switch. Two visible states, a label that never depends
@@ -127,7 +127,7 @@ form.input-container {
     gap: 6px;
     height: 32px;
     padding: 0 10px;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     border: 1px solid var(--border, var(--palette-d0d0d0));
     background: transparent;
     color: var(--accent, var(--palette-2563eb));
@@ -169,7 +169,7 @@ form.input-container {
 
 #sendBtn {
     background: var(--accent, var(--palette-2563eb));
-    color: white;
+    color: var(--id-on-accent);
 }
 
 #voiceBtn {
@@ -265,7 +265,7 @@ textarea#messageInput {
     margin-top: 10px;
     padding: 6px 14px;
     border: 1px solid var(--border, var(--palette-d0d0d0));
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--surface, var(--id-surface-solid));
     color: var(--text, var(--palette-222222));
     font-size: var(--text-2xs);

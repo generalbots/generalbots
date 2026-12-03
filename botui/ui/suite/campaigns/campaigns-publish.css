@@ -6,7 +6,7 @@
 }
 .studio-ai-status {
     color: var(--palette-8b5cf6);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     margin-bottom: 12px;
 }
 
@@ -34,7 +34,7 @@
     position: relative;
     width: 120px;
     border: 1px solid var(--border, var(--palette-333333));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     background: var(--surface-2, var(--palette-111827));
 }
@@ -61,7 +61,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     cursor: pointer;
     color: var(--text, var(--palette-e2e8f0));
 }

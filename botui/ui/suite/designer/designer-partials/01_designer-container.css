@@ -55,12 +55,12 @@
   border: 1px solid var(--border, var(--palette-334155));
   color: var(--text, var(--palette-f8fafc));
   padding: 6px 12px;
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   transition: all 0.15s;
 }
 
@@ -82,7 +82,7 @@
   max-height: 500px;
   background: var(--surface, var(--palette-1e293b));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 12px;
+  border-radius: var(--id-radius-control);
   box-shadow: 0 8px 32px color-mix(in srgb, var(--palette-000000) 40%, transparent);
   z-index: var(--z-dropdown);
   display: none;
@@ -111,7 +111,7 @@
 
 .magic-header h3 {
   flex: 1;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
   font-weight: 600;
 }
 
@@ -152,7 +152,7 @@
 .magic-suggestion {
   background: var(--surface-hover, var(--palette-334155));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   padding: 12px;
   margin-bottom: 12px;
 }
@@ -167,7 +167,7 @@
 .magic-suggestion-icon {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -180,7 +180,7 @@
 
 .magic-suggestion-title {
   font-weight: 600;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 
 .magic-suggestion-desc {
@@ -192,10 +192,10 @@
 .magic-suggestion-apply {
   margin-top: 10px;
   background: var(--primary, var(--palette-a855f7));
-  color: white;
+  color: var(--id-on-accent);
   border: none;
   padding: 6px 12px;
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   cursor: pointer;
 }
@@ -256,7 +256,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   cursor: grab;
   transition: all 0.15s;
   margin-bottom: 4px;
@@ -278,17 +278,17 @@
 .toolbox-icon {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
   font-weight: 600;
   color: var(--bg, var(--palette-0f172a));
 }
 
 .node-item-name {
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   font-weight: 500;
   color: var(--text, var(--palette-f8fafc));
 }
@@ -310,7 +310,7 @@
 }
 
 .toolbox-name {
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   font-weight: 500;
   margin-bottom: 2px;
 }
@@ -361,7 +361,7 @@
   max-width: 280px;
   background: var(--surface, var(--palette-1e293b));
   border: 2px solid var(--border, var(--palette-334155));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   cursor: move;
   user-select: none;
   box-shadow: 0 4px 12px var(--id-overlay);
@@ -382,7 +382,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
   font-weight: 600;
   font-size: var(--text-2xs);
   text-transform: uppercase;
@@ -398,7 +398,7 @@
 .node-header.send { background: var(--node-send); color: var(--bg, var(--palette-0f172a)); }
 .node-header.get { background: var(--info, var(--palette-06b6d4)); color: var(--bg, var(--palette-0f172a)); }
 .node-header.wait { background: var(--warning, var(--palette-f59e0b)); color: var(--bg, var(--palette-0f172a)); }
-.node-header.switch { background: var(--primary, var(--palette-3b82f6)); color: white; }
+.node-header.switch { background: var(--primary, var(--palette-3b82f6)); color: var(--id-on-accent); }
 
 .node-header svg {
   width: 14px;
@@ -429,7 +429,7 @@
   width: 100%;
   background: var(--surface-hover, var(--palette-334155));
   border: 1px solid var(--border, var(--palette-334155));
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
   padding: 6px 8px;
   color: var(--text, var(--palette-f8fafc));
   font-size: var(--text-2xs);

@@ -9,7 +9,7 @@
 
             .form-label {
                 display: block;
-                font-size: var(--text-xs);
+                font-size: var(--id-text-xs);
                 color: var(--text-secondary);
                 margin-bottom: 6px;
             }
@@ -19,10 +19,10 @@
                 width: 100%;
                 padding: 10px 14px;
                 border: 1px solid var(--border-color);
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 background: var(--bg-tertiary);
                 color: var(--text-primary);
-                font-size: var(--text-sm);
+                font-size: var(--id-text-sm);
             }
 
             .form-input:focus,
@@ -41,7 +41,7 @@
                 align-items: center;
                 gap: 12px;
                 padding: 12px;
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 cursor: pointer;
                 transition: background 0.2s;
             }
@@ -82,7 +82,7 @@
                 padding: 12px 20px;
                 background: var(--surface, var(--palette-1e293b));
                 border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 8px;
+                border-radius: var(--id-radius-sm);
                 display: flex;
                 align-items: center;
                 gap: 12px;

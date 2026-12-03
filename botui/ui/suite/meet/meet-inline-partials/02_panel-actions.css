@@ -28,7 +28,7 @@
         padding: 0.5rem 0.75rem;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         color: var(--text);
         font-size: 0.875rem;
     }
@@ -62,7 +62,7 @@
         padding: 0.75rem 1rem;
         background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
         border: none;
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         color: white;
         font-size: var(--text-2xs);
         cursor: pointer;
@@ -117,7 +117,7 @@
 
     .modal-content {
         background: var(--surface);
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         width: 100%;
         max-width: 480px;
         max-height: 90vh;
@@ -160,7 +160,7 @@
         padding: 0.625rem 0.75rem;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         color: var(--text);
         font-size: 0.875rem;
     }
@@ -197,7 +197,7 @@
     .preview-container {
         position: relative;
         background: var(--palette-000000);
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         overflow: hidden;
         aspect-ratio: 16 / 9;
         margin-top: 1rem;
@@ -245,7 +245,7 @@
         padding: 0.5rem;
         background: var(--surface-hover);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         color: var(--text);
         cursor: pointer;
         transition: background 0.2s;
@@ -270,7 +270,7 @@
         gap: 0.5rem;
         padding: 0.5rem;
         background: var(--surface);
-        border-radius: 9999px;
+        border-radius: var(--id-radius-pill);
         box-shadow: 0 4px 12px var(--id-overlay);
         z-index: var(--z-sticky);
     }

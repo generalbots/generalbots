@@ -3,7 +3,7 @@
 .activity-list {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     overflow: hidden;
 }
 
@@ -35,7 +35,7 @@
 }
 
 .activity-text {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .activity-text strong {
@@ -57,7 +57,7 @@
 .health-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 16px;
 }
 
@@ -69,7 +69,7 @@
 }
 
 .health-card-title {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
 }
 
@@ -90,7 +90,7 @@
 }
 
 .health-value {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     font-weight: 700;
 }
 
@@ -103,7 +103,7 @@
 .modal {
     padding: 0;
     border: none;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     background: var(--surface);
     box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 25%, transparent);
     max-width: 480px;
@@ -127,7 +127,7 @@
 }
 
 .modal-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -138,7 +138,7 @@
     padding: 8px;
     cursor: pointer;
     color: var(--text-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     transition: all 0.2s;
 }
 
@@ -157,7 +157,7 @@
 
 .form-group label {
     display: block;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     margin-bottom: 8px;
 }
@@ -168,10 +168,10 @@
     width: 100%;
     padding: 10px 14px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg);
     color: var(--text);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     box-sizing: border-box;
 }
 
@@ -200,7 +200,7 @@
     padding: 16px 24px;
     border-top: 1px solid var(--border);
     background: var(--surface-hover);
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--id-radius-panel) var(--id-radius-panel);
 }
 
 /* .btn-primary uses the shared pattern from components.css + assistant-skin.css. */
@@ -214,11 +214,11 @@
 }
 .gb-admin-metric-card {
     border: 1px solid var(--gb-border, var(--palette-d7dbe2));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 10px 12px;
 }
 .gb-admin-metric-label { font-size: var(--text-2xs); color: var(--gb-text-muted, var(--palette-57606a)); }
-.gb-admin-metric-value { font-size: var(--text-2xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.gb-admin-metric-value { font-size: var(--id-text-2xl); font-weight: 700; font-variant-numeric: tabular-nums; }
 .gb-admin-metric-hint { font-size: var(--text-2xs); color: var(--gb-text-muted, var(--palette-57606a)); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

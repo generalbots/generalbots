@@ -163,8 +163,8 @@ document.addEventListener("click", function (e) {
     var which = tab.dataset.sidebarTab;
     $$(".sidebar-tab").forEach(function (b) {
       b.classList.toggle("active", b === tab);
-      b.style.background = b === tab ? "#1e293b" : "#0f172a";
-      b.style.color = b === tab ? "#f8fafc" : "#94a3b8";
+      b.style.background = b === tab ? "var(--id-surface-alt)" : "var(--id-surface-solid)";
+      b.style.color = b === tab ? "var(--id-text)" : "var(--id-muted)";
     });
     $$(".sidebar-content").forEach(function (c) {
       c.style.display = c.dataset.sidebarContent === which ? "flex" : "none";

@@ -83,12 +83,12 @@ body {
     border: 1px solid var(--border-color);
     color: var(--text-primary);
     padding: 6px 12px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     transition: all 0.15s;
 }
 
@@ -144,7 +144,7 @@ body {
     align-items: center;
     gap: 10px;
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: grab;
     transition: all 0.15s;
     margin-bottom: 4px;
@@ -166,11 +166,11 @@ body {
 .toolbox-icon {
     width: 32px;
     height: 32px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--bg-primary);
 }
@@ -192,7 +192,7 @@ body {
 }
 
 .toolbox-name {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     margin-bottom: 2px;
 }
@@ -243,7 +243,7 @@ body {
     max-width: 280px;
     background: var(--bg-secondary);
     border: 2px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     cursor: move;
     user-select: none;
     box-shadow: 0 4px 12px var(--id-overlay);
@@ -264,7 +264,7 @@ body {
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     font-weight: 600;
     font-size: var(--text-2xs);
     text-transform: uppercase;
@@ -311,7 +311,7 @@ body {
     width: 100%;
     background: var(--bg-tertiary);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 8px;
     color: var(--text-primary);
     font-size: var(--text-2xs);
@@ -327,7 +327,7 @@ body {
     width: 100%;
     background: var(--bg-tertiary);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     padding: 6px 8px;
     color: var(--text-primary);
     font-size: var(--text-2xs);

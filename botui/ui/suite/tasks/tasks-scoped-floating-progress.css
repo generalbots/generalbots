@@ -9,17 +9,17 @@
 }
 
 .floating-progress-info #floating-progress-step {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary, var(--palette-a1a1a1));
 }
 
 .floating-progress-info #floating-progress-percent {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--primary, var(--palette-c5f82a));
     background: var(--primary-light, rgba(197, 248, 42, 0.15));
     padding: 2px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 
 .floating-progress-log {
@@ -27,7 +27,7 @@
     overflow-y: auto;
     background: transparent;
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 8px;
     font-family: monospace;
     font-size: var(--text-2xs);
@@ -62,7 +62,7 @@
     overflow-y: auto;
     background: transparent;
     border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 8px;
     margin-top: 8px;
     font-family: monospace;
@@ -100,7 +100,7 @@
     margin-bottom: 12px;
     padding: 12px;
     background: var(--surface-hover, var(--palette-1a1a1a));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border, var(--palette-2a2a2a));
 }
 
@@ -115,7 +115,7 @@
     grid-column: 1 / -1;
     background: var(--primary-light, rgba(197, 248, 42, 0.1));
     padding: 6px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     margin-top: 4px;
 }
 
@@ -173,7 +173,7 @@
 .floating-progress-terminal {
     background: var(--palette-0d1117);
     border: 1px solid var(--palette-30363d);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 

@@ -84,7 +84,7 @@
   font-size: var(--text-2xs);
   font-weight: 600;
   padding: .3rem .7rem;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
@@ -124,7 +124,7 @@
   text-transform: uppercase;
   letter-spacing: .05em;
   padding: .12rem .45rem;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background: var(--accent-dim);
   color: var(--muted);
 }
@@ -154,7 +154,7 @@
   color: var(--text);
   background: var(--bg2);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   padding: .45rem .55rem;
   resize: vertical;
   outline: none;

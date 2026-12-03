@@ -33,7 +33,7 @@ SlideCanvas.selectElement = function (el) {
   this.selectedId = el.dataset.id;
   $$(".sl-element", this.canvas).forEach(function (x) {
     var isSel = x === el;
-    x.style.outline = isSel ? "2px solid #3b82f6" : "none";
+    x.style.outline = isSel ? "2px solid var(--id-accent)" : "none";
     if (isSel) {
       self.addHandles(x);
     } else {
@@ -226,7 +226,7 @@ SlideCanvas.insertShape = function (type) {
   el.style.cssText = "position:absolute;left:"+x+"px;top:"+y+"px;width:120px;height:80px;"+
     "background:var(--id-accent);"+shapeStyle+
     "border:1px solid var(--id-hl-function);color:var(--id-gray-100);display:flex;align-items:center;justify-content:center;"+
-    "font-size:14px;transform:rotate(0deg);";
+    "font-size:var(--id-text-sm);transform:rotate(0deg);";
   this.canvas.appendChild(el);
   this.bindElement(el);
   this.selectElement(el);
@@ -238,7 +238,7 @@ SlideCanvas.insertShape = function (type) {
     shape_type: type,
     x: x, y: y, width: 120, height: 80,
     rotation: 0,
-    fill: "#3b82f6"
+    fill: (window.GBIdentityTokens && window.GBIdentityTokens.color("accent")) || ""
   };
   fetch("/api/slides/element/add", {
     method: "POST",

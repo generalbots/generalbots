@@ -1,7 +1,7 @@
 .theme-preview {
     width: 100%;
     aspect-ratio: 16/10;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border);
     overflow: hidden;
     display: flex;
