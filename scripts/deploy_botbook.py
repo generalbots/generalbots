@@ -22,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -93,6 +94,18 @@ def render_redirects() -> tuple[bool, bytes | None]:
     return True, payload
 
 
+def fetch(url: str, attempts: int = 8) -> bytes:
+    """Fetch through a short post-reload cache window."""
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            return urllib.request.urlopen(f"{url}?verify={int(time.time())}-{attempt}", timeout=30).read()
+        except Exception as error:  # pragma: no cover - network timing
+            last_error = error
+            time.sleep(3 * (attempt + 1))
+    raise RuntimeError(f"could not fetch {url}: {last_error}")
+
+
 def main() -> int:
     host = os.environ["DOCS_DEPLOY_HOST"]
     user = os.environ.get("DOCS_DEPLOY_USER", "root")
@@ -147,10 +160,19 @@ def main() -> int:
     finally:
         client.close()
 
-    deployed = urllib.request.urlopen(SITE, timeout=30).read()
+    deployed = fetch(SITE)
     if digest(deployed) != local_sha:
         print("deploy_botbook: deployed index does not match local build", file=sys.stderr)
         return 1
+
+    # Verify the new edition portal and one page from each book, not only the
+    # legacy root. A partially swapped tree must not pass as a successful publish.
+    for path in ("books/", "lite/en/", "standard/en/", "ops/en/", "dev/en/"):
+        data = fetch(SITE + path)
+        if b"<html" not in data.lower():
+            print(f"deploy_botbook: {path} did not return HTML", file=sys.stderr)
+            return 1
+
     print(f"deploy_botbook: verified {local_sha}")
 
     if redirects is None:
