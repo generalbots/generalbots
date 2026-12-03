@@ -225,6 +225,54 @@
                 </button>
             </div>
 
+            <!-- Filters + export (#3118): the grid and the download read the
+                 same filter state, so what is filtered on screen is exactly
+                 what the CSV/ZIP contains. -->
+            <form class="adv-search-form people-filters" id="people-filters" onsubmit="return false;">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="adv-search-name" data-i18n="people-search-name-contains">Name contains</label>
+                        <input type="text" id="adv-search-name" data-i18n-placeholder="people-search-name-placeholder" />
+                    </div>
+                    <div class="form-group">
+                        <label for="adv-search-email" data-i18n="attendant-channel-email">Email</label>
+                        <input type="email" id="adv-search-email" data-i18n-placeholder="people-search-email-placeholder" />
+                    </div>
+                    <div class="form-group">
+                        <label for="adv-search-company" data-i18n="crm-company">Company</label>
+                        <input type="text" id="adv-search-company" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="adv-search-title" data-i18n="people-search-job-title">Job title</label>
+                        <input type="text" id="adv-search-title" />
+                    </div>
+                    <div class="form-group">
+                        <label for="adv-search-tags" data-i18n="people-search-tags">Tags (comma separated)</label>
+                        <input type="text" id="adv-search-tags" data-i18n-placeholder="people-search-tags-placeholder" />
+                    </div>
+                    <div class="form-group">
+                        <label for="adv-search-source" data-i18n="attendant-source">Source</label>
+                        <select id="adv-search-source">
+                            <option value="" data-i18n="contacts-filter-all">All</option>
+                            <option value="manual" data-i18n="people-source-manual">Manual</option>
+                            <option value="linkedin" data-i18n="crm-source-linkedin">LinkedIn</option>
+                            <option value="import" data-i18n="people-source-csv-import">CSV import</option>
+                            <option value="crm" data-i18n="people-source-crm-sync">CRM sync</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" id="adv-search-run" class="btn btn-primary" data-i18n="action-search">Search</button>
+                    <button type="reset" class="btn btn-secondary" data-i18n="action-clear">Clear</button>
+                    <button type="button" class="btn btn-secondary" id="adv-search-export-csv" data-i18n="people-export-csv">Export CSV</button>
+                    <button type="button" class="btn btn-secondary" id="adv-search-export-pack" data-i18n="people-export-pack">Export pack (ZIP)</button>
+                    <button type="button" class="btn btn-secondary" id="adv-search-import-csv" data-i18n="people-import-csv">Import CSV</button>
+                    <input type="file" id="adv-search-import-input" accept=".csv" hidden />
+                </div>
+            </form>
+
             <!-- Contacts List -->
             <div class="contacts-list" id="contacts-list" role="region" aria-label="Contacts" data-i18n-aria-label="contacts-title" aria-live="polite">
                 <!-- Contacts will be loaded here -->

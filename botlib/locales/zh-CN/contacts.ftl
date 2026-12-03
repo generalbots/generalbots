@@ -391,3 +391,12 @@ people-search-tags-placeholder = vip, 合作伙伴, 潜在客户
 # -----------------------------------------------------------------------------
 people-load-error-title = 无法加载联系人
 people-load-error-desc = 联系人服务没有响应。请检查网络连接后重试。
+
+# -----------------------------------------------------------------------------
+# #3118 — filter-aware People export
+# -----------------------------------------------------------------------------
+people-export-csv = 导出 CSV
+people-export-pack = 导出打包文件 (ZIP)
+people-export-done = 已导出 { $count } 个联系人
+people-export-failed = 导出失败 (HTTP { $status })
+people-export-too-large = 此次导出包含 { $count } 个联系人，超过上限 { $max }

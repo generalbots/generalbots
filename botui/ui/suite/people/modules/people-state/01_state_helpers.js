@@ -7,12 +7,15 @@
             contacts: [],
             filters: {
                 name: "",
+                email: "",
                 company: "",
                 title: "",
                 tags: "",
                 source: "",
+                status: "",
 
             },
+            activeLetter: "all",
         };
 
         function snakeToCamel(key) {
@@ -70,7 +73,7 @@
         }
 
         async function apiFetch(path, options = {}) {
-            const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
+            const url = path.startsWith("http") || path.startsWith("/api/") ? path : `${API_BASE}${path}`;
             const opts = {
                 ...options,
                 headers: authHeaders({ "Content-Type": "application/json" }),
@@ -121,11 +124,30 @@
             }
         }
 
+        // #3118 — the grid and both exports build their query string here, so a
+        // filter can never apply to one and not the other.
+        function contactsQuery() {
+            const params = new URLSearchParams();
+            const f = state.filters || {};
+            const add = (key, value) => {
+                const text = String(value === null || value === undefined ? "" : value).trim();
+                if (text) params.set(key, text);
+            };
+            add("search", f.name);
+            add("email", f.email);
+            add("company", f.company);
+            add("title", f.title);
+            add("tags", f.tags);
+            add("source", f.source);
+            add("status", f.status);
+            return params;
+        }
+
         function applyFilters(list) {
             const f = state.filters;
             return list.filter((c) => {
-                if (f.company && (c.company || "").toLowerCase() !== f.company.toLowerCase()) return false;
-                if (f.title && (c.title || "").toLowerCase() !== f.title.toLowerCase()) return false;
+                if (f.company && !(c.company || "").toLowerCase().includes(f.company.toLowerCase())) return false;
+                if (f.title && !(c.title || "").toLowerCase().includes(f.title.toLowerCase())) return false;
                 if (f.source && c.source !== f.source) return false;
                 if (f.tags) {
                     const wanted = f.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
@@ -187,6 +209,7 @@
             state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
             toSnakeBody: toSnakeBody, normalizeContact: normalizeContact,
             applyFilters: applyFilters, applyLetter: applyLetter,
+            contactsQuery: contactsQuery,
             escapeHtml: escapeHtml, escapeAttr: escapeAttr,
             groupByLetter: groupByLetter, getInitials: getInitials,
             getAvatarColor: getAvatarColor,

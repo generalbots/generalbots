@@ -391,3 +391,12 @@ people-search-tags-placeholder = vip, partner, piombo
 # -----------------------------------------------------------------------------
 people-load-error-title = Impossibile caricare i contatti
 people-load-error-desc = Il servizio contatti non ha risposto. Controllare la connessione e riprovare.
+
+# -----------------------------------------------------------------------------
+# #3118 — filter-aware People export
+# -----------------------------------------------------------------------------
+people-export-csv = Esporta CSV
+people-export-pack = Esporta pacchetto (ZIP)
+people-export-done = Esportati { $count } contatti
+people-export-failed = Esportazione non riuscita (HTTP { $status })
+people-export-too-large = Questa esportazione conterrebbe { $count } contatti, oltre il limite di { $max }

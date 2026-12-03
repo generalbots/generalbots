@@ -391,3 +391,12 @@ people-search-tags-placeholder = vip, partenaire, prospect
 # -----------------------------------------------------------------------------
 people-load-error-title = Impossible de charger les contacts
 people-load-error-desc = Le service de contacts n'a pas répondu. Vérifiez votre connexion et réessayez.
+
+# -----------------------------------------------------------------------------
+# #3118 — filter-aware People export
+# -----------------------------------------------------------------------------
+people-export-csv = Exporter en CSV
+people-export-pack = Exporter le pack (ZIP)
+people-export-done = { $count } contacts exportés
+people-export-failed = Échec de l’exportation (HTTP { $status })
+people-export-too-large = Cette exportation contiendrait { $count } contacts, au-delà de la limite de { $max }

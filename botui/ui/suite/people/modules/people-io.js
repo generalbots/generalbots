@@ -17,28 +17,66 @@
     const scheduleMeeting = scope.scheduleMeeting;
     const apiFetch = scope.apiFetch;
     const toSnakeBody = scope.toSnakeBody;
+    const contactsQuery = scope.contactsQuery;
 
-        window.exportCsv = function() {
-            const rows = state.contacts.map((c) => [
-                c.firstName || "",
-                c.lastName || "",
-                c.email || "",
-                c.phone || "",
-                c.company || "",
-                c.title || "",
-            ]);
-            const header = ["first_name", "last_name", "email", "phone", "company", "title"];
-            const csv = [header, ...rows]
-                .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-                .join("\n");
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "contacts.csv";
-            a.click();
-            URL.revokeObjectURL(url);
+    function peopleT(key, fallback, params) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    }
+
+    /* #3118 — the export used to serialise `state.contacts`, i.e. whatever the
+     * browser had already loaded (the first 50 rows) with a 6-column layout and
+     * no filter but the name box. It now asks the server for every matching
+     * row, streaming the download with the caller's token. */
+    function exportParameters() {
+        const params = contactsQuery ? contactsQuery() : new URLSearchParams();
+        if (state.activeLetter && state.activeLetter !== "all") {
+            params.set("letter", state.activeLetter);
         }
+        return params.toString();
+    }
+
+    function exportFileName(format, headers) {
+        const disposition = headers.get("Content-Disposition") || "";
+        const match = /filename="([^"]+)"/.exec(disposition);
+        if (match) return match[1];
+        return format === "zip" ? "contacts.zip" : "contacts.csv";
+    }
+
+    async function downloadPeopleExport(format, button) {
+        if (button) button.disabled = true;
+        try {
+            const url = `/api/people/export.${format}?${exportParameters()}`;
+            const response = await fetch(url, { headers: scope.authHeaders({}) });
+            if (!response.ok) {
+                showPeopleIoNotice(peopleT("people-export-failed", "Export failed (HTTP {status})", { status: response.status }), "error");
+                return;
+            }
+            const total = response.headers.get("X-Total-Count") || "0";
+            const blob = await response.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = objectUrl;
+            link.download = exportFileName(format, response.headers);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(objectUrl);
+            showPeopleIoNotice(peopleT("people-export-done", "Exported {count} contacts", { count: total }), "success");
+        } catch (error) {
+            console.error("People export failed", error);
+            showPeopleIoNotice(peopleT("people-export-failed", "Export failed (HTTP {status})", { status: "?" }), "error");
+        } finally {
+            if (button) button.disabled = false;
+        }
+    }
+
+    window.exportCsv = function(button) {
+        return downloadPeopleExport("csv", button || document.getElementById("adv-search-export-csv"));
+    }
+
+    window.exportPack = function(button) {
+        return downloadPeopleExport("zip", button || document.getElementById("adv-search-export-pack"));
+    }
 
         function showPeopleIoNotice(message, kind) {
             if (window.GBToasts && typeof window.GBToasts.show === "function") {
@@ -170,6 +208,7 @@
         window.scheduleMeeting = scheduleMeeting;
         window.advancedSearch = advancedSearch;
         window.exportCsv = exportCsv;
+        window.exportPack = exportPack;
         window.importCsv = importCsv;
         window.mergeContacts = mergeContacts;
 })();

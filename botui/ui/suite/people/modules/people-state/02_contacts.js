@@ -15,10 +15,12 @@
             const host = document.getElementById("contacts-list");
             if (host && window.gbStates) window.gbStates.skeleton(host, "list");
             try {
-                const params = new URLSearchParams();
-                if (state.filters.name) params.set("search", state.filters.name);
-                const qs = params.toString();
-                const data = await apiFetch(qs ? `?${qs}` : "");
+                // #3118 — every filter goes to the server: the old call sent only
+                // `search`, so the other advanced-search fields never left the
+                // browser and the page stopped at the first 50 rows.
+                const params = scope.contactsQuery();
+                params.set("limit", "200");
+                const data = await apiFetch(`/api/people/directory?${params.toString()}`);
                 const list = Array.isArray(data) ? data : data.items || data.contacts || [];
                 state.contacts = list.map(normalizeContact);
                 renderContacts(applyLetter(applyFilters(state.contacts)));

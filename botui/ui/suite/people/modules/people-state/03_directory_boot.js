@@ -21,10 +21,12 @@
         }
 
         function bindAdvancedSearch() {
+            const form = document.querySelector(".adv-search-form");
             const runBtn = document.getElementById("adv-search-run");
             if (runBtn) {
                 runBtn.addEventListener("click", () => {
                     state.filters.name = (document.getElementById("adv-search-name") || {}).value || "";
+                    state.filters.email = (document.getElementById("adv-search-email") || {}).value || "";
                     state.filters.company = (document.getElementById("adv-search-company") || {}).value || "";
                     state.filters.title = (document.getElementById("adv-search-title") || {}).value || "";
                     state.filters.tags = (document.getElementById("adv-search-tags") || {}).value || "";
@@ -32,8 +34,24 @@
                     loadContacts();
                 });
             }
+            // #3118 — "Clear" must reset the filters the export reads too, not
+            // only the visible inputs; the reset event fires before the values
+            // are emptied, hence the deferred reload.
+            if (form) {
+                form.addEventListener("reset", () => {
+                    state.filters.name = "";
+                    state.filters.email = "";
+                    state.filters.company = "";
+                    state.filters.title = "";
+                    state.filters.tags = "";
+                    state.filters.source = "";
+                    window.setTimeout(loadContacts, 0);
+                });
+            }
             const exportBtn = document.getElementById("adv-search-export-csv");
-            if (exportBtn) exportBtn.addEventListener("click", exportCsv);
+            if (exportBtn) exportBtn.addEventListener("click", (event) => window.exportCsv(event.currentTarget));
+            const exportPackBtn = document.getElementById("adv-search-export-pack");
+            if (exportPackBtn) exportPackBtn.addEventListener("click", (event) => window.exportPack(event.currentTarget));
             const importBtn = document.getElementById("adv-search-import-csv");
             const importInput = document.getElementById("adv-search-import-input");
             if (importBtn && importInput) {
