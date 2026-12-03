@@ -5,11 +5,11 @@
 (function () {
   // #1644 — the fake canvas "screenshot" action was removed.
   var BROWSER_ACTIONS = {
-    open_url: { label: "Open a web page", icon: "🌐", needs_consent: true },
-    extract_text: { label: "Read page content", icon: "📄", needs_consent: true },
-    click_element: { label: "Click an element", icon: "👆", needs_consent: true },
-    fill_field: { label: "Fill a form field", icon: "✏️", needs_consent: true },
-    scroll: { label: "Scroll the page", icon: "📜", needs_consent: false },
+    open_url: { label: "Open a web page", icon: "globe", needs_consent: true },
+    extract_text: { label: "Read page content", icon: "file", needs_consent: true },
+    click_element: { label: "Click an element", icon: "cursor", needs_consent: true },
+    fill_field: { label: "Fill a form field", icon: "pencil", needs_consent: true },
+    scroll: { label: "Scroll the page", icon: "book", needs_consent: false },
   };
 
   var browserFrame = null;
@@ -186,9 +186,9 @@
     if (data.action_type !== "browser" && data.message_type !== "browser_action") return;
     var action = data.browser_action || data;
     if (!action.action) return;
-    var info = BROWSER_ACTIONS[action.action] || { label: action.action, icon: "🔧", needs_consent: true };
+    var info = BROWSER_ACTIONS[action.action] || { label: action.action, icon: "settings", needs_consent: true };
     if (info.needs_consent) {
-      var detail = info.icon + " " + info.label;
+      var detail = info.label;
       if (action.url) detail += ": " + action.url;
       if (action.selector) detail += " [" + action.selector + "]";
 
@@ -232,11 +232,11 @@
           card.querySelectorAll(".gb-consent-btn").forEach(function (b) { b.disabled = true; });
           card.classList.add("resolved");
           if (decision === "allow") {
-            card.innerHTML = '<div class="gb-consent-outcome"><span>✅</span> <span data-i18n="chat-str-allowed-executing"></span></div>';
+            card.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("check", 16) : "") + '</span> <span data-i18n="chat-str-allowed-executing"></span></div>';
             executeAction(action);
             if (window.GBSandbox) GBSandbox.removePending(consentReq.request_id);
           } else {
-            card.innerHTML = '<div class="gb-consent-outcome"><span>🚫</span> <span data-i18n="chat-str-denied-by-user"></span></div>';
+            card.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("ban", 16) : "") + '</span> <span data-i18n="chat-str-denied-by-user"></span></div>';
             sendResultToChat(action.action_id || consentReq.request_id, { status: "denied" });
             if (window.GBSandbox) GBSandbox.removePending(consentReq.request_id);
           }

@@ -139,7 +139,7 @@ Object.assign(window.VibeGraph, {
         box.innerHTML =
             `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
                 <b style="font-size:12px;">${this.esc(String(node.label || node.id))}</b>
-                <span style="cursor:pointer;opacity:.7;" id="vibeGraphDetailsClose">✕</span>
+                <span style="cursor:pointer;opacity:.7;display:inline-flex;" id="vibeGraphDetailsClose" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("close", 13) : "")}</span>
              </div>
              <div style="margin-bottom:6px;"><span style="background:${this.nodeColor(node)};border-radius:4px;padding:1px 7px;color:var(--id-surface-solid);font-size:10px;">${this.esc(node.node_type)}</span></div>
              <table style="border-collapse:collapse;width:100%;">${rows}</table>`;

@@ -36,7 +36,7 @@
     if (state.objectives.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <span class="empty-icon">🎯</span>
+          <span class="empty-icon" aria-hidden="true">${window.GBIcons ? window.GBIcons.html("target", 32) : ""}</span>
           <h3>No objectives yet</h3>
           <p>Create your first objective to start tracking goals</p>
           <button class="btn-primary" onclick="showCreateObjectiveModal()">

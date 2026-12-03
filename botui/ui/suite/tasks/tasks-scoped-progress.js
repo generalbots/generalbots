@@ -391,7 +391,7 @@ function addTaskCardToList(taskId, title, status) {
   const cardHtml = `
     <div class="task-card ${statusClass}" data-task-id="${taskId}" onclick="selectTask('${taskId}')">
       <div class="task-card-header">
-        <span class="task-card-icon">📋</span>
+        <span class="task-card-icon">${window.GBIcons ? window.GBIcons.html("clipboard", 16) : ""}</span>
         <span class="task-card-title">${escapeHtml(title)}</span>
       </div>
       <div class="task-card-meta">
@@ -405,9 +405,9 @@ function addTaskCardToList(taskId, title, status) {
         <span class="task-progress-percent">0%</span>
       </div>
       <div class="task-card-actions">
-        <button class="task-action-btn" title="Edit" onclick="event.stopPropagation(); editTask('${taskId}')">✏️</button>
-        <button class="task-action-btn" title="Complete" onclick="event.stopPropagation(); completeTask('${taskId}')">✓</button>
-        <button class="task-action-btn" title="Delete" onclick="event.stopPropagation(); deleteTask('${taskId}')">🗑</button>
+        <button class="task-action-btn" title="Edit" onclick="event.stopPropagation(); editTask('${taskId}')">${window.GBIcons ? window.GBIcons.html("pencil", 14) : ""}</button>
+        <button class="task-action-btn" title="Complete" onclick="event.stopPropagation(); completeTask('${taskId}')">${window.GBIcons ? window.GBIcons.html("check", 14) : ""}</button>
+        <button class="task-action-btn" title="Delete" onclick="event.stopPropagation(); deleteTask('${taskId}')">${window.GBIcons ? window.GBIcons.html("trash", 14) : ""}</button>
       </div>
     </div>
   `;

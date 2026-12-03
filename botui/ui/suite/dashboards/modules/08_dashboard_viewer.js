@@ -110,10 +110,10 @@
                         '<div class="widget-actions">' +
                         '<button class="btn-icon btn-sm" title="Edit" onclick="editWidget(\'' +
                         w.id +
-                        '\')">⚙️</button>' +
+                        '\')">' + (window.GBIcons ? window.GBIcons.html("settings", 14) : "") + '</button>' +
                         '<button class="btn-icon btn-sm" title="Remove" onclick="removeWidget(\'' +
                         w.id +
-                        '\')">✕</button>' +
+                        '\')">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' +
                         "</div>" +
                         "</div>" +
                         '<div class="widget-content">' +
@@ -127,23 +127,23 @@
 
     function renderWidgetContent(widget) {
         const icons = {
-            line_chart: "📈",
-            bar_chart: "📊",
-            pie_chart: "🥧",
-            area_chart: "📉",
-            scatter_plot: "⚬",
-            kpi: "🎯",
-            table: "📋",
-            gauge: "⏲️",
-            map: "🗺️",
-            text: "📝",
-            image: "🖼️",
-            iframe: "🔗",
+            line_chart: "trendUp",
+            bar_chart: "chart",
+            pie_chart: "chartPie",
+            area_chart: "trendDown",
+            scatter_plot: "dot",
+            kpi: "target",
+            table: "clipboard",
+            gauge: "timer",
+            map: "globe",
+            text: "note",
+            image: "image",
+            iframe: "link",
         };
         return (
             '<div class="widget-placeholder">' +
             '<span class="widget-icon">' +
-            (icons[widget.widget_type] || "📊") +
+            (window.GBIcons ? window.GBIcons.html(icons[widget.widget_type] || "chart", 22) : "") +
             "</span>" +
             '<span class="widget-type">' +
             escapeHtml(widget.widget_type || "") +

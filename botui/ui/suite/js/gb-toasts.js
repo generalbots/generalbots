@@ -102,7 +102,7 @@ const GBToasts = (() => {
       '<div class="gb-toast-icon">' + iconFor(kind) + "</div>" +
       '<div class="gb-toast-body"><div class="gb-toast-title">' + esc(title) + '</div><div class="gb-toast-msg">' + esc(message) + "</div></div>" +
       actionHtml +
-      '<button class="gb-toast-close" title="' + esc(tr("toast-dismiss", "Dismiss")) + '">✕</button>';
+      '<button class="gb-toast-close" title="' + esc(tr("toast-dismiss", "Dismiss")) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>';
     document.body.appendChild(toast);
     announceToast(title, message, kind);
     const closeBtn = toast.querySelector(".gb-toast-close");
@@ -133,12 +133,11 @@ const GBToasts = (() => {
   }
 
   function iconFor(kind) {
-    switch (kind) {
-      case "success": return "✓";
-      case "warning": return "⚠";
-      case "error": return "✕";
-      default: return "ℹ";
-    }
+    var name = kind === "success" ? "check"
+      : kind === "warning" ? "alert"
+      : kind === "error" ? "close"
+      : "bell";
+    return window.GBIcons ? window.GBIcons.html(name, 16) : "";
   }
 
   function esc(s) {

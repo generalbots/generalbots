@@ -168,7 +168,7 @@
 
             var close = document.createElement("span");
             close.className = "browser-vm-tab-close";
-            close.textContent = "\u00d7";
+            close.innerHTML = (window.GBIcons ? window.GBIcons.html("close", 13) : "");
             close.title = "Close VM tab";
             close.addEventListener("click", function (ev) {
                 ev.stopPropagation();

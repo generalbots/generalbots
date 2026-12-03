@@ -163,7 +163,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No communities yet</p>'; return; }
                 el.innerHTML = list.map(function(c){
                     return '<div class="community-item" data-community-id="' + c.id + '">'
-                        + '<span class="community-icon">' + escapeHtml(c.icon || '🌐') + '</span>'
+                        + '<span class="community-icon">' + (c.icon && window.GBIcons && window.GBIcons.names.indexOf(c.icon) >= 0 ? window.GBIcons.html(c.icon, 16) : (window.GBIcons ? window.GBIcons.html("globe", 16) : "")) + '</span>'
                         + '<span class="community-name">' + escapeHtml(c.name) + '</span>'
                         + '<span class="community-meta">' + c.member_count + ' members</span>'
                         + '</div>';

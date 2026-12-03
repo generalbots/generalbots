@@ -4,7 +4,7 @@
 <div class="botcoder-browser-container">
     <div class="botcoder-browser-sidebar">
         <div class="botcoder-browser-header">
-            <h3 data-i18n="browser-tests-title">🌐 Browser Tests</h3>
+            <h3><span data-icon="globe" aria-hidden="true"></span> <span data-i18n="browser-tests-title">Browser Tests</span></h3>
             <button class="botcoder-btn" onclick="initBrowser()" data-i18n="browser-new-session">New Session</button>
         </div>
         
@@ -25,9 +25,9 @@
     <div class="botcoder-browser-main">
         <div class="botcoder-browser-address-bar">
             <div class="botcoder-browser-nav">
-                <button class="botcoder-btn-icon">⬅</button>
-                <button class="botcoder-btn-icon">➡</button>
-                <button class="botcoder-btn-icon">↻</button>
+                <button class="botcoder-btn-icon" data-i18n-aria-label="action-back" aria-label="Back" title="Back"><span data-icon="arrowLeft" aria-hidden="true"></span></button>
+                <button class="botcoder-btn-icon" data-i18n-aria-label="action-forward" aria-label="Forward" title="Forward"><span data-icon="arrowRight" aria-hidden="true"></span></button>
+                <button class="botcoder-btn-icon" data-i18n-aria-label="action-refresh" aria-label="Refresh" title="Refresh"><span data-icon="refresh" aria-hidden="true"></span></button>
             </div>
             <input type="text" id="browserUrl" class="botcoder-browser-url" data-i18n-placeholder="browser-url-default-placeholder" onkeypress="if(event.key === 'Enter') browserNavigate(this.value);" />
             <button class="botcoder-btn-icon" onclick="browserNavigate(document.getElementById('browserUrl').value)" data-i18n="browser-go">Go</button>

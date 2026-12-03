@@ -48,12 +48,12 @@
     if (!cmd) return;
 
     if (!isSafe(cmd)) {
-      cardEl.innerHTML = '<div class="gb-consent-outcome"><span>🚫</span> <span data-i18n="chat-str-command-blocked-destructive-pattern-detected"></span></div>';
+      cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("ban", 16) : "") + '</span> <span data-i18n="chat-str-command-blocked-destructive-pattern-detected"></span></div>';
       sendTerminalResult(action.action_id, { status: "blocked", error: "Command matches a blocked destructive pattern" });
       return;
     }
 
-    cardEl.innerHTML = '<div class="gb-consent-outcome"><span>⏳</span> <span data-i18n="chat-str-recording-approval"></span></div>';
+    cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("clock", 16) : "") + '</span> <span data-i18n="chat-str-recording-approval"></span></div>';
 
     // #1645 — approval is a server-side consent record bound to the action id.
     try {
@@ -61,13 +61,13 @@
         action_id: action.action_id,
       });
     } catch (err) {
-      cardEl.innerHTML = '<div class="gb-consent-outcome"><span>❌</span> <span>' +
+      cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</span> <span>' +
         escapeHtml(err.message) + '</span></div>';
       sendTerminalResult(action.action_id, { status: "error", error: err.message });
       return;
     }
 
-    cardEl.innerHTML = '<div class="gb-consent-outcome"><span>⏳</span> <span data-i18n="chat-str-running"></span></div>';
+    cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("clock", 16) : "") + '</span> <span data-i18n="chat-str-running"></span></div>';
 
     postJson("/api/terminal/exec", {
       command: cmd,
@@ -81,18 +81,20 @@
         // The executor returns the recorded action: {status, result:{...}}.
         var result = response.result || response;
         if (result.status === "failed" || result.status === "error") {
-          cardEl.innerHTML = '<div class="gb-consent-outcome"><span>❌</span> <span>' +
+          cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</span> <span>' +
             escapeHtml(result.error || result.stderr || "Command failed") + '</span></div>';
           sendTerminalResult(action.action_id, { status: "error", error: result.error || result.stderr || "failed" });
           return;
         }
         var output = (result.stdout || "") + (result.stderr ? "\n[stderr]\n" + result.stderr : "");
         var exitCode = result.exit_code != null ? result.exit_code : -1;
-        var statusIcon = exitCode === 0 ? "✅" : "⚠️";
+        var statusIcon = window.GBIcons
+          ? window.GBIcons.html(exitCode === 0 ? "check" : "alert", 16)
+          : "";
         cardEl.innerHTML = "";
         var outcomeDiv = document.createElement("div");
         outcomeDiv.className = "gb-consent-outcome";
-        outcomeDiv.innerHTML = '<span>' + statusIcon + '</span> <span>Exit code: ' + exitCode + '</span>';
+        outcomeDiv.innerHTML = '<span aria-hidden="true">' + statusIcon + '</span> <span>Exit code: ' + exitCode + '</span>';
         cardEl.appendChild(outcomeDiv);
         if (output.trim()) cardEl.appendChild(renderTerminalOutput(output.substring(0, 5000)));
         // #1677 — let the user continue the run's shell interactively.
@@ -118,7 +120,7 @@
         sendTerminalResult(action.action_id, { status: "ok", exit_code: exitCode, output: output.substring(0, 5000) });
       })
       .catch(function (err) {
-        cardEl.innerHTML = '<div class="gb-consent-outcome"><span>❌</span> <span>Failed: ' + escapeHtml(err.message) + '</span></div>';
+        cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</span> <span>Failed: ' + escapeHtml(err.message) + '</span></div>';
         sendTerminalResult(action.action_id, { status: "error", error: err.message });
       });
   }
@@ -174,7 +176,7 @@
 
     var cmdDisplay = action.command.length > 120 ? action.command.substring(0, 117) + "..." : action.command;
     card.innerHTML =
-      '<div class="gb-consent-head"><span class="gb-consent-glyph">💻</span><div class="gb-consent-headings"><div class="gb-consent-title">Terminal Command</div><div class="gb-consent-app">shell</div></div></div>'
+      '<div class="gb-consent-head"><span class="gb-consent-glyph" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("terminal", 20) : "") + '</span><div class="gb-consent-headings"><div class="gb-consent-title">Terminal Command</div><div class="gb-consent-app">shell</div></div></div>'
       + '<div class="gb-consent-detail" style="font-family:monospace;font-size:13px;background:var(--palette-0f172a);padding:10px 14px;border-radius:6px;margin-bottom:10px;">' + escapeHtml(action.command) + '</div>'
       + (action.reason ? '<div style="color:var(--palette-94a3b8);font-size:12px;margin-bottom:10px;">' + escapeHtml(action.reason) + '</div>' : '')
       + '<div class="gb-consent-actions"><button type="button" class="gb-consent-btn primary" data-decision="allow">Run</button><button type="button" class="gb-consent-btn danger" data-decision="deny">Deny</button></div>';
@@ -198,7 +200,7 @@
         if (window.GBSandbox) GBSandbox.removePending(reqId);
       } else {
         card.classList.add("resolved");
-        card.innerHTML = '<div class="gb-consent-outcome"><span>🚫</span> <span data-i18n="chat-str-denied-by-user"></span></div>';
+        card.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("ban", 16) : "") + '</span> <span data-i18n="chat-str-denied-by-user"></span></div>';
         sendTerminalResult(reqId, { status: "denied" });
         if (window.GBSandbox) GBSandbox.removePending(reqId);
       }

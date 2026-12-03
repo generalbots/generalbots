@@ -98,7 +98,7 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
             }
             box.innerHTML = stages.map((st) =>
                 '<div style="display:flex;gap:7px;align-items:flex-start;padding:3px 0;">' +
-                '<span style="opacity:.75">○</span><span>' + this.esc(String(st.name || st.id)) + '</span></div>'
+                '<span style="opacity:.75;display:inline-flex" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("circle", 12) : "") + '</span><span>' + this.esc(String(st.name || st.id)) + '</span></div>'
             ).join('');
         }).catch(() => { box.innerHTML = '<div style="opacity:.6">Plan unavailable.</div>'; });
     },

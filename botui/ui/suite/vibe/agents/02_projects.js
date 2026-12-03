@@ -90,7 +90,7 @@ function loadVibeProjects() {
                     '<button class="as-workspace-toggle" type="button" style="background:' + (active ? "var(--bg);" : "var(--bg);") +
                     (active ? "border-left: 3px solid var(--accent);" : "") +
                     '">' +
-                    '<span class="as-workspace-arrow">▶</span>' +
+                    '<span class="as-workspace-arrow" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("chevronRight", 12) : "") + '</span>' +
                     '<span style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
                     esc(name) +
                     "</span>" +
@@ -104,7 +104,7 @@ function loadVibeProjects() {
                     "</button>" +
                     '<span class="as-workspace-actions">' +
                     '<button type="button" class="as-ws-info" title="Project info" data-info="' + esc(id) + '">ⓘ</button>' +
-                    '<button type="button" class="as-ws-delete" title="Delete project" data-delete="' + esc(id) + '">🗑</button>' +
+                    '<button type="button" class="as-ws-delete" title="Delete project" data-delete="' + esc(id) + '">' + (window.GBIcons ? window.GBIcons.html("trash", 14) : "") + '</button>' +
                     "</span>";
                 item
                     .querySelector(".as-workspace-toggle")

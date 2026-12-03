@@ -220,7 +220,7 @@
         '</div>' +
         '<div class="gqa-text">' + esc(q.text) + '</div>' +
         '<div class="gqa-actions">' +
-        '<button data-q="' + esc(q.id) + '" data-act="upvote">▲ ' + (q.upvotes || 0) + '</button>' +
+        '<button data-q="' + esc(q.id) + '" data-act="upvote">' + (window.GBIcons ? window.GBIcons.html("chevronUp", 13) : "") + ' ' + (q.upvotes || 0) + '</button>' +
         '<button data-q="' + esc(q.id) + '" data-act="answered">' + (answered ? "Reopen" : "Mark answered") + '</button>' +
         '</div>' +
         '</div>';

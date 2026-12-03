@@ -74,7 +74,7 @@ function showEditorModal(path, fileName, content) {
     document.body.appendChild(modal);
     const textarea = document.getElementById("editor-textarea");
     if (textarea) { textarea.value = content || ""; textarea.focus(); }
-    textarea.addEventListener("input", function() { document.getElementById("editor-status").textContent = "\u25CF Modified"; });
+    textarea.addEventListener("input", function() { document.getElementById("editor-status").innerHTML = (window.GBIcons ? window.GBIcons.html("dot", 10) : "") + " Modified"; });
     textarea.addEventListener("click", updateEditorCursor);
     textarea.addEventListener("keyup", updateEditorCursor);
     textarea.addEventListener("keydown", function(e) {
@@ -112,12 +112,12 @@ async function saveEditorContent() {
             method: "POST",
             body: JSON.stringify({ bucket: getEffectiveBucket(), path: path, content: content, scope: currentScope }),
         });
-        statusEl.textContent = "\u2713 Saved";
+        statusEl.innerHTML = (window.GBIcons ? window.GBIcons.html("check", 12) : "") + " Saved";
         if (typeof saveFileVersion === "function") saveFileVersion(path, content);
         showNotification("File saved successfully", "success");
         setTimeout(function() { if (statusEl) statusEl.textContent = ""; }, 2000);
     } catch (err) {
-        statusEl.textContent = "\u2717 Save failed";
+        statusEl.innerHTML = (window.GBIcons ? window.GBIcons.html("close", 12) : "") + " Save failed";
         showNotification("Failed to save: " + err.message, "error");
     }
 }

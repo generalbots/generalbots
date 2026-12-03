@@ -196,7 +196,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                     gbFormat("insertHTML", "<hr>");
                     break;
                 case "callout":
-                    gbFormat("insertHTML", '<div class="callout">💡 </div>',);
+                    gbFormat("insertHTML", '<div class="callout">' + (window.GBIcons ? window.GBIcons.html("bulb", 16) : "") + ' </div>',);
                     break;
                 case "table":
                     insertTable();

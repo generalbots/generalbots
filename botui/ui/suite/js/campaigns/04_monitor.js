@@ -84,7 +84,7 @@ window.CampStudio.monitor = {
         (r.approval === "none" ? '<button class="campaign-action-btn" onclick="window.CampStudio.actions.requestApproval(\'' + encodeURIComponent(r.id) + '\')">' + escapeHtml(label("campaigns-approval-request", "Request review")) + '</button> ' : "") +
         (r.approval === "pending" ? '<button class="campaign-action-btn" onclick="window.CampStudio.actions.decideApproval(\'' + encodeURIComponent(r.id) + '\',\'approve\')">' + escapeHtml(label("campaigns-approval-approve", "Approve")) + '</button> ' +
           '<button class="campaign-action-btn" onclick="window.CampStudio.actions.decideApproval(\'' + encodeURIComponent(r.id) + '\',\'reject\')">' + escapeHtml(label("campaigns-approval-reject", "Reject")) + '</button> ' : "") +
-        '<button class="campaign-action-btn primary" onclick="window.CampStudio.actions.openPublish(\'' + encodeURIComponent(r.id) + '\')">Publish 🚀</button> ' +
+        '<button class="campaign-action-btn primary" onclick="window.CampStudio.actions.openPublish(\'' + encodeURIComponent(r.id) + '\')">Publish ' + (window.GBIcons ? window.GBIcons.html("rocket", 14) : "") + '</button> ' +
         '<button class="campaign-action-btn" onclick="window.CampStudio.actions.edit(\'' + encodeURIComponent(r.id) + '\')">Edit</button> ' +
         '<button class="campaign-action-btn" onclick="window.CampStudio.actions.remove(\'' + encodeURIComponent(r.id) + '\')" style="color:var(--danger,#ef4444);">Delete</button>' +
         "</td></tr>";

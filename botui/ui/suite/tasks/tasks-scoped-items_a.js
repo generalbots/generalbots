@@ -52,7 +52,8 @@ function updateItemsInPlace(container, items) {
       if (check.className !== checkClasses) {
         check.className = checkClasses;
       }
-      const checkText = status === "completed" ? "✓" : "";
+      const checkText = status === "completed" && window.GBIcons
+        ? window.GBIcons.html("check", 13) : "";
       if (check.textContent !== checkText) {
         check.textContent = checkText;
       }
@@ -307,9 +308,9 @@ function parseMarkdown(text) {
   html = html.replace(/^[-*]{3,}$/gm, '<hr class="terminal-hr">');
 
   // Checkmarks
-  html = html.replace(/^✓\s*/gm, '<span class="check-mark">✓</span> ');
-  html = html.replace(/^\[x\]/gim, '<span class="check-mark">✓</span>');
-  html = html.replace(/^\[ \]/g, '<span class="check-empty">○</span>');
+  html = html.replace(/^✓\s*/gm, '<span class="check-mark">' + (window.GBIcons ? window.GBIcons.html("check", 14) : "") + '</span> ');
+  html = html.replace(/^\[x\]/gim, '<span class="check-mark">' + (window.GBIcons ? window.GBIcons.html("check", 14) : "") + '</span>');
+  html = html.replace(/^\[ \]/g, '<span class="check-empty">' + (window.GBIcons ? window.GBIcons.html("circle", 14) : "") + '</span>');
 
   // Line breaks - convert double newlines to paragraphs
   html = html.replace(/\n\n+/g, '</p><p class="terminal-p">');
@@ -350,7 +351,7 @@ function formatTerminalMarkdown(text) {
   text = text.replace(/^-\s+(.+)$/gm, "  • $1");
 
   // Checkmarks
-  text = text.replace(/^✓\s*/gm, '<span class="check-mark">✓</span> ');
+  text = text.replace(/^✓\s*/gm, '<span class="check-mark">' + (window.GBIcons ? window.GBIcons.html("check", 14) : "") + '</span> ');
 
   return text;
 }

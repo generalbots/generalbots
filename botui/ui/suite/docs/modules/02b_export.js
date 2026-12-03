@@ -155,7 +155,7 @@
     // #2448 criterion 6: the Export action declares the catalog verb it
     // performs (`docs.export`, registered in botserver/src/apps/commands).
     var holder = document.createElement("div");
-    holder.innerHTML = '<button type="button" class="btn-icon" id="docsExportBtn" data-verb="docs.export" title="Export" aria-label="Export document" style="font-size:14px;padding:4px 6px;">⭳</button>';
+    holder.innerHTML = '<button type="button" class="btn-icon" id="docsExportBtn" data-verb="docs.export" title="Export" aria-label="Export document" style="font-size:14px;padding:4px 6px;">' + (window.GBIcons ? window.GBIcons.html("download", 15) : "") + '</button>';
     var button = holder.firstChild;
     button.addEventListener("click", function (event) {
       event.preventDefault(); event.stopPropagation(); open(button);

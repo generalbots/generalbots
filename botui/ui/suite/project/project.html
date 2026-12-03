@@ -83,7 +83,7 @@
                         <span>&#x1F4CC;</span> Board
                     </button>
                     <button class="view-btn" data-view="resource" onclick="switchView('resource')">
-                        <span>&#x1F465;</span> Resources
+                        <span data-icon="users" aria-hidden="true"></span> Resources
                     </button>
                 </div>
                 <button
@@ -95,16 +95,16 @@
                     aria-label="Comments"
                     data-i18n-aria-label="comments-title"
                     disabled
-                 data-i18n="project-action-comments">
-                    💬 Comments
+                 >
+                    <span data-icon="message" aria-hidden="true"></span> <span data-i18n="project-action-comments">Comments</span>
                 </button>
                 <button
                     class="btn-secondary"
                     id="project-import-btn"
                     onclick="triggerImportPicker()"
                     title="Open an MS Project (.xml/.mpp), CSV, or JSON file"
-                 data-i18n="project-action-open">
-                    📂 Open
+                 >
+                    <span data-icon="folderOpen" aria-hidden="true"></span> <span data-i18n="project-action-open">Open</span>
                 </button>
                 <button
                     class="btn-secondary"
@@ -112,8 +112,8 @@
                     onclick="exportProject('xml')"
                     title="Export as MS Project XML"
                     disabled
-                 data-i18n="project-action-export">
-                    ⬇ Export
+                 >
+                    <span data-icon="download" aria-hidden="true"></span> <span data-i18n="project-action-export">Export</span>
                 </button>
                 <button
                     class="btn-primary"

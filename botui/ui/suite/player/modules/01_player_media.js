@@ -242,10 +242,12 @@
             );
         });
         media.addEventListener("play", function () {
-            document.getElementById("play-icon").textContent = "⏸";
+            document.getElementById("play-icon").innerHTML = window.GBIcons
+                ? window.GBIcons.html("pause", 18) : "";
         });
         media.addEventListener("pause", function () {
-            document.getElementById("play-icon").textContent = "▶";
+            document.getElementById("play-icon").innerHTML = window.GBIcons
+                ? window.GBIcons.html("play", 18) : "";
         });
     }
 

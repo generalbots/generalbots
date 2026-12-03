@@ -132,7 +132,7 @@
             '<div class="browser-agentic-row"><label>Goal</label><input id="bdGoal" class="browser-agentic-input" placeholder="e.g. extract pricing from the homepage" /></div>' +
             '<div class="browser-agentic-row"><label>Policy</label><input id="bdPolicy" class="browser-agentic-input" value="read-only, no logins" /></div>' +
             '<div class="browser-agentic-row"><label>Budget</label><input id="bdBudget" class="browser-agentic-input" type="number" min="1" max="50" value="8" style="width:4rem" /> steps</div>' +
-            '<button id="bdStart" class="browser-agentic-btn">▶ Start contract</button>' +
+            '<button id="bdStart" class="browser-agentic-btn">' + (window.GBIcons ? window.GBIcons.html("play", 14) : "") + ' Start contract</button>' +
             '<div id="bdPlan" class="browser-agentic-plan"></div>' +
             '</div>';
 
@@ -166,7 +166,7 @@
         steps.forEach(function (s, i) {
             const completed = i < done;
             html += '<li class="' + (completed ? 'done' : '') + '">' + esc(s) +
-                (completed ? ' ✓' : ' <button class="browser-agentic-btn small" data-step="' + i + '">done</button>') +
+                (completed ? ' ' + (window.GBIcons ? window.GBIcons.html("check", 14) : "") + '' : ' <button class="browser-agentic-btn small" data-step="' + i + '">done</button>') +
                 '</li>';
         });
         html += '</ol>';

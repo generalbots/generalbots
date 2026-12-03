@@ -88,7 +88,7 @@
       board.style.minHeight = "";
       if (window.gbStates) {
         window.gbStates.empty(board, {
-          icon: "🗒️",
+          icon: "note",
           titleKey: "notes-empty-title",
           titleFallback: "No notes yet",
           descKey: "notes-empty-desc",
@@ -123,7 +123,7 @@
         const notePreview = String(n.text || "").slice(0, 30).replace(/"/g, "&quot;");
         const keyAttr = ' data-key="' + escapeHtml(key) + '" data-ts="' + tsStr + '"';
         const shareBtn = serverMode && n.mine && window.GBCollabShare
-          ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="Share" aria-label="Share note: ' + escapeHtml(notePreview) + '">↗</button>'
+          ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="Share" aria-label="Share note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("arrowUpRight", 14) : "") + '</button>'
           : "";
         const readonlyAttr = editable ? "" : " readonly";
         return (
@@ -132,7 +132,7 @@
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
           shareBtn +
-          (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">✕</button>' : "") +
+          (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
           "</div>" +
           "</div>"
         );

@@ -353,7 +353,7 @@
       host.innerHTML =
         avatarHtml(initial) +
         '<span class="sidebar-user-name"></span>' +
-        '<span class="sidebar-user-chevron">▾</span>';
+        '<span class="sidebar-user-chevron" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("chevronDown", 14) : "") + '</span>';
       host.querySelector(".sidebar-user-name").textContent = displayName;
       host.onclick = function (e) {
         e.stopPropagation();

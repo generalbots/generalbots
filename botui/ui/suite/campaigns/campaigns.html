@@ -46,12 +46,12 @@
         <div class="studio-monitor-toolbar">
             <div class="studio-monitor-filters">
                 <button class="studio-chip active" data-monitor-filter="all" data-i18n="label-all">All</button>
-                <button class="studio-chip" data-monitor-filter="email" data-i18n="campaigns-email-filter">📧 Email</button>
-                <button class="studio-chip" data-monitor-filter="whatsapp">💬 WhatsApp</button>
-                <button class="studio-chip" data-monitor-filter="instagram" data-i18n="campaigns-instagram-filter">📸 Instagram</button>
-                <button class="studio-chip" data-monitor-filter="facebook" data-i18n="campaigns-facebook-filter">📘 Facebook</button>
+                <button class="studio-chip" data-monitor-filter="email"><span data-icon="mail" aria-hidden="true"></span> <span data-i18n="campaigns-email-filter">Email</span></button>
+                <button class="studio-chip" data-monitor-filter="whatsapp"><span data-icon="message" aria-hidden="true"></span> WhatsApp</button>
+                <button class="studio-chip" data-monitor-filter="instagram"><span data-icon="camera" aria-hidden="true"></span> <span data-i18n="campaigns-instagram-filter">Instagram</span></button>
+                <button class="studio-chip" data-monitor-filter="facebook"><span data-icon="globe" aria-hidden="true"></span> <span data-i18n="campaigns-facebook-filter">Facebook</span></button>
             </div>
-            <button class="btn-secondary" id="studio-monitor-refresh" data-i18n="action-refresh">⟳ Refresh</button>
+            <button class="btn-secondary" id="studio-monitor-refresh"><span data-icon="refresh" aria-hidden="true"></span> <span data-i18n="action-refresh">Refresh</span></button>
         </div>
         <div class="studio-monitor-totals" id="studio-monitor-totals"></div>
         <div class="studio-table-wrap">
@@ -122,7 +122,7 @@
     <div class="crm-modal-overlay" onclick="window.CampStudio.actions.closePublish()"></div>
     <div class="crm-modal-content" style="max-width:520px;">
         <div class="crm-modal-header">
-            <h2 data-i18n="campaigns-publish-campaign-title">🚀 Publish Campaign</h2>
+            <h2><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-campaign-title">Publish Campaign</span></h2>
             <button class="crm-modal-close" onclick="window.CampStudio.actions.closePublish()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
         <div class="studio-ai-channel-hint" id="studio-publish-desc"></div>
@@ -134,14 +134,14 @@
             <label data-i18n="campaign-wizard-channels">Channels</label>
             <div class="studio-publish-channels">
                 <label class="studio-check"><input type="checkbox" data-publish-channel="email"><span data-i18n="campaigns-email-filter"> 📧 Email</span></label>
-                <label class="studio-check"><input type="checkbox" data-publish-channel="whatsapp"> 💬 WhatsApp</label>
+                <label class="studio-check"><input type="checkbox" data-publish-channel="whatsapp"> <span data-icon="message" aria-hidden="true"></span> WhatsApp</label>
                 <label class="studio-check"><input type="checkbox" data-publish-channel="instagram"><span data-i18n="campaigns-instagram-feed-post"> 📸 Instagram (feed post)</span></label>
             </div>
         </div>
         <div class="studio-ai-status" id="studio-publish-status" style="display:none;" data-i18n="campaigns-publishing">Publishing…</div>
         <div class="crm-form-actions">
             <button type="button" class="btn-secondary" onclick="window.CampStudio.actions.closePublish()" data-i18n="action-cancel">Cancel</button>
-            <button type="button" class="btn-primary" onclick="window.CampStudio.actions.doPublish()" data-i18n="campaigns-publish-btn">🚀 Publish</button>
+            <button type="button" class="btn-primary" onclick="window.CampStudio.actions.doPublish()" ><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-btn">Publish</span></button>
         </div>
     </div>
 </div>
@@ -151,7 +151,7 @@
     <div class="crm-modal-overlay"></div>
     <div class="crm-modal-content" style="max-width:520px;">
         <div class="crm-modal-header">
-            <h2 data-i18n="campaigns-ai-image-generator">🖼 AI Image Generator</h2>
+            <h2><span data-icon="image" aria-hidden="true"></span> <span data-i18n="campaigns-ai-image-generator">AI Image Generator</span></h2>
             <button class="crm-modal-close" id="studio-img-close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
         <div class="crm-form-group">
@@ -184,7 +184,7 @@
         <div class="studio-ai-status" id="studio-img-status" style="display:none;" role="status" aria-live="polite" data-i18n="campaigns-generating">Generating…</div>
         <div class="crm-form-actions">
             <button type="button" class="btn-secondary" id="studio-img-close-2" onclick="window.CampStudio.media.closeDialog()" data-i18n="action-cancel">Cancel</button>
-            <button type="button" class="btn-primary" id="studio-img-generate" data-i18n="campaigns-generate-image-btn">🖼 Generate</button>
+            <button type="button" class="btn-primary" id="studio-img-generate" ><span data-icon="image" aria-hidden="true"></span> <span data-i18n="campaigns-generate-image-btn">Generate</span></button>
         </div>
     </div>
 </div>
@@ -194,7 +194,7 @@
     <div class="crm-modal-overlay"></div>
     <div class="crm-modal-content" style="max-width:520px;">
         <div class="crm-modal-header">
-            <h2 data-i18n="campaigns-ai-content-writer">✨ AI Content Writer</h2>
+            <h2><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="campaigns-ai-content-writer">AI Content Writer</span></h2>
             <button class="crm-modal-close" id="studio-ai-close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
         <div class="crm-form-group">
@@ -233,7 +233,7 @@
         <div class="studio-ai-status" id="studio-ai-status" style="display:none;" data-i18n="campaigns-generating-with-ai">Generating with AI…</div>
         <div class="crm-form-actions">
             <button type="button" class="btn-secondary" id="studio-ai-close-2" onclick="window.CampStudio.ai.closeDialog()" data-i18n="action-cancel">Cancel</button>
-            <button type="button" class="btn-primary" id="studio-ai-generate" data-i18n="campaigns-generate-btn">✨ Generate</button>
+            <button type="button" class="btn-primary" id="studio-ai-generate" ><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="campaigns-generate-btn">Generate</span></button>
         </div>
     </div>
 </div>

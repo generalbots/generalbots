@@ -65,7 +65,7 @@
               '<span class="autotask-item-title" title="' + esc(row.intent || "") + '">' + esc(title) + "</span>" +
               '<span class="autotask-item-date">' + esc(when) + "</span>" +
               '<button class="autotask-item-edit" title="Edit the .bas this item produced" data-item-edit="' +
-              esc(row.id) + '">✏️</button>' +
+              esc(row.id) + '">' + (window.GBIcons ? window.GBIcons.html("pencil", 14) : "") + '</button>' +
               "</div>"
             );
           })

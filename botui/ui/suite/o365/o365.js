@@ -30,10 +30,10 @@ function updateStats(){
 function renderSharePoint(){
     var grid=document.getElementById('sharepoint-grid');
     if(!grid)return;
-    if(state.sharepointSites.length===0){grid.innerHTML='<div class="o365-empty"><div class="o365-empty-icon">📁</div><h3>No SP Sites</h3><p>Connect your o365 account to access SP</p></div>';return}
+    if(state.sharepointSites.length===0){grid.innerHTML='<div class="o365-empty"><div class="o365-empty-icon" aria-hidden="true">'+(window.GBIcons ? window.GBIcons.html("folder", 34) : "")+'</div><h3>No SP Sites</h3><p>Connect your o365 account to access SP</p></div>';return}
     grid.innerHTML=state.sharepointSites.map(function(s){
         return '<div class="o365-card">'
-            +'<div class="o365-card-header"><span class="o365-card-icon">📁</span><span class="o365-card-title">'+escapeHtml(s.site_name||s.name||'')+'</span></div>'
+            +'<div class="o365-card-header"><span class="o365-card-icon" aria-hidden="true">'+(window.GBIcons ? window.GBIcons.html("folder", 18) : "")+'</span><span class="o365-card-title">'+escapeHtml(s.site_name||s.name||'')+'</span></div>'
             +'<div class="o365-card-body">'
             +'<div class="o365-card-row"><span class="label">List</span><span style="font-size:12px">'+escapeHtml(s.list_name||'')+'</span></div>'
             +'<div class="o365-card-row"><span class="label">Items</span><span>'+escapeHtml(String(s.item_count||0))+'</span></div>'
@@ -46,10 +46,10 @@ function renderSharePoint(){
 function renderCalendar(){
     var grid=document.getElementById('calendar-grid');
     if(!grid)return;
-    if(state.calendarEvents.length===0){grid.innerHTML='<div class="o365-empty"><div class="o365-empty-icon">📅</div><h3>No Upcoming Events</h3><p>No meetings scheduled</p></div>';return}
+    if(state.calendarEvents.length===0){grid.innerHTML='<div class="o365-empty"><div class="o365-empty-icon" aria-hidden="true">'+(window.GBIcons ? window.GBIcons.html("calendar", 34) : "")+'</div><h3>No Upcoming Events</h3><p>No meetings scheduled</p></div>';return}
     grid.innerHTML=state.calendarEvents.map(function(e){
         return '<div class="o365-card">'
-            +'<div class="o365-card-header"><span class="o365-card-icon">📅</span><span class="o365-card-title">'+escapeHtml(e.subject||'')+'</span></div>'
+            +'<div class="o365-card-header"><span class="o365-card-icon" aria-hidden="true">'+(window.GBIcons ? window.GBIcons.html("calendar", 18) : "")+'</span><span class="o365-card-title">'+escapeHtml(e.subject||'')+'</span></div>'
             +'<div class="o365-card-body">'
             +'<div class="o365-card-row"><span class="label">Start</span><span>'+escapeHtml(e.start||'')+'</span></div>'
             +'<div class="o365-card-row"><span class="label">End</span><span>'+escapeHtml(e.end||'')+'</span></div>'
@@ -75,7 +75,7 @@ function renderOneDrive(){
             ? '<button class="o365-btn" type="button" data-o365-nav-id="'+escapeHtml(safeId)+'" data-o365-nav-name="'+escapeHtml(safeName)+'">Open</button>'
             : '<button class="o365-btn" type="button" data-o365-dl-id="'+escapeHtml(safeId)+'" data-o365-dl-name="'+escapeHtml(safeName)+'">Download</button>';
         return '<tr>'
-            +'<td>'+(isFolder?'📁 ':'📄 ')+nameCell+'</td>'
+            +'<td>'+(isFolder?((window.GBIcons ? window.GBIcons.html("folder", 14) : "") + ' '):((window.GBIcons ? window.GBIcons.html("file", 14) : "") + ' '))+nameCell+'</td>'
             +'<td><span class="o365-badge '+escapeHtml(safeType)+'">'+escapeHtml(safeType)+'</span></td>'
             +'<td>'+escapeHtml(String(f.modified||f.last_modified||''))+'</td>'
             +'<td>'+escapeHtml(String(f.size||f.size_bytes||'--'))+'</td>'

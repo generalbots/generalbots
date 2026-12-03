@@ -76,7 +76,7 @@ function revealChatFileChip(files) {
     if (!chip || chip.style.display !== "none" || chip.textContent.trim()) return;
     var list = Array.prototype.slice.call(files || []);
     if (!list.length) return;
-    chip.textContent = "📎 " + list.map(function (file) { return file.name; }).join(", ");
+    chip.innerHTML = (window.GBIcons ? window.GBIcons.html("upload", 13) : "") + " " + list.map(function (file) { return file.name; }).join(", ");
     chip.title = list.map(function (file) { return file.name; }).join("\n");
     chip.style.display = "inline-flex";
 }

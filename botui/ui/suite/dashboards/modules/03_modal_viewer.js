@@ -121,7 +121,7 @@
     if (widgets.length === 0) {
       container.innerHTML = `
         <div class="empty-widgets" role="status" aria-live="polite">
-          <span class="empty-icon" aria-hidden="true">📈</span>
+          <span class="empty-icon" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("chart", 32) : "")}</span>
           <h3>No widgets yet</h3>
           <p>Add widgets to visualize your data</p>
           <button class="btn-primary" onclick="showAddWidgetModal()">
@@ -139,8 +139,8 @@
         <div class="widget-header">
           <h4>${dashEscapeHtml(widget.title)}</h4>
           <div class="widget-actions">
-            <button class="btn-icon btn-sm" onclick="editWidget('${widget.id}')" title="Edit">⚙️</button>
-            <button class="btn-icon btn-sm" onclick="removeWidget('${widget.id}')" title="Remove">✕</button>
+            <button class="btn-icon btn-sm" onclick="editWidget('${widget.id}')" title="Edit">${(window.GBIcons ? window.GBIcons.html("settings", 14) : "")}</button>
+            <button class="btn-icon btn-sm" onclick="removeWidget('${widget.id}')" title="Remove">${(window.GBIcons ? window.GBIcons.html("close", 14) : "")}</button>
           </div>
         </div>
         <div class="widget-content" id="widget-content-${widget.id}">

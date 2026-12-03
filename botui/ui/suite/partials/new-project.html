@@ -12,17 +12,17 @@
                 <label data-i18n="deploy-project-type">Project Type</label>
                 <div class="project-type-selector" id="projectTypeSelector">
                     <div class="type-card" data-type="bot" onclick="newProject.selectType('bot')">
-                        <span class="type-icon">🤖</span>
+                        <span class="type-icon" data-icon="robot" data-icon-size="26"></span>
                         <span class="type-name" data-i18n="deploy-type-bot">Bot</span>
                         <span class="type-desc" data-i18n="deploy-type-bot-desc">Chat scripts via .gbdialog</span>
                     </div>
                     <div class="type-card" data-type="app-htmx" onclick="newProject.selectType('app-htmx')">
-                        <span class="type-icon">📱</span>
+                        <span class="type-icon" data-icon="device" data-icon-size="26"></span>
                         <span class="type-name" data-i18n="deploy-type-app">App</span>
                         <span class="type-desc" data-i18n="deploy-type-app-desc">Full-stack app in Incus container</span>
                     </div>
                     <div class="type-card" data-type="site" onclick="newProject.selectType('site')">
-                        <span class="type-icon">🌐</span>
+                        <span class="type-icon" data-icon="globe" data-icon-size="26"></span>
                         <span class="type-name" data-i18n="deploy-type-site">Site</span>
                         <span class="type-desc" data-i18n="deploy-type-site-desc">Static site via Caddy</span>
                     </div>

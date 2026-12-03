@@ -34,11 +34,13 @@ const ControlCenter = (() => {
     panel.innerHTML = `
       <div class="gb-cc-header">Control Center</div>
       <div class="gb-cc-toggles">
-        <button class="gb-cc-toggle" id="ccTheme">${isDark() ? "☀️ Light" : "🌙 Dark"}</button>
-        <button class="gb-cc-toggle" id="ccAgent">🤖 Agent perms</button>
-        <button class="gb-cc-toggle" id="ccLock">🔒 Lock</button>
+        <button class="gb-cc-toggle" id="ccTheme">${isDark()
+          ? (window.GBIcons ? window.GBIcons.html("sun", 15) : "") + " Light"
+          : (window.GBIcons ? window.GBIcons.html("moon", 15) : "") + " Dark"}</button>
+        <button class="gb-cc-toggle" id="ccAgent">${window.GBIcons ? window.GBIcons.html("robot", 15) : ""} Agent perms</button>
+        <button class="gb-cc-toggle" id="ccLock">${window.GBIcons ? window.GBIcons.html("lock", 15) : ""} Lock</button>
       </div>
-      <div class="gb-cc-power" id="ccPower">⏻ Power</div>
+      <div class="gb-cc-power" id="ccPower">${window.GBIcons ? window.GBIcons.html("power", 15) : ""} Power</div>
     `;
     document.body.appendChild(panel);
     bind(panel);
@@ -61,7 +63,9 @@ const ControlCenter = (() => {
         const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
         root.setAttribute("data-theme", next);
         try { localStorage.setItem("gb-theme", next); } catch (e) { window.gbLogError ? gbLogError(e, "bind") : console.error("bind", e); }
-        theme.textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
+        theme.innerHTML = next === "dark"
+          ? (window.GBIcons ? window.GBIcons.html("sun", 15) : "") + " Light"
+          : (window.GBIcons ? window.GBIcons.html("moon", 15) : "") + " Dark";
       });
     }
     const lock = panel.querySelector("#ccLock");

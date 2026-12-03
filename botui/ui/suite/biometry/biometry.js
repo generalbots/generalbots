@@ -31,7 +31,7 @@ function updateStats(){
 function renderKyc(){
     var grid=document.getElementById('kyc-grid');
     if(!grid)return;
-    if(state.kyc.length===0){grid.innerHTML='<div class="bio-empty"><div class="bio-empty-icon">🔍</div><h3>No Verifications</h3><p>No pending KYC verifications</p></div>';return}
+    if(state.kyc.length===0){grid.innerHTML='<div class="bio-empty"><div class="bio-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("search", 34) : "") + '</div><h3>No Verifications</h3><p>No pending KYC verifications</p></div>';return}
     grid.innerHTML=state.kyc.map(function(v){
         var scoreClass=v.liveness_score>=80?'high':v.liveness_score>=50?'medium':'low';
         var id = escapeHtml(String(v.id == null ? '' : v.id));
@@ -69,7 +69,7 @@ function renderSignatures(){
 function renderCertificates(){
     var grid=document.getElementById('bio-certificates-grid');
     if(!grid)return;
-    if(state.certificates.length===0){grid.innerHTML='<div class="bio-empty"><div class="bio-empty-icon">📜</div><h3>No Certificates</h3><p>No digital certificates found</p></div>';return}
+    if(state.certificates.length===0){grid.innerHTML='<div class="bio-empty"><div class="bio-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("files", 34) : "") + '</div><h3>No Certificates</h3><p>No digital certificates found</p></div>';return}
     grid.innerHTML=state.certificates.map(function(c){
         var isExpired=new Date(c.expiry_date)<new Date();
         var isExpiring=new Date(c.expiry_date)<new Date(Date.now()+30*24*60*60*1000);

@@ -126,12 +126,12 @@ function renderExternalFiles(provider, payload) {
     var rows = files.map(function (f) {
         return (
             '<div class="file-item" data-ext-file="' + extEscape(f.remote_id) + '">' +
-            '<div class="file-name"><span class="file-icon">📄</span>' + extEscape(f.name) + "</div>" +
+            '<div class="file-name"><span class="file-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("file", 16) : "") + '</span>' + extEscape(f.name) + "</div>" +
             '<div class="file-size">' + formatFileSize(f.size_bytes) + "</div>" +
             '<div class="file-date">' + (f.modified_at ? formatDate(f.modified_at) : "") + "</div>" +
             '<div class="file-actions"><button class="btn-icon" data-ext-action="download" data-provider="' +
             extEscape(f.provider) + '" data-remote-id="' + extEscape(f.remote_id) +
-            '" title="Download from provider">⬇</button></div>' +
+            '" title="Download from provider">' + (window.GBIcons ? window.GBIcons.html("download", 14) : "") + '</button></div>' +
             "</div>"
         );
     }).join("");
@@ -194,7 +194,7 @@ function showConnectorConsent(providerId) {
         items = '<li style="padding:6px 0;color:var(--palette-f87171);">This provider is not configured on this deployment.</li>';
     }
     modal.innerHTML = '<div style="background:var(--palette-1e293b);border:1px solid #334155;border-radius:12px;width:90%;max-width:480px;padding:24px;box-shadow:0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 50%, transparent);">'
-        + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;"><span style="font-size:32px;">📁</span><h3 style="margin:0;color:var(--palette-f8fafc);">Connect ' + extEscape(name) + '</h3></div>'
+        + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("folder", 32) : "") + '</span><h3 style="margin:0;color:var(--palette-f8fafc);">Connect ' + extEscape(name) + '</h3></div>'
         + '<p style="color:var(--palette-94a3b8);font-size:14px;margin-bottom:12px;">' + extEscape(name) + ' will grant this workspace:</p>'
         + '<ul style="list-style:none;padding:0;margin:0 0 16px;">' + items + '</ul>'
         + '<p style="color:var(--palette-94a3b8);font-size:13px;margin-bottom:8px;">Mirrored metadata stays <strong>private</strong> to this workspace. Downloads stream from the provider; your account password is never stored.</p>'

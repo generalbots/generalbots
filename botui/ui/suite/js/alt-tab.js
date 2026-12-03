@@ -49,7 +49,7 @@ const AltTab = (() => {
     }
     overlay.innerHTML = windows.map((w, i) => `
       <div class="alt-tab-item ${i === index ? "active" : ""}" data-i="${i}">
-        <div class="alt-tab-icon">${w.icon || "📄"}</div>
+        <div class="alt-tab-icon">${w.icon || (window.GBIcons ? window.GBIcons.html("file", 18) : "")}</div>
         <div class="alt-tab-title">${String(w.title || w.id).substring(0, 40)}</div>
       </div>
     `).join("");

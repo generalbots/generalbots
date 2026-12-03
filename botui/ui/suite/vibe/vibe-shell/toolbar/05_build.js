@@ -188,7 +188,7 @@
         var closeBtn = toolbarEl("button", "vibe-shell-tb-btn vibe-shell-tb-closeall");
         closeBtn.type = "button";
         closeBtn.title = "Close all vibe windows";
-        closeBtn.innerHTML = '<span class="vibe-shell-tb-icon">✕</span>';
+        closeBtn.innerHTML = '<span class="vibe-shell-tb-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 13) : "") + '</span>';
         closeBtn.addEventListener("click", function () {
             if (window.VibeWindows && typeof window.VibeWindows.closeVibeSubwindows === "function") {
                 window.VibeWindows.closeVibeSubwindows();

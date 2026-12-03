@@ -71,7 +71,7 @@
     overlay.innerHTML =
       '<div class="gb-voice-mode-card">' +
       '<button type="button" class="gb-voice-mode-close" aria-label="' +
-      tr("voice-mode-end", "End voice conversation") + '">✕</button>' +
+      tr("voice-mode-end", "End voice conversation") + '">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button>' +
       '<div class="gb-voice-mode-eyebrow">' + tr("voice-mode-title", "Voice conversation") + "</div>" +
       '<div class="gb-voice-mode-wave" aria-hidden="true"></div>' +
       '<div class="gb-voice-mode-status" role="status" aria-live="polite"></div>' +

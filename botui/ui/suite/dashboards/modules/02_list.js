@@ -34,7 +34,7 @@
     if (filtered.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <span class="empty-icon">📊</span>
+          <span class="empty-icon" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("chart", 32) : "")}</span>
           <h3>No dashboards found</h3>
           <p>Create your first dashboard to visualize your data</p>
           <button class="btn-primary" onclick="showCreateDashboardModal()">
@@ -50,7 +50,7 @@
         (dashboard) => `
       <div class="dashboard-card" data-id="${dashboard.id}">
         <div class="dashboard-preview">
-          <div class="preview-placeholder">📊</div>
+          <div class="preview-placeholder" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("chart", 28) : "")}</div>
         </div>
         <div class="dashboard-info">
           <h3>${dashEscapeHtml(dashboard.name)}</h3>
@@ -61,9 +61,9 @@
           </div>
         </div>
         <div class="dashboard-actions">
-          <button class="btn-icon" onclick="event.stopPropagation(); editDashboardById('${dashboard.id}')" title="Edit">✏️</button>
-          <button class="btn-icon" onclick="event.stopPropagation(); duplicateDashboard('${dashboard.id}')" title="Duplicate">📋</button>
-          <button class="btn-icon" onclick="event.stopPropagation(); deleteDashboard('${dashboard.id}')" title="Delete">🗑️</button>
+          <button class="btn-icon" onclick="event.stopPropagation(); editDashboardById('${dashboard.id}')" title="Edit">${(window.GBIcons ? window.GBIcons.html("pencil", 14) : "")}</button>
+          <button class="btn-icon" onclick="event.stopPropagation(); duplicateDashboard('${dashboard.id}')" title="Duplicate">${(window.GBIcons ? window.GBIcons.html("copy", 14) : "")}</button>
+          <button class="btn-icon" onclick="event.stopPropagation(); deleteDashboard('${dashboard.id}')" title="Delete">${(window.GBIcons ? window.GBIcons.html("trash", 14) : "")}</button>
         </div>
       </div>
     `,

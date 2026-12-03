@@ -114,7 +114,7 @@ esc(status) +
 '<div style="padding:8px 16px;font-size:10px;font-weight:700;color: var(--text-muted);">' +
 '<div data-toggle="' +
 nodeId +
-"-files\" style=\"padding:4px 0;cursor:pointer;user-select:none;\" onclick=\"(function(el){var t=document.getElementById(el.getAttribute('data-toggle'));if(t){t.style.display=t.style.display==='none'?'':'none';var a=el.querySelector('span');if(a)a.textContent=t.style.display==='none'?'▶':'▼';}})(this)\">// SUB-TASKS <span style=\"float:right;\">▶</span></div>" +
+"-files\" style=\"padding:4px 0;cursor:pointer;user-select:none;\" onclick=\"(function(el){var t=document.getElementById(el.getAttribute('data-toggle'));if(t){t.style.display=t.style.display==='none'?'':'none';var a=el.querySelector('span');if(a)a.innerHTML=(window.GBIcons&&window.GBIcons.html(t.style.display==='none'?'chevronRight':'chevronDown',11))||'';}})(this)\">// SUB-TASKS <span style=\"float:right;\">" + (window.GBIcons ? window.GBIcons.html("chevronRight", 11) : "") + "</span></div>" +
 "</div>" +
 subTasksHtml;
 

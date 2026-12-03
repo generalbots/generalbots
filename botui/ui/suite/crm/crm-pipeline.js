@@ -89,9 +89,9 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
         var probability = esc(t('crm-probability', 'Probability'));
         var del = esc(t('action-delete', 'Delete'));
         return '<span class="stage-actions">' +
-            '<button class="stage-action" type="button" data-action="rename" data-i18n-title="action-edit" data-i18n-aria-label="action-edit" title="' + edit + '" aria-label="' + edit + '">✎</button>' +
+            '<button class="stage-action" type="button" data-action="rename" data-i18n-title="action-edit" data-i18n-aria-label="action-edit" title="' + edit + '" aria-label="' + edit + '">' + (window.GBIcons ? window.GBIcons.html("pencil", 14) : "") + '</button>' +
             '<button class="stage-action" type="button" data-action="probability" data-i18n-title="crm-probability" data-i18n-aria-label="crm-probability" title="' + probability + '" aria-label="' + probability + '">%</button>' +
-            '<button class="stage-action" type="button" data-action="delete" data-i18n-title="action-delete" data-i18n-aria-label="action-delete" title="' + del + '" aria-label="' + del + '">✕</button>' +
+            '<button class="stage-action" type="button" data-action="delete" data-i18n-title="action-delete" data-i18n-aria-label="action-delete" title="' + del + '" aria-label="' + del + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' +
             '</span>';
     }
 

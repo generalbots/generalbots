@@ -43,7 +43,7 @@
                     hx-trigger="load"
                     hx-swap="innerHTML"
                     data-gb-states="list"
-                    data-gb-empty-icon="🕐"
+                    data-gb-empty-icon="clock"
                     data-gb-empty-title="workspace-state-empty-recent-title"
                     data-gb-empty-title-fallback="Nothing opened yet"
                     data-gb-empty-desc="workspace-state-empty-recent-desc"
@@ -61,7 +61,7 @@
                     hx-trigger="load"
                     hx-swap="innerHTML"
                     data-gb-states="list"
-                    data-gb-empty-icon="⭐"
+                    data-gb-empty-icon="star"
                     data-gb-empty-title="workspace-state-empty-favorites-title"
                     data-gb-empty-title-fallback="No favorites yet"
                     data-gb-empty-desc="workspace-state-empty-favorites-desc"
@@ -79,7 +79,7 @@
                     hx-trigger="load, pageCreated from:body, pageDeleted from:body"
                     hx-swap="innerHTML"
                     data-gb-states="list"
-                    data-gb-empty-icon="📄"
+                    data-gb-empty-icon="file"
                     data-gb-empty-title="workspace-state-empty-pages-title"
                     data-gb-empty-title-fallback="No pages yet"
                     data-gb-empty-desc="workspace-state-empty-pages-desc"
@@ -97,7 +97,7 @@
                 hx-target="#workspace-modal"
                 hx-swap="innerHTML"
             >
-                <span class="btn-icon">📄</span><span data-i18n="workspace-templates">
+                <span class="btn-icon" aria-hidden="true" data-icon="file" data-icon-size="18"></span><span data-i18n="workspace-templates">
                 Templates
             </span></button>
             <button
@@ -106,7 +106,7 @@
                 hx-target="#workspace-modal"
                 hx-swap="innerHTML"
             >
-                <span class="btn-icon">🗑️</span><span data-i18n="workspace-trash">
+                <span class="btn-icon" aria-hidden="true" data-icon="trash" data-icon-size="18"></span><span data-i18n="workspace-trash">
                 Trash
             </span></button>
             <button
@@ -115,7 +115,7 @@
                 hx-target="#workspace-modal"
                 hx-swap="innerHTML"
             >
-                <span class="btn-icon">⚙️</span><span data-i18n="workspace-settings">
+                <span class="btn-icon" aria-hidden="true" data-icon="settings" data-icon-size="18"></span><span data-i18n="workspace-settings">
                 Settings
             </span></button>
         </div>
@@ -126,7 +126,7 @@
         <div id="page-content" class="page-content">
             <!-- Page Header -->
             <header class="page-header">
-                <div class="page-icon" id="page-icon">📄</div>
+                <div class="page-icon" id="page-icon" aria-hidden="true" data-icon="file" data-icon-size="24"></div>
                 <input
                     type="text"
                     class="page-title"
@@ -176,7 +176,7 @@
 
         <!-- Empty State (no page selected) -->
         <div id="empty-state" class="empty-state hidden">
-            <div class="empty-state-icon">📝</div>
+            <div class="empty-state-icon" aria-hidden="true" data-icon="note" data-icon-size="40"></div>
             <h2 data-i18n="workspace-empty-title">Select a page or create a new one</h2>
             <p data-i18n="workspace-empty-hint">Your workspace pages will appear in the sidebar</p>
             <button
@@ -186,7 +186,7 @@
                 hx-target="#page-tree"
                 hx-swap="beforeend"
             >
-                <span>+</span> New Page
+                <span data-icon="plus" aria-hidden="true"></span> New Page
             </button>
         </div>
     </main>
@@ -194,7 +194,7 @@
     <!-- Members Panel (collapsible) -->
     <aside class="members-panel collapsed" id="members-panel">
         <button class="panel-toggle" onclick="toggleMembersPanel()">
-            <span>👥</span>
+            <span data-icon="users" aria-hidden="true"></span>
         </button>
         <div class="panel-content">
             <h3 data-i18n="workspace-members">Members</h3>

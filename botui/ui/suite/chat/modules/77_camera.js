@@ -185,7 +185,7 @@
       '<div class="gb-camera-card">' +
       '<div class="gb-camera-head"><span>' + tr("chat-camera-title", "Take a photo") + "</span>" +
       '<button type="button" class="gb-camera-close" aria-label="' +
-      tr("chat-camera-cancel", "Cancel") + '">✕</button></div>' +
+      tr("chat-camera-cancel", "Cancel") + '">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button></div>' +
       '<video autoplay playsinline muted></video>' +
       '<div class="gb-camera-status">' +
       tr("chat-camera-waiting", "Waiting for the camera to start…") + "</div>" +

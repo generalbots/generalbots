@@ -214,7 +214,7 @@ function showUploadFailures(progressEl, uploaded, total, failures, failedFiles) 
     close.type = "button";
     close.className = "gb-upload-close";
     close.setAttribute("aria-label", gbT("drive-close", "Close"));
-    close.textContent = "\u00d7";
+    close.innerHTML = (window.GBIcons ? window.GBIcons.html("close", 16) : "");
     close.addEventListener("click", function () {
         if (progressEl && progressEl.parentNode) progressEl.remove();
     });

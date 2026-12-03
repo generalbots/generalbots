@@ -152,7 +152,7 @@ function shareFolder(path, bucket) {
     close.type = "button";
     close.setAttribute("aria-label", driveT("action-close", "Close"));
     close.style.cssText = "background:none;border:none;color:var(--palette-94a3b8);font-size:24px;cursor:pointer;";
-    close.textContent = "\u00d7";
+    close.innerHTML = (window.GBIcons ? window.GBIcons.html("close", 22) : "");
     close.addEventListener("click", function () { modal.remove(); });
     header.appendChild(title);
     header.appendChild(close);

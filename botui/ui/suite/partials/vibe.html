@@ -41,7 +41,7 @@
         <div class="vibe-dialog-head">
             <div class="vibe-dialog-title" id="vibeDialogTitle"><span class="dot"></span>Dialog</div>
             <div class="vibe-dialog-actions">
-                <button type="button" class="vibe-btn" onclick="window.VibeDialogs && window.VibeDialogs.close()" data-i18n="vibe-dialog-close">Close ✕</button>
+                <button type="button" class="vibe-btn" onclick="window.VibeDialogs && window.VibeDialogs.close()" ><span data-i18n="vibe-dialog-close">Close</span> <span data-icon="close" aria-hidden="true"></span></button>
             </div>
         </div>
         <div class="vibe-dialog-body" id="vibeDialogBody"></div>
@@ -92,7 +92,7 @@
   </div>
   <div style="padding: 8px 14px; border-bottom: 1px solid var(--border, var(--id-gray-200)); color: var(--text-muted, var(--id-muted)); font-size: var(--text-2xs); line-height: 1.45;">
     Shows the selected use case, its execution runs, and the tools each run triggered. Double-click a run to inspect it.
-    <span style="float:right; white-space:nowrap"><b style="color:var(--id-hl-function)">■</b> <span data-i18n="vibe-graph-legend-use-case">use case</span> &nbsp; <b style="color:var(--id-accent)">■</b> <span data-i18n="vibe-graph-legend-run">run</span> &nbsp; <b style="color:var(--id-warn)">■</b> <span data-i18n="vibe-graph-legend-tool">tool</span></span>
+    <span style="float:right; white-space:nowrap"><span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-hl-function)"></span> <span data-i18n="vibe-graph-legend-use-case">use case</span> &nbsp; <span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-accent)"></span> <span data-i18n="vibe-graph-legend-run">run</span> &nbsp; <span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-warn)"></span> <span data-i18n="vibe-graph-legend-tool">tool</span></span>
   </div>
   <div style="flex: 1; min-height: 0; position: relative;">
     <canvas id="vibeGraphCanvas" style="width: 100%; height: 100%; display: block;"></canvas>

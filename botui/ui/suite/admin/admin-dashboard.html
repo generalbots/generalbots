@@ -221,7 +221,7 @@ Bulk Invite </button>
 </div> <!-- Invite Member Modal -->
 <dialog id="invite-member-modal" class="modal"> <div class="modal-content">
 <div class="modal-header"> <h2 data-i18n="admin-dashboard-invite-member">Invite Member</h2>
-<button type="button" class="close-btn" onclick="closeInviteMemberModal()">✕</button> </div>
+<button type="button" class="close-btn" onclick="closeInviteMemberModal()" data-i18n-aria-label="action-close" aria-label="Close"><span data-icon="close" aria-hidden="true"></span></button> </div>
 <div class="modal-body"> <div class="form-group">
 <label data-i18n="attendant-channel-email">Email</label> <input type="email" id="invite-email" data-i18n-placeholder="admin-dashboard-placeholder-invite-email" required />
 </div> <div class="form-group">
@@ -235,7 +235,7 @@ Bulk Invite </button>
 </dialog> <!-- Bulk Invite Modal -->
 <dialog id="bulk-invite-modal" class="modal"> <div class="modal-content">
 <div class="modal-header"> <h2 data-i18n="admin-dashboard-bulk-invite">Bulk Invite</h2>
-<button type="button" class="close-btn" onclick="closeBulkInviteModal()">✕</button> </div>
+<button type="button" class="close-btn" onclick="closeBulkInviteModal()" data-i18n-aria-label="action-close" aria-label="Close"><span data-icon="close" aria-hidden="true"></span></button> </div>
 <div class="modal-body"> <div class="form-group">
 <label data-i18n="admin-dashboard-emails-label">Emails (one per line, comma or semicolon separated)</label> <textarea id="bulk-emails" rows="5" data-i18n-placeholder="admin-dashboard-placeholder-bulk-emails"></textarea>
 </div> <div class="form-group">

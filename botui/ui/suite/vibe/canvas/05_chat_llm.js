@@ -125,7 +125,7 @@
             "background:var(--surface,var(--id-ink))", "border:1px solid var(--border,var(--id-ink))",
             "border-radius:10px", "padding:7px 10px", "box-shadow:0 10px 26px color-mix(in srgb, var(--id-ink) 35%, transparent)",
         ].join(";");
-        wrap.innerHTML = '<span title="Draw by chat" style="font-size:13px;">💬</span>' +
+        wrap.innerHTML = '<span title="Draw by chat" aria-hidden="true" style="display:inline-flex;">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "") + '</span>' +
             '<input id="vibeDesignChatInput" type="text" autocomplete="off" placeholder=' +
             '"draw by chat: add rect API · connect UI to API" ' +
             'style="width:min(340px,42vw);background:transparent;border:none;color:var(--text,var(--id-gray-100));font-size:12px;outline:none;" />' +

@@ -11,12 +11,12 @@
   var MAX_LOG = 200;
 
   var ACTION_CATEGORIES = {
-    file_write: { label: "Write file", risk: "low", icon: "📝" },
-    file_delete: { label: "Delete file", risk: "high", icon: "🗑️" },
-    terminal: { label: "Terminal command", risk: "high", icon: "💻" },
-    browser: { label: "Browser action", risk: "medium", icon: "🌐" },
-    api_call: { label: "External API call", risk: "medium", icon: "🔗" },
-    data_export: { label: "Export data", risk: "medium", icon: "📤" },
+    file_write: { label: "Write file", risk: "low", icon: "note" },
+    file_delete: { label: "Delete file", risk: "high", icon: "trash" },
+    terminal: { label: "Terminal command", risk: "high", icon: "terminal" },
+    browser: { label: "Browser action", risk: "medium", icon: "globe" },
+    api_call: { label: "External API call", risk: "medium", icon: "link" },
+    data_export: { label: "Export data", risk: "medium", icon: "upload" },
   };
 
   function addPending(action) {
@@ -77,10 +77,10 @@
         + '<button onclick="GBSandbox.denyAll()" style="flex:1;background:var(--id-danger);border:none;border-radius:6px;color:var(--id-surface-solid);padding:8px;cursor:pointer;font-size:12px;">Deny All</button>'
         + '</div>';
       pendingActions.forEach(function (a) {
-        var cat = ACTION_CATEGORIES[a.category] || { label: a.category, icon: "⚙️", risk: "medium" };
+        var cat = ACTION_CATEGORIES[a.category] || { label: a.category, icon: "settings", risk: "medium" };
         var riskColor = a.risk === "high" || cat.risk === "high" ? "var(--id-danger-icon)" : a.risk === "low" || cat.risk === "low" ? "var(--id-success)" : "var(--palette-f59e0b)";
         body += '<div style="border:1px solid #334155;border-radius:8px;padding:12px;margin-bottom:8px;">'
-          + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span>' + cat.icon + '</span><span style="color:var(--palette-f8fafc);font-size:13px;font-weight:500;">' + escapeHtml(cat.label) + '</span><span style="margin-left:auto;font-size:10px;padding:2px 6px;border-radius:4px;background:' + riskColor + '20;color:' + riskColor + ';">' + (cat.risk || "medium") + '</span></div>'
+          + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html(cat.icon, 16) : "") + '</span><span style="color:var(--palette-f8fafc);font-size:13px;font-weight:500;">' + escapeHtml(cat.label) + '</span><span style="margin-left:auto;font-size:10px;padding:2px 6px;border-radius:4px;background:' + riskColor + '20;color:' + riskColor + ';">' + (cat.risk || "medium") + '</span></div>'
           + '<div style="color:var(--palette-94a3b8);font-size:12px;font-family:monospace;margin-bottom:8px;word-break:break-all;">' + escapeHtml((a.detail || a.command || a.url || "").substring(0, 200)) + '</div>'
           + '<div style="display:flex;gap:6px;">'
           + '<button onclick="GBSandbox.approve(\'' + a._id + '\')" style="background:var(--palette-3b82f6);border:none;border-radius:4px;color:var(--id-surface-solid);padding:4px 12px;cursor:pointer;font-size:11px;">Approve</button>'

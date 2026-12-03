@@ -130,12 +130,12 @@ window.CampStudio.api = {
 };
 
 window.CampStudio.channels = {
-  email: { label: "Email", emoji: "📧" },
-  whatsapp: { label: "WhatsApp", emoji: "💬" },
-  instagram: { label: "Instagram", emoji: "📸" },
-  facebook: { label: "Facebook", emoji: "📘" },
-  sms: { label: "SMS", emoji: "✉️" },
-  multi: { label: "Multi-Channel", emoji: "🔄" },
+  email: { label: "Email", icon: "mail" },
+  whatsapp: { label: "WhatsApp", icon: "message" },
+  instagram: { label: "Instagram", icon: "camera" },
+  facebook: { label: "Facebook", icon: "globe" },
+  sms: { label: "SMS", icon: "mail" },
+  multi: { label: "Multi-Channel", icon: "repeat" },
 };
 
 window.CampStudio.events = {

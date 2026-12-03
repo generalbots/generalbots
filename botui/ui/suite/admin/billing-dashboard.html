@@ -238,7 +238,7 @@ Settings </button>
 </div> </div>
 <!-- Quota Settings Modal --> <dialog id="quota-settings-modal" class="modal">
 <div class="modal-content"> <div class="modal-header">
-<h2 data-i18n="admin-billing-dashboard-quota-settings">Quota Settings</h2> <button type="button" class="close-btn" onclick="closeQuotaSettings()">✕</button>
+<h2 data-i18n="admin-billing-dashboard-quota-settings">Quota Settings</h2> <button type="button" class="close-btn" onclick="closeQuotaSettings()" data-i18n-aria-label="action-close" aria-label="Close"><span data-icon="close" aria-hidden="true"></span></button>
 </div> <form id="quota-form">
 <div class="modal-body"> <div class="form-group">
 <label data-i18n="admin-billing-dashboard-invoices-limit">Invoices limit</label> <input type="number" name="invoices" min="1" data-i18n-placeholder="admin-billing-dashboard-placeholder-invoices-limit" />
@@ -253,7 +253,7 @@ Settings </button>
 </dialog> <!-- Alerts Config Modal -->
 <dialog id="alerts-config-modal" class="modal"> <div class="modal-content">
 <div class="modal-header"> <h2 data-i18n="admin-billing-dashboard-alert-thresholds">Billing Alert Thresholds</h2>
-<button type="button" class="close-btn" onclick="closeAlertsConfig()">✕</button> </div>
+<button type="button" class="close-btn" onclick="closeAlertsConfig()" data-i18n-aria-label="action-close" aria-label="Close"><span data-icon="close" aria-hidden="true"></span></button> </div>
 <form id="alerts-form"> <div class="modal-body">
 <div class="form-group"> <label data-i18n="admin-billing-dashboard-warning-threshold">Warning threshold (%)</label>
 <input type="number" name="warning" min="0" max="100" data-i18n-placeholder="admin-billing-dashboard-placeholder-warning" /> </div>

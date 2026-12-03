@@ -246,8 +246,17 @@
     }
 
     .priority-icon {
-        font-size: var(--text-md);
+        display: inline-flex;
+        align-items: center;
+        color: var(--id-muted);
     }
+
+    /* #3167: the priority mark is one SVG dot; state comes from the token layer,
+       never from a coloured emoji glyph. */
+    .priority-item.urgent .priority-icon { color: var(--id-danger); }
+    .priority-item.high .priority-icon { color: var(--id-warn); }
+    .priority-item.medium .priority-icon { color: var(--id-accent-text); }
+    .priority-item.low .priority-icon { color: var(--id-success); }
 
     .priority-label {
         flex: 1;

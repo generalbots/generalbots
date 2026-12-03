@@ -43,42 +43,42 @@
 <!-- Status Filter Pills Row -->
 <div class="status-filter-row" aria-label="Task filters" data-i18n-aria-label="tasks-filters">
 <button class="filter-pill" data-filter="complete" hx-get="/api/ui/tasks?filter=complete" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">✓</span>
+<span class="pill-icon" data-icon="check"></span>
 <span class="pill-label" data-i18n="tasks-completed">Complete</span>
 <span class="pill-count" id="count-complete" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <button class="filter-pill active" data-filter="all" hx-get="/api/ui/tasks?filter=all" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">📋</span>
+<span class="pill-icon" data-icon="clipboard"></span>
 <span class="pill-label" data-i18n="tasks-all">All Tasks</span>
 <span class="pill-count" id="count-all" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <button class="filter-pill" data-filter="active" hx-get="/api/ui/tasks?filter=active" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">⚡</span>
+<span class="pill-icon" data-icon="bolt"></span>
 <span class="pill-label" data-i18n="tasks-active" >Active Intents</span >
 <span class="pill-count" id="count-active" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <button class="filter-pill" data-filter="awaiting" hx-get="/api/ui/tasks?filter=awaiting" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">⏳</span>
+<span class="pill-icon" data-icon="clock"></span>
 <span class="pill-label" data-i18n="tasks-awaiting" >Awaiting Decision</span >
 <span class="pill-count" id="count-awaiting" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <button class="filter-pill" data-filter="paused" hx-get="/api/ui/tasks?filter=paused" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">⏸</span>
+<span class="pill-icon" data-icon="pause"></span>
 <span class="pill-label" data-i18n="tasks-paused">Paused</span>
 <span class="pill-count" id="count-paused" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <button class="filter-pill" data-filter="blocked" hx-get="/api/ui/tasks?filter=blocked" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">⚠</span>
+<span class="pill-icon" data-icon="alert"></span>
 <span class="pill-label" data-i18n="tasks-blocked" >Blocked/Issues</span >
 <span class="pill-count" id="count-blocked" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <button class="filter-pill" data-filter="overdue" hx-get="/api/ui/tasks?filter=overdue" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">🔴</span>
+<span class="pill-icon" data-icon="alert"></span>
 <span class="pill-label" data-i18n="billing-overdue">Overdue</span>
 <span class="pill-count" id="count-overdue" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <button class="filter-pill" data-filter="due-soon" hx-get="/api/ui/tasks?filter=due-soon" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
-<span class="pill-icon">🟠</span>
+<span class="pill-icon" data-icon="clock"></span>
 <span class="pill-label" data-i18n="tasks-due-soon">Due soon</span>
 <span class="pill-count" id="count-due-soon" aria-live="polite" aria-atomic="true">-</span>
 </button>
@@ -113,7 +113,7 @@
 <section class="tasks-list-panel gb-pane gb-pane-primary">
 <div class="tasks-list-scroll" id="task-list" hx-get="/api/ui/tasks?filter=all" hx-trigger="load, taskCreated from:div throttle:2s" hx-swap="innerHTML transition:false" aria-live="polite" aria-busy="true"
      data-gb-states="list"
-     data-gb-empty-icon="✅"
+     data-gb-empty-icon="check"
      data-gb-empty-title="tasks-state-empty-title"
      data-gb-empty-title-fallback="No tasks yet"
      data-gb-empty-desc="tasks-state-empty-desc"
@@ -134,7 +134,7 @@
 <aside class="task-detail-panel gb-pane gb-pane-detail" id="task-detail-panel">
 <!-- Detail content loaded dynamically -->
 <div class="detail-empty" id="detail-empty">
-<div class="empty-icon">📋</div>
+<div class="empty-icon" data-icon="clipboard" data-icon-size="32"></div>
 <h3 class="empty-title" data-i18n="tasks-select-task">Select a task</h3>
 <p class="empty-description" data-i18n="tasks-select-task-desc">
 Click on a task from the list to view details
@@ -368,14 +368,14 @@ Confirm Decision
 </form>
 </div>
 <div class="modal-footer task-edit-actions">
-<button class="btn-secondary" id="task-edit-reopen-btn" onclick="reopenTaskFromEditor()" style="display: none"  data-i18n="tasks-reopen-action">
-↩ Reopen
+<button class="btn-secondary" id="task-edit-reopen-btn" onclick="reopenTaskFromEditor()" style="display: none"  >
+<span data-icon="undo" aria-hidden="true"></span> <span data-i18n="tasks-reopen-action">Reopen</span>
 </button>
-<button class="btn-secondary" id="task-edit-complete-btn" onclick="completeTaskFromEditor()"  data-i18n="tasks-complete-action">
-✓ Complete
+<button class="btn-secondary" id="task-edit-complete-btn" onclick="completeTaskFromEditor()"  >
+<span data-icon="check" aria-hidden="true"></span> <span data-i18n="tasks-complete-action">Complete</span>
 </button>
-<button class="btn-danger" onclick="deleteTaskFromEditor()" data-i18n="tasks-delete-action">
-🗑 Delete
+<button class="btn-danger" onclick="deleteTaskFromEditor()" >
+<span data-icon="trash" aria-hidden="true"></span> <span data-i18n="tasks-delete-action">Delete</span>
 </button>
 <span style="flex: 1"></span>
 <button class="btn-secondary" onclick="closeTaskEditor()" data-i18n="action-cancel">

@@ -11,7 +11,7 @@
         if (media) {
             media.volume = value / 100;
             projectorState.isMuted = value === 0;
-            document.getElementById('mute-btn').textContent = value === 0 ? '🔇' : '🔊';
+            setProjectorIcon('mute-btn', value === 0 ? 'volumeOff' : 'volume');
         }
     }
 
@@ -20,7 +20,7 @@
         if (media) {
             media.muted = !media.muted;
             projectorState.isMuted = media.muted;
-            document.getElementById('mute-btn').textContent = media.muted ? '🔇' : '🔊';
+            setProjectorIcon('mute-btn', media.muted ? 'volumeOff' : 'volume');
         }
     }
 
@@ -199,9 +199,9 @@
             navigator.clipboard.writeText(code.textContent).then(() => {
                 // Show feedback
                 const btn = document.querySelector('.code-controls .control-btn:last-child');
-                const originalText = btn.textContent;
-                btn.textContent = '✅';
-                setTimeout(() => btn.textContent = originalText, 2000);
+                const original = btn.innerHTML;
+                btn.innerHTML = projectorIcon('check', 16);
+                setTimeout(() => { btn.innerHTML = original; }, 2000);
             });
         }
     }
@@ -214,7 +214,7 @@
         if (!document.fullscreenElement) {
             container.requestFullscreen().then(() => {
                 container.classList.add('fullscreen');
-                icon.textContent = '⛶';
+                icon.innerHTML = projectorIcon('fullscreen', 16);
             }).catch(function (err) {
                 // Best-effort: browser may deny fullscreen (gesture/policy); projector stays usable.
                 console.debug("[projector] requestFullscreen denied", err);
@@ -222,7 +222,7 @@
         } else {
             document.exitFullscreen().then(() => {
                 container.classList.remove('fullscreen');
-                icon.textContent = '⛶';
+                icon.innerHTML = projectorIcon('fullscreen', 16);
             }).catch(function (err) {
                 // Best-effort: exit may fail if not in fullscreen; state is non-critical.
                 console.debug("[projector] exitFullscreen failed", err);

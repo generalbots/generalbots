@@ -110,7 +110,7 @@ const DB = {
         this.schema.forEach(table => {
             const active = this.currentTable === table.name ? ' active' : '';
             html += `<div class="db-table-item${active}" onclick="DB.selectTable('${this._esc(table.name)}')">
-                <span class="db-table-icon">📋</span>
+                <span class="db-table-icon" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("grid", 15) : "")}</span>
                 <div class="db-table-info">
                     <span class="db-table-name">${this._esc(table.name)}</span>
                     <span class="db-table-meta">${table.row_count} rows · ${this._esc(table.table_size)}</span>
@@ -181,7 +181,7 @@ const DB = {
             });
             const pk = row[0];
             html += `<td class="db-actions-cell">
-                <button class="db-btn-icon db-btn-danger" onclick="DB.confirmDelete('${this._esc(String(pk))}')" title="Delete">🗑</button>
+                <button class="db-btn-icon db-btn-danger" onclick="DB.confirmDelete('${this._esc(String(pk))}')" title="Delete">${(window.GBIcons ? window.GBIcons.html("trash", 14) : "")}</button>
             </td>`;
             html += '</tr>';
         });

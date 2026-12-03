@@ -4,8 +4,8 @@
 <div class="botcoder-database-container">
     <div class="botcoder-db-sidebar">
         <div class="botcoder-db-header">
-            <h3 data-i18n="db-schema-title">🗄️ Database Schema</h3>
-            <button class="botcoder-btn-icon" onclick="DB.refreshSchema()" title="Refresh Schema">↻</button>
+            <h3><span data-icon="database" aria-hidden="true"></span> <span data-i18n="db-schema-title">Database Schema</span></h3>
+            <button class="botcoder-btn-icon" onclick="DB.refreshSchema()" title="Refresh Schema"><span data-icon="refresh" aria-hidden="true"></span></button>
         </div>
 
         <div id="dbTableList" class="botcoder-table-list" role="status" aria-live="polite" aria-busy="true">
@@ -36,9 +36,9 @@
 
         <div class="db-pagination">
             <span id="dbRowCount" class="db-pagination-info" role="status" aria-live="polite" aria-atomic="true"></span>
-            <button id="dbPrevBtn" class="botcoder-btn" onclick="DB.prevPage()" data-i18n="db-prev-page">◀ Prev</button>
+            <button id="dbPrevBtn" class="botcoder-btn" onclick="DB.prevPage()"><span data-icon="chevronLeft" aria-hidden="true"></span> <span data-i18n="db-prev-page">Prev</span></button>
             <span id="dbPageInfo" class="db-pagination-info" role="status" aria-live="polite" aria-atomic="true" data-i18n="db-page-info-default">Page 1 of 1</span>
-            <button id="dbNextBtn" class="botcoder-btn" onclick="DB.nextPage()" data-i18n="db-next-page">Next ▶</button>
+            <button id="dbNextBtn" class="botcoder-btn" onclick="DB.nextPage()"><span data-i18n="db-next-page">Next</span> <span data-icon="chevronRight" aria-hidden="true"></span></button>
         </div>
     </div>
 </div>

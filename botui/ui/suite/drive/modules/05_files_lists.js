@@ -144,7 +144,7 @@ async function loadSharedFiles() {
         const items = await apiRequest("/shared?" + params.toString());
         if (!items || items.length === 0) {
             driveEmpty(content, {
-                icon: "🤝",
+                icon: "users",
                 titleKey: "drive-shared-empty-title",
                 titleFallback: "No shared files",
                 descKey: "drive-shared-empty-desc",
