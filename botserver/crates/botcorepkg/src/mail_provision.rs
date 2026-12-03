@@ -365,7 +365,7 @@ pub fn run_vault_patch(
         .map_err(|error| anyhow::anyhow!("cannot run {binary_name} kv patch: {error}"))?;
     if !output.status.success() {
         bail!(
-            "vault kv patch {path} failed: {}",
+            "the secrets engine refused kv patch {path}: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         );
     }
@@ -397,13 +397,15 @@ fn mail_host_address(defaults: &InfraDefaults) -> String {
         .unwrap_or_else(|| "127.0.0.1".to_string())
 }
 
-/// `<stack>/bin/vault/vault`, or the binary from `PATH`.
+/// The secrets CLI of this stack: `bin/vault/bao` on a fresh install, the
+/// former `bin/vault/vault` while its storage is not migrated yet, or the name
+/// from `PATH` when the bundle is absent.
 fn vault_binary(stack_root: &Path) -> PathBuf {
-    let bundled = stack_root.join("bin").join("vault").join("vault");
+    let bundled = crate::secrets_engine::cli_path(stack_root);
     if bundled.is_file() {
         bundled
     } else {
-        PathBuf::from("vault")
+        PathBuf::from(crate::secrets_engine::active_engine(stack_root).binary_name())
     }
 }
 
