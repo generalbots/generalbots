@@ -37,6 +37,12 @@ function isDesktopEdition(config) {
 
 function isSlimEdition(config) {
   if (!config) { return false; }
+  // #3087 — a cloud deployment whose app list happens to be chat+drive was
+  // classified as the slim desktop profile, and the slim branch then hid every
+  // admin-only section (Model, On-device AI, Users, Bots, DNS). The declared
+  // edition wins; only desktop/os are slim.
+  var declared = declaredEdition(config);
+  if (declared) { return declared !== "cloud"; }
   if (config.no_security === true) { return true; }
   var apps = Array.isArray(config.apps) ? config.apps : [];
   return apps.indexOf("chat") !== -1 &&

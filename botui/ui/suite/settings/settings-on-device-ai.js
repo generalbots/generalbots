@@ -426,6 +426,20 @@
 
   window.loadOnDeviceAi = load;
 
+  // #3087 — `settings-nav.js` handles nav clicks in the capture phase and
+  // stops propagation, so the sidebar's inline onclick never fires and the
+  // section stayed at "checking" until some other code loaded it. Chain a
+  // section hook like the other panels do.
+  var previousSectionHook = window.GBSettingsOnSection;
+  window.GBSettingsOnSection = function (section) {
+    try {
+      if (typeof previousSectionHook === "function") previousSectionHook(section);
+    } catch (e) {
+      window.gbLogError ? gbLogError(e, "settings-on-device-ai:sections") : console.error(e);
+    }
+    if (section === "on-device-ai") load();
+  };
+
   // The section arrives through an HTMX swap, so listeners are delegated on
   // the document instead of bound to elements that may not exist yet.
   document.addEventListener("click", onAction);
