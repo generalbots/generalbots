@@ -1,0 +1,81 @@
+---
+import "../styles/site.css";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import Search from "../components/Search.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+  active?: "home" | "lite" | "standard" | "ops" | "dev";
+}
+const {
+  title,
+  description = "The General Bots book: Lite, Standard, Ops and Dev, rebuilt as a fast static site.",
+  active = "home",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      (function () {
+        try {
+          var theme = localStorage.getItem("gb-theme") || "system";
+          document.documentElement.dataset.theme = theme;
+        } catch (error) {
+          document.documentElement.dataset.theme = "system";
+        }
+      })();
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fbf8f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141419" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/img/favicon.png" type="image/png" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Header active={active} />
+    <slot />
+    <Footer />
+    <Search />
+
+    <script is:inline>
+      (function () {
+        if (!/Mac|iPhone|iPad/.test(navigator.platform || "")) {
+          document.querySelectorAll(".search-trigger kbd").forEach(function (key) {
+            key.textContent = "Ctrl K";
+          });
+        }
+      })();
+      (function () {
+        var button = document.querySelector("[data-theme-toggle]");
+        if (!button) return;
+        var order = ["light", "dark", "system"];
+        function label() {
+          var theme = document.documentElement.dataset.theme || "system";
+          button.setAttribute("aria-label", "Color theme: " + theme + ". Click to change.");
+        }
+        button.addEventListener("click", function () {
+          var theme = document.documentElement.dataset.theme || "system";
+          var next = order[(order.indexOf(theme) + 1) % order.length];
+          document.documentElement.dataset.theme = next;
+          try {
+            localStorage.setItem("gb-theme", next);
+          } catch (error) {}
+          label();
+        });
+        label();
+      })();
+    </script>
+  </body>
+</html>

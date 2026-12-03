@@ -1,0 +1,120 @@
+---
+import { liteNav, flatPages, shortPart } from "../lib/nav";
+
+const parts = liteNav.parts;
+---
+
+<main id="main">
+  <section class="portal-hero">
+    <p class="eyebrow">// BOTBOOK · DOCUMENTATION</p>
+    <h1>Four books.<br />One platform.</h1>
+    <p>
+      The same General Bots, explained at four depths: a friendly guide for first-time
+      users, a day-to-day manual, an operator's runbook, and a source-level map for
+      developers. Start with Lite.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-dark" href="/lite/en/">Open GB Lite</a>
+      <a class="btn btn-ghost" href="/lite/en/00-start-here/what-gb-lite-is.html">
+        Read the first page
+      </a>
+    </div>
+  </section>
+
+  <section class="editions-grid" id="editions" aria-label="Books">
+    <a class="edition-card" href="/lite/en/">
+      <span class="mono">01</span>
+      <div>
+        <h2>GB Lite</h2>
+        <p>
+          For people who want to use the app, not administer it. Chat, files, the agent,
+          privacy, and what to do when something goes wrong — in plain language.
+        </p>
+        <div class="meta">
+          <span>60 pages</span>
+          <span>15 parts</span>
+          <span>English live</span>
+        </div>
+      </div>
+      <span class="badge live">Live</span>
+    </a>
+
+    <a class="edition-card" href="/standard/">
+      <span class="mono">02</span>
+      <div>
+        <h2>Standard</h2>
+        <p>
+          The everyday manual for Word and Excel users: the suite, Documents, Sheets,
+          Mail, Calendar, Knowledge and Automations.
+        </p>
+        <div class="meta">
+          <span>60 pages</span>
+          <span>15 parts</span>
+          <span>Migration next</span>
+        </div>
+      </div>
+      <span class="badge">Soon</span>
+    </a>
+
+    <a class="edition-card" href="/ops/">
+      <span class="mono">03</span>
+      <div>
+        <h2>Ops</h2>
+        <p>
+          Install, run, upgrade and recover the server. Ports, services, backups,
+          security, quotas and the support matrix.
+        </p>
+        <div class="meta">
+          <span>60 pages</span>
+          <span>15 parts</span>
+          <span>Migration next</span>
+        </div>
+      </div>
+      <span class="badge">Soon</span>
+    </a>
+
+    <a class="edition-card" href="/dev/">
+      <span class="mono">04</span>
+      <div>
+        <h2>Dev</h2>
+        <p>
+          The source-level map: Rust crates, the BASIC runtime, AI pipelines, channels,
+          APIs, testing and extension points.
+        </p>
+        <div class="meta">
+          <span>56 pages</span>
+          <span>14 parts</span>
+          <span>Migration next</span>
+        </div>
+      </div>
+      <span class="badge">Soon</span>
+    </a>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">// WHAT IS LIVE NOW</p>
+        <h2>The Lite book is complete in English.</h2>
+      </div>
+      <p>
+        All {parts.length} parts and {flatPages.length} pages were migrated from the TOC
+        into the new shell. The other three books keep their current mdBook pages until
+        their content is ported.
+      </p>
+    </div>
+
+    <div class="parts-grid">
+      {
+        parts.slice(0, 6).map((part) => (
+          <a class="part-card" href={part.pages[0].href}>
+            <span class="n">PART {String(part.index).padStart(2, "0")}</span>
+            <span class="t">{shortPart(part.title)}</span>
+            <span class="p">{part.pages.length} chapters · starts with “{part.pages[0].title}”</span>
+            <span class="more">Read →</span>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</main>

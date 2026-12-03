@@ -1,0 +1,147 @@
+---
+import Shell from "../../../layouts/Shell.astro";
+import { liteNav, shortPart } from "../../../lib/nav";
+
+const parts = liteNav.parts;
+const first = parts[0].pages[0];
+const inside = [
+  { n: "01", t: "Chat", d: "Ask a question, attach a file, read the answer.", k: "4 CH" },
+  { n: "02", t: "Drive", d: "Keep documents close and find them again.", k: "4 CH" },
+  { n: "03", t: "Agent", d: "Hand over a longer job and watch it work.", k: "4 CH" },
+  { n: "04", t: "Privacy", d: "See what stays on this computer.", k: "4 CH" },
+  { n: "05", t: "Settings", d: "Language, appearance, and sign-in.", k: "4 CH" },
+];
+---
+
+<Shell
+  title="GB Lite — the friendly guide"
+  description="General Bots Lite in plain language: chat, Drive, the agent, privacy and recovery, one step at a time."
+  active="lite"
+>
+  <main id="main">
+    <div class="landing">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-card">
+          <div class="hero-copy">
+            <div class="hero-eyebrow">
+              <span>// GENERAL BOTS LITE · DOCS</span>
+              <span class="version">EN · 60 PAGES</span>
+            </div>
+            <h1 id="hero-title">
+              The friendly guide to your <span class="accent">local AI</span>.
+            </h1>
+            <p class="hero-lede">
+              GB Lite runs on your computer, keeps your files in one place, and answers in
+              plain language. This book shows you where to click, what to expect, and how to
+              get back on track — without server jargon.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-dark" href={first.href}>Start with the basics</a>
+              <a class="btn btn-ghost" href="#contents">See all {parts.length} parts ↓</a>
+            </div>
+            <div class="hero-meta">
+              <span>60 pages</span>
+              <span>15 parts</span>
+              <span>English</span>
+              <span>Free · Open source</span>
+            </div>
+          </div>
+
+          <aside class="hero-panel" aria-label="What is inside">
+            <div class="hero-gear" aria-hidden="true"></div>
+            <div class="panel-head">
+              <span>// INSIDE THIS BOOK</span>
+              <span class="status">READY</span>
+            </div>
+            <div class="panel-rows">
+              {
+                inside.map((row) => (
+                  <div class="panel-row">
+                    <span class="n">{row.n}</span>
+                    <span>
+                      <span class="t">{row.t}</span>
+                      <span class="d">{row.d}</span>
+                    </span>
+                    <span class="k">{row.k}</span>
+                  </div>
+                ))
+              }
+            </div>
+            <div class="panel-foot">60 chapters · ≈ 40 min · no account required</div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section" id="contents">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">// CONTENTS</p>
+            <h2>Fifteen parts. One clear path.</h2>
+          </div>
+          <p>
+            Read in order the first time. Each part is four short chapters, written for a
+            person — not for a server administrator.
+          </p>
+        </div>
+
+        <div class="parts-grid">
+          {
+            parts.map((part) => (
+              <a class="part-card" href={part.pages[0].href}>
+                <span class="n">PART {String(part.index).padStart(2, "0")}</span>
+                <span class="t">{shortPart(part.title)}</span>
+                <span class="p">{part.pages.length} chapters</span>
+                <span class="pages">
+                  {part.pages.map((page) => (
+                    <span>{page.title}</span>
+                  ))}
+                </span>
+                <span class="more">Open part →</span>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">// HOW TO USE THIS BOOK</p>
+            <h2>Start where you are.</h2>
+          </div>
+          <p>
+            You do not have to read every page. Pick the row that matches what you need
+            today, and follow the links.
+          </p>
+        </div>
+
+        <div class="parts-grid">
+          <a class="part-card" href={first.href}>
+            <span class="n">01 · FIRST TIME</span>
+            <span class="t">I just installed it</span>
+            <span class="p">
+              Open the app, sign in, and start one conversation. Four pages, no setup.
+            </span>
+            <span class="more">Start here →</span>
+          </a>
+          <a class="part-card" href={parts[2].pages[0].href}>
+            <span class="n">02 · FILES</span>
+            <span class="t">I have a document to read</span>
+            <span class="p">
+              Put the file in Drive, then ask the assistant about it in Chat.
+            </span>
+            <span class="more">Open Drive →</span>
+          </a>
+          <a class="part-card" href={parts[6].pages[0].href}>
+            <span class="n">03 · TROUBLE</span>
+            <span class="t">Something is not working</span>
+            <span class="p">
+              The app will not open, sign-in fails, or chat stops. Work through the checks.
+            </span>
+            <span class="more">Troubleshoot →</span>
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+</Shell>
