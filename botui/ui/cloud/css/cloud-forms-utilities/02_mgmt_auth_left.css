@@ -218,7 +218,7 @@
   padding: 3px;
   background: var(--bg3);
   border: 1px solid var(--border);
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
 }
 
 .theme-toggle button {
@@ -334,7 +334,7 @@
   display: inline-flex;
   align-items: center;
   padding: 6px 14px;
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--muted);

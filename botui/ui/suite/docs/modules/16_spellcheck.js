@@ -34,15 +34,15 @@ function openSpellcheck() {
   }
 
   host.innerHTML = [
-    '<div class="docs-modal" id="spellcheck-modal" style="position:fixed;inset:0;background:color-mix(in srgb, var(--palette-0f172a) 85%, transparent);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
-    '<div style="background:var(--palette-1e293b);border:1px solid #334155;border-radius: var(--id-radius-control);width:480px;max-width:92vw;padding:20px;color:var(--palette-f8fafc);display:flex;flex-direction:column;gap:12px;max-height:80vh;">',
+    '<div class="docs-modal" id="spellcheck-modal" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
+    '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:480px;max-width:92vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:12px;max-height:80vh;">',
     '<div style="display:flex;align-items:center;justify-content:space-between;">',
     '<h3 style="margin:0;font-size: var(--id-text-base);">' + st('docs-spellcheck-title', 'Spell check') + '</h3>',
-    '<button type="button" onclick="closeSpellcheck()" style="background:none;border:none;color:var(--palette-94a3b8);font-size: var(--id-text-2xl);cursor:pointer;">×</button>',
+    '<button type="button" onclick="closeSpellcheck()" style="background:none;border:none;color:var(--id-muted);font-size: var(--id-text-2xl);cursor:pointer;">×</button>',
     '</div>',
-    '<div id="spellcheck-list" role="status" aria-live="polite" style="flex:1;overflow-y:auto;min-height:80px;color:var(--palette-cbd5e1);font-size: var(--id-text-xs);">' + st('docs-spellcheck-checking', 'Checking…') + '</div>',
+    '<div id="spellcheck-list" role="status" aria-live="polite" style="flex:1;overflow-y:auto;min-height:80px;color:var(--id-muted);font-size: var(--id-text-xs);">' + st('docs-spellcheck-checking', 'Checking…') + '</div>',
     '<div style="display:flex;gap:8px;justify-content:flex-end;">',
-    '<button type="button" onclick="closeSpellcheck()" style="background:#334155;color:var(--palette-f8fafc);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' + st('action-close', 'Close') + '</button>',
+    '<button type="button" onclick="closeSpellcheck()" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' + st('action-close', 'Close') + '</button>',
     '</div>',
     '</div></div>'
   ].join("");
@@ -80,22 +80,22 @@ function renderSpellcheckList() {
   if (!el) return;
   var st = window.gbT || function (_, fb) { return fb; };
   if (!spellcheckCorrections.length) {
-    el.innerHTML = '<div style="color:var(--palette-94a3b8);text-align:center;padding:16px;">' + st('docs-spellcheck-none', 'No corrections found.') + '</div>';
+    el.innerHTML = '<div style="color:var(--id-muted);text-align:center;padding:16px;">' + st('docs-spellcheck-none', 'No corrections found.') + '</div>';
     return;
   }
   var html = "";
   spellcheckCorrections.forEach(function (c, idx) {
     if (c.accepted) return;
-    html += '<div class="sc-item" data-idx="' + idx + '" style="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #334155;">' +
+    html += '<div class="sc-item" data-idx="' + idx + '" style="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--id-line);">' +
       '<div style="flex:1;font-size: var(--id-text-xs);">' +
-      '<span style="color:var(--palette-f87171);text-decoration:line-through;">' + escapeHtmlSc(c.from) + '</span>' +
+      '<span style="color:var(--id-danger-text);text-decoration:line-through;">' + escapeHtmlSc(c.from) + '</span>' +
       ' → ' +
-      '<span style="color:var(--palette-34d399);">' + escapeHtmlSc(c.to) + '</span>' +
+      '<span style="color:var(--id-success-text);">' + escapeHtmlSc(c.to) + '</span>' +
       '</div>' +
-      '<button type="button" onclick="acceptSpellcheckCorrection(' + idx + ')" style="background:var(--palette-10b981);color:var(--id-surface-solid);border:none;padding:4px 10px;border-radius: var(--id-radius-sm);cursor:pointer;font-size: var(--id-text-xs);">' + st('docs-spellcheck-accept', 'Accept') + '</button>' +
+      '<button type="button" onclick="acceptSpellcheckCorrection(' + idx + ')" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:4px 10px;border-radius: var(--id-radius-sm);cursor:pointer;font-size: var(--id-text-xs);">' + st('docs-spellcheck-accept', 'Accept') + '</button>' +
       '</div>';
   });
-  if (!html) html = '<div style="color:var(--palette-94a3b8);text-align:center;padding:16px;">' + st('docs-spellcheck-all-applied', 'All corrections applied.') + '</div>';
+  if (!html) html = '<div style="color:var(--id-muted);text-align:center;padding:16px;">' + st('docs-spellcheck-all-applied', 'All corrections applied.') + '</div>';
   el.innerHTML = html;
 }
 

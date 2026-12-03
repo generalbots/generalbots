@@ -96,7 +96,7 @@
   min-height: 34px;
   padding: 0 14px;
   font-size: 0.85rem;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
 }
 
 .btn-block {

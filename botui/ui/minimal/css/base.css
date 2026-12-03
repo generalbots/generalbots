@@ -101,7 +101,7 @@
             transition: all 0.3s;
             background: var(--bg);
             border: 1px solid var(--border);
-            font-size: 16px;
+            font-size: var(--id-text-lg);
             color: var(--fg);
             backdrop-filter: blur(10px);
         }
@@ -150,18 +150,18 @@
         [data-theme="dark"] .sidebar-logo {}
 
         .sidebar-title {
-            font-size: 16px;
+            font-size: var(--id-text-lg);
             font-weight: 500;
         }
 
         .sidebar-button {
             width: 100%;
             padding: 12px 16px;
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             cursor: pointer;
             transition: all 0.3s;
             font-weight: 500;
-            font-size: 14px;
+            font-size: var(--id-text-base);
             margin-bottom: 8px;
             background: var(--glass);
             border: 1px solid var(--border);
@@ -180,7 +180,7 @@
         }
 
         .history-title {
-            font-size: 12px;
+            font-size: var(--id-text-xs);
             opacity: 0.5;
             margin-bottom: 12px;
             text-transform: uppercase;
@@ -190,10 +190,10 @@
         .history-item {
             padding: 10px 14px;
             margin-bottom: 6px;
-            border-radius: 10px;
+            border-radius: var(--id-radius-sm);
             cursor: pointer;
             transition: all 0.3s;
-            font-size: 13px;
+            font-size: var(--id-text-xs);
             border: 1px solid transparent;
         }
 
@@ -233,10 +233,10 @@
         .user-message-content {
             background: var(--fg);
             color: var(--bg);
-            border-radius: 18px;
+            border-radius: var(--id-radius-panel);
             padding: 12px 18px;
             max-width: 80%;
-            font-size: 14px;
+            font-size: var(--id-text-base);
             line-height: 1.5;
             box-shadow: 0 2px 8px var(--shadow);
             position: relative;
@@ -272,10 +272,10 @@
 
         .assistant-message-content {
             flex: 1;
-            font-size: 14px;
+            font-size: var(--id-text-base);
             line-height: 1.7;
             background: var(--glass);
-            border-radius: 18px;
+            border-radius: var(--id-radius-panel);
             padding: 12px 18px;
             border: 1px solid var(--border);
             box-shadow: 0 2px 8px var(--shadow);
@@ -296,7 +296,7 @@
             display: flex;
             gap: 8px;
             align-items: center;
-            font-size: 13px;
+            font-size: var(--id-text-xs);
             opacity: 0.4;
         }
 
@@ -361,9 +361,9 @@
 
         .suggestion-button {
             padding: 6px 12px;
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             cursor: pointer;
-            font-size: 11px;
+            font-size: var(--id-text-xs);
             font-weight: 400;
             transition: all 0.2s;
             background: var(--glass);

@@ -44,5 +44,5 @@
   padding: 12px;
   background: #08090c;
   border-top: 1px solid #2c313c;
-  font-size: 12px;
+  font-size: var(--id-text-sm);
 }

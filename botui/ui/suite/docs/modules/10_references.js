@@ -241,14 +241,14 @@
     var host = document.getElementById("docs-modal-container");
     if (!host) return;
     host.innerHTML = [
-      '<div class="docs-modal" style="position:fixed;inset:0;background:color-mix(in srgb, var(--palette-0f172a) 85%, transparent);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
-      '<div style="background:var(--palette-1e293b);border:1px solid #334155;border-radius: var(--id-radius-control);width:480px;max-width:90vw;padding:20px;color:var(--palette-f8fafc);display:flex;flex-direction:column;gap:14px;">',
+      '<div class="docs-modal" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
+      '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:480px;max-width:90vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;">',
       '<h3 style="margin:0;font-size: var(--id-text-base);">Insert equation</h3>',
-      '<label style="font-size: var(--id-text-xs);color:var(--palette-94a3b8);">LaTeX (subset: \\frac, \\sqrt, ^ _, Greek &amp; symbols)<input id="eq-tex" type="text" placeholder="\\frac{a}{b} + x^2" style="width:100%;padding:8px;background:var(--palette-0f172a);border:1px solid #334155;color:var(--palette-f8fafc);border-radius: var(--id-radius-sm);margin-top:4px;font-family:monospace;"/></label>',
-      '<div style="font-size: var(--id-text-xs);color:var(--palette-94a3b8);">Preview: <span id="eq-preview" style="color:var(--palette-f8fafc);font-size: var(--id-text-base);margin-left:6px;"></span></div>',
+      '<label style="font-size: var(--id-text-xs);color:var(--id-muted);">LaTeX (subset: \\frac, \\sqrt, ^ _, Greek &amp; symbols)<input id="eq-tex" type="text" placeholder="\\frac{a}{b} + x^2" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;font-family:monospace;"/></label>',
+      '<div style="font-size: var(--id-text-xs);color:var(--id-muted);">Preview: <span id="eq-preview" style="color:var(--id-ink);font-size: var(--id-text-base);margin-left:6px;"></span></div>',
       '<div style="display:flex;gap:8px;justify-content:flex-end;">',
-      '<button type="button" id="eq-cancel" style="background:#334155;color:var(--palette-f8fafc);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">Cancel</button>',
-      '<button type="button" id="eq-apply" style="background:var(--palette-3b82f6);color:var(--id-surface-solid);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">Insert</button>',
+      '<button type="button" id="eq-cancel" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">Cancel</button>',
+      '<button type="button" id="eq-apply" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">Insert</button>',
       '</div></div></div>'
     ].join("");
     var input = document.getElementById("eq-tex");

@@ -17,7 +17,7 @@
   font-size: var(--id-text-xs);
   font-weight: 600;
   color: var(--id-text-secondary);
-  background: var(--surface-raised-1, var(--palette-293548));
+  background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
 }
 
@@ -42,7 +42,7 @@
 .sl-diag-connector-tip { opacity: 0.85; }
 
 .sl-diag-node {
-  --sd-node-color: var(--surface-raised-2, var(--palette-334155));
+  --sd-node-color: var(--id-line);
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -153,7 +153,7 @@
   padding: 6px 10px;
   font-size: var(--id-text-xs);
   color: var(--id-text);
-  background: var(--surface-raised-1, var(--palette-293548));
+  background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
   border-radius: 6px;
   cursor: pointer;
@@ -184,7 +184,7 @@
   padding: 6px 8px;
   font-size: var(--id-text-xs);
   color: var(--id-text);
-  background: var(--surface-raised-1, var(--palette-293548));
+  background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
   border-radius: 6px;
 }
@@ -205,7 +205,7 @@
   justify-content: center;
   padding: 6px;
   color: var(--id-text);
-  background: var(--surface-raised-1, var(--palette-293548));
+  background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
   border-radius: 6px;
   cursor: pointer;

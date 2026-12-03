@@ -20,7 +20,7 @@
   font-size: var(--id-text-xs);
   font-weight: 600;
   color: var(--id-text-secondary);
-  background: var(--surface-raised-1, var(--palette-293548));
+  background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
   pointer-events: auto;
 }
@@ -44,7 +44,7 @@
 }
 .sl-om-connectors { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .sl-om-guides { position: absolute; inset: 0; pointer-events: none; }
-.sl-om-guide { position: absolute; background: var(--palette-f472b6); opacity: 0.8; }
+.sl-om-guide { position: absolute; background: var(--id-accent); opacity: 0.8; }
 .sl-om-guide-x { top: 0; bottom: 0; width: 1px; }
 .sl-om-guide-y { left: 0; right: 0; height: 1px; }
 
@@ -71,7 +71,7 @@
 .sl-om-ellipse { border-radius: 50%; }
 .sl-om-text { font-size: var(--id-text-sm); padding: 6px; display: inline-block; }
 .sl-om-image { width: 100%; height: 100%; object-fit: fill; border-radius: inherit; }
-.sl-om-group { border: 1px dashed var(--palette-a78bfa); background: transparent !important; }
+.sl-om-group { border: 1px dashed var(--id-accent); background: transparent !important; }
 .sl-om-connector { pointer-events: none; background: transparent !important; border: 0 !important; }
 .sl-om-freeform { width: 100%; height: 100%; overflow: visible; }
 .sl-om-mask-circle { border-radius: 50%; overflow: hidden; }
@@ -103,7 +103,7 @@
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  background: var(--surface-raised-1, var(--palette-1e293b));
+  background: var(--surface-raised-1, var(--id-surface-solid));
   color: var(--id-text);
   border: 1px solid var(--id-line);
   border-radius: 12px;
@@ -156,13 +156,13 @@
   font-size: var(--id-text-xs);
   border-radius: 6px;
   border: 1px solid var(--id-line);
-  background: var(--surface-raised-2, var(--palette-334155));
+  background: var(--surface-raised-2, var(--id-fill));
   color: var(--id-text);
   cursor: pointer;
 }
 .sl-om-btn:hover:not(:disabled) { border-color: var(--id-accent); }
 .sl-om-btn:disabled { opacity: 0.4; cursor: default; }
-.sl-om-btn-danger { color: var(--palette-fca5a5); }
+.sl-om-btn-danger { color: var(--id-danger-text); }
 .sl-om-btn:focus-visible,
 .sl-om-dialog input:focus-visible,
 .sl-om-dialog select:focus-visible {
@@ -178,7 +178,7 @@
   font-size: var(--id-text-xs);
   border-radius: 6px;
   border: 1px solid var(--id-line);
-  background: var(--surface-raised-2, var(--palette-0f172a));
+  background: var(--surface-raised-2, var(--id-fill));
   color: var(--id-text);
 }
 .sl-om-check {
@@ -199,7 +199,7 @@
 
 #slObjectModelBtn span { margin-left: 4px; font-size: var(--id-text-xs); }
 #slObjectModelBtn.is-active {
-  color: var(--id-accent);
+  color: var(--id-accent-text);
   border-color: var(--id-accent);
 }
 

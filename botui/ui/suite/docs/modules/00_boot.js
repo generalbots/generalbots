@@ -171,7 +171,7 @@
         ? docsT("docs-no-documents-yet", "No documents yet. Click + New.")
         : "No documents yet. Click + New.";
       host.innerHTML =
-        '<div style="padding:14px;color:var(--palette-94a3b8);font-size: var(--id-text-xs);">' +
+        '<div style="padding:14px;color:var(--id-muted);font-size: var(--id-text-xs);">' +
         escapeHtml(emptyMsg) +
         "</div>";
       return Promise.resolve();
@@ -214,7 +214,7 @@
       return (
         '<button type="button" class="dc-file-row" data-doc-id="' +
         escapeHtml(item.id) +
-        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:var(--palette-e2e8f0);font-size: var(--id-text-xs);cursor:pointer;">' +
+        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:var(--id-ink);font-size: var(--id-text-xs);cursor:pointer;">' +
         escapeHtml(title) +
         "</button>"
       );
@@ -329,7 +329,7 @@
       .catch(function () {
         if (host) {
           host.innerHTML =
-            '<div class="gb-state gb-state-error" style="padding:32px;color:var(--palette-f87171);">' +
+            '<div class="gb-state gb-state-error" style="padding:32px;color:var(--id-danger-text);">' +
             escapeHtml(
               docsT(
                 "docs-shared-unavailable",

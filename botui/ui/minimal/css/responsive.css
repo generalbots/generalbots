@@ -11,7 +11,7 @@
             .menu-button {
                 width: 36px;
                 height: 36px;
-                font-size: 14px;
+                font-size: var(--id-text-base);
             }
 
             .scroll-to-bottom {

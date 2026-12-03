@@ -61,7 +61,7 @@
 /* -- Badges ------------------------------------------------------------- */
 .badge {
   font-family: var(--id-font-mono);
-  font-size: 11px;
+  font-size: var(--id-text-xs);
   font-weight: 600;
   padding: 3px 9px;
   border-radius: var(--id-radius-pill);
@@ -99,7 +99,7 @@
   color: var(--id-accent-text);
 }
 .install-percent {
-  font-size: 26px;
+  font-size: var(--id-text-3xl);
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -161,7 +161,7 @@ pre.log {
   background: var(--id-paper);
   color: var(--id-text);
   border: var(--id-stroke) solid var(--id-line);
-  font-size: 12px;
+  font-size: var(--id-text-sm);
   font-family: var(--id-font-mono);
   line-height: 1.5;
   white-space: pre-wrap;
@@ -187,7 +187,7 @@ table.datamap td:first-child { font-weight: 600; }
   gap: var(--id-space-4);
   padding: 9px 0;
   border-bottom: var(--id-stroke) solid var(--id-line);
-  font-size: 13px;
+  font-size: var(--id-text-sm);
 }
 .summary-row span:first-child { color: var(--id-muted); }
 .summary-row span:last-child { text-align: right; }
@@ -273,7 +273,7 @@ table.datamap td:first-child { font-weight: 600; }
   .rail-steps { flex-direction: row; gap: var(--id-space-1); }
   .rail-step { padding: var(--id-space-1) 6px; }
   .rail-step .name { display: none; }
-  .rail-step .num { width: 28px; height: 28px; font-size: 13px; }
+  .rail-step .num { width: 28px; height: 28px; font-size: var(--id-text-sm); }
   .pane-head { padding: var(--id-space-5) var(--id-space-4) 0; }
   .pane-lang { top: 14px; right: var(--id-space-4); }
   .pane-lang label { display: none; }

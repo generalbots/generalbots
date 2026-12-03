@@ -10,8 +10,8 @@
     .usage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
     .usage-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
     .usage-label { font-size: .78rem; color: var(--muted); margin-bottom: .35rem; display: flex; justify-content: space-between; }
-    .usage-bar { height: 6px; background: var(--bg3); border-radius: 99px; overflow: hidden; margin-bottom: .35rem; }
-    .usage-bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width .5s; }
+    .usage-bar { height: 6px; background: var(--bg3); border-radius: var(--id-radius-pill); overflow: hidden; margin-bottom: .35rem; }
+    .usage-bar-fill { height: 100%; border-radius: var(--id-radius-pill); background: var(--accent); transition: width .5s; }
     .usage-bar-fill.warning { background: var(--palette-fbbf24); }
     .usage-bar-fill.danger { background: var(--id-danger-icon); }
     .usage-value { font-size: .75rem; color: var(--muted); }
@@ -25,7 +25,7 @@
     .upgrade-title { font-size: 1.1rem; font-weight: 800; color: var(--text); }
     .upgrade-desc { font-size: .82rem; color: var(--muted); margin-top: .25rem; line-height: 1.5; }
     .upgrade-features { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-    .upgrade-feature { font-size: .72rem; background: var(--bg3); color: var(--muted); padding: .2rem .6rem; border-radius: 99px; border: 1px solid var(--border); }
+    .upgrade-feature { font-size: .72rem; background: var(--bg3); color: var(--muted); padding: .2rem .6rem; border-radius: var(--id-radius-pill); border: 1px solid var(--border); }
   </style>
   <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
   <link rel="stylesheet" href="/suite/css/identity-tokens.css" />

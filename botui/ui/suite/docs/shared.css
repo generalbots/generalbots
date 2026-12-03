@@ -4,8 +4,8 @@ html, body { height: 100%; }
 
 .docs-shared-body {
     margin: 0;
-    background: var(--palette-0b1220);
-    color: var(--palette-e2e8f0);
+    background: var(--id-paper);
+    color: var(--id-ink);
     font: 15px/1.7 Georgia, "Times New Roman", serif;
     display: flex;
     flex-direction: column;
@@ -16,8 +16,8 @@ html, body { height: 100%; }
     align-items: center;
     gap: 10px;
     padding: 10px 20px;
-    background: var(--palette-0f172a);
-    border-bottom: 1px solid var(--palette-334155);
+    background: var(--id-paper);
+    border-bottom: 1px solid var(--id-line);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     position: sticky;
     top: 0;
@@ -28,7 +28,7 @@ html, body { height: 100%; }
     flex: 1;
     font-size: var(--id-text-sm);
     font-weight: 600;
-    color: var(--palette-f8fafc);
+    color: var(--id-ink);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -36,9 +36,9 @@ html, body { height: 100%; }
 .docs-shared-badge {
     padding: 2px 9px;
     border-radius: var(--id-radius-pill);
-    background: color-mix(in srgb, var(--palette-94a3b8) 18%, transparent);
-    border: 1px solid color-mix(in srgb, var(--palette-94a3b8) 55%, transparent);
-    color: var(--palette-cbd5f5);
+    background: color-mix(in srgb, var(--id-fill) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--id-line) 55%, transparent);
+    color: var(--id-accent-text);
     font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: .06em;
@@ -54,12 +54,12 @@ html, body { height: 100%; }
 .docs-shared-state {
     align-self: center;
     margin: 0;
-    color: var(--palette-94a3b8);
+    color: var(--id-muted);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: var(--id-text-sm);
 }
 
-.docs-shared-state-error { color: var(--palette-f87171); }
+.docs-shared-state-error { color: var(--id-danger-text); }
 .docs-shared-pages {
     width: 100%;
     display: flex;
@@ -72,9 +72,9 @@ html, body { height: 100%; }
     min-height: 1000px;
     box-sizing: border-box;
     padding: 72px 80px;
-    background: var(--palette-ffffff);
-    color: var(--palette-111827);
-    box-shadow: 0 12px 40px color-mix(in srgb, var(--palette-000000) 45%, transparent);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: 0 12px 40px color-mix(in srgb, var(--id-overlay) 45%, transparent);
     outline: none;
     cursor: default;
     overflow-wrap: break-word;
@@ -82,21 +82,21 @@ html, body { height: 100%; }
 .docs-shared-doc img { max-width: 100%; height: auto; }
 .docs-shared-doc table { border-collapse: collapse; max-width: 100%; }
 .docs-shared-doc td,
-.docs-shared-doc th { border: 1px solid var(--palette-cbd5e1); padding: 6px 8px; }
+.docs-shared-doc th { border: 1px solid var(--id-line); padding: 6px 8px; }
 .docs-shared-doc pre {
-    background: var(--palette-f1f5f9);
+    background: var(--id-fill);
     padding: 10px 12px;
     border-radius: var(--id-radius-sm);
     overflow-x: auto;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: var(--id-text-xs);
 }
-.docs-shared-doc a { color: var(--palette-1d4ed8); }
+.docs-shared-doc a { color: var(--id-accent-text); }
 .docs-shared-footer {
     padding: 10px 20px;
-    border-top: 1px solid var(--palette-334155);
-    background: var(--palette-0f172a);
-    color: var(--palette-94a3b8);
+    border-top: 1px solid var(--id-line);
+    background: var(--id-paper);
+    color: var(--id-muted);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: var(--text-2xs);
     text-align: center;

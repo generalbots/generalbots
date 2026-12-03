@@ -20,34 +20,34 @@
   width: 100%;
   text-align: left;
   padding: 6px 10px;
-  border: 1px solid var(--palette-334155);
+  border: 1px solid var(--id-line);
   border-radius: var(--id-radius-sm);
-  background: var(--palette-0f172a);
-  color: var(--palette-e2e8f0);
+  background: var(--id-paper);
+  color: var(--id-ink);
   font: inherit;
   cursor: pointer;
 }
 
 .docs-kb-citation:hover {
-  border-color: var(--palette-3b82f6);
+  border-color: var(--id-accent);
 }
 
 /* Keyboard focus gets a visible ring, not just a border tint (#2499). */
 .docs-kb-citation:focus-visible {
-  border-color: var(--palette-3b82f6);
-  outline: 2px solid var(--palette-3b82f6);
+  border-color: var(--id-accent);
+  outline: 2px solid var(--id-accent);
   outline-offset: 2px;
 }
 
 /* Transient highlight applied to the cited page/section/clause on open. */
 .docs-kb-citation-flash {
-  outline: 2px solid var(--palette-3b82f6);
+  outline: 2px solid var(--id-accent);
   outline-offset: 2px;
   border-radius: var(--id-radius-sm);
 }
 
 .docs-kb-citation-status {
-  color: var(--palette-93c5fd);
+  color: var(--id-accent-text);
   font-size: var(--text-2xs);
   padding: 6px 2px;
 }
@@ -55,7 +55,7 @@
 .docs-kb-citation-tag {
   font-size: var(--text-2xs);
   text-transform: uppercase;
-  color: var(--palette-93c5fd);
+  color: var(--id-accent-text);
   letter-spacing: 0.04em;
 }
 
@@ -65,7 +65,7 @@
 }
 
 .docs-kb-citations-empty {
-  color: var(--palette-94a3b8);
+  color: var(--id-muted);
   font-size: var(--text-2xs);
   padding: 6px 2px;
 }

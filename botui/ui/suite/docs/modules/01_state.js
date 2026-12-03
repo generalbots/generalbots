@@ -3,11 +3,11 @@
 
 var SIDEBAR_TAB_KEY = "docs_sidebar_tab";
 var SAVE_DEBOUNCE_MS = 1500;
-var TITLE_BG = "var(--palette-0f172a)";
-var TITLE_COLOR = "#f8fafc";
-var TITLE_BORDER = "#334155";
-var SAVE_OK_COLOR = "#94a3b8";
-var SAVE_ERR_COLOR = "#f87171";
+var TITLE_BG = "var(--id-paper)";
+var TITLE_COLOR = "var(--id-ink)";
+var TITLE_BORDER = "var(--id-line)";
+var SAVE_OK_COLOR = "var(--id-muted)";
+var SAVE_ERR_COLOR = "var(--id-danger-text)";
 
 function getCaretCharacterOffsetWithin(element) {
   var caretOffset = 0;

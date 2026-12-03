@@ -147,10 +147,10 @@
     button.style.padding = "4px 10px";
     button.style.marginRight = "6px";
     button.style.cursor = "pointer";
-    button.style.border = "1px solid var(--palette-334155)";
+    button.style.border = "1px solid var(--id-line)";
     button.style.borderRadius = "4px";
-    button.style.background = "var(--palette-0f172a)";
-    button.style.color = "var(--palette-e2e8f0)";
+    button.style.background = "var(--id-paper)";
+    button.style.color = "var(--id-ink)";
     button.style.font = "inherit";
     button.addEventListener("click", function () {
       document.dispatchEvent(new CustomEvent("docs-kb-citation-nav", {
@@ -212,8 +212,8 @@
       chip.classList.toggle("docs-kb-citation-active", active);
       if (active) {
         chip.setAttribute("aria-current", "true");
-        chip.style.borderColor = "var(--palette-3b82f6)";
-        chip.style.boxShadow = "inset 0 0 0 1px var(--palette-3b82f6)";
+        chip.style.borderColor = "var(--id-accent)";
+        chip.style.boxShadow = "inset 0 0 0 1px var(--id-accent)";
       } else {
         chip.removeAttribute("aria-current");
         chip.style.borderColor = "";

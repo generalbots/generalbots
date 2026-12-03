@@ -46,7 +46,7 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 14px;
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.1em;
