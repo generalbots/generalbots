@@ -707,6 +707,9 @@ h1.page-title {
 .prose p {
   margin: 0 0 1.05em;
 }
+.prose-body > :first-child {
+  margin-top: 0;
+}
 .prose-body > p:first-child {
   margin-top: -0.2em;
   font-size: 1.115rem;

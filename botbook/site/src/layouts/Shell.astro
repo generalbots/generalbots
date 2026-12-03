@@ -3,11 +3,12 @@ import "../styles/site.css";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import Search from "../components/Search.astro";
+import type { BookId } from "../lib/books";
 
 interface Props {
   title: string;
   description?: string;
-  active?: "home" | "lite" | "standard" | "ops" | "dev";
+  active?: BookId | "home";
 }
 const {
   title,

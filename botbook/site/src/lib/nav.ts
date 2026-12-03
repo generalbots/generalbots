@@ -1,10 +1,12 @@
-import nav from "../data/lite-nav.json";
+import data from "../data/nav.json";
+import { books, type BookId } from "./books";
 
 export type NavPage = {
   title: string;
   slug: string;
   href: string;
   description: string;
+  minutes: number;
 };
 
 export type NavPart = {
@@ -13,48 +15,58 @@ export type NavPart = {
   pages: NavPage[];
 };
 
+export type BookNav = {
+  book: BookId;
+  locale: string;
+  pageCount: number;
+  parts: NavPart[];
+};
+
 export type FlatPage = NavPage & {
+  book: BookId;
   partIndex: number;
   partTitle: string;
   order: number;
 };
 
-export const liteNav = nav as {
-  book: string;
-  locale: string;
-  title: string;
-  parts: NavPart[];
-};
+const nav = data as { locale: string; books: Record<BookId, BookNav> };
 
-export const flatPages: FlatPage[] = liteNav.parts.flatMap((part) =>
-  part.pages.map((page, index) => ({
-    ...page,
-    partIndex: part.index,
-    partTitle: part.title,
-    order: index + 1,
-  })),
-);
+export const bookNav = nav.books;
 
-// Stamp the global order so prev/next and the chapter counter agree.
-flatPages.forEach((page, index) => {
-  page.order = index + 1;
-});
-
-export const totalPages = flatPages.length;
-
-export function pageBySlug(slug: string): FlatPage | undefined {
-  return flatPages.find((page) => page.slug === slug);
+export function getBook(id: string): BookNav {
+  return bookNav[id as BookId];
 }
 
-export function neighbours(slug: string): {
-  previous?: FlatPage;
-  next?: FlatPage;
-} {
-  const index = flatPages.findIndex((page) => page.slug === slug);
+export function flatPagesFor(book: BookId): FlatPage[] {
+  const pages: FlatPage[] = [];
+  for (const part of bookNav[book].parts) {
+    for (const page of part.pages) {
+      pages.push({
+        ...page,
+        book,
+        partIndex: part.index,
+        partTitle: part.title,
+        order: pages.length + 1,
+      });
+    }
+  }
+  return pages;
+}
+
+export function pageBySlug(book: BookId, slug: string): FlatPage | undefined {
+  return flatPagesFor(book).find((page) => page.slug === slug);
+}
+
+export function neighbours(
+  book: BookId,
+  slug: string,
+): { previous?: FlatPage; next?: FlatPage } {
+  const pages = flatPagesFor(book);
+  const index = pages.findIndex((page) => page.slug === slug);
   if (index === -1) return {};
   return {
-    previous: index > 0 ? flatPages[index - 1] : undefined,
-    next: index < flatPages.length - 1 ? flatPages[index + 1] : undefined,
+    previous: index > 0 ? pages[index - 1] : undefined,
+    next: index < pages.length - 1 ? pages[index + 1] : undefined,
   };
 }
 
@@ -65,3 +77,8 @@ export function partNumber(partIndex: number): string {
 export function shortPart(title: string): string {
   return title.replace(/^Part\s+\d+\s*[—–-]\s*/i, "");
 }
+
+export const totalPages = books.reduce(
+  (sum, book) => sum + bookNav[book.id].pageCount,
+  0,
+);

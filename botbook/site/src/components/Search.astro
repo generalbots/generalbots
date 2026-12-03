@@ -8,7 +8,7 @@ import { totalPages } from "../lib/nav";
     <input
       id="gb-search-input"
       type="search"
-      placeholder="Search GB Lite…"
+      placeholder="Search all books…"
       autocomplete="off"
       spellcheck="false"
       aria-label="Search query"
@@ -19,7 +19,7 @@ import { totalPages } from "../lib/nav";
     <li class="search-empty">Type at least two characters.</li>
   </ul>
   <div class="search-foot">
-    <span>Pagefind · {totalPages} pages</span>
+    <span>Pagefind · {totalPages} pages · 4 books</span>
     <span>Enter to open</span>
     <span>↑ ↓ to move</span>
   </div>
@@ -123,9 +123,11 @@ import { totalPages } from "../lib/nav";
         const li = document.createElement("li");
         const link = document.createElement("a");
         link.href = item.url;
-        const part = item.meta && item.meta.part ? item.meta.part : "GB Lite";
+        const book = item.meta && item.meta.book ? item.meta.book : "BotBook";
+        const part = item.meta && item.meta.part ? item.meta.part : "";
+        const label = part ? book + " · " + part : book;
         link.innerHTML =
-          '<span class="part">' + part + "</span>" +
+          '<span class="part">' + label + "</span>" +
           '<span class="title">' + (item.meta && item.meta.title ? item.meta.title : item.url) + "</span>" +
           '<span class="excerpt">' + item.excerpt + "</span>";
         link.addEventListener("mouseenter", function () { setActive(i); });

@@ -5,8 +5,8 @@ with the visual language of `generalbots.org`: graph-paper canvas, Geist
 headlines, mono eyebrows, hairline rules, and the orange accent from
 `DESIGN-SYSTEM.md`.
 
-**Status:** GB Lite, English, all 15 parts / 60 pages migrated. Standard, Ops and
-Dev still live in their mdBook builds.
+**Status:** all four books (Lite, Standard, Ops, Dev) are migrated in English —
+236 pages, 59 parts — before any translation work.
 
 ## Commands
 
@@ -17,22 +17,25 @@ npm run build    # content + static build + Pagefind index
 npm run preview  # serve the built site
 ```
 
-`npm run build` produces `dist/` (62 HTML pages, ~2.8 MB plus a ~600 KB
-Pagefind index).
+`npm run build` produces `dist/` and a Pagefind index over every chapter.
 
 ## How content is generated
 
-The source of truth stays `botbook/editions/lite/toc.json`:
+The source of truth stays `botbook/editions/<book>/toc.json`:
 
 - `scripts/prepare-content.py` writes one Markdown file per page into
-  `src/content/lite/en/` and a nav tree into `src/data/lite-nav.json`.
-- `src/pages/lite/en/[...slug].astro` renders each page and computes
-  previous/next from the nav tree.
-- Generated content is gitignored. Never edit `src/content/`; edit the TOC and
-  run `npm run content`.
+  `src/content/<book>/en/` and a shared nav tree into `src/data/nav.json`.
+- `src/pages/[book]/en/[...slug].astro` renders each page and computes
+  previous/next within its book.
+- Generated content is gitignored. Never edit `src/content/` or `src/data/`;
+  edit the TOC and run `npm run content`.
 
-Landing copy (`src/pages/lite/en/index.astro` and `src/pages/index.astro`) is
-hand-authored English.
+The English bodies in Standard, Ops and Dev were rebuilt from the legacy
+chapters in a one-time pass: headings, lists, tables and complete code fences
+are kept, each page selects a specific section of its source, and no two pages
+share the same text. `toc.json` is now the source of truth for every page.
+
+Book names, headlines and landing copy live in `src/lib/books.ts`.
 
 ## URLs
 
@@ -40,17 +43,22 @@ The goal is parity with the current mdBook URLs:
 
 ```text
 /lite/en/00-start-here/what-gb-lite-is.html
+/standard/en/02-talk/chat.html
+/ops/en/01-install/cloud-server.html
+/dev/en/01-the-machine/network-contract.html
 ```
 
-`astro.config.mjs` sets `build.format: "file"`. Astro emits the landing route as
-`dist/lite/en.html`; `scripts/fix-routes.mjs` moves it to `dist/lite/en/index.html`
-so it sits next to the chapter files.
+`astro.config.mjs` sets `build.format: "file"`. Astro emits a landing route as
+`dist/standard/en.html`; `scripts/fix-routes.mjs` moves it to
+`dist/standard/en/index.html` and also creates the `/<book>/` redirect pages
+that point at `/<book>/en/`.
 
 ## Search
 
 Pagefind indexes only `div.prose-body[data-pagefind-body]`, so the sidebar,
-breadcrumbs and chapter metadata never pollute results. The dialog is opened with
-`Ctrl/Cmd+K`, `/`, or the header button.
+breadcrumbs and chapter metadata never pollute results. Each result carries the
+book and part labels. The dialog is opened with `Ctrl/Cmd+K`, `/`, or the header
+button, and covers all four books.
 
 `pagefind` is pinned to **1.3.0**. The 1.6 prebuilt binary crashes with
 `Illegal instruction` on the Intel Atom x5-Z8350 used for local builds; 1.3.0
@@ -68,6 +76,17 @@ verifying the binary.
 Everything is local: fonts and the gear illustration are copied into
 `public/`, with no CDN requests.
 
+## Verification
+
+```bash
+npm run build
+python3 scripts/verify-site.py
+```
+
+`verify-site.py` checks the chapter count per book (60/60/60/56), one `<h1>`
+per page, `lang="en"`, every internal link, the Pagefind index, and that no
+placeholder text survived.
+
 ## Publishing (not wired yet)
 
 `dist/` is static and can be staged like the current book. Before pointing the
@@ -76,6 +95,3 @@ deploy at it, update the guards that currently assume mdBook output:
 - `scripts/deploy_botbook_stage.sh` (`pages >= 780`, `searchindex-*.js`)
 - `scripts/deploy_botbook.py` (root index digest, probe paths)
 - `.github/workflows/ci.yml` (rebuild-and-compare step)
-
-The Lite tree alone is 60 pages; a full cutover only makes sense after all four
-books are ported.

@@ -1,19 +1,24 @@
 ---
-import { liteNav, flatPages, shortPart } from "../lib/nav";
+import { bookMeta, type BookId } from "../lib/books";
+import { bookNav, flatPagesFor, shortPart } from "../lib/nav";
 
 interface Props {
+  book: BookId;
   current?: string;
 }
-const { current } = Astro.props;
-const currentPart = flatPages.find((page) => page.slug === current)?.partIndex ?? 0;
+const { book, current } = Astro.props;
+const nav = bookNav[book];
+const meta = bookMeta(book);
+const pages = flatPagesFor(book);
+const currentPart = pages.find((page) => page.slug === current)?.partIndex ?? 0;
 ---
 
 <div class="sidebar-edition">
   <div>
     <span class="label">// EDITION</span>
-    <span class="name">General Bots Lite</span>
+    <span class="name">{meta?.name ?? book}</span>
   </div>
-  <span class="count">{liteNav.parts.length} PARTS</span>
+  <span class="count">{nav.parts.length} PARTS</span>
 </div>
 
 <div class="nav-search">
@@ -22,13 +27,13 @@ const currentPart = flatPages.find((page) => page.slug === current)?.partIndex ?
       <circle cx="11" cy="11" r="7"></circle>
       <path d="m20 20-3.6-3.6"></path>
     </svg>
-    Search the book
+    Search all books
   </button>
 </div>
 
-<nav aria-label="Lite chapters">
+<nav aria-label={`${meta?.name ?? book} chapters`}>
   {
-    liteNav.parts.map((part) => (
+    nav.parts.map((part) => (
       <details class="nav-group" open={part.index === currentPart}>
         <summary>
           <span class="num">{String(part.index).padStart(2, "0")}</span>
@@ -54,6 +59,6 @@ const currentPart = flatPages.find((page) => page.slug === current)?.partIndex ?
 </nav>
 
 <div class="sidebar-foot">
-  <div>60 pages · English</div>
-  <div><a href="/">All books</a> · <a href="https://generalbots.org">generalbots.org</a></div>
+  <div>{nav.pageCount} pages · English</div>
+  <div><a href="/books/">All books</a> · <a href="https://generalbots.org">generalbots.org</a></div>
 </div>

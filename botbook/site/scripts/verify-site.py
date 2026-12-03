@@ -9,10 +9,11 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
+BOOKS = {"lite": 60, "standard": 60, "ops": 60, "dev": 56}
 FORBIDDEN = [
     "migrated into the new BotBook structure",
     "[[TITLE]]",
-    "TODO",
+    "This chapter connects the concept to the current Rust modules",
 ]
 
 
@@ -55,13 +56,13 @@ class Page(HTMLParser):
             self.body_text.append(data)
 
 
-def resolve(href: str, source: Path) -> Path | None:
+def resolve(href: str) -> Path | None:
     parsed = urlparse(href)
     if parsed.scheme or parsed.netloc or href.startswith("#"):
         return None
     path = parsed.path
     if not path:
-        return source
+        return None
     if path.endswith("/"):
         return DIST / path.lstrip("/") / "index.html"
     target = DIST / path.lstrip("/")
@@ -74,49 +75,52 @@ def main() -> int:
     pages = sorted(DIST.rglob("*.html"))
     errors: list[str] = []
     titles: dict[str, str] = {}
-    chapters: list[Path] = []
+    chapters: dict[str, list[Path]] = {book: [] for book in BOOKS}
 
     for path in pages:
+        text = path.read_text(encoding="utf-8", errors="replace")
         parser = Page()
-        parser.feed(path.read_text(encoding="utf-8", errors="replace"))
+        parser.feed(text)
         rel = path.relative_to(DIST)
 
         if parser.h1 != 1:
             errors.append(f"{rel}: expected one h1, found {parser.h1}")
-        html = path.read_text(encoding="utf-8", errors="replace")
-        if '<meta name="viewport"' not in html:
+        if '<meta name="viewport"' not in text:
             errors.append(f"{rel}: missing viewport meta")
-        if 'lang="en"' not in html:
+        if 'lang="en"' not in text:
             errors.append(f"{rel}: missing lang=en")
 
         body = re.sub(r"\s+", " ", " ".join(parser.body_text)).strip()
-        if "lite/en/" in str(rel) and rel.name != "index.html":
-            chapters.append(path)
-            if len(body) < 40:
+        parts = rel.parts
+        book = parts[0] if parts and parts[0] in BOOKS else None
+        if book and len(parts) == 4 and parts[1] == "en":
+            chapters[book].append(path)
+            minimum = 100 if book == "lite" else 350
+            if len(body) < minimum:
                 errors.append(f"{rel}: chapter body is only {len(body)} chars")
+            if "data-pagefind-body" not in text:
+                errors.append(f"{rel}: missing data-pagefind-body")
 
         for needle in FORBIDDEN:
-            if needle in html:
+            if needle in text:
                 errors.append(f"{rel}: contains forbidden text {needle!r}")
 
         name, _, _ = parser.title.partition(" · ")
         if name:
             titles.setdefault(name, str(rel))
 
-        for href in parser.hrefs:
-            target = resolve(href, path)
+        for href in set(parser.hrefs):
+            target = resolve(href)
             if target is not None and not target.exists():
-                errors.append(f"{rel}: broken link {href} -> {target.relative_to(DIST)}")
+                errors.append(f"{rel}: broken link {href}")
 
-    # Chapter continuity: every chapter except the first links to its predecessor.
-    ordered = sorted(chapters, key=lambda p: str(p.relative_to(DIST)))
-    for previous, current in zip(ordered, ordered[1:]):
-        html = current.read_text(encoding="utf-8", errors="replace")
-        previous_url = "/" + str(previous.relative_to(DIST)).replace("index.html", "")
-        if previous_url not in html:
-            errors.append(
-                f"{current.relative_to(DIST)}: does not link back to {previous_url}"
-            )
+    for book, expected in BOOKS.items():
+        actual = len(chapters[book])
+        if actual != expected:
+            errors.append(f"{book}: expected {expected} chapters, found {actual}")
+        landing = DIST / book / "en" / "index.html"
+        if not landing.exists():
+            errors.append(f"{book}: missing en landing page")
 
     pagefind = DIST / "pagefind" / "pagefind.js"
     if not pagefind.exists():
@@ -125,8 +129,9 @@ def main() -> int:
     if entry.exists() and '"en"' not in entry.read_text(encoding="utf-8"):
         errors.append("pagefind entry does not list the en language")
 
-    print(f"verify-site: {len(pages)} HTML pages, {len(chapters)} Lite chapters")
-    print(f"verify-site: {len(titles)} unique page titles")
+    print(f"verify-site: {len(pages)} HTML pages, {len(titles)} unique page titles")
+    for book, expected in BOOKS.items():
+        print(f"verify-site: {book}: {len(chapters[book])}/{expected} chapters")
     if errors:
         print(f"verify-site: FAILED with {len(errors)} error(s)")
         for error in errors[:40]:

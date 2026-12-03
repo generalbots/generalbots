@@ -1,42 +1,41 @@
 ---
+import { books, type BookId } from "../lib/books";
+import { bookNav } from "../lib/nav";
+
 interface Props {
-  active?: "home" | "lite" | "standard" | "ops" | "dev";
+  active?: BookId | "home";
 }
 const { active = "home" } = Astro.props;
-const books = [
-  { id: "lite", label: "Lite", href: "/lite/en/" },
-  { id: "standard", label: "Standard", href: null },
-  { id: "ops", label: "Ops", href: null },
-  { id: "dev", label: "Dev", href: null },
-] as const;
+const activeBook = active === "home" ? undefined : books.find((book) => book.id === active);
+const first = activeBook
+  ? bookNav[activeBook.id].parts[0].pages[0].href
+  : "/lite/en/00-start-here/what-gb-lite-is.html";
+const tag = activeBook ? activeBook.name.toUpperCase() : "BOOKS";
 ---
 
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="/" aria-label="General Bots documentation home">
       <span class="brand-mark">G<b>B</b></span>
-      <span class="brand-tag">LITE</span>
+      <span class="brand-tag">{tag}</span>
       <span class="brand-docs">DOCS</span>
     </a>
 
     <nav class="header-nav" aria-label="Books">
       {
-        books.map((book) =>
-          book.href ? (
-            <a href={book.href} aria-current={active === book.id ? "true" : undefined}>
-              {book.label}
-            </a>
-          ) : (
-            <a href="/#editions" aria-disabled="true" title={`${book.label} is not migrated yet`}>
-              {book.label} <span class="soon">SOON</span>
-            </a>
-          ),
-        )
+        books.map((book) => (
+          <a
+            href={`/${book.id}/en/`}
+            aria-current={active === book.id ? "true" : undefined}
+          >
+            {book.short}
+          </a>
+        ))
       }
     </nav>
 
     <div class="header-tools">
-      <button class="search-trigger" type="button" data-search-open aria-label="Search the book">
+      <button class="search-trigger" type="button" data-search-open aria-label="Search all books">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <circle cx="11" cy="11" r="7"></circle>
           <path d="m20 20-3.6-3.6"></path>
@@ -55,9 +54,7 @@ const books = [
         </svg>
       </button>
 
-      <a class="btn btn-dark btn-sm" href="/lite/en/00-start-here/what-gb-lite-is.html">
-        Start reading
-      </a>
+      <a class="btn btn-dark btn-sm" href={first}>{activeBook ? activeBook.cta : "Start reading"}</a>
     </div>
   </div>
 </header>

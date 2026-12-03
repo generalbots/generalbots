@@ -1,0 +1,23 @@
+---
+import Shell from "../../../layouts/Shell.astro";
+import BookLanding from "../../../components/BookLanding.astro";
+import { books, bookMeta, type BookId } from "../../../lib/books";
+
+export function getStaticPaths() {
+  return books.map((book) => ({
+    params: { book: book.id },
+    props: { book: book.id },
+  }));
+}
+
+const { book } = Astro.props as { book: BookId };
+const meta = bookMeta(book)!;
+---
+
+<Shell
+  title={`${meta.name} — ${meta.headline}${meta.accent}`}
+  description={meta.description}
+  active={book}
+>
+  <BookLanding book={book} />
+</Shell>

@@ -1,0 +1,138 @@
+---
+import { bookMeta, type BookId } from "../lib/books";
+import { bookNav, flatPagesFor, shortPart } from "../lib/nav";
+
+interface Props {
+  book: BookId;
+}
+const { book } = Astro.props;
+const meta = bookMeta(book)!;
+const nav = bookNav[book];
+const pages = flatPagesFor(book);
+const first = nav.parts[0].pages[0];
+const inside = nav.parts.slice(0, 5);
+const minutes = pages.reduce((total, page) => total + (page.minutes ?? 1), 0);
+const words: Record<number, string> = { 14: "Fourteen", 15: "Fifteen" };
+const countWord = words[nav.parts.length] ?? String(nav.parts.length);
+const middle = nav.parts[Math.floor(nav.parts.length / 2)];
+const support =
+  nav.parts.find((part) => /help|troubleshoot|support|appendices|reference/i.test(part.title)) ??
+  nav.parts[nav.parts.length - 1];
+---
+
+<main id="main">
+  <div class="landing">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <div class="hero-eyebrow">
+            <span>// {meta.name.toUpperCase()} · DOCS</span>
+            <span class="version">EN · {nav.pageCount} PAGES</span>
+          </div>
+          <h1 id="hero-title">
+            {meta.headline}<span class="accent">{meta.accent}</span>
+          </h1>
+          <p class="hero-lede">{meta.lede}</p>
+          <div class="hero-actions">
+            <a class="btn btn-dark" href={first.href}>{meta.cta}</a>
+            <a class="btn btn-ghost" href="#contents">See all {nav.parts.length} parts ↓</a>
+          </div>
+          <div class="hero-meta">
+            <span>{nav.pageCount} pages</span>
+            <span>{nav.parts.length} parts</span>
+            <span>English</span>
+            <span>{meta.audience}</span>
+          </div>
+        </div>
+
+        <aside class="hero-panel" aria-label="What is inside">
+          <div class="hero-gear" aria-hidden="true"></div>
+          <div class="panel-head">
+            <span>// INSIDE THIS BOOK</span>
+            <span class="status">READY</span>
+          </div>
+          <div class="panel-rows">
+            {
+              inside.map((part) => (
+                <div class="panel-row">
+                  <span class="n">{String(part.index).padStart(2, "0")}</span>
+                  <span>
+                    <span class="t">{shortPart(part.title)}</span>
+                    <span class="d">{part.pages[0].title}</span>
+                  </span>
+                  <span class="k">{part.pages.length} CH</span>
+                </div>
+              ))
+            }
+          </div>
+          <div class="panel-foot">{nav.pageCount} chapters · ≈ {minutes} min · no account required</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="contents">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">// CONTENTS</p>
+          <h2>{countWord} parts. One clear path.</h2>
+        </div>
+        <p>
+          Read in order the first time. Each part is four short chapters, written for
+          {meta.audience.replace(/^For /, "")}.
+        </p>
+      </div>
+
+      <div class="parts-grid">
+        {
+          nav.parts.map((part) => (
+            <a class="part-card" href={part.pages[0].href}>
+              <span class="n">PART {String(part.index).padStart(2, "0")}</span>
+              <span class="t">{shortPart(part.title)}</span>
+              <span class="p">{part.pages.length} chapters</span>
+              <span class="pages">
+                {part.pages.map((page) => (
+                  <span>{page.title}</span>
+                ))}
+              </span>
+              <span class="more">Open part →</span>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">// HOW TO USE THIS BOOK</p>
+          <h2>Start where you are.</h2>
+        </div>
+        <p>
+          You do not have to read every page. Pick the row that matches what you need
+          today, and follow the links.
+        </p>
+      </div>
+
+      <div class="parts-grid">
+        <a class="part-card" href={nav.parts[0].pages[0].href}>
+          <span class="n">01 · FIRST TIME</span>
+          <span class="t">{shortPart(nav.parts[0].title)}</span>
+          <span class="p">Start with “{nav.parts[0].pages[0].title}” and read the part in order.</span>
+          <span class="more">Start here →</span>
+        </a>
+        <a class="part-card" href={middle.pages[0].href}>
+          <span class="n">02 · A TASK</span>
+          <span class="t">{shortPart(middle.title)}</span>
+          <span class="p">Jump straight to “{middle.pages[0].title}” when you have a job to finish.</span>
+          <span class="more">Open part →</span>
+        </a>
+        <a class="part-card" href={support.pages[0].href}>
+          <span class="n">03 · SOMETHING BROKE</span>
+          <span class="t">{shortPart(support.title)}</span>
+          <span class="p">Go to “{support.pages[0].title}” and work through the checks.</span>
+          <span class="more">Troubleshoot →</span>
+        </a>
+      </div>
+    </section>
+  </div>
+</main>

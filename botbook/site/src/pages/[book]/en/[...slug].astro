@@ -1,22 +1,26 @@
 ---
-import { getCollection, render } from "astro:content";
+import { getCollection, render, type CollectionEntry } from "astro:content";
 import Shell from "../../../layouts/Shell.astro";
 import SidebarNav from "../../../components/SidebarNav.astro";
-import { liteNav, neighbours, partNumber, shortPart } from "../../../lib/nav";
+import { bookMeta } from "../../../lib/books";
+import { bookNav, neighbours, partNumber, shortPart } from "../../../lib/nav";
 
 export async function getStaticPaths() {
-  const entries = await getCollection("lite");
+  const entries = await getCollection("docs");
   return entries.map((entry) => ({
-    params: { slug: entry.data.slug },
+    params: { book: entry.data.book, slug: entry.data.pageSlug },
     props: { entry },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
 const { Content } = await render(entry);
 const data = entry.data;
-const { previous, next } = neighbours(data.slug);
-const part = liteNav.parts[data.partIndex];
+const book = data.book;
+const meta = bookMeta(book)!;
+const nav = bookNav[book];
+const { previous, next } = neighbours(book, data.pageSlug);
+const part = nav.parts[data.partIndex];
 const h2s = data.headings.filter((heading) => heading.depth === 2);
 const h3s = data.headings.filter((heading) => heading.depth === 3);
 const hasRail = h2s.length >= 2;
@@ -24,13 +28,13 @@ const partLabel = shortPart(part.title);
 ---
 
 <Shell
-  title={`${data.title} · GB Lite`}
+  title={`${data.title} · ${meta.name}`}
   description={data.description}
-  active="lite"
+  active={book}
 >
   <div class="docs-shell">
     <aside class="sidebar">
-      <SidebarNav current={data.slug} />
+      <SidebarNav book={book} current={data.pageSlug} />
     </aside>
 
     <main id="main" class:list={["doc-grid", { "no-rail": !hasRail }]}>
@@ -41,27 +45,28 @@ const partLabel = shortPart(part.title);
             <span style="margin-inline-start:auto">Part {partNumber(data.partIndex)} · {partLabel}</span>
           </summary>
           <div class="mobile-nav">
-            <SidebarNav current={data.slug} />
+            <SidebarNav book={book} current={data.pageSlug} />
           </div>
         </details>
 
         <article class="prose">
           <nav class="crumbs" aria-label="Breadcrumb">
-            <a href="/lite/en/">GB Lite</a>
+            <a href={`/${book}/en/`}>{meta.name}</a>
             <span class="sep">/</span>
             <span>Part {partNumber(data.partIndex)} · {partLabel}</span>
           </nav>
 
+          <span hidden data-pagefind-meta="book">{meta.name}</span>
           <span hidden data-pagefind-meta="part">Part {partNumber(data.partIndex)} · {partLabel}</span>
 
           <p class="eyebrow">// PART {partNumber(data.partIndex)}</p>
           <h1 class="page-title" data-pagefind-meta="title">{data.title}</h1>
 
           <div class="page-meta">
-            <span>Chapter {String(data.order).padStart(2, "0")} / 60</span>
+            <span>Chapter {String(data.order).padStart(2, "0")} / {nav.pageCount}</span>
             <span>{data.minutes} min read</span>
             <span>English</span>
-            <span class="spacer">Part {partNumber(data.partIndex)} of {liteNav.parts.length}</span>
+            <span class="spacer">Part {partNumber(data.partIndex)} of {nav.parts.length}</span>
           </div>
 
           <div class="prose-body" data-pagefind-body>
@@ -92,7 +97,7 @@ const partLabel = shortPart(part.title);
           <span>Found a mistake?</span>
           <a href="https://github.com/generalbots/generalbots/issues/new">Open an issue</a>
           <span>·</span>
-          <a href="/">All books</a>
+          <a href="/books/">All books</a>
         </p>
       </div>
 
