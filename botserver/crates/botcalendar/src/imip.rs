@@ -83,17 +83,24 @@ impl Organizer {
         if !valid_email(email) {
             return None;
         }
-        Some(Self {
-            email: email.to_ascii_lowercase(),
-            name: None,
-        })
+        // RFC 5546 wants a CN on ORGANIZER/ATTENDEE; when the caller has no
+        // display name, the local part keeps the property readable instead of
+        // emitting a bare address (the live UAT found no CN at all).
+        let email = email.to_ascii_lowercase();
+        let local = email
+            .split('@')
+            .next()
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        Some(Self { email, name: local })
     }
 
     pub fn with_name(mut self, name: Option<&str>) -> Self {
-        self.name = name
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string);
+        // `None` means "no better name was found", so keep the local-part
+        // fallback set by `new` instead of clearing it.
+        if let Some(name) = name.map(str::trim).filter(|value| !value.is_empty()) {
+            self.name = Some(name.to_string());
+        }
         self
     }
 

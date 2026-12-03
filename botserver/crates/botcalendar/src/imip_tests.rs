@@ -260,10 +260,11 @@ fn the_organizer_parser_accepts_the_three_header_shapes() {
 
     let bracketed = Organizer::from_header("<owner@example.com>").expect("bracketed");
     assert_eq!(bracketed.email, "owner@example.com");
-    assert_eq!(bracketed.name, None);
+    // No display name in the header: the local part is the CN fallback.
+    assert_eq!(bracketed.name.as_deref(), Some("owner"));
 
     let bare = Organizer::from_header("owner@example.com").expect("bare");
-    assert_eq!(bare.display(), "owner@example.com");
+    assert_eq!(bare.display(), "owner <owner@example.com>");
 
     // The literal the event form used to post is not an address.
     assert!(Organizer::from_header("user").is_none());
