@@ -56,7 +56,7 @@
             const importInput = document.getElementById("adv-search-import-input");
             if (importBtn && importInput) {
                 importBtn.addEventListener("click", () => importInput.click());
-                importInput.addEventListener("change", importCsv);
+                importInput.addEventListener("change", function (event) { window.importCsv(event); });
             }
 
         }
