@@ -201,11 +201,32 @@ function renderSharedList(rows) {
             + '<td>' + escapeHtml(r.owner_id) + '</td>'
             + '<td><code>' + escapeHtml(r.bucket + "/" + r.path) + '</code></td>'
             + '<td><span class="perm-badge perm-' + escapeHtml(r.permissions) + '">' + escapeHtml(r.permissions) + '</span></td>'
-            + '<td><button class="btn-primary-sm" onclick="DriveModule.openSharedFile(\'' + escapeJs(r.bucket) + '\',\'' + escapeJs(r.path) + '\')">Open</button></td>'
+            + '<td><button type="button" class="btn-primary-sm"'
+            + ' data-share-bucket="' + escapeHtml(r.bucket || "") + '"'
+            + ' data-share-path="' + escapeHtml(r.path || "") + '">Open</button></td>'
             + '</tr>';
     }
     html += '</tbody></table>';
     el.innerHTML = html;
+    bindSharedListEvents(el);
+}
+
+// #GHSA-26vj-q3cj-hv5v — the shared path belongs to the sharing user, so a
+// recipient must treat it as untrusted. Building an inline `onclick` from it
+// only JavaScript-escaped the value, and the HTML parser ended the attribute at
+// an embedded quote (`\"` is not an HTML escape) — the rest became live
+// attributes. The data now travels in `dataset` only and one delegated listener
+// resolves the click, so markup in the data can never become markup in the DOM.
+function bindSharedListEvents(el) {
+    if (!el || el._driveSharesBound) return;
+    el._driveSharesBound = true;
+    el.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-share-path]");
+        if (!button || !el.contains(button)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openSharedFile(button.dataset.shareBucket || "", button.dataset.sharePath || "");
+    });
 }
 
 function openSharedFile(bucket, path) {

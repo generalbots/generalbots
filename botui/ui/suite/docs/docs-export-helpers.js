@@ -1,3 +1,11 @@
+/* #GHSA-pg7j-pqpj-87m3 — shared Docs allowlist; inert text when absent. */
+function sanitizeDocsExportHtml(html) {
+    if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
+    return String(html === null || html === undefined ? "" : html)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 /* #3010 — the desktop can host several Docs windows. Resolve the article in
    the focused (or first visible) window so Share/Comments bind to the document
    the user can actually see, not an unrelated editor earlier in the DOM. */
@@ -53,7 +61,12 @@ function openDocVersions() {
         title: "Version history — " + title,
         onRestore: function (content) {
             var a = docsActiveArticle();
-            if (a) { a.innerHTML = content; scheduleSave(a.dataset.docId, content); }
+            if (!a) return;
+            // A version snapshot is collaborator-supplied: allowlist it once and
+            // persist exactly what is displayed.
+            var safe = sanitizeDocsExportHtml(content);
+            a.innerHTML = safe;
+            scheduleSave(a.dataset.docId, safe);
         }
     });
 }
@@ -247,7 +260,7 @@ function GBDocsApplyTemplateByName(name) {
             var title = scope.querySelector("#docTitle");
             if (title) title.value = doc.title || docsT("docs-untitled", "Untitled Document");
             if (article) {
-                article.innerHTML = doc.content || "";
+                article.innerHTML = sanitizeDocsExportHtml(doc.content || "");
                 if (article.dataset) article.dataset.docId = doc.id;
             }
             var modal = scope.querySelector("#template-modal") ||

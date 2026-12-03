@@ -12,13 +12,22 @@ function escapeHtml(str) {
 
 function escapeJs(str) {
     if (!str) return "";
-    // Produces a value safe inside a single-quoted inline handler; the old
-    // version emitted two backslashes before an apostrophe, so any file name
-    // containing ' terminated the onclick string and the action died.
+    // The value always lands inside a double-quoted HTML attribute that wraps
+    // a single-quoted JS string, so it must be valid for BOTH parsers
+    // (#GHSA-26vj-q3cj-hv5v). The old version only produced `\"`, which is
+    // JavaScript escaping: the HTML parser reads the backslash literally and
+    // ends the attribute at the quote, turning the rest into live attributes.
+    // The HTML parser decodes entities before the JS parser runs, so each
+    // character is escaped for the layer that sees it first:
+    //   apostrophe -> backslash + &#39;  (decodes to \' for the JS string)
+    //   quote      -> &quot;            (no JS escape needed in a '...' string)
     return String(str)
         .replace(/\\/g, "\\\\")
-        .replace(/'/g, "\\'")
-        .replace(/"/g, '\\"')
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "\\&#39;")
         .replace(/\r?\n/g, " ");
 }
 

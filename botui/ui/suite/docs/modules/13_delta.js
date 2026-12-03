@@ -7,6 +7,18 @@
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
+  /* #GHSA-pg7j-pqpj-87m3 — collab ops arrive over the socket. Every block is
+   * rendered through the shared Docs allowlist; if it is missing the markup is
+   * inserted as inert text. */
+  function sanitize(html) {
+    if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
+    return String(html === null || html === undefined ? "" : html)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
   function renderRuns(runs) {
     if (!Array.isArray(runs)) return esc(runs || "");
     return runs.map(function (r) {
@@ -39,9 +51,9 @@
           var html = "<table><tbody>";
           op.rows.forEach(function (row) { html += "<tr>" + (row || []).map(function (c) { return "<td>" + esc(c) + "</td>"; }).join("") + "</tr>"; });
           html += "</tbody></table>";
-          el.innerHTML = html;
+          el.innerHTML = sanitize(html);
         } else {
-          el.innerHTML = renderRuns(op.runs != null ? op.runs : op.text);
+          el.innerHTML = sanitize(renderRuns(op.runs != null ? op.runs : op.text));
         }
         if (!existing) root.appendChild(el);
         return;

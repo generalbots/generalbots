@@ -27,6 +27,19 @@
   };
   NS.state = state;
 
+  /* #GHSA-pg7j-pqpj-87m3 — the undo snapshot restores a document body; it
+   * always goes back through the shared Docs allowlist (inert text when the
+   * sanitizer is unavailable). Safe formatting survives unchanged. */
+  function sanitizeSnapshot(html) {
+    if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
+    return String(html === null || html === undefined ? "" : html)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function tr(key, fallback, params) {
     if (typeof docsT === "function") return docsT(key, fallback, params);
     if (window.gbT) return window.gbT(key, fallback, params);
@@ -300,7 +313,7 @@
       status(tr("docs-lang-nothing-to-undo", "Nothing to undo."));
       return false;
     }
-    article.innerHTML = state.undoSnapshot;
+    article.innerHTML = sanitizeSnapshot(state.undoSnapshot);
     state.undoSnapshot = null;
     save();
     status(tr("docs-lang-undone", "Change undone."));

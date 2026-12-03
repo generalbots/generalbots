@@ -253,11 +253,18 @@ function vibeSendWs(content) {
 
 function connectTaskProgressWs(taskId) {
     var proto = location.protocol === "https:" ? "wss://" : "ws://";
+    // The progress stream authenticates the subscriber (GHSA-cgrm).
+    var gbToken =
+        window.localStorage.getItem("gb-access-token") ||
+        window.sessionStorage.getItem("gb-access-token") ||
+        "";
+    var gbAuth = gbToken ? "?access_token=" + encodeURIComponent(gbToken) : "";
     var url =
         proto +
         location.host +
         "/ws/task-progress" +
-        (taskId ? "/" + taskId : "");
+        (taskId ? "/" + taskId : "") +
+        gbAuth;
     if (taskProgressWs) {
         try {
             taskProgressWs.close();

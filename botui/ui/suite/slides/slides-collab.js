@@ -1,4 +1,20 @@
 
+/* #GHSA-pg7j-pqpj-87m3 — deck HTML snapshots are attacker-influenced: any
+ * collaborator who can create a version supplies the content, and the restore
+ * callback used to assign it to #slides-content wholesale. Every snapshot now
+ * passes the shared Docs allowlist; if it is unavailable the markup is inserted
+ * as inert text (fail closed) instead of being parsed. */
+function sanitizeSlidesHtml(html) {
+    var source = String(html === null || html === undefined ? "" : html);
+    if (typeof window.docsSanitizeHtml === "function") return window.docsSanitizeHtml(source);
+    if (window.DocsSanitize && typeof window.DocsSanitize.sanitize === "function") {
+        return window.DocsSanitize.sanitize(source);
+    }
+    var inert = document.createElement("div");
+    inert.textContent = source;
+    return inert.innerHTML;
+}
+
 /* Slides collab comments — open threaded comments for the active deck. */
 function openSlidesComments() {
     if (!window.GBCollabComments) return;
@@ -43,7 +59,7 @@ function openSlidesVersions() {
             var applyHtml = function (html) {
                 var host = document.getElementById("slides-content");
                 if (!host) return;
-                host.innerHTML = html;
+                host.innerHTML = sanitizeSlidesHtml(html);
                 var els = host.querySelectorAll(".sl-element");
                 if (window.SlidesCanvas && window.SlidesCanvas.bindElement) {
                     for (var i = 0; i < els.length; i++) window.SlidesCanvas.bindElement(els[i]);
@@ -112,7 +128,7 @@ function slidesDraftKey() {
 function applySlidesContent(content) {
     var host = document.getElementById("slides-content");
     if (!host) return;
-    host.innerHTML = content;
+    host.innerHTML = sanitizeSlidesHtml(content);
     var els = host.querySelectorAll(".sl-element");
     if (window.SlidesCanvas && window.SlidesCanvas.bindElement) {
         for (var i = 0; i < els.length; i++) window.SlidesCanvas.bindElement(els[i]);

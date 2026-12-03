@@ -1,6 +1,18 @@
 "use strict";
 /* docs save — auto-save, status, AI driver */
 
+/* #GHSA-pg7j-pqpj-87m3 — shared Docs allowlist for bodies restored from the
+ * offline draft. Falls back to inert text when the sanitizer is absent. */
+function sanitizeDocsDraftHtml(html) {
+  if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
+  return String(html === null || html === undefined ? "" : html)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function setSaveStatus(text, isError) {
   var el = document.getElementById("saveStatus");
   if (el) {
@@ -125,8 +137,11 @@ function restoreDocDraft() {
       .catch(function () { setSaveStatus("Still offline — saved locally", true); });
   } else {
     // Still offline: restore the draft into the editor so nothing is lost.
-    article.innerHTML = draft.c;
-    scheduleSave(docId, draft.c);
+    // A draft can have been written by a collaborator, so it is allowlisted
+    // before display and the sanitized body is what gets re-scheduled.
+    var safeDraft = sanitizeDocsDraftHtml(draft.c);
+    article.innerHTML = safeDraft;
+    scheduleSave(docId, safeDraft);
     if (window.updatePageCount) window.updatePageCount();
   }
 }

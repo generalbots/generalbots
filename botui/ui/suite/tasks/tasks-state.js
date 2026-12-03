@@ -318,7 +318,14 @@ function initWebSocket() {
   }
 
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const wsUrl = `${protocol}//${window.location.host}/ws/task-progress`;
+  // The progress stream authenticates the subscriber (GHSA-cgrm): the session
+  // token lives in storage, not in a cookie the proxy could forward.
+  const gbToken =
+    window.localStorage.getItem("gb-access-token") ||
+    window.sessionStorage.getItem("gb-access-token") ||
+    "";
+  const gbAuth = gbToken ? "?access_token=" + encodeURIComponent(gbToken) : "";
+  const wsUrl = `${protocol}//${window.location.host}/ws/task-progress${gbAuth}`;
 
   gbLog.debug("[Tasks WS] Creating SINGLETON WebSocket connection to:", wsUrl);
 

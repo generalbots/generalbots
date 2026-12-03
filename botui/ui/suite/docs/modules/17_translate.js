@@ -1,6 +1,18 @@
 "use strict";
 /* Document translation — formatting-preserving in-editor apply with undo. */
 
+/* #GHSA-pg7j-pqpj-87m3 — the translation response is model output; it reaches
+ * the editor only through the shared Docs allowlist (inert text if absent). */
+function sanitizeTranslatedHtml(html) {
+  if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
+  return String(html === null || html === undefined ? "" : html)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function activeDocIdTranslate() {
   var article = document.querySelector("article[data-doc-id]");
   return (article && article.dataset && article.dataset.docId) || "current";
@@ -60,11 +72,11 @@ async function translateDocument(lang) {
   // Apply preserving formatting: if the model returned HTML, use it directly;
   // otherwise render markdown-lite blocks.
   if (/<[a-z][\s\S]*>/i.test(translated)) {
-    article.innerHTML = translated;
+    article.innerHTML = sanitizeTranslatedHtml(translated);
   } else if (typeof docsRenderBlocks === "function") {
-    article.innerHTML = docsRenderBlocks(translated);
+    article.innerHTML = sanitizeTranslatedHtml(docsRenderBlocks(translated));
   } else {
-    article.innerHTML = translated;
+    article.innerHTML = sanitizeTranslatedHtml(translated);
   }
   article.dispatchEvent(new Event("input", { bubbles: true }));
   if (typeof updatePageCount === "function") updatePageCount();

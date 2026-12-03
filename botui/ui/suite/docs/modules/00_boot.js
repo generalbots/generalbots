@@ -101,6 +101,14 @@
     });
   }
 
+  /* #GHSA-pg7j-pqpj-87m3 — view-fragment decode + allowlist lives in
+   * docs-view-html.js; the fallback fails closed (no body inserted). */
+  function viewHtml() {
+    var helper = window.DocsViewHtml;
+    if (helper && typeof helper.decodeFragment === "function") return helper;
+    return { sanitize: escapeHtml, decodeFragment: function () { return ""; } };
+  }
+
   function renderView(doc) {
     var host = document.getElementById("docs-content");
     if (!host) return Promise.resolve();
@@ -127,7 +135,7 @@
       })
       .then(function (html) {
         if (html !== null && html !== undefined) {
-          host.innerHTML = html;
+          host.innerHTML = viewHtml().decodeFragment(html);
           processHtmx(host);
         }
         if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
@@ -233,7 +241,7 @@
       '<article class="docs-doc-view" contenteditable="true" spellcheck="true" ' +
       'data-doc-id="' + escapeHtml(doc.id) + '" ' +
       'data-page-h="1123" style="width:794px;min-height:1123px;padding:96px;">' +
-      (doc.content || "<p><br></p>") +
+      (viewHtml().sanitize(doc.content) || "<p><br></p>") +
       "</article></div>"
     );
   }
@@ -412,6 +420,18 @@
   document.addEventListener("gb:deep-link", function (event) {
     var params = (event && event.detail && event.detail.params) || {};
     if (params.blank === true) startBlank();
+  });
+
+  // The sidebar cards open a saved document through HTMX (hx-get
+  // "/suite/docs/fragments/view-by-id" -> #docs-content). The body arrives
+  // entity-escaped; decode and allowlist it BEFORE insertion so every
+  // afterSwap consumer (editor, TOC, page guides) sees inert, real markup.
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var detail = event && event.detail;
+    if (!detail || !detail.target || detail.target.id !== "docs-content") return;
+    if (typeof detail.serverResponse !== "string") return;
+    if (detail.serverResponse.indexOf("docs-doc-view") === -1) return;
+    detail.serverResponse = viewHtml().decodeFragment(detail.serverResponse);
   });
 
   document.addEventListener("htmx:afterSwap", function (event) {

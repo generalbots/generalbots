@@ -9,6 +9,19 @@
   if (!NS) return;
   var tr = NS.tr;
 
+  /* #GHSA-pg7j-pqpj-87m3 — quick-part bodies are stored content that can be
+   * shared between documents; they reach the editor only through the shared
+   * Docs allowlist (inert text if it is unavailable). */
+  function sanitizeQuickPartHtml(html) {
+    if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
+    return String(html === null || html === undefined ? "" : html)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   var BUILTINS = [
     {
       id: "qp-liability",
@@ -71,7 +84,9 @@
         if (attr.name.indexOf("on") === 0) node.removeAttribute(attr.name);
       });
     });
-    return holder.innerHTML;
+    // Styles are gone; the remaining markup still has to pass the shared
+    // allowlist before any caller assigns it (script/iframe/srcdoc/urls).
+    return sanitizeQuickPartHtml(holder.innerHTML);
   }
   NS.reconcileQuickPartStyles = reconcile;
 
