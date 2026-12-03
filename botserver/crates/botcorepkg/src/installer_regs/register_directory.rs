@@ -351,8 +351,13 @@ mod zitadel_password_tests {
             directory.post_install_cmds_linux[0].contains("{{ZITADEL_PASSWORD}}"),
             "Linux role creation must use the resolved random password"
         );
+        // The first Windows command renames the binary; the role creation is
+        // the command that mentions CREATE ROLE. Check the set, not index 0.
         assert!(
-            directory.post_install_cmds_windows[0].contains("{{ZITADEL_PASSWORD}}"),
+            directory
+                .post_install_cmds_windows
+                .iter()
+                .any(|cmd| cmd.contains("CREATE ROLE zitadel") && cmd.contains("{{ZITADEL_PASSWORD}}")),
             "Windows role creation must use the resolved random password"
         );
     }

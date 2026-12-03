@@ -50,12 +50,15 @@ pub(crate) fn record_address(bind: &str) -> String {
 
 /// Lower-case the domain and drop a trailing dot / scheme noise.
 pub(crate) fn normalise_domain(domain: &str) -> String {
-    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
-    domain
-        .strip_prefix("https://")
-        .or_else(|| domain.strip_prefix("http://"))
-        .unwrap_or(&domain)
+    let raw = domain.trim().to_ascii_lowercase();
+    // Strip the scheme and the path FIRST: "https://example.org./" ends with a
+    // slash, so trimming the dot before that left the final domain as
+    // "example.org." and every generated zone/SAN carried the stray dot.
+    raw.strip_prefix("https://")
+        .or_else(|| raw.strip_prefix("http://"))
+        .unwrap_or(&raw)
         .trim_end_matches('/')
+        .trim_end_matches('.')
         .to_string()
 }
 

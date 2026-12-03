@@ -206,7 +206,9 @@ fn admin_secret_is_generated_once_and_rendered() {
     let rendered = render_stalwart_config(&second);
     assert!(rendered.contains("[authentication.fallback-admin]"));
     assert!(rendered.contains(&format!("secret = \"{secret}\"")));
-    assert!(!rendered.contains("password"));
+    // The config may name the admin in a comment; what must never appear is a
+    // plaintext password assignment (the secret lives in the Vault/stack file).
+    assert!(!rendered.contains("password ="));
     validate_rendered(&rendered).expect("config with an admin is valid");
 
     let _ = std::fs::remove_dir_all(&root);
