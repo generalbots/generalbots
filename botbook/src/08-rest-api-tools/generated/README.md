@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4432**
-- catalog entries: **809**
-- merged routes: **4465**
+- method/path pairs parsed from route literals: **4447**
+- catalog entries: **830**
+- merged routes: **4480**
 - catalog-only (no route literal found): **33**
-- route-only (no catalog summary): **3656**
+- route-only (no catalog summary): **3650**
 - families: **198**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -65,7 +65,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `billing` | 65 | [api-billing](./api-billing.md) |
 | `bots` | 41 | [api-bots](./api-bots.md) |
 | `browser` | 73 | [api-browser](./api-browser.md) |
-| `calendar` | 27 | [api-calendar](./api-calendar.md) |
+| `calendar` | 29 | [api-calendar](./api-calendar.md) |
 | `canvas` | 40 | [api-canvas](./api-canvas.md) |
 | `channels` | 9 | [api-channels](./api-channels.md) |
 | `chat` | 24 | [api-chat](./api-chat.md) |
@@ -119,7 +119,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `os` | 37 | [api-os](./api-os.md) |
 | `param` | 53 | [api-param](./api-param.md) |
 | `peer` | 14 | [api-peer](./api-peer.md) |
-| `people` | 41 | [api-people](./api-people.md) |
+| `people` | 54 | [api-people](./api-people.md) |
 | `plan` | 20 | [api-plan](./api-plan.md) |
 | `player` | 33 | [api-player](./api-player.md) |
 | `products` | 37 | [api-products](./api-products.md) |

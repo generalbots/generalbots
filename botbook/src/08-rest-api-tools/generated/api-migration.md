@@ -10,12 +10,12 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/migration/import` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
-| POST | `/api/migration/import` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| POST | `/api/migration/import` | upload an external assistant export bundle and answer its dry-run plan; nothing is imported; admin-only | yes | `botserver/src/main_module/migration/handlers.rs` |
 | GET | `/api/migration/import/:param/apply` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
-| POST | `/api/migration/import/:param/apply` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/import/:param/audit` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/import/:param/report` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/imports` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| POST | `/api/migration/import/:param/apply` | apply a dry-run plan; idempotent, so a second apply creates no duplicates; admin-only | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/import/:param/audit` | every audit event of one import, oldest first | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/import/:param/report` | download the verification report of one import as JSON | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/imports` | this workspace's import history, newest first | yes | `botserver/src/main_module/migration/handlers.rs` |
 | POST | `/api/migration/imports` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
 
 [All families](./README.md)

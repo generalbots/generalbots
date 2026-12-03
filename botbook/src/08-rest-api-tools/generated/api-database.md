@@ -11,7 +11,7 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | DELETE | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | GET | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| POST | `/api/database/query` | Run a read-only SQL query (SELECT) against the workspace database | yes | `botserver/crates/botdatabase/src/routes.rs` |
+| POST | `/api/database/query` | Run SQL as an administrator: a read-only SELECT by default, plain DML only through the intentional write path | yes | `botserver/crates/botdatabase/src/routes.rs` |
 | PUT | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | DELETE | `/api/database/schema` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | GET | `/api/database/schema` | Read the database schema: tables, columns and types | yes | `botserver/crates/botdatabase/src/routes.rs` |

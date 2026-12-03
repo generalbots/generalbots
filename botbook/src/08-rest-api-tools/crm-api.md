@@ -1,1141 +1,356 @@
-# CRM / Contacts API 🟡 BETA
+# CRM API 🟡 BETA
 
-> **Contact, account, lead, opportunity, and deal management with full pipeline visibility**
+> **The HTTP contract behind the CRM (Sales) app.** The route list is generated
+> from the router — [API / crm](./generated/api-crm.md) — and this page documents
+> the bodies, answers and record model.
 
----
+The code is `botserver/crates/botcontacts/` (contacts, accounts, leads, deals,
+opportunities, activities, pipeline stages, audit) plus
+`botserver/crates/botsales/` (quotes and orders, mounted under the same prefix).
+There is no `botcrm` crate. Every route is mounted by
+`configure_all_routes()` in `botserver/crates/botcontacts/src/routes.rs:1-100`
+under the `contacts` feature
+(`botserver/src/main_module/routes/feature_merge_office/api_surfaces.rs:177-204`).
+`/api/sales/*` is retired: it answers `410 Gone` with a `canonical` hint
+(`botserver/crates/botsales/src/routes.rs:25-82`).
 
-## Base URL
+> **The generated page over-reports methods.** `scripts/gen_api_reference.py`
+> reads every verb in the 400 characters after a `.route(` call
+> (`scripts/gen_api_reference.py:113-116`), so adjacent registrations lend their
+> methods to the path above. The table in `routes.rs` is authoritative.
 
-```
-/api/crm
-```
+## Identity and tenant scope
 
-## Authentication
+Every handler resolves the branch from the bearer token
+(`crate::scope::branch_from_jwt`) and falls back to the bot context of the
+process when no token claim is present. A record from another branch is never
+returned: a foreign id answers `404`, not an empty list.
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
+Destructive operations are additionally gated by
+`botserver/crates/botcontacts/src/authz.rs:96-117`: an admin (exact admin group
+name, or `users.is_admin`) may act on any record of the branch; a plain user may
+act only on records they own or on unowned rows (`owner_id IS NULL`); everything
+else is `403` with a plain-text body.
 
----
+## Record model
+
+Leads, deals and opportunities are **the same table**, `crm_deals`. The route
+prefix only decides which fields the caller sends and how the row is classified:
+
+| Entity | Table | Routes operate on |
+|---|---|---|
+| Contact | `crm_contacts` | `/api/crm/contacts*` |
+| Account | `crm_accounts` | `/api/crm/accounts*` |
+| Lead | `crm_deals` (no `lead_id`, a lead stage) | `/api/crm/leads*` |
+| Deal | `crm_deals` | `/api/crm/deals*` |
+| Opportunity | `crm_deals` (advanced stage, or `lead_id` set) | `/api/crm/opportunities*` |
+| Pipeline stage | `crm_pipeline_stages` | `/api/crm/pipeline/stages*` |
+| Activity | `crm_activities` | `/api/crm/activities*` |
+| Audit row | `crm_audit_logs` | `/api/crm/audit` |
+
+The classification is a fixed list, not a query on `won`:
+`LEAD_STAGES = ["new", "lead", "contacted"]` and
+`OPPORTUNITY_STAGES = ["qualification", "qualified", "proposal", "negotiation"]`
+(`botserver/crates/botcontacts/src/models.rs:361-383`). A deal with no stage
+counts as a lead. The `crm_opportunities` Diesel model exists but no handler
+reads it; the opportunity routes create and return `CrmDeal` rows.
+
+## Response conventions
+
+| Situation | Answer |
+|---|---|
+| Read or create a record | The resource JSON itself, no envelope |
+| List | A bare array |
+| A list that paginates | The same array; contacts, accounts, leads, opportunities and activities also send `X-Total-Count`, while `/api/crm/deals` honours `limit`/`offset` without the header |
+| Successful delete | `204 No Content`, no body |
+| Validation failure | `400` and a **plain-text** message (`(StatusCode, String)`), not JSON |
+| Record missing in this branch | `404` and a plain-text message |
+| Owned by someone else | `403` and a plain-text message |
+| Database failure | `500` and a plain-text message |
 
 ## Contacts
 
-### List Contacts
+`botserver/crates/botcontacts/src/handlers/contacts.rs`.
 
-**`GET /api/crm/contacts`**
+| Method | Path | Body / query | Answer |
+|---|---|---|---|
+| GET | `/api/crm/contacts` | `search`, `status`, `limit` (default 50), `offset` | `CrmContact[]` + `X-Total-Count` |
+| POST | `/api/crm/contacts` | `CreateContactRequest` | `CrmContact` |
+| GET | `/api/crm/contacts/:id` | — | `CrmContact` |
+| PUT | `/api/crm/contacts/:id` | `UpdateContactRequest` | `CrmContact` |
+| DELETE | `/api/crm/contacts/:id` | — | `204` |
+| POST | `/api/crm/contacts/bulk` | `{ids[], action, owner_id?}` | `{updated, deleted, failed[]}` |
+| GET | `/api/crm/contacts/export` | — | `text/csv` |
+| POST | `/api/crm/contacts/import` | CSV body, or JSON rows | `CsvImportReport` |
 
-Returns all contacts with optional filtering.
+`CreateContactRequest` (`botserver/crates/botcontacts/src/requests.rs:6-20`) is
+`first_name`, `last_name`, `email`, `phone`, `mobile`, `company`, `job_title`,
+`source`, `tags[]`, `address_line1`, `city`, `state`, `postal_code`, `country`,
+`notes` — all optional, and there is no `name` field. Two records cannot share
+an e-mail inside a branch: a create whose lower-cased e-mail already exists
+returns the existing row and writes an audit row with action
+`create_deduplicated` (`handlers/contacts.rs:38-64`).
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `search` | string | No | Search by name or email |
-| `account_id` | string | No | Filter by account |
-| `tag` | string | No | Filter by tag |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Results per page (default: 20) |
+`UpdateContactRequest` adds `status`, `owner_id`, and the channel-consent flags
+`consent_email`, `consent_sms`, `consent_whatsapp`. The flags are merged into
+`custom_fields` as `consent_*` booleans; `false` is stored explicitly because it
+means an opt-out (`handlers/contacts.rs:226-243`).
 
-**Response:**
-```json
-{
-  "contacts": [
-    {
-      "id": "contact_001",
-      "name": "João Silva",
-      "email": "joao@example.com",
-      "phone": "+5511999999999",
-      "company": "Acme Corp",
-      "account_id": "acc_001",
-      "role": "CTO",
-      "tags": ["vip", "enterprise"],
-      "created_at": "2026-01-15T10:00:00Z",
-      "last_activity_at": "2026-06-04T10:00:00Z"
-    }
-  ],
-  "total": 150,
-  "page": 1
-}
-```
+`CrmContact` is serialized from the table row
+(`botserver/crates/botcontacts/src/models.rs:10-42`): `id`, `org_id`, `bot_id`,
+`first_name`, `last_name`, `email`, `phone`, `mobile`, `company`, `job_title`,
+`source`, `status`, `tags`, `custom_fields`, `address_line1`, `address_line2`,
+`city`, `state`, `postal_code`, `country`, `notes`, `owner_id`, `created_at`,
+`updated_at`, `branch_id`, `pass_hash`. There is no nested `activities` array and
+no `account_id`: a contact is not linked to an account in this schema.
 
----
-
-### Create Contact
-
-**`POST /api/crm/contacts`**
-
-Creates a new contact record.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Full name |
-| `email` | string | No | Email address |
-| `phone` | string | No | Phone number |
-| `company` | string | No | Company name |
-| `account_id` | string | No | Linked account ID |
-| `role` | string | No | Job title/role |
-| `tags` | string[] | No | Tags |
-| `custom_fields` | object | No | Custom field values |
-
-**Response:**
-```json
-{
-  "id": "contact_002",
-  "name": "Ana Costa",
-  "email": "ana@startup.com",
-  "phone": "+5511888888888",
-  "company": "Startup Inc",
-  "account_id": null,
-  "role": "CEO",
-  "tags": [],
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Get Contact
-
-**`GET /api/crm/contacts/:id`**
-
-Returns full details of a contact.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Contact identifier |
-
-**Response:**
-```json
-{
-  "id": "contact_001",
-  "name": "João Silva",
-  "email": "joao@example.com",
-  "phone": "+5511999999999",
-  "company": "Acme Corp",
-  "account_id": "acc_001",
-  "role": "CTO",
-  "tags": ["vip", "enterprise"],
-  "custom_fields": {
-    "linkedin": "https://linkedin.com/in/joaosilva",
-    "budget_range": "50k-100k"
-  },
-  "activities": [
-    {
-      "id": "act_001",
-      "type": "email",
-      "subject": "Proposta comercial",
-      "date": "2026-06-03T14:00:00Z"
-    }
-  ],
-  "notes": "Decisor principal para ferramentas de TI",
-  "created_at": "2026-01-15T10:00:00Z",
-  "updated_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Update Contact
-
-**`PUT /api/crm/contacts/:id`**
-
-Updates an existing contact.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Contact identifier |
-| `name` | string | No | Full name |
-| `email` | string | No | Email |
-| `phone` | string | No | Phone |
-| `company` | string | No | Company |
-| `account_id` | string | No | Account ID |
-| `role` | string | No | Job title |
-| `tags` | string[] | No | Tags |
-| `custom_fields` | object | No | Custom fields |
-
-**Response:**
-```json
-{
-  "id": "contact_001",
-  "name": "João Silva",
-  "updated_at": "2026-06-04T10:15:00Z"
-}
-```
-
----
-
-### Delete Contact
-
-**`DELETE /api/crm/contacts/:id`**
-
-Deletes a contact record.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Contact identifier |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "contact_002"
-}
-```
-
----
+`POST /contacts/bulk` accepts only `owner` and `delete` and at most 500 ids
+(`handlers/bulk_csv.rs:171-200`); `failed[]` lists the ids that matched no row in
+the caller's branch.
 
 ## Accounts
 
-### List Accounts
+`botserver/crates/botcontacts/src/handlers/accounts.rs`.
 
-**`GET /api/crm/accounts`**
+| Method | Path | Body / query | Answer |
+|---|---|---|---|
+| GET | `/api/crm/accounts` | `search`, `limit`, `offset` | `CrmAccount[]` + `X-Total-Count` |
+| POST | `/api/crm/accounts` | `CreateAccountRequest` | `CrmAccount` |
+| GET | `/api/crm/accounts/:id` | — | `CrmAccount` |
+| PUT | `/api/crm/accounts/:id` | `UpdateAccountRequest` | `CrmAccount` |
+| DELETE | `/api/crm/accounts/:id` | — | `204`, or `409` while deals reference it |
 
-Returns all accounts.
+`CreateAccountRequest` requires `name` and accepts `website`, `industry`,
+`employees_count`, `phone`, `email`, `annual_revenue`, `address_line1`,
+`address_line2`, `city`, `state`, `postal_code`, `country`, `description`,
+`tags[]` (`botserver/crates/botcontacts/src/account_requests.rs:8-25`). There is
+no `size` field. Create is idempotent on the display name and, since #3064, on
+the website host: both return the existing row instead of inserting a duplicate.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `search` | string | No | Search by company name |
-| `industry` | string | No | Filter by industry |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Results per page (default: 20) |
-
-**Response:**
-```json
-{
-  "accounts": [
-    {
-      "id": "acc_001",
-      "name": "Acme Corp",
-      "industry": "Technology",
-      "size": "enterprise",
-      "website": "https://acme.com",
-      "revenue": 5000000,
-      "contacts_count": 12,
-      "active_deals": 3,
-      "created_at": "2026-01-10T10:00:00Z"
-    }
-  ],
-  "total": 45
-}
-```
-
----
-
-### Create Account
-
-**`POST /api/crm/accounts`**
-
-Creates a new account.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Company name |
-| `industry` | string | No | Industry |
-| `size` | string | No | `startup`, `smb`, `mid-market`, `enterprise` |
-| `website` | string | No | Company website |
-| `revenue` | number | No | Annual revenue |
-| `address` | object | No | Address details |
-| `custom_fields` | object | No | Custom fields |
-
-**Response:**
-```json
-{
-  "id": "acc_002",
-  "name": "Startup Inc",
-  "industry": "SaaS",
-  "size": "startup",
-  "website": "https://startup.com",
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Get Account
-
-**`GET /api/crm/accounts/:id`**
-
-Returns account details including linked contacts and deals.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Account identifier |
-
-**Response:**
-```json
-{
-  "id": "acc_001",
-  "name": "Acme Corp",
-  "industry": "Technology",
-  "size": "enterprise",
-  "website": "https://acme.com",
-  "revenue": 5000000,
-  "contacts": [
-    { "id": "contact_001", "name": "João Silva", "role": "CTO" },
-    { "id": "contact_003", "name": "Maria Lima", "role": "VP Sales" }
-  ],
-  "deals": [
-    { "id": "deal_001", "name": "Enterprise License", "value": 120000, "stage": "proposal" }
-  ],
-  "total_deal_value": 120000,
-  "created_at": "2026-01-10T10:00:00Z"
-}
-```
-
----
-
-### Delete Account
-
-**`DELETE /api/crm/accounts/:id`**
-
-Deletes an account. Contacts are unlinked, not deleted.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Account identifier |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "acc_002",
-  "unlinked_contacts": 3
-}
-```
-
----
+`UpdateAccountRequest` is partial and adds `owner_id`; absent fields are left
+untouched. `DELETE` answers `409` with the number of deals that still reference
+the account (`handlers/accounts.rs:339-352`).
 
 ## Leads
 
-### List Leads
-
-**`GET /api/crm/leads`**
-
-Returns all leads with optional filtering.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `stage` | string | No | Filter by pipeline stage |
-| `owner_id` | string | No | Filter by lead owner |
-| `source` | string | No | Filter by lead source |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Results per page (default: 20) |
-
-**Response:**
-```json
-{
-  "leads": [
-    {
-      "id": "lead_001",
-      "name": "Pedro Almeida",
-      "email": "pedro@enterprise.com",
-      "company": "Enterprise Ltd",
-      "stage": "qualified",
-      "source": "website",
-      "score": 85,
-      "owner": {
-        "id": "agent_001",
-        "name": "Maria Santos"
-      },
-      "estimated_value": 50000,
-      "created_at": "2026-06-01T10:00:00Z",
-      "last_activity_at": "2026-06-03T14:00:00Z"
-    }
-  ],
-  "total": 32
-}
-```
-
----
-
-### Create Lead
-
-**`POST /api/crm/leads`**
-
-Creates a new lead.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Lead name |
-| `email` | string | No | Email |
-| `phone` | string | No | Phone |
-| `company` | string | No | Company |
-| `source` | string | No | Lead source: `website`, `referral`, `campaign`, `cold_call`, `social` |
-| `owner_id` | string | No | Assigned owner |
-| `estimated_value` | number | No | Estimated deal value |
-| `notes` | string | No | Notes about the lead |
-
-**Response:**
-```json
-{
-  "id": "lead_002",
-  "name": "Fernanda Rocha",
-  "company": "Tech Solutions",
-  "stage": "new",
-  "source": "campaign",
-  "score": 45,
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Get Lead
-
-**`GET /api/crm/leads/:id`**
-
-Returns lead details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Lead identifier |
-
-**Response:**
-```json
-{
-  "id": "lead_001",
-  "name": "Pedro Almeida",
-  "email": "pedro@enterprise.com",
-  "company": "Enterprise Ltd",
-  "stage": "qualified",
-  "source": "website",
-  "score": 85,
-  "owner": { "id": "agent_001", "name": "Maria Santos" },
-  "estimated_value": 50000,
-  "activities": [
-    { "type": "form_submission", "date": "2026-06-01T10:00:00Z", "details": "Demo request" },
-    { "type": "call", "date": "2026-06-02T14:00:00Z", "details": "Qualification call completed" }
-  ],
-  "score_history": [45, 60, 85],
-  "created_at": "2026-06-01T10:00:00Z"
-}
-```
-
----
-
-### Update Lead
-
-**`PUT /api/crm/leads/:id`**
-
-Updates lead information.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Lead identifier |
-| `name` | string | No | Name |
-| `email` | string | No | Email |
-| `company` | string | No | Company |
-| `owner_id` | string | No | Owner |
-| `estimated_value` | number | No | Value |
-| `notes` | string | No | Notes |
-
-**Response:**
-```json
-{
-  "id": "lead_001",
-  "name": "Pedro Almeida",
-  "updated_at": "2026-06-04T10:15:00Z"
-}
-```
-
----
-
-### Delete Lead
-
-**`DELETE /api/crm/leads/:id`**
-
-Deletes a lead.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Lead identifier |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "lead_002"
-}
-```
-
----
-
-### Update Lead Stage
-
-**`PUT /api/crm/leads/:id/stage`**
-
-Moves a lead to a different pipeline stage.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Lead identifier |
-| `stage` | string | Yes | Target stage: `new`, `contacted`, `qualified`, `proposal`, `negotiation`, `won`, `lost` |
-
-**Response:**
-```json
-{
-  "id": "lead_001",
-  "previous_stage": "qualified",
-  "current_stage": "proposal",
-  "moved_at": "2026-06-04T10:20:00Z"
-}
-```
-
----
-
-### Convert Lead
-
-**`POST /api/crm/leads/:id/convert`**
-
-Converts a lead into a contact, account, and/or opportunity.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Lead identifier |
-| `create_account` | boolean | No | Create account from lead (default: true) |
-| `create_opportunity` | boolean | No | Create opportunity (default: true) |
-| `account_name` | string | No | Custom account name |
-| `opportunity_name` | string | No | Custom opportunity name |
-| `opportunity_value` | number | No | Initial opportunity value |
-
-**Response:**
-```json
-{
-  "lead_id": "lead_001",
-  "converted": true,
-  "contact_id": "contact_010",
-  "account_id": "acc_010",
-  "opportunity_id": "opp_010",
-  "converted_at": "2026-06-04T10:30:00Z"
-}
-```
-
----
-
-## Opportunities
-
-### List Opportunities
-
-**`GET /api/crm/opportunities`**
-
-Returns all opportunities.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `stage` | string | No | Filter by stage |
-| `owner_id` | string | No | Filter by owner |
-| `account_id` | string | No | Filter by account |
-| `min_value` | number | No | Minimum value filter |
-| `max_value` | number | No | Maximum value filter |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Results per page (default: 20) |
-
-**Response:**
-```json
-{
-  "opportunities": [
-    {
-      "id": "opp_001",
-      "name": "Enterprise License Acme",
-      "value": 120000,
-      "stage": "proposal",
-      "probability": 70,
-      "account_id": "acc_001",
-      "account_name": "Acme Corp",
-      "owner": { "id": "agent_001", "name": "Maria Santos" },
-      "expected_close_date": "2026-07-15T00:00:00Z",
-      "created_at": "2026-06-01T10:00:00Z"
-    }
-  ],
-  "total": 18,
-  "total_value": 850000,
-  "weighted_value": 595000
-}
-```
-
----
-
-### Create Opportunity
-
-**`POST /api/crm/opportunities`**
-
-Creates a new opportunity.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Opportunity name |
-| `value` | number | Yes | Deal value |
-| `stage` | string | No | Initial stage (default: `qualification`) |
-| `account_id` | string | No | Linked account |
-| `owner_id` | string | No | Owner |
-| `probability` | integer | No | Win probability 0-100 |
-| `expected_close_date` | string | ISO 8601 | Expected close date |
-| `notes` | string | No | Notes |
-
-**Response:**
-```json
-{
-  "id": "opp_002",
-  "name": "SaaS Subscription Startup",
-  "value": 24000,
-  "stage": "qualification",
-  "probability": 30,
-  "expected_close_date": "2026-08-01T00:00:00Z",
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Get Opportunity
-
-**`GET /api/crm/opportunities/:id`**
-
-Returns opportunity details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Opportunity identifier |
-
-**Response:**
-```json
-{
-  "id": "opp_001",
-  "name": "Enterprise License Acme",
-  "value": 120000,
-  "stage": "proposal",
-  "probability": 70,
-  "account": { "id": "acc_001", "name": "Acme Corp" },
-  "owner": { "id": "agent_001", "name": "Maria Santos" },
-  "expected_close_date": "2026-07-15T00:00:00Z",
-  "contacts": [
-    { "id": "contact_001", "name": "João Silva", "role": "Decision Maker" }
-  ],
-  "activities": [
-    { "type": "meeting", "date": "2026-06-03T14:00:00Z", "summary": "Demo apresentada" }
-  ],
-  "stage_history": [
-    { "stage": "qualification", "entered_at": "2026-06-01T10:00:00Z" },
-    { "stage": "proposal", "entered_at": "2026-06-03T16:00:00Z" }
-  ],
-  "created_at": "2026-06-01T10:00:00Z"
-}
-```
-
----
-
-### Update Opportunity
-
-**`PUT /api/crm/opportunities/:id`**
-
-Updates opportunity details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Opportunity identifier |
-| `name` | string | No | Name |
-| `value` | number | No | Value |
-| `stage` | string | No | Stage |
-| `probability` | integer | No | Probability |
-| `expected_close_date` | string | ISO 8601 | Close date |
-| `owner_id` | string | No | Owner |
-
-**Response:**
-```json
-{
-  "id": "opp_001",
-  "value": 135000,
-  "probability": 80,
-  "updated_at": "2026-06-04T10:15:00Z"
-}
-```
-
----
-
-### Delete Opportunity
-
-**`DELETE /api/crm/opportunities/:id`**
-
-Deletes an opportunity.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Opportunity identifier |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "opp_002"
-}
-```
-
----
-
-### Close Opportunity
-
-**`POST /api/crm/opportunities/:id/close`**
-
-Marks an opportunity as won or lost.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Opportunity identifier |
-| `outcome` | string | Yes | `won` or `lost` |
-| `actual_value` | number | No | Final deal value |
-| `reason` | string | No | Reason (required if lost) |
-| `closed_at` | string | ISO 8601 | Close date (default: now) |
-
-**Response:**
-```json
-{
-  "id": "opp_001",
-  "stage": "won",
-  "actual_value": 135000,
-  "closed_at": "2026-06-04T10:30:00Z",
-  "won": true,
-  "cycle_days": 45
-}
-```
-
----
-
-## Deals
-
-### List Deals
-
-**`GET /api/crm/deals`**
-
-Returns all deals (closed-won opportunities with financial details).
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | `pending`, `completed`, `cancelled` |
-| `from_date` | string | ISO 8601 | Filter from date |
-| `to_date` | string | ISO 8601 | Filter to date |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Results per page (default: 20) |
-
-**Response:**
-```json
-{
-  "deals": [
-    {
-      "id": "deal_001",
-      "opportunity_id": "opp_001",
-      "name": "Enterprise License Acme",
-      "value": 135000,
-      "status": "completed",
-      "account_name": "Acme Corp",
-      "closed_at": "2026-06-04T10:30:00Z",
-      "payment_terms": "Net 30",
-      "invoice_id": "INV-2026-001"
-    }
-  ],
-  "total": 28,
-  "total_value": 1250000
-}
-```
-
----
-
-### Create Deal
-
-**`POST /api/crm/deals`**
-
-Creates a new deal record.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `opportunity_id` | string | Yes | Linked opportunity |
-| `value` | number | Yes | Deal value |
-| `payment_terms` | string | No | Payment terms |
-| `notes` | string | No | Deal notes |
-
-**Response:**
-```json
-{
-  "id": "deal_002",
-  "opportunity_id": "opp_002",
-  "value": 24000,
-  "status": "pending",
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Get Deal
-
-**`GET /api/crm/deals/:id`**
-
-Returns deal details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Deal identifier |
-
-**Response:**
-```json
-{
-  "id": "deal_001",
-  "opportunity": {
-    "id": "opp_001",
-    "name": "Enterprise License Acme",
-    "account_name": "Acme Corp"
-  },
-  "value": 135000,
-  "status": "completed",
-  "payment_terms": "Net 30",
-  "invoice_id": "INV-2026-001",
-  "closed_at": "2026-06-04T10:30:00Z"
-}
-```
-
----
-
-### Update Deal
-
-**`PUT /api/crm/deals/:id`**
-
-Updates deal details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Deal identifier |
-| `value` | number | No | Deal value |
-| `status` | string | No | Status |
-| `payment_terms` | string | No | Payment terms |
-
-**Response:**
-```json
-{
-  "id": "deal_001",
-  "value": 140000,
-  "updated_at": "2026-06-04T10:15:00Z"
-}
-```
-
----
-
-### Delete Deal
-
-**`DELETE /api/crm/deals/:id`**
-
-Deletes a deal.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Deal identifier |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "deal_002"
-}
-```
-
----
+`botserver/crates/botcontacts/src/handlers/deals.rs` and `lifecycle.rs`.
+
+| Method | Path | Body / query | Answer |
+|---|---|---|---|
+| GET | `/api/crm/leads` | `stage`, `search`, `source`, `department_id`, `limit`, `offset` | `CrmDeal[]` + `X-Total-Count` |
+| POST | `/api/crm/leads` | `CreateLeadForm` | `CrmDeal` |
+| GET | `/api/crm/leads/:id` | — | `CrmDeal` |
+| PUT | `/api/crm/leads/:id` | `UpdateLeadRequest` | `CrmDeal` |
+| DELETE | `/api/crm/leads/:id` | — | `204`, or `409` while it backs a conversion |
+| PUT | `/api/crm/leads/:id/stage` | **query** `?stage=` | `CrmDeal` |
+| POST | `/api/crm/leads/:id/convert` | no body | the created `CrmDeal` (opportunity) |
+| POST | `/api/crm/leads/bulk` | `{ids[], action, stage?, owner_id?}` | `{updated, deleted, failed[]}` |
+| GET | `/api/crm/leads/export` | same filters as the list | `text/csv`, capped at 50 000 rows |
+| POST | `/api/crm/leads/import` | CSV body, or JSON rows; `?dry_run=true` validates only | `CsvImportReport` |
+
+`CreateLeadForm` contains the person **and** the deal in one payload: `title`,
+`first_name`, `last_name`, `email`, `phone`, `company`, `job_title`, `source`,
+`value`, `currency`, `description`, `lost_reason`
+(`botserver/crates/botcontacts/src/requests.rs:222-243`). There is no `name`,
+`score` or `owner` object.
+
+`UpdateLeadRequest` is `title`, `value`, `stage`, `probability`,
+`expected_close_date`, `description`, `lost_reason` — but only `title`, `stage`
+and `lost_reason` are written field-by-field
+(`handlers/lifecycle.rs:186-269`). A lead that already backs a converted
+opportunity cannot be deleted: the answer is `409` with the dependent count
+(`handlers/lifecycle.rs:51-60`).
+
+`PUT /:id/stage` reads the stage from the **query string**, not the body. It also
+stamps `probability` from `stage_probability()` and closes the row
+(`closed_at`) for `won`, `lost` and `converted`.
+
+`POST /:id/convert` takes no JSON: it inserts a new opportunity row at
+`qualification` with `lead_id` pointing at the lead and returns that row.
+
+The CSV report is `{imported, skipped_duplicates, errors: [[row, reason], …]}`
+(`botserver/crates/botcontacts/src/bulk_types.rs:58-62`); the export writes the
+header `title,first_name,last_name,email,phone,company,job_title,source,value,currency,stage`
+(`handlers/csv_io.rs:66-68`).
+
+## Opportunities and deals
+
+`botserver/crates/botcontacts/src/handlers/opportunities.rs`,
+`crm.rs` and `deals_mutate.rs`.
+
+| Method | Path | Body / query | Answer |
+|---|---|---|---|
+| GET | `/api/crm/opportunities` | `stage`, `search`, `source`, `department_id`, `limit`, `offset` | `CrmDeal[]` + `X-Total-Count` |
+| POST | `/api/crm/opportunities` | `CreateOpportunityRequest` | `CrmDeal` |
+| GET | `/api/crm/opportunities/:id` | — | `CrmDeal` |
+| PUT | `/api/crm/opportunities/:id` | `UpdateOpportunityRequest` | `CrmDeal` |
+| DELETE | `/api/crm/opportunities/:id` | — | `204` |
+| POST | `/api/crm/opportunities/:id/close` | `{won, actual_close_date?, lost_reason?}` | `CrmDeal` |
+| GET | `/api/crm/opportunities/:id/attachments` | — | `AttachmentRow[]` |
+| POST | `/api/crm/opportunities/:id/attachments` | `{name, path, mime?, size?}` | `AttachmentRow` |
+| DELETE | `/api/crm/opportunities/:id/attachments/:attachment_id` | — | `{"success": true}` |
+| GET | `/api/crm/deals` | `stage`, `search`, `status` (`open`/`closed`/`won`/`lost`), `owner_id`, `department_id`, `source`, `limit`, `offset` | `CrmDeal[]` |
+| POST | `/api/crm/deals` | `CreateDealRequest` | `CrmDeal` |
+| GET | `/api/crm/deals/:id` | — | `CrmDeal` |
+| PUT | `/api/crm/deals/:id` | `UpdateDealRequest` | `CrmDeal` |
+| DELETE | `/api/crm/deals/:id` | — | `204` |
+
+`CreateOpportunityRequest` is `name` (required, non-blank), `lead_id`,
+`account_id`, `contact_id`, `value`, `currency`, `stage`, `expected_close_date`
+(`YYYY-MM-DD`), `description`. Defaults: stage `qualification`, currency `USD`,
+probability from `stage_probability()`.
+
+`CloseOpportunityRequest` is `{won: bool, actual_close_date?, lost_reason?}`.
+`won: true` writes stage `won` and probability 100; `won: false` writes `lost`
+and 0. The answer is the updated `CrmDeal` — there is no `outcome` enum, no
+`actual_value` and no computed `cycle_days`.
+
+`CreateDealRequest` requires `title` **or** `name` (otherwise `400`), and accepts
+`contact_id`, `account_id`, `owner_id`, `department_id`, `value`, `currency`,
+`stage`, `probability`, `source`, `expected_close_date`, `description`, `notes`,
+`tags[]`. A `won`/`lost` stage sets `won` and `closed_at` at creation. Note that
+`probability` is overwritten from `stage_probability()`, so a client-supplied
+probability is not honoured (`handlers/crm.rs:118-170`).
+
+`CrmDeal` (`botserver/crates/botcontacts/src/models.rs:89-124`) carries every
+column of the table: `id`, `org_id`, `bot_id`, `contact_id`, `account_id`,
+`am_id`, `owner_id`, `lead_id`, `title`, `name`, `description`, `value`,
+`currency`, `stage_id`, `stage`, `probability`, `won`, `source`, `segment_id`,
+`expected_close_date`, `actual_close_date`, `period`, `deal_date`, `closed_at`,
+`created_at`, `updated_at`, `notes`, `tags`, `custom_fields`, `department_id`,
+`lost_reason`, `branch_id`.
+
+Attachments are registry rows, not bytes: a create accepts `path`, a key that
+must start with `crm/<deal_id>/`, a `name` of at most 200 characters and a
+declared size up to 100 MiB
+(`botserver/crates/botcontacts/src/handlers/attachments.rs:20-68,127-195`).
 
 ## Activities
 
-### List Activities
+| Method | Path | Body / query | Answer |
+|---|---|---|---|
+| GET | `/api/crm/activities` | `limit`, `offset` (no type/date filter) | `CrmActivity[]` + `X-Total-Count` |
+| POST | `/api/crm/activities` | `CreateActivityRequest` | `CrmActivity` |
 
-**`GET /api/crm/activities`**
+`CreateActivityRequest` is `activity_type` (required string), `subject`,
+`description`, `contact_id`, `lead_id`, `opportunity_id`, `account_id`,
+`due_date`. There is no `scheduled_at`, `duration_seconds` or `outcome` field on
+the request, although `CrmActivity` has `outcome` and `completed_at` columns.
 
-Returns all activities across CRM records.
+## Pipeline stages
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `type` | string | No | Filter: `call`, `email`, `meeting`, `task`, `note` |
-| `contact_id` | string | No | Filter by contact |
-| `account_id` | string | No | Filter by account |
-| `owner_id` | string | No | Filter by owner |
-| `from_date` | string | ISO 8601 | Start date |
-| `to_date` | string | ISO 8601 | End date |
-| `page` | integer | No | Page number (default: 1) |
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/api/crm/pipeline/stages` | — | `CrmPipelineStage[]` |
+| POST | `/api/crm/pipeline/stages` | `{name, stage_order?, probability?}` | `CrmPipelineStage` |
+| PUT | `/api/crm/pipeline/stages/:id` | partial stage | `CrmPipelineStage` |
+| DELETE | `/api/crm/pipeline/stages/:id` | — | `204`, or `409` while deals use the stage |
 
-**Response:**
-```json
-{
-  "activities": [
-    {
-      "id": "act_001",
-      "type": "call",
-      "subject": "Qualification call",
-      "contact_id": "contact_001",
-      "contact_name": "João Silva",
-      "account_name": "Acme Corp",
-      "owner_id": "agent_001",
-      "duration_seconds": 900,
-      "outcome": "interested",
-      "scheduled_at": "2026-06-03T14:00:00Z",
-      "completed_at": "2026-06-03T14:15:00Z"
-    }
-  ],
-  "total": 89
-}
-```
-
----
-
-### Create Activity
-
-**`POST /api/crm/activities`**
-
-Creates a new activity.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `type` | string | Yes | `call`, `email`, `meeting`, `task`, `note` |
-| `subject` | string | Yes | Activity subject |
-| `description` | string | No | Description |
-| `contact_id` | string | No | Related contact |
-| `account_id` | string | No | Related account |
-| `opportunity_id` | string | No | Related opportunity |
-| `scheduled_at` | string | ISO 8601 | Scheduled date/time |
-| `due_at` | string | ISO 8601 | Due date (for tasks) |
-| `duration_seconds` | integer | No | Duration |
-| `outcome` | string | No | Outcome |
-
-**Response:**
-```json
-{
-  "id": "act_002",
-  "type": "meeting",
-  "subject": "Demo técnica",
-  "contact_id": "contact_001",
-  "scheduled_at": "2026-06-05T10:00:00Z",
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-## Pipeline
-
-### Get Pipeline Stages
-
-**`GET /api/crm/pipeline/stages`**
-
-Returns the configured pipeline stages.
-
-**Response:**
-```json
-{
-  "stages": [
-    { "id": "stage_001", "name": "qualification", "order": 1, "probability": 10, "color": "#6B7280" },
-    { "id": "stage_002", "name": "needs_analysis", "order": 2, "probability": 25, "color": "#3B82F6" },
-    { "id": "stage_003", "name": "proposal", "order": 3, "probability": 50, "color": "#8B5CF6" },
-    { "id": "stage_004", "name": "negotiation", "order": 4, "probability": 75, "color": "#F59E0B" },
-    { "id": "stage_005", "name": "closed_won", "order": 5, "probability": 100, "color": "#10B981" },
-    { "id": "stage_006", "name": "closed_lost", "order": 6, "probability": 0, "color": "#EF4444" }
-  ]
-}
-```
-
----
+A branch starts with six seeded stages — `new` (10 %), `qualified` (25 %),
+`proposal` (50 %), `negotiation` (75 %), `won` (100 %), `lost` (0 %) — created
+idempotently by `seed_default_stages()` at crate bootstrap
+(`botserver/crates/botcontacts/src/stages.rs:34-42,56-`). A stage name must be
+1–60 characters, and the list is returned without the `{stages: …}` wrapper.
+`color` exists on the row but neither create nor update accepts it, so it stays
+null. The mutation routes are described as admin-only, yet `admin_headers()`
+only checks that an `Authorization` header is present — the role itself is not
+verified there (`stages.rs:130-136`).
 
 ## Statistics
 
-### Get CRM Statistics
+`GET /api/crm/stats` takes no query and answers `CrmStats`
+(`botserver/crates/botcontacts/src/requests.rs:206-232`,
+`handlers/crm.rs:210-334`):
 
-**`GET /api/crm/stats`**
+| Field | Meaning |
+|---|---|
+| `total_contacts`, `total_accounts`, `total_campaigns` | Row counts in the branch |
+| `total_leads` | Open deals (`closed_at IS NULL`) in a lead stage or with no stage |
+| `total_opportunities` | Open deals in an advanced stage, or with `lead_id` set |
+| `pipeline_value` | Sum of `value` over the same open set |
+| `avg_deal_value` | `pipeline_value / open_deals` |
+| `won_this_month`, `won_this_month_value` | Won deals closed in the last 31 days, count and money |
+| `conversion_rate` | `won_deals / total_deals × 100` over all deals |
+| `currency` | Dominant currency of the branch |
 
-Returns aggregated CRM statistics.
+There is no `period` or `owner_id` parameter and no nested `contacts`/`leads`/
+`opportunities`/`pipeline` objects: the aggregate is flat.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `period` | string | No | `today`, `week`, `month`, `quarter`, `year` (default: `month`) |
-| `owner_id` | string | No | Filter by owner |
+## Dashboard fragments
 
-**Response:**
-```json
-{
-  "period": "month",
-  "contacts": {
-    "total": 150,
-    "new_this_period": 23,
-    "by_source": {
-      "website": 8,
-      "referral": 10,
-      "campaign": 5
-    }
-  },
-  "leads": {
-    "total": 32,
-    "new_this_period": 12,
-    "converted": 8,
-    "conversion_rate": 0.25,
-    "average_score": 65
-  },
-  "opportunities": {
-    "total": 18,
-    "total_value": 850000,
-    "weighted_value": 595000,
-    "won": 5,
-    "won_value": 320000,
-    "lost": 3,
-    "lost_value": 95000,
-    "win_rate": 0.625,
-    "average_cycle_days": 42
-  },
-  "pipeline": {
-    "by_stage": [
-      { "stage": "qualification", "count": 5, "value": 175000 },
-      { "stage": "proposal", "count": 6, "value": 420000 },
-      { "stage": "negotiation", "count": 4, "value": 250000 }
-    ]
-  }
-}
-```
+These paths answer **HTML**, not JSON, and exist for the CRM app's HTMX cards
+(`botserver/crates/botcontacts/src/routes.rs:58-89`):
 
----
+`/api/crm/count`, `/api/crm/pipeline`, `/api/crm/search`,
+`/api/crm/contacts/search`, `/api/crm/accounts/search`,
+`/api/crm/opportunities/search`, `/api/crm/contacts/suggestions`,
+`/api/crm/stats/{pipeline-value,conversion-rate,avg-deal,won-month}` and the
+`/api/ui/crm/*` twins (grids, record drawer
+`/api/ui/crm/records/:entity/:id` for `contact`, `account`, `deal`, `lead` or
+`opportunity`, and the forecast/funnel cards).
 
-## External Sync
+`/api/crm/contacts/suggestions` (#3083) is the JSON exception in this group: it
+returns visibility-scoped recipients for the Mail composer
+(`botserver/crates/botcontacts/src/ui/fragments/recipient_suggestions.rs`).
 
-### List Sync Accounts
+## Audit trail
 
-**`GET /api/crm/sync/accounts`**
+`GET /api/crm/audit?entity=&entity_id=&limit=&offset=` returns newest-first
+`CrmAuditLog` rows for the branch
+(`botserver/crates/botcontacts/src/handlers/csv_io.rs:385-420`). Every
+state-changing handler writes one row; `before`/`after` hold serialized record
+snapshots, `detail` holds the diff payload for bulk operations.
 
-Returns accounts configured for external system synchronization.
+## Quotes and orders
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `provider` | string | No | Filter by provider: `salesforce`, `hubspot`, `pipedrive` |
+Mounted by `botserver/crates/botsales/src/routes.rs:56-82`.
 
-**Response:**
-```json
-{
-  "sync_accounts": [
-    {
-      "id": "sync_001",
-      "provider": "salesforce",
-      "name": "Salesforce Production",
-      "status": "active",
-      "last_sync_at": "2026-06-04T06:00:00Z",
-      "records_synced": 1250,
-      "error_count": 0
-    }
-  ]
-}
-```
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/api/crm/quotes` | — | `{"items": [Quote, …]}`, at most 500 |
+| POST | `/api/crm/quotes` | `NewQuote` | `{"item": {…}}` |
+| POST | `/api/crm/quotes/:id/approve` | — | `{"item": {…, invoice_id, invoice_number, invoice_total, reused}}` |
+| GET | `/api/crm/orders` | — | `{"items": [Order, …]}` |
+| POST | `/api/crm/orders` | `NewOrder` | `{"item": {…}}` |
+| POST | `/api/crm/orders/:id/approve` | — | same approval envelope |
 
----
+`NewQuote` is `quote_number`, `title`, `customer`, `amount` (string decimal),
+`currency`, `tax_rate`, `product_id`, `valid_until`, `status`, `deal_id`,
+`contact_id`, `account_id` (`botserver/crates/botsales/src/documents.rs:39-55`).
+Amount, currency and tax fall back to the linked deal or catalog product when the
+caller omits them; a `deal_id` from another branch is rejected. `list_quotes`
+joins the invoice, so a listed row also carries `product_name`, `invoice_id` and
+`invoice_number`.
 
-### Create Sync Account
+`POST /:id/approve` moves the document to `approved` and raises exactly one
+billing invoice for its deal (#3077). A deal already invoiced for a different
+total answers `409` and the document is released back to its previous status
+(`botserver/crates/botsales/src/approve.rs:98-152`).
 
-**`POST /api/crm/sync/accounts`**
+With the `tasks` feature (`botcontacts/tasks`, enabled by `contacts`) the crate
+also mounts `/api/tasks/:task_id/contacts*` and `/api/contacts/:contact_id/tasks*`
+(`botserver/crates/botcontacts/src/tasks_routes.rs:16-28`), documented in
+[Tasks API](./tasks-api.md).
 
-Creates a new external system sync configuration.
+## Not mounted
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `provider` | string | Yes | Provider name |
-| `name` | string | Yes | Configuration name |
-| `credentials` | object | Yes | API credentials |
-| `sync_direction` | string | No | `push`, `pull`, `bidirectional` (default: `bidirectional`) |
-| `field_mappings` | object | No | Custom field mappings |
-
-**Response:**
-```json
-{
-  "id": "sync_002",
-  "provider": "hubspot",
-  "name": "Hubspot CRM",
-  "status": "active",
-  "sync_direction": "bidirectional",
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Get Sync Account
-
-**`GET /api/crm/sync/accounts/:id`**
-
-Returns sync account details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Sync account identifier |
-
-**Response:**
-```json
-{
-  "id": "sync_001",
-  "provider": "salesforce",
-  "name": "Salesforce Production",
-  "status": "active",
-  "sync_direction": "bidirectional",
-  "last_sync_at": "2026-06-04T06:00:00Z",
-  "next_sync_at": "2026-06-04T12:00:00Z",
-  "records_synced": 1250,
-  "error_count": 0,
-  "field_mappings": {
-    "email": "Email",
-    "phone": "Phone",
-    "company": "Account.Name"
-  }
-}
-```
-
----
-
-### Delete Sync Account
-
-**`DELETE /api/crm/sync/accounts/:id`**
-
-Deletes a sync account and stops synchronization.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Sync account identifier |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "sync_002",
-  "pending_syncs_cancelled": 3
-}
-```
-
----
-
-### Trigger Manual Sync
-
-**`POST /api/crm/sync/accounts/:id/sync`**
-
-Triggers an immediate sync for the specified account.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Sync account identifier |
-| `direction` | string | No | Override sync direction for this run |
-| `force` | boolean | No | Force full sync (default: incremental) |
-
-**Response:**
-```json
-{
-  "sync_id": "sync_run_001",
-  "sync_account_id": "sync_001",
-  "status": "started",
-  "direction": "bidirectional",
-  "started_at": "2026-06-04T10:00:00Z",
-  "estimated_duration_seconds": 120
-}
-```
-
----
+Two route families exist in the crate but are absent from a normal build:
+external sync builds `/sync/accounts*` in
+`botserver/crates/botcontacts/src/sync_routes.rs`, but nothing enables
+`botcontacts/external_sync` (`botserver/Cargo.toml:163` forwards only
+`botcontacts/tasks`), so no `/api/crm/sync/*` route exists; and
+`calendar_routes.rs` builds `/events/*` without the `/api` prefix behind
+`botcontacts/calendar`, which is likewise not enabled.
 
 ## Revenue attribution (#2548)
 
 The revenue-attribution bridge joins persisted campaign evidence to CRM
 contacts, segments and deals. It is implemented in
 `botserver/crates/botcontacts/src/revenue/` and mounted from
-`botserver/crates/botcontacts/src/routes.rs`. All four routes are read-only and
-branch-scoped: the caller's branch is resolved from the bearer token, and a
-record from another branch is never returned. All metrics are derived from
-rows that already exist; no new table is required.
+`botserver/crates/botcontacts/src/routes.rs:41-44`. All four routes are
+read-only and branch-scoped: the caller's branch is resolved from the bearer
+token, and a record from another branch is never returned. All metrics are
+derived from rows that already exist; no new table is required.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -1228,11 +443,8 @@ but some recipients are unattributed and ROI stays `null`:
 }
 ```
 
----
+## See also
 
-## See Also
-
-- [Contacts API](users-api.md) — user management and authentication
-- [Sheets API](sheets-api.md) — spreadsheet operations for bulk data
-- [Tasks API](tasks-api.md) — task management linked to CRM activities
-- [Analytics API](analytics-api.md) — reporting and dashboards
+- [API / crm](./generated/api-crm.md) — generated route inventory
+- [People API](./people-api.md) — directory contacts served from the same table
+- [Products API](./products-api.md) — catalog used by quote and order drafts
