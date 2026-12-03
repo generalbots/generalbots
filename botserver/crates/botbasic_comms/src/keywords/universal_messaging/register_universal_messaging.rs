@@ -300,7 +300,7 @@ pub async fn send_message_to_recipient(
             send_web_message(state.clone(), &recipient_id, message).await?;
         }
         "email" => {
-            send_email(state.clone(), user.bot_id, &recipient_id, message)?;
+            send_email(user.bot_id, &recipient_id, message).await?;
         }
         _ => {
             log::error!("Unknown channel: {}", channel);

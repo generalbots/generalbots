@@ -49,6 +49,10 @@ impl ScriptService {
         let state_for_local = state.clone();
         let runtime: Arc<dyn BasicRuntime> = Arc::new(AppStateBasicRuntime(state));
         let bt_user = botbasic_types::UserSession::from(user.clone());
+        // `SEND MAIL` resolves its sender through the bot config/Vault and
+        // reports a missing relay in the chat, so it takes the runtime handle
+        // (needs `send_message`, not the whole AppState).
+        let runtime_for_mail = Arc::clone(&runtime);
 
         botbasic_core::register_core_keywords(runtime.clone(), bt_user.clone(), &mut engine);
         botbasic_data::register_data_keywords(runtime.clone(), bt_user.clone(), &mut engine);
@@ -59,7 +63,7 @@ impl ScriptService {
         // Register local (botserver-only) keywords that need Arc<AppState>
         keywords::set_answer_mode::register_set_answer_mode_keyword(state_for_local.clone(), user.clone(), &mut engine);
         register_universal_messaging(state_for_local.clone(), user.clone(), &mut engine);
-        send_mail_keyword(state_for_local.clone(), user.clone(), &mut engine);
+        send_mail_keyword(runtime_for_mail, user.clone(), &mut engine);
         keywords::vibe_agent::register_vibe_run_keyword(&mut engine);
         keywords::vibe_agent::register_vibe_status_command(&mut engine);
         keywords::vibe_agent::register_vibe_approve_command(&mut engine);

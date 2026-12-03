@@ -78,7 +78,7 @@ Vault manages **machine-to-machine** secrets:
 | `gbo/cache` | Redis password |
 | `gbo/llm` | OpenAI, Anthropic, Groq API keys |
 | `gbo/encryption` | Master encryption key, data keys |
-| `gbo/email` | SMTP credentials |
+| `gbo/email` | SMTP delivery: `smtp_host`, `smtp_port`, `smtp_user`, `smtp_password`, `smtp_from` |
 | `gbo/meet` | LiveKit API key and secret |
 | `gbo/alm` | Forgejo admin password, runner token |
 
@@ -823,11 +823,22 @@ tar -czf vault-backup.tar.gz botserver-stack/data/vault/
 | `gbo/cache` | host, port, password |
 | `gbo/llm` | openai_key, anthropic_key, groq_key, deepseek_key, mistral_key |
 | `gbo/encryption` | master_key, data_key |
-| `gbo/email` | host, username, password |
+| `gbo/email` | smtp_host, smtp_port, smtp_user, smtp_password, smtp_from, smtp_tls (optional) |
+| `gbo/{bot_id}/email` | same fields; overrides `gbo/email` for one bot (used by chat `SEND MAIL`) |
 | `gbo/meet` | url, api_key, api_secret |
 | `gbo/alm` | url, admin_password, runner_token |
 | `gbo/vectordb` | url, api_key |
 | `gbo/observability` | url, org, bucket, token |
+
+Chat `SEND MAIL` resolves `smtp_host`, `smtp_port`, `smtp_user`,
+`smtp_password`, `smtp_from` and the optional `smtp_tls` from
+`gbo/{bot_id}/email`, then `gbo/email`, then the
+`MAIL_HOST`/`MAIL_PORT`/`MAIL_USER`/`MAIL_PASS`/`MAIL_FROM` environment
+variables. Without `smtp_tls`, port 465 uses implicit TLS, every other port
+STARTTLS, and a loopback host talks plaintext; `smtp_tls` accepts `starttls`,
+`implicit` or `none`. When a field is missing the keyword answers in the
+conversation with the field names instead of sending or pretending to save a
+draft.
 
 ## Next Steps
 

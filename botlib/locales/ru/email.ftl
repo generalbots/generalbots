@@ -221,3 +221,8 @@ mail-remove-attachment = Удалить вложение
 
 # Message list marker for a message that carries parts (#3075)
 mail-has-attachment = Есть вложения
+
+# Chat SEND MAIL configuration and delivery notices (#3083)
+mail-send-not-configured = Отправка почты не настроена для этого бота: отсутствуют { $keys }. Администратор может добавить настройки SMTP для этого бота.
+mail-send-delivery-failed = Не удалось доставить письмо: почтовый сервер его не принял. Администратор может проверить журнал сервера.
+mail-send-disabled = Отправка почты недоступна в этой сборке (функция почты не включена).

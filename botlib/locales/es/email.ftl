@@ -221,3 +221,8 @@ mail-remove-attachment = Eliminar archivo adjunto
 
 # Message list marker for a message that carries parts (#3075)
 mail-has-attachment = Tiene adjuntos
+
+# Chat SEND MAIL configuration and delivery notices (#3083)
+mail-send-not-configured = El envío de correo no está configurado para este bot: faltan { $keys }. Un administrador puede añadir la configuración SMTP de este bot.
+mail-send-delivery-failed = No se pudo entregar el correo: el servidor de correo no lo aceptó. Un administrador puede revisar el registro del servidor.
+mail-send-disabled = El envío de correo no está disponible en esta compilación (la función de correo no está habilitada).

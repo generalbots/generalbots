@@ -221,3 +221,8 @@ mail-remove-attachment = Supprimer la pièce jointe
 
 # Message list marker for a message that carries parts (#3075)
 mail-has-attachment = Contient des pièces jointes
+
+# Chat SEND MAIL configuration and delivery notices (#3083)
+mail-send-not-configured = L'envoi d'e-mails n'est pas configuré pour ce bot : champs manquants { $keys }. Un administrateur peut ajouter les paramètres SMTP de ce bot.
+mail-send-delivery-failed = L'e-mail n'a pas pu être remis : le serveur de messagerie ne l'a pas accepté. Un administrateur peut consulter le journal du serveur.
+mail-send-disabled = L'envoi d'e-mails n'est pas disponible dans cette compilation (la fonction mail n'est pas activée).

@@ -9,7 +9,9 @@ license = "MIT"
 default = []
 cache = ["botcore/cache"]
 chat = []
-mail = []
+# `SEND MAIL` needs an SMTP client and the per-bot Vault mailbox resolution;
+# a build without `mail` answers with an explicit "mail not available" notice.
+mail = ["dep:lettre", "dep:botcoresecrets"]
 social = []
 automation = []
 meet = []
@@ -33,7 +35,6 @@ uuid = { workspace = true, features = ["v4"] }
 regex = { workspace = true }
 log = { workspace = true }
 reqwest = { workspace = true, features = ["rustls-tls", "json", "multipart"] }
-icalendar = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time"] }
 redis = { workspace = true, features = ["r2d2", "cluster"] }
 base64 = { workspace = true }
@@ -42,8 +43,10 @@ urlencoding = { workspace = true }
 num-format = { workspace = true }
 bigdecimal = { workspace = true }
 
+botcoresecrets = { workspace = true, optional = true }
 botcore = { workspace = true }
 botsecurity = { workspace = true }
+lettre = { workspace = true, optional = true }
 axum = { workspace = true, features = ["ws", "macros"] }
 anyhow = { workspace = true }
 async-trait = { workspace = true }

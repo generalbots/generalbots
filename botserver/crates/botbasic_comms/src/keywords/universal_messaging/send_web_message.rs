@@ -21,11 +21,10 @@ pub(super) async fn send_web_message(
         context_name: None,
         context_length: 0,
         context_max_length: 0,
-            reasoning: String::new(),
+        reasoning: String::new(),
     };
 
-    web_adapter
-        .send_message_to_session(session_id, &response.content)?;
+    web_adapter.send_message_to_session(session_id, &response.content)?;
 
     Ok(())
 }
@@ -62,30 +61,26 @@ pub(super) async fn send_web_file(
 
     send_web_message(state, session_id, &message).await
 }
-pub(super) fn send_email(
-    state: Arc<AppState>,
+pub(super) async fn send_email(
     bot_id: uuid::Uuid,
     email: &str,
     message: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     #[cfg(feature = "mail")]
     {
-        use crate::email::EmailService;
-
-        let email_service = EmailService::new(state);
-        email_service.send_email(email, "Message from Bot", message, bot_id, None)?;
+        crate::keywords::send_mail::send_transactional(bot_id, email, "Message from Bot", message)
+            .await?;
         Ok(())
     }
 
     #[cfg(not(feature = "mail"))]
     {
-        drop(((state, bot_id), email, message));
+        let _ = (bot_id, email, message);
         log::error!("Email feature not enabled");
         Err("Email feature not enabled".into())
     }
 }
-pub(super) fn send_email_attachment(
-    state: Arc<AppState>,
+pub(super) async fn send_email_attachment(
     bot_id: uuid::Uuid,
     email: &str,
     file_data: Vec<u8>,
@@ -93,23 +88,21 @@ pub(super) fn send_email_attachment(
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     #[cfg(feature = "mail")]
     {
-        use crate::email::EmailService;
-
-        let email_service = EmailService::new(state);
-        email_service.send_email_with_attachment(
+        crate::keywords::send_mail::send_transactional_attachment(
+            bot_id,
             email,
             "File from Bot",
             caption,
-            bot_id,
-            file_data,
             "attachment",
-        )?;
+            file_data,
+        )
+        .await?;
         Ok(())
     }
 
     #[cfg(not(feature = "mail"))]
     {
-        drop(((state, bot_id), email, file_data, caption));
+        let _ = (bot_id, email, file_data, caption);
         log::error!("Email feature not enabled for attachments");
         Err("Email feature not enabled".into())
     }

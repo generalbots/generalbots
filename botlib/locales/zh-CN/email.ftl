@@ -221,3 +221,8 @@ mail-remove-attachment = 移除附件
 
 # Message list marker for a message that carries parts (#3075)
 mail-has-attachment = 包含附件
+
+# Chat SEND MAIL configuration and delivery notices (#3083)
+mail-send-not-configured = 此机器人尚未配置外发邮件：缺少 { $keys }。管理员可以为此机器人添加 SMTP 设置。
+mail-send-delivery-failed = 邮件无法送达：邮件服务器未接受。管理员可以查看服务器日志。
+mail-send-disabled = 此构建不提供外发邮件（未启用邮件功能）。

@@ -41,7 +41,7 @@ pub(super) async fn send_file_with_caption_to_recipient(
             send_web_file(state, &recipient_id, file_data, caption).await?;
         }
         "email" => {
-            send_email_attachment(state, user.bot_id, &recipient_id, file_data, caption)?;
+            send_email_attachment(user.bot_id, &recipient_id, file_data, caption).await?;
         }
         _ => {
             return Err(format!("Unsupported channel for file sending: {}", channel).into());
