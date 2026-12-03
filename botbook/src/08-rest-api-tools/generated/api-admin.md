@@ -2,7 +2,7 @@
 
 # API / admin
 
-43 routes in the `admin` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+41 routes in the `admin` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,9 +11,7 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/admin/activity/recent` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/audit` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| GET | `/api/admin/billing/alerts` | schema not modeled | no | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | PUT | `/api/admin/billing/alerts` | registered in crates/botbilling/src/billing_ui.rs | yes | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
-| GET | `/api/admin/billing/quotas` | schema not modeled | no | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | PUT | `/api/admin/billing/quotas` | registered in crates/botbilling/src/billing_ui.rs | yes | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | GET | `/api/admin/bots` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/config` | registered in crates/botcore/src/shared/admin.rs | yes | `botserver/crates/botcore/src/shared/admin.rs` |

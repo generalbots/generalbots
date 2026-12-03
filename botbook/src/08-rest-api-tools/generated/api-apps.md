@@ -2,7 +2,7 @@
 
 # API / apps
 
-47 routes in the `apps` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+48 routes in the `apps` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -54,6 +54,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/apps/:param/preview` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 | GET | `/apps/:param/publish` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 | POST | `/apps/:param/publish` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
+| GET | `/apps/:param/submissions` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 | GET | `/apps/:param/unpublish` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 | POST | `/apps/:param/unpublish` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 

@@ -153,6 +153,26 @@ Indexes: `idx_campaign_metrics_campaign(campaign_id, metric_type)`
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 
+### crm_attachments
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.9.8-crm-attachments`
+- Rust source: `botschema/src/people/crm_attachments_tables.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| opportunity_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| name | TEXT | no | — | — | — |
+| bucket | TEXT | no | '' | — | — |
+| object_key | TEXT | no | — | — | — |
+| mime | TEXT | no | 'application/octet-stream' | — | — |
+| size | BIGINT | no | 0 | — | — |
+| uploaded_by | TEXT | no | '' | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_crm_attachments_branch(branch_id)`, `idx_crm_attachments_deal(opportunity_id, created_at DESC)`
+
 ### crm_audit_logs
 
 - Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.7.3-crm-audit-trail`
@@ -362,24 +382,3 @@ Indexes: `idx_unified_search_crm_contacts(to_tsvector('english', COALESCE(first_
 | color | VARCHAR(255) | yes | '#3b82f6' | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
-
-### email_tracking
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.15.1-consolidated`
-- Rust source: `botschema/src/people/people_skills_tables.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| recipient_id | UUID | yes | — | FK | marketing_recipients.id |
-| campaign_id | UUID | yes | — | FK | marketing_campaigns.id |
-| message_id | VARCHAR(255) | yes | — | — | — |
-| open_token | UUID | yes | — | UQ | — |
-| open_tracking_enabled | BOOLEAN | yes | true | — | — |
-| opened | BOOLEAN | yes | false | — | — |
-| opened_at | TIMESTAMPTZ | yes | — | — | — |
-| clicked | BOOLEAN | yes | false | — | — |
-| clicked_at | TIMESTAMPTZ | yes | — | — | — |
-| ip_address | VARCHAR(255) | yes | — | — | — |
-| user_agent | TEXT | yes | — | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |

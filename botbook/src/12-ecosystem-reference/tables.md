@@ -2,7 +2,7 @@
 
 # Database Tables
 
-All **306** tables declared in `botschema` are documented in the
+All **307** tables declared in `botschema` are documented in the
 [generated schema reference](./schema/index.md); this page is only its index.
 Regenerate with `python3 scripts/gen_schema_reference.py`.
 
@@ -100,6 +100,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `cookie_consents` | `compliance` | 19 | 6.5.23-branch-scope-cleanup | [compliance](./schema/compliance-2.md) |
 | `crm_accounts` | `people` | 23 | 6.7.5-crm-numeric-to-float8 | [people](./schema/people-2.md) |
 | `crm_activities` | `people` | 16 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
+| `crm_attachments` | `people` | 10 | 6.9.8-crm-attachments | [people](./schema/people-2.md) |
 | `crm_audit_logs` | `people` | 10 | 6.7.3-crm-audit-trail | [people](./schema/people-2.md) |
 | `crm_contacts` | `people` | 26 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
 | `crm_deal_segments` | `people` | 7 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
@@ -151,7 +152,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `hr_work_periods` | `people` | 11 | 6.5.09-hr-timeclock | [people](./schema/people-2.md) |
 | `identity_documents` | `security` | 15 | 6.5.23-branch-scope-cleanup | [security](./schema/security.md) |
 | `identity_faces` | `security` | 9 | 6.5.23-branch-scope-cleanup | [security](./schema/security.md) |
-| `identity_kyc_workflows` | `security` | 11 | 6.5.50-multitenant-scope | [security](./schema/security.md) |
+| `identity_kyc_workflows` | `security` | 11 | 6.9.13-kyc-decisions | [security](./schema/security.md) |
 | `identity_profiles` | `security` | 15 | 6.5.23-branch-scope-cleanup | [security](./schema/security.md) |
 | `identity_signatures` | `security` | 10 | 6.5.50-multitenant-scope | [security](./schema/security.md) |
 | `identity_signed_documents` | `security` | 8 | 6.5.23-branch-scope-cleanup | [security](./schema/security.md) |

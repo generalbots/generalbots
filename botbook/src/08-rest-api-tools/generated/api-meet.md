@@ -2,7 +2,7 @@
 
 # API / meet
 
-31 routes in the `meet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+50 routes in the `meet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -36,6 +36,25 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/meet/recordings/:param/transcribe` | schema not modeled | no | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
 | GET | `/api/meet/recordings/bot/:param` | registered in crates/botmeet/src/minutes/handlers.rs | yes | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
 | POST | `/api/meet/recordings/bot/:param` | schema not modeled | no | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
+| GET | `/api/meet/rooms/:param/recording/:param/pause` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recording/:param/pause` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| DELETE | `/api/meet/rooms/:param/recording/:param/resume` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| GET | `/api/meet/rooms/:param/recording/:param/resume` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recording/:param/resume` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recording/start` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recording/stop` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| DELETE | `/api/meet/rooms/:param/recordings` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| GET | `/api/meet/rooms/:param/recordings` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| DELETE | `/api/meet/rooms/:param/recordings/:param` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| GET | `/api/meet/rooms/:param/recordings/:param` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recordings/:param` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| GET | `/api/meet/rooms/:param/recordings/:param/file` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recordings/:param/file` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| GET | `/api/meet/rooms/:param/recordings/:param/transcribe` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recordings/:param/transcribe` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| GET | `/api/meet/rooms/:param/recordings/:param/transcription` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recordings/:param/transcription` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/rooms/:param/recordings/:param/upload` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
 | DELETE | `/api/meet/trunks` | schema not modeled | no | `botserver/crates/botmeet/src/trunks.rs` |
 | GET | `/api/meet/trunks` | schema not modeled | no | `botserver/crates/botmeet/src/trunks.rs` |
 | POST | `/api/meet/trunks` | schema not modeled | no | `botserver/crates/botmeet/src/trunks.rs` |

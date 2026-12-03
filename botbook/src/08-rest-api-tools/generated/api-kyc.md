@@ -2,7 +2,7 @@
 
 # API / kyc
 
-17 routes in the `kyc` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+22 routes in the `kyc` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -12,6 +12,10 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/kyc/certificates` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/certificates` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/certificates/:param/renew` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| GET | `/api/kyc/contacts/:param` | registered in crates/botkyc/src/routes.rs; KYC pack of a CRM contact (risk score, reasons, documents, decision history) | yes | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/contacts/:param` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| GET | `/api/kyc/contacts/:param/request` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/contacts/:param/request` | registered in crates/botkyc/src/routes.rs; admin-only; opens an identity/risk check for a CRM contact and records it on the timeline | yes | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/signatures` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/signatures` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/signatures/:param/sign` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
@@ -19,12 +23,13 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/kyc/verifications` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/verifications` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | PUT | `/api/kyc/verifications` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
-| GET | `/api/kyc/verifications/:param` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | POST | `/api/kyc/verifications/:param` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
-| PUT | `/api/kyc/verifications/:param` | registered in crates/botkyc/src/routes.rs | yes | `botserver/crates/botkyc/src/routes.rs` |
+| PUT | `/api/kyc/verifications/:param` | registered in crates/botkyc/src/routes.rs; admin-only; terminal statuses need "confirmed": true and rejections need a reason | yes | `botserver/crates/botkyc/src/routes.rs` |
+| GET | `/api/kyc/verifications/:param/decisions` | registered in crates/botkyc/src/routes.rs; append-only decision trail of a KYC case | yes | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/verifications/:param/decisions` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/verifications/:param/reject` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
-| POST | `/api/kyc/verifications/:param/reject` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/verifications/:param/reject` | registered in crates/botkyc/src/routes.rs; admin-only; requires "confirmed": true and a reason | yes | `botserver/crates/botkyc/src/routes.rs` |
 | GET | `/api/kyc/verifications/:param/verify` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
-| POST | `/api/kyc/verifications/:param/verify` | schema not modeled | no | `botserver/crates/botkyc/src/routes.rs` |
+| POST | `/api/kyc/verifications/:param/verify` | registered in crates/botkyc/src/routes.rs; admin-only; requires "confirmed": true | yes | `botserver/crates/botkyc/src/routes.rs` |
 
 [All families](./README.md)

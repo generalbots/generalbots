@@ -2,7 +2,7 @@
 
 # API / crm
 
-184 routes in the `crm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+186 routes in the `crm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -156,9 +156,10 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/crm/opportunities/:param/close` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | POST | `/api/crm/opportunities/:param/close` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/opportunities/search` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| ANY | `/api/crm/orders` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | GET | `/api/crm/orders` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | POST | `/api/crm/orders` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
+| ANY | `/api/crm/orders/:param/approve` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
+| POST | `/api/crm/orders/:param/approve` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | GET | `/api/crm/pipeline` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | DELETE | `/api/crm/pipeline/stages` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/pipeline/stages` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
@@ -167,9 +168,10 @@ Base URL: `http://localhost:8080` — see
 | DELETE | `/api/crm/pipeline/stages/:param` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/pipeline/stages/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | PUT | `/api/crm/pipeline/stages/:param` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
-| ANY | `/api/crm/quotes` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | GET | `/api/crm/quotes` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | POST | `/api/crm/quotes` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
+| ANY | `/api/crm/quotes/:param/approve` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
+| POST | `/api/crm/quotes/:param/approve` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | GET | `/api/crm/revenue/attribution` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/revenue/contacts/:param/bridge` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/crm/revenue/contacts/:param/timeline` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |

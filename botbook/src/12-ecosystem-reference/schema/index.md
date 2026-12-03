@@ -10,7 +10,7 @@ This reference is generated from `botschema/src/**` (`table!`, `joinable!`) and
 python3 scripts/gen_schema_reference.py
 ```
 
-Tables: **306** · columns: **3582** · domains: **35** · join edges: **189** · `allow_tables_to_appear_in_same_query!` groups: **19**
+Tables: **307** · columns: **3592** · domains: **35** · join edges: **189** · `allow_tables_to_appear_in_same_query!` groups: **19**
 
 ## Domains
 
@@ -41,7 +41,7 @@ Tables: **306** · columns: **3582** · domains: **35** · join edges: **189** �
 | `marketplace` | 3 | [marketplace](./marketplace.md) |
 | `meet` | 9 | [meet](./meet.md) |
 | `memory` | 1 | [memory](./memory.md) |
-| `people` | 43 | [people-2](./people-2.md) · [people-3](./people-3.md) · [people](./people.md) |
+| `people` | 44 | [people-2](./people-2.md) · [people-3](./people-3.md) · [people](./people.md) |
 | `project` | 5 | [project](./project.md) |
 | `research` | 9 | [research](./research.md) |
 | `runs` | 1 | [runs](./runs.md) |
@@ -76,7 +76,7 @@ Tables: **306** · columns: **3582** · domains: **35** · join edges: **189** �
 | `#[cfg(feature = "marketplace")]` | 3 |
 | `#[cfg(feature = "meet")]` | 9 |
 | `#[cfg(feature = "memory")]` | 1 |
-| `#[cfg(feature = "people")]` | 43 |
+| `#[cfg(feature = "people")]` | 44 |
 | `#[cfg(feature = "project")]` | 5 |
 | `#[cfg(feature = "research")]` | 9 |
 | `#[cfg(feature = "security")]` | 6 |

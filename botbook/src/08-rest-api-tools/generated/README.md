@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4401**
-- catalog entries: **804**
-- merged routes: **4434**
+- method/path pairs parsed from route literals: **4432**
+- catalog entries: **809**
+- merged routes: **4465**
 - catalog-only (no route literal found): **33**
-- route-only (no catalog summary): **3630**
+- route-only (no catalog summary): **3656**
 - families: **198**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -49,13 +49,13 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | Family | Routes | Pages |
 |---|---:|---|
 | `accounts` | 9 | [api-accounts](./api-accounts.md) |
-| `admin` | 43 | [api-admin](./api-admin.md) |
+| `admin` | 41 | [api-admin](./api-admin.md) |
 | `agent` | 30 | [api-agent](./api-agent.md) |
 | `ai-accounts` | 23 | [api-ai-accounts](./api-ai-accounts.md) |
 | `analytics` | 23 | [api-analytics](./api-analytics.md) |
 | `app-logs` | 8 | [api-app-logs](./api-app-logs.md) |
 | `approvals` | 20 | [api-approvals](./api-approvals.md) |
-| `apps` | 47 | [api-apps](./api-apps.md) |
+| `apps` | 48 | [api-apps](./api-apps.md) |
 | `attendance` | 45 | [api-attendance](./api-attendance.md) |
 | `attendant` | 48 | [api-attendant](./api-attendant.md) |
 | `auth` | 16 | [api-auth](./api-auth.md) |
@@ -77,7 +77,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `consent` | 9 | [api-consent](./api-consent.md) |
 | `contacts` | 11 | [api-contacts](./api-contacts.md) |
 | `conversations` | 34 | [api-conversations](./api-conversations.md) |
-| `crm` | 184 | [api-crm](./api-crm.md) |
+| `crm` | 186 | [api-crm](./api-crm.md) |
 | `dashboards` | 36 | [api-dashboards](./api-dashboards.md) |
 | `database` | 39 | [api-database](./api-database.md) |
 | `deploy` | 10 | [api-deploy](./api-deploy.md) |
@@ -101,17 +101,17 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `instagram` | 9 | [api-instagram](./api-instagram.md) |
 | `itsm` | 10 | [api-itsm](./api-itsm.md) |
 | `jukebox` | 8 | [api-jukebox](./api-jukebox.md) |
-| `kyc` | 17 | [api-kyc](./api-kyc.md) |
+| `kyc` | 22 | [api-kyc](./api-kyc.md) |
 | `learn` | 36 | [api-learn](./api-learn.md) |
 | `legal` | 21 | [api-legal](./api-legal.md) |
-| `llm` | 42 | [api-llm](./api-llm.md) |
+| `llm` | 44 | [api-llm](./api-llm.md) |
 | `m365` | 27 | [api-m365](./api-m365.md) |
 | `marketing` | 10 | [api-marketing](./api-marketing.md) |
 | `marketplace` | 11 | [api-marketplace](./api-marketplace.md) |
-| `meet` | 31 | [api-meet](./api-meet.md) |
+| `meet` | 50 | [api-meet](./api-meet.md) |
 | `memory` | 11 | [api-memory](./api-memory.md) |
 | `migration` | 8 | [api-migration](./api-migration.md) |
-| `minutes` | 28 | [api-minutes](./api-minutes.md) |
+| `minutes` | 32 | [api-minutes](./api-minutes.md) |
 | `monitoring` | 56 | [api-monitoring](./api-monitoring.md) |
 | `o365` | 19 | [api-o365](./api-o365.md) |
 | `ops` | 8 | [api-ops](./api-ops.md) |
@@ -135,7 +135,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `sheet` | 103 | [api-sheet](./api-sheet.md) |
 | `slides` | 73 | [api-slides](./api-slides.md) |
 | `social` | 42 | [api-social](./api-social.md) |
-| `suite` | 224 | [api-suite](./api-suite.md) |
+| `suite` | 226 | [api-suite](./api-suite.md) |
 | `sync` | 13 | [api-sync](./api-sync.md) |
 | `system` | 17 | [api-system](./api-system.md) |
 | `tasks` | 46 | [api-tasks](./api-tasks.md) |
@@ -144,7 +144,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `tickets` | 57 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 17 | [api-timeclock](./api-timeclock.md) |
 | `translation` | 30 | [api-translation](./api-translation.md) |
-| `ui` | 274 | [api-ui](./api-ui.md) |
+| `ui` | 272 | [api-ui](./api-ui.md) |
 | `user` | 59 | [api-user](./api-user.md) |
 | `users` | 59 | [api-users](./api-users.md) |
 | `vibe` | 195 | [api-vibe](./api-vibe.md) |

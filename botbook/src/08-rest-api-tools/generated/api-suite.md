@@ -2,7 +2,7 @@
 
 # API / suite
 
-224 routes in the `suite` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+226 routes in the `suite` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -87,12 +87,14 @@ Base URL: `http://localhost:8080` — see
 | GET | `/suite/meet` | schema not modeled | no | `botserver/crates/botmeet/src/ui/handle_meet_schedule_page.rs` |
 | GET | `/suite/meet/room/:param` | schema not modeled | no | `botserver/crates/botmeet/src/ui/handle_meet_schedule_page.rs` |
 | GET | `/suite/meet/schedule` | schema not modeled | no | `botserver/crates/botmeet/src/ui/handle_meet_schedule_page.rs` |
+| GET | `/suite/minutes/forms/edit/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
+| POST | `/suite/minutes/forms/edit/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
+| GET | `/suite/minutes/forms/meeting-modal` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
+| POST | `/suite/minutes/forms/meeting-modal` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/actions` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
-| POST | `/suite/minutes/fragments/actions` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/attendance/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/suite/minutes/fragments/attendance/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/documents` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
-| POST | `/suite/minutes/fragments/documents` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/live` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/signatures` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/suite/minutes/fragments/signatures` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |

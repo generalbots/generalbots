@@ -2,7 +2,7 @@
 
 # API / minutes
 
-28 routes in the `minutes` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+32 routes in the `minutes` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -23,12 +23,16 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/minutes/forms/document` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | GET | `/api/minutes/forms/document/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/api/minutes/forms/document/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
+| POST | `/api/minutes/forms/document/:param/approve` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
+| POST | `/api/minutes/forms/document/:param/save` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/api/minutes/forms/meeting` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | PATCH | `/api/minutes/forms/meeting/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/forms/meeting/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | PATCH | `/api/minutes/forms/meeting/start/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/forms/meeting/start/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/forms/sign/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
+| GET | `/api/minutes/forms/template/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
+| POST | `/api/minutes/forms/template/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/api/minutes/meetings` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | PATCH | `/api/minutes/meetings` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/meetings` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |

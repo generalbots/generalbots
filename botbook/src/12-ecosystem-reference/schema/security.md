@@ -46,7 +46,7 @@ Part of the [generated database reference](./index.md).
 
 ### identity_kyc_workflows
 
-- Domain: `security` · Feature gate: `#[cfg(feature = "security")]` · Migration: `6.5.50-multitenant-scope`
+- Domain: `security` · Feature gate: `#[cfg(feature = "security")]` · Migration: `6.9.13-kyc-decisions`
 - Rust source: `botschema/src/security.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -62,6 +62,10 @@ Part of the [generated database reference](./index.md).
 | started_at | TIMESTAMPTZ | no | NOW() | — | — |
 | completed_at | TIMESTAMPTZ | yes | — | — | — |
 | branch_id | uuid | no | '00000000-0000-0000-0000-000000000000' | FK | branches.id |
+
+Indexes: `idx_identity_kyc_workflows_branch_contact(branch_id, contact_id)`, `idx_identity_kyc_workflows_contact(contact_id)`
+
+Drift: in migrations only: `contact_id`
 
 ### identity_profiles
 

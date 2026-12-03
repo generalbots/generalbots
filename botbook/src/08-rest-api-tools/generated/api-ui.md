@@ -2,7 +2,7 @@
 
 # API / ui
 
-274 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+272 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -77,7 +77,6 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/billing/stats/paid-month` | schema not modeled | no | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | GET | `/api/ui/billing/stats/pending` | schema not modeled | no | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | GET | `/api/ui/billing/stats/revenue-month` | registered in crates/botbilling/src/billing_ui.rs | yes | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
-| GET | `/api/ui/billing/subscription/cancel` | schema not modeled | no | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | POST | `/api/ui/billing/subscription/cancel` | registered in crates/botbilling/src/billing_ui.rs | yes | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | PUT | `/api/ui/billing/subscription/cancel` | schema not modeled | no | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
 | POST | `/api/ui/billing/subscription/upgrade` | registered in crates/botbilling/src/billing_ui.rs | yes | `botserver/crates/botbilling/src/billing_ui/html_escape.rs` |
@@ -118,9 +117,10 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/crm/revenue/attribution` | registered in crates/botcontacts/src/routes.rs | yes | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/ui/crm/stats/forecast` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
 | GET | `/api/ui/crm/stats/funnel` | schema not modeled | no | `botserver/crates/botcontacts/src/routes.rs` |
+| DELETE | `/api/ui/email/:param/attachment/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/ui/email/:param/attachment/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | DELETE | `/api/ui/email/:param/delete` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/:param/delete` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
-| DELETE | `/api/ui/email/accounts` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/accounts` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/auto-responder` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/ui/email/auto-responder` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
@@ -128,10 +128,8 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/email/compose` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | DELETE | `/api/ui/email/content/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/content/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
-| DELETE | `/api/ui/email/folders` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/folders` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/labels` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
-| DELETE | `/api/ui/email/list` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/list` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/rules` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/ui/email/search` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |

@@ -4,6 +4,43 @@
 
 Part of the [generated database reference](./index.md).
 
+### people
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/people.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | UUID | no | — | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+| user_id | UUID | yes | — | — | — |
+| first_name | VARCHAR(255) | no | — | — | — |
+| last_name | VARCHAR(255) | yes | — | — | — |
+| email | VARCHAR(255) | yes | — | — | — |
+| phone | VARCHAR(255) | yes | — | — | — |
+| mobile | VARCHAR(255) | yes | — | — | — |
+| job_title | VARCHAR(255) | yes | — | — | — |
+| department | VARCHAR(255) | yes | — | — | — |
+| manager_id | UUID | yes | — | FK | people.id |
+| office_location | VARCHAR(255) | yes | — | — | — |
+| hire_date | VARCHAR(255) | yes | — | — | — |
+| birthday | VARCHAR(255) | yes | — | — | — |
+| avatar_url | TEXT | yes | — | — | — |
+| bio | TEXT | yes | — | — | — |
+| skills | TEXT[] | no | '{}' | — | — |
+| social_links | JSONB | no | '{}' | — | — |
+| custom_fields | JSONB | no | '{}' | — | — |
+| timezone | VARCHAR(255) | yes | — | — | — |
+| locale | VARCHAR(255) | yes | — | — | — |
+| is_active | BOOLEAN | no | TRUE | — | — |
+| last_seen_at | TIMESTAMPTZ | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_unified_search_people(to_tsvector('english', COALESCE(first_name::text, '')`
+
 ### people_departments
 
 - Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
