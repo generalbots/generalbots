@@ -1,451 +1,139 @@
 # Users API 🟡 BETA
 
-The Users API provides endpoints for user management operations. User authentication is handled through Zitadel, with botserver maintaining session associations and user preferences.
+> **Profile, password, 2FA, API keys and admin user creation.**
 
-## Overview
+This page documents the user-management HTTP surface that is actually mounted.
+User records live in two places: the platform `users` table (profile, API keys,
+sessions) and the Directory service (Zitadel), which authenticates credentials.
+There is **no generic JSON CRUD router under `/api/users`**: `/api/users` and
+`/api/users/{id}` appear in the RBAC route table but no handler is mounted for
+them (see [Route status](#route-status)).
 
-User management in General Bots follows a federated model:
+The generated [API / users](./generated/api-users.md) page lists every handler
+the scraper found, including routers that have no caller; treat this page, not
+that list, as the description of what works.
 
-- **Zitadel**: Primary identity provider (authentication, SSO, user creation)
-- **botserver**: Session management, preferences, bot-specific user data
+## Authentication
 
-## Endpoints
+Every route below requires a verified session: `Authorization: Bearer <token>`,
+the session cookie, or `?token=` for callers that cannot set headers. Identity
+comes from the token, never from a `user_id` in the body. `GET /api/auth/me`
+returns the resolved session identity and is the cheap way to check whether a
+token is still valid (`botsecurity-auth/src/auth_api/public_routes.rs:95`).
 
-### Get Current User
+## Profile
 
-**GET** `/api/users/me`
+| Route | Body | Response |
+|---|---|---|
+| `GET /api/user/profile` | — | HTML fragment with the caller's username and email |
+| `PUT /api/user/profile` | form fields (`email`, …) | HTML fragment |
+| `POST /api/user/password` | form (`current_password`, `new_password`) | HTML fragment |
 
-Returns current authenticated user information.
+The profile routes are form-encoded and return HTML, because the Settings app
+consumes them with HTMX. A duplicate email address is skipped with a log line
+instead of raising `users_email_key` (#1943)
+(`botsettings/src/settings_profile.rs:24-200`). `POST /api/user/password`
+verifies the current password first (`settings_profile.rs:202-260`).
 
-**Headers:**
+Password change for a signed-in person is also served by
+`POST /api/auth/password`, which updates the Directory credential
+(`botcoredirectory/src/auth_routes/change_password.rs`).
+
+## Two-factor authentication
+
+| Route | Method | Purpose |
+|---|---|---|
+| `/api/auth/2fa/verify` | POST | verify a submitted TOTP code |
+| `/api/auth/2fa/resend` | POST | resend a code |
+| `/api/ui/user/security/2fa/status` | GET | 2FA state as an HTML fragment |
+| `/api/ui/user/security/2fa/enable` | POST | enable 2FA |
+| `/api/ui/user/security/2fa/disable` | POST | disable 2FA |
+
+The `/api/ui/...` routes are the ones the Settings app calls
+(`botsettings/src/lib.rs:55-66`); the `/api/auth/...` routes belong to the login
+flow (`botcoredirectory/src/auth_routes/configure.rs:11-12`). The TOTP wire
+format is documented in [User Authentication](../09-security/user-auth.md).
+
+## API keys
+
+| Route | Method | Purpose |
+|---|---|---|
+| `/api/user/api-keys` | GET, POST | list / create a key |
+| `/api/user/api-keys/{key_id}` | DELETE | revoke a key |
+| `/api/user/api-keys/{key_id}/rotate` | POST | rotate a key |
+
+Keys belong to the authenticated user and are resolved by the same middleware as
+a bearer token (`botsettings/src/settings_api/saas_jwt_secret.rs:156-166`).
+
+## Admin: create a user
+
+`POST /api/users/create` is form-encoded:
+
 ```
-Authorization: Bearer {session_token}
-```
-
-**Response:**
-```json
-{
-  "user_id": "user-123",
-  "username": "john_doe",
-  "email": "john@example.com",
-  "display_name": "John Doe",
-  "avatar_url": "/api/users/user-123/avatar",
-  "roles": ["user", "manager"],
-  "created_at": "2024-01-01T00:00:00Z",
-  "last_login": "2024-01-15T10:30:00Z"
-}
-```
-
-### Get User by ID
-
-**GET** `/api/users/:id`
-
-Retrieve specific user details.
-
-**Required Permission:** `admin:users` or same user
-
-**Response:**
-```json
-{
-  "user_id": "user-123",
-  "username": "john_doe",
-  "email": "john@example.com",
-  "display_name": "John Doe",
-  "status": "active",
-  "created_at": "2024-01-01T00:00:00Z"
-}
-```
-
-### List Users
-
-**GET** `/api/users`
-
-List users in the organization.
-
-**Required Permission:** `admin:users`
-
-**Query Parameters:**
-- `limit` - Number of results (default: 50, max: 100)
-- `offset` - Pagination offset
-- `status` - Filter by status (active/suspended/inactive)
-- `role` - Filter by role
-- `search` - Search by name or email
-
-**Response:**
-```json
-{
-  "users": [
-    {
-      "user_id": "user-123",
-      "username": "john_doe",
-      "email": "john@example.com",
-      "display_name": "John Doe",
-      "status": "active",
-      "roles": ["user", "manager"]
-    },
-    {
-      "user_id": "user-456",
-      "username": "jane_smith",
-      "email": "jane@example.com",
-      "display_name": "Jane Smith",
-      "status": "active",
-      "roles": ["user"]
-    }
-  ],
-  "total": 47,
-  "limit": 50,
-  "offset": 0
-}
+username=<name>&email=<address>&password=<at-least-8-characters>
 ```
 
-### Update User
-
-**PUT** `/api/users/:id`
-
-Update user information.
-
-**Required Permission:** `admin:users` or same user (limited fields)
-
-**Request:**
-```json
-{
-  "display_name": "John D. Doe",
-  "avatar_url": "https://example.com/avatar.jpg"
-}
-```
-
-**Admin-only fields:**
-```json
-{
-  "status": "suspended",
-  "roles": ["user"]
-}
-```
-
-**Response:**
-```json
-{
-  "user_id": "user-123",
-  "status": "updated",
-  "updated_fields": ["display_name"]
-}
-```
-
-### Update User Settings
-
-**PUT** `/api/users/:id/settings`
-
-Update user preferences.
-
-**Request:**
-```json
-{
-  "theme": "dark",
-  "language": "en",
-  "notifications": {
-    "email": true,
-    "push": false,
-    "digest": "daily"
-  },
-  "default_bot": "support-bot"
-}
-```
-
-**Response:**
-```json
-{
-  "status": "updated",
-  "settings": {
-    "theme": "dark",
-    "language": "en"
-  }
-}
-```
-
-### Get User Settings
-
-**GET** `/api/users/:id/settings`
-
-Retrieve user preferences.
-
-**Response:**
-```json
-{
-  "theme": "dark",
-  "language": "en",
-  "timezone": "America/New_York",
-  "notifications": {
-    "email": true,
-    "push": false,
-    "digest": "daily"
-  },
-  "default_bot": "support-bot"
-}
-```
-
-### Suspend User
-
-**POST** `/api/users/:id/suspend`
-
-Suspend a user account.
-
-**Required Permission:** `admin:users`
-
-**Request:**
-```json
-{
-  "reason": "Policy violation"
-}
-```
-
-**Response:**
-```json
-{
-  "user_id": "user-123",
-  "status": "suspended",
-  "suspended_at": "2024-01-15T10:30:00Z"
-}
-```
-
-### Activate User
-
-**POST** `/api/users/:id/activate`
-
-Reactivate a suspended user.
-
-**Required Permission:** `admin:users`
-
-**Response:**
-```json
-{
-  "user_id": "user-123",
-  "status": "active",
-  "activated_at": "2024-01-15T10:30:00Z"
-}
-```
-
-### Delete User
-
-**DELETE** `/api/users/:id`
-
-Deactivate/delete user account.
-
-**Required Permission:** `admin:users`
-
-**Response:**
-```json
-{
-  "user_id": "user-123",
-  "status": "deleted",
-  "deleted_at": "2024-01-15T10:30:00Z"
-}
-```
-
-## User Sessions
-
-### List User Sessions
-
-**GET** `/api/users/:id/sessions`
-
-List active sessions for a user.
-
-**Response:**
-```json
-{
-  "sessions": [
-    {
-      "session_id": "sess-001",
-      "bot_id": "support-bot",
-      "started_at": "2024-01-15T09:00:00Z",
-      "last_activity": "2024-01-15T10:30:00Z",
-      "device": "Chrome on Windows"
-    }
-  ]
-}
-```
-
-### Terminate Session
-
-**DELETE** `/api/users/:id/sessions/:session_id`
-
-End a specific user session.
-
-**Response:**
-```json
-{
-  "session_id": "sess-001",
-  "status": "terminated"
-}
-```
-
-### Terminate All Sessions
-
-**DELETE** `/api/users/:id/sessions`
-
-End all user sessions (logout everywhere).
-
-**Response:**
-```json
-{
-  "terminated_count": 3,
-  "status": "all_sessions_terminated"
-}
-```
-
-## User Authentication Flow
-
-### Login
-
-**POST** `/api/users/login`
-
-Authenticate user (redirects to Zitadel).
-
-**Request:**
-```json
-{
-  "email": "user@example.com",
-  "password": "password",
-  "remember_me": true
-}
-```
-
-**Response:**
-```json
-{
-  "redirect_url": "https://auth.yourdomain.com/oauth/authorize?..."
-}
-```
-
-### Logout
-
-**POST** `/api/users/logout`
-
-End current session.
-
-**Response:**
-```json
-{
-  "status": "logged_out",
-  "redirect_url": "/"
-}
-```
-
-### Register
-
-**POST** `/api/users/register`
-
-Register new user (if self-registration enabled).
-
-**Request:**
-```json
-{
-  "email": "newuser@example.com",
-  "username": "newuser",
-  "password": "SecurePassword123!",
-  "display_name": "New User"
-}
-```
-
-**Response:**
-```json
-{
-  "user_id": "user-789",
-  "status": "pending_verification",
-  "message": "Check your email to verify your account"
-}
-```
-
-## User Management via Zitadel
-
-For full user management, access Zitadel admin console:
-
-1. **Access Console**: `http://localhost:9000` (or your Zitadel URL)
-2. **Create Users**: Organization → Users → Add
-3. **Manage Roles**: Users → Select User → Authorizations
-4. **Reset Passwords**: Users → Select User → Actions → Reset Password
-5. **Configure SSO**: Settings → Identity Providers
-
-## Database Schema
-
-botserver maintains minimal user data:
-
-```sql
--- users table (synced from Zitadel)
-CREATE TABLE users (
-    id UUID PRIMARY KEY,
-    zitadel_id TEXT UNIQUE,
-    username TEXT,
-    email TEXT,
-    display_name TEXT,
-    avatar_url TEXT,
-    status TEXT DEFAULT 'active',
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- user_settings table
-CREATE TABLE user_settings (
-    id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(id),
-    setting_key TEXT NOT NULL,
-    setting_value TEXT,
-    UNIQUE(user_id, setting_key)
-);
-
--- user_sessions table
-CREATE TABLE sessions (
-    id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(id),
-    bot_id UUID,
-    status TEXT DEFAULT 'active',
-    device_info TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    last_activity TIMESTAMPTZ DEFAULT NOW()
-);
-```
-
-## Error Handling
-
-| Status Code | Error | Description |
-|-------------|-------|-------------|
-| 400 | `invalid_request` | Malformed request |
-| 401 | `unauthorized` | Not authenticated |
-| 403 | `forbidden` | Insufficient permissions |
-| 404 | `user_not_found` | User doesn't exist |
-| 409 | `conflict` | Username/email already exists |
-| 422 | `validation_error` | Invalid field values |
-
-## Rate Limits
-
-| Endpoint | Limit |
-|----------|-------|
-| Login | 10/minute per IP |
-| Register | 5/hour per IP |
-| User List | 60/minute per user |
-| User Update | 30/minute per user |
-
-## BASIC Integration
-
-Access user information in scripts:
-
-```basic
-' Get current user info
-user_name = GET user_name
-user_email = GET user_email
-
-' Greet by name
-TALK "Hello, " + user_name + "!"
-
-' Check user role
-role = GET role
-IF role = "admin" THEN
-    TALK "Welcome, administrator!"
-END IF
-```
-
-## See Also
-
-- [User Authentication](../09-security/user-auth.md) - Auth details
-- [Complete Permissions Reference](../09-security/permissions-reference.md) - Access control
-- [Groups API](./groups-api.md) - Group management
-- [SET USER Keyword](../04-basic-scripting/keyword-set-user.md) - BASIC user context
+It requires an admin group membership and answers `403 Admin role required`
+otherwise; a missing field or a short password is `400`
+(`botsettings/src/settings_api/users_create.rs:3-60`). This is the only route
+under `/api/users` that is mounted.
+
+## SCIM v2 (provisioning)
+
+The Directory crate mounts a SCIM 2.0 server for external provisioning:
+
+| Route | Methods |
+|---|---|
+| `/scim/v2/Users` | GET, POST |
+| `/scim/v2/Users/{user_id}` | GET, PUT, DELETE |
+| `/scim/v2/Users/{user_id}/replace` | POST |
+| `/scim/v2/Groups` | GET, POST |
+| `/scim/v2/Groups/{group_id}` | GET, PUT, DELETE |
+| `/scim/v2/Me` | GET |
+| `/scim/v2/ServiceProviderConfig`, `/ResourceTypes`, `/Schemas` | GET |
+
+Registered in `botcoredirectory/src/scim/server/configure_scim_routes.rs:7-16`
+and merged only when the `directory` feature is on. SCIM clients authenticate
+with the SCIM token configured for the installation.
+
+## Permission names
+
+The RBAC seed defines these `users` permissions (`6.0.4-01-core/up.sql:150-158`):
+
+| Name | Meaning |
+|---|---|
+| `users.read` | view profiles and the directory |
+| `users.create` | create accounts |
+| `users.write` | edit profiles and settings |
+| `users.delete` | delete accounts |
+| `users.password_reset` | reset passwords |
+| `users.mfa_manage` | enable/disable MFA |
+| `users.impersonate` | sign in as another user (troubleshooting) |
+| `users.export` / `users.import` | export / bulk import |
+
+Spellings such as `admin:users` and `files:read` match nothing in the catalog.
+Note that the catalog is data, not the gate: the HTTP route table decides by
+role and by the `rbac_api_permissions` deny list, and does not read these names
+per request. The full mechanism is in
+[Complete Permissions Reference](../09-security/permissions-reference.md).
+
+## Route status
+
+| Path family | Status |
+|---|---|
+| `/api/user/*` (singular) | mounted by the Settings router |
+| `/api/users/create` | mounted, admin-only |
+| `/api/auth/me`, `/api/auth/password`, `/api/auth/2fa/*` | mounted |
+| `/api/users`, `/api/users/{id}` | declared in `routes_admin.rs:17-25`, no handler mounted |
+| `/api/users/{id}/suspend`, `/activate` | no handler anywhere |
+| `/api/users/{id}/sessions`, `/api/users/me/*` | no handler anywhere; sessions are not exposed over HTTP |
+
+The `/api/users` rows in the RBAC table are therefore a permission declaration
+for a route that does not exist yet, not a working endpoint.
+
+## Related
+
+- [API / users](./generated/api-users.md) — generated handler inventory
+- [User Authentication](../09-security/user-auth.md) — login, tokens, TOTP
+- [Complete Permissions Reference](../09-security/permissions-reference.md) — roles, groups and the catalog
+- [Settings App](../07-user-interface/apps/settings.md) — the UI over `/api/user/*`

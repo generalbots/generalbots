@@ -840,6 +840,13 @@ STARTTLS, and a loopback host talks plaintext; `smtp_tls` accepts `starttls`,
 conversation with the field names instead of sending or pretending to save a
 draft.
 
+The same mailbox powers the chat action `mail.send` (`to`, `subject`, `body`,
+optional `using` for a connected Gmail/Outlook account). It is the command the
+assistant must use for an e-mail request: the model never presses Send in the
+Mail app, so a chat request cannot report a completed send that never happened.
+When the relay is incomplete the command answers with the missing field names and
+the assistant passes them on.
+
 ## Next Steps
 
 - [config.csv Format](./config-csv.md) - Bot configuration reference

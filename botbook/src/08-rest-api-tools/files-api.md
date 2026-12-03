@@ -1,721 +1,385 @@
 # Files API Reference 🟡 BETA
 
-Complete file and document management operations including upload, download, copy, move, search, sharing, and synchronization.
+The HTTP contract for Drive storage. The route inventory is generated from the
+router — [API / files](./generated/api-files.md), 65 routes — and this page
+documents what those routes do: scopes, bodies, response headers, limits and the
+cases in which a route refuses.
+
+Every path below is mounted in
+`botserver/src/main_module/routes/api_setup.rs:98-328` inside the `drive` feature
+block. A path that is not on the generated page is not served; the Drive UI
+calls these routes from `botui/ui/suite/drive/modules/`.
+
+## Authentication and identity
+
+Every route except `GET /api/files/public/{token}` requires a verified session.
+That token route is the platform's only anonymous Drive declaration
+(`botsecurity-auth/src/auth_api/public_routes.rs:112`, capability kind: the
+token in the path is the credential).
+
+Send the session token as `Authorization: Bearer <token>`. The middleware also
+accepts the session cookie, a `?token=` query parameter (used by WebSocket and
+`<img>`/`<iframe>` callers that cannot set headers) and the configured API-key
+header (`auth_api_utils/extracted.rs:22-95`).
+
+Ownership comes from the verified principal, not from the request. A `user_id`
+in a body is honoured only when it names the caller or when a platform admin
+acts on another user; a non-admin naming a different owner is refused unless an
+explicit `write` share covers the path (`delete_bot.rs:369-410`,
+`transfer.rs:68-110`, `share_guard.rs`). `X-User-ID` is correlation only and is
+never an identity (`extracted.rs:99-112`).
+
+## Scopes and buckets
+
+`scope` selects the storage tree and defaults to `user`
+(`botdrive/src/drive_types.rs:124-128`).
+
+| `scope` | Bucket | Key prefix |
+|---|---|---|
+| `user` (default) | the caller's `user-{id}` bucket | `users/{id}/` |
+| `bot` | the bot's workspace bucket | none — the bot tree |
+
+A client-supplied `bucket` is accepted only when it belongs to the caller: their
+personal bucket, the instance bucket, or a `{tenant}.gborg` bucket for an
+organisation they belong to. Any other name returns `403 Access denied for this
+bucket` (`cached_quota.rs:40-87`). The layout behind those buckets is documented
+in [.gbdrive File Storage](../02-architecture-packages/gbdrive.md).
+
+`GET /api/files/bucket` returns the authoritative bucket for a bot instead of
+letting a client build `{bot}.gbai` by name:
+`{ "bucket": "...", "workspace": "...", "bot": "...", "key_prefix": "...",
+"is_org": true|false }` (`bucket_scope.rs:59-70,148-184`). Use it before
+addressing an org-owned bot (#2928).
+
+## Listing and reading
+
+| Route | Purpose |
+|---|---|
+| `GET /api/files/list` | one folder level; `path`, `bucket`, `scope`, `user_id`, `page`, `page_size`, `sort`, `order`, `backend`, `root` |
+| `POST /api/files/read` | UTF-8 text as `{ "content": "..." }` — designer/editor |
+| `POST /api/files/download` | `{ "content": "<base64>", "file_name": "..." }` |
+| `POST /api/files/download-binary` | raw bytes, `Content-Disposition: attachment` |
+| `POST /api/files/download-inline` | raw bytes for passive media |
+
+A listing item is
+`{ name, path, is_dir, size, modified, is_kb, is_public, bucket? }`
+(`drive_types.rs:156-168`). Directories are synthesised from key prefixes with
+`size: 0`; files carry the stored size. `modified` is always `null` today (the
+listers never set it), `is_kb` marks keys containing `.gbkb`, `is_public` is
+always `false`, and `bucket` appears only on search hits that fanned out across
+buckets. `.versions/` and `.trash/` are filtered out of every listing
+(`list_files.rs:82-89`).
+
+`POST /api/files/download-inline` serves `image/png`, `image/jpeg`, `image/gif`,
+`image/webp` and `application/pdf` inline with `X-Content-Type-Options:
+nosniff` and `Cache-Control: no-store`. Every other type is downgraded to
+`application/octet-stream` plus an attachment disposition, so an uploaded HTML or
+SVG file can never execute on the suite origin (`transfer.rs:399-429`).
+
+`backend=local` (or a `local:<root>` bucket) switches the read paths to the
+desktop's filesystem roots — `home`, `documents`, `music`, `pictures`,
+`downloads`, `desktop` — and never reaches OtterIO (`list_files.rs:6-16`,
+`drive_types.rs:140-144`).
+
+## Writing and mutating
+
+| Route | Body |
+|---|---|
+| `POST /api/files/write` | `{ bucket?, path, content, scope?, user_id? }` — JSON text |
+| `POST /api/files/upload-binary` | raw body, no JSON envelope |
+| `POST /api/files/createFolder` | `{ bucket?, path, name, scope?, user_id? }` |
+| `POST /api/files/copy` | `{ source_bucket?, source_path, dest_bucket?, dest_path, scope?, user_id? }` |
+| `POST /api/files/move` | same shape as copy |
+| `POST /api/files/delete` | `{ bucket?, path, scope?, user_id? }` |
+
+`write` snapshots the previous bytes before overwriting (see
+[File versions](#file-versions)). `upload-binary` takes the bytes as the whole
+request body, caps the declared `Content-Length` before buffering, strips
+executable parts from Office packages, renames the object to
+`uploads/{uuid}.{extension}` in the instance bucket, and reports the removal in
+the response when it stripped anything (`upload_binary.rs:12-90`).
+
+A folder is a zero-byte object whose key ends in `/`. `createFolder` writes that
+marker (`list_files.rs:162-198`). Copy and move handle folders by cloning or
+relocating every child, not just the marker (`list_files.rs:213-250`,
+`move_file.rs:1-155`).
+
+`POST /api/files/delete` removes exactly one object — the key named by `path`.
+It does not expand a folder prefix: to remove a folder with its contents, use
+`POST /api/files/trash/move`, which classifies the folder and moves each child
+(`list_trash.rs:65-120`, `trash_folder.rs`). Before the removal each handler
+revokes public links bound to the key and drops the share rows, so a link can
+never outlive the bytes (`public_link_url.rs:387-420`).
+
+## Search, recent and favourites
+
+| Route | Notes |
+|---|---|
+| `GET /api/files/search` | `query` is required (empty returns `[]`); `all_buckets=true` searches every bucket the caller may address; `content=true` also matches extracted text; `bucket`, `scope`, `user_id`, `backend`, `root` |
+| `GET /api/files/recent` | up to 50 rows from the `drive_files` index by `last_modified`; falls back to an object-store listing when the index holds no rows |
+| `GET /api/files/favorite` | starred rows from `drive_stars` for the caller |
+| `POST /api/files/favorite/toggle` | `{ bucket?, path, starred, scope?, user_id? }` |
+
+Search is tenant-bounded: `all_buckets` expands to
+`allowed_buckets_for(...)`, never to every bucket in the instance
+(`search_files.rs:42-60`). Favourites are persisted, so the route returns the
+caller's real stars rather than a constant (`delete_bot.rs:209-295`).
+
+## Opening and exporting
+
+`POST /api/files/open` takes `{ bucket?, path, scope?, user_id? }` and returns
+`{ "app": "...", "url": "..." }`, a suite URL that opens the file in the app
+that owns its extension (`delete_bot.rs:90-151`):
+
+| Extension | `app` |
+|---|---|
+| `.bas` | `designer` |
+| `.txt`, `.md`, `.json`, `.xml`, `.html`, `.css`, `.js` | `editor` |
+| `.pdf`, `.docx`, `.doc`, `.odt`, `.rtf` | `docs` |
+| `.csv`, `.xls`, `.xlsx`, `.ods` | `sheets` |
+| `.pptx`, `.ppt` | `slides` |
+| `.draw`, `.svg` | `canvas` |
+| `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`, `.avif` | `photo-editor` |
+| anything else | `preview` |
+
+`POST /api/files/export` takes either `paths: [...]` or `folder: "..."` and
+returns one zip archive that keeps the structure below the requested folder and
+never escapes the caller's scope prefix (`export_archive.rs:1-60`).
+
+`POST /api/files/ai/chat` takes `{ message, file_path?, bucket?, scope?,
+user_id? }` and answers `{ "reply": "..." }` about that file
+(`ai_chat_handler.rs`).
+
+## Sharing with people
+
+`POST /api/files/share` creates a per-user share:
 
-## Overview
-
-The Files API provides comprehensive file management capabilities built on top of S3-compatible storage. All file operations support both single files and folders with recursive operations.
-
-**Base Path**: `/api/files`
-
-## Authentication
-
-All endpoints require authentication. Include session token in headers:
-
-```
-Authorization: Bearer <token>
-```
-
-## File Operations
-
-### List Files
-
-List files and folders in a bucket or path.
-
-**Endpoint**: `GET /api/files/list`
-
-**Query Parameters**:
-- `bucket` (optional) - Bucket name
-- `path` (optional) - Folder path
-
-**Response**:
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "name": "document.pdf",
-      "path": "/documents/document.pdf",
-      "is_dir": false,
-      "size": 1048576,
-      "modified": "2024-01-15T10:30:00Z",
-      "icon": "📄"
-    },
-    {
-      "name": "images",
-      "path": "/images",
-      "is_dir": true,
-      "size": null,
-      "modified": "2024-01-15T09:00:00Z",
-      "icon": "📁"
-    }
-  ]
-}
-```
-
-**Example**:
-```bash
-curl -X GET "http://localhost:3000/api/files/list?bucket=my-bucket&path=/documents" \
-  -H "Authorization: Bearer <token>"
-```
-
-### Read File
-
-Read file content from storage.
-
-**Endpoint**: `POST /api/files/read`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents/file.txt"
-}
-```
-
-**Response**:
-```json
-{
-  "content": "File content here..."
-}
-```
-
-**Example**:
-```bash
-curl -X POST "http://localhost:3000/api/files/read" \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"bucket":"my-bucket","path":"/file.txt"}'
-```
-
-### Get File Contents
-
-Alias for read file with alternative naming.
-
-**Endpoint**: `POST /api/files/getContents`
-
-Same parameters and response as `/api/files/read`.
-
-### Write File
-
-Write or update file content.
-
-**Endpoint**: `POST /api/files/write`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents/file.txt",
-  "content": "New file content"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "File written successfully"
-}
-```
-
-### Save File
-
-Alias for write file.
-
-**Endpoint**: `POST /api/files/save`
-
-Same parameters and response as `/api/files/write`.
-
-### Upload File
-
-Upload file to storage.
-
-**Endpoint**: `POST /api/files/upload`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents/upload.pdf",
-  "content": "base64_encoded_content_or_text"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "File uploaded successfully"
-}
-```
-
-### Download File
-
-Download file from storage.
-
-**Endpoint**: `POST /api/files/download`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents/file.pdf"
-}
-```
-
-**Response**:
-```json
-{
-  "content": "file_content"
-}
-```
-
-### Copy File
-
-Copy file or folder to another location.
-
-**Endpoint**: `POST /api/files/copy`
-
-**Request Body**:
-```json
-{
-  "source_bucket": "my-bucket",
-  "source_path": "/documents/original.pdf",
-  "dest_bucket": "my-bucket",
-  "dest_path": "/backup/copy.pdf"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "File copied successfully"
-}
-```
-
-### Move File
-
-Move file or folder to another location.
-
-**Endpoint**: `POST /api/files/move`
-
-**Request Body**:
-```json
-{
-  "source_bucket": "my-bucket",
-  "source_path": "/documents/file.pdf",
-  "dest_bucket": "archive-bucket",
-  "dest_path": "/archived/file.pdf"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "File moved successfully"
-}
-```
-
-**Note**: Move operation copies the file and then deletes the source.
-
-### Delete File
-
-Delete file or folder.
-
-**Endpoint**: `POST /api/files/delete`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents/file.pdf"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "Deleted successfully"
-}
-```
-
-**Note**: If path ends with `/`, all objects with that prefix are deleted (recursive folder deletion).
-
-### Create Folder
-
-Create a new folder.
-
-**Endpoint**: `POST /api/files/createFolder`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents",
-  "name": "new-folder"
-}
-```
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "Folder created successfully"
-}
-```
-
-**Alternative Endpoint**: `POST /api/files/create-folder` (dash notation)
-
-### List Folder Contents
-
-List contents of a specific folder.
-
-**Endpoint**: `POST /api/files/dirFolder`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents"
-}
-```
-
-**Response**:
-```json
-[
-  {
-    "name": "file1.pdf",
-    "path": "/documents/file1.pdf",
-    "is_dir": false,
-    "size": 1024,
-    "modified": "2024-01-15T10:30:00Z",
-    "icon": "📄"
-  }
-]
-```
-
-## Search and Discovery
-
-### Search Files
-
-Search for files across buckets.
-
-**Endpoint**: `GET /api/files/search`
-
-**Query Parameters**:
-- `bucket` (optional) - Limit search to specific bucket
-- `query` (required) - Search term
-- `file_type` (optional) - File extension filter (e.g., ".pdf")
-
-**Response**:
-```json
-[
-  {
-    "name": "matching-file.pdf",
-    "path": "/documents/matching-file.pdf",
-    "is_dir": false,
-    "size": 2048576,
-    "modified": "2024-01-15T10:30:00Z",
-    "icon": "📄"
-  }
-]
-```
-
-**Example**:
-```bash
-curl -X GET "http://localhost:3000/api/files/search?query=report&file_type=.pdf" \
-  -H "Authorization: Bearer <token>"
-```
-
-### Recent Files
-
-Get recently modified files.
-
-**Endpoint**: `GET /api/files/recent`
-
-**Query Parameters**:
-- `bucket` (optional) - Filter by bucket
-
-**Response**:
-```json
-[
-  {
-    "name": "recent-file.txt",
-    "path": "/documents/recent-file.txt",
-    "is_dir": false,
-    "size": 1024,
-    "modified": "2024-01-15T14:30:00Z",
-    "icon": "📃"
-  }
-]
-```
-
-**Note**: Returns up to 50 most recently modified files, sorted by modification date descending.
-
-### Favorite Files
-
-List user's favorite files.
-
-**Endpoint**: `GET /api/files/favorite`
-
-**Response**:
-```json
-[]
-```
-
-**Note**: Currently returns empty array. Favorite functionality to be implemented.
-
-## Sharing and Permissions
-
-### Share Folder
-
-Share folder with other users.
-
-**Endpoint**: `POST /api/files/shareFolder`
-
-**Request Body**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents/shared",
-  "users": ["user1@example.com", "user2@example.com"],
-  "permissions": "read-write"
-}
-```
-
-**Response**:
-```json
-{
-  "share_id": "550e8400-e29b-41d4-a716-446655440000",
-  "url": "https://share.example.com/550e8400-e29b-41d4-a716-446655440000",
-  "expires_at": "2024-01-22T10:30:00Z"
-}
-```
-
-### List Shared Files
-
-Get files and folders shared with user.
-
-**Endpoint**: `GET /api/files/shared`
-
-**Response**:
-```json
-[]
-```
-
-### Create Public Share Link (token-based)
-
-Creates a revocable, token-based public link for a single file. The token is a random 128-bit UUID — unguessable and never derived from the file name. Only the owner can create links, and only for files they can access.
-
-**Endpoint**: `POST /api/files/share-link` (authenticated)
-
-**Request Body**:
 ```json
 {
   "bucket": "my-bucket",
   "path": "reports/annual.pdf",
-  "scope": "user",
-  "expires_at": "2026-12-31T23:59:59Z"
+  "recipient_id": "<user-id>",
+  "permissions": "read",
+  "scope": "user"
 }
 ```
 
-`expires_at` is optional (RFC3339). When omitted, the link never expires.
+`permissions` defaults to `read` and is stored per `(owner, recipient, bucket,
+path)`; a repeat share updates it (`delete_bot.rs:369-430`). A share grants the
+recipient read access, and a `write` share is what allows a non-owner to write,
+move or delete inside that path — the write handlers check it and refuse with
+`403 This share does not allow editing` (`share_guard.rs`, #3031/#3033).
 
-**Response**:
-```json
-{
-  "token": "9f2c1b4e8d3a4b5c9e1f2a3b4c5d6e7f",
-  "url": "/api/files/public/9f2c1b4e8d3a4b5c9e1f2a3b4c5d6e7f",
-  "created_at": "2026-08-15T12:00:00Z",
-  "expires_at": null
-}
-```
+| Route | Purpose |
+|---|---|
+| `GET /api/files/shared` | shares where the caller is the recipient |
+| `GET /api/files/share/recipients` | candidate recipients |
+| `GET /api/files/share/email/accounts` | connected mail accounts plus whether the deployment mailbox is configured |
+| `POST /api/files/share/email` | `{ path, recipients: [...], origin?, message?, expires_at?, account_id?, bucket?, scope? }` — mints a public link and emails it |
 
-### List My Public Links
+The email route reuses an existing link when one exists and builds the clickable
+URL from `origin` (or the configured public base), because the API itself only
+knows the relative `/api/files/public/<token>` path (`share_email.rs:1-40,240-300`).
 
-**Endpoint**: `GET /api/files/share-links` (authenticated)
+## Public share links
 
-**Query Parameters**:
-- `path` (optional) - Filter links for one file (so the UI can show copy vs create)
-- `bucket` (optional)
-- `scope` (optional)
+| Route | Purpose |
+|---|---|
+| `POST /api/files/share-link` | mint a link for one file |
+| `GET /api/files/share-links` | list the caller's links (`path`, `bucket`, `scope`) |
+| `POST /api/files/revoke-link` | revoke by `token` or by `bucket` + `path` |
+| `GET /api/files/public/{token}` | anonymous download |
 
-**Response**:
-```json
-[
-  {
-    "token": "9f2c1b4e8d3a4b5c9e1f2a3b4c5d6e7f",
-    "url": "/api/files/public/9f2c1b4e8d3a4b5c9e1f2a3b4c5d6e7f",
-    "bucket": "my-bucket",
-    "path": "reports/annual.pdf",
-    "created_at": "2026-08-15T12:00:00Z",
-    "expires_at": null,
-    "revoked": false
-  }
-]
-```
+Create takes `{ bucket?, path, scope?, expires_at? }`; `expires_at` is RFC3339
+and optional. The token is a random v4 UUID rendered without dashes — 32 hex
+characters, never derived from the file name — and only files can be shared
+(`400 Public links are only available for files`). The response is
+`{ token, url, created_at, expires_at }`; `url` is absolute when the deployment
+declares a public base, relative otherwise (`public_link_url.rs:46-150`).
 
-### Revoke Public Share Link
+Download resolves the token and nothing else: it cannot list or enumerate
+files. An unknown, revoked or expired token all return `404 Link not found`, so
+the endpoint never leaks whether a token existed. Responses carry
+`Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
 
-Revokes a link by token, or by file (`bucket` + `path`) for the caller. Revoked and expired links immediately return 404 on download — indistinguishable from unknown links, so existence is never leaked.
+Images are the exception to "download only": a share link whose file is
+`image/*` is served with an inline disposition so it renders where it is
+embedded; every other type keeps `Content-Disposition: attachment`
+(`public_link_url.rs:352-383`, #2147). Either way the browser gets the declared
+MIME type plus `nosniff`, not a guessed executable context.
 
-**Endpoint**: `POST /api/files/revoke-link` (authenticated)
+Any write to the shared key — upload, move, copy, delete, folder creation —
+revokes the links that point at it (and at descendants of a mutated folder) in
+the same transaction as the mutation (`public_link_url.rs:387-420`, #2799).
 
-**Request Body** (either form):
-```json
-{ "token": "9f2c1b4e8d3a4b5c9e1f2a3b4c5d6e7f" }
-```
-```json
-{ "bucket": "my-bucket", "path": "reports/annual.pdf" }
-```
+## Quota
 
-**Response**:
-```json
-{ "success": true }
-```
+`GET /api/files/quota` returns
+`{ used_bytes, total_bytes, available_bytes, percentage_used }`.
 
-### Public Download (no authentication)
+- `used_bytes` sums the objects it can list, excluding `.trash/`.
+- `total_bytes` is a fixed figure: `(number of buckets + 1) × 10 GiB`.
+- The value is cached for 60 s and invalidated by a write that changes stored
+  bytes.
 
-**Endpoint**: `GET /api/files/public/{token}`
+It is a **reporting** number. No write handler reads it and nothing rejects an
+upload because the reported total was exceeded
+(`delete_bot.rs:150-205`, `cached_quota.rs:1-40,324-329`). Caps that do apply
+are the per-request limits in [Limits](#limits).
 
-Serves the file as an attachment with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`. No listing or enumeration is possible — only the exact token resolves. Files are never served inline, so HTML/SVG payloads cannot execute in the browser origin.
+## File versions
 
-| Status | Meaning |
-|--------|---------|
-| 200 | File bytes (attachment) |
-| 404 | Unknown, revoked, or expired token |
+Every overwrite of an existing object first copies the old revision to
+`.versions/{key}/{timestamp}` in the same bucket and keeps the newest 20
+(`version_list_body.rs:3-12,60-107`).
 
-### Get Permissions
+| Route | Body | Response |
+|---|---|---|
+| `POST /api/files/versions/list` | `{ path, bucket?, scope?, user_id? }` | `{ path, versions: [{ version, stamp, size }] }`, newest first |
+| `POST /api/files/versions/restore` | `{ path, version, bucket?, scope?, user_id? }` | success envelope |
 
-Get permissions for file or folder.
+Restore accepts only a revision that extends that file's own history prefix;
+anything else is `400 version does not belong to this file`. The revision being
+replaced is snapshotted first, so a restore is itself undoable
+(`version_list_body.rs:52-56,183-220`).
 
-**Endpoint**: `GET /api/files/permissions`
+## Trash
 
-**Query Parameters**:
-- `bucket` (required) - Bucket name
-- `path` (required) - File/folder path
+| Route | Body |
+|---|---|
+| `GET /api/files/trash` | `scope`, `user_id` |
+| `POST /api/files/trash/move` | `{ path, bucket?, scope?, user_id? }` |
+| `POST /api/files/trash/restore` | `{ id, scope?, user_id? }` |
+| `POST /api/files/trash/empty` | `{ scope?, user_id? }` |
 
-**Response**:
-```json
-{
-  "bucket": "my-bucket",
-  "path": "/documents/file.pdf",
-  "permissions": {
-    "read": true,
-    "write": true,
-    "delete": true,
-    "share": true
-  },
-  "shared_with": []
-}
-```
+A trash entry is
+`{ id, user_id, bucket, path, original_path, is_dir, size, deleted_at,
+expires_at }` (`drive_types.rs:301-317`). Objects move under `.trash/` with a
+distinct stamp per delete, so repeated deletes of the same path do not collide
+(`list_trash.rs:84-100`). `expires_at` defaults to 30 days after the delete
+(migration `6.5.20-drive-trash-star-share`); an hourly job purges expired rows,
+and `GB_TRASH_PURGE_SECS` changes that job's interval (minimum 30 seconds) for
+tests (`list_trash.rs:370-455`).
 
-## Storage Management
+## Local sync
 
-### Get Quota
+The local sync manager lives under `/api/drive/sync`, not `/api/files/sync`:
 
-Check storage quota information.
+| Route | Purpose |
+|---|---|
+| `GET /api/drive/sync/status` | snapshot of the sync manager |
+| `GET` / `POST /api/drive/sync/jobs` | list / create an rsync job |
+| `POST` / `DELETE /api/drive/sync/jobs/{id}` | update / delete a job |
+| `POST /api/drive/sync/jobs/{id}/run` | run a job now |
+| `GET /api/drive/sync/jobs/{id}/conflicts` | scan local and Drive for conflicts |
+| `POST /api/drive/sync/jobs/{id}/resolve` | resolve a conflict |
 
-**Endpoint**: `GET /api/files/quota`
+The Drive app's Local Sync view is the client
+(`botui/ui/suite/drive/modules/13_sync.js`). Errors come back as
+`{ "success": false, "error": "<localised message>" }`
+(`routes/drive_sync/handlers.rs:39-80`).
 
-**Response**:
-```json
-{
-  "total_bytes": 100000000000,
-  "used_bytes": 45678901234,
-  "available_bytes": 54321098766,
-  "percentage_used": 45.68
-}
-```
+## Admin-only routes
 
-**Example**:
-```bash
-curl -X GET "http://localhost:3000/api/files/quota" \
-  -H "Authorization: Bearer <token>"
-```
+Three bot-management routes sit behind `require_admin_middleware`
+(`api_setup.rs:104-118`):
 
-## Synchronization
+| Route | Purpose |
+|---|---|
+| `GET /api/files/buckets` | list buckets for administration |
+| `POST /api/files/bots` | create a bot's Drive tree |
+| `POST /api/files/bots/delete` | delete one bot's objects, never its siblings |
 
-### Sync Status
+`bots/delete` removes only the named bot's tree inside its branch workspace;
+deleting the bucket would destroy every sibling bot of the organisation
+(`delete_bot.rs:1-88`).
 
-Get current synchronization status.
+## Errors
 
-**Endpoint**: `GET /api/files/sync/status`
+Handlers answer with `{ "error": "<message>" }` and one of these statuses:
 
-**Response**:
-```json
-{
-  "status": "idle",
-  "last_sync": "2024-01-15T10:30:00Z",
-  "files_synced": 0,
-  "bytes_synced": 0
-}
-```
+| Status | Cause |
+|---|---|
+| `400` | empty path, missing folder, `expires_at` not RFC3339, empty folder export |
+| `401` | no verified principal on a protected route |
+| `403` | bucket not owned by the caller, share without `write`, foreign `user_id` |
+| `404` | object not found; unknown, revoked or expired public token |
+| `500` | storage or database failure, reported as `Failed to …: <detail>` |
+| `503` | Drive is not configured in this deployment |
 
-**Status values**:
-- `idle` - No sync in progress
-- `syncing` - Sync in progress
-- `error` - Sync error occurred
-- `paused` - Sync paused
+An oversized upload does not use this body: it is refused by the shared upload
+gate with the policy's own JSON, before buffering.
 
-### Start Sync
+## Limits
 
-Start file synchronization.
+| Limit | Value |
+|---|---|
+| Drive upload body (`write`, `upload-binary`) | 100 MiB |
+| Drive file name | 180 characters |
+| `download-inline` | images and PDF inline; every other type is an attachment |
+| Public share link | images inline; every other type is an attachment |
 
-**Endpoint**: `POST /api/files/sync/start`
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "Sync started"
-}
-```
-
-### Stop Sync
-
-Stop file synchronization.
-
-**Endpoint**: `POST /api/files/sync/stop`
-
-**Response**:
-```json
-{
-  "success": true,
-  "message": "Sync stopped"
-}
-```
-
-## File Icons
-
-Files are automatically assigned icons based on extension:
-
-| Extension | Icon | Type |
-|-----------|------|------|
-| .bas | ⚙️ | BASIC script |
-| .ast | 🔧 | AST file |
-| .csv | 📊 | Spreadsheet |
-| .gbkb | 📚 | Knowledge base |
-| .json | 🔖 | JSON data |
-| .txt, .md | 📃 | Text |
-| .pdf | 📕 | PDF document |
-| .zip, .tar, .gz | 📦 | Archive |
-| .jpg, .png, .gif | 🖼️ | Image |
-| folder | 📁 | Directory |
-| .gbai | 🤖 | Bot package |
-| default | 📄 | Generic file |
-
-## Error Handling
-
-Common error responses:
-
-**Service Unavailable**:
-```json
-{
-  "error": "S3 service not available"
-}
-```
-Status: 503
-
-**File Not Found**:
-```json
-{
-  "error": "Failed to read file: NoSuchKey"
-}
-```
-Status: 500
-
-**Invalid UTF-8**:
-```json
-{
-  "error": "File is not valid UTF-8"
-}
-```
-Status: 500
-
-## Best Practices
-
-1. **Large Files**: For files > 5MB, consider chunked uploads
-2. **Batch Operations**: Use batch endpoints when operating on multiple files
-3. **Path Naming**: Use forward slashes, avoid special characters
-4. **Permissions**: Always check permissions before operations
-5. **Error Handling**: Implement retry logic for transient failures
-6. **Quotas**: Monitor quota usage to prevent storage exhaustion
+Constants live in `botsecurity-core/src/upload_policy.rs:123-127`. There is no
+chunked-upload route and no batch route: a large file is one request or several
+explicit calls, and a batch is a loop.
 
 ## Examples
 
-### Upload and Share Workflow
+Write a text file into the caller's user scope, then mint a share link:
 
 ```javascript
-// 1. Upload file
-const uploadResponse = await fetch('/api/files/upload', {
+await fetch('/api/files/write', {
   method: 'POST',
   headers: {
-    'Authorization': 'Bearer token',
+    'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json'
   },
   body: JSON.stringify({
-    bucket: 'my-bucket',
-    path: '/documents/report.pdf',
-    content: fileContent
+    path: 'reports/annual.md',
+    content: '# Annual report',
+    scope: 'user'
   })
 });
 
-// 2. Share with team
-const shareResponse = await fetch('/api/files/shareFolder', {
+const link = await fetch('/api/files/share-link', {
   method: 'POST',
   headers: {
-    'Authorization': 'Bearer token',
+    'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json'
   },
-  body: JSON.stringify({
-    bucket: 'my-bucket',
-    path: '/documents',
-    users: ['team@example.com'],
-    permissions: 'read-write'
-  })
+  body: JSON.stringify({ path: 'reports/annual.md', scope: 'user' })
 });
-
-const { url } = await shareResponse.json();
-console.log('Share URL:', url);
+const { url } = await link.json();
 ```
 
-### Search and Download
+`POST /api/files/upload-binary` is the binary path, but it answers only
+`{ "success": true }` (plus `security_notices` when it stripped an Office macro)
+and picks its own key `uploads/{uuid}.{ext}` in the instance bucket, so it does
+not hand back a path for a follow-up call.
+
+Read text and list a folder:
 
 ```python
 import requests
 
-# Search for files
-response = requests.get(
-    'http://localhost:3000/api/files/search',
-    params={'query': 'report', 'file_type': '.pdf'},
-    headers={'Authorization': 'Bearer token'}
-)
+headers = {'Authorization': f'Bearer {token}'}
 
-files = response.json()
+folder = requests.get(
+    'http://localhost:8080/api/files/list',
+    params={'path': 'reports', 'scope': 'user'},
+    headers=headers,
+).json()
 
-# Download first result
-if files:
-    download_response = requests.post(
-        'http://localhost:3000/api/files/download',
-        json={
-            'bucket': 'my-bucket',
-            'path': files[0]['path']
-        },
-        headers={'Authorization': 'Bearer token'}
-    )
-    
-    content = download_response.json()['content']
-    with open('downloaded.pdf', 'w') as f:
-        f.write(content)
+content = requests.post(
+    'http://localhost:8080/api/files/read',
+    json={'path': 'reports/annual.md', 'scope': 'user'},
+    headers=headers,
+).json()['content']
 ```
 
 ## Next Steps
 
-- [Document Processing API](./document-processing.md) - Convert and merge documents
-- [.gbdrive File Storage](../02-architecture-packages/gbdrive.md) - Bucket layouts and backends
-- [Backup API](./backup-api.md) - Backup and restore
+- [API / files](./generated/api-files.md) — the generated route inventory
+- [.gbdrive File Storage](../02-architecture-packages/gbdrive.md) — bucket layouts, backends, credentials
+- [Document Processing API](./document-processing.md) — convert and merge documents
+- [Backup API](./backup-api.md) — backup and restore

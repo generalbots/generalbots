@@ -1,401 +1,211 @@
-# Database Admin API 🟡 BETA
+# Database API 🟡 BETA
 
-> **Advanced database administration: schema inspection, data manipulation, and direct queries**
+> **Schema inspection, table data, SQL console and row CRUD over HTTP.**
 
----
+Two route families expose the workspace database. They share authentication and
+bot context, but serve different callers:
 
-## Base URL
+| Prefix | Purpose | Caller | Mounted in |
+|---|---|---|---|
+| `/api/database/*` | schema, DDL, paged table data, SQL console, CSV export | the Database app (`botui/ui/suite/database/`) | `botdatabase/src/routes.rs:9-20` |
+| `/api/db/{table}*` | row CRUD and search for the dynamic tables a generated app renders | HTMX apps produced by `create_site` | `botbasic_data/src/keywords/db_api/configure_db_routes.rs:4-9` |
 
-```
-/api/database
-```
+The full route inventory, including every method the router accepts, is the
+generated [API / database](./generated/api-database.md) page. This page documents
+the contract: bodies, parameters, response shapes and the limits that are
+enforced.
 
-## Authentication
+Axum accepts both `:name` and `{name}` for a path parameter; the registered
+literals use `:name` in `botdatabase` and `{table}` in `botbasic_data`.
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header. Admin privileges required for write operations.
+## Authentication and bot context
 
----
+Every route requires a verified session. `/api/database/**` is listed in the
+authenticated route table for GET, POST, PUT and DELETE
+(`botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs:130-133`), and
+`/api/db/**` appears in the same table
+(`routes_user/rest_routes.rs:83-86`).
 
-## Endpoints
+There is **no role gate** on either family: the route entries carry an empty
+permission string, and the handlers perform no role check. Any authenticated
+caller can therefore run DDL and DML against the bot database that `X-Bot-Id`
+resolves to. Treat this surface as trusted-user tooling and restrict it at the
+deployment boundary if that is too wide for your installation. Earlier revisions
+of this page claimed "admin privileges required"; no code enforces it.
 
-### Get Schema
+Context is resolved per request (`botdatabase/src/handlers/error_response.rs`):
 
-**`GET /api/database/schema`**
+| Input | Effect |
+|---|---|
+| `X-Bot-Id: <uuid>` | selects that bot's database; the caller's access to the bot is checked (`:32-48`) |
+| *(no header)* | falls back to the default bot |
+| `X-Db-Env: production`\|`dev` | selects the production database or its `_dev` twin (`:3-16`) |
+| `X-Vibe-Project: <uuid>` | selects that Vibe project's own database pair; the project must belong to the caller's branch (`:49-60`) |
 
-Returns the full database schema including all tables, columns, types, and constraints.
+Errors are JSON `{ "error": "<message>" }`. A malformed `X-Bot-Id` is a `400`; a
+table name that fails identifier sanitising is refused before any SQL runs.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `table` | string | No | Filter to a specific table name |
+## Schema and data — `/api/database`
 
-**Response:**
+### Read the schema
+
+`GET /api/database/schema`
+
+Returns every `public` base table of the bot database:
+
 ```json
 {
-  "success": true,
-  "schema": [
+  "tables": [
     {
-      "table_name": "users",
+      "name": "customers",
       "columns": [
         {
           "name": "id",
-          "type": "uuid",
+          "data_type": "uuid",
           "nullable": false,
-          "is_primary": true,
-          "default": "gen_random_uuid()"
-        },
-        {
-          "name": "email",
-          "type": "varchar(255)",
-          "nullable": false,
-          "is_primary": false,
-          "default": null
-        },
-        {
-          "name": "created_at",
-          "type": "timestamptz",
-          "nullable": false,
-          "is_primary": false,
-          "default": "now()"
+          "default_value": "gen_random_uuid()",
+          "is_pk": true,
+          "is_fk": false
         }
       ],
-      "indexes": ["users_email_idx"],
-      "row_count": 142
+      "column_count": 1,
+      "row_count": 142,
+      "table_size": "48 kB"
     }
   ]
 }
 ```
 
----
+`row_count` is PostgreSQL's `reltuples` estimate, not a fresh `COUNT(*)`. The
+handler reads no query parameter, so there is no `?table=` filter
+(`get_schema.rs:3-20`).
 
-### Get Table Data
+### Read table data
 
-**`GET /api/database/table/:name/data`**
+`GET /api/database/table/:name/data`
 
-Retrieves paginated data from a specific table.
+| Parameter | Type | Meaning |
+|---|---|---|
+| `page` | integer | 1-based page (default 1) |
+| `page_size` | integer | rows per page (default 100, maximum 1000) |
+| `limit` | integer | alias for `page_size` when `page_size` is absent |
+| `sort` | string | column to order by |
+| `sort_order` | string | `asc` (default) or `desc` |
+| `filter_col` | string | column to filter on |
+| `filter_op` | string | `eq` (default), `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike` |
+| `filter_val` | string | value for the filter (LIKE operators append `%`) |
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Table name (path param) |
-| `limit` | integer | No | Max rows (default: 50, max: 1000) |
-| `offset` | integer | No | Pagination offset (default: 0) |
-| `sort` | string | No | Column to sort by |
-| `order` | string | No | `asc` or `desc` (default: `asc`) |
-| `filter` | string | No | SQL WHERE clause fragment (e.g., `status = 'active'`) |
+Response (`get_schema.rs:109-272`):
 
-**Response:**
 ```json
 {
-  "success": true,
-  "table": "users",
-  "data": [
-    {
-      "id": "a1b2c3",
-      "email": "user@example.com",
-      "created_at": "2026-01-15T10:30:00Z"
-    }
-  ],
+  "columns": ["id", "email"],
+  "rows": [{ "id": "a1b2c3", "email": "user@example.com" }],
   "total": 142,
-  "limit": 50,
-  "offset": 0
+  "total_rows": 142,
+  "page": 1,
+  "page_size": 100,
+  "pk_column": "id"
 }
 ```
 
----
+Cells are read as text and re-typed: `true`/`false` become booleans, numeric
+strings become numbers, everything else stays a string.
 
-### Execute Query
+### Run a query
 
-**`POST /api/database/query`**
+`POST /api/database/query`
 
-Executes a raw SQL query. SELECT queries are read-only; write queries require admin privileges.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `query` | string | Yes | SQL query to execute (JSON body) |
-| `params` | array | No | Query parameters for prepared statements |
-
-**Request Body:**
 ```json
-{
-  "query": "SELECT * FROM users WHERE created_at > $1 AND status = $2 LIMIT 10",
-  "params": ["2026-01-01", "active"]
-}
+{ "query": "SELECT id, email FROM users WHERE status = 'active' LIMIT 10" }
 ```
 
-**Response:**
+- One statement only; a second statement after `;` is refused.
+- A statement starting with `insert`, `update`, `delete`, `drop`, `alter`,
+  `create` or `truncate` (including a `WITH` that contains one) is treated as a
+  mutation and executed for effect.
+- A `SELECT` without its own `LIMIT` is capped at 10 000 rows.
+- There is no parameter list: parameters are not supported, so a value is part
+  of the statement text.
+
+Response for a read (`QueryResult`):
+
 ```json
 {
-  "success": true,
-  "rows": [
-    {
-      "id": "a1b2c3",
-      "email": "user@example.com",
-      "status": "active",
-      "created_at": "2026-01-15T10:30:00Z"
-    }
-  ],
+  "columns": ["id", "email"],
+  "rows": [{ "id": "a1b2c3", "email": "user@example.com" }],
   "row_count": 1,
-  "execution_time_ms": 12
+  "is_mutation": false,
+  "duration_ms": 12
 }
 ```
 
----
+A mutation returns empty `columns`/`rows` and `row_count` = affected rows with
+`is_mutation: true` (`postgres_pool_stash.rs:217-290`).
 
-### Insert / Update Row
+### Change the schema
 
-**`POST /api/database/table/:name/row`**
+| Route | Body | Result |
+|---|---|---|
+| `POST /api/database/table` | `{ "name": "...", "columns": [ { "name", "type"\|"data_type", "nullable"\|"not_null", "primary_key", "default" } ] }` | `{ "success": true, "message": "..." }` |
+| `PUT /api/database/table/:name` | `{ "add_columns": [...], "drop_columns": [...], "rename_to": "..." }` | same envelope |
+| `DELETE /api/database/table/:name` | — | drops the table and its data |
+| `POST /api/database/table/:name/column` | `{ "name", "type"\|"data_type", "nullable"\|"not_null", "default" }` | same envelope |
+| `GET /api/database/table/:name/foreign-keys` | — | `[{ constraint_name, column_name, foreign_table, foreign_column }]` |
+| `GET /api/database/table/:name/export` | — | `text/csv` attachment named `{table}.csv` |
 
-Inserts a new row into the specified table.
+Every name is sanitised before it reaches the statement. `DELETE` on a table and
+the row mutations are destructive and irreversible; the Database app confirms
+before calling them.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Table name (path param) |
-| `*` | any | Yes | JSON body with column-value pairs |
+### Change rows
 
-**Request Body:**
-```json
-{
-  "email": "new@example.com",
-  "name": "New User",
-  "status": "active"
-}
-```
+| Route | Body |
+|---|---|
+| `POST /api/database/table/:name/row` | column/value object, or `{ "data": { ... } }` |
+| `PUT /api/database/table/:name/row` | `{ "pk_value": "<id>", "data": { ...columns to change } }` |
+| `PUT /api/database/table/:name/row/:id` | `{ "column": "<name>", "value": <literal> }` — one cell |
+| `DELETE /api/database/table/:name/row/:id` | — |
+| `POST /api/database/table/:name/rows/batch-delete` | `{ "ids": ["<id>", "..."] }` |
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "d4e5f6",
-    "email": "new@example.com",
-    "name": "New User",
-    "status": "active",
-    "created_at": "2026-01-15T11:00:00Z"
-  }
-}
-```
+All five answer `{ "success": true, "message": "..." }`; a missing primary key or
+an unknown row is a `400`. An insert with an empty object is refused
+(`insert_row.rs:3-63`, `add_column.rs:54-195`).
 
----
+## Row API for generated apps — `/api/db`
 
-**`PUT /api/database/table/:name/row`**
+Generated HTMX apps render and edit their own tables through this smaller
+surface. It resolves the same bot database and additionally applies the
+`table_access` rules: a table must be allowed, and the caller's roles decide
+which fields are returned or written (`check_table_access`,
+`filter_fields_by_role`).
 
-Updates an existing row identified by its primary key.
+| Route | Query / body | Response |
+|---|---|---|
+| `GET /api/db/{table}` | `limit` (default 20, max 100), `offset`, `order_by`, `order_dir` | `{ data: [...], total, limit, offset }` |
+| `GET /api/db/{table}/{id}` | — | `{ success, data, message }` |
+| `GET /api/db/{table}/count` | — | `{ count }` |
+| `POST /api/db/{table}/search` | `{ query, limit? }` | `{ data: [...] }` |
+| `POST /api/db/{table}` | flat JSON object of column values; `id` is generated | `201` + `{ success, data, message }` |
+| `PUT /api/db/{table}/{id}` | flat JSON object of columns to change | same |
+| `DELETE /api/db/{table}/{id}` | — | `{ success, deleted, message }` |
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Table name (path param) |
-| `id` | string | Yes | Row primary key (JSON body) |
-| `*` | any | Yes | JSON body with column-value pairs to update |
+An unauthenticated caller gets a `401` before any table is touched; an unknown
+table is a `404`; a caller without table access is a `403`
+(`configure_db_routes.rs:4-60`, `delete_record_handler.rs:95-150`).
 
-**Request Body:**
-```json
-{
-  "id": "d4e5f6",
-  "email": "updated@example.com",
-  "status": "inactive"
-}
-```
+## Which surface to use
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "d4e5f6",
-    "email": "updated@example.com",
-    "status": "inactive",
-    "updated_at": "2026-01-15T12:00:00Z"
-  }
-}
-```
+| Need | Surface |
+|---|---|
+| The Database app's explorer, SQL console, CSV import/export | `/api/database/*` |
+| Schema introspection and DDL from automation | `/api/database/*` |
+| A generated app listing or editing its records | `/api/db/{table}*` |
+| Role-filtered fields for end users | `/api/db/{table}*` |
 
----
+## Related
 
-### Delete Row
-
-**`DELETE /api/database/table/:name/row/:id`**
-
-Deletes a single row by its primary key.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Table name (path param) |
-| `id` | string | Yes | Row primary key (path param) |
-
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Row deleted from users"
-}
-```
-
----
-
-### Batch Delete Rows
-
-**`POST /api/database/table/:name/rows/batch-delete`**
-
-Deletes multiple rows by their primary keys in a single operation.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Table name (path param) |
-| `ids` | array | Yes | Array of primary key values (JSON body) |
-
-**Request Body:**
-```json
-{
-  "ids": ["a1b2c3", "d4e5f6", "g7h8i9"]
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "deleted_count": 3,
-  "message": "3 rows deleted from users"
-}
-```
-
----
-
-### Create Table
-
-**`POST /api/database/table`**
-
-Creates a new database table with the specified columns.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Table name (JSON body) |
-| `columns` | array | Yes | Array of column definitions (JSON body) |
-
-**Column Definition:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `name` | string | Yes | Column name |
-| `type` | string | Yes | SQL data type (e.g., `uuid`, `varchar(255)`, `integer`, `timestamptz`) |
-| `nullable` | boolean | No | Allow NULL values (default: true) |
-| `default` | string | No | Default value expression |
-| `primary` | boolean | No | Is primary key (default: false) |
-
-**Request Body:**
-```json
-{
-  "name": "tickets",
-  "columns": [
-    { "name": "id", "type": "uuid", "primary": true, "default": "gen_random_uuid()" },
-    { "name": "title", "type": "varchar(255)", "nullable": false },
-    { "name": "status", "type": "varchar(50)", "nullable": false, "default": "'open'" },
-    { "name": "created_at", "type": "timestamptz", "nullable": false, "default": "now()" }
-  ]
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "table": "tickets",
-  "message": "Table created successfully"
-}
-```
-
----
-
-### Add Column to Table
-
-**`POST /api/database/table/:name/column`**
-
-Adds a new column to an existing table.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Table name (path param) |
-| `column_name` | string | Yes | Column name (JSON body) |
-| `column_type` | string | Yes | SQL data type (JSON body) |
-| `nullable` | boolean | No | Allow NULL values (default: true) |
-| `default` | string | No | Default value expression |
-
-**Request Body:**
-```json
-{
-  "column_name": "priority",
-  "column_type": "integer",
-  "nullable": true,
-  "default": "0"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Column 'priority' added to table 'tickets'"
-}
-```
-
----
-
-## Error Responses
-
-| Status | Description |
-|--------|-------------|
-| `400` | Invalid request (malformed SQL, missing parameters) |
-| `401` | Unauthorized (missing or invalid token) |
-| `403` | Forbidden (insufficient privileges) |
-| `404` | Table not found |
-| `409` | Conflict (table/column already exists) |
-| `422` | Unprocessable Entity (invalid column type) |
-| `500` | Internal server error |
-
----
-
-## Usage Example
-
-```javascript
-// Get schema for all tables
-const schema = await fetch('/api/database/schema', {
-  headers: { 'Authorization': 'Bearer mytoken' }
-});
-
-// Query specific data
-const users = await fetch('/api/database/query', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    query: 'SELECT id, email FROM users WHERE status = $1',
-    params: ['active']
-  })
-});
-
-// Create a new table
-await fetch('/api/database/table', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    name: 'audit_log',
-    columns: [
-      { name: 'id', type: 'uuid', primary: true },
-      { name: 'action', type: 'varchar(100)', nullable: false },
-      { name: 'performed_at', type: 'timestamptz', default: 'now()' }
-    ]
-  })
-});
-```
-
----
-
-## See Also
-
-- [Database API](db-api.md) — Simple CRUD operations
-- [Reports API](reports-api.md) — Generate reports from query results
-- [Security API](security-api.md) — SQL guard and input sanitization
+- [API / database](./generated/api-database.md) — generated route inventory
+- [Database App](../07-user-interface/apps/database.md) — the suite UI over these routes
+- [Data Access](../09-security/permissions-reference.md) — how roles and field access are resolved
+- [Storage](../02-architecture-packages/gbdrive.md) — where files live, as opposed to table rows

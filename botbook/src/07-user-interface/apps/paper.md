@@ -22,73 +22,50 @@ Paper is the AI-powered writing app in General Bots Suite. Create documents, rep
 
 1. Click **+ New Doc** in the left sidebar
 2. Start typing immediately
-3. Document auto-saves as you work
+3. Save with **Ctrl/Cmd+S**; the status bar reports *Saving…* then *Saved*
 
-**Method 2: From Template**
+**Method 2: From a template**
 
-1. Click **+ New Doc**
-2. Select **From Template**
-3. Choose a template:
+The sidebar's **Quick Start** grid posts to the template endpoints
+(`botui/ui/suite/paper/partials/01_sidebar.html:65-110`):
 
-| Template | Best For |
-|----------|----------|
-| **Blank** | Starting from scratch |
-| **Report** | Business reports with sections |
-| **Letter** | Formal correspondence |
-| **Meeting Notes** | Agenda and action items |
-| **Checklist** | Task tracking |
-| **Email Template** | Reusable email formats |
-| **Project Proposal** | Pitches and proposals |
-| **Resume/CV** | Job applications |
-| **Invoice** | Billing documents |
+| Button | Endpoint | Content |
+|---|---|---|
+| **Blank** | `POST /api/ui/paper/template/blank` | empty document |
+| **Meeting** | `POST /api/ui/paper/template/meeting` | agenda and action items |
+| **To-Do** | `POST /api/ui/paper/template/todo` | checklist |
+| **Research** | `POST /api/ui/paper/template/research` | research notes |
 
-**Method 3: Ask the Bot**
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create a new document for meeting notes</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>✅ Created new document: "Meeting Notes"</p>
-      <p>I've set up a template with:</p>
-      <p>• Date and attendees section</p>
-      <p>• Agenda</p>
-      <p>• Discussion points</p>
-      <p>• Action items</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-</div>
+Two more templates are registered on the server but have no sidebar button:
+`report` and `letter` (`botpaper/src/lib.rs:54-59,83-88`).
 
 ---
 
 ### Formatting Text
 
-Use the toolbar or keyboard shortcuts to format your text:
+Use the toolbar, or type `/` in the editor to open the command menu:
 
-| Format | Toolbar | Shortcut |
-|--------|---------|----------|
-| **Bold** | B | `Ctrl+B` |
-| *Italic* | I | `Ctrl+I` |
-| Underline | U | `Ctrl+U` |
-| ~~Strikethrough~~ | S | `Ctrl+Shift+S` |
-| Heading 1 | H1 | `Ctrl+1` |
-| Heading 2 | H2 | `Ctrl+2` |
-| Heading 3 | H3 | `Ctrl+3` |
-| Bullet list | • | `Ctrl+Shift+8` |
-| Numbered list | ≡ | `Ctrl+Shift+7` |
-| Checklist | ☐ | `Ctrl+Shift+9` |
-| Link | 🔗 | `Ctrl+K` |
+| Control | What it does |
+|---|---|
+| Bold, italic, underline, strikethrough, highlight | inline formatting on the selection |
+| Text colour | colour picker in the toolbar |
+| Align left / centre / right | paragraph alignment |
+| Bullet, numbered, to-do list | list styles |
+| Link, image, table, code block, quote | insert a block |
+| `/` menu | headings 1-3, lists, quote, code, divider, callout, table and image |
+
+The toolbar markup is `botui/ui/suite/paper/partials/02_toolbar.html`; the menu
+is `partials/04_slash_menu.html`.
 
 ---
 
 ### AI Writing Assistant ✨
 
-Paper's AI assistant helps you write better and faster. Click the **✨ AI** button or type `/` to access AI features.
+Paper's AI panel offers write, summarize, expand, improve and translate on the
+current selection, plus a tone list (`paper-ai-*` keys in
+`botlib/locales/en/ui-productivity.ftl:150-169`). The panel posts to
+`/api/ui/paper/ai/{summarize,expand,improve,simplify}` and needs a configured
+LLM; without one the request fails and the text is unchanged.
 
 **Generate Content:**
 
@@ -149,7 +126,7 @@ Paper's AI assistant helps you write better and faster. Click the **✨ AI** but
 <div class="wa-chat">
   <div class="wa-message user">
     <div class="wa-bubble">
-      <p>/brainstorm topics for a blog post about productivity</p>
+      <p>/write 10 blog post ideas about productivity</p>
       <div class="wa-time">10:30</div>
     </div>
   </div>
@@ -171,132 +148,64 @@ Paper's AI assistant helps you write better and faster. Click the **✨ AI** but
 
 ### Document Organization
 
-**Folders:**
-
-Organize your documents into folders:
-
-1. Right-click in the sidebar
-2. Select **New Folder**
-3. Name your folder
-4. Drag documents into it
-
-**Search Documents:**
-
-Find documents quickly:
-
-1. Press `Ctrl+P` or click the search icon
-2. Type document name or content
-3. Press Enter to open
+The sidebar lists the account's documents and has a search box that queries
+`GET /api/ui/paper/search` as you type
+(`botui/ui/suite/paper/partials/01_sidebar.html:33-40`). The editor has no
+folder tree and no drag-and-drop: documents are flat and identified by title.
 
 ---
 
-### Collaboration
+### Export
 
-**Share a Document:**
+The **Export** button opens a modal with five formats
+(`botui/ui/suite/paper/partials/07_export_modal.html`):
 
-1. Click **Share** button
-2. Enter email addresses
-3. Set permissions
-4. Click **Send**
+| Button | Handler | Current behaviour |
+|---|---|---|
+| Markdown | `GET /api/ui/paper/export/md` | writes `users/{owner}/exports/{title}.md` |
+| HTML | `GET /api/ui/paper/export/html` | writes `users/{owner}/exports/{title}.html` |
+| Plain Text | `GET /api/ui/paper/export/txt` | strips the markup and writes `.txt` |
+| PDF | `GET /api/ui/paper/export/pdf` | placeholder: returns an alert string, writes nothing |
+| Word (.docx) | `GET /api/ui/paper/export/docx` | placeholder: returns an alert string, writes nothing |
 
-**Permissions Explained:**
-
-| Permission | Can View | Can Comment | Can Edit |
-|------------|----------|-------------|----------|
-| **View** | ✅ | ❌ | ❌ |
-| **Comment** | ✅ | ✅ | ❌ |
-| **Edit** | ✅ | ✅ | ✅ |
-
----
-
-### Export Options
-
-Export your documents to different formats:
-
-1. Click **Export ▼**
-2. Choose a format:
-
-| Format | Best For |
-|--------|----------|
-| **PDF** | Printing, sharing final versions |
-| **Word (.docx)** | Editing in Microsoft Word |
-| **Markdown (.md)** | Technical documentation |
-| **Plain Text (.txt)** | Simple text without formatting |
-| **HTML** | Web publishing |
-
-**Export Options:**
-- Include headers and footers
-- Include comments
-- Include page numbers
+The handlers read the document id from `?id=`; the modal buttons do not send
+it, and they use `hx-swap="none"`, so a click currently produces no file and no
+visible feedback. The three writing handlers are `botpaper/src/export.rs:45-162`;
+the two placeholders are `:13-43`. Exports land in the Drive `exports/` folder,
+not in the browser's download folder. The modal offers no header, footer,
+comment or page-number options.
 
 ---
 
-### Version History
+### Version history
 
-Paper automatically saves versions of your document:
-
-1. Click **⚙️** → **Version History**
-2. See all saved versions
-3. Click to preview
-4. Restore if needed
+The Paper editor has no version-history panel. Its saves write straight to the
+object store instead of going through the Files API, so the 20-revision history
+described in [File versions](../../08-rest-api-tools/files-api.md#file-versions)
+does not cover Paper documents. The Quick Note surface keeps a local history in
+the browser (`quicknote-history.js`).
 
 ---
 
 ## Keyboard Shortcuts
 
-### Text Formatting
+Only four formatting shortcuts are wired in the editor's key handler
+(`botui/ui/suite/paper/modules/01_paper_core.js:74-105`); everything else is a
+toolbar button or a `/` command.
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+B` | Bold |
-| `Ctrl+I` | Italic |
-| `Ctrl+U` | Underline |
-| `Ctrl+Shift+S` | Strikethrough |
-| `Ctrl+1` | Heading 1 |
-| `Ctrl+2` | Heading 2 |
-| `Ctrl+3` | Heading 3 |
-| `Ctrl+0` | Normal text |
+| `Ctrl/Cmd+B` | Bold |
+| `Ctrl/Cmd+I` | Italic |
+| `Ctrl/Cmd+U` | Underline |
+| `Ctrl/Cmd+S` | Save now |
+| `/` | Open the command menu |
+| `Tab` | Indent (browser default inside the editable area) |
 
-### Lists & Structure
-
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+Shift+7` | Numbered list |
-| `Ctrl+Shift+8` | Bullet list |
-| `Ctrl+Shift+9` | Checklist |
-| `Tab` | Indent |
-| `Shift+Tab` | Outdent |
-
-### Editing
-
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+Z` | Undo |
-| `Ctrl+Y` | Redo |
-| `Ctrl+C` | Copy |
-| `Ctrl+X` | Cut |
-| `Ctrl+V` | Paste |
-| `Ctrl+A` | Select all |
-| `Ctrl+F` | Find |
-| `Ctrl+H` | Find and replace |
-
-### Navigation
-
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+P` | Quick open document |
-| `Ctrl+S` | Save (auto-saves anyway) |
-| `Ctrl+N` | New document |
-| `Ctrl+W` | Close document |
-| `Escape` | Close dialog/menu |
-
-### AI Features
-
-| Shortcut | Action |
-|----------|--------|
-| `/` | Open AI command menu |
-| `Ctrl+Shift+A` | AI improve selection |
-| `Ctrl+Shift+G` | Generate content |
+The toolbar advertises `Ctrl+Z` for undo and `Ctrl+Y` for redo
+(`partials/02_toolbar.html:12-24`); those are the browser's own editing
+commands. There is no shortcut for headings, lists, links or AI actions — use
+the toolbar or type `/`.
 
 ---
 
@@ -320,7 +229,7 @@ Paper automatically saves versions of your document:
 
 💡 **Use `/` commands** for quick AI assistance
 
-💡 **Set up folders** to keep documents organized
+💡 **Search the sidebar** to find a document by title — there is no folder tree
 
 ### AI Tips
 
@@ -382,187 +291,91 @@ Paper automatically saves versions of your document:
 
 ---
 
-### Can't share document
+### Can't share a document
 
-**Possible causes:**
-1. No sharing permissions
-2. Invalid email address
-3. Document not saved
-
-**Solution:**
-1. Check if you're the document owner
-2. Verify email addresses are correct
-3. Wait for document to save (check status bar)
-4. Contact administrator if sharing is restricted
+Paper has no share control and no per-document permission model. To give another
+person a document, export it (Markdown, HTML or plain text) and share the file,
+or share the Drive file that holds it
+([Files API](../../08-rest-api-tools/files-api.md#sharing-with-people)).
 
 ---
 
-### Export fails
+### Export does nothing
 
-**Possible causes:**
-1. Document too large
-2. Special characters causing issues
-3. Browser blocking download
+**Cause:** the export buttons in the modal do not send the document id and use
+`hx-swap="none"`, so the handler cannot find the document and its alert is never
+inserted into the page.
 
-**Solution:**
-1. Try exporting a smaller section first
-2. Remove any unusual characters or images
-3. Check browser download settings
-4. Try a different export format
+**What to do:** read the exported copies the handlers can write
+(`users/{owner}/exports/`) with a direct call that includes `?id=<document-id>`,
+or copy the text out of the editor. PDF and Word export are placeholders.
 
 ---
 
 ## User Storage
 
-Paper documents are stored in your personal `.gbusers` folder within the bot's `.gbdrive` storage. This ensures your documents are private and accessible only to you.
+Paper documents live in the bot's Drive bucket under the verified owner's
+prefix: `users/{owner}/papers/current/` for the working copy and
+`users/{owner}/papers/named/{title}/` for a named copy with `metadata.json`
+(`botpaper/src/storage.rs:1-80`). `{owner}` is the verified user id resolved by
+`PaperUser`, never an email, phone number or header supplied by the caller
+(#2137). The same signed-in account therefore sees the same documents on every
+device.
 
-### Storage Structure
+The bucket, the two bucket layouts and the per-user scope are documented once,
+in [.gbdrive File Storage](../../02-architecture-packages/gbdrive.md#per-user-files-two-separate-scopes).
+There is no `.gbusers` directory in any layout.
+
+### Storage structure
 
 ```
-mybot.gbai/
-  mybot.gbdrive/
-    users/
-      your.email@example.com/      # Your user folder
-        papers/
-          current/                 # Working documents (auto-saved)
-            untitled-1.md
-            meeting-notes.md
-          named/                   # Saved documents
-            quarterly-report/
-              document.md
-              metadata.json
-            project-proposal/
-              document.md
-              metadata.json
-        exports/                   # Exported files (PDF, DOCX, etc.)
-          quarterly-report.pdf
-          project-proposal.docx
+{bot bucket}/
+  users/{owner}/papers/
+    current/
+      {document-id}.md           # working copy (autosave)
+    named/{title}/
+      document.md                # named copy
+      metadata.json              # id, title, timestamps, word count
+  users/{owner}/exports/
+    {title}.md | .html | .txt    # files written by Export
 ```
 
-### Storage Types
+| Type | Location |
+|---|---|
+| Current | `users/{owner}/papers/current/{id}.md` |
+| Named | `users/{owner}/papers/named/{title}/document.md` + `metadata.json` |
+| Export | `users/{owner}/exports/{title}.{md,html,txt}` |
 
-| Type | Location | Description |
-|------|----------|-------------|
-| **Current** | `papers/current/` | Auto-saved working documents. These are drafts being actively edited. |
-| **Named** | `papers/named/{name}/` | Explicitly saved documents with metadata. Each gets its own folder. |
-| **Exports** | `exports/` | Generated export files (PDF, Word, HTML, etc.) |
+A title is lowercased, stripped of `/\:*?"<>|` and truncated to 50 characters
+before it becomes a folder name (`storage.rs:46-70`).
 
-### Auto-Save Behavior
+### Saving
 
-Paper auto-saves your work every 30 seconds to `papers/current/`. When you explicitly save with a title:
+- **Ctrl/Cmd+S** posts to `POST /api/ui/paper/save` and reports *Saving…* then
+  *Saved* in the status bar (`01_paper_core.js:286-310`).
+- **Autosave** posts to `POST /api/ui/paper/autosave`, which always writes the
+  non-named `current/` copy (`botpaper/src/handlers.rs:247-265`); the editor
+  invokes it when it applies a document delta (`13_delta.js:68-105`). There is
+  no fixed-interval timer.
+- A failed save leaves the indicator as a retry control rather than silently
+  dropping the change (`13_delta.js:104-109`).
 
-1. Document moves from `current/` to `named/{title}/`
-2. Metadata file is created with title, timestamps, and word count
-3. Original draft in `current/` is removed
+### Getting documents back
 
-### Accessing Your Documents
-
-Your documents follow you across sessions and devices. As long as you're logged in with the same email or phone number, you'll see all your documents.
-
-**From the UI:**
-- Documents appear in the sidebar automatically
-- Search finds documents by title
-- Recent documents shown first
-
-**From BASIC scripts:**
-```basic
-' Read your document
-content = READ USER DRIVE "papers/named/my-report/document.md"
-
-' List your papers
-papers = LIST USER DRIVE "papers/named/"
-```
-
-### Storage Limits
-
-Default limits per user (configurable by administrator):
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| Total storage | 100 MB | Maximum storage per user |
-| File size | 5 MB | Maximum single document |
-| File count | 500 | Maximum number of documents |
+Documents are listed from Drive by the app (`/api/ui/paper/list`), so they
+survive a reload, a restart and a different device. The app's endpoints are
+listed in [Paper API](../../08-rest-api-tools/paper-api.md).
 
 ---
 
-## BASIC Integration
+## Automation
 
-Control Paper from your bot dialogs:
-
-### Create a Document
-
-```botserver/docs/src/07-user-interface/apps/paper-create.basic
-doc = CREATE DOCUMENT "Project Notes"
-doc.content = "Meeting notes from " + TODAY
-
-SAVE DOCUMENT doc
-TALK "Document created: " + doc.id
-```
-
-### Generate Content with AI
-
-```botserver/docs/src/07-user-interface/apps/paper-generate.basic
-HEAR topic AS TEXT "What should I write about?"
-
-content = GENERATE TEXT "Write a brief introduction about " + topic
-
-doc = CREATE DOCUMENT topic
-doc.content = content
-SAVE DOCUMENT doc
-
-TALK "I've created a document about " + topic
-TALK "Here's a preview:"
-TALK LEFT(content, 200) + "..."
-```
-
-### Export a Document
-
-```botserver/docs/src/07-user-interface/apps/paper-export.basic
-HEAR docName AS TEXT "Which document should I export?"
-
-doc = FIND DOCUMENT docName
-
-IF doc IS NOT NULL THEN
-    pdf = EXPORT DOCUMENT doc AS "PDF"
-    TALK "Here's your PDF:"
-    SEND FILE pdf
-ELSE
-    TALK "Document not found"
-END IF
-```
-
-### Search Documents
-
-```botserver/docs/src/07-user-interface/apps/paper-search.basic
-HEAR query AS TEXT "What are you looking for?"
-
-results = SEARCH DOCUMENTS query
-
-IF COUNT(results) > 0 THEN
-    TALK "I found " + COUNT(results) + " documents:"
-    FOR EACH doc IN results
-        TALK "- " + doc.title
-    NEXT
-ELSE
-    TALK "No documents found matching '" + query + "'"
-END IF
-```
-
-### Summarize a Document
-
-```botserver/docs/src/07-user-interface/apps/paper-summarize.basic
-HEAR docName AS TEXT "Which document should I summarize?"
-
-doc = FIND DOCUMENT docName
-
-IF doc IS NOT NULL THEN
-    summary = SUMMARIZE doc.content
-    TALK "Summary of '" + doc.title + "':"
-    TALK summary
-ELSE
-    TALK "Document not found"
-END IF
-```
+No Paper BASIC keyword is registered: searching the keyword registry for
+`CREATE DOCUMENT`, `SAVE DOCUMENT`, `FIND DOCUMENT`, `SEARCH DOCUMENTS`,
+`SUMMARIZE` or `READ USER DRIVE` returns nothing. A dialog that needs to
+create or read a Paper document calls the app's own `/api/ui/paper/*` endpoints
+([Paper API](../../08-rest-api-tools/paper-api.md)); there is no chat-native
+primitive for it today.
 
 ---
 
