@@ -1,6 +1,6 @@
 use super::*;
-use botschema::{calendar_events, calendars};
 use crate::conflicts::html_escape;
+use botschema::{calendar_events, calendars};
 
 #[derive(Debug, Deserialize, Default)]
 pub struct EventsQuery {
@@ -11,7 +11,7 @@ pub struct EventsQuery {
 }
 
 pub async fn ui_events_list(
-        headers: axum::http::HeaderMap,
+    headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
     Query(query): Query<EventsQuery>,
 ) -> Html<String> {
@@ -114,13 +114,13 @@ hx-get="/api/ui/calendar/events/{}" hx-target="#event-detail" hx-swap="innerHTML
 Create Event
 </button>
 </div>"##
-            .to_string(),
+                .to_string(),
         ),
     }
 }
 
 pub async fn ui_event_detail(
-        headers: axum::http::HeaderMap,
+    headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
     Path(id): Path<Uuid>,
 ) -> Html<String> {
@@ -180,18 +180,22 @@ pub async fn ui_event_detail(
                 )
             };
 
-            let attendees_list: Vec<String> = serde_json::from_value(attendees).unwrap_or_else(
-                |error| {
+            let attendees_list: Vec<String> =
+                serde_json::from_value(attendees).unwrap_or_else(|error| {
                     log::warn!("Failed to parse calendar attendees: {error}");
                     Vec::new()
-                },
-            );
+                });
             let attendees_html = if attendees_list.is_empty() {
                 "<p>No attendees</p>".to_string()
             } else {
                 attendees_list
                     .iter()
-                    .map(|a| format!(r##"<span class="attendee-badge">{}</span>"##, html_escape(a)))
+                    .map(|a| {
+                        format!(
+                            r##"<span class="attendee-badge">{}</span>"##,
+                            html_escape(a)
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .join("")
             };
@@ -241,7 +245,7 @@ pub async fn ui_event_detail(
             r##"<div class="empty-state">
 <p>Event not found</p>
 </div>"##
-            .to_string(),
+                .to_string(),
         ),
     }
 }
@@ -402,7 +406,7 @@ pub async fn ui_upcoming_events(
 <span class="upcoming-time">Create your first event</span>
 </div>
 </div>"##
-            .to_string(),
+                .to_string(),
         ),
     }
 }

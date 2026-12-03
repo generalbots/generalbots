@@ -163,8 +163,14 @@ mod tests {
             <C:comp-filter name="VEVENT"><C:time-range start="20260901T000000Z" end="20261001T000000Z"/>
             </C:comp-filter></C:comp-filter></C:filter></C:calendar-query>"#;
         let (start, end) = parse_time_range(body);
-        assert_eq!(start.map(|value| value.to_rfc3339()), Some("2026-09-01T00:00:00+00:00".to_string()));
-        assert_eq!(end.map(|value| value.to_rfc3339()), Some("2026-10-01T00:00:00+00:00".to_string()));
+        assert_eq!(
+            start.map(|value| value.to_rfc3339()),
+            Some("2026-09-01T00:00:00+00:00".to_string())
+        );
+        assert_eq!(
+            end.map(|value| value.to_rfc3339()),
+            Some("2026-10-01T00:00:00+00:00".to_string())
+        );
     }
 
     #[test]

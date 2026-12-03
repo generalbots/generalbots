@@ -247,10 +247,15 @@ pub async fn new_calendar_form() -> Html<String> {
 
 pub fn configure_calendar_routes() -> Router<Arc<DbPool>> {
     Router::new()
-        .route("/api/calendar/calendars", get(list_calendars_db).post(create_calendar))
+        .route(
+            "/api/calendar/calendars",
+            get(list_calendars_db).post(create_calendar),
+        )
         .route(
             "/api/calendar/calendars/:id",
-            get(get_calendar).put(update_calendar).delete(delete_calendar),
+            get(get_calendar)
+                .put(update_calendar)
+                .delete(delete_calendar),
         )
         .route("/api/calendar/calendars/:id/share", post(share_calendar))
         .route("/api/calendar/calendars/:id/export", get(export_ical))
@@ -262,6 +267,7 @@ pub fn configure_calendar_routes() -> Router<Arc<DbPool>> {
         )
         .route(API_CALENDAR_UPCOMING_JSON, get(upcoming_events_api))
         .route("/api/calendar/events/:id/rsvp", post(rsvp_event))
+        .route("/api/calendar/events/:id/notify", post(notify_event))
         .route("/api/calendar/events/:id/attendees", get(list_attendees))
         .route("/api/calendar/conflicts", post(check_conflicts_api))
 }

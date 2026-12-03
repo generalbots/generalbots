@@ -169,11 +169,9 @@ async fn calendar_resource(
 
     match method.as_str() {
         "OPTIONS" => options_response(),
-        "GET" | "HEAD" => {
-            super::caldav_calendar(State(state), headers, Path(calendar_id))
-                .await
-                .into_response()
-        }
+        "GET" | "HEAD" => super::caldav_calendar(State(state), headers, Path(calendar_id))
+            .await
+            .into_response(),
         "PROPFIND" => {
             if !authenticated(&headers) {
                 return challenge();
@@ -185,11 +183,19 @@ async fn calendar_resource(
             };
             let mut responses = crate::caldav_store::calendar_response(&calendar);
             if depth_of(&headers) != 0 {
-                let events =
-                    match load_events(&state, &headers, calendar_uuid, None, None, Vec::new()).await {
-                        Ok(events) => events,
-                        Err(error) => return error.into_response(),
-                    };
+                let events = match load_events(
+                    &state,
+                    &headers,
+                    calendar_uuid,
+                    None,
+                    None,
+                    Vec::new(),
+                )
+                .await
+                {
+                    Ok(events) => events,
+                    Err(error) => return error.into_response(),
+                };
                 for event in &events {
                     responses.push_str(&crate::caldav_store::event_response(
                         calendar_uuid,
@@ -213,12 +219,19 @@ async fn calendar_resource(
                 .iter()
                 .filter_map(|href| caldav_xml::event_id_from_href(href))
                 .collect();
-            let events =
-                match load_events(&state, &headers, calendar_uuid, time_min, time_max, wanted).await
-                {
-                    Ok(events) => events,
-                    Err(error) => return error.into_response(),
-                };
+            let events = match load_events(
+                &state,
+                &headers,
+                calendar_uuid,
+                time_min,
+                time_max,
+                wanted,
+            )
+            .await
+            {
+                Ok(events) => events,
+                Err(error) => return error.into_response(),
+            };
             let mut responses = String::new();
             for event in &events {
                 responses.push_str(&crate::caldav_store::event_response(
@@ -251,11 +264,9 @@ async fn event_resource(
 ) -> Response {
     match method.as_str() {
         "OPTIONS" => options_response(),
-        "GET" | "HEAD" => {
-            super::caldav_event(State(state), headers, Path((calendar_id, resource)))
-                .await
-                .into_response()
-        }
+        "GET" | "HEAD" => super::caldav_event(State(state), headers, Path((calendar_id, resource)))
+            .await
+            .into_response(),
         "PROPFIND" => {
             if !authenticated(&headers) {
                 return challenge();

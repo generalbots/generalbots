@@ -11,6 +11,12 @@ botlib = { workspace = true, features = ["database"] }
 axum = { workspace = true, features = ["ws", "multipart", "macros"] }
 botschema = { workspace = true, features = ["calendar"] }
 botsecurity-core = { workspace = true }
+# iMIP invitations (#3117): the transport reads the same mailbox settings the
+# chat `SEND MAIL` keyword resolves (Vault `gbo/{bot}/email` → `gbo/email` → env)
+# and delivers the `text/calendar` part with the platform's lettre stack.
+botcoresecrets = { workspace = true }
+lettre = { workspace = true }
+mailparse = { workspace = true }
 chrono = { workspace = true, features = ["serde", "clock"] }
 diesel = { workspace = true, features = ["postgres", "r2d2", "uuid", "chrono", "serde_json"] }
 icalendar = { workspace = true }

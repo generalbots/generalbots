@@ -1,6 +1,6 @@
 use super::*;
-use botschema::calendar_events;
 use crate::conflicts::html_escape;
+use botschema::calendar_events;
 
 /// Pure tenant-ownership predicate for the calendar HTMX fragment reads (issue
 /// #2898). The unfiltered fragments used to list every tenant's calendars and
@@ -56,7 +56,7 @@ pub struct MonthQuery {
 }
 
 pub async fn ui_month_view(
-        headers: axum::http::HeaderMap,
+    headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
     Query(query): Query<MonthQuery>,
 ) -> Html<String> {
@@ -124,7 +124,10 @@ pub async fn ui_month_view(
                     .take(3)
                     .map(|(_, _, _, color)| {
                         let c = color.clone().unwrap_or_else(|| "#3b82f6".to_string());
-                        format!(r##"<span class="event-dot" style="background: {};"></span>"##, html_escape(&c))
+                        format!(
+                            r##"<span class="event-dot" style="background: {};"></span>"##,
+                            html_escape(&c)
+                        )
                     })
                     .collect();
 
@@ -167,7 +170,7 @@ hx-get="/api/ui/calendar/day?date={}" hx-target="#day-events">
             r##"<div class="empty-state">
 <p>Could not load calendar</p>
 </div>"##
-            .to_string(),
+                .to_string(),
         ),
     }
 }
@@ -178,7 +181,7 @@ pub struct DayQuery {
 }
 
 pub async fn ui_day_events(
-        headers: axum::http::HeaderMap,
+    headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
     Query(query): Query<DayQuery>,
 ) -> Html<String> {
@@ -206,9 +209,14 @@ pub async fn ui_day_events(
                 calendar_events::color,
                 calendar_events::all_day,
             ))
-            .load::<(Uuid, String, DateTime<Utc>, DateTime<Utc>, Option<String>, bool)>(
-                &mut conn,
-            )
+            .load::<(
+                Uuid,
+                String,
+                DateTime<Utc>,
+                DateTime<Utc>,
+                Option<String>,
+                bool,
+            )>(&mut conn)
             .ok()
     })
     .await
@@ -235,7 +243,10 @@ hx-get="/api/ui/calendar/events/{}" hx-target="#event-detail">
 <span class="event-time">{}</span>
 <span class="event-title">{}</span>
 </div>"##,
-                        html_escape(&event_color), id, time_str, html_escape(title)
+                        html_escape(&event_color),
+                        id,
+                        time_str,
+                        html_escape(title)
                     )
                 })
                 .collect();
@@ -384,10 +395,7 @@ pub fn configure_calendar_ui_routes() -> Router<Arc<DbPool>> {
         .route("/api/ui/calendar/new-calendar", get(ui_new_calendar_form))
         // The suite's "Add calendar" button uses this spelling; without the
         // alias it fell through to default-deny 404 and no dialog appeared.
-        .route(
-            "/api/ui/calendar/calendars/new",
-            get(ui_new_calendar_form),
-        )
+        .route("/api/ui/calendar/calendars/new", get(ui_new_calendar_form))
 }
 
 #[cfg(test)]
@@ -404,9 +412,15 @@ mod fragment_scope_tests {
     fn two_tenants_cannot_see_each_others_rows() {
         let (alice_org, alice_bot) = (Uuid::from_u128(1), Uuid::from_u128(2));
         let (bob_org, bob_bot) = (Uuid::from_u128(3), Uuid::from_u128(4));
-        assert!(!fragment_row_in_scope(alice_org, alice_bot, bob_org, bob_bot));
-        assert!(!fragment_row_in_scope(bob_org, bob_bot, alice_org, alice_bot));
-        assert!(fragment_row_in_scope(alice_org, alice_bot, alice_org, alice_bot));
+        assert!(!fragment_row_in_scope(
+            alice_org, alice_bot, bob_org, bob_bot
+        ));
+        assert!(!fragment_row_in_scope(
+            bob_org, bob_bot, alice_org, alice_bot
+        ));
+        assert!(fragment_row_in_scope(
+            alice_org, alice_bot, alice_org, alice_bot
+        ));
     }
 
     #[test]

@@ -144,6 +144,12 @@ pub async fn create_event(
     let owner_id = Uuid::nil();
     let now = Utc::now();
 
+    // #3117 — the organizer is the authenticated sender, resolved server-side.
+    // The form's `organizer: "user"` and the old `owner_id` UUID were not
+    // addresses, so no external client could reply to the invitation.
+    let organizer = organizer_for_input(&input.organizer, &headers);
+    let organizer_email = organizer.as_ref().map(|value| value.email.clone());
+
     // #2894 — a client-supplied calendar id must resolve to a calendar inside
     // the caller's verified org/bot/branch before an event may reference it.
     let calendar_id = match input.calendar_id {
@@ -159,6 +165,9 @@ pub async fn create_event(
     } else {
         serde_json::json!([])
     };
+
+    let mut metadata = serde_json::json!({});
+    stamp_metadata(&mut metadata, 0, organizer_email.as_deref());
 
     let new_event = CalendarEventRecord {
         id: Uuid::new_v4(),
@@ -182,7 +191,7 @@ pub async fn create_event(
         reminders,
         attendees: serde_json::to_value(&input.attendees).unwrap_or(serde_json::json!([])),
         conference_data: None,
-        metadata: serde_json::json!({}),
+        metadata,
         created_at: now,
         updated_at: now,
     };
@@ -205,6 +214,8 @@ pub async fn create_event(
     crate::invitations::sync_attendees(&state, event_record.id, &input.attendees, false);
 
     let event = record_to_event(event_record);
+    let draft = invite_draft(&event, organizer, ImipMethod::Request, 0, Utc::now());
+    spawn_invite_delivery(draft, bot_id, "invitation");
     info!("Created calendar event: {} ({})", event.title, event.id);
     Ok(Json(event))
 }
@@ -218,6 +229,11 @@ pub async fn update_event(
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
+
+    // #3117 — the organizer is resolved server-side and the previous address is
+    // preserved when the caller has none, so an update never loses it.
+    let organizer = organizer_for_input(&input.organizer, &headers);
+    let organizer_for_update = organizer.clone();
 
     // #2894 — validate a client-supplied calendar reference before any write.
     // A nil value keeps the event's current calendar (no cross-tenant move).
@@ -246,6 +262,20 @@ pub async fn update_event(
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
             .ok_or(StatusCode::NOT_FOUND)?;
 
+        // A material change must reach the guests as a new SEQUENCE, so their
+        // client replaces its copy instead of ignoring the update.
+        let previous = event.clone();
+        let changed = material_change(&previous, &input);
+        let sequence = if changed {
+            sequence_from_metadata(&previous.metadata).saturating_add(1)
+        } else {
+            sequence_from_metadata(&previous.metadata)
+        };
+        let organizer_email = organizer_for_update
+            .as_ref()
+            .map(|value| value.email.clone())
+            .or_else(|| organizer_from_metadata(&previous.metadata));
+
         event.title = input.title;
         event.description = input.description;
         event.location = input.location;
@@ -259,6 +289,7 @@ pub async fn update_event(
                 serde_json::json!([{"minutes_before": minutes, "type": "notification"}]);
         }
         event.updated_at = Utc::now();
+        stamp_metadata(&mut event.metadata, sequence, organizer_email.as_deref());
 
         if let Some(calendar_id) = target_calendar_id {
             event.calendar_id = calendar_id;
@@ -269,15 +300,19 @@ pub async fn update_event(
             .execute(&mut conn)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-        Ok::<_, StatusCode>(event)
+        Ok::<_, StatusCode>((event, sequence, changed))
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let updated = result?;
+    let (updated, sequence, changed) = result?;
     crate::invitations::sync_attendees(&state, id, &updated_attendees, true);
 
     let event = record_to_event(updated);
+    if changed {
+        let draft = invite_draft(&event, organizer, ImipMethod::Request, sequence, Utc::now());
+        spawn_invite_delivery(draft, bot_id, "update");
+    }
     info!("Updated calendar event: {} ({})", event.title, event.id);
     Ok(Json(event))
 }
@@ -292,6 +327,20 @@ pub async fn delete_event(
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        // Read the event first: a cancellation needs its UID, guests and
+        // sequence, which are gone once the row is deleted (#3117).
+        let found = calendar_events::table
+            .filter(calendar_events::org_id.eq(org_id))
+            .filter(calendar_events::bot_id.eq(bot_id))
+            .find(id)
+            .first::<CalendarEventRecord>(&mut conn)
+            .optional()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let Some(record) = found else {
+            return Ok::<_, StatusCode>((StatusCode::NOT_FOUND, None));
+        };
+        let sequence = sequence_from_metadata(&record.metadata).saturating_add(1);
+
         let deleted = diesel::delete(
             calendar_events::table
                 .filter(calendar_events::org_id.eq(org_id))
@@ -303,15 +352,27 @@ pub async fn delete_event(
 
         if deleted > 0 {
             info!("Deleted calendar event: {id}");
-            Ok::<_, StatusCode>(StatusCode::NO_CONTENT)
+            Ok((StatusCode::NO_CONTENT, Some((record, sequence))))
         } else {
-            Ok(StatusCode::NOT_FOUND)
+            Ok((StatusCode::NOT_FOUND, None))
         }
     })
     .await;
 
     match result {
-        Ok(Ok(status)) => status,
+        Ok(Ok((status, Some((record, sequence))))) => {
+            let event = record_to_event(record);
+            let draft = invite_draft(
+                &event,
+                organizer_for_event(&headers, &event),
+                ImipMethod::Cancel,
+                sequence,
+                Utc::now(),
+            );
+            spawn_invite_delivery(draft, bot_id, "cancellation");
+            status
+        }
+        Ok(Ok((status, None))) => status,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }

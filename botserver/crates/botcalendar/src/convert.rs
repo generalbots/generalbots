@@ -1,4 +1,5 @@
 use super::*;
+use icalendar::Alarm;
 
 impl CalendarEvent {
     pub fn to_ical(&self) -> IcalEvent {
@@ -15,7 +16,11 @@ impl CalendarEvent {
             event.location(loc);
         }
 
-        event.add_property("ORGANIZER", format!("mailto:{}", self.organizer));
+        // The organizer must be an address; a UUID (the old `owner_id`) or the
+        // literal `"user"` produced a CAL-ADDRESS no client can reply to.
+        if valid_email(&self.organizer) {
+            event.add_property("ORGANIZER", format!("mailto:{}", self.organizer));
+        }
 
         // ATTENDEE is a multi-valued property: `add_property` overwrites the
         // previous value, so an event with two guests exported only the last
@@ -28,8 +33,14 @@ impl CalendarEvent {
             event.add_property("RRULE", rrule);
         }
 
-        if let Some(minutes) = self.reminder_minutes {
-            event.add_property("VALARM", format!("-PT{minutes}M"));
+        // RFC 5545 §3.6.6 — VALARM is a nested component with ACTION and
+        // TRIGGER. A bare `VALARM` property made the exported file invalid for
+        // strict clients (#3117).
+        if let Some(minutes) = self.reminder_minutes.filter(|value| *value > 0) {
+            event.alarm(Alarm::display(
+                &self.title,
+                Duration::minutes(-i64::from(minutes)),
+            ));
         }
 
         event.done()
@@ -52,10 +63,24 @@ impl CalendarEvent {
             start_time,
             end_time,
             location: ical.get_location().map(String::from),
-            attendees: Vec::new(),
+            // #3117 — an imported invitation keeps its guest list, recurrence
+            // and reminder; dropping them made a round trip lose state.
+            attendees: ical
+                .get_attendees()
+                .into_iter()
+                .map(|attendee| {
+                    attendee
+                        .cal_address
+                        .trim()
+                        .trim_start_matches("mailto:")
+                        .to_ascii_lowercase()
+                })
+                .filter(|email| valid_email(email))
+                .collect(),
             organizer: organizer.to_string(),
-            reminder_minutes: None,
-            recurrence: None,
+            sequence: 0,
+            reminder_minutes: reminder_minutes(ical),
+            recurrence: ical.property_value("RRULE").map(String::from),
             all_day: false,
             status: "confirmed".to_string(),
             color: None,
@@ -63,6 +88,18 @@ impl CalendarEvent {
             updated_at: Utc::now(),
         })
     }
+}
+
+/// Reads the first display alarm's relative trigger (`-PT15M`) as minutes.
+fn reminder_minutes(event: &IcalEvent) -> Option<i32> {
+    event.components().iter().find_map(|component| {
+        let trigger = component.property_value("TRIGGER")?.trim();
+        let minutes = trigger
+            .strip_prefix("-PT")
+            .or_else(|| trigger.strip_prefix("PT"))?
+            .strip_suffix('M')?;
+        minutes.parse::<i32>().ok().filter(|value| *value > 0)
+    })
 }
 
 pub(crate) fn date_perhaps_time_to_utc(dpt: DatePerhapsTime) -> Option<DateTime<Utc>> {
@@ -82,14 +119,13 @@ pub(crate) fn date_perhaps_time_to_utc(dpt: DatePerhapsTime) -> Option<DateTime<
 }
 
 pub(crate) fn record_to_event(record: CalendarEventRecord) -> CalendarEvent {
-    let attendees: Vec<String> = serde_json::from_value(record.attendees.clone()).unwrap_or_else(
-        |error| {
+    let attendees: Vec<String> =
+        serde_json::from_value(record.attendees.clone()).unwrap_or_else(|error| {
             log::warn!("Failed to parse calendar attendees: {error}");
             Vec::new()
-        },
-    );
-    let reminders: Vec<serde_json::Value> =
-        serde_json::from_value(record.reminders.clone()).unwrap_or_else(|error| {
+        });
+    let reminders: Vec<serde_json::Value> = serde_json::from_value(record.reminders.clone())
+        .unwrap_or_else(|error| {
             log::warn!("Failed to parse calendar reminders: {error}");
             Vec::new()
         });
@@ -108,7 +144,8 @@ pub(crate) fn record_to_event(record: CalendarEventRecord) -> CalendarEvent {
         end_time: record.end_time,
         location: record.location,
         attendees,
-        organizer: record.owner_id.to_string(),
+        organizer: organizer_from_metadata(&record.metadata).unwrap_or_default(),
+        sequence: sequence_from_metadata(&record.metadata),
         reminder_minutes,
         recurrence: record.recurrence_rule,
         all_day: record.all_day,
@@ -162,7 +199,6 @@ pub fn get_bot_context_from_secrets(secrets: &dyn SecretsProvider) -> (Uuid, Uui
     )
 }
 
-
 #[cfg(test)]
 #[path = "convert_tests.rs"]
 mod convert_tests;
@@ -170,7 +206,10 @@ mod convert_tests;
 /// Resolves the caller's (org_id, bot_id) scope from request headers with a
 /// graceful fallback to the global nil scope when the DB is unreachable —
 /// keeps read-only calendar UI fragments working for anonymous sessions.
-pub(crate) fn scope_from_headers(state: &Arc<DbPool>, headers: &axum::http::HeaderMap) -> (Uuid, Uuid) {
+pub(crate) fn scope_from_headers(
+    state: &Arc<DbPool>,
+    headers: &axum::http::HeaderMap,
+) -> (Uuid, Uuid) {
     match state.get() {
         Ok(mut conn) => resolve_scope(headers, &mut conn),
         Err(_) => (Uuid::nil(), Uuid::nil()),
