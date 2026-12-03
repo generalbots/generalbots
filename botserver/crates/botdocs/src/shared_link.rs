@@ -311,14 +311,18 @@ mod tests {
     fn absent_or_enabled_download_policy_keeps_role_behaviour() {
         let now = chrono::Utc::now();
         let token = minted_token();
+        // #2253/#2840 — every minted role, `viewer` included, carries the
+        // read capability: the read-only enforcement is the response flag plus
+        // the viewer page's sanitizer, not the absence of the body. Only an
+        // unrecognised role is denied.
         for policy in [None, Some(true)] {
-            for role in ["commenter", "editor", "owner"] {
+            for role in ["viewer", "commenter", "editor", "owner"] {
                 assert_eq!(
                     body_for_link(&token, role, policy, None, now, SOURCE),
                     SOURCE
                 );
             }
-            for role in ["viewer", "guest"] {
+            for role in ["guest", "reader"] {
                 assert_eq!(body_for_link(&token, role, policy, None, now, SOURCE), "");
             }
         }
