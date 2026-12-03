@@ -197,5 +197,5 @@ ws.send(JSON.stringify({ type: 'resize', cols: 120, rows: 40 }));
 
 ## See Also
 
-- [Security API](security-api.md) — Command execution security and SafeCommand
+- [Input Guardrails](../09-security/input-guardrails.md) — command execution security and SafeCommand
 - [System API](system-api.md) — System status and version checks

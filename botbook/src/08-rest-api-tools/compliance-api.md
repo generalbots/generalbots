@@ -541,5 +541,5 @@ GET  /api/compliance/export                      # CSV report download
 ## See Also
 
 - [Legal / LGPD API](./legal-api.md) — data protection and consent
-- [Security API](./security-api.md) — application security endpoints
+- [User Security API](./user-security.md) — sign-in, sessions and access control
 - [Audit routes](./generated/api-admin.md) — system-wide audit trails

@@ -237,4 +237,4 @@ await fetch('/api/setup/configure', {
 
 - [Git API](git-api.md) — Version control and deployment
 - [Monitoring API](monitoring-api.md) — System health and metrics
-- [Security API](security-api.md) — Security configuration
+- [User Security API](user-security.md) — sign-in, sessions, roles and tokens

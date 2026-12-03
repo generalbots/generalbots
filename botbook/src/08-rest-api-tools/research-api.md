@@ -1,615 +1,310 @@
-# Research API 🟡 BETA
-
-> **API for managing research collections, web search, content summarization, and deep research workflows.**
-
----
-
-## Base URL
-
-```
-/api/ui/research
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Endpoints
-
-### List Collections
-
-**`GET /api/ui/research/collections`**
-
-Returns all research collections.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Items per page (default: 20) |
-| `sort` | string | No | Sort: `created_at`, `updated_at`, `name`, `item_count` |
-| `order` | string | No | `asc` or `desc` (default: `desc`) |
-
-**Response:**
-```json
-{
-  "collections": [
-    {
-      "id": "uuid-string",
-      "name": "Market Analysis Q1",
-      "description": "Research on Q1 market trends and competitor analysis",
-      "item_count": 24,
-      "source_count": 18,
-      "created_at": "2026-01-10T09:00:00Z",
-      "updated_at": "2026-01-20T14:30:00Z",
-      "tags": ["market", "q1", "competitors"]
-    }
-  ],
-  "total": 8
-}
-```
-
----
-
-### Create Collection
-
-**`POST /api/ui/research/collections/new`**
-
-Creates a new research collection.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Collection name |
-| `description` | string | No | Collection description |
-| `tags` | array | No | Array of tag strings |
-
-**Request Body:**
-```json
-{
-  "name": "AI in Healthcare",
-  "description": "Research on artificial intelligence applications in healthcare",
-  "tags": ["ai", "healthcare", "medical"]
-}
-```
-
-**Response:**
-```json
-{
-  "id": "uuid-string",
-  "name": "AI in Healthcare",
-  "description": "Research on artificial intelligence applications in healthcare",
-  "item_count": 0,
-  "created_at": "2026-01-20T15:00:00Z",
-  "tags": ["ai", "healthcare", "medical"]
-}
-```
-
----
-
-### Get Collection
-
-**`GET /api/ui/research/collections/:id`**
-
-Returns a collection with all its items.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string (path) | Yes | Collection ID |
-
-**Response:**
-```json
-{
-  "id": "uuid-string",
-  "name": "Market Analysis Q1",
-  "description": "Research on Q1 market trends and competitor analysis",
-  "items": [
-    {
-      "id": "item-uuid",
-      "type": "webpage",
-      "title": "Q1 Market Trends Report",
-      "url": "https://example.com/report",
-      "summary": "Market grew 12% in Q1 driven by...",
-      "source": "web_search",
-      "added_at": "2026-01-12T10:00:00Z",
-      "tags": ["trends", "growth"]
-    },
-    {
-      "id": "item-uuid-2",
-      "type": "note",
-      "title": "Key Competitor Analysis",
-      "content": "Main competitors include...",
-      "source": "manual",
-      "added_at": "2026-01-15T14:00:00Z"
-    }
-  ],
-  "item_count": 24,
-  "tags": ["market", "q1", "competitors"],
-  "created_at": "2026-01-10T09:00:00Z",
-  "updated_at": "2026-01-20T14:30:00Z"
-}
-```
-
----
-
-### Search
-
-**`POST /api/ui/research/search`**
-
-Search across all research collections and items.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `query` | string | Yes | Search query |
-| `collection_id` | string | No | Limit to specific collection |
-| `type` | string | No | Filter: `webpage`, `note`, `document`, `all` |
-| `limit` | integer | No | Max results (default: 10) |
-
-**Request Body:**
-```json
-{
-  "query": "artificial intelligence medical diagnosis",
-  "type": "webpage",
-  "limit": 5
-}
-```
-
-**Response:**
-```json
-{
-  "results": [
-    {
-      "id": "item-uuid",
-      "collection_id": "collection-uuid",
-      "collection_name": "AI in Healthcare",
-      "type": "webpage",
-      "title": "AI in Medical Diagnosis: A Review",
-      "url": "https://example.com/ai-diagnosis",
-      "snippet": "Deep learning models have shown remarkable accuracy in medical imaging...",
-      "relevance_score": 0.94
-    }
-  ],
-  "total": 12,
-  "query": "artificial intelligence medical diagnosis"
-}
-```
-
----
-
-### Recent Items
-
-**`GET /api/ui/research/recent`**
-
-Returns recently added research items across all collections.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `limit` | integer | No | Max results (default: 20) |
-
-**Response:**
-```json
-{
-  "recent_items": [
-    {
-      "id": "item-uuid",
-      "collection_id": "collection-uuid",
-      "collection_name": "Market Analysis Q1",
-      "type": "webpage",
-      "title": "Latest Market Trends",
-      "url": "https://example.com/trends",
-      "summary": "Emerging trends include...",
-      "added_at": "2026-01-20T14:30:00Z"
-    }
-  ],
-  "total": 45
-}
-```
-
----
-
-### Trending Topics
-
-**`GET /api/ui/research/trending`**
-
-Returns trending research topics based on collection activity and web trends.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `limit` | integer | No | Max results (default: 10) |
-
-**Response:**
-```json
-{
-  "trending": [
-    {
-      "topic": "Artificial Intelligence",
-      "item_count": 156,
-      "collection_count": 5,
-      "recent_activity": 12,
-      "related_topics": ["Machine Learning", "Deep Learning", "NLP"]
-    },
-    {
-      "topic": "Sustainability",
-      "item_count": 89,
-      "collection_count": 3,
-      "recent_activity": 8,
-      "related_topics": ["ESG", "Green Energy", "Climate"]
-    }
-  ]
-}
-```
-
----
-
-### Get Prompts
-
-**`GET /api/ui/research/prompts`**
-
-Returns available research prompts and templates.
-
-**Response:**
-```json
-{
-  "prompts": [
-    {
-      "id": "prompt-uuid",
-      "name": "Literature Review",
-      "description": "Systematic review of academic papers on a topic",
-      "instruction": "Search for peer-reviewed papers, summarize key findings, identify research gaps",
-      "category": "academic"
-    },
-    {
-      "id": "prompt-uuid-2",
-      "name": "Competitor Analysis",
-      "description": "Analyze competitor products, pricing, and market position",
-      "instruction": "Research competitor websites, pricing pages, reviews, and recent news",
-      "category": "business"
-    },
-    {
-      "id": "prompt-uuid-3",
-      "name": "Technology Deep Dive",
-      "description": "Comprehensive analysis of a technology or framework",
-      "instruction": "Find official docs, tutorials, benchmarks, community feedback, and comparison articles",
-      "category": "technical"
-    },
-    {
-      "id": "prompt-uuid-4",
-      "name": "Market Research",
-      "description": "Market size, trends, and opportunity analysis",
-      "instruction": "Search for market reports, industry analysis, growth projections, and key players",
-      "category": "business"
-    }
-  ]
-}
-```
-
----
-
-### Web Search
-
-**`POST /api/ui/research/web/search`**
-
-Performs a web search and returns results with summaries.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `query` | string | Yes | Search query |
-| `count` | integer | No | Number of results (default: 5) |
-| `language` | string | No | Search language (default: `pt`) |
-| `safe_search` | boolean | No | Enable safe search (default: true) |
-| `collection_id` | string | No | Auto-add results to collection |
-
-**Request Body:**
-```json
-{
-  "query": "artificial intelligence healthcare applications 2026",
-  "count": 5,
-  "language": "en"
-}
-```
-
-**Response:**
-```json
-{
-  "results": [
-    {
-      "title": "AI Transforming Healthcare in 2026",
-      "url": "https://example.com/ai-healthcare-2026",
-      "snippet": "AI applications in healthcare have expanded to include...",
-      "domain": "example.com",
-      "published_date": "2026-01-15"
-    },
-    {
-      "title": "Medical AI: Current State and Future Directions",
-      "url": "https://example.com/medical-ai",
-      "snippet": "Recent advances in deep learning have enabled...",
-      "domain": "example.com",
-      "published_date": "2026-01-10"
-    }
-  ],
-  "query": "artificial intelligence healthcare applications 2026",
-  "total_results": 5,
-  "search_time_ms": 340,
-  "source": "tinyfish"
-}
-```
-
-**Provider chain.** Chat, the `web.search` API command and the agent
-`web/search` tool share one implementation. When `TINYFISH_API_KEY` is set,
-TinyFish TinySearch answers first; on timeout, HTTP error, rate limit or empty
-results the chain falls back to DuckDuckGo → Wikipedia → Mojeek unchanged. With
-no key configured the behaviour is exactly the scraper chain. `source` reports
-the provider that answered (`tinyfish`, `duckduckgo`, `wikipedia`, `mojeek` or
-`none`).
-
-TinyFish is configured by environment variable only — never commit it:
-
-```
-TINYFISH_API_KEY=<key>
-```
-
-The client respects the account quota with one process-wide limiter: 30
-requests per minute and 500 per hour. Requests over the quota fall back rather
-than blocking a chat turn.
-
-
----
-
-### Web Summarize
-
-**`POST /api/ui/research/web/summarize`**
-
-Extracts and summarizes content from a web page URL.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `url` | string | Yes | URL to summarize |
-| `max_words` | integer | No | Maximum summary length (default: 200) |
-
-**Request Body:**
-```json
-{
-  "url": "https://example.com/ai-healthcare-2026",
-  "max_words": 150
-}
-```
-
-**Response:**
-```json
-{
-  "url": "https://example.com/ai-healthcare-2026",
-  "title": "AI Transforming Healthcare in 2026",
-  "summary": "AI in healthcare has expanded significantly in 2026, with key applications including diagnostic imaging, drug discovery, and personalized treatment plans. The global market for AI healthcare solutions is projected to reach $45 billion by end of year. Major challenges remain in data privacy, regulatory compliance, and integration with existing clinical workflows.",
-  "word_count": 58,
-  "extracted_at": "2026-01-20T15:10:00Z"
-}
-```
-
----
-
-### Web Deep Research
-
-**`POST /api/ui/research/web/deep`**
-
-Performs deep research on a topic — searches multiple sources, extracts key information, and compiles a comprehensive report.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `topic` | string | Yes | Research topic |
-| `depth` | string | No | Research depth: `quick`, `standard`, `deep` (default: `standard`) |
-| `sources` | integer | No | Max sources to analyze (default: 10) |
-| `collection_id` | string | No | Auto-save results to collection |
-| `format` | string | No | Output format: `report`, `bullets`, `timeline` |
-
-**Request Body:**
-```json
-{
-  "topic": "Impact of AI on Brazilian healthcare system",
-  "depth": "deep",
-  "sources": 15,
-  "format": "report"
-}
-```
-
-**Response:**
-```json
-{
-  "topic": "Impact of AI on Brazilian healthcare system",
-  "report": {
-    "title": "Impact of AI on Brazilian Healthcare System",
-    "executive_summary": "Artificial intelligence is transforming Brazil's healthcare system through improved diagnostics, operational efficiency, and personalized medicine. Key areas include radiology AI, telemedicine integration, and public health prediction models.",
-    "sections": [
-      {
-        "heading": "Current State",
-        "content": "Brazil has seen a 340% increase in AI healthcare startups since 2024...",
-        "sources": [
-          {"url": "https://example.com/source1", "title": "Source Title 1"},
-          {"url": "https://example.com/source2", "title": "Source Title 2"}
-        ]
-      },
-      {
-        "heading": "Key Applications",
-        "content": "Primary applications include diagnostic imaging (42%), drug discovery (28%), and patient monitoring (18%)...",
-        "sources": [
-          {"url": "https://example.com/source3", "title": "Source Title 3"}
-        ]
-      },
-      {
-        "heading": "Challenges",
-        "content": "Main challenges include infrastructure gaps, data privacy concerns, and workforce training needs...",
-        "sources": [
-          {"url": "https://example.com/source4", "title": "Source Title 4"}
-        ]
-      }
-    ],
-    "key_findings": [
-      "AI adoption in Brazilian hospitals increased from 15% to 38% between 2024-2026",
-      "Radiology departments lead AI integration with 67% adoption rate",
-      "Estimated R$ 2.3 billion investment in healthcare AI by 2027"
-    ],
-    "sources_analyzed": 15,
-    "research_time_seconds": 28
-  },
-  "collection_id": "collection-uuid",
-  "completed_at": "2026-01-20T15:15:00Z"
-}
-```
-
----
-
-### Web History
-
-**`GET /api/ui/research/web/history`**
-
-Returns the user's web search and research history.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `limit` | integer | No | Max results (default: 20) |
-| `type` | string | No | Filter: `search`, `summarize`, `deep`, `all` |
-
-**Response:**
-```json
-{
-  "history": [
-    {
-      "id": "history-uuid",
-      "type": "deep",
-      "query": "Impact of AI on Brazilian healthcare system",
-      "results_count": 15,
-      "collection_id": "collection-uuid",
-      "executed_at": "2026-01-20T15:15:00Z"
-    },
-    {
-      "id": "history-uuid-2",
-      "type": "search",
-      "query": "artificial intelligence healthcare applications 2026",
-      "results_count": 5,
-      "executed_at": "2026-01-20T14:30:00Z"
-    },
-    {
-      "id": "history-uuid-3",
-      "type": "summarize",
-      "query": "https://example.com/ai-healthcare-2026",
-      "word_count": 58,
-      "executed_at": "2026-01-20T14:00:00Z"
-    }
-  ],
-  "total": 45
-}
-```
-
----
-
-### Instant Research
-
-**`GET /api/ui/research/web/instant`**
-
-Provides instant search suggestions as the user types.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `q` | string | Yes | Partial query string |
-
-**Response:**
-```json
-{
-  "suggestions": [
-    "artificial intelligence healthcare",
-    "artificial intelligence in medicine",
-    "artificial intelligence diagnosis",
-    "artificial intelligence drug discovery",
-    "artificial intelligence patient care"
-  ],
-  "related_topics": [
-    "Machine Learning in Healthcare",
-    "Deep Learning Medical Imaging",
-    "AI Ethics in Medicine"
-  ]
-}
-```
-
----
-
-## Research Workflow Example
-
-```bash
-# 1. Create a collection
-curl -X POST /api/ui/research/collections/new \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"name": "AI Research", "tags": ["ai", "tech"]}'
-
-# 2. Search the web
-curl -X POST /api/ui/research/web/search \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"query": "latest AI developments 2026", "count": 10}'
-
-# 3. Summarize a promising result
-curl -X POST /api/ui/research/web/summarize \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"url": "https://example.com/ai-2026", "max_words": 200}'
-
-# 4. Run deep research on the topic
-curl -X POST /api/ui/research/web/deep \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"topic": "AI developments 2026", "depth": "deep", "collection_id": "uuid"}'
-
-# 5. Review collection
-curl /api/ui/research/collections/uuid \
-  -H "Authorization: Bearer $TOKEN"
-```
-
----
-
-## RAG-Powered Search with Real KB Data
-
-The research app now runs **real RAG** against the bot's knowledge base
-(`kb_documents`/`kb_collections`) and synthesizes answers with the configured LLM.
-Search results are scoped to the active bot (`bots.is_default_for_branch`).
-
-### Search (form-encoded)
-
-```http
-POST /api/ui/research/search
-Content-Type: application/x-www-form-urlencoded
-
-query=How does billing work&collection=my-collection
-```
-
-When an LLM provider is configured the response contains an `#answer-content`
-block (synthesized answer with citations) followed by the matching documents.
-
-### Source Counts & Sources
-
-```http
-GET /api/ui/research/source-counts      # { all, web, docs, kb }
-GET /api/ui/research/sources?category=  # { sources: [...] }
-```
-
-### Collections
-
-```http
-GET  /api/ui/research/collections
-POST /api/ui/research/collections/new   # { name, description }
-GET  /api/ui/research/collections/:id
-POST /api/ui/research/collections/save  # save prompt to a collection
-```
-
-### Export & Paper Bridge
-
-```http
-GET  /api/ui/research/export/citations?q=<query>   # BibTeX via clipboard
-POST /api/ui/paper/import                            # { title, content } -> Paper
-```
-
-Recent searches and trending tags are real aggregates over `research_searches`;
-search history reads real rows instead of placeholders.
-
----
-
-## See Also
-
-- [Docs API](docs-api.md) - Word processor documents
-- [Paper API](paper-api.md) - Lightweight notes
-- [Slides API](slides-api.md) - Presentation creation
-- [Video API](video-api.md) - Video editing
+# Research API 🟡 PREVIEW
+
+The research surface serves the **Research** app: a search box that answers from
+the bot's knowledge base, a list of collections, a prompt shelf and a web-search
+fallback chain. It is not a document store with typed JSON resources — most
+handlers answer **HTML fragments** for HTMX, and the few JSON answers are small
+(value counts, provider results). This page documents what the handlers actually
+do; the earlier version of this page described a REST design (collections with
+pagination, items, saved history, report objects) that is not implemented.
+
+## Where it runs
+
+| Item | Value | Source |
+|---|---|---|
+| Cargo feature | `research` (part of `allbutooxmlsdk`, on by default) | `botserver/Cargo.toml:116,291` |
+| Router mount | merged into the office sub-router next to chat/docs/paper | `botserver/src/main_module/routes/feature_merge_office/sub_routes.rs:233-265` |
+| Prefix | `/api/ui/research` | `botserver/crates/botresearch/src/lib.rs:17-27` |
+| Suite app | `research.html`, category `ai`, status **Hidden** | `botserver/src/apps/registry/entries.rs:80-88`, `registry/ownership.rs:111` |
+| Standalone pages | `GET /suite/research`, `/suite/research/new`, `/suite/research/project/:id` | `botserver/crates/botresearch/src/ui.rs:381-389` |
+
+Two interfaces share the path: the suite app (`/suite/research/research.html`,
+HTMX, calls the JSON/fragment handlers below) and a server-rendered page set at
+`/suite/research` written by `ui.rs`. The latter is a separate, static-styled
+page that fetches `/api/ui/research/collections` and links to
+`/suite/research/project/{id}`; it is not the registry app.
+
+## Authentication and tenant scope
+
+| Caller | Result | Source |
+|---|---|---|
+| No session | 401 from the RBAC middleware — `/api/ui/research/**` GET and POST are in the authenticated route table | `botsecurity-auth/src/rbac_middleware/routes_user/ui.rs:28-29`, `middleware.rs:70-78` |
+| Any authenticated role | allowed; there is no role or permission requirement on the prefix | same rows (empty role list) |
+| Authenticated, but token carries no `branch_id` | handlers run with a scope that matches no row (`AND 1 = 0`), so lists come back empty and file-backed answers degrade to their empty state — no 403 | `botresearch/src/bot_scope_clause.rs:33-77`, `:354-362` |
+
+Scope is resolved from the verified JWT branch claim, then narrowed to that
+branch's default bot (`bots.is_default_for_branch = TRUE`, oldest first). There
+is deliberately no process-global default bot: that lookup leaked one tenant's
+knowledge base into another (#2880). `POST /collections/new` returns an **empty
+200** when the scope cannot be resolved instead of an error
+(`bot_scope_clause.rs:191-201`).
+
+## Route inventory
+
+The generated reference lists only the three `/suite/research*` page routes
+(`generated/api-suite.md:106-108`). The `/api/ui/research/*` router is assembled
+from `const` strings, and the generator only matches literal `.route("...")`
+calls (`scripts/gen_api_reference.py:99`), so the table below is the inventory.
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/collections` | HTML list of `kb_collections` rows |
+| POST | `/collections/new` | HTML for the created collection |
+| GET | `/collections/:id` | HTML list of documents in a collection |
+| POST | `/search` | HTML: optional AI answer + matching documents |
+| GET | `/recent` | HTML: last 8 distinct recent queries |
+| GET | `/trending` | HTML: query-count tag list |
+| GET | `/prompts` | HTML prompt cards derived from collection names |
+| GET | `/export/citations?q=` | HTML `<script>` that copies BibTeX to the clipboard |
+| GET | `/source-counts` | JSON counts `{all, web, docs, kb}` |
+| GET | `/sources` | JSON `{sources:[…]}` |
+| POST | `/collections/save` | JSON `{ok, saved}` |
+| POST | `/share` | JSON `{ok, share_url}` |
+| POST | `/web/search` | JSON provider results |
+| POST | `/web/summarize` | JSON summary over supplied results |
+| POST | `/web/deep` | JSON synthesized answer over multiple searches |
+| GET | `/web/history` | HTML history grouped by query |
+| GET | `/web/instant` | JSON DuckDuckGo instant answer |
+
+Router sources: `botresearch/src/configure_research_routes.rs:4-26` and
+`web_search/configure_web_search_routes.rs:3-12`.
+
+## Collections
+
+### List — `GET /api/ui/research/collections`
+
+Returns an HTML list, one `div.collection-item` per row, built from
+`kb_collections` restricted to the caller's bot and ordered by name
+(`bot_scope_clause.rs:116-185`). Each row carries:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | UUID | `data-id`, also used by the detail link |
+| `name` | text | display name |
+| `folder_path` | text | shown next to the count |
+| `document_count` | bigint | `document_count::bigint` in the query |
+
+Empty state: “No collections yet / Create a collection to organize your
+knowledge base”.
+
+### Create — `POST /api/ui/research/collections/new`
+
+JSON body `{ "name": string, "description": string? }`; the description is
+stored in `folder_path`, which is what the list renders as the secondary line
+(`bot_scope_clause.rs:203-231`). The physical collection name is derived from
+the tenant scope (`KbTenantScope::collection_name`), so two tenants with a
+collection named `hr` never collide (#2818). The answer is the new
+`div.collection-item`, not the row.
+
+The sidebar button in the suite app posts this route with **no body** and swaps
+the answer into the list (`research-templates.js:6`), so the click produces a
+400 (`name` is required) rather than a collection; the working path is the form
+behind `/suite/research/new`.
+
+### Detail — `GET /api/ui/research/collections/:id`
+
+Returns the documents of one collection as HTML, `LIMIT 50`
+(`bot_scope_clause.rs:251-315`). **The link is broken:** the query compares
+`kb_documents.collection_name` with the *UUID string* of `kb_collections.id`
+(`:268-277`), while `collection_name` holds the friendly name (the sample data
+writes `"Product Docs"`, `botsampledata/src/db/seed_calendar.rs:87-98`). A
+clicked collection therefore renders the “No documents in this collection”
+empty state.
+
+## Search — `POST /api/ui/research/search`
+
+**Form-encoded**, not JSON. The extractor is `Form<SearchRequest>` with
+`{query, collection, filters}` (`lib.rs:62-67`, `handle_search.rs:3-7`); the
+app sends `query` and optionally `collection`
+(`botui/ui/suite/research/research.html:21`).
+
+Behaviour:
+
+1. Empty query → an HTML prompt (“Enter a search query to find relevant
+   documents”), 200 (`handle_search.rs:10-15`).
+2. The query is recorded in `research_searches` with the caller's `branch_id`,
+   so Recent/Trending/history reflect real activity (`:38-43`).
+3. Matching runs over `kb_documents` with `LOWER(file_path) LIKE %q%` or
+   `metadata::text ILIKE %q%`, restricted to the tenant bot, ordered by
+   `file_path`, `LIMIT 20` (`:45-70`). This is a substring scan of the document
+   index, not a vector search: it matches file names and metadata, never the
+   extracted text of a document.
+4. If an LLM provider is configured, the matching documents are passed as
+   context and the model's answer is rendered first inside
+   `div#answer-content`, followed by the document list (`:78-122`). On an LLM
+   error the page is simply the plain result list.
+
+Each result card is `div.result-item` with the file name, the collection name,
+the metadata `summary` (or “Knowledge base document”) and three inert buttons
+(View / Cite / Save) (`handle_search.rs:151-183`). The shell's own
+`result-template` is a `div.result-card` (`research.html:237`) and the post-swap
+hook looks for `.result-card` / `.answer-content` (`research-inline.js:210-230`);
+the server emits `.result-item` and `div#answer-content`, so the Save/Share
+buttons the hook appends never appear.
+
+`filters` is accepted by the struct and ignored by the handler.
+
+## Recent, trending and prompts
+
+| Route | What it returns | Limit |
+|---|---|---|
+| `/recent` | `div.recent-item` rows for distinct queries (`query <> ''`) ordered by `created_at`, each posting the query back to `/search` | 8 (`handle_search.rs:184-240`) |
+| `/trending` | `span.tag` per query with `COUNT(*)`, ordered by count then latest use | 8 (`:241-295`) |
+| `/prompts` | `div.prompt-card` per knowledge-base collection (`kb_collections.name`, ordered by `document_count`), each posting the collection name as a search | 6 (`handle_prompts.rs:3-75`) |
+
+These are aggregates over `research_searches` and `kb_collections`. When a bot
+has no collections, `/prompts` falls back to three fixed cards (“Summarize my
+knowledge base”, “Find recent documents”, “Search across sources”).
+
+## Source counts and sources
+
+`GET /source-counts` answers `{all, web, docs, kb}` where `all` and `kb` are the
+same `COUNT(*)` of `kb_documents`, `docs = all - web`, and **`web` is the literal
+`0`** (`bot_scope_clause.rs:86-114`). Web sources are not counted.
+
+`GET /sources` answers `{sources:[…]}` — the distinct `collection_name` values
+of `kb_documents`, optionally filtered by `LIKE %value%`
+(`handle_export_citations.rs:90-140`). The filter is read from the **`q`**
+parameter (`:95`), while the app sends `category`
+(`research-inline.js:184`); the category click therefore lists every source.
+
+## Save and share
+
+| Route | Body | Effect |
+|---|---|---|
+| `POST /collections/save` | JSON `{collection_id?, title?, content?, url?}` | inserts one `research_collection_items` row for the caller's bot; answers `{ok:true, saved:true}` or `{ok:false, error:"save_failed"\|"internal"\|"tenant_scope_unavailable"}` (`handle_export_citations.rs:141-199`) |
+| `POST /share` | JSON `{title?, url?, channel?}` | inserts one `research_shares` row; answers `{ok:true, share_url:"/suite/research?share=<uuid>"}` (`:200-256`) |
+
+Neither route reads the saved item back — no listing route exists for
+`research_collection_items` or `research_shares`, and the app never renders
+`?share=`. The saved row exists only in the database.
+
+## Web search — `POST /api/ui/research/web/search`
+
+JSON body, `WebSearchRequest` (`web_search/mod.rs:17-24`):
+
+| Field | Type | Default | Used? |
+|---|---|---|---|
+| `query` | string | — | required; empty query returns an empty result set with `source:"none"` |
+| `max_results` | integer | 10 | clamped to 25 |
+| `region` | string | `wt-wt` | forwarded to DuckDuckGo only |
+| `safe_search` | boolean | — | parsed, ignored |
+| `time_range` | string | — | parsed, ignored |
+
+Answer (`WebSearchResponse`, `mod.rs:36-43`):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `results[]` | array | `{title, url, snippet, source, favicon?, published_date?}` (`mod.rs:26-34`) |
+| `query` | string | echo of the request |
+| `total_results` | integer | `results.len()` |
+| `search_time_ms` | integer | wall time of the provider chain |
+| `source` | string | provider that answered |
+
+### Provider chain
+
+Every web caller — chat, the `web.search` API command and the agent
+`web/search` tool — shares one chain
+(`web_search/handle_search_history/provider_chain.rs:19-111`):
+
+| Order | Provider | Condition |
+|---|---|---|
+| 1 | TinyFish (`tinyfish`) | only when `TINYFISH_API_KEY` is set; used when it returns at least one result |
+| 2 | Google News RSS (`google_news`) | only for news-worded queries (“news”, “notícia”, “headline”, “últimas”, …) |
+| 3 | DuckDuckGo HTML, then lite (`duckduckgo`) | skipped as a success for news-worded queries |
+| 4 | Google News again | fallback when DuckDuckGo returned nothing |
+| 5 | Wikipedia (`wikipedia`) | any query |
+| 6 | Mojeek (`mojeek`) | last resort; its error is the chain's error |
+
+TinyFish is free but metered: **30 requests/minute and 500/hour**, one
+process-wide limiter, 10 s timeout; over quota or on error the chain falls
+through (`handle_search_history/tinyfish.rs:3-9,41,129`). The key is an
+environment variable, `TINYFISH_API_KEY` (`:59`), never a config row.
+
+## Web summarize and deep research
+
+`POST /web/summarize` summarises **the results you send**, it does not fetch a
+URL. Body `SummarizeRequest` (`web_search/mod.rs:45-50`):
+
+| Field | Type | Default |
+|---|---|---|
+| `query` | string | — (not used in the prompt text) |
+| `results[]` | array of `WebSearchResult` | required; empty → `summary:"No results to summarize."`, `confidence:0` |
+| `max_length` | integer | 500 |
+
+Answer `{summary, citations[], confidence}` (`mod.rs:52-57`), where each
+citation is `{index, title, url, relevance}` with relevance decreasing by 0.1
+per position, floored at 0.5 (`configure_web_search_routes.rs:66-74`).
+`confidence = results.len() / 10`, capped at 1. Without an LLM the summary is
+the concatenated snippets truncated at `max_length` and cut back to the last
+sentence break; with an LLM the answer is truncated at `max_length * 2`
+(`:76-117`).
+
+`POST /web/deep` runs the chain once for the query, then once per related query
+(one related query per extra depth level), de-duplicates by URL and stops at
+`max_sources` (`:135-168`). Body `DeepResearchRequest`
+(`web_search/mod.rs:67-73`):
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `query` | string | — | required |
+| `depth` | integer | 2 | clamped to 3 |
+| `max_sources` | integer | 10 | clamped to 20 |
+| `follow_links` | boolean | — | parsed, ignored — no page is fetched |
+
+Answer `{answer, sources[], citations[], related_queries[], confidence,
+research_time_ms}` (`mod.rs:75-83`). `answer` is prose from the LLM, or the
+first five snippets as bullets when no provider is configured
+(`configure_web_search_routes.rs:185-228`). There is no report object, no
+sections array and no collection write.
+
+## History and instant answer
+
+`GET /web/history?page=&per_page=` answers HTML (`SearchHistoryQuery`,
+`web_search/mod.rs:93-97`): `page` ≥ 1 (default 1), `per_page` ≤ 100 (default
+20). Rows are `research_searches` **grouped by query**, with `COUNT(*)` and the
+latest timestamp, newest first; the row id is the position in the page, not a
+database id (`handle_search_history/history.rs:18-91`).
+
+`GET /web/instant?q=` answers JSON from DuckDuckGo's instant-answer API:
+`{answer, type, source:"duckduckgo"}` when the API returns an abstract, and
+`{answer:null, type:"none"}` otherwise (`web_search/handle_search_history/instant.rs:3-28`,
+`parse_duckduckgo_html.rs:215-240`). It does not return spelling suggestions or
+related topics — the fields the page previously showed.
+
+## Not present
+
+The following were documented before and do not exist in the code:
+
+| Claimed | Reality |
+|---|---|
+| Pagination, `sort`, `order` on collections | list query has no parameters |
+| Collection items with `type`, `summary`, `source`, `tags` | items live only as `research_collection_items` rows, written but never read |
+| `POST /search` returning JSON with `relevance_score` | form-encoded request, HTML answer, substring match |
+| Trending topics with `related_topics`, `collection_count` | counts of past queries only |
+| Prompt templates with `category`/`instruction` | collection names posted as searches |
+| Web search `language`, `count`, `collection_id`, auto-add | not read; `max_results`/`region` only |
+| `POST /web/summarize {url, max_words}` | summarises supplied `results[]`, `max_length` |
+| Deep research `{topic, sources, format, collection_id}` and a structured report | `{query, depth, max_sources, follow_links}` → prose answer |
+| History typed `search`/`summarize`/`deep` with `results_count` per run | grouped queries with counts of runs |
+| Instant search suggestions and related topics | DuckDuckGo abstract answer |
+| A `/api/ui/paper/import` bridge owned here | the app calls the Paper route (`botpaper/src/lib.rs:51`); it is documented in [Paper API](paper-api.md) |
+
+## Defects worth knowing
+
+| Defect | Evidence |
+|---|---|
+| Collection detail matches `collection_name` against a UUID → always empty | `bot_scope_clause.rs:268-277` vs `seed_calendar.rs:87-98` |
+| “New collection” button posts no body → 400 | `research-templates.js:6` vs `NewCollectionRequest` (`lib.rs:69-72`) |
+| `?category=` filter on `/sources` is ignored (handler reads `q`) | `handle_export_citations.rs:95`, `research-inline.js:184` |
+| `/source-counts` always reports `web: 0` | `bot_scope_clause.rs:103-113` |
+| Search results use `.result-item`; the shell's template and hook use `.result-card`/`.answer-content`, so save/share actions never attach | `handle_search.rs:161-167`, `research.html:237`, `research-inline.js:210-230` |
+| Saved items and shares have no read path | only INSERTs in `handle_export_citations.rs:170-256` |
+
+## See also
+
+- [Docs API](docs-api.md) — the word processor and its document store
+- [Paper API](paper-api.md) — the note store the app exports to
+- [Sources API](sources-api.md) — the `/api/sources` family, not `/api/ui/research/sources`
+- [Knowledge Base](../03-knowledge-ai/knowledge-base.md) — how `kb_documents` is populated
+- [Generated REST reference](generated/api-suite.md) — the three `/suite/research` page routes

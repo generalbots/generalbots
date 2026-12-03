@@ -470,5 +470,5 @@ After processing:
 ## See Also
 
 - [Compliance API](./compliance-api.md) — ISO 27001 compliance checks
-- [Security API](./security-api.md) — encryption and access controls
+- [User Security API](./user-security.md) — sign-in, sessions and access control
 - [Admin routes](./generated/api-admin.md) — user management and audit trails

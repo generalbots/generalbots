@@ -16,6 +16,7 @@ redir /07-user-interface/monitoring.html /07-user-interface/apps/monitoring.html
 redir /08-rest-api-tools/admin-api-full.html /08-rest-api-tools/generated/api-admin.html 301
 redir /08-rest-api-tools/admin-api.html /08-rest-api-tools/generated/api-admin.html 301
 redir /08-rest-api-tools/db-api.html /08-rest-api-tools/database-admin-api.html 301
+redir /08-rest-api-tools/security-api.html /08-rest-api-tools/user-security.html 301
 redir /08-rest-api-tools/storage-api.html /08-rest-api-tools/files-api.html 301
 redir /09-security/permissions-matrix.html /09-security/permissions-reference.html 301
 redir /09-security/security-features.html /09-security/security-policy.html 301
