@@ -23,6 +23,10 @@ fi
 
 mdbook build botbook
 
+# Build the Dev edition in every public locale. The localized HTML lives under
+# botbook/book/dev/<locale>/ and is deployed together with the root book.
+python3 scripts/build_botbook_dev_i18n.py
+
 index="$(find botbook/book -maxdepth 1 -name 'searchindex-*.js' -print -quit)"
 if [ -z "$index" ]; then
     echo "botbook_reindex: mdbook produced no search index" >&2
@@ -36,6 +40,30 @@ if [ "$size" -lt 1000 ]; then
 fi
 
 echo "botbook_reindex: $index ($size bytes)"
+
+# The Dev edition is multi-locale: every locale must have an index and its own
+# search index. A missing locale would otherwise publish a dead language link.
+mapfile -t dev_locales < <(
+    python3 - <<'PY'
+import json
+from pathlib import Path
+
+data = json.loads(Path("botbook/editions/dev/toc.json").read_text(encoding="utf-8"))
+for entry in data["locales"]:
+    print(entry["code"])
+PY
+)
+for locale in "${dev_locales[@]}"; do
+    test -f "botbook/book/dev/$locale/index.html" || {
+        echo "botbook_reindex: missing Dev index for $locale" >&2
+        exit 1
+    }
+    test -n "$(find "botbook/book/dev/$locale" -maxdepth 1 -name 'searchindex-*.js' -print -quit)" || {
+        echo "botbook_reindex: missing Dev search index for $locale" >&2
+        exit 1
+    }
+done
+echo "botbook_reindex: Dev locales: ${dev_locales[*]}"
 
 # SUMMARY.md is the only TOC mdBook renders; a link to a missing file drops the
 # page from the sidebar and 404s for readers.

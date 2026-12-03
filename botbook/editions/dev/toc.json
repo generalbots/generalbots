@@ -1,0 +1,1207 @@
+{
+  "book": "dev",
+  "version": 1,
+  "default_locale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "name": "English",
+      "mdbook_language": "en"
+    },
+    {
+      "code": "pt",
+      "name": "Português",
+      "mdbook_language": "pt"
+    },
+    {
+      "code": "es",
+      "name": "Español",
+      "mdbook_language": "es"
+    },
+    {
+      "code": "fr",
+      "name": "Français",
+      "mdbook_language": "fr"
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "mdbook_language": "de"
+    },
+    {
+      "code": "it",
+      "name": "Italiano",
+      "mdbook_language": "it"
+    },
+    {
+      "code": "ja",
+      "name": "日本語",
+      "mdbook_language": "ja"
+    },
+    {
+      "code": "ko",
+      "name": "한국어",
+      "mdbook_language": "ko"
+    },
+    {
+      "code": "ru",
+      "name": "Русский",
+      "mdbook_language": "ru"
+    },
+    {
+      "code": "zh-cn",
+      "name": "简体中文",
+      "mdbook_language": "zh-cn"
+    }
+  ],
+  "parts": [
+    {
+      "id": "part-0",
+      "titles": {
+        "en": "Part 0 — Start here",
+        "es": "Parte 0 — Empieza aquí",
+        "fr": "Partie 0 — Commencez ici",
+        "de": "Teil 0 — Hier starten",
+        "it": "Parte 0 — Inizia qui",
+        "ja": "パート0 — ここから始める",
+        "ko": "파트 0 — 여기서 시작",
+        "ru": "Часть 0 — Начните здесь",
+        "pt": "Parte 0 — Comece aqui",
+        "zh-cn": "第 0 部分 — 从这里开始"
+      },
+      "pages": [
+        {
+          "id": "why-this-book-exists",
+          "slug": "00-start-here/why-this-book-exists",
+          "titles": {
+            "en": "Why this book exists",
+            "es": "Por qué existe este libro",
+            "fr": "Pourquoi ce livre existe",
+            "de": "Warum dieses Buch existiert",
+            "it": "Perché esiste questo libro",
+            "ja": "この本が存在する理由",
+            "ko": "이 책이 존재하는 이유",
+            "ru": "Зачем нужна эта книга",
+            "pt": "Por que este livro existe",
+            "zh-cn": "为什么会有这本书"
+          }
+        },
+        {
+          "id": "how-to-read-this-book",
+          "slug": "00-start-here/how-to-read-this-book",
+          "titles": {
+            "en": "How to read this book",
+            "es": "Cómo leer este libro",
+            "fr": "Comment lire ce livre",
+            "de": "Wie man dieses Buch liest",
+            "it": "Come leggere questo libro",
+            "ja": "この本の読み方",
+            "ko": "이 책을 읽는 방법",
+            "ru": "Как читать эту книгу",
+            "pt": "Como ler este livro",
+            "zh-cn": "如何阅读本书"
+          }
+        },
+        {
+          "id": "source-map",
+          "slug": "00-start-here/source-map",
+          "titles": {
+            "en": "Source map",
+            "es": "Mapa del código fuente",
+            "fr": "Carte du code source",
+            "de": "Quellcode-Karte",
+            "it": "Mappa del codice sorgente",
+            "ja": "ソースマップ",
+            "ko": "소스 맵",
+            "ru": "Карта исходного кода",
+            "pt": "Mapa do código-fonte",
+            "zh-cn": "源码地图"
+          }
+        },
+        {
+          "id": "build-system",
+          "slug": "00-start-here/build-system",
+          "titles": {
+            "en": "Build system",
+            "es": "Sistema de compilación",
+            "fr": "Système de build",
+            "de": "Build-System",
+            "it": "Sistema di build",
+            "ja": "ビルドシステム",
+            "ko": "빌드 시스템",
+            "ru": "Система сборки",
+            "pt": "Sistema de build",
+            "zh-cn": "构建系统"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-1",
+      "titles": {
+        "en": "Part 1 — The machine you are standing on",
+        "es": "Parte 1 — La máquina sobre la que estás",
+        "fr": "Partie 1 — La machine sur laquelle vous êtes",
+        "de": "Teil 1 — Die Maschine, auf der du stehst",
+        "it": "Parte 1 — La macchina su cui sei",
+        "ja": "パート1 — あなたが立っている機械",
+        "ko": "파트 1 — 당신이 서 있는 기계",
+        "ru": "Часть 1 — Машина, на которой вы стоите",
+        "pt": "Parte 1 — A máquina em que você está",
+        "zh-cn": "第 1 部分 — 你所立足的机器"
+      },
+      "pages": [
+        {
+          "id": "architecture-overview",
+          "slug": "01-the-machine/architecture-overview",
+          "titles": {
+            "en": "Architecture overview",
+            "es": "Descripción general de la arquitectura",
+            "fr": "Vue d’ensemble de l’architecture",
+            "de": "Architekturüberblick",
+            "it": "Panoramica dell’architettura",
+            "ja": "アーキテクチャ概要",
+            "ko": "아키텍처 개요",
+            "ru": "Обзор архитектуры",
+            "pt": "Visão geral da arquitetura",
+            "zh-cn": "架构概览"
+          }
+        },
+        {
+          "id": "network-contract",
+          "slug": "01-the-machine/network-contract",
+          "titles": {
+            "en": "Network contract",
+            "es": "Contrato de red",
+            "fr": "Contrat réseau",
+            "de": "Netzwerkvertrag",
+            "it": "Contratto di rete",
+            "ja": "ネットワーク契約",
+            "ko": "네트워크 계약",
+            "ru": "Сетевой контракт",
+            "pt": "Contrato de rede",
+            "zh-cn": "网络契约"
+          }
+        },
+        {
+          "id": "modules-and-services",
+          "slug": "01-the-machine/modules-and-services",
+          "titles": {
+            "en": "Module and service structure",
+            "es": "Estructura de módulos y servicios",
+            "fr": "Structure des modules et services",
+            "de": "Modul- und Dienststruktur",
+            "it": "Struttura di moduli e servizi",
+            "ja": "モジュールとサービスの構造",
+            "ko": "모듈 및 서비스 구조",
+            "ru": "Структура модулей и сервисов",
+            "pt": "Estrutura de módulos e serviços",
+            "zh-cn": "模块与服务结构"
+          }
+        },
+        {
+          "id": "runtime-and-product-profiles",
+          "slug": "01-the-machine/runtime-and-product-profiles",
+          "titles": {
+            "en": "Runtime model and product profiles",
+            "es": "Modelo de ejecución y perfiles de producto",
+            "fr": "Modèle d’exécution et profils produit",
+            "de": "Laufzeitmodell und Produktprofile",
+            "it": "Modello di esecuzione e profili prodotto",
+            "ja": "ランタイムモデルと製品プロファイル",
+            "ko": "런타임 모델과 제품 프로필",
+            "ru": "Модель выполнения и профили продукта",
+            "pt": "Modelo de execução e perfis de produto",
+            "zh-cn": "运行时模型与产品配置"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-2",
+      "titles": {
+        "en": "Part 2 — Build, run, scale",
+        "es": "Parte 2 — Compila, ejecuta, escala",
+        "fr": "Partie 2 — Compiler, exécuter, dimensionner",
+        "de": "Teil 2 — Bauen, ausführen, skalieren",
+        "it": "Parte 2 — Compila, esegui, scala",
+        "ja": "パート2 — ビルド、実行、スケール",
+        "ko": "파트 2 — 빌드, 실행, 확장",
+        "ru": "Часть 2 — Сборка, запуск, масштабирование",
+        "pt": "Parte 2 — Compile, execute, escale",
+        "zh-cn": "第 2 部分 — 构建、运行、扩展"
+      },
+      "pages": [
+        {
+          "id": "building-from-source",
+          "slug": "02-build-run-scale/building-from-source",
+          "titles": {
+            "en": "Building from source",
+            "es": "Compilar desde el código fuente",
+            "fr": "Compiler depuis les sources",
+            "de": "Aus dem Quellcode bauen",
+            "it": "Compilare dai sorgenti",
+            "ja": "ソースからビルドする",
+            "ko": "소스에서 빌드하기",
+            "ru": "Сборка из исходного кода",
+            "pt": "Compilando a partir do código-fonte",
+            "zh-cn": "从源码构建"
+          }
+        },
+        {
+          "id": "cargo-tools",
+          "slug": "02-build-run-scale/cargo-tools",
+          "titles": {
+            "en": "Cargo tools",
+            "es": "Herramientas de Cargo",
+            "fr": "Outils Cargo",
+            "de": "Cargo-Werkzeuge",
+            "it": "Strumenti Cargo",
+            "ja": "Cargo ツール",
+            "ko": "Cargo 도구",
+            "ru": "Инструменты Cargo",
+            "pt": "Ferramentas Cargo",
+            "zh-cn": "Cargo 工具"
+          }
+        },
+        {
+          "id": "containers",
+          "slug": "02-build-run-scale/containers",
+          "titles": {
+            "en": "Containers: Docker, Kubernetes, Incus",
+            "es": "Contenedores: Docker, Kubernetes, Incus",
+            "fr": "Conteneurs : Docker, Kubernetes, Incus",
+            "de": "Container: Docker, Kubernetes, Incus",
+            "it": "Container: Docker, Kubernetes, Incus",
+            "ja": "コンテナ: Docker、Kubernetes、Incus",
+            "ko": "컨테이너: Docker, Kubernetes, Incus",
+            "ru": "Контейнеры: Docker, Kubernetes, Incus",
+            "pt": "Contêineres: Docker, Kubernetes, Incus",
+            "zh-cn": "容器：Docker、Kubernetes、Incus"
+          }
+        },
+        {
+          "id": "scaling-and-infrastructure",
+          "slug": "02-build-run-scale/scaling-and-infrastructure",
+          "titles": {
+            "en": "Scaling and infrastructure",
+            "es": "Escalado e infraestructura",
+            "fr": "Dimensionnement et infrastructure",
+            "de": "Skalierung und Infrastruktur",
+            "it": "Scalabilità e infrastruttura",
+            "ja": "スケーリングとインフラストラクチャ",
+            "ko": "확장과 인프라",
+            "ru": "Масштабирование и инфраструктура",
+            "pt": "Escalonamento e infraestrutura",
+            "zh-cn": "扩展与基础设施"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-3",
+      "titles": {
+        "en": "Part 3 — Core engine",
+        "es": "Parte 3 — Núcleo del motor",
+        "fr": "Partie 3 — Cœur du moteur",
+        "de": "Teil 3 — Kern-Engine",
+        "it": "Parte 3 — Motore centrale",
+        "ja": "パート3 — コアエンジン",
+        "ko": "파트 3 — 핵심 엔진",
+        "ru": "Часть 3 — Ядро движка",
+        "pt": "Parte 3 — Núcleo do motor",
+        "zh-cn": "第 3 部分 — 核心引擎"
+      },
+      "pages": [
+        {
+          "id": "core-engine",
+          "slug": "03-core-engine/core-engine",
+          "titles": {
+            "en": "Core engine",
+            "es": "Núcleo del motor",
+            "fr": "Cœur du moteur",
+            "de": "Kern-Engine",
+            "it": "Motore centrale",
+            "ja": "コアエンジン",
+            "ko": "핵심 엔진",
+            "ru": "Ядро движка",
+            "pt": "Núcleo do motor",
+            "zh-cn": "核心引擎"
+          }
+        },
+        {
+          "id": "memory-consent-secrets",
+          "slug": "03-core-engine/memory-consent-secrets",
+          "titles": {
+            "en": "User memory, consent, and secrets",
+            "es": "Memoria del usuario, consentimiento y secretos",
+            "fr": "Mémoire utilisateur, consentement et secrets",
+            "de": "Benutzergedächtnis, Einwilligung und Geheimnisse",
+            "it": "Memoria utente, consenso e segreti",
+            "ja": "ユーザーメモリ、同意、シークレット",
+            "ko": "사용자 메모리, 동의, 시크릿",
+            "ru": "Память пользователя, согласие и секреты",
+            "pt": "Memória do usuário, consentimento e segredos",
+            "zh-cn": "用户记忆、同意与密钥"
+          }
+        },
+        {
+          "id": "oauth-directory-sandbox",
+          "slug": "03-core-engine/oauth-directory-sandbox",
+          "titles": {
+            "en": "OAuth, directory, and sandbox",
+            "es": "OAuth, directorio y sandbox",
+            "fr": "OAuth, annuaire et sandbox",
+            "de": "OAuth, Verzeichnis und Sandbox",
+            "it": "OAuth, directory e sandbox",
+            "ja": "OAuth、ディレクトリ、サンドボックス",
+            "ko": "OAuth, 디렉터리, 샌드박스",
+            "ru": "OAuth, каталог и песочница",
+            "pt": "OAuth, diretório e sandbox",
+            "zh-cn": "OAuth、目录与沙箱"
+          }
+        },
+        {
+          "id": "browser-computer-use",
+          "slug": "03-core-engine/browser-computer-use",
+          "titles": {
+            "en": "Browser and computer use",
+            "es": "Navegador y uso del ordenador",
+            "fr": "Navigateur et usage de l’ordinateur",
+            "de": "Browser und Computer-Nutzung",
+            "it": "Browser e uso del computer",
+            "ja": "ブラウザとコンピュータ操作",
+            "ko": "브라우저와 컴퓨터 사용",
+            "ru": "Браузер и использование компьютера",
+            "pt": "Navegador e uso do computador",
+            "zh-cn": "浏览器与计算机操作"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-4",
+      "titles": {
+        "en": "Part 4 — Assistant and AI",
+        "es": "Parte 4 — Asistente e IA",
+        "fr": "Partie 4 — Assistant et IA",
+        "de": "Teil 4 — Assistent und KI",
+        "it": "Parte 4 — Assistente e IA",
+        "ja": "パート4 — アシスタントと AI",
+        "ko": "파트 4 — 어시스턴트와 AI",
+        "ru": "Часть 4 — Ассистент и ИИ",
+        "pt": "Parte 4 — Assistente e IA",
+        "zh-cn": "第 4 部分 — 助手与 AI"
+      },
+      "pages": [
+        {
+          "id": "bot-pipeline",
+          "slug": "04-assistant-ai/bot-pipeline",
+          "titles": {
+            "en": "Bot pipeline",
+            "es": "Pipeline del bot",
+            "fr": "Pipeline du bot",
+            "de": "Bot-Pipeline",
+            "it": "Pipeline del bot",
+            "ja": "ボットパイプライン",
+            "ko": "봇 파이프라인",
+            "ru": "Конвейер бота",
+            "pt": "Pipeline do bot",
+            "zh-cn": "机器人流水线"
+          }
+        },
+        {
+          "id": "basic-runtime",
+          "slug": "04-assistant-ai/basic-runtime",
+          "titles": {
+            "en": "BASIC runtime",
+            "es": "Runtime de BASIC",
+            "fr": "Runtime BASIC",
+            "de": "BASIC-Laufzeit",
+            "it": "Runtime BASIC",
+            "ja": "BASIC ランタイム",
+            "ko": "BASIC 런타임",
+            "ru": "Среда выполнения BASIC",
+            "pt": "Runtime BASIC",
+            "zh-cn": "BASIC 运行时"
+          }
+        },
+        {
+          "id": "tools-mcp-models",
+          "slug": "04-assistant-ai/tools-mcp-models",
+          "titles": {
+            "en": "Tools, MCP, and model providers",
+            "es": "Herramientas, MCP y proveedores de modelos",
+            "fr": "Outils, MCP et fournisseurs de modèles",
+            "de": "Werkzeuge, MCP und Modellanbieter",
+            "it": "Strumenti, MCP e provider di modelli",
+            "ja": "ツール、MCP、モデルプロバイダー",
+            "ko": "도구, MCP, 모델 제공자",
+            "ru": "Инструменты, MCP и поставщики моделей",
+            "pt": "Ferramentas, MCP e provedores de modelo",
+            "zh-cn": "工具、MCP 与模型提供商"
+          }
+        },
+        {
+          "id": "rag-kb-memory",
+          "slug": "04-assistant-ai/rag-kb-memory",
+          "titles": {
+            "en": "RAG, Knowledge Base, and memory",
+            "es": "RAG, Base de conocimiento y memoria",
+            "fr": "RAG, base de connaissances et mémoire",
+            "de": "RAG, Wissensbasis und Gedächtnis",
+            "it": "RAG, Knowledge Base e memoria",
+            "ja": "RAG、ナレッジベース、メモリ",
+            "ko": "RAG, 지식 기반, 메모리",
+            "ru": "RAG, база знаний и память",
+            "pt": "RAG, Base de Conhecimento e memória",
+            "zh-cn": "RAG、知识库与记忆"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-5",
+      "titles": {
+        "en": "Part 5 — Data and persistence",
+        "es": "Parte 5 — Datos y persistencia",
+        "fr": "Partie 5 — Données et persistance",
+        "de": "Teil 5 — Daten und Persistenz",
+        "it": "Parte 5 — Dati e persistenza",
+        "ja": "パート5 — データと永続化",
+        "ko": "파트 5 — 데이터와 영속성",
+        "ru": "Часть 5 — Данные и хранение",
+        "pt": "Parte 5 — Dados e persistência",
+        "zh-cn": "第 5 部分 — 数据与持久化"
+      },
+      "pages": [
+        {
+          "id": "models-and-database",
+          "slug": "05-data/models-and-database",
+          "titles": {
+            "en": "Models and database",
+            "es": "Modelos y base de datos",
+            "fr": "Modèles et base de données",
+            "de": "Modelle und Datenbank",
+            "it": "Modelli e database",
+            "ja": "モデルとデータベース",
+            "ko": "모델과 데이터베이스",
+            "ru": "Модели и база данных",
+            "pt": "Modelos e banco de dados",
+            "zh-cn": "模型与数据库"
+          }
+        },
+        {
+          "id": "migrations",
+          "slug": "05-data/migrations",
+          "titles": {
+            "en": "Migrations",
+            "es": "Migraciones",
+            "fr": "Migrations",
+            "de": "Migrationen",
+            "it": "Migrazioni",
+            "ja": "マイグレーション",
+            "ko": "마이그레이션",
+            "ru": "Миграции",
+            "pt": "Migrações",
+            "zh-cn": "迁移"
+          }
+        },
+        {
+          "id": "drive-and-drive-compiler",
+          "slug": "05-data/drive-and-drive-compiler",
+          "titles": {
+            "en": "Drive and Drive compiler",
+            "es": "Drive y compilador de Drive",
+            "fr": "Drive et compilateur Drive",
+            "de": "Drive und Drive-Compiler",
+            "it": "Drive e compilatore Drive",
+            "ja": "Drive と Drive コンパイラ",
+            "ko": "Drive와 Drive 컴파일러",
+            "ru": "Drive и компилятор Drive",
+            "pt": "Drive e compilador do Drive",
+            "zh-cn": "Drive 与 Drive 编译器"
+          }
+        },
+        {
+          "id": "cache-search-schema",
+          "slug": "05-data/cache-search-schema",
+          "titles": {
+            "en": "Cache, search, and schema reference",
+            "es": "Caché, búsqueda y referencia de esquema",
+            "fr": "Cache, recherche et référence de schéma",
+            "de": "Cache, Suche und Schema-Referenz",
+            "it": "Cache, ricerca e riferimento allo schema",
+            "ja": "キャッシュ、検索、スキーマリファレンス",
+            "ko": "캐시, 검색, 스키마 참조",
+            "ru": "Кэш, поиск и справочник схем",
+            "pt": "Cache, busca e referência de esquema",
+            "zh-cn": "缓存、搜索与模式参考"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-6",
+      "titles": {
+        "en": "Part 6 — Apps and UI",
+        "es": "Parte 6 — Aplicaciones e interfaz",
+        "fr": "Partie 6 — Applications et interface",
+        "de": "Teil 6 — Apps und UI",
+        "it": "Parte 6 — App e interfaccia",
+        "ja": "パート6 — アプリと UI",
+        "ko": "파트 6 — 앱과 UI",
+        "ru": "Часть 6 — Приложения и интерфейс",
+        "pt": "Parte 6 — Aplicativos e interface",
+        "zh-cn": "第 6 部分 — 应用与界面"
+      },
+      "pages": [
+        {
+          "id": "app-catalog-deep-links",
+          "slug": "06-apps-ui/app-catalog-deep-links",
+          "titles": {
+            "en": "App catalog and deep links",
+            "es": "Catálogo de apps y enlaces directos",
+            "fr": "Catalogue d’apps et liens directs",
+            "de": "App-Katalog und Deep Links",
+            "it": "Catalogo app e link diretti",
+            "ja": "アプリカタログとディープリンク",
+            "ko": "앱 카탈로그와 딥 링크",
+            "ru": "Каталог приложений и глубокие ссылки",
+            "pt": "Catálogo de apps e links diretos",
+            "zh-cn": "应用目录与深链接"
+          }
+        },
+        {
+          "id": "app-commands-installs",
+          "slug": "06-apps-ui/app-commands-installs",
+          "titles": {
+            "en": "App commands and installs",
+            "es": "Comandos de apps e instalaciones",
+            "fr": "Commandes d’apps et installations",
+            "de": "App-Befehle und Installationen",
+            "it": "Comandi app e installazioni",
+            "ja": "アプリコマンドとインストール",
+            "ko": "앱 명령과 설치",
+            "ru": "Команды приложений и установки",
+            "pt": "Comandos de apps e instalações",
+            "zh-cn": "应用命令与安装"
+          }
+        },
+        {
+          "id": "integration-catalog-office",
+          "slug": "06-apps-ui/integration-catalog-office",
+          "titles": {
+            "en": "Integration catalog and Office platform",
+            "es": "Catálogo de integraciones y plataforma Office",
+            "fr": "Catalogue d’intégrations et plateforme Office",
+            "de": "Integrationskatalog und Office-Plattform",
+            "it": "Catalogo integrazioni e piattaforma Office",
+            "ja": "統合カタログと Office プラットフォーム",
+            "ko": "통합 카탈로그와 Office 플랫폼",
+            "ru": "Каталог интеграций и платформа Office",
+            "pt": "Catálogo de integrações e plataforma Office",
+            "zh-cn": "集成目录与 Office 平台"
+          }
+        },
+        {
+          "id": "ui-server-suite-shell",
+          "slug": "06-apps-ui/ui-server-suite-shell",
+          "titles": {
+            "en": "UI server, suite shell, theme, and i18n",
+            "es": "Servidor de UI, shell de la suite, tema e i18n",
+            "fr": "Serveur UI, shell de la suite, thème et i18n",
+            "de": "UI-Server, Suite-Shell, Theme und i18n",
+            "it": "Server UI, shell della suite, tema e i18n",
+            "ja": "UI サーバー、スイートシェル、テーマ、i18n",
+            "ko": "UI 서버, 스위트 셸, 테마, i18n",
+            "ru": "UI-сервер, оболочка Suite, тема и i18n",
+            "pt": "Servidor de UI, shell da suíte, tema e i18n",
+            "zh-cn": "UI 服务器、套件外壳、主题与 i18n"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-7",
+      "titles": {
+        "en": "Part 7 — Channels",
+        "es": "Parte 7 — Canales",
+        "fr": "Partie 7 — Canaux",
+        "de": "Teil 7 — Kanäle",
+        "it": "Parte 7 — Canali",
+        "ja": "パート7 — チャネル",
+        "ko": "파트 7 — 채널",
+        "ru": "Часть 7 — Каналы",
+        "pt": "Parte 7 — Canais",
+        "zh-cn": "第 7 部分 — 渠道"
+      },
+      "pages": [
+        {
+          "id": "channel-model",
+          "slug": "07-channels/channel-model",
+          "titles": {
+            "en": "Channel model",
+            "es": "Modelo de canales",
+            "fr": "Modèle de canaux",
+            "de": "Kanalmodell",
+            "it": "Modello di canale",
+            "ja": "チャネルモデル",
+            "ko": "채널 모델",
+            "ru": "Модель каналов",
+            "pt": "Modelo de canais",
+            "zh-cn": "渠道模型"
+          }
+        },
+        {
+          "id": "whatsapp-telegram-instagram",
+          "slug": "07-channels/whatsapp-telegram-instagram",
+          "titles": {
+            "en": "WhatsApp, Telegram, Instagram",
+            "es": "WhatsApp, Telegram, Instagram",
+            "fr": "WhatsApp, Telegram, Instagram",
+            "de": "WhatsApp, Telegram, Instagram",
+            "it": "WhatsApp, Telegram, Instagram",
+            "ja": "WhatsApp、Telegram、Instagram",
+            "ko": "WhatsApp, Telegram, Instagram",
+            "ru": "WhatsApp, Telegram, Instagram",
+            "pt": "WhatsApp, Telegram, Instagram",
+            "zh-cn": "WhatsApp、Telegram、Instagram"
+          }
+        },
+        {
+          "id": "microsoft-teams",
+          "slug": "07-channels/microsoft-teams",
+          "titles": {
+            "en": "Microsoft Teams",
+            "es": "Microsoft Teams",
+            "fr": "Microsoft Teams",
+            "de": "Microsoft Teams",
+            "it": "Microsoft Teams",
+            "ja": "Microsoft Teams",
+            "ko": "Microsoft Teams",
+            "ru": "Microsoft Teams",
+            "pt": "Microsoft Teams",
+            "zh-cn": "Microsoft Teams"
+          }
+        },
+        {
+          "id": "webhooks-delivery",
+          "slug": "07-channels/webhooks-delivery",
+          "titles": {
+            "en": "Webhooks and delivery",
+            "es": "Webhooks y entrega",
+            "fr": "Webhooks et livraison",
+            "de": "Webhooks und Zustellung",
+            "it": "Webhook e consegna",
+            "ja": "Webhook と配信",
+            "ko": "웹훅과 전달",
+            "ru": "Вебхуки и доставка",
+            "pt": "Webhooks e entrega",
+            "zh-cn": "Webhook 与投递"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-8",
+      "titles": {
+        "en": "Part 8 — APIs and contracts",
+        "es": "Parte 8 — APIs y contratos",
+        "fr": "Partie 8 — API et contrats",
+        "de": "Teil 8 — APIs und Verträge",
+        "it": "Parte 8 — API e contratti",
+        "ja": "パート8 — API と契約",
+        "ko": "파트 8 — API와 계약",
+        "ru": "Часть 8 — API и контракты",
+        "pt": "Parte 8 — APIs e contratos",
+        "zh-cn": "第 8 部分 — API 与契约"
+      },
+      "pages": [
+        {
+          "id": "rest-api",
+          "slug": "08-apis/rest-api",
+          "titles": {
+            "en": "REST API",
+            "es": "API REST",
+            "fr": "API REST",
+            "de": "REST-API",
+            "it": "API REST",
+            "ja": "REST API",
+            "ko": "REST API",
+            "ru": "REST API",
+            "pt": "API REST",
+            "zh-cn": "REST API"
+          }
+        },
+        {
+          "id": "websocket-api",
+          "slug": "08-apis/websocket-api",
+          "titles": {
+            "en": "WebSocket API",
+            "es": "API WebSocket",
+            "fr": "API WebSocket",
+            "de": "WebSocket-API",
+            "it": "API WebSocket",
+            "ja": "WebSocket API",
+            "ko": "WebSocket API",
+            "ru": "WebSocket API",
+            "pt": "API WebSocket",
+            "zh-cn": "WebSocket API"
+          }
+        },
+        {
+          "id": "api-catalog-endpoints",
+          "slug": "08-apis/api-catalog-endpoints",
+          "titles": {
+            "en": "API catalog and endpoint inventory",
+            "es": "Catálogo de APIs e inventario de endpoints",
+            "fr": "Catalogue d’API et inventaire des endpoints",
+            "de": "API-Katalog und Endpoint-Inventar",
+            "it": "Catalogo API e inventario endpoint",
+            "ja": "API カタログとエンドポイント一覧",
+            "ko": "API 카탈로그와 엔드포인트 목록",
+            "ru": "Каталог API и инвентаризация endpoint'ов",
+            "pt": "Catálogo de APIs e inventário de endpoints",
+            "zh-cn": "API 目录与端点清单"
+          }
+        },
+        {
+          "id": "basic-api-codegen",
+          "slug": "08-apis/basic-api-codegen",
+          "titles": {
+            "en": "BASIC API, grammar, and codegen",
+            "es": "API BASIC, gramática y generación de código",
+            "fr": "API BASIC, grammaire et génération de code",
+            "de": "BASIC-API, Grammatik und Codegen",
+            "it": "API BASIC, grammatica e codegen",
+            "ja": "BASIC API、文法、コード生成",
+            "ko": "BASIC API, 문법, 코드 생성",
+            "ru": "BASIC API, грамматика и кодогенерация",
+            "pt": "API BASIC, gramática e geração de código",
+            "zh-cn": "BASIC API、语法与代码生成"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-9",
+      "titles": {
+        "en": "Part 9 — Security and safety",
+        "es": "Parte 9 — Seguridad y protección",
+        "fr": "Partie 9 — Sécurité et sûreté",
+        "de": "Teil 9 — Sicherheit und Schutz",
+        "it": "Parte 9 — Sicurezza e protezione",
+        "ja": "パート9 — セキュリティと安全性",
+        "ko": "파트 9 — 보안과 안전",
+        "ru": "Часть 9 — Безопасность и защита",
+        "pt": "Parte 9 — Segurança e proteção",
+        "zh-cn": "第 9 部分 — 安全与防护"
+      },
+      "pages": [
+        {
+          "id": "security-architecture",
+          "slug": "09-security/security-architecture",
+          "titles": {
+            "en": "Security architecture",
+            "es": "Arquitectura de seguridad",
+            "fr": "Architecture de sécurité",
+            "de": "Sicherheitsarchitektur",
+            "it": "Architettura di sicurezza",
+            "ja": "セキュリティアーキテクチャ",
+            "ko": "보안 아키텍처",
+            "ru": "Архитектура безопасности",
+            "pt": "Arquitetura de segurança",
+            "zh-cn": "安全架构"
+          }
+        },
+        {
+          "id": "authentication-authorization",
+          "slug": "09-security/authentication-authorization",
+          "titles": {
+            "en": "Authentication and authorization",
+            "es": "Autenticación y autorización",
+            "fr": "Authentification et autorisation",
+            "de": "Authentifizierung und Autorisierung",
+            "it": "Autenticazione e autorizzazione",
+            "ja": "認証と認可",
+            "ko": "인증과 권한 부여",
+            "ru": "Аутентификация и авторизация",
+            "pt": "Autenticação e autorização",
+            "zh-cn": "身份验证与授权"
+          }
+        },
+        {
+          "id": "rbac-secrets",
+          "slug": "09-security/rbac-secrets",
+          "titles": {
+            "en": "RBAC and secrets",
+            "es": "RBAC y secretos",
+            "fr": "RBAC et secrets",
+            "de": "RBAC und Geheimnisse",
+            "it": "RBAC e segreti",
+            "ja": "RBAC とシークレット",
+            "ko": "RBAC와 시크릿",
+            "ru": "RBAC и секреты",
+            "pt": "RBAC e segredos",
+            "zh-cn": "RBAC 与密钥"
+          }
+        },
+        {
+          "id": "compliance-consent-audit",
+          "slug": "09-security/compliance-consent-audit",
+          "titles": {
+            "en": "Compliance, consent, and audit",
+            "es": "Cumplimiento, consentimiento y auditoría",
+            "fr": "Conformité, consentement et audit",
+            "de": "Compliance, Einwilligung und Audit",
+            "it": "Conformità, consenso e audit",
+            "ja": "コンプライアンス、同意、監査",
+            "ko": "컴플라이언스, 동의, 감사",
+            "ru": "Соответствие, согласие и аудит",
+            "pt": "Conformidade, consentimento e auditoria",
+            "zh-cn": "合规、同意与审计"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-10",
+      "titles": {
+        "en": "Part 10 — Testing, quality, observability",
+        "es": "Parte 10 — Pruebas, calidad y observabilidad",
+        "fr": "Partie 10 — Tests, qualité et observabilité",
+        "de": "Teil 10 — Tests, Qualität und Observability",
+        "it": "Parte 10 — Test, qualità e osservabilità",
+        "ja": "パート10 — テスト、品質、可観測性",
+        "ko": "파트 10 — 테스트, 품질, 관측성",
+        "ru": "Часть 10 — Тестирование, качество, наблюдаемость",
+        "pt": "Parte 10 — Testes, qualidade e observabilidade",
+        "zh-cn": "第 10 部分 — 测试、质量、可观测性"
+      },
+      "pages": [
+        {
+          "id": "test-strategy",
+          "slug": "10-testing-observability/test-strategy",
+          "titles": {
+            "en": "Test strategy",
+            "es": "Estrategia de pruebas",
+            "fr": "Stratégie de tests",
+            "de": "Teststrategie",
+            "it": "Strategia di test",
+            "ja": "テスト戦略",
+            "ko": "테스트 전략",
+            "ru": "Стратегия тестирования",
+            "pt": "Estratégia de testes",
+            "zh-cn": "测试策略"
+          }
+        },
+        {
+          "id": "unit-integration-uat",
+          "slug": "10-testing-observability/unit-integration-uat",
+          "titles": {
+            "en": "Unit, integration, and UAT",
+            "es": "Pruebas unitarias, de integración y UAT",
+            "fr": "Tests unitaires, d’intégration et UAT",
+            "de": "Unit-, Integrations- und UAT-Tests",
+            "it": "Test unitari, di integrazione e UAT",
+            "ja": "ユニット、統合、UAT",
+            "ko": "단위, 통합, UAT",
+            "ru": "Модульные, интеграционные и UAT",
+            "pt": "Testes unitários, de integração e UAT",
+            "zh-cn": "单元、集成与 UAT"
+          }
+        },
+        {
+          "id": "ci-quality",
+          "slug": "10-testing-observability/ci-quality",
+          "titles": {
+            "en": "CI, codegen, and quality checks",
+            "es": "CI, generación de código y controles de calidad",
+            "fr": "CI, génération de code et contrôles qualité",
+            "de": "CI, Codegen und Qualitätsprüfungen",
+            "it": "CI, codegen e controlli di qualità",
+            "ja": "CI、コード生成、品質チェック",
+            "ko": "CI, 코드 생성, 품질 검사",
+            "ru": "CI, кодогенерация и проверки качества",
+            "pt": "CI, geração de código e verificações de qualidade",
+            "zh-cn": "CI、代码生成与质量检查"
+          }
+        },
+        {
+          "id": "logging-metrics-slo",
+          "slug": "10-testing-observability/logging-metrics-slo",
+          "titles": {
+            "en": "Logging, metrics, SLOs, and tracing",
+            "es": "Registros, métricas, SLOs y trazabilidad",
+            "fr": "Journaux, métriques, SLO et traçage",
+            "de": "Logging, Metriken, SLOs und Tracing",
+            "it": "Log, metriche, SLO e tracing",
+            "ja": "ログ、メトリクス、SLO、トレーシング",
+            "ko": "로그, 메트릭, SLO, 트레이싱",
+            "ru": "Логи, метрики, SLO и трассировка",
+            "pt": "Logs, métricas, SLOs e rastreamento",
+            "zh-cn": "日志、指标、SLO 与追踪"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-11",
+      "titles": {
+        "en": "Part 11 — Extending and contributing",
+        "es": "Parte 11 — Extender y contribuir",
+        "fr": "Partie 11 — Étendre et contribuer",
+        "de": "Teil 11 — Erweitern und beitragen",
+        "it": "Parte 11 — Estendere e contribuire",
+        "ja": "パート11 — 拡張と貢献",
+        "ko": "파트 11 — 확장과 기여",
+        "ru": "Часть 11 — Расширение и участие",
+        "pt": "Parte 11 — Estendendo e contribuindo",
+        "zh-cn": "第 11 部分 — 扩展与贡献"
+      },
+      "pages": [
+        {
+          "id": "development-setup",
+          "slug": "11-extending/development-setup",
+          "titles": {
+            "en": "Development setup",
+            "es": "Configuración de desarrollo",
+            "fr": "Configuration de développement",
+            "de": "Entwicklungsumgebung",
+            "it": "Configurazione di sviluppo",
+            "ja": "開発環境のセットアップ",
+            "ko": "개발 환경 설정",
+            "ru": "Настройка разработки",
+            "pt": "Configuração de desenvolvimento",
+            "zh-cn": "开发环境设置"
+          }
+        },
+        {
+          "id": "coding-standards",
+          "slug": "11-extending/coding-standards",
+          "titles": {
+            "en": "Coding standards",
+            "es": "Estándares de código",
+            "fr": "Normes de code",
+            "de": "Codierungsstandards",
+            "it": "Standard di codice",
+            "ja": "コーディング標準",
+            "ko": "코딩 표준",
+            "ru": "Стандарты кодирования",
+            "pt": "Padrões de código",
+            "zh-cn": "编码规范"
+          }
+        },
+        {
+          "id": "new-app-or-api",
+          "slug": "11-extending/new-app-or-api",
+          "titles": {
+            "en": "Adding a new app or API",
+            "es": "Añadir una nueva app o API",
+            "fr": "Ajouter une nouvelle app ou API",
+            "de": "Eine neue App oder API hinzufügen",
+            "it": "Aggiungere una nuova app o API",
+            "ja": "新しいアプリまたは API の追加",
+            "ko": "새 앱 또는 API 추가",
+            "ru": "Добавление нового приложения или API",
+            "pt": "Adicionando um novo app ou API",
+            "zh-cn": "添加新应用或 API"
+          }
+        },
+        {
+          "id": "new-channel-or-model-provider",
+          "slug": "11-extending/new-channel-or-model-provider",
+          "titles": {
+            "en": "Adding a new channel or model provider",
+            "es": "Añadir un nuevo canal o proveedor de modelos",
+            "fr": "Ajouter un nouveau canal ou fournisseur de modèles",
+            "de": "Einen neuen Kanal oder Modellanbieter hinzufügen",
+            "it": "Aggiungere un nuovo canale o provider di modelli",
+            "ja": "新しいチャネルまたはモデルプロバイダーの追加",
+            "ko": "새 채널 또는 모델 제공자 추가",
+            "ru": "Добавление нового канала или поставщика моделей",
+            "pt": "Adicionando um novo canal ou provedor de modelo",
+            "zh-cn": "添加新渠道或模型提供商"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-12",
+      "titles": {
+        "en": "Part 12 — Reference library",
+        "es": "Parte 12 — Biblioteca de referencia",
+        "fr": "Partie 12 — Bibliothèque de référence",
+        "de": "Teil 12 — Referenzbibliothek",
+        "it": "Parte 12 — Libreria di riferimento",
+        "ja": "パート12 — リファレンスライブラリ",
+        "ko": "파트 12 — 참조 라이브러리",
+        "ru": "Часть 12 — Справочная библиотека",
+        "pt": "Parte 12 — Biblioteca de referência",
+        "zh-cn": "第 12 部分 — 参考库"
+      },
+      "pages": [
+        {
+          "id": "full-rest-api",
+          "slug": "12-reference/rest-api",
+          "titles": {
+            "en": "Full REST API reference",
+            "es": "Referencia completa de la API REST",
+            "fr": "Référence complète de l’API REST",
+            "de": "Vollständige REST-API-Referenz",
+            "it": "Riferimento completo API REST",
+            "ja": "REST API 完全リファレンス",
+            "ko": "전체 REST API 참조",
+            "ru": "Полный справочник REST API",
+            "pt": "Referência completa da API REST",
+            "zh-cn": "完整 REST API 参考"
+          }
+        },
+        {
+          "id": "full-websocket",
+          "slug": "12-reference/websocket",
+          "titles": {
+            "en": "Full WebSocket reference",
+            "es": "Referencia completa de WebSocket",
+            "fr": "Référence complète WebSocket",
+            "de": "Vollständige WebSocket-Referenz",
+            "it": "Riferimento completo WebSocket",
+            "ja": "WebSocket 完全リファレンス",
+            "ko": "전체 WebSocket 참조",
+            "ru": "Полный справочник WebSocket",
+            "pt": "Referência completa de WebSocket",
+            "zh-cn": "完整 WebSocket 参考"
+          }
+        },
+        {
+          "id": "full-basic",
+          "slug": "12-reference/basic",
+          "titles": {
+            "en": "Full BASIC reference",
+            "es": "Referencia completa de BASIC",
+            "fr": "Référence complète BASIC",
+            "de": "Vollständige BASIC-Referenz",
+            "it": "Riferimento completo BASIC",
+            "ja": "BASIC 完全リファレンス",
+            "ko": "전체 BASIC 참조",
+            "ru": "Полный справочник BASIC",
+            "pt": "Referência completa de BASIC",
+            "zh-cn": "完整 BASIC 参考"
+          }
+        },
+        {
+          "id": "full-schema-catalog-cli",
+          "slug": "12-reference/schema-catalog-cli",
+          "titles": {
+            "en": "Full schema, catalog, and CLI reference",
+            "es": "Referencia completa de esquema, catálogo y CLI",
+            "fr": "Référence complète schéma, catalogue et CLI",
+            "de": "Vollständige Schema-, Katalog- und CLI-Referenz",
+            "it": "Riferimento completo schema, catalogo e CLI",
+            "ja": "スキーマ、カタログ、CLI 完全リファレンス",
+            "ko": "전체 스키마, 카탈로그, CLI 참조",
+            "ru": "Полный справочник схем, каталогов и CLI",
+            "pt": "Referência completa de esquema, catálogo e CLI",
+            "zh-cn": "完整模式、目录与 CLI 参考"
+          }
+        }
+      ]
+    },
+    {
+      "id": "appendices",
+      "titles": {
+        "en": "Appendices",
+        "es": "Apéndices",
+        "fr": "Annexes",
+        "de": "Anhänge",
+        "it": "Appendici",
+        "ja": "付録",
+        "ko": "부록",
+        "ru": "Приложения",
+        "pt": "Apêndices",
+        "zh-cn": "附录"
+      },
+      "pages": [
+        {
+          "id": "glossary",
+          "slug": "appendices/glossary",
+          "titles": {
+            "en": "Glossary",
+            "es": "Glosario",
+            "fr": "Glossaire",
+            "de": "Glossar",
+            "it": "Glossario",
+            "ja": "用語集",
+            "ko": "용어집",
+            "ru": "Глоссарий",
+            "pt": "Glossário",
+            "zh-cn": "术语表"
+          }
+        },
+        {
+          "id": "migration-guides",
+          "slug": "appendices/migration-guides",
+          "titles": {
+            "en": "Migration guides",
+            "es": "Guías de migración",
+            "fr": "Guides de migration",
+            "de": "Migrationsleitfäden",
+            "it": "Guide alla migrazione",
+            "ja": "移行ガイド",
+            "ko": "마이그레이션 가이드",
+            "ru": "Руководства по миграции",
+            "pt": "Guias de migração",
+            "zh-cn": "迁移指南"
+          }
+        },
+        {
+          "id": "contributor-community",
+          "slug": "appendices/contributor-community",
+          "titles": {
+            "en": "Contributor and community",
+            "es": "Contribuidores y comunidad",
+            "fr": "Contributeurs et communauté",
+            "de": "Mitwirkende und Community",
+            "it": "Contributori e comunità",
+            "ja": "コントリビューターとコミュニティ",
+            "ko": "기여자와 커뮤니티",
+            "ru": "Участники и сообщество",
+            "pt": "Contribuidores e comunidade",
+            "zh-cn": "贡献者与社区"
+          }
+        },
+        {
+          "id": "troubleshooting-ai-os",
+          "slug": "appendices/troubleshooting-ai-os",
+          "titles": {
+            "en": "Troubleshooting and AI OS reference",
+            "es": "Solución de problemas y referencia de AI OS",
+            "fr": "Dépannage et référence AI OS",
+            "de": "Fehlerbehebung und AI-OS-Referenz",
+            "it": "Risoluzione problemi e riferimento AI OS",
+            "ja": "トラブルシューティングと AI OS リファレンス",
+            "ko": "문제 해결과 AI OS 참조",
+            "ru": "Устранение неполадок и справочник AI OS",
+            "pt": "Solução de problemas e referência do AI OS",
+            "zh-cn": "故障排查与 AI OS 参考"
+          }
+        }
+      ]
+    }
+  ],
+  "notices": {
+    "preview": {
+      "en": "Preview: this chapter is part of the new Dev book. The full text is being migrated from the legacy BotBook and reviewed against the current source.",
+      "pt": "Prévia: este capítulo faz parte do novo livro Dev. O texto completo está sendo migrado do BotBook legado e revisado com o código-fonte atual.",
+      "es": "Vista previa: este capítulo forma parte del nuevo libro Dev. El texto completo se está migrando del BotBook heredado y revisando con el código fuente actual.",
+      "fr": "Aperçu : ce chapitre fait partie du nouveau livre Dev. Le texte complet est en cours de migration depuis l’ancien BotBook et de révision par rapport au code source actuel.",
+      "de": "Vorschau: Dieses Kapitel gehört zum neuen Dev-Buch. Der vollständige Text wird aus dem alten BotBook migriert und gegen den aktuellen Quellcode geprüft.",
+      "it": "Anteprima: questo capitolo fa parte del nuovo libro Dev. Il testo completo è in fase di migrazione dal vecchio BotBook e di revisione rispetto al codice sorgente attuale.",
+      "ja": "プレビュー: この章は新しい Dev ブックの一部です。全文は旧 BotBook から移行し、現在のソースコードと照合してレビューしています。",
+      "ko": "미리보기: 이 장은 새로운 Dev 책의 일부입니다. 전체 내용은 기존 BotBook에서 이전하고 현재 소스 코드와 대조하여 검토 중입니다.",
+      "ru": "Предпросмотр: эта глава входит в новую книгу Dev. Полный текст переносится из старого BotBook и сверяется с текущим исходным кодом.",
+      "zh-cn": "预览：本章属于新的 Dev 书。完整内容正在从旧版 BotBook 迁移，并依据当前源代码进行审校。"
+    }
+  }
+}

@@ -4,6 +4,7 @@
 [Roadmap 2018-2027](./ROADMAP.md)
 [Verification Checklist](./VERIFICATION-CHECKLIST.md)
 [Introduction](./introduction.md)
+[Developer book (10 languages)](./dev-edition.md)
 
 ---
 

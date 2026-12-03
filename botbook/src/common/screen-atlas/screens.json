@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "screens": [
+    {
+      "id": "lite-assistant-chat",
+      "template": "templates/lite-assistant-chat.svg",
+      "book": "lite",
+      "source": [
+        "botui/ui/suite/assistant/assistant.html",
+        "botui/ui/suite/assistant/modules/05_composer.js",
+        "botui/ui/suite/assistant/modules/09_settings.js"
+      ]
+    }
+  ]
+}
