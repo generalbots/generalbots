@@ -86,6 +86,7 @@ impl DeckIdentity {
         let accent = clean_color(&self.accent, DEFAULT_ACCENT);
         let ink = clean_color(&self.ink, DEFAULT_INK);
         let muted = clean_color(&self.muted, DEFAULT_MUTED);
+        let series = clean_series(&self.series, &accent, &ink, &muted);
         Self {
             accent,
             accent_text: clean_color(&self.accent_text, DEFAULT_ACCENT_TEXT),
@@ -101,7 +102,7 @@ impl DeckIdentity {
             text_sm: clean_step(self.text_sm, DEFAULT_TEXT_SM),
             text_base: clean_step(self.text_base, DEFAULT_TEXT_BASE),
             text_lg: clean_step(self.text_lg, DEFAULT_TEXT_LG),
-            series: clean_series(&self.series, &accent, &ink, &muted),
+            series,
         }
     }
 
