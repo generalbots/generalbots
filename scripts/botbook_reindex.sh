@@ -86,4 +86,9 @@ if missing:
 print(f"botbook_reindex: {len(links)} SUMMARY links resolve")
 PY
 
+# A retired page keeps its URL through botbook/redirects.caddy (#3007). The
+# snippet is generated from botbook/redirects.json and imported by the deploy
+# script; a stale snippet publishes 404s (or the home page) for old links.
+python3 scripts/gen_botbook_redirects.py --check
+
 echo "botbook_reindex: book and search index rebuilt"
