@@ -123,6 +123,13 @@ pub async fn execute_command(
         "api.find" => Ok(
             json!({ "matches": find_api_entries(state, user_id, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
         ),
+        // #3104 — the injected manifest is a shortlist; the model asked "which
+        // translation routes exist?" and answered from it, dropping 11 routes
+        // and their parameters. This read-only command enumerates the whole
+        // surface for the caller's role, on demand and capped.
+        name if super::list_catalog::handles(name) => {
+            super::list_catalog::execute(state, user_id, obj)
+        }
         // Without the `sources` build the source-backed arms above are not
         // compiled, so the installed-skill listing is the reachable one.
         #[cfg(not(feature = "sources"))]

@@ -55,6 +55,11 @@ pub fn api_command_instructions(role: &str) -> String {
 
     // Discovery contract — never list the full surface in the prompt.
     lines.push("Discovery (2-step, prefer this over guessing a command):".to_string());
+    // #3104 — the shortlist below is not the whole catalog. Asked "which
+    // translation routes exist?", the model answered from those lines and
+    // dropped 11 routes and their parameters. `commands.list` is the on-demand
+    // enumeration of the same catalog the caller is allowed to use.
+    lines.push("  0. `commands.list` with params {family?, query?}: the catalog on demand — up to 40 entries with method, path and parameter names. Use it when you must name a whole surface (e.g. family=translation) instead of searching for one action.".to_string());
     lines.push("  1. `api.find` with params {query}: returns the matching curated command OR a harvested endpoint (kind, name/method/path, summary).".to_string());
     lines.push("  2. Run it: `api.exec` with params {method, path, params} executes any registered endpoint; or use the curated command name when returned.".to_string());
     // Models guessed plausible-looking routes (/api/products) that are not in
@@ -68,6 +73,7 @@ pub fn api_command_instructions(role: &str) -> String {
     let prompt_commands: &[&str] = if cfg!(feature = "gblite") {
         &[
             "apps.find",
+            "commands.list",
             "api.find",
             "api.exec",
             "drive.list",
@@ -77,6 +83,7 @@ pub fn api_command_instructions(role: &str) -> String {
     } else {
         &[
             "apps.find",
+            "commands.list",
             "api.find",
             "api.exec",
             "mail.send",
@@ -264,6 +271,32 @@ mod prompt_surface_tests {
             );
         }
         assert!(crate::core::bot::api_catalog::chat_executable::is_chat_executable("mail.send"));
+    }
+
+    /// #3104 — the prompt shortlist is not the catalog: the model must be told
+    /// to enumerate it with `commands.list`, and that command must exist, be
+    /// chat-executable and carry the filters.
+    #[test]
+    fn the_catalog_on_demand_reaches_the_prompt() {
+        let prompt = api_command_instructions("user");
+        assert!(
+            prompt.contains("commands.list"),
+            "commands.list missing from the prompt"
+        );
+        assert!(
+            prompt.contains("family=translation"),
+            "the prompt must show how to enumerate a family"
+        );
+        let cmd = crate::core::bot::api_catalog::command_by_name("commands.list")
+            .expect("commands.list in the catalogue");
+        assert!(!cmd.admin_only, "enumerating the catalogue is a read");
+        for param in ["family", "query", "limit"] {
+            assert!(
+                cmd.params.iter().any(|(name, _)| *name == param),
+                "commands.list is missing the {param} filter"
+            );
+        }
+        assert!(crate::core::bot::api_catalog::chat_executable::is_chat_executable("commands.list"));
     }
 
     /// #2372 — a curated command the deployment actually runs joins the

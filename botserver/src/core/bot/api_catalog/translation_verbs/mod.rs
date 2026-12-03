@@ -16,3 +16,12 @@
 pub(super) mod catalog;
 
 pub(super) use catalog::{translation_declared_routes, translation_matches};
+
+/// Every workspace route as `api.find` and `commands.list` render it (#3104).
+/// The table stays private to `catalog`; this projection is the only read.
+pub(super) fn translation_catalog() -> Vec<serde_json::Value> {
+    catalog::TRANSLATION_ENDPOINTS
+        .iter()
+        .map(catalog::render_translation_endpoint)
+        .collect()
+}

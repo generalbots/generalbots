@@ -13,6 +13,8 @@ const IN_PROCESS: &[&str] = &[
     "apps.find",
     "api.find",
     "api.exec",
+    // #3104 — enumerate the catalog for the caller's role on demand.
+    "commands.list",
     "skills.list",
     "skills.find",
     "integrations.catalog.search",
