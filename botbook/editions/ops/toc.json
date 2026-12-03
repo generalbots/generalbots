@@ -1,0 +1,1288 @@
+{
+  "book": "ops",
+  "version": 1,
+  "default_locale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "name": "English",
+      "mdbook_language": "en"
+    },
+    {
+      "code": "pt",
+      "name": "Português",
+      "mdbook_language": "pt"
+    },
+    {
+      "code": "es",
+      "name": "Español",
+      "mdbook_language": "es"
+    },
+    {
+      "code": "fr",
+      "name": "Français",
+      "mdbook_language": "fr"
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "mdbook_language": "de"
+    },
+    {
+      "code": "it",
+      "name": "Italiano",
+      "mdbook_language": "it"
+    },
+    {
+      "code": "ja",
+      "name": "日本語",
+      "mdbook_language": "ja"
+    },
+    {
+      "code": "ko",
+      "name": "한국어",
+      "mdbook_language": "ko"
+    },
+    {
+      "code": "ru",
+      "name": "Русский",
+      "mdbook_language": "ru"
+    },
+    {
+      "code": "zh-cn",
+      "name": "简体中文",
+      "mdbook_language": "zh-cn"
+    }
+  ],
+  "notices": {
+    "preview": {
+      "en": "Preview: this chapter is part of the new Dev book. The full text is being migrated from the legacy BotBook and reviewed against the current source.",
+      "pt": "Prévia: este capítulo faz parte do novo livro Dev. O texto completo está sendo migrado do BotBook legado e revisado com o código-fonte atual.",
+      "es": "Vista previa: este capítulo forma parte del nuevo libro Dev. El texto completo se está migrando del BotBook heredado y revisando con el código fuente actual.",
+      "fr": "Aperçu : ce chapitre fait partie du nouveau livre Dev. Le texte complet est en cours de migration depuis l’ancien BotBook et de révision par rapport au code source actuel.",
+      "de": "Vorschau: Dieses Kapitel gehört zum neuen Dev-Buch. Der vollständige Text wird aus dem alten BotBook migriert und gegen den aktuellen Quellcode geprüft.",
+      "it": "Anteprima: questo capitolo fa parte del nuovo libro Dev. Il testo completo è in fase di migrazione dal vecchio BotBook e di revisione rispetto al codice sorgente attuale.",
+      "ja": "プレビュー: この章は新しい Dev ブックの一部です。全文は旧 BotBook から移行し、現在のソースコードと照合してレビューしています。",
+      "ko": "미리보기: 이 장은 새로운 Dev 책의 일부입니다. 전체 내용은 기존 BotBook에서 이전하고 현재 소스 코드와 대조하여 검토 중입니다.",
+      "ru": "Предпросмотр: эта глава входит в новую книгу Dev. Полный текст переносится из старого BotBook и сверяется с текущим исходным кодом.",
+      "zh-cn": "预览：本章属于新的 Dev 书。完整内容正在从旧版 BotBook 迁移，并依据当前源代码进行审校。"
+    }
+  },
+  "parts": [
+    {
+      "id": "part-0",
+      "titles": {
+        "en": "Part 0 — Start here",
+        "pt": "Parte 0 - Comece aqui",
+        "es": "Parte 0: comienza aquí",
+        "fr": "Partie 0 — Commencez ici",
+        "de": "Teil 0 – Beginnen Sie hier",
+        "it": "Parte 0: inizia da qui",
+        "ja": "パート 0 — ここから始めましょう",
+        "ko": "파트 0 — 여기서 시작하세요",
+        "ru": "Часть 0. Начните здесь",
+        "zh-cn": "第 0 部分 — 从这里开始"
+      },
+      "pages": [
+        {
+          "id": "who-this-is-for",
+          "slug": "00-start-here/who-this-is-for",
+          "titles": {
+            "en": "Who this book is for",
+            "pt": "Who this book is for",
+            "es": "Who this book is for",
+            "fr": "Who this book is for",
+            "de": "Who this book is for",
+            "it": "Who this book is for",
+            "ja": "Who this book is for",
+            "ko": "Who this book is for",
+            "ru": "Who this book is for",
+            "zh-cn": "Who this book is for"
+          }
+        },
+        {
+          "id": "system-in-one-page",
+          "slug": "00-start-here/system-in-one-page",
+          "titles": {
+            "en": "The system in one page",
+            "pt": "The system in one page",
+            "es": "The system in one page",
+            "fr": "The system in one page",
+            "de": "The system in one page",
+            "it": "The system in one page",
+            "ja": "The system in one page",
+            "ko": "The system in one page",
+            "ru": "The system in one page",
+            "zh-cn": "The system in one page"
+          }
+        },
+        {
+          "id": "what-you-are-responsible-for",
+          "slug": "00-start-here/what-you-are-responsible-for",
+          "titles": {
+            "en": "What you are responsible for",
+            "pt": "What you are responsible for",
+            "es": "What you are responsible for",
+            "fr": "What you are responsible for",
+            "de": "What you are responsible for",
+            "it": "What you are responsible for",
+            "ja": "What you are responsible for",
+            "ko": "What you are responsible for",
+            "ru": "What you are responsible for",
+            "zh-cn": "What you are responsible for"
+          }
+        },
+        {
+          "id": "support-matrix",
+          "slug": "00-start-here/support-matrix",
+          "titles": {
+            "en": "Support matrix",
+            "pt": "Support matrix",
+            "es": "Support matrix",
+            "fr": "Support matrix",
+            "de": "Support matrix",
+            "it": "Support matrix",
+            "ja": "Support matrix",
+            "ko": "Support matrix",
+            "ru": "Support matrix",
+            "zh-cn": "Support matrix"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-1",
+      "titles": {
+        "en": "Part 1 — Install",
+        "pt": "Parte 1 – Instalar",
+        "es": "Parte 1: Instalar",
+        "fr": "Partie 1 — Installer",
+        "de": "Teil 1 – Installieren",
+        "it": "Parte 1: installazione",
+        "ja": "パート 1 — インストール",
+        "ko": "1부 - 설치",
+        "ru": "Часть 1 — Установка",
+        "zh-cn": "第 1 部分 — 安装"
+      },
+      "pages": [
+        {
+          "id": "choose-install-path",
+          "slug": "01-install/choose-install-path",
+          "titles": {
+            "en": "Choose an install path",
+            "pt": "Choose an install path",
+            "es": "Choose an install path",
+            "fr": "Choose an install path",
+            "de": "Choose an install path",
+            "it": "Choose an install path",
+            "ja": "Choose an install path",
+            "ko": "Choose an install path",
+            "ru": "Choose an install path",
+            "zh-cn": "Choose an install path"
+          }
+        },
+        {
+          "id": "cloud-server",
+          "slug": "01-install/cloud-server",
+          "titles": {
+            "en": "Cloud/server install",
+            "pt": "Cloud/server install",
+            "es": "Cloud/server install",
+            "fr": "Cloud/server install",
+            "de": "Cloud/server install",
+            "it": "Cloud/server install",
+            "ja": "Cloud/server install",
+            "ko": "Cloud/server install",
+            "ru": "Cloud/server install",
+            "zh-cn": "Cloud/server install"
+          }
+        },
+        {
+          "id": "desktop-local",
+          "slug": "01-install/desktop-local",
+          "titles": {
+            "en": "Desktop-local install",
+            "pt": "Desktop-local install",
+            "es": "Desktop-local install",
+            "fr": "Desktop-local install",
+            "de": "Desktop-local install",
+            "it": "Desktop-local install",
+            "ja": "Desktop-local install",
+            "ko": "Desktop-local install",
+            "ru": "Desktop-local install",
+            "zh-cn": "Desktop-local install"
+          }
+        },
+        {
+          "id": "gb-lite",
+          "slug": "01-install/gb-lite",
+          "titles": {
+            "en": "GB Lite install",
+            "pt": "GB Lite install",
+            "es": "GB Lite install",
+            "fr": "GB Lite install",
+            "de": "GB Lite install",
+            "it": "GB Lite install",
+            "ja": "GB Lite install",
+            "ko": "GB Lite install",
+            "ru": "GB Lite install",
+            "zh-cn": "GB Lite install"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-2",
+      "titles": {
+        "en": "Part 2 — More installs",
+        "pt": "Parte 2 — Mais instalações",
+        "es": "Parte 2: Más instalaciones",
+        "fr": "Partie 2 — Plus d'installations",
+        "de": "Teil 2 – Weitere Installationen",
+        "it": "Parte 2: ulteriori installazioni",
+        "ja": "パート 2 — さらなるインストール",
+        "ko": "2부 — 추가 설치",
+        "ru": "Часть 2. Больше установок",
+        "zh-cn": "第 2 部分 — 更多安装"
+      },
+      "pages": [
+        {
+          "id": "windows-installers",
+          "slug": "02-more-installs/windows-installers",
+          "titles": {
+            "en": "Windows installers",
+            "pt": "Windows installers",
+            "es": "Windows installers",
+            "fr": "Windows installers",
+            "de": "Windows installers",
+            "it": "Windows installers",
+            "ja": "Windows installers",
+            "ko": "Windows installers",
+            "ru": "Windows installers",
+            "zh-cn": "Windows installers"
+          }
+        },
+        {
+          "id": "os-image",
+          "slug": "02-more-installs/os-image",
+          "titles": {
+            "en": "General Bots OS image",
+            "pt": "General Bots OS image",
+            "es": "General Bots OS image",
+            "fr": "General Bots OS image",
+            "de": "General Bots OS image",
+            "it": "General Bots OS image",
+            "ja": "General Bots OS image",
+            "ko": "General Bots OS image",
+            "ru": "General Bots OS image",
+            "zh-cn": "General Bots OS image"
+          }
+        },
+        {
+          "id": "docker-kubernetes",
+          "slug": "02-more-installs/docker-kubernetes",
+          "titles": {
+            "en": "Docker and Kubernetes",
+            "pt": "Docker and Kubernetes",
+            "es": "Docker and Kubernetes",
+            "fr": "Docker and Kubernetes",
+            "de": "Docker and Kubernetes",
+            "it": "Docker and Kubernetes",
+            "ja": "Docker and Kubernetes",
+            "ko": "Docker and Kubernetes",
+            "ru": "Docker and Kubernetes",
+            "zh-cn": "Docker and Kubernetes"
+          }
+        },
+        {
+          "id": "incus-gateway",
+          "slug": "02-more-installs/incus-gateway",
+          "titles": {
+            "en": "Incus and gateway",
+            "pt": "Incus and gateway",
+            "es": "Incus and gateway",
+            "fr": "Incus and gateway",
+            "de": "Incus and gateway",
+            "it": "Incus and gateway",
+            "ja": "Incus and gateway",
+            "ko": "Incus and gateway",
+            "ru": "Incus and gateway",
+            "zh-cn": "Incus and gateway"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-3",
+      "titles": {
+        "en": "Part 3 — First day",
+        "pt": "Parte 3 — Primeiro dia",
+        "es": "Parte 3 - Primer día",
+        "fr": "Partie 3 — Premier jour",
+        "de": "Teil 3 – Erster Tag",
+        "it": "Parte 3 – Primo giorno",
+        "ja": "パート 3 — 初日",
+        "ko": "3부 - 첫날",
+        "ru": "Часть 3 — Первый день",
+        "zh-cn": "第 3 部分 — 第一天"
+      },
+      "pages": [
+        {
+          "id": "first-boot",
+          "slug": "03-first-day/first-boot",
+          "titles": {
+            "en": "First boot",
+            "pt": "First boot",
+            "es": "First boot",
+            "fr": "First boot",
+            "de": "First boot",
+            "it": "First boot",
+            "ja": "First boot",
+            "ko": "First boot",
+            "ru": "First boot",
+            "zh-cn": "First boot"
+          }
+        },
+        {
+          "id": "first-run-wizard",
+          "slug": "03-first-day/first-run-wizard",
+          "titles": {
+            "en": "First-run wizard",
+            "pt": "First-run wizard",
+            "es": "First-run wizard",
+            "fr": "First-run wizard",
+            "de": "First-run wizard",
+            "it": "First-run wizard",
+            "ja": "First-run wizard",
+            "ko": "First-run wizard",
+            "ru": "First-run wizard",
+            "zh-cn": "First-run wizard"
+          }
+        },
+        {
+          "id": "tenant-organization",
+          "slug": "03-first-day/tenant-organization",
+          "titles": {
+            "en": "Initial tenant and organization",
+            "pt": "Initial tenant and organization",
+            "es": "Initial tenant and organization",
+            "fr": "Initial tenant and organization",
+            "de": "Initial tenant and organization",
+            "it": "Initial tenant and organization",
+            "ja": "Initial tenant and organization",
+            "ko": "Initial tenant and organization",
+            "ru": "Initial tenant and organization",
+            "zh-cn": "Initial tenant and organization"
+          }
+        },
+        {
+          "id": "tls-domains",
+          "slug": "03-first-day/tls-domains",
+          "titles": {
+            "en": "TLS and domains",
+            "pt": "TLS and domains",
+            "es": "TLS and domains",
+            "fr": "TLS and domains",
+            "de": "TLS and domains",
+            "it": "TLS and domains",
+            "ja": "TLS and domains",
+            "ko": "TLS and domains",
+            "ru": "TLS and domains",
+            "zh-cn": "TLS and domains"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-4",
+      "titles": {
+        "en": "Part 4 — Configure",
+        "pt": "Parte 4 — Configurar",
+        "es": "Parte 4: Configurar",
+        "fr": "Partie 4 — Configurer",
+        "de": "Teil 4 – Konfigurieren",
+        "it": "Parte 4: configurazione",
+        "ja": "パート 4 — 構成する",
+        "ko": "4부 - 구성",
+        "ru": "Часть 4. Настройка",
+        "zh-cn": "第 4 部分 — 配置"
+      },
+      "pages": [
+        {
+          "id": "product-profiles",
+          "slug": "04-configure/product-profiles",
+          "titles": {
+            "en": "Product profiles",
+            "pt": "Product profiles",
+            "es": "Product profiles",
+            "fr": "Product profiles",
+            "de": "Product profiles",
+            "it": "Product profiles",
+            "ja": "Product profiles",
+            "ko": "Product profiles",
+            "ru": "Product profiles",
+            "zh-cn": "Product profiles"
+          }
+        },
+        {
+          "id": "app-registry-visibility",
+          "slug": "04-configure/app-registry-visibility",
+          "titles": {
+            "en": "App registry and visibility",
+            "pt": "App registry and visibility",
+            "es": "App registry and visibility",
+            "fr": "App registry and visibility",
+            "de": "App registry and visibility",
+            "it": "App registry and visibility",
+            "ja": "App registry and visibility",
+            "ko": "App registry and visibility",
+            "ru": "App registry and visibility",
+            "zh-cn": "App registry and visibility"
+          }
+        },
+        {
+          "id": "environment-variables",
+          "slug": "04-configure/environment-variables",
+          "titles": {
+            "en": "Environment variables",
+            "pt": "Environment variables",
+            "es": "Environment variables",
+            "fr": "Environment variables",
+            "de": "Environment variables",
+            "it": "Environment variables",
+            "ja": "Environment variables",
+            "ko": "Environment variables",
+            "ru": "Environment variables",
+            "zh-cn": "Environment variables"
+          }
+        },
+        {
+          "id": "secrets",
+          "slug": "04-configure/secrets",
+          "titles": {
+            "en": "Secrets",
+            "pt": "Secrets",
+            "es": "Secrets",
+            "fr": "Secrets",
+            "de": "Secrets",
+            "it": "Secrets",
+            "ja": "Secrets",
+            "ko": "Secrets",
+            "ru": "Secrets",
+            "zh-cn": "Secrets"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-5",
+      "titles": {
+        "en": "Part 5 — Services",
+        "pt": "Parte 5 — Serviços",
+        "es": "Parte 5: Servicios",
+        "fr": "Partie 5 — Services",
+        "de": "Teil 5 – Dienstleistungen",
+        "it": "Parte 5 — Servizi",
+        "ja": "パート 5 — サービス",
+        "ko": "5부 - 서비스",
+        "ru": "Часть 5. Услуги",
+        "zh-cn": "第 5 部分 — 服务"
+      },
+      "pages": [
+        {
+          "id": "database",
+          "slug": "05-services/database",
+          "titles": {
+            "en": "Database",
+            "pt": "Database",
+            "es": "Database",
+            "fr": "Database",
+            "de": "Database",
+            "it": "Database",
+            "ja": "Database",
+            "ko": "Database",
+            "ru": "Database",
+            "zh-cn": "Database"
+          }
+        },
+        {
+          "id": "cache-vector",
+          "slug": "05-services/cache-vector",
+          "titles": {
+            "en": "Cache and vector database",
+            "pt": "Cache and vector database",
+            "es": "Cache and vector database",
+            "fr": "Cache and vector database",
+            "de": "Cache and vector database",
+            "it": "Cache and vector database",
+            "ja": "Cache and vector database",
+            "ko": "Cache and vector database",
+            "ru": "Cache and vector database",
+            "zh-cn": "Cache and vector database"
+          }
+        },
+        {
+          "id": "object-storage",
+          "slug": "05-services/object-storage",
+          "titles": {
+            "en": "Object storage",
+            "pt": "Object storage",
+            "es": "Object storage",
+            "fr": "Object storage",
+            "de": "Object storage",
+            "it": "Object storage",
+            "ja": "Object storage",
+            "ko": "Object storage",
+            "ru": "Object storage",
+            "zh-cn": "Object storage"
+          }
+        },
+        {
+          "id": "mail-channels",
+          "slug": "05-services/mail-channels",
+          "titles": {
+            "en": "Mail and channels",
+            "pt": "Mail and channels",
+            "es": "Mail and channels",
+            "fr": "Mail and channels",
+            "de": "Mail and channels",
+            "it": "Mail and channels",
+            "ja": "Mail and channels",
+            "ko": "Mail and channels",
+            "ru": "Mail and channels",
+            "zh-cn": "Mail and channels"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-6",
+      "titles": {
+        "en": "Part 6 — Run day to day",
+        "pt": "Parte 6 — Run day to day",
+        "es": "Parte 6: Run day to day",
+        "fr": "Partie 6 — Courir au jour le jour",
+        "de": "Teil 6 – Laufen Sie jeden Tag",
+        "it": "Parte 6 – Corri giorno per giorno",
+        "ja": "パート 6 — 日々の運用",
+        "ko": "6부 - Run day to day",
+        "ru": "Часть 6. Бегайте изо дня в день",
+        "zh-cn": "第 6 部分 — 日常运行"
+      },
+      "pages": [
+        {
+          "id": "health-checks",
+          "slug": "06-run/health-checks",
+          "titles": {
+            "en": "Health checks",
+            "pt": "Health checks",
+            "es": "Health checks",
+            "fr": "Health checks",
+            "de": "Health checks",
+            "it": "Health checks",
+            "ja": "Health checks",
+            "ko": "Health checks",
+            "ru": "Health checks",
+            "zh-cn": "Health checks"
+          }
+        },
+        {
+          "id": "logs-metrics",
+          "slug": "06-run/logs-metrics",
+          "titles": {
+            "en": "Logs and metrics",
+            "pt": "Logs and metrics",
+            "es": "Logs and metrics",
+            "fr": "Logs and metrics",
+            "de": "Logs and metrics",
+            "it": "Logs and metrics",
+            "ja": "Logs and metrics",
+            "ko": "Logs and metrics",
+            "ru": "Logs and metrics",
+            "zh-cn": "Logs and metrics"
+          }
+        },
+        {
+          "id": "background-services",
+          "slug": "06-run/background-services",
+          "titles": {
+            "en": "Background services",
+            "pt": "Background services",
+            "es": "Background services",
+            "fr": "Background services",
+            "de": "Background services",
+            "it": "Background services",
+            "ja": "Background services",
+            "ko": "Background services",
+            "ru": "Background services",
+            "zh-cn": "Background services"
+          }
+        },
+        {
+          "id": "drive-channel-delivery",
+          "slug": "06-run/drive-channel-delivery",
+          "titles": {
+            "en": "Drive monitors and channel delivery",
+            "pt": "Drive monitors and channel delivery",
+            "es": "Drive monitors and channel delivery",
+            "fr": "Drive monitors and channel delivery",
+            "de": "Drive monitors and channel delivery",
+            "it": "Drive monitors and channel delivery",
+            "ja": "Drive monitors and channel delivery",
+            "ko": "Drive monitors and channel delivery",
+            "ru": "Drive monitors and channel delivery",
+            "zh-cn": "Drive monitors and channel delivery"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-7",
+      "titles": {
+        "en": "Part 7 — People and access",
+        "pt": "Parte 7 — Pessoas e acesso",
+        "es": "Parte 7: Personas y acceso",
+        "fr": "Partie 7 — Personnes et accès",
+        "de": "Teil 7 – Menschen und Zugang",
+        "it": "Parte 7 — Persone e accesso",
+        "ja": "パート 7 — 人々とアクセス",
+        "ko": "7부 — 사람 및 액세스",
+        "ru": "Часть 7. Люди и доступ",
+        "zh-cn": "第 7 部分 — 人员和访问"
+      },
+      "pages": [
+        {
+          "id": "tenants-organizations",
+          "slug": "07-people/tenants-organizations",
+          "titles": {
+            "en": "Tenants and organizations",
+            "pt": "Tenants and organizations",
+            "es": "Tenants and organizations",
+            "fr": "Tenants and organizations",
+            "de": "Tenants and organizations",
+            "it": "Tenants and organizations",
+            "ja": "Tenants and organizations",
+            "ko": "Tenants and organizations",
+            "ru": "Tenants and organizations",
+            "zh-cn": "Tenants and organizations"
+          }
+        },
+        {
+          "id": "users-roles",
+          "slug": "07-people/users-roles",
+          "titles": {
+            "en": "Users and roles",
+            "pt": "Users and roles",
+            "es": "Users and roles",
+            "fr": "Users and roles",
+            "de": "Users and roles",
+            "it": "Users and roles",
+            "ja": "Users and roles",
+            "ko": "Users and roles",
+            "ru": "Users and roles",
+            "zh-cn": "Users and roles"
+          }
+        },
+        {
+          "id": "rbac",
+          "slug": "07-people/rbac",
+          "titles": {
+            "en": "RBAC",
+            "pt": "RBAC",
+            "es": "RBAC",
+            "fr": "RBAC",
+            "de": "RBAC",
+            "it": "RBAC",
+            "ja": "RBAC",
+            "ko": "RBAC",
+            "ru": "RBAC",
+            "zh-cn": "RBAC"
+          }
+        },
+        {
+          "id": "deprovisioning-quotas",
+          "slug": "07-people/deprovisioning-quotas",
+          "titles": {
+            "en": "Deprovisioning and quotas",
+            "pt": "Deprovisioning and quotas",
+            "es": "Deprovisioning and quotas",
+            "fr": "Deprovisioning and quotas",
+            "de": "Deprovisioning and quotas",
+            "it": "Deprovisioning and quotas",
+            "ja": "Deprovisioning and quotas",
+            "ko": "Deprovisioning and quotas",
+            "ru": "Deprovisioning and quotas",
+            "zh-cn": "Deprovisioning and quotas"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-8",
+      "titles": {
+        "en": "Part 8 — Data",
+        "pt": "Parte 8 — Dados",
+        "es": "Parte 8: Datos",
+        "fr": "Partie 8 — Données",
+        "de": "Teil 8 – Daten",
+        "it": "Parte 8 — Dati",
+        "ja": "パート 8 — データ",
+        "ko": "8부 - 데이터",
+        "ru": "Часть 8. Данные",
+        "zh-cn": "第 8 部分 — 数据"
+      },
+      "pages": [
+        {
+          "id": "database-model",
+          "slug": "08-data/database-model",
+          "titles": {
+            "en": "Database model",
+            "pt": "Database model",
+            "es": "Database model",
+            "fr": "Database model",
+            "de": "Database model",
+            "it": "Database model",
+            "ja": "Database model",
+            "ko": "Database model",
+            "ru": "Database model",
+            "zh-cn": "Database model"
+          }
+        },
+        {
+          "id": "migrations",
+          "slug": "08-data/migrations",
+          "titles": {
+            "en": "Migrations",
+            "pt": "Migrations",
+            "es": "Migrations",
+            "fr": "Migrations",
+            "de": "Migrations",
+            "it": "Migrations",
+            "ja": "Migrations",
+            "ko": "Migrations",
+            "ru": "Migrations",
+            "zh-cn": "Migrations"
+          }
+        },
+        {
+          "id": "backup-restore",
+          "slug": "08-data/backup-restore",
+          "titles": {
+            "en": "Backup and restore",
+            "pt": "Backup and restore",
+            "es": "Backup and restore",
+            "fr": "Backup and restore",
+            "de": "Backup and restore",
+            "it": "Backup and restore",
+            "ja": "Backup and restore",
+            "ko": "Backup and restore",
+            "ru": "Backup and restore",
+            "zh-cn": "Backup and restore"
+          }
+        },
+        {
+          "id": "restore-drill-retention",
+          "slug": "08-data/restore-drill-retention",
+          "titles": {
+            "en": "Restore drill and retention",
+            "pt": "Restore drill and retention",
+            "es": "Restore drill and retention",
+            "fr": "Restore drill and retention",
+            "de": "Restore drill and retention",
+            "it": "Restore drill and retention",
+            "ja": "Restore drill and retention",
+            "ko": "Restore drill and retention",
+            "ru": "Restore drill and retention",
+            "zh-cn": "Restore drill and retention"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-9",
+      "titles": {
+        "en": "Part 9 — Security",
+        "pt": "Parte 9 – Segurança",
+        "es": "Parte 9: Seguridad",
+        "fr": "Partie 9 — Sécurité",
+        "de": "Teil 9 – Sicherheit",
+        "it": "Parte 9 — Sicurezza",
+        "ja": "パート 9 — セキュリティ",
+        "ko": "9부 - 보안",
+        "ru": "Часть 9. Безопасность",
+        "zh-cn": "第 9 部分 — 安全"
+      },
+      "pages": [
+        {
+          "id": "security-model",
+          "slug": "09-security/security-model",
+          "titles": {
+            "en": "Security model",
+            "pt": "Security model",
+            "es": "Security model",
+            "fr": "Security model",
+            "de": "Security model",
+            "it": "Security model",
+            "ja": "Security model",
+            "ko": "Security model",
+            "ru": "Security model",
+            "zh-cn": "Security model"
+          }
+        },
+        {
+          "id": "auth-authz",
+          "slug": "09-security/auth-authz",
+          "titles": {
+            "en": "Authentication and authorization",
+            "pt": "Authentication and authorization",
+            "es": "Authentication and authorization",
+            "fr": "Authentication and authorization",
+            "de": "Authentication and authorization",
+            "it": "Authentication and authorization",
+            "ja": "Authentication and authorization",
+            "ko": "Authentication and authorization",
+            "ru": "Authentication and authorization",
+            "zh-cn": "Authentication and authorization"
+          }
+        },
+        {
+          "id": "browser-upload",
+          "slug": "09-security/browser-upload",
+          "titles": {
+            "en": "Browser policy and upload validation",
+            "pt": "Browser policy and upload validation",
+            "es": "Browser policy and upload validation",
+            "fr": "Browser policy and upload validation",
+            "de": "Browser policy and upload validation",
+            "it": "Browser policy and upload validation",
+            "ja": "Browser policy and upload validation",
+            "ko": "Browser policy and upload validation",
+            "ru": "Browser policy and upload validation",
+            "zh-cn": "Browser policy and upload validation"
+          }
+        },
+        {
+          "id": "compliance-audit",
+          "slug": "09-security/compliance-audit",
+          "titles": {
+            "en": "Compliance and audit",
+            "pt": "Compliance and audit",
+            "es": "Compliance and audit",
+            "fr": "Compliance and audit",
+            "de": "Compliance and audit",
+            "it": "Compliance and audit",
+            "ja": "Compliance and audit",
+            "ko": "Compliance and audit",
+            "ru": "Compliance and audit",
+            "zh-cn": "Compliance and audit"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-10",
+      "titles": {
+        "en": "Part 10 — AI operations",
+        "pt": "Parte 10 — Operações de IA",
+        "es": "Parte 10: operaciones de IA",
+        "fr": "Partie 10 — Opérations d'IA",
+        "de": "Teil 10 – KI-Operationen",
+        "it": "Parte 10 — Operazioni di intelligenza artificiale",
+        "ja": "パート 10 — AI の運用",
+        "ko": "10부 — AI 운영",
+        "ru": "Часть 10. Операции ИИ",
+        "zh-cn": "第 10 部分 — AI 运维"
+      },
+      "pages": [
+        {
+          "id": "model-providers",
+          "slug": "10-ai/model-providers",
+          "titles": {
+            "en": "Model providers",
+            "pt": "Model providers",
+            "es": "Model providers",
+            "fr": "Model providers",
+            "de": "Model providers",
+            "it": "Model providers",
+            "ja": "Model providers",
+            "ko": "Model providers",
+            "ru": "Model providers",
+            "zh-cn": "Model providers"
+          }
+        },
+        {
+          "id": "routing-fallbacks",
+          "slug": "10-ai/routing-fallbacks",
+          "titles": {
+            "en": "Model routing and fallbacks",
+            "pt": "Model routing and fallbacks",
+            "es": "Model routing and fallbacks",
+            "fr": "Model routing and fallbacks",
+            "de": "Model routing and fallbacks",
+            "it": "Model routing and fallbacks",
+            "ja": "Model routing and fallbacks",
+            "ko": "Model routing and fallbacks",
+            "ru": "Model routing and fallbacks",
+            "zh-cn": "Model routing and fallbacks"
+          }
+        },
+        {
+          "id": "rate-limits-cost",
+          "slug": "10-ai/rate-limits-cost",
+          "titles": {
+            "en": "Rate limits and cost control",
+            "pt": "Rate limits and cost control",
+            "es": "Rate limits and cost control",
+            "fr": "Rate limits and cost control",
+            "de": "Rate limits and cost control",
+            "it": "Rate limits and cost control",
+            "ja": "Rate limits and cost control",
+            "ko": "Rate limits and cost control",
+            "ru": "Rate limits and cost control",
+            "zh-cn": "Rate limits and cost control"
+          }
+        },
+        {
+          "id": "consent-memory",
+          "slug": "10-ai/consent-memory",
+          "titles": {
+            "en": "Consent and memory",
+            "pt": "Consent and memory",
+            "es": "Consent and memory",
+            "fr": "Consent and memory",
+            "de": "Consent and memory",
+            "it": "Consent and memory",
+            "ja": "Consent and memory",
+            "ko": "Consent and memory",
+            "ru": "Consent and memory",
+            "zh-cn": "Consent and memory"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-11",
+      "titles": {
+        "en": "Part 11 — Upgrade and release",
+        "pt": "Parte 11 – Atualização e lançamento",
+        "es": "Parte 11: Actualización y lanzamiento",
+        "fr": "Partie 11 — Mise à niveau et publication",
+        "de": "Teil 11 – Upgrade und Veröffentlichung",
+        "it": "Parte 11: aggiornamento e rilascio",
+        "ja": "パート 11 — アップグレードとリリース",
+        "ko": "11부 — 업그레이드 및 릴리스",
+        "ru": "Часть 11. Обновление и выпуск",
+        "zh-cn": "第 11 部分 — 升级和发布"
+      },
+      "pages": [
+        {
+          "id": "release-process",
+          "slug": "11-upgrade/release-process",
+          "titles": {
+            "en": "Release process",
+            "pt": "Release process",
+            "es": "Release process",
+            "fr": "Release process",
+            "de": "Release process",
+            "it": "Release process",
+            "ja": "Release process",
+            "ko": "Release process",
+            "ru": "Release process",
+            "zh-cn": "Release process"
+          }
+        },
+        {
+          "id": "profile-checks",
+          "slug": "11-upgrade/profile-checks",
+          "titles": {
+            "en": "Product profile checks",
+            "pt": "Product profile checks",
+            "es": "Product profile checks",
+            "fr": "Product profile checks",
+            "de": "Product profile checks",
+            "it": "Product profile checks",
+            "ja": "Product profile checks",
+            "ko": "Product profile checks",
+            "ru": "Product profile checks",
+            "zh-cn": "Product profile checks"
+          }
+        },
+        {
+          "id": "staged-rollout",
+          "slug": "11-upgrade/staged-rollout",
+          "titles": {
+            "en": "Staged rollout",
+            "pt": "Staged rollout",
+            "es": "Staged rollout",
+            "fr": "Staged rollout",
+            "de": "Staged rollout",
+            "it": "Staged rollout",
+            "ja": "Staged rollout",
+            "ko": "Staged rollout",
+            "ru": "Staged rollout",
+            "zh-cn": "Staged rollout"
+          }
+        },
+        {
+          "id": "rollback",
+          "slug": "11-upgrade/rollback",
+          "titles": {
+            "en": "Rollback",
+            "pt": "Rollback",
+            "es": "Rollback",
+            "fr": "Rollback",
+            "de": "Rollback",
+            "it": "Rollback",
+            "ja": "Rollback",
+            "ko": "Rollback",
+            "ru": "Rollback",
+            "zh-cn": "Rollback"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-12",
+      "titles": {
+        "en": "Part 12 — Troubleshoot and recover",
+        "pt": "Parte 12 — Solucionar problemas e recuperar",
+        "es": "Parte 12: Solución de problemas y recuperación",
+        "fr": "Partie 12 — Dépanner et récupérer",
+        "de": "Teil 12 – Fehlerbehebung und Wiederherstellung",
+        "it": "Parte 12 — Risoluzione dei problemi e ripristino",
+        "ja": "パート 12 — トラブルシューティングと回復",
+        "ko": "12부 - 문제 해결 및 복구",
+        "ru": "Часть 12. Устранение неполадок и восстановление",
+        "zh-cn": "第 12 部分 — 故障排除和恢复"
+      },
+      "pages": [
+        {
+          "id": "service-will-not-start",
+          "slug": "12-troubleshoot/service-will-not-start",
+          "titles": {
+            "en": "Service does not start",
+            "pt": "Service does not start",
+            "es": "Service does not start",
+            "fr": "Service does not start",
+            "de": "Service does not start",
+            "it": "Service does not start",
+            "ja": "Service does not start",
+            "ko": "Service does not start",
+            "ru": "Service does not start",
+            "zh-cn": "Service does not start"
+          }
+        },
+        {
+          "id": "cannot-sign-in",
+          "slug": "12-troubleshoot/cannot-sign-in",
+          "titles": {
+            "en": "Cannot sign in",
+            "pt": "Cannot sign in",
+            "es": "Cannot sign in",
+            "fr": "Cannot sign in",
+            "de": "Cannot sign in",
+            "it": "Cannot sign in",
+            "ja": "Cannot sign in",
+            "ko": "Cannot sign in",
+            "ru": "Cannot sign in",
+            "zh-cn": "Cannot sign in"
+          }
+        },
+        {
+          "id": "migration-fails",
+          "slug": "12-troubleshoot/migration-fails",
+          "titles": {
+            "en": "Database migration fails",
+            "pt": "Database migration fails",
+            "es": "Database migration fails",
+            "fr": "Database migration fails",
+            "de": "Database migration fails",
+            "it": "Database migration fails",
+            "ja": "Database migration fails",
+            "ko": "Database migration fails",
+            "ru": "Database migration fails",
+            "zh-cn": "Database migration fails"
+          }
+        },
+        {
+          "id": "drive-mail-channel-fails",
+          "slug": "12-troubleshoot/drive-mail-channel-fails",
+          "titles": {
+            "en": "Drive, mail, and channels fail",
+            "pt": "Drive, mail, and channels fail",
+            "es": "Drive, mail, and channels fail",
+            "fr": "Drive, mail, and channels fail",
+            "de": "Drive, mail, and channels fail",
+            "it": "Drive, mail, and channels fail",
+            "ja": "Drive, mail, and channels fail",
+            "ko": "Drive, mail, and channels fail",
+            "ru": "Drive, mail, and channels fail",
+            "zh-cn": "Drive, mail, and channels fail"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-13",
+      "titles": {
+        "en": "Part 13 — Reference",
+        "pt": "Parte 13 — Referência",
+        "es": "Parte 13 — Referencia",
+        "fr": "Partie 13 — Référence",
+        "de": "Teil 13 – Referenz",
+        "it": "Parte 13 — Riferimento",
+        "ja": "パート 13 — 参考資料",
+        "ko": "13부 - 참조",
+        "ru": "Часть 13. Справочник",
+        "zh-cn": "第 13 部分 — 参考"
+      },
+      "pages": [
+        {
+          "id": "ports-paths",
+          "slug": "13-reference/ports-paths",
+          "titles": {
+            "en": "Ports and paths",
+            "pt": "Ports and paths",
+            "es": "Ports and paths",
+            "fr": "Ports and paths",
+            "de": "Ports and paths",
+            "it": "Ports and paths",
+            "ja": "Ports and paths",
+            "ko": "Ports and paths",
+            "ru": "Ports and paths",
+            "zh-cn": "Ports and paths"
+          }
+        },
+        {
+          "id": "environment-variables",
+          "slug": "13-reference/environment-variables",
+          "titles": {
+            "en": "Environment variables",
+            "pt": "Environment variables",
+            "es": "Environment variables",
+            "fr": "Environment variables",
+            "de": "Environment variables",
+            "it": "Environment variables",
+            "ja": "Environment variables",
+            "ko": "Environment variables",
+            "ru": "Environment variables",
+            "zh-cn": "Environment variables"
+          }
+        },
+        {
+          "id": "commands",
+          "slug": "13-reference/commands",
+          "titles": {
+            "en": "Commands",
+            "pt": "Commands",
+            "es": "Commands",
+            "fr": "Commands",
+            "de": "Commands",
+            "it": "Commands",
+            "ja": "Commands",
+            "ko": "Commands",
+            "ru": "Commands",
+            "zh-cn": "Commands"
+          }
+        },
+        {
+          "id": "hardware-scale",
+          "slug": "13-reference/hardware-scale",
+          "titles": {
+            "en": "Hardware and scale",
+            "pt": "Hardware and scale",
+            "es": "Hardware and scale",
+            "fr": "Hardware and scale",
+            "de": "Hardware and scale",
+            "it": "Hardware and scale",
+            "ja": "Hardware and scale",
+            "ko": "Hardware and scale",
+            "ru": "Hardware and scale",
+            "zh-cn": "Hardware and scale"
+          }
+        }
+      ]
+    },
+    {
+      "id": "appendices",
+      "titles": {
+        "en": "Appendices",
+        "pt": "Apêndices",
+        "es": "Apéndices",
+        "fr": "Annexes",
+        "de": "Anhänge",
+        "it": "Appendici",
+        "ja": "付録",
+        "ko": "부록",
+        "ru": "Приложения",
+        "zh-cn": "附录"
+      },
+      "pages": [
+        {
+          "id": "runbooks",
+          "slug": "appendices/runbooks",
+          "titles": {
+            "en": "Runbooks",
+            "pt": "Runbooks",
+            "es": "Runbooks",
+            "fr": "Runbooks",
+            "de": "Runbooks",
+            "it": "Runbooks",
+            "ja": "Runbooks",
+            "ko": "Runbooks",
+            "ru": "Runbooks",
+            "zh-cn": "Runbooks"
+          }
+        },
+        {
+          "id": "slo-oncall",
+          "slug": "appendices/slo-oncall",
+          "titles": {
+            "en": "SLOs and on-call",
+            "pt": "SLOs and on-call",
+            "es": "SLOs and on-call",
+            "fr": "SLOs and on-call",
+            "de": "SLOs and on-call",
+            "it": "SLOs and on-call",
+            "ja": "SLOs and on-call",
+            "ko": "SLOs and on-call",
+            "ru": "SLOs and on-call",
+            "zh-cn": "SLOs and on-call"
+          }
+        },
+        {
+          "id": "glossary",
+          "slug": "appendices/glossary",
+          "titles": {
+            "en": "Glossary",
+            "pt": "Glossary",
+            "es": "Glossary",
+            "fr": "Glossary",
+            "de": "Glossary",
+            "it": "Glossary",
+            "ja": "Glossary",
+            "ko": "Glossary",
+            "ru": "Glossary",
+            "zh-cn": "Glossary"
+          }
+        },
+        {
+          "id": "support-matrix",
+          "slug": "appendices/support-matrix",
+          "titles": {
+            "en": "Support matrix",
+            "pt": "Support matrix",
+            "es": "Support matrix",
+            "fr": "Support matrix",
+            "de": "Support matrix",
+            "it": "Support matrix",
+            "ja": "Support matrix",
+            "ko": "Support matrix",
+            "ru": "Support matrix",
+            "zh-cn": "Support matrix"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1288 @@
+{
+  "book": "standard",
+  "version": 1,
+  "default_locale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "name": "English",
+      "mdbook_language": "en"
+    },
+    {
+      "code": "pt",
+      "name": "Português",
+      "mdbook_language": "pt"
+    },
+    {
+      "code": "es",
+      "name": "Español",
+      "mdbook_language": "es"
+    },
+    {
+      "code": "fr",
+      "name": "Français",
+      "mdbook_language": "fr"
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "mdbook_language": "de"
+    },
+    {
+      "code": "it",
+      "name": "Italiano",
+      "mdbook_language": "it"
+    },
+    {
+      "code": "ja",
+      "name": "日本語",
+      "mdbook_language": "ja"
+    },
+    {
+      "code": "ko",
+      "name": "한국어",
+      "mdbook_language": "ko"
+    },
+    {
+      "code": "ru",
+      "name": "Русский",
+      "mdbook_language": "ru"
+    },
+    {
+      "code": "zh-cn",
+      "name": "简体中文",
+      "mdbook_language": "zh-cn"
+    }
+  ],
+  "notices": {
+    "preview": {
+      "en": "Preview: this chapter is part of the new Dev book. The full text is being migrated from the legacy BotBook and reviewed against the current source.",
+      "pt": "Prévia: este capítulo faz parte do novo livro Dev. O texto completo está sendo migrado do BotBook legado e revisado com o código-fonte atual.",
+      "es": "Vista previa: este capítulo forma parte del nuevo libro Dev. El texto completo se está migrando del BotBook heredado y revisando con el código fuente actual.",
+      "fr": "Aperçu : ce chapitre fait partie du nouveau livre Dev. Le texte complet est en cours de migration depuis l’ancien BotBook et de révision par rapport au code source actuel.",
+      "de": "Vorschau: Dieses Kapitel gehört zum neuen Dev-Buch. Der vollständige Text wird aus dem alten BotBook migriert und gegen den aktuellen Quellcode geprüft.",
+      "it": "Anteprima: questo capitolo fa parte del nuovo libro Dev. Il testo completo è in fase di migrazione dal vecchio BotBook e di revisione rispetto al codice sorgente attuale.",
+      "ja": "プレビュー: この章は新しい Dev ブックの一部です。全文は旧 BotBook から移行し、現在のソースコードと照合してレビューしています。",
+      "ko": "미리보기: 이 장은 새로운 Dev 책의 일부입니다. 전체 내용은 기존 BotBook에서 이전하고 현재 소스 코드와 대조하여 검토 중입니다.",
+      "ru": "Предпросмотр: эта глава входит в новую книгу Dev. Полный текст переносится из старого BotBook и сверяется с текущим исходным кодом.",
+      "zh-cn": "预览：本章属于新的 Dev 书。完整内容正在从旧版 BotBook 迁移，并依据当前源代码进行审校。"
+    }
+  },
+  "parts": [
+    {
+      "id": "part-0",
+      "titles": {
+        "en": "Part 0 — Welcome",
+        "pt": "Parte 0 - Bem-vindo",
+        "es": "Parte 0 - Bienvenido",
+        "fr": "Partie 0 — Bienvenue",
+        "de": "Teil 0 – Willkommen",
+        "it": "Parte 0 – Benvenuto",
+        "ja": "パート 0 — ようこそ",
+        "ko": "파트 0 - 환영합니다",
+        "ru": "Часть 0 — Добро пожаловать",
+        "zh-cn": "第 0 部分 — 欢迎"
+      },
+      "pages": [
+        {
+          "id": "what-general-bots-is",
+          "slug": "00-welcome/what-general-bots-is",
+          "titles": {
+            "en": "What General Bots is",
+            "pt": "What General Bots is",
+            "es": "What General Bots is",
+            "fr": "What General Bots is",
+            "de": "What General Bots is",
+            "it": "What General Bots is",
+            "ja": "What General Bots is",
+            "ko": "What General Bots is",
+            "ru": "What General Bots is",
+            "zh-cn": "What General Bots is"
+          }
+        },
+        {
+          "id": "what-you-can-do",
+          "slug": "00-welcome/what-you-can-do",
+          "titles": {
+            "en": "What you can do in the suite",
+            "pt": "What you can do in the suite",
+            "es": "What you can do in the suite",
+            "fr": "What you can do in the suite",
+            "de": "What you can do in the suite",
+            "it": "What you can do in the suite",
+            "ja": "What you can do in the suite",
+            "ko": "What you can do in the suite",
+            "ru": "What you can do in the suite",
+            "zh-cn": "What you can do in the suite"
+          }
+        },
+        {
+          "id": "choose-starting-point",
+          "slug": "00-welcome/choose-starting-point",
+          "titles": {
+            "en": "Choose your starting point",
+            "pt": "Choose your starting point",
+            "es": "Choose your starting point",
+            "fr": "Choose your starting point",
+            "de": "Choose your starting point",
+            "it": "Choose your starting point",
+            "ja": "Choose your starting point",
+            "ko": "Choose your starting point",
+            "ru": "Choose your starting point",
+            "zh-cn": "Choose your starting point"
+          }
+        },
+        {
+          "id": "two-minute-model",
+          "slug": "00-welcome/two-minute-model",
+          "titles": {
+            "en": "The two-minute mental model",
+            "pt": "The two-minute mental model",
+            "es": "The two-minute mental model",
+            "fr": "The two-minute mental model",
+            "de": "The two-minute mental model",
+            "it": "The two-minute mental model",
+            "ja": "The two-minute mental model",
+            "ko": "The two-minute mental model",
+            "ru": "The two-minute mental model",
+            "zh-cn": "The two-minute mental model"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-1",
+      "titles": {
+        "en": "Part 1 — Find your way around",
+        "pt": "Parte 1 — Conheça a interface",
+        "es": "Parte 1: Encuentra tu camino",
+        "fr": "Partie 1 — Trouvez votre chemin",
+        "de": "Teil 1 – Finden Sie sich zurecht",
+        "it": "Parte 1 – Trova la tua strada",
+        "ja": "パート 1 — 画面の使い方",
+        "ko": "1부 - 길 찾기",
+        "ru": "Часть 1. Найдите свой путь",
+        "zh-cn": "第 1 部分 — 熟悉界面"
+      },
+      "pages": [
+        {
+          "id": "open-suite",
+          "slug": "01-navigation/open-suite",
+          "titles": {
+            "en": "Open the suite",
+            "pt": "Open the suite",
+            "es": "Open the suite",
+            "fr": "Open the suite",
+            "de": "Open the suite",
+            "it": "Open the suite",
+            "ja": "Open the suite",
+            "ko": "Open the suite",
+            "ru": "Open the suite",
+            "zh-cn": "Open the suite"
+          }
+        },
+        {
+          "id": "sidebar-launcher-search",
+          "slug": "01-navigation/sidebar-launcher-search",
+          "titles": {
+            "en": "Sidebar, launcher, and search",
+            "pt": "Sidebar, launcher, and search",
+            "es": "Sidebar, launcher, and search",
+            "fr": "Sidebar, launcher, and search",
+            "de": "Sidebar, launcher, and search",
+            "it": "Sidebar, launcher, and search",
+            "ja": "Sidebar, launcher, and search",
+            "ko": "Sidebar, launcher, and search",
+            "ru": "Sidebar, launcher, and search",
+            "zh-cn": "Sidebar, launcher, and search"
+          }
+        },
+        {
+          "id": "notifications",
+          "slug": "01-navigation/notifications",
+          "titles": {
+            "en": "Notifications",
+            "pt": "Notifications",
+            "es": "Notifications",
+            "fr": "Notifications",
+            "de": "Notifications",
+            "it": "Notifications",
+            "ja": "Notifications",
+            "ko": "Notifications",
+            "ru": "Notifications",
+            "zh-cn": "Notifications"
+          }
+        },
+        {
+          "id": "profile-preferences",
+          "slug": "01-navigation/profile-preferences",
+          "titles": {
+            "en": "Profile and preferences",
+            "pt": "Profile and preferences",
+            "es": "Profile and preferences",
+            "fr": "Profile and preferences",
+            "de": "Profile and preferences",
+            "it": "Profile and preferences",
+            "ja": "Profile and preferences",
+            "ko": "Profile and preferences",
+            "ru": "Profile and preferences",
+            "zh-cn": "Profile and preferences"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-2",
+      "titles": {
+        "en": "Part 2 — Talk and think",
+        "pt": "Parte 2 – Fale e pense",
+        "es": "Parte 2: Habla y piensa",
+        "fr": "Partie 2 — Parler et réfléchir",
+        "de": "Teil 2 – Reden und nachdenken",
+        "it": "Parte 2 – Parla e pensa",
+        "ja": "パート 2 — 話し、考える",
+        "ko": "2부 — 말하고 생각하기",
+        "ru": "Часть 2 — Говори и думай",
+        "zh-cn": "第 2 部分——谈话和思考"
+      },
+      "pages": [
+        {
+          "id": "chat",
+          "slug": "02-talk/chat",
+          "titles": {
+            "en": "Chat",
+            "pt": "Chat",
+            "es": "Chat",
+            "fr": "Chat",
+            "de": "Chat",
+            "it": "Chat",
+            "ja": "Chat",
+            "ko": "Chat",
+            "ru": "Chat",
+            "zh-cn": "Chat"
+          }
+        },
+        {
+          "id": "assistant",
+          "slug": "02-talk/assistant",
+          "titles": {
+            "en": "Assistant",
+            "pt": "Assistant",
+            "es": "Assistant",
+            "fr": "Assistant",
+            "de": "Assistant",
+            "it": "Assistant",
+            "ja": "Assistant",
+            "ko": "Assistant",
+            "ru": "Assistant",
+            "zh-cn": "Assistant"
+          }
+        },
+        {
+          "id": "conversations-history",
+          "slug": "02-talk/conversations-history",
+          "titles": {
+            "en": "Conversations and history",
+            "pt": "Conversations and history",
+            "es": "Conversations and history",
+            "fr": "Conversations and history",
+            "de": "Conversations and history",
+            "it": "Conversations and history",
+            "ja": "Conversations and history",
+            "ko": "Conversations and history",
+            "ru": "Conversations and history",
+            "zh-cn": "Conversations and history"
+          }
+        },
+        {
+          "id": "attachments-memory",
+          "slug": "02-talk/attachments-memory",
+          "titles": {
+            "en": "Attachments and memory",
+            "pt": "Attachments and memory",
+            "es": "Attachments and memory",
+            "fr": "Attachments and memory",
+            "de": "Attachments and memory",
+            "it": "Attachments and memory",
+            "ja": "Attachments and memory",
+            "ko": "Attachments and memory",
+            "ru": "Attachments and memory",
+            "zh-cn": "Attachments and memory"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-3",
+      "titles": {
+        "en": "Part 3 — Write and edit",
+        "pt": "Parte 3 – Escreva e edite",
+        "es": "Parte 3: escribir y editar",
+        "fr": "Partie 3 — Écrire et éditer",
+        "de": "Teil 3 – Schreiben und Bearbeiten",
+        "it": "Parte 3 – Scrivi e modifica",
+        "ja": "パート 3 — 作成と編集",
+        "ko": "3부 - 작성 및 편집",
+        "ru": "Часть 3 — Написание и редактирование",
+        "zh-cn": "第 3 部分 — 编写和编辑"
+      },
+      "pages": [
+        {
+          "id": "drive",
+          "slug": "03-write/drive",
+          "titles": {
+            "en": "Drive",
+            "pt": "Drive",
+            "es": "Drive",
+            "fr": "Drive",
+            "de": "Drive",
+            "it": "Drive",
+            "ja": "Drive",
+            "ko": "Drive",
+            "ru": "Drive",
+            "zh-cn": "Drive"
+          }
+        },
+        {
+          "id": "docs-editor-notes",
+          "slug": "03-write/docs-editor-notes",
+          "titles": {
+            "en": "Docs, Editor, Notepad, Notes",
+            "pt": "Docs, Editor, Notepad, Notes",
+            "es": "Docs, Editor, Notepad, Notes",
+            "fr": "Docs, Editor, Notepad, Notes",
+            "de": "Docs, Editor, Notepad, Notes",
+            "it": "Docs, Editor, Notepad, Notes",
+            "ja": "Docs, Editor, Notepad, Notes",
+            "ko": "Docs, Editor, Notepad, Notes",
+            "ru": "Docs, Editor, Notepad, Notes",
+            "zh-cn": "Docs, Editor, Notepad, Notes"
+          }
+        },
+        {
+          "id": "paper",
+          "slug": "03-write/paper",
+          "titles": {
+            "en": "Paper",
+            "pt": "Paper",
+            "es": "Paper",
+            "fr": "Paper",
+            "de": "Paper",
+            "it": "Paper",
+            "ja": "Paper",
+            "ko": "Paper",
+            "ru": "Paper",
+            "zh-cn": "Paper"
+          }
+        },
+        {
+          "id": "office-files-pdfs",
+          "slug": "03-write/office-files-pdfs",
+          "titles": {
+            "en": "Office files and PDFs",
+            "pt": "Office files and PDFs",
+            "es": "Office files and PDFs",
+            "fr": "Office files and PDFs",
+            "de": "Office files and PDFs",
+            "it": "Office files and PDFs",
+            "ja": "Office files and PDFs",
+            "ko": "Office files and PDFs",
+            "ru": "Office files and PDFs",
+            "zh-cn": "Office files and PDFs"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-4",
+      "titles": {
+        "en": "Part 4 — Work with numbers and data",
+        "pt": "Parte 4 — Trabalhe com números e dados",
+        "es": "Parte 4: Trabajar con números y datos",
+        "fr": "Partie 4 — Travailler avec des nombres et des données",
+        "de": "Teil 4 – Arbeiten mit Zahlen und Daten",
+        "it": "Parte 4: lavorare con numeri e dati",
+        "ja": "パート 4 — 数値とデータを扱う",
+        "ko": "4부 - 숫자 및 데이터 작업",
+        "ru": "Часть 4 — Работа с числами и данными",
+        "zh-cn": "第 4 部分 — 处理数字和数据"
+      },
+      "pages": [
+        {
+          "id": "sheet",
+          "slug": "04-data/sheet",
+          "titles": {
+            "en": "Sheet",
+            "pt": "Sheet",
+            "es": "Sheet",
+            "fr": "Sheet",
+            "de": "Sheet",
+            "it": "Sheet",
+            "ja": "Sheet",
+            "ko": "Sheet",
+            "ru": "Sheet",
+            "zh-cn": "Sheet"
+          }
+        },
+        {
+          "id": "database-dashboards",
+          "slug": "04-data/database-dashboards",
+          "titles": {
+            "en": "Database and dashboards",
+            "pt": "Database and dashboards",
+            "es": "Database and dashboards",
+            "fr": "Database and dashboards",
+            "de": "Database and dashboards",
+            "it": "Database and dashboards",
+            "ja": "Database and dashboards",
+            "ko": "Database and dashboards",
+            "ru": "Database and dashboards",
+            "zh-cn": "Database and dashboards"
+          }
+        },
+        {
+          "id": "analytics-research",
+          "slug": "04-data/analytics-research",
+          "titles": {
+            "en": "Analytics and research",
+            "pt": "Analytics and research",
+            "es": "Analytics and research",
+            "fr": "Analytics and research",
+            "de": "Analytics and research",
+            "it": "Analytics and research",
+            "ja": "Analytics and research",
+            "ko": "Analytics and research",
+            "ru": "Analytics and research",
+            "zh-cn": "Analytics and research"
+          }
+        },
+        {
+          "id": "import-export",
+          "slug": "04-data/import-export",
+          "titles": {
+            "en": "Import and export",
+            "pt": "Import and export",
+            "es": "Import and export",
+            "fr": "Import and export",
+            "de": "Import and export",
+            "it": "Import and export",
+            "ja": "Import and export",
+            "ko": "Import and export",
+            "ru": "Import and export",
+            "zh-cn": "Import and export"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-5",
+      "titles": {
+        "en": "Part 5 — Plan and manage",
+        "pt": "Parte 5 — Planejar e gerenciar",
+        "es": "Parte 5: Planificar y gestionar",
+        "fr": "Partie 5 — Planifier et gérer",
+        "de": "Teil 5 – Planen und verwalten",
+        "it": "Parte 5: pianificare e gestire",
+        "ja": "パート 5 — 計画と管理",
+        "ko": "5부 - 계획 및 관리",
+        "ru": "Часть 5. Планируйте и управляйте",
+        "zh-cn": "第 5 部分 — 计划和管理"
+      },
+      "pages": [
+        {
+          "id": "calendar",
+          "slug": "05-plan/calendar",
+          "titles": {
+            "en": "Calendar",
+            "pt": "Calendar",
+            "es": "Calendar",
+            "fr": "Calendar",
+            "de": "Calendar",
+            "it": "Calendar",
+            "ja": "Calendar",
+            "ko": "Calendar",
+            "ru": "Calendar",
+            "zh-cn": "Calendar"
+          }
+        },
+        {
+          "id": "tasks-plan",
+          "slug": "05-plan/tasks-plan",
+          "titles": {
+            "en": "Tasks and Plan",
+            "pt": "Tasks and Plan",
+            "es": "Tasks and Plan",
+            "fr": "Tasks and Plan",
+            "de": "Tasks and Plan",
+            "it": "Tasks and Plan",
+            "ja": "Tasks and Plan",
+            "ko": "Tasks and Plan",
+            "ru": "Tasks and Plan",
+            "zh-cn": "Tasks and Plan"
+          }
+        },
+        {
+          "id": "goals-projects",
+          "slug": "05-plan/goals-projects",
+          "titles": {
+            "en": "Goals and Projects",
+            "pt": "Goals and Projects",
+            "es": "Goals and Projects",
+            "fr": "Goals and Projects",
+            "de": "Goals and Projects",
+            "it": "Goals and Projects",
+            "ja": "Goals and Projects",
+            "ko": "Goals and Projects",
+            "ru": "Goals and Projects",
+            "zh-cn": "Goals and Projects"
+          }
+        },
+        {
+          "id": "tickets-handoff",
+          "slug": "05-plan/tickets-handoff",
+          "titles": {
+            "en": "Tickets and Handoff",
+            "pt": "Tickets and Handoff",
+            "es": "Tickets and Handoff",
+            "fr": "Tickets and Handoff",
+            "de": "Tickets and Handoff",
+            "it": "Tickets and Handoff",
+            "ja": "Tickets and Handoff",
+            "ko": "Tickets and Handoff",
+            "ru": "Tickets and Handoff",
+            "zh-cn": "Tickets and Handoff"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-6",
+      "titles": {
+        "en": "Part 6 — People and business",
+        "pt": "Parte 6 — Pessoas e negócios",
+        "es": "Parte 6: Personas y empresas",
+        "fr": "Partie 6 — Personnes et entreprises",
+        "de": "Teil 6 – Menschen und Unternehmen",
+        "it": "Parte 6 — Persone e imprese",
+        "ja": "パート 6 — 人とビジネス",
+        "ko": "6부 — 사람과 비즈니스",
+        "ru": "Часть 6 — Люди и бизнес",
+        "zh-cn": "第 6 部分 — 人员和业务"
+      },
+      "pages": [
+        {
+          "id": "people-crm",
+          "slug": "06-business/people-crm",
+          "titles": {
+            "en": "People and CRM",
+            "pt": "People and CRM",
+            "es": "People and CRM",
+            "fr": "People and CRM",
+            "de": "People and CRM",
+            "it": "People and CRM",
+            "ja": "People and CRM",
+            "ko": "People and CRM",
+            "ru": "People and CRM",
+            "zh-cn": "People and CRM"
+          }
+        },
+        {
+          "id": "billing-products",
+          "slug": "06-business/billing-products",
+          "titles": {
+            "en": "Billing and Products",
+            "pt": "Billing and Products",
+            "es": "Billing and Products",
+            "fr": "Billing and Products",
+            "de": "Billing and Products",
+            "it": "Billing and Products",
+            "ja": "Billing and Products",
+            "ko": "Billing and Products",
+            "ru": "Billing and Products",
+            "zh-cn": "Billing and Products"
+          }
+        },
+        {
+          "id": "marketing-social",
+          "slug": "06-business/marketing-social",
+          "titles": {
+            "en": "Marketing and Social",
+            "pt": "Marketing and Social",
+            "es": "Marketing and Social",
+            "fr": "Marketing and Social",
+            "de": "Marketing and Social",
+            "it": "Marketing and Social",
+            "ja": "Marketing and Social",
+            "ko": "Marketing and Social",
+            "ru": "Marketing and Social",
+            "zh-cn": "Marketing and Social"
+          }
+        },
+        {
+          "id": "compliance-hr-kyc",
+          "slug": "06-business/compliance-hr-kyc",
+          "titles": {
+            "en": "Compliance, HR, KYC, and Timeclock",
+            "pt": "Compliance, HR, KYC, and Timeclock",
+            "es": "Compliance, HR, KYC, and Timeclock",
+            "fr": "Compliance, HR, KYC, and Timeclock",
+            "de": "Compliance, HR, KYC, and Timeclock",
+            "it": "Compliance, HR, KYC, and Timeclock",
+            "ja": "Compliance, HR, KYC, and Timeclock",
+            "ko": "Compliance, HR, KYC, and Timeclock",
+            "ru": "Compliance, HR, KYC, and Timeclock",
+            "zh-cn": "Compliance, HR, KYC, and Timeclock"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-7",
+      "titles": {
+        "en": "Part 7 — Mail and integrations",
+        "pt": "Parte 7 — Correio e integrações",
+        "es": "Parte 7: Correo e integraciones",
+        "fr": "Partie 7 — Courrier et intégrations",
+        "de": "Teil 7 – E-Mail und Integrationen",
+        "it": "Parte 7 — Posta e integrazioni",
+        "ja": "パート 7 — メールと統合",
+        "ko": "7부 - 메일 및 통합",
+        "ru": "Часть 7 — Почта и интеграции",
+        "zh-cn": "第 7 部分 — 邮件和集成"
+      },
+      "pages": [
+        {
+          "id": "mail",
+          "slug": "07-mail/mail",
+          "titles": {
+            "en": "Mail",
+            "pt": "Mail",
+            "es": "Mail",
+            "fr": "Mail",
+            "de": "Mail",
+            "it": "Mail",
+            "ja": "Mail",
+            "ko": "Mail",
+            "ru": "Mail",
+            "zh-cn": "Mail"
+          }
+        },
+        {
+          "id": "integrations",
+          "slug": "07-mail/integrations",
+          "titles": {
+            "en": "Integrations",
+            "pt": "Integrations",
+            "es": "Integrations",
+            "fr": "Integrations",
+            "de": "Integrations",
+            "it": "Integrations",
+            "ja": "Integrations",
+            "ko": "Integrations",
+            "ru": "Integrations",
+            "zh-cn": "Integrations"
+          }
+        },
+        {
+          "id": "o365",
+          "slug": "07-mail/o365",
+          "titles": {
+            "en": "O365",
+            "pt": "O365",
+            "es": "O365",
+            "fr": "O365",
+            "de": "O365",
+            "it": "O365",
+            "ja": "O365",
+            "ko": "O365",
+            "ru": "O365",
+            "zh-cn": "O365"
+          }
+        },
+        {
+          "id": "connected-accounts-oauth",
+          "slug": "07-mail/connected-accounts-oauth",
+          "titles": {
+            "en": "Connected accounts and OAuth",
+            "pt": "Connected accounts and OAuth",
+            "es": "Connected accounts and OAuth",
+            "fr": "Connected accounts and OAuth",
+            "de": "Connected accounts and OAuth",
+            "it": "Connected accounts and OAuth",
+            "ja": "Connected accounts and OAuth",
+            "ko": "Connected accounts and OAuth",
+            "ru": "Connected accounts and OAuth",
+            "zh-cn": "Connected accounts and OAuth"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-8",
+      "titles": {
+        "en": "Part 8 — Knowledge and AI",
+        "pt": "Parte 8 — Conhecimento e IA",
+        "es": "Parte 8: Conocimiento e IA",
+        "fr": "Partie 8 — Connaissance et IA",
+        "de": "Teil 8 – Wissen und KI",
+        "it": "Parte 8 — Conoscenza e intelligenza artificiale",
+        "ja": "パート 8 — 知識と AI",
+        "ko": "8부 — 지식과 AI",
+        "ru": "Часть 8. Знания и искусственный интеллект",
+        "zh-cn": "第 8 部分 — 知识与 AI"
+      },
+      "pages": [
+        {
+          "id": "knowledge-base",
+          "slug": "08-knowledge/knowledge-base",
+          "titles": {
+            "en": "Knowledge Base",
+            "pt": "Knowledge Base",
+            "es": "Knowledge Base",
+            "fr": "Knowledge Base",
+            "de": "Knowledge Base",
+            "it": "Knowledge Base",
+            "ja": "Knowledge Base",
+            "ko": "Knowledge Base",
+            "ru": "Knowledge Base",
+            "zh-cn": "Knowledge Base"
+          }
+        },
+        {
+          "id": "sources-indexing",
+          "slug": "08-knowledge/sources-indexing",
+          "titles": {
+            "en": "Sources and indexing",
+            "pt": "Sources and indexing",
+            "es": "Sources and indexing",
+            "fr": "Sources and indexing",
+            "de": "Sources and indexing",
+            "it": "Sources and indexing",
+            "ja": "Sources and indexing",
+            "ko": "Sources and indexing",
+            "ru": "Sources and indexing",
+            "zh-cn": "Sources and indexing"
+          }
+        },
+        {
+          "id": "retrieval-rag",
+          "slug": "08-knowledge/retrieval-rag",
+          "titles": {
+            "en": "Retrieval and RAG",
+            "pt": "Retrieval and RAG",
+            "es": "Retrieval and RAG",
+            "fr": "Retrieval and RAG",
+            "de": "Retrieval and RAG",
+            "it": "Retrieval and RAG",
+            "ja": "Retrieval and RAG",
+            "ko": "Retrieval and RAG",
+            "ru": "Retrieval and RAG",
+            "zh-cn": "Retrieval and RAG"
+          }
+        },
+        {
+          "id": "semantic-cache-vectors",
+          "slug": "08-knowledge/semantic-cache-vectors",
+          "titles": {
+            "en": "Semantic cache and vector collections",
+            "pt": "Semantic cache and vector collections",
+            "es": "Semantic cache and vector collections",
+            "fr": "Semantic cache and vector collections",
+            "de": "Semantic cache and vector collections",
+            "it": "Semantic cache and vector collections",
+            "ja": "Semantic cache and vector collections",
+            "ko": "Semantic cache and vector collections",
+            "ru": "Semantic cache and vector collections",
+            "zh-cn": "Semantic cache and vector collections"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-9",
+      "titles": {
+        "en": "Part 9 — Automate the boring parts",
+        "pt": "Parte 9 — Automatize o trabalho repetitivo",
+        "es": "Parte 9: Automatizar las piezas aburridas",
+        "fr": "Partie 9 — Automatiser les pièces ennuyeuses",
+        "de": "Teil 9 – Automatisieren Sie die langweiligen Teile",
+        "it": "Parte 9: automatizza le parti noiose",
+        "ja": "パート 9 — 退屈な部分を自動化する",
+        "ko": "파트 9 - 지루한 부분 자동화",
+        "ru": "Часть 9. Автоматизация скучных деталей",
+        "zh-cn": "第 9 部分 — 自动化繁琐工作"
+      },
+      "pages": [
+        {
+          "id": "automations",
+          "slug": "09-automate/automations",
+          "titles": {
+            "en": "Automations",
+            "pt": "Automations",
+            "es": "Automations",
+            "fr": "Automations",
+            "de": "Automations",
+            "it": "Automations",
+            "ja": "Automations",
+            "ko": "Automations",
+            "ru": "Automations",
+            "zh-cn": "Automations"
+          }
+        },
+        {
+          "id": "templates",
+          "slug": "09-automate/templates",
+          "titles": {
+            "en": "Templates",
+            "pt": "Templates",
+            "es": "Templates",
+            "fr": "Templates",
+            "de": "Templates",
+            "it": "Templates",
+            "ja": "Templates",
+            "ko": "Templates",
+            "ru": "Templates",
+            "zh-cn": "Templates"
+          }
+        },
+        {
+          "id": "scheduled-work",
+          "slug": "09-automate/scheduled-work",
+          "titles": {
+            "en": "Scheduled work",
+            "pt": "Scheduled work",
+            "es": "Scheduled work",
+            "fr": "Scheduled work",
+            "de": "Scheduled work",
+            "it": "Scheduled work",
+            "ja": "Scheduled work",
+            "ko": "Scheduled work",
+            "ru": "Scheduled work",
+            "zh-cn": "Scheduled work"
+          }
+        },
+        {
+          "id": "connectors-webhooks",
+          "slug": "09-automate/connectors-webhooks",
+          "titles": {
+            "en": "Connectors and webhooks",
+            "pt": "Connectors and webhooks",
+            "es": "Connectors and webhooks",
+            "fr": "Connectors and webhooks",
+            "de": "Connectors and webhooks",
+            "it": "Connectors and webhooks",
+            "ja": "Connectors and webhooks",
+            "ko": "Connectors and webhooks",
+            "ru": "Connectors and webhooks",
+            "zh-cn": "Connectors and webhooks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-10",
+      "titles": {
+        "en": "Part 10 — Channels",
+        "pt": "Parte 10 – Canais",
+        "es": "Parte 10 - Canales",
+        "fr": "Partie 10 — Canaux",
+        "de": "Teil 10 – Kanäle",
+        "it": "Parte 10 — Canali",
+        "ja": "パート 10 — チャネル",
+        "ko": "10부 - 채널",
+        "ru": "Часть 10 — Каналы",
+        "zh-cn": "第 10 部分 — 渠道"
+      },
+      "pages": [
+        {
+          "id": "whatsapp",
+          "slug": "10-channels/whatsapp",
+          "titles": {
+            "en": "WhatsApp",
+            "pt": "WhatsApp",
+            "es": "WhatsApp",
+            "fr": "WhatsApp",
+            "de": "WhatsApp",
+            "it": "WhatsApp",
+            "ja": "WhatsApp",
+            "ko": "WhatsApp",
+            "ru": "WhatsApp",
+            "zh-cn": "WhatsApp"
+          }
+        },
+        {
+          "id": "telegram-instagram",
+          "slug": "10-channels/telegram-instagram",
+          "titles": {
+            "en": "Telegram and Instagram",
+            "pt": "Telegram and Instagram",
+            "es": "Telegram and Instagram",
+            "fr": "Telegram and Instagram",
+            "de": "Telegram and Instagram",
+            "it": "Telegram and Instagram",
+            "ja": "Telegram and Instagram",
+            "ko": "Telegram and Instagram",
+            "ru": "Telegram and Instagram",
+            "zh-cn": "Telegram and Instagram"
+          }
+        },
+        {
+          "id": "microsoft-teams",
+          "slug": "10-channels/microsoft-teams",
+          "titles": {
+            "en": "Microsoft Teams",
+            "pt": "Microsoft Teams",
+            "es": "Microsoft Teams",
+            "fr": "Microsoft Teams",
+            "de": "Microsoft Teams",
+            "it": "Microsoft Teams",
+            "ja": "Microsoft Teams",
+            "ko": "Microsoft Teams",
+            "ru": "Microsoft Teams",
+            "zh-cn": "Microsoft Teams"
+          }
+        },
+        {
+          "id": "handoff-human",
+          "slug": "10-channels/handoff-human",
+          "titles": {
+            "en": "Handoff to a human",
+            "pt": "Handoff to a human",
+            "es": "Handoff to a human",
+            "fr": "Handoff to a human",
+            "de": "Handoff to a human",
+            "it": "Handoff to a human",
+            "ja": "Handoff to a human",
+            "ko": "Handoff to a human",
+            "ru": "Handoff to a human",
+            "zh-cn": "Handoff to a human"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-11",
+      "titles": {
+        "en": "Part 11 — Make it yours",
+        "pt": "Parte 11 — Personalize",
+        "es": "Parte 11: Hazlo tuyo",
+        "fr": "Partie 11 — Faites-le vôtre",
+        "de": "Teil 11 – Machen Sie es zu Ihrem",
+        "it": "Parte 11 — Rendilo tuo",
+        "ja": "パート 11 — 自分のものにする",
+        "ko": "11부 - 나만의 것으로 만드세요",
+        "ru": "Часть 11. Сделайте это своим",
+        "zh-cn": "第 11 部分 — 个性化设置"
+      },
+      "pages": [
+        {
+          "id": "themes",
+          "slug": "11-make-it-yours/themes",
+          "titles": {
+            "en": "Themes",
+            "pt": "Themes",
+            "es": "Themes",
+            "fr": "Themes",
+            "de": "Themes",
+            "it": "Themes",
+            "ja": "Themes",
+            "ko": "Themes",
+            "ru": "Themes",
+            "zh-cn": "Themes"
+          }
+        },
+        {
+          "id": "language-accessibility",
+          "slug": "11-make-it-yours/language-accessibility",
+          "titles": {
+            "en": "Language and accessibility",
+            "pt": "Language and accessibility",
+            "es": "Language and accessibility",
+            "fr": "Language and accessibility",
+            "de": "Language and accessibility",
+            "it": "Language and accessibility",
+            "ja": "Language and accessibility",
+            "ko": "Language and accessibility",
+            "ru": "Language and accessibility",
+            "zh-cn": "Language and accessibility"
+          }
+        },
+        {
+          "id": "admin-basics",
+          "slug": "11-make-it-yours/admin-basics",
+          "titles": {
+            "en": "Admin basics",
+            "pt": "Admin basics",
+            "es": "Admin basics",
+            "fr": "Admin basics",
+            "de": "Admin basics",
+            "it": "Admin basics",
+            "ja": "Admin basics",
+            "ko": "Admin basics",
+            "ru": "Admin basics",
+            "zh-cn": "Admin basics"
+          }
+        },
+        {
+          "id": "support-links",
+          "slug": "11-make-it-yours/support-links",
+          "titles": {
+            "en": "Support links",
+            "pt": "Support links",
+            "es": "Support links",
+            "fr": "Support links",
+            "de": "Support links",
+            "it": "Support links",
+            "ja": "Support links",
+            "ko": "Support links",
+            "ru": "Support links",
+            "zh-cn": "Support links"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-12",
+      "titles": {
+        "en": "Part 12 — Troubleshooting",
+        "pt": "Parte 12 — Solução de problemas",
+        "es": "Parte 12: Solución de problemas",
+        "fr": "Partie 12 — Dépannage",
+        "de": "Teil 12 – Fehlerbehebung",
+        "it": "Parte 12 — Risoluzione dei problemi",
+        "ja": "パート 12 — トラブルシューティング",
+        "ko": "12부 - 문제 해결",
+        "ru": "Часть 12. Устранение неполадок",
+        "zh-cn": "第 12 部分 — 故障排除"
+      },
+      "pages": [
+        {
+          "id": "something-does-not-load",
+          "slug": "12-troubleshooting/something-does-not-load",
+          "titles": {
+            "en": "Something does not load",
+            "pt": "Something does not load",
+            "es": "Something does not load",
+            "fr": "Something does not load",
+            "de": "Something does not load",
+            "it": "Something does not load",
+            "ja": "Something does not load",
+            "ko": "Something does not load",
+            "ru": "Something does not load",
+            "zh-cn": "Something does not load"
+          }
+        },
+        {
+          "id": "file-will-not-open",
+          "slug": "12-troubleshooting/file-will-not-open",
+          "titles": {
+            "en": "A file will not open",
+            "pt": "A file will not open",
+            "es": "A file will not open",
+            "fr": "A file will not open",
+            "de": "A file will not open",
+            "it": "A file will not open",
+            "ja": "A file will not open",
+            "ko": "A file will not open",
+            "ru": "A file will not open",
+            "zh-cn": "A file will not open"
+          }
+        },
+        {
+          "id": "channel-is-silent",
+          "slug": "12-troubleshooting/channel-is-silent",
+          "titles": {
+            "en": "A channel is silent",
+            "pt": "A channel is silent",
+            "es": "A channel is silent",
+            "fr": "A channel is silent",
+            "de": "A channel is silent",
+            "it": "A channel is silent",
+            "ja": "A channel is silent",
+            "ko": "A channel is silent",
+            "ru": "A channel is silent",
+            "zh-cn": "A channel is silent"
+          }
+        },
+        {
+          "id": "report-problem",
+          "slug": "12-troubleshooting/report-problem",
+          "titles": {
+            "en": "How to report a problem",
+            "pt": "How to report a problem",
+            "es": "How to report a problem",
+            "fr": "How to report a problem",
+            "de": "How to report a problem",
+            "it": "How to report a problem",
+            "ja": "How to report a problem",
+            "ko": "How to report a problem",
+            "ru": "How to report a problem",
+            "zh-cn": "How to report a problem"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-13",
+      "titles": {
+        "en": "Part 13 — Reference",
+        "pt": "Parte 13 — Referência",
+        "es": "Parte 13 — Referencia",
+        "fr": "Partie 13 — Référence",
+        "de": "Teil 13 – Referenz",
+        "it": "Parte 13 — Riferimento",
+        "ja": "パート 13 — 参考資料",
+        "ko": "13부 - 참조",
+        "ru": "Часть 13. Справочник",
+        "zh-cn": "第 13 部分 — 参考"
+      },
+      "pages": [
+        {
+          "id": "glossary",
+          "slug": "13-reference/glossary",
+          "titles": {
+            "en": "Glossary",
+            "pt": "Glossary",
+            "es": "Glossary",
+            "fr": "Glossary",
+            "de": "Glossary",
+            "it": "Glossary",
+            "ja": "Glossary",
+            "ko": "Glossary",
+            "ru": "Glossary",
+            "zh-cn": "Glossary"
+          }
+        },
+        {
+          "id": "keyboard-reference",
+          "slug": "13-reference/keyboard-reference",
+          "titles": {
+            "en": "Keyboard reference",
+            "pt": "Keyboard reference",
+            "es": "Keyboard reference",
+            "fr": "Keyboard reference",
+            "de": "Keyboard reference",
+            "it": "Keyboard reference",
+            "ja": "Keyboard reference",
+            "ko": "Keyboard reference",
+            "ru": "Keyboard reference",
+            "zh-cn": "Keyboard reference"
+          }
+        },
+        {
+          "id": "known-limits",
+          "slug": "13-reference/known-limits",
+          "titles": {
+            "en": "Known limits",
+            "pt": "Known limits",
+            "es": "Known limits",
+            "fr": "Known limits",
+            "de": "Known limits",
+            "it": "Known limits",
+            "ja": "Known limits",
+            "ko": "Known limits",
+            "ru": "Known limits",
+            "zh-cn": "Known limits"
+          }
+        },
+        {
+          "id": "what-is-new",
+          "slug": "13-reference/what-is-new",
+          "titles": {
+            "en": "What is new",
+            "pt": "What is new",
+            "es": "What is new",
+            "fr": "What is new",
+            "de": "What is new",
+            "it": "What is new",
+            "ja": "What is new",
+            "ko": "What is new",
+            "ru": "What is new",
+            "zh-cn": "What is new"
+          }
+        }
+      ]
+    },
+    {
+      "id": "appendices",
+      "titles": {
+        "en": "Appendices",
+        "pt": "Apêndices",
+        "es": "Apéndices",
+        "fr": "Annexes",
+        "de": "Anhänge",
+        "it": "Appendici",
+        "ja": "付録",
+        "ko": "부록",
+        "ru": "Приложения",
+        "zh-cn": "附录"
+      },
+      "pages": [
+        {
+          "id": "screen-map",
+          "slug": "appendices/screen-map",
+          "titles": {
+            "en": "Screen map",
+            "pt": "Screen map",
+            "es": "Screen map",
+            "fr": "Screen map",
+            "de": "Screen map",
+            "it": "Screen map",
+            "ja": "Screen map",
+            "ko": "Screen map",
+            "ru": "Screen map",
+            "zh-cn": "Screen map"
+          }
+        },
+        {
+          "id": "app-support-matrix",
+          "slug": "appendices/app-support-matrix",
+          "titles": {
+            "en": "App support matrix",
+            "pt": "App support matrix",
+            "es": "App support matrix",
+            "fr": "App support matrix",
+            "de": "App support matrix",
+            "it": "App support matrix",
+            "ja": "App support matrix",
+            "ko": "App support matrix",
+            "ru": "App support matrix",
+            "zh-cn": "App support matrix"
+          }
+        },
+        {
+          "id": "release-notes",
+          "slug": "appendices/release-notes",
+          "titles": {
+            "en": "Release notes",
+            "pt": "Release notes",
+            "es": "Release notes",
+            "fr": "Release notes",
+            "de": "Release notes",
+            "it": "Release notes",
+            "ja": "Release notes",
+            "ko": "Release notes",
+            "ru": "Release notes",
+            "zh-cn": "Release notes"
+          }
+        },
+        {
+          "id": "contact",
+          "slug": "appendices/contact",
+          "titles": {
+            "en": "Contact",
+            "pt": "Contact",
+            "es": "Contact",
+            "fr": "Contact",
+            "de": "Contact",
+            "it": "Contact",
+            "ja": "Contact",
+            "ko": "Contact",
+            "ru": "Contact",
+            "zh-cn": "Contact"
+          }
+        }
+      ]
+    }
+  ]
+}

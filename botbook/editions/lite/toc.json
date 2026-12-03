@@ -1,0 +1,1288 @@
+{
+  "book": "lite",
+  "version": 1,
+  "default_locale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "name": "English",
+      "mdbook_language": "en"
+    },
+    {
+      "code": "pt",
+      "name": "Português",
+      "mdbook_language": "pt"
+    },
+    {
+      "code": "es",
+      "name": "Español",
+      "mdbook_language": "es"
+    },
+    {
+      "code": "fr",
+      "name": "Français",
+      "mdbook_language": "fr"
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "mdbook_language": "de"
+    },
+    {
+      "code": "it",
+      "name": "Italiano",
+      "mdbook_language": "it"
+    },
+    {
+      "code": "ja",
+      "name": "日本語",
+      "mdbook_language": "ja"
+    },
+    {
+      "code": "ko",
+      "name": "한국어",
+      "mdbook_language": "ko"
+    },
+    {
+      "code": "ru",
+      "name": "Русский",
+      "mdbook_language": "ru"
+    },
+    {
+      "code": "zh-cn",
+      "name": "简体中文",
+      "mdbook_language": "zh-cn"
+    }
+  ],
+  "notices": {
+    "preview": {
+      "en": "Preview: this chapter is part of the new Dev book. The full text is being migrated from the legacy BotBook and reviewed against the current source.",
+      "pt": "Prévia: este capítulo faz parte do novo livro Dev. O texto completo está sendo migrado do BotBook legado e revisado com o código-fonte atual.",
+      "es": "Vista previa: este capítulo forma parte del nuevo libro Dev. El texto completo se está migrando del BotBook heredado y revisando con el código fuente actual.",
+      "fr": "Aperçu : ce chapitre fait partie du nouveau livre Dev. Le texte complet est en cours de migration depuis l’ancien BotBook et de révision par rapport au code source actuel.",
+      "de": "Vorschau: Dieses Kapitel gehört zum neuen Dev-Buch. Der vollständige Text wird aus dem alten BotBook migriert und gegen den aktuellen Quellcode geprüft.",
+      "it": "Anteprima: questo capitolo fa parte del nuovo libro Dev. Il testo completo è in fase di migrazione dal vecchio BotBook e di revisione rispetto al codice sorgente attuale.",
+      "ja": "プレビュー: この章は新しい Dev ブックの一部です。全文は旧 BotBook から移行し、現在のソースコードと照合してレビューしています。",
+      "ko": "미리보기: 이 장은 새로운 Dev 책의 일부입니다. 전체 내용은 기존 BotBook에서 이전하고 현재 소스 코드와 대조하여 검토 중입니다.",
+      "ru": "Предпросмотр: эта глава входит в новую книгу Dev. Полный текст переносится из старого BotBook и сверяется с текущим исходным кодом.",
+      "zh-cn": "预览：本章属于新的 Dev 书。完整内容正在从旧版 BotBook 迁移，并依据当前源代码进行审校。"
+    }
+  },
+  "parts": [
+    {
+      "id": "part-0",
+      "titles": {
+        "en": "Part 0 — Start here",
+        "pt": "Parte 0 - Comece aqui",
+        "es": "Parte 0: comienza aquí",
+        "fr": "Partie 0 — Commencez ici",
+        "de": "Teil 0 – Beginnen Sie hier",
+        "it": "Parte 0: inizia da qui",
+        "ja": "パート 0 — ここから始めましょう",
+        "ko": "파트 0 — 여기서 시작하세요",
+        "ru": "Часть 0. Начните здесь",
+        "zh-cn": "第 0 部分 — 从这里开始"
+      },
+      "pages": [
+        {
+          "id": "what-gb-lite-is",
+          "slug": "00-start-here/what-gb-lite-is",
+          "titles": {
+            "en": "What GB Lite is",
+            "pt": "O que é GB Lite",
+            "es": "¿Qué es GB Lite?",
+            "fr": "Qu'est-ce que GB Lite",
+            "de": "Was GB Lite ist",
+            "it": "Cos'è GB Lite",
+            "ja": "GB Liteとは",
+            "ko": "GB Lite란?",
+            "ru": "Что такое ГБ Лайт",
+            "zh-cn": "GB Lite 是什么"
+          }
+        },
+        {
+          "id": "what-you-can-do",
+          "slug": "00-start-here/what-you-can-do",
+          "titles": {
+            "en": "What you can do today",
+            "pt": "O que você pode fazer hoje",
+            "es": "Que puedes hacer hoy",
+            "fr": "Ce que vous pouvez faire aujourd'hui",
+            "de": "Was Sie heute tun können",
+            "it": "Cosa puoi fare oggi",
+            "ja": "今日できること",
+            "ko": "오늘 할 수 있는 일",
+            "ru": "Что вы можете сделать сегодня",
+            "zh-cn": "今天你可以做什么"
+          }
+        },
+        {
+          "id": "what-you-need",
+          "slug": "00-start-here/what-you-need",
+          "titles": {
+            "en": "What you need before you start",
+            "pt": "O que você precisa antes de começar",
+            "es": "Lo que necesitas antes de empezar",
+            "fr": "Ce dont vous avez besoin avant de commencer",
+            "de": "Was Sie brauchen, bevor Sie beginnen",
+            "it": "Di cosa hai bisogno prima di iniziare",
+            "ja": "始める前に必要なもの",
+            "ko": "시작하기 전에 필요한 것",
+            "ru": "Что вам нужно, прежде чем начать",
+            "zh-cn": "开始之前您需要什么"
+          }
+        },
+        {
+          "id": "first-ten-minutes",
+          "slug": "00-start-here/first-ten-minutes",
+          "titles": {
+            "en": "The first 10 minutes",
+            "pt": "Os primeiros 10 minutos",
+            "es": "Los primeros 10 minutos",
+            "fr": "Les 10 premières minutes",
+            "de": "Die ersten 10 Minuten",
+            "it": "I primi 10 minuti",
+            "ja": "最初の10分",
+            "ko": "처음 10분",
+            "ru": "Первые 10 минут",
+            "zh-cn": "前 10 分钟"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-1",
+      "titles": {
+        "en": "Part 1 — Talk to your assistant",
+        "pt": "Parte 1 — Fale com seu assistente",
+        "es": "Parte 1: habla con tu asistente",
+        "fr": "Partie 1 — Parlez à votre assistant",
+        "de": "Teil 1 – Sprechen Sie mit Ihrem Assistenten",
+        "it": "Parte 1: parla con il tuo assistente",
+        "ja": "パート 1 — アシスタントに相談する",
+        "ko": "1부 — 어시스턴트와 대화하세요",
+        "ru": "Часть 1. Поговорите со своим помощником",
+        "zh-cn": "第 1 部分 — 与您的助理交谈"
+      },
+      "pages": [
+        {
+          "id": "open-gb-lite",
+          "slug": "01-talk/open-gb-lite",
+          "titles": {
+            "en": "Open GB Lite",
+            "pt": "Open GB Lite",
+            "es": "Open GB Lite",
+            "fr": "Open GB Lite",
+            "de": "Open GB Lite",
+            "it": "Open GB Lite",
+            "ja": "Open GB Lite",
+            "ko": "Open GB Lite",
+            "ru": "Open GB Lite",
+            "zh-cn": "Open GB Lite"
+          }
+        },
+        {
+          "id": "sign-in-safely",
+          "slug": "01-talk/sign-in-safely",
+          "titles": {
+            "en": "Sign in safely",
+            "pt": "Faça login com segurança",
+            "es": "Inicia sesión de forma segura",
+            "fr": "Connectez-vous en toute sécurité",
+            "de": "Melden Sie sich sicher an",
+            "it": "Accedi in modo sicuro",
+            "ja": "安全にサインインする",
+            "ko": "안전하게 로그인하세요",
+            "ru": "Войдите в систему безопасно",
+            "zh-cn": "安全登录"
+          }
+        },
+        {
+          "id": "start-conversation",
+          "slug": "01-talk/start-conversation",
+          "titles": {
+            "en": "Start a conversation",
+            "pt": "Inicie uma conversa",
+            "es": "iniciar una conversación",
+            "fr": "Démarrer une conversation",
+            "de": "Beginnen Sie ein Gespräch",
+            "it": "Inizia una conversazione",
+            "ja": "会話を始める",
+            "ko": "대화 시작",
+            "ru": "Начать разговор",
+            "zh-cn": "开始对话"
+          }
+        },
+        {
+          "id": "ask-better-questions",
+          "slug": "01-talk/ask-better-questions",
+          "titles": {
+            "en": "Ask better questions",
+            "pt": "Faça perguntas melhores",
+            "es": "Haz mejores preguntas",
+            "fr": "Posez de meilleures questions",
+            "de": "Stellen Sie bessere Fragen",
+            "it": "Fai domande migliori",
+            "ja": "より良い質問をする",
+            "ko": "더 나은 질문을 해보세요",
+            "ru": "Задавайте лучшие вопросы",
+            "zh-cn": "提出更好的问题"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-2",
+      "titles": {
+        "en": "Part 2 — Keep your files close",
+        "pt": "Parte 2 — Mantenha seus arquivos por perto",
+        "es": "Parte 2: Mantenga sus archivos cerca",
+        "fr": "Partie 2 — Gardez vos fichiers à proximité",
+        "de": "Teil 2 – Halten Sie Ihre Dateien griffbereit",
+        "it": "Parte 2: tieni i tuoi file vicini",
+        "ja": "パート 2 — ファイルを近くに保管する",
+        "ko": "2부 - 파일을 가까이에 보관하세요",
+        "ru": "Часть 2. Держите файлы под рукой",
+        "zh-cn": "第 2 部分 — 让您的文件保持紧密"
+      },
+      "pages": [
+        {
+          "id": "open-drive",
+          "slug": "02-drive/open-drive",
+          "titles": {
+            "en": "Open Drive",
+            "pt": "Open Drive",
+            "es": "Open Drive",
+            "fr": "Open Drive",
+            "de": "Open Drive",
+            "it": "Open Drive",
+            "ja": "Open Drive",
+            "ko": "Open Drive",
+            "ru": "Open Drive",
+            "zh-cn": "Open Drive"
+          }
+        },
+        {
+          "id": "add-a-file",
+          "slug": "02-drive/add-a-file",
+          "titles": {
+            "en": "Add a file",
+            "pt": "Adicionar um arquivo",
+            "es": "Agregar un archivo",
+            "fr": "Ajouter un fichier",
+            "de": "Fügen Sie eine Datei hinzu",
+            "it": "Aggiungi un file",
+            "ja": "ファイルを追加する",
+            "ko": "파일 추가",
+            "ru": "Добавить файл",
+            "zh-cn": "添加文件"
+          }
+        },
+        {
+          "id": "find-file-later",
+          "slug": "02-drive/find-file-later",
+          "titles": {
+            "en": "Find a file later",
+            "pt": "Encontre um arquivo mais tarde",
+            "es": "Buscar un archivo más tarde",
+            "fr": "Rechercher un fichier plus tard",
+            "de": "Suchen Sie später nach einer Datei",
+            "it": "Trova un file più tardi",
+            "ja": "後でファイルを検索する",
+            "ko": "나중에 파일 찾기",
+            "ru": "Найти файл позже",
+            "zh-cn": "稍后查找文件"
+          }
+        },
+        {
+          "id": "recover-deleted-file",
+          "slug": "02-drive/recover-deleted-file",
+          "titles": {
+            "en": "Recover a deleted file",
+            "pt": "Recuperar um arquivo excluído",
+            "es": "Recuperar un archivo eliminado",
+            "fr": "Récupérer un fichier supprimé",
+            "de": "Stellen Sie eine gelöschte Datei wieder her",
+            "it": "Recuperare un file eliminato",
+            "ja": "削除されたファイルを復元する",
+            "ko": "삭제된 파일 복구",
+            "ru": "Восстановить удаленный файл",
+            "zh-cn": "恢复已删除的文件"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-3",
+      "titles": {
+        "en": "Part 3 — Let the agent help",
+        "pt": "Parte 3 — Deixe o agente ajudar",
+        "es": "Parte 3: Deje que el agente le ayude",
+        "fr": "Partie 3 — Laissez l'agent vous aider",
+        "de": "Teil 3 – Lassen Sie den Agenten helfen",
+        "it": "Parte 3: lascia che l'agente ti aiuti",
+        "ja": "パート 3 — エージェントに手伝ってもらう",
+        "ko": "파트 3 - 상담원의 도움을 받으세요",
+        "ru": "Часть 3. Позвольте агенту помочь",
+        "zh-cn": "第 3 部分 — 让智能体提供帮助"
+      },
+      "pages": [
+        {
+          "id": "agent-workspace",
+          "slug": "03-agent/agent-workspace",
+          "titles": {
+            "en": "What the agent workspace is",
+            "pt": "O que é o espaço de trabalho do agente",
+            "es": "Qué es el espacio de trabajo del agente",
+            "fr": "Qu'est-ce que l'espace de travail de l'agent",
+            "de": "Was ist der Agentenarbeitsbereich?",
+            "it": "Cos'è l'area di lavoro dell'agente",
+            "ja": "エージェントワークスペースとは",
+            "ko": "상담원 작업공간이란 무엇인가요?",
+            "ru": "Что представляет собой рабочее пространство агента",
+            "zh-cn": "代理工作区是什么"
+          }
+        },
+        {
+          "id": "give-agent-job",
+          "slug": "03-agent/give-agent-job",
+          "titles": {
+            "en": "Give the assistant a job",
+            "pt": "Dê um emprego ao assistente",
+            "es": "Dale un trabajo al asistente",
+            "fr": "Donnez un travail à l'assistant",
+            "de": "Geben Sie dem Assistenten einen Job",
+            "it": "Dai un lavoro all'assistente",
+            "ja": "アシスタントに仕事を与える",
+            "ko": "보조원에게 일자리를 주세요",
+            "ru": "Дайте помощнику работу",
+            "zh-cn": "给助理一份工作"
+          }
+        },
+        {
+          "id": "watch-agent",
+          "slug": "03-agent/watch-agent",
+          "titles": {
+            "en": "Watch the agent work",
+            "pt": "Observe o agente trabalhar",
+            "es": "Mira al agente trabajar",
+            "fr": "Regardez l'agent travailler",
+            "de": "Schauen Sie dem Agenten bei der Arbeit zu",
+            "it": "Guarda l'agente lavorare",
+            "ja": "エージェントの仕事を観察する",
+            "ko": "상담원 작업 지켜보기",
+            "ru": "Наблюдайте за работой агента",
+            "zh-cn": "观看代理工作"
+          }
+        },
+        {
+          "id": "stop-agent",
+          "slug": "03-agent/stop-agent",
+          "titles": {
+            "en": "Stop the agent safely",
+            "pt": "Pare o agente com segurança",
+            "es": "Detenga al agente de forma segura",
+            "fr": "Arrêtez l'agent en toute sécurité",
+            "de": "Stoppen Sie den Agenten sicher",
+            "it": "Arresta l'agente in sicurezza",
+            "ja": "エージェントを安全に停止する",
+            "ko": "에이전트를 안전하게 중지하세요.",
+            "ru": "Остановите агент безопасно",
+            "zh-cn": "安全地停止代理"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-4",
+      "titles": {
+        "en": "Part 4 — Make it yours",
+        "pt": "Parte 4 – Torne-o seu",
+        "es": "Parte 4: Hazlo tuyo",
+        "fr": "Partie 4 — Faites-en le vôtre",
+        "de": "Teil 4 – Machen Sie es zu Ihrem",
+        "it": "Parte 4 — Rendilo tuo",
+        "ja": "パート 4 — 自分のものにする",
+        "ko": "4부 - 나만의 것으로 만드세요",
+        "ru": "Часть 4. Сделайте это своим",
+        "zh-cn": "第 4 部分 — 让它成为你的"
+      },
+      "pages": [
+        {
+          "id": "change-look",
+          "slug": "04-make-it-yours/change-look",
+          "titles": {
+            "en": "Change the look",
+            "pt": "Mude a aparência",
+            "es": "cambiar la apariencia",
+            "fr": "Changer de look",
+            "de": "Ändern Sie das Aussehen",
+            "it": "Cambia l'aspetto",
+            "ja": "見た目を変える",
+            "ko": "모습을 바꿔보세요",
+            "ru": "Изменить внешний вид",
+            "zh-cn": "改变外观"
+          }
+        },
+        {
+          "id": "choose-language",
+          "slug": "04-make-it-yours/choose-language",
+          "titles": {
+            "en": "Choose language",
+            "pt": "Escolha o idioma",
+            "es": "Elige idioma",
+            "fr": "Choisir la langue",
+            "de": "Sprache wählen",
+            "it": "Scegli la lingua",
+            "ja": "言語を選択してください",
+            "ko": "언어를 선택하세요",
+            "ru": "Выберите язык",
+            "zh-cn": "选择语言"
+          }
+        },
+        {
+          "id": "notifications",
+          "slug": "04-make-it-yours/notifications",
+          "titles": {
+            "en": "Notifications",
+            "pt": "Notificações",
+            "es": "Notificaciones",
+            "fr": "Notifications",
+            "de": "Benachrichtigungen",
+            "it": "Notifiche",
+            "ja": "通知",
+            "ko": "알림",
+            "ru": "Уведомления",
+            "zh-cn": "通知"
+          }
+        },
+        {
+          "id": "profile-preferences",
+          "slug": "04-make-it-yours/profile-preferences",
+          "titles": {
+            "en": "Profile and preferences",
+            "pt": "Perfil e preferências",
+            "es": "Perfil y preferencias",
+            "fr": "Profil et préférences",
+            "de": "Profil und Vorlieben",
+            "it": "Profilo e preferenze",
+            "ja": "プロフィールと好み",
+            "ko": "프로필 및 환경설정",
+            "ru": "Профиль и предпочтения",
+            "zh-cn": "个人资料和偏好"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-5",
+      "titles": {
+        "en": "Part 5 — Privacy and safety",
+        "pt": "Parte 5 — Privacidade e segurança",
+        "es": "Parte 5: Privacidad y seguridad",
+        "fr": "Partie 5 — Confidentialité et sécurité",
+        "de": "Teil 5 – Datenschutz und Sicherheit",
+        "it": "Parte 5 – Privacy e sicurezza",
+        "ja": "パート 5 — プライバシーと安全性",
+        "ko": "5부 — 개인정보 보호 및 안전",
+        "ru": "Часть 5. Конфиденциальность и безопасность",
+        "zh-cn": "第 5 部分 — 隐私和安全"
+      },
+      "pages": [
+        {
+          "id": "what-lite-stores",
+          "slug": "05-privacy/what-lite-stores",
+          "titles": {
+            "en": "What GB Lite stores",
+            "pt": "What GB Lite stores",
+            "es": "What GB Lite stores",
+            "fr": "What GB Lite stores",
+            "de": "What GB Lite stores",
+            "it": "What GB Lite stores",
+            "ja": "What GB Lite stores",
+            "ko": "What GB Lite stores",
+            "ru": "What GB Lite stores",
+            "zh-cn": "What GB Lite stores"
+          }
+        },
+        {
+          "id": "sign-in-privacy",
+          "slug": "05-privacy/sign-in-privacy",
+          "titles": {
+            "en": "Sign-in and privacy",
+            "pt": "Login e privacidade",
+            "es": "Inicio de sesión y privacidad",
+            "fr": "Connexion et confidentialité",
+            "de": "Anmeldung und Datenschutz",
+            "it": "Accesso e privacy",
+            "ja": "サインインとプライバシー",
+            "ko": "로그인 및 개인정보 보호",
+            "ru": "Вход и конфиденциальность",
+            "zh-cn": "登录和隐私"
+          }
+        },
+        {
+          "id": "simple-backup",
+          "slug": "05-privacy/simple-backup",
+          "titles": {
+            "en": "Simple backup habit",
+            "pt": "Hábito de backup simples",
+            "es": "Hábito de copia de seguridad simple",
+            "fr": "Une simple habitude de sauvegarde",
+            "de": "Einfache Backup-Gewohnheit",
+            "it": "Semplice abitudine di backup",
+            "ja": "シンプルなバックアップ習慣",
+            "ko": "간단한 백업 습관",
+            "ru": "Простая привычка резервного копирования",
+            "zh-cn": "简单的备份习惯"
+          }
+        },
+        {
+          "id": "something-looks-wrong",
+          "slug": "05-privacy/something-looks-wrong",
+          "titles": {
+            "en": "What to do if something looks wrong",
+            "pt": "O que fazer se algo parecer errado",
+            "es": "Qué hacer si algo parece mal",
+            "fr": "Que faire si quelque chose ne va pas",
+            "de": "Was tun, wenn etwas nicht stimmt?",
+            "it": "Cosa fare se qualcosa sembra sbagliato",
+            "ja": "何かが間違っているように見える場合はどうすればよいですか",
+            "ko": "뭔가 잘못된 것 같으면 어떻게 해야 할까요?",
+            "ru": "Что делать, если что-то выглядит не так",
+            "zh-cn": "如果出现问题该怎么办"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-6",
+      "titles": {
+        "en": "Part 6 — When something goes wrong",
+        "pt": "Parte 6 — Quando algo dá errado",
+        "es": "Parte 6: Cuando algo sale mal",
+        "fr": "Partie 6 — Quand quelque chose ne va pas",
+        "de": "Teil 6 – Wenn etwas schief geht",
+        "it": "Parte 6 – Quando qualcosa va storto",
+        "ja": "パート 6 — 何か問題が発生したとき",
+        "ko": "6부 - 뭔가 잘못되었을 때",
+        "ru": "Часть 6. Когда что-то идет не так",
+        "zh-cn": "第 6 部分 — 当出现问题时"
+      },
+      "pages": [
+        {
+          "id": "app-will-not-open",
+          "slug": "06-help/app-will-not-open",
+          "titles": {
+            "en": "The app does not open",
+            "pt": "O aplicativo não abre",
+            "es": "La aplicación no se abre",
+            "fr": "L'application ne s'ouvre pas",
+            "de": "Die App öffnet sich nicht",
+            "it": "L'app non si apre",
+            "ja": "アプリが開かない",
+            "ko": "앱이 열리지 않습니다",
+            "ru": "Приложение не открывается",
+            "zh-cn": "应用程序打不开"
+          }
+        },
+        {
+          "id": "cannot-sign-in",
+          "slug": "06-help/cannot-sign-in",
+          "titles": {
+            "en": "I cannot sign in",
+            "pt": "Não consigo fazer login",
+            "es": "no puedo iniciar sesión",
+            "fr": "Je ne parviens pas à me connecter",
+            "de": "Ich kann mich nicht anmelden",
+            "it": "Non riesco ad accedere",
+            "ja": "サインインできません",
+            "ko": "로그인할 수 없습니다",
+            "ru": "я не могу войти",
+            "zh-cn": "我无法登录"
+          }
+        },
+        {
+          "id": "chat-failed",
+          "slug": "06-help/chat-failed",
+          "titles": {
+            "en": "Chat says something failed",
+            "pt": "Chat diz que algo falhou",
+            "es": "El chat dice que algo falló",
+            "fr": "Le chat indique que quelque chose a échoué",
+            "de": "Chat sagt, dass etwas fehlgeschlagen ist",
+            "it": "La chat dice che qualcosa non è riuscito",
+            "ja": "チャットで何かが失敗したと言われる",
+            "ko": "채팅에 뭔가 실패했다고 표시됨",
+            "ru": "В чате говорят, что что-то не удалось",
+            "zh-cn": "聊天显示有些事情失败"
+          }
+        },
+        {
+          "id": "drive-missing-file",
+          "slug": "06-help/drive-missing-file",
+          "titles": {
+            "en": "Drive is missing a file",
+            "pt": "Drive is missing a file",
+            "es": "Drive is missing a file",
+            "fr": "Drive is missing a file",
+            "de": "Drive is missing a file",
+            "it": "Drive is missing a file",
+            "ja": "Drive is missing a file",
+            "ko": "Drive is missing a file",
+            "ru": "Drive is missing a file",
+            "zh-cn": "Drive is missing a file"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-7",
+      "titles": {
+        "en": "Part 7 — Agent limits",
+        "pt": "Parte 7 — Limites do agente",
+        "es": "Parte 7: Límites de agentes",
+        "fr": "Partie 7 — Limites des agents",
+        "de": "Teil 7 – Agentenlimits",
+        "it": "Parte 7 — Limiti dell'agente",
+        "ja": "パート 7 — エージェントの制限",
+        "ko": "7부 - 상담원 한도",
+        "ru": "Часть 7. Ограничения агентов",
+        "zh-cn": "第 7 部分 — 代理限制"
+      },
+      "pages": [
+        {
+          "id": "agent-unavailable",
+          "slug": "07-agent-limits/agent-unavailable",
+          "titles": {
+            "en": "When agent mode is unavailable",
+            "pt": "Quando o modo de agente não está disponível",
+            "es": "Cuando el modo agente no está disponible",
+            "fr": "Lorsque le mode agent n'est pas disponible",
+            "de": "Wenn der Agentenmodus nicht verfügbar ist",
+            "it": "Quando la modalità agente non è disponibile",
+            "ja": "エージェントモードが利用できない場合",
+            "ko": "에이전트 모드를 사용할 수 없는 경우",
+            "ru": "Когда режим агента недоступен",
+            "zh-cn": "当代理模式不可用时"
+          }
+        },
+        {
+          "id": "what-agent-cannot-do",
+          "slug": "07-agent-limits/what-agent-cannot-do",
+          "titles": {
+            "en": "What the agent cannot do",
+            "pt": "O que o agente não pode fazer",
+            "es": "Lo que el agente no puede hacer",
+            "fr": "Ce que l'agent ne peut pas faire",
+            "de": "Was der Agent nicht kann",
+            "it": "Ciò che l'agente non può fare",
+            "ja": "エージェントができないこと",
+            "ko": "상담원이 할 수 없는 일",
+            "ru": "Чего агент не может сделать",
+            "zh-cn": "智能体不能做什么"
+          }
+        },
+        {
+          "id": "local-model-basics",
+          "slug": "07-agent-limits/local-model-basics",
+          "titles": {
+            "en": "Local model basics",
+            "pt": "Noções básicas do modelo local",
+            "es": "Conceptos básicos del modelo local",
+            "fr": "Bases du modèle local",
+            "de": "Grundlagen des lokalen Modells",
+            "it": "Nozioni di base sul modello locale",
+            "ja": "ローカルモデルの基本",
+            "ko": "로컬 모델 기본 사항",
+            "ru": "Основы локальной модели",
+            "zh-cn": "本地模型基础知识"
+          }
+        },
+        {
+          "id": "free-model-limits",
+          "slug": "07-agent-limits/free-model-limits",
+          "titles": {
+            "en": "Free model limits",
+            "pt": "Limites de modelo grátis",
+            "es": "Límites de modelos gratuitos",
+            "fr": "Limites des modèles gratuits",
+            "de": "Kostenlose Modellgrenzen",
+            "it": "Limiti del modello gratuito",
+            "ja": "無料モデルの制限",
+            "ko": "무료 모델 제한",
+            "ru": "Ограничения бесплатной модели",
+            "zh-cn": "免费模型限制"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-8",
+      "titles": {
+        "en": "Part 8 — Files and formats",
+        "pt": "Parte 8 — Arquivos e formatos",
+        "es": "Parte 8: Archivos y formatos",
+        "fr": "Partie 8 — Fichiers et formats",
+        "de": "Teil 8 – Dateien und Formate",
+        "it": "Parte 8 — File e formati",
+        "ja": "パート 8 — ファイルとフォーマット",
+        "ko": "8부 — 파일 및 형식",
+        "ru": "Часть 8 — Файлы и форматы",
+        "zh-cn": "第 8 部分 — 文件和格式"
+      },
+      "pages": [
+        {
+          "id": "supported-file-types",
+          "slug": "08-files/supported-file-types",
+          "titles": {
+            "en": "Supported file types",
+            "pt": "Tipos de arquivos suportados",
+            "es": "Tipos de archivos admitidos",
+            "fr": "Types de fichiers pris en charge",
+            "de": "Unterstützte Dateitypen",
+            "it": "Tipi di file supportati",
+            "ja": "サポートされているファイルの種類",
+            "ko": "지원되는 파일 형식",
+            "ru": "Поддерживаемые типы файлов",
+            "zh-cn": "支持的文件类型"
+          }
+        },
+        {
+          "id": "preview-files",
+          "slug": "08-files/preview-files",
+          "titles": {
+            "en": "Preview files",
+            "pt": "Visualizar arquivos",
+            "es": "Vista previa de archivos",
+            "fr": "Aperçu des fichiers",
+            "de": "Vorschau der Dateien",
+            "it": "Anteprima dei file",
+            "ja": "ファイルをプレビューする",
+            "ko": "파일 미리보기",
+            "ru": "Предварительный просмотр файлов",
+            "zh-cn": "预览文件"
+          }
+        },
+        {
+          "id": "share-files",
+          "slug": "08-files/share-files",
+          "titles": {
+            "en": "Share files",
+            "pt": "Compartilhe arquivos",
+            "es": "compartir archivos",
+            "fr": "Partager des fichiers",
+            "de": "Teilen Sie Dateien",
+            "it": "Condividere file",
+            "ja": "ファイルを共有する",
+            "ko": "파일 공유",
+            "ru": "Делитесь файлами",
+            "zh-cn": "共享文件"
+          }
+        },
+        {
+          "id": "delete-restore",
+          "slug": "08-files/delete-restore",
+          "titles": {
+            "en": "Delete and restore",
+            "pt": "Excluir e restaurar",
+            "es": "Eliminar y restaurar",
+            "fr": "Supprimer et restaurer",
+            "de": "Löschen und wiederherstellen",
+            "it": "Elimina e ripristina",
+            "ja": "削除して復元する",
+            "ko": "삭제 및 복원",
+            "ru": "Удалить и восстановить",
+            "zh-cn": "删除和恢复"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-9",
+      "titles": {
+        "en": "Part 9 — Everyday recipes",
+        "pt": "Parte 9 — Receitas do dia a dia",
+        "es": "Parte 9: Recetas cotidianas",
+        "fr": "Partie 9 — Recettes de tous les jours",
+        "de": "Teil 9 – Alltagsrezepte",
+        "it": "Parte 9 — Ricette quotidiane",
+        "ja": "パート 9 — 毎日のレシピ",
+        "ko": "파트 9 — 일상적인 요리법",
+        "ru": "Часть 9 — Рецепты на каждый день",
+        "zh-cn": "第 9 部分 — 日常食谱"
+      },
+      "pages": [
+        {
+          "id": "summarize-document",
+          "slug": "09-recipes/summarize-document",
+          "titles": {
+            "en": "Summarize a document",
+            "pt": "Resumir um documento",
+            "es": "Resumir un documento",
+            "fr": "Résumer un document",
+            "de": "Fassen Sie ein Dokument zusammen",
+            "it": "Riassumere un documento",
+            "ja": "文書を要約する",
+            "ko": "문서 요약",
+            "ru": "Обобщить документ",
+            "zh-cn": "总结一个文档"
+          }
+        },
+        {
+          "id": "ask-about-file",
+          "slug": "09-recipes/ask-about-file",
+          "titles": {
+            "en": "Ask about a file",
+            "pt": "Pergunte sobre um arquivo",
+            "es": "Preguntar por un archivo",
+            "fr": "Demander un dossier",
+            "de": "Fragen Sie nach einer Datei",
+            "it": "Chiedi informazioni su un file",
+            "ja": "ファイルについて質問する",
+            "ko": "파일에 관해 질문하기",
+            "ru": "Спросить о файле",
+            "zh-cn": "询问一个文件"
+          }
+        },
+        {
+          "id": "organize-drive",
+          "slug": "09-recipes/organize-drive",
+          "titles": {
+            "en": "Organize your Drive",
+            "pt": "Organize your Drive",
+            "es": "Organize your Drive",
+            "fr": "Organize your Drive",
+            "de": "Organize your Drive",
+            "it": "Organize your Drive",
+            "ja": "Organize your Drive",
+            "ko": "Organize your Drive",
+            "ru": "Organize your Drive",
+            "zh-cn": "Organize your Drive"
+          }
+        },
+        {
+          "id": "prepare-message",
+          "slug": "09-recipes/prepare-message",
+          "titles": {
+            "en": "Prepare a message",
+            "pt": "Prepare uma mensagem",
+            "es": "preparar un mensaje",
+            "fr": "Préparez un message",
+            "de": "Bereiten Sie eine Nachricht vor",
+            "it": "Preparare un messaggio",
+            "ja": "メッセージを準備する",
+            "ko": "메시지를 준비하세요",
+            "ru": "Подготовьте сообщение",
+            "zh-cn": "准备留言"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-10",
+      "titles": {
+        "en": "Part 10 — Settings",
+        "pt": "Parte 10 — Configurações",
+        "es": "Parte 10: Configuración",
+        "fr": "Partie 10 — Paramètres",
+        "de": "Teil 10 – Einstellungen",
+        "it": "Parte 10 — Impostazioni",
+        "ja": "パート 10 — 設定",
+        "ko": "파트 10 - 설정",
+        "ru": "Часть 10 — Настройки",
+        "zh-cn": "第 10 部分 — 设置"
+      },
+      "pages": [
+        {
+          "id": "profile-security",
+          "slug": "10-settings/profile-security",
+          "titles": {
+            "en": "Profile and security",
+            "pt": "Perfil e segurança",
+            "es": "Perfil y seguridad",
+            "fr": "Profil et sécurité",
+            "de": "Profil und Sicherheit",
+            "it": "Profilo e sicurezza",
+            "ja": "プロフィールとセキュリティ",
+            "ko": "프로필 및 보안",
+            "ru": "Профиль и безопасность",
+            "zh-cn": "个人资料和安全性"
+          }
+        },
+        {
+          "id": "language",
+          "slug": "10-settings/language",
+          "titles": {
+            "en": "Language",
+            "pt": "Idioma",
+            "es": "Idioma",
+            "fr": "Langue",
+            "de": "Sprache",
+            "it": "Lingua",
+            "ja": "言語",
+            "ko": "언어",
+            "ru": "Язык",
+            "zh-cn": "语言"
+          }
+        },
+        {
+          "id": "appearance",
+          "slug": "10-settings/appearance",
+          "titles": {
+            "en": "Appearance",
+            "pt": "Aparência",
+            "es": "Apariencia",
+            "fr": "Apparence",
+            "de": "Aussehen",
+            "it": "Aspetto",
+            "ja": "外観",
+            "ko": "외관",
+            "ru": "Внешний вид",
+            "zh-cn": "外观"
+          }
+        },
+        {
+          "id": "limits-about",
+          "slug": "10-settings/limits-about",
+          "titles": {
+            "en": "Limits and about",
+            "pt": "Limites e sobre",
+            "es": "Límites y sobre",
+            "fr": "Limites et à propos",
+            "de": "Grenzen und darüber",
+            "it": "Limiti e dintorni",
+            "ja": "限界とそれについて",
+            "ko": "한도 및 정보",
+            "ru": "Ограничения и о",
+            "zh-cn": "限制及关于"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-11",
+      "titles": {
+        "en": "Part 11 — Help",
+        "pt": "Parte 11 — Ajuda",
+        "es": "Parte 11: Ayuda",
+        "fr": "Partie 11 — Aide",
+        "de": "Teil 11 – Hilfe",
+        "it": "Parte 11 — Aiuto",
+        "ja": "パート 11 — ヘルプ",
+        "ko": "11부 - 도움말",
+        "ru": "Часть 11 — Помощь",
+        "zh-cn": "第 11 部分 — 帮助"
+      },
+      "pages": [
+        {
+          "id": "common-messages",
+          "slug": "11-help/common-messages",
+          "titles": {
+            "en": "Common messages",
+            "pt": "Mensagens comuns",
+            "es": "Mensajes comunes",
+            "fr": "Messages courants",
+            "de": "Allgemeine Nachrichten",
+            "it": "Messaggi comuni",
+            "ja": "よくあるメッセージ",
+            "ko": "일반적인 메시지",
+            "ru": "Общие сообщения",
+            "zh-cn": "常见消息"
+          }
+        },
+        {
+          "id": "keyboard-mouse",
+          "slug": "11-help/keyboard-mouse",
+          "titles": {
+            "en": "Keyboard and mouse basics",
+            "pt": "Noções básicas de teclado e mouse",
+            "es": "Conceptos básicos del teclado y el mouse",
+            "fr": "Notions de base du clavier et de la souris",
+            "de": "Grundlagen zu Tastatur und Maus",
+            "it": "Nozioni di base su tastiera e mouse",
+            "ja": "キーボードとマウスの基本",
+            "ko": "키보드 및 마우스 기본 사항",
+            "ru": "Основы клавиатуры и мыши",
+            "zh-cn": "键盘和鼠标基础知识"
+          }
+        },
+        {
+          "id": "tiny-glossary",
+          "slug": "11-help/tiny-glossary",
+          "titles": {
+            "en": "Tiny glossary",
+            "pt": "Pequeno glossário",
+            "es": "Pequeño glosario",
+            "fr": "Petit glossaire",
+            "de": "Kleines Glossar",
+            "it": "Piccolo glossario",
+            "ja": "小さな用語集",
+            "ko": "작은 용어집",
+            "ru": "Крошечный глоссарий",
+            "zh-cn": "小词汇表"
+          }
+        },
+        {
+          "id": "ask-for-help",
+          "slug": "11-help/ask-for-help",
+          "titles": {
+            "en": "How to ask for help",
+            "pt": "Como pedir ajuda",
+            "es": "Cómo pedir ayuda",
+            "fr": "Comment demander de l'aide",
+            "de": "So bitten Sie um Hilfe",
+            "it": "Come chiedere aiuto",
+            "ja": "助けを求める方法",
+            "ko": "도움을 요청하는 방법",
+            "ru": "Как попросить о помощи",
+            "zh-cn": "如何寻求帮助"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-12",
+      "titles": {
+        "en": "Part 12 — What is next",
+        "pt": "Parte 12 – O que vem a seguir",
+        "es": "Parte 12: ¿Qué sigue?",
+        "fr": "Partie 12 — Quelle est la prochaine étape",
+        "de": "Teil 12 – Was kommt als nächstes?",
+        "it": "Parte 12 – Cosa c'è dopo",
+        "ja": "パート 12 — 次は何ですか",
+        "ko": "12부 — 다음 단계",
+        "ru": "Часть 12 — Что дальше",
+        "zh-cn": "第 12 部分——下一步是什么"
+      },
+      "pages": [
+        {
+          "id": "known-limits",
+          "slug": "12-next/known-limits",
+          "titles": {
+            "en": "Known limits",
+            "pt": "Limites conhecidos",
+            "es": "Límites conocidos",
+            "fr": "Limites connues",
+            "de": "Bekannte Grenzen",
+            "it": "Limiti noti",
+            "ja": "既知の制限",
+            "ko": "알려진 한계",
+            "ru": "Известные пределы",
+            "zh-cn": "已知限制"
+          }
+        },
+        {
+          "id": "what-is-new",
+          "slug": "12-next/what-is-new",
+          "titles": {
+            "en": "What is new",
+            "pt": "O que há de novo",
+            "es": "que hay de nuevo",
+            "fr": "Quoi de neuf",
+            "de": "Was ist neu?",
+            "it": "Cosa c'è di nuovo",
+            "ja": "新しいこと",
+            "ko": "새로운 것",
+            "ru": "Что нового",
+            "zh-cn": "有什么新内容"
+          }
+        },
+        {
+          "id": "send-feedback",
+          "slug": "12-next/send-feedback",
+          "titles": {
+            "en": "Send feedback",
+            "pt": "Enviar comentários",
+            "es": "Enviar comentarios",
+            "fr": "Envoyer des commentaires",
+            "de": "Feedback senden",
+            "it": "Invia feedback",
+            "ja": "フィードバックを送信する",
+            "ko": "피드백 보내기",
+            "ru": "Отправить отзыв",
+            "zh-cn": "发送反馈"
+          }
+        },
+        {
+          "id": "learn-more",
+          "slug": "12-next/learn-more",
+          "titles": {
+            "en": "Where to learn more",
+            "pt": "Onde aprender mais",
+            "es": "Dónde aprender más",
+            "fr": "Où en savoir plus",
+            "de": "Wo Sie mehr erfahren können",
+            "it": "Dove saperne di più",
+            "ja": "さらに詳しく学べる場所",
+            "ko": "더 많은 정보를 얻을 수 있는 곳",
+            "ru": "Где узнать больше",
+            "zh-cn": "哪里可以了解更多信息"
+          }
+        }
+      ]
+    },
+    {
+      "id": "part-13",
+      "titles": {
+        "en": "Part 13 — Pocket reference",
+        "pt": "Parte 13 — Referência de bolso",
+        "es": "Parte 13 — Referencia de bolsillo",
+        "fr": "Partie 13 — Référence de poche",
+        "de": "Teil 13 – Taschenreferenz",
+        "it": "Parte 13 — Riferimento tascabile",
+        "ja": "パート 13 — ポケットリファレンス",
+        "ko": "13부 - 간단한 참고자료",
+        "ru": "Часть 13. Карманный справочник",
+        "zh-cn": "第 13 部分 — 袖珍参考"
+      },
+      "pages": [
+        {
+          "id": "screen-map",
+          "slug": "13-reference/screen-map",
+          "titles": {
+            "en": "Screen map",
+            "pt": "Mapa da tela",
+            "es": "Mapa de pantalla",
+            "fr": "Plan d'écran",
+            "de": "Bildschirmkarte",
+            "it": "Mappa dello schermo",
+            "ja": "画面マップ",
+            "ko": "스크린 맵",
+            "ru": "Карта экрана",
+            "zh-cn": "屏幕图"
+          }
+        },
+        {
+          "id": "file-locations",
+          "slug": "13-reference/file-locations",
+          "titles": {
+            "en": "File locations",
+            "pt": "Locais de arquivos",
+            "es": "Ubicaciones de archivos",
+            "fr": "Emplacements des fichiers",
+            "de": "Dateispeicherorte",
+            "it": "Posizioni dei file",
+            "ja": "ファイルの場所",
+            "ko": "파일 위치",
+            "ru": "Расположение файлов",
+            "zh-cn": "文件位置"
+          }
+        },
+        {
+          "id": "privacy-checklist",
+          "slug": "13-reference/privacy-checklist",
+          "titles": {
+            "en": "Privacy checklist",
+            "pt": "Lista de verificação de privacidade",
+            "es": "Lista de verificación de privacidad",
+            "fr": "Liste de contrôle de confidentialité",
+            "de": "Datenschutz-Checkliste",
+            "it": "Lista di controllo sulla privacy",
+            "ja": "プライバシーチェックリスト",
+            "ko": "개인정보 보호 체크리스트",
+            "ru": "Контрольный список конфиденциальности",
+            "zh-cn": "隐私清单"
+          }
+        },
+        {
+          "id": "support-links",
+          "slug": "13-reference/support-links",
+          "titles": {
+            "en": "Support links",
+            "pt": "Links de suporte",
+            "es": "Enlaces de soporte",
+            "fr": "Liens d'assistance",
+            "de": "Support-Links",
+            "it": "Collegamenti di supporto",
+            "ja": "サポートリンク",
+            "ko": "지원 링크",
+            "ru": "Ссылки на поддержку",
+            "zh-cn": "支持链接"
+          }
+        }
+      ]
+    },
+    {
+      "id": "appendices",
+      "titles": {
+        "en": "Appendices",
+        "pt": "Apêndices",
+        "es": "Apéndices",
+        "fr": "Annexes",
+        "de": "Anhänge",
+        "it": "Appendici",
+        "ja": "付録",
+        "ko": "부록",
+        "ru": "Приложения",
+        "zh-cn": "附录"
+      },
+      "pages": [
+        {
+          "id": "glossary",
+          "slug": "appendices/glossary",
+          "titles": {
+            "en": "Glossary",
+            "pt": "Glossário",
+            "es": "Glosario",
+            "fr": "Glossaire",
+            "de": "Glossar",
+            "it": "Glossario",
+            "ja": "用語集",
+            "ko": "용어집",
+            "ru": "Глоссарий",
+            "zh-cn": "词汇表"
+          }
+        },
+        {
+          "id": "faq",
+          "slug": "appendices/faq",
+          "titles": {
+            "en": "FAQ",
+            "pt": "Perguntas frequentes",
+            "es": "Preguntas frecuentes",
+            "fr": "FAQ",
+            "de": "FAQ",
+            "it": "Domande frequenti",
+            "ja": "よくある質問",
+            "ko": "FAQ",
+            "ru": "Часто задаваемые вопросы",
+            "zh-cn": "常见问题解答"
+          }
+        },
+        {
+          "id": "release-notes",
+          "slug": "appendices/release-notes",
+          "titles": {
+            "en": "Release notes",
+            "pt": "Notas de lançamento",
+            "es": "Notas de la versión",
+            "fr": "Notes de version",
+            "de": "Versionshinweise",
+            "it": "Note sulla versione",
+            "ja": "リリースノート",
+            "ko": "릴리스 노트",
+            "ru": "Примечания к выпуску",
+            "zh-cn": "发行说明"
+          }
+        },
+        {
+          "id": "contact",
+          "slug": "appendices/contact",
+          "titles": {
+            "en": "Contact",
+            "pt": "Contato",
+            "es": "Contacto",
+            "fr": "Contacter",
+            "de": "Kontakt",
+            "it": "Contatto",
+            "ja": "お問い合わせ",
+            "ko": "연락처",
+            "ru": "Контакт",
+            "zh-cn": "联系方式"
+          }
+        }
+      ]
+    }
+  ]
+}
