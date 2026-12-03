@@ -202,7 +202,7 @@ These parameters configure external database connections for use with BASIC keyw
 | Parameter | Description | Default | Type |
 |-----------|-------------|---------|------|
 | `botmodels-enabled` | Enable BotModels service | `true` | Boolean |
-| `botmodels-host` | BotModels bind address | `0.0.0.0` | IP address |
+| `botmodels-host` | BotModels bind address | `127.0.0.1` | IP address |
 | `botmodels-port` | BotModels port | `8085` | Number |
 
 ## Generator Parameters

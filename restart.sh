@@ -22,7 +22,7 @@ cargo build -p botui
 # Load operator-provided secrets before choosing the BotModels key, so a value
 # from .env/Vault-injected env is honoured. Never fall back to a shipped literal.
 set -a; source .env 2>/dev/null; set +a
-if [ -z "${BOTMODELS_API_KEY:-}" ] || [ ${#BOTMODELS_API_KEY} -lt 16 ]; then
+if [ -z "${BOTMODELS_API_KEY:-}" ] || [ ${#BOTMODELS_API_KEY} -lt 32 ]; then
   if [ -n "${BOTMODELS_API_KEY:-}" ]; then
     echo "WARNING: BOTMODELS_API_KEY is too short; generating an ephemeral key instead" >&2
   fi
