@@ -14,7 +14,14 @@ async fn deliver_and_save(
     resp: &botlib::models::BotResponse,
     context: &str,
 ) {
-    if let Err(e) = identity.sink.send_bot_response(resp).await {
+    // #3182 — the answer may echo a turn token (`⟦email:1⟧`); the person
+    // typed that address, so show it to them. The transcript keeps the token:
+    // history is replayed to the provider, and an address must never travel
+    // there again.
+    let mut delivered = resp.clone();
+    delivered.content =
+        crate::core::bot::pipeline::turn_emails::resolve_text(identity.session_id, &resp.content);
+    if let Err(e) = identity.sink.send_bot_response(&delivered).await {
         log::warn!("api_call: {context} reply not delivered: {e}");
     }
     let mut sm = identity.state.session_manager.lock().await;
@@ -96,10 +103,16 @@ pub(crate) async fn handle_api_call(
         return false;
     }
 
-    let params = payload
+    let mut params = payload
         .get("params")
         .cloned()
         .unwrap_or(serde_json::Value::Null);
+    // #3182 — the provider never saw the address: the model passes the token
+    // (`⟦email:1⟧`). Resolve it here, before consent and execution, so every
+    // command taking `to`/`cc`/`bcc` receives the real value. The approval
+    // stores the resolved params, so an approved retry keeps the address even
+    // after the turn's token map is gone.
+    crate::core::bot::pipeline::turn_emails::resolve_json(session_id, &mut params);
     // #2264/#2239 — honor the per-turn Agent/VM switch. When Agent is off,
     // commands whose work happens inside the workspace VM (terminal runs,
     // Vibe agent runs, autotasks, workspace endpoints reached through

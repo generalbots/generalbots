@@ -8,15 +8,15 @@ use super::*;
 fn luhn_accepts_the_published_valid_vectors() {
     // Publicly documented test numbers (Stripe/PayPal docs, ISO/IEC 7812).
     let valid = [
-        "4111111111111111",  // Visa
-        "4012888888881881",  // Visa
-        "5500005555555559",  // Mastercard
-        "5105105105105100",  // Mastercard
-        "378282246310005",   // Amex
-        "371449635398431",   // Amex
-        "6011111111111117",  // Discover
-        "3530111333300000",  // JCB
-        "30569309025904",    // Diners
+        "4111111111111111", // Visa
+        "4012888888881881", // Visa
+        "5500005555555559", // Mastercard
+        "5105105105105100", // Mastercard
+        "378282246310005",  // Amex
+        "371449635398431",  // Amex
+        "6011111111111117", // Discover
+        "3530111333300000", // JCB
+        "30569309025904",   // Diners
     ];
     for number in valid {
         assert!(
@@ -71,7 +71,10 @@ async fn a_valid_card_number_is_detected_and_fully_redacted() {
     assert!(!redacted.contains("4111"));
     assert!(!redacted.contains("1111 1111"));
     assert!(redacted.contains("[CARD REDACTED]"));
-    assert!(redacted.contains("exp 12/30"), "non-sensitive text survives");
+    assert!(
+        redacted.contains("exp 12/30"),
+        "non-sensitive text survives"
+    );
 }
 
 #[tokio::test]
@@ -131,7 +134,10 @@ async fn credentials_and_tokens_are_detected_then_removed() {
             "{data_type:?} must be detected in {content:?}"
         );
         let redacted = manager.redact_content(content, &result.matches);
-        assert!(!redacted.contains(secret), "{secret} leaked from {content:?}");
+        assert!(
+            !redacted.contains(secret),
+            "{secret} leaked from {content:?}"
+        );
     }
 }
 

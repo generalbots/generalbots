@@ -67,12 +67,8 @@ pub fn create_default_policies() -> Vec<DlpPolicy> {
             DlpAction::Block,
         )
         .with_description("Block transmission of credit card numbers"),
-        DlpPolicy::new(
-            "Block SSN",
-            vec![SensitiveDataType::Ssn],
-            DlpAction::Block,
-        )
-        .with_description("Block transmission of Social Security Numbers"),
+        DlpPolicy::new("Block SSN", vec![SensitiveDataType::Ssn], DlpAction::Block)
+            .with_description("Block transmission of Social Security Numbers"),
         DlpPolicy::new(
             "Warn on API Keys",
             vec![

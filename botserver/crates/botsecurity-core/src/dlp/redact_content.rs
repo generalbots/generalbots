@@ -9,9 +9,9 @@ impl DlpManager {
     /// later `replace_range` could slice past the end or inside a multi-byte
     /// character: a panic, and the release profile aborts the process on
     /// panic. Rebuilding against the original offsets is overlap-safe.
-    fn redact_with<F>(content: &str, matches: &[DlpMatch], replacement: F) -> String
+    pub(super) fn redact_with<F>(content: &str, matches: &[DlpMatch], mut replacement: F) -> String
     where
-        F: Fn(&DlpMatch) -> String,
+        F: FnMut(&DlpMatch) -> String,
     {
         let mut sorted_matches: Vec<&DlpMatch> = matches.iter().collect();
         // Widest span first at each start: a card number also matches the SSN

@@ -134,6 +134,30 @@ pub async fn run_llm_tool_call(
                 Err(e) => log::warn!("Failed to serialize injected tool args: {e}"),
             }
         }
+        // #3182 — the model was given e-mail tokens instead of addresses. Turn
+        // them back into the real value before anything reads the arguments:
+        // MCP tools, native tools and .ast scripts all take this string.
+        if crate::core::bot::pipeline::turn_emails::has_tokens(session_id) {
+            match serde_json::from_str::<serde_json::Value>(&tool_args_owned) {
+                Ok(mut resolved_args) => {
+                    crate::core::bot::pipeline::turn_emails::resolve_json(
+                        session_id,
+                        &mut resolved_args,
+                    );
+                    match serde_json::to_string(&resolved_args) {
+                        Ok(resolved) => tool_args_owned = resolved,
+                        Err(e) => log::warn!(
+                            "tool_call '{raw_tool_name}': resolved arguments could not be \
+                             serialized ({e}); the e-mail token stays unresolved"
+                        ),
+                    }
+                }
+                Err(e) => log::debug!(
+                    "tool_call '{raw_tool_name}': arguments are not JSON ({e}); \
+                     e-mail tokens left unresolved"
+                ),
+            }
+        }
         let tool_args: &str = tool_args_owned.as_str();
 
         // Arguments can carry personal data (an address's query string, a

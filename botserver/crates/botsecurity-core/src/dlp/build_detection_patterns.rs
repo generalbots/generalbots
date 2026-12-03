@@ -22,8 +22,10 @@ impl DlpManager {
 
         patterns.insert(
             SensitiveDataType::Email,
-            vec![crate::re_cache::cached_re_owned!(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b")
-                .ok_or_else(|| anyhow!("invalid detection pattern"))?],
+            vec![crate::re_cache::cached_re_owned!(
+                r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"
+            )
+            .ok_or_else(|| anyhow!("invalid detection pattern"))?],
         );
 
         patterns.insert(
@@ -31,8 +33,10 @@ impl DlpManager {
             vec![
                 crate::re_cache::cached_re_owned!(r"\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b")
                     .ok_or_else(|| anyhow!("invalid detection pattern"))?,
-                crate::re_cache::cached_re_owned!(r"\b\+\d{1,3}[-.\s]?\d{1,4}[-.\s]?\d{1,4}[-.\s]?\d{1,9}\b")
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r"\b\+\d{1,3}[-.\s]?\d{1,4}[-.\s]?\d{1,4}[-.\s]?\d{1,9}\b"
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
                 crate::re_cache::cached_re_owned!(r"\(\d{3}\)\s*\d{3}[-.\s]?\d{4}")
                     .ok_or_else(|| anyhow!("invalid detection pattern"))?,
             ],
@@ -43,12 +47,16 @@ impl DlpManager {
             vec![
                 crate::re_cache::cached_re_owned!(r"\b4\d{3}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b")
                     .ok_or_else(|| anyhow!("invalid detection pattern"))?,
-                crate::re_cache::cached_re_owned!(r"\b5[1-5]\d{2}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b")
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r"\b5[1-5]\d{2}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b"
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
                 crate::re_cache::cached_re_owned!(r"\b3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}\b")
                     .ok_or_else(|| anyhow!("invalid detection pattern"))?,
-                crate::re_cache::cached_re_owned!(r"\b6(?:011|5\d{2})[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b")
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r"\b6(?:011|5\d{2})[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b"
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
             ],
         );
 
@@ -65,8 +73,10 @@ impl DlpManager {
         patterns.insert(
             SensitiveDataType::IpAddress,
             vec![
-                crate::re_cache::cached_re_owned!(r"\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b")
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r"\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b"
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
                 crate::re_cache::cached_re_owned!(r"\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b")
                     .ok_or_else(|| anyhow!("invalid detection pattern"))?,
             ],
@@ -89,10 +99,8 @@ impl DlpManager {
         patterns.insert(
             SensitiveDataType::Password,
             vec![
-                crate::re_cache::cached_re_owned!(
-                    r#"(?i)password["\s:=]+["']?([^\s"']{8,})["']?"#
-                )
-                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(r#"(?i)password["\s:=]+["']?([^\s"']{8,})["']?"#)
+                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
                 crate::re_cache::cached_re_owned!(
                     r#"(?i)(?:passwd|pwd)[:\s=]+['\"]?([^\s'\"]{8,})['\"]?"#
                 )
@@ -102,8 +110,10 @@ impl DlpManager {
 
         patterns.insert(
             SensitiveDataType::AwsAccessKey,
-            vec![crate::re_cache::cached_re_owned!(r"\b(?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16}\b")
-                .ok_or_else(|| anyhow!("invalid detection pattern"))?],
+            vec![
+                crate::re_cache::cached_re_owned!(r"\b(?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16}\b")
+                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+            ],
         );
 
         patterns.insert(
@@ -117,8 +127,10 @@ impl DlpManager {
         patterns.insert(
             SensitiveDataType::PrivateKey,
             vec![
-                crate::re_cache::cached_re_owned!(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----"
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
                 crate::re_cache::cached_re_owned!(r"-----BEGIN PGP PRIVATE KEY BLOCK-----")
                     .ok_or_else(|| anyhow!("invalid detection pattern"))?,
             ],
@@ -126,26 +138,36 @@ impl DlpManager {
 
         patterns.insert(
             SensitiveDataType::JwtToken,
-            vec![crate::re_cache::cached_re_owned!(r"\beyJ[a-zA-Z0-9_-]*\.eyJ[a-zA-Z0-9_-]*\.[a-zA-Z0-9_-]*\b")
-                .ok_or_else(|| anyhow!("invalid detection pattern"))?],
+            vec![crate::re_cache::cached_re_owned!(
+                r"\beyJ[a-zA-Z0-9_-]*\.eyJ[a-zA-Z0-9_-]*\.[a-zA-Z0-9_-]*\b"
+            )
+            .ok_or_else(|| anyhow!("invalid detection pattern"))?],
         );
 
         patterns.insert(
             SensitiveDataType::BankAccount,
             vec![
-                crate::re_cache::cached_re_owned!(r#"(?i)(?:account|acct)[_\-\s]?(?:number|no|#)?[:\s]*\d{8,17}"#)
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
-                crate::re_cache::cached_re_owned!(r#"(?i)(?:routing|aba)[_\-\s]?(?:number|no|#)?[:\s]*\d{9}"#)
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
-                crate::re_cache::cached_re_owned!(r"\b[A-Z]{2}\d{2}[A-Z0-9]{4}\d{7}(?:[A-Z0-9]?){0,16}\b")
-                    .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r#"(?i)(?:account|acct)[_\-\s]?(?:number|no|#)?[:\s]*\d{8,17}"#
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r#"(?i)(?:routing|aba)[_\-\s]?(?:number|no|#)?[:\s]*\d{9}"#
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
+                crate::re_cache::cached_re_owned!(
+                    r"\b[A-Z]{2}\d{2}[A-Z0-9]{4}\d{7}(?:[A-Z0-9]?){0,16}\b"
+                )
+                .ok_or_else(|| anyhow!("invalid detection pattern"))?,
             ],
         );
 
         patterns.insert(
             SensitiveDataType::PassportNumber,
-            vec![crate::re_cache::cached_re_owned!(r"(?i)passport[_\-\s]?(?:number|no|#)?[:\s]*[A-Z0-9]{6,9}")
-                .ok_or_else(|| anyhow!("invalid detection pattern"))?],
+            vec![crate::re_cache::cached_re_owned!(
+                r"(?i)passport[_\-\s]?(?:number|no|#)?[:\s]*[A-Z0-9]{6,9}"
+            )
+            .ok_or_else(|| anyhow!("invalid detection pattern"))?],
         );
 
         patterns.insert(
@@ -217,8 +239,7 @@ impl DlpManager {
             .max()
             .unwrap_or(DlpSeverity::Low);
 
-        let (action, blocked, policy_violations) =
-            self.evaluate_policies(&all_matches, None).await;
+        let (action, blocked, policy_violations) = self.evaluate_policies(&all_matches, None).await;
 
         let redacted_content = if self.config.redact_sensitive_data {
             Some(self.redact_content(content, &all_matches))

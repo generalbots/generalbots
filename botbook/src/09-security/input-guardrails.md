@@ -96,7 +96,7 @@ from `DlpManager::with_defaults()`, and it runs in both directions:
 
 | Path | Direction | Site |
 |---|---|---|
-| Chat turn, before the prompt, history or tools see the text | inbound | `core/bot/pipeline/exec/mod.rs:103` via `context::redact_inbound` (`:280-287`) |
+| Chat turn, before the prompt, history or tools see the text | inbound | `core/bot/pipeline/exec/mod.rs:103` via `context::redact_inbound` (`:280-287`), which calls `dlp::redact_text_with_email_tokens` |
 | Every bot-authored frame, final answers and streamed chunks | outbound | `core/bot/ws/stream/frames.rs:7-16`, called at `:82,:106,:149` |
 | Document export from Drive | outbound | `botdrive/src/document_processing/export_document.rs:34` |
 | Docs export | outbound | `botdocs/src/handlers_api/export.rs:212,229` |
@@ -118,6 +118,42 @@ secret), and a tamper-evident `dlp.redact` decision is written (#2624, #2765).
 Only a policy with `block_on_violation: true` replaces the whole text with
 `[blocked by DLP policy]`. If the manager cannot be built, the gate returns the
 text unchanged and logs — DLP is defence in depth, not the only gate.
+
+### E-mail addresses: tokens, not a mask (#3182)
+
+An e-mail address is the one match a tool has to receive. Masking it as
+`[EMAIL REDACTED]` before the prompt meant `mail.send` never got a recipient,
+so "send an e-mail to someone@example.com" could not be executed and typing the
+address again produced the same mask. The inbound gate therefore replaces each
+address with a stable token — `⟦email:1⟧`, `⟦email:2⟧`, … in order of
+appearance, one token per distinct address — while every other secret keeps its
+`[X REDACTED]` label.
+
+The brackets are mathematical white brackets, not `[[…]]`: the
+prompt-injection detector classifies `\[\[.*\]\]` as a recursive injection
+(High), and with the default `block_on_injection: true` the turn that carries
+the token would be blocked before it reached the model.
+
+| Piece | Where | Lifetime |
+|---|---|---|
+| Tokenised text (prompt, history, tools) | `dlp::EmailTokenMap::tokenize` via `DlpManager::tokenize_emails` | the stored message keeps the token |
+| Token → address map | `core/bot/pipeline/turn_emails.rs` | memory only, one turn: the `TurnEmails` guard installed by `exec/mod.rs` removes it on drop, on every exit path |
+| Prompt instruction | `turn_emails::instruction` | appended in `exec/context.rs` only for a turn carrying tokens |
+| Resolution | `turn_emails::resolve_json` in `api_call/handle.rs` (command params, before consent), `tool_exec/llm_call.rs` (tool arguments) and `llm/stream.rs` (UI plan steps) | the tool receives the real address |
+
+Rules that keep the design honest:
+
+- no address reaches the provider request — the token does;
+- the map is never logged and never written to the database, so a transcript
+  keeps `⟦email:1⟧` and replaying it to the provider later stays safe;
+- a resolved consent request keeps the address, so an approved retry works after
+  the turn's map is gone;
+- an unknown token (from an earlier turn) is left untouched rather than guessed,
+  and the prompt tells the model a placeholder from an earlier message is no
+  longer valid — asking the person to type the address once more re-tokenises it
+  in the current turn;
+- the delivered answer resolves the token so the person sees the address they
+  typed, while the stored transcript keeps the token.
 
 The detector covers 16 types: email, phone, credit card, SSN, IP address, API
 key, password, AWS access/secret key, private key, JWT, bank account, passport,
@@ -234,7 +270,7 @@ logs the violation and accepts instead.
 |---|---|
 | Is outbound HTTP from BASIC filtered against private networks? | Yes — strict URL policy, checked DNS answers, re-validated redirects and a post-connect peer check |
 | Is inbound prompt text scanned for injection? | Yes — regex signal that can block the turn; evadable by paraphrase or encoding |
-| Is user text scanned for secrets before the model sees it? | Yes — DLP redacts and audits; blocking requires `block_on_violation` |
+| Is user text scanned for secrets before the model sees it? | Yes — DLP redacts and audits (an e-mail address becomes a `⟦email:N⟧` token the mail tools resolve back); blocking requires `block_on_violation` |
 | Is outbound model output scanned for secrets? | Yes — the same DLP gate runs on every bot frame before the text is rendered |
 | Are uploaded bytes checked against their extension? | Yes — `validate_upload` on every upload handler; Office imports, Drive and chat attachments alike |
 | Is a malware scanner registered on the upload gate? | Yes — ClamAV at boot, startup aborts if registration fails; `gblite` without `clamscan` is the documented exception |
