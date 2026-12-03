@@ -109,7 +109,7 @@ async fn writing_back_gives_an_equal_copy() {
     let mut seen = Vec::new();
     let written = import(&target, &snapshot, |n| seen.push(n))
         .await
-        .unwrap_or_else(Default::default);
+        .unwrap_or_default();
     assert_eq!(written, 4);
     assert_eq!(seen, vec![1, 2, 3, 4]);
     let Ok(back) = export(&target, &mounts()).await else {

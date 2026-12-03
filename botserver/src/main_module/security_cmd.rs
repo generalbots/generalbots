@@ -12,7 +12,8 @@ pub async fn handle_security_command(args: &[String]) {
                         crate::security::protection::print_bootstrap_instructions();
                         std::process::exit(0);
                     }
-                    let report = crate::security::protection::run_security_fix().await;
+                    let targets = crate::security::protection::ProtectionTargets::from_env();
+                    let report = crate::security::protection::run_security_fix(&targets).await;
                     println!("{}", cli_locale::t("cli-security-fix-title"));
                     println!(
                         "{}",
@@ -64,7 +65,8 @@ pub async fn handle_security_command(args: &[String]) {
                     std::process::exit(if report.success { 0 } else { 1 });
                 }
                 "status" => {
-                    let report = crate::security::protection::run_security_status().await;
+                    let targets = crate::security::protection::ProtectionTargets::from_env();
+                    let report = crate::security::protection::run_security_status(&targets).await;
                     println!("{}", cli_locale::t("cli-security-status-title"));
                     println!(
                         "{}",

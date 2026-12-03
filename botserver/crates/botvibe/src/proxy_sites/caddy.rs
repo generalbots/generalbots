@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub(crate) const PROXY_SITES_ROOT: &str = "/opt/gbo/data/websites";
 
 /// Caddyfile inside the proxy container (matches prod layout).
-pub(crate) const PROXY_CADDY_CONFIG: &str = "/opt/gbo/conf/config";
+pub(crate) const PROXY_CADDY_CONFIG: &str = "/opt/gbo/conf/Caddyfile";
 
 /// Enterprise limits — a publish must never be able to fill the proxy disk
 /// or wedge the command guard with thousands of tiny files.

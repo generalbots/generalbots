@@ -246,18 +246,29 @@ pub fn register_dns(components: &mut HashMap<String, ComponentConfig>) {
             windows_packages: Vec::new(),
             download_url: get_component_url("dns"),
             binary_name: Some("coredns".to_string()),
-            pre_install_cmds_linux: Vec::new(),
+            // #3109 — `conf/dns/` is where `dns_config` writes the generated
+            // Corefile and zone; create it before the binary is started.
+            pre_install_cmds_linux: vec![
+                "mkdir -p {{CONF_PATH}}/dns".to_string(),
+            ],
             post_install_cmds_linux: Vec::new(),
-            pre_install_cmds_macos: Vec::new(),
+            pre_install_cmds_macos: vec![
+                "mkdir -p {{CONF_PATH}}/dns".to_string(),
+            ],
             post_install_cmds_macos: Vec::new(),
-            pre_install_cmds_windows: Vec::new(),
+            pre_install_cmds_windows: vec![
+                "if not exist {{CONF_PATH}}\\dns mkdir {{CONF_PATH}}\\dns".to_string(),
+            ],
             post_install_cmds_windows: Vec::new(),
             env_vars: HashMap::new(),
             data_download_list: Vec::new(),
             exec_cmd: "{{BIN_PATH}}/coredns -conf {{CONF_PATH}}/dns/Corefile".to_string(),
-            check_cmd: "dig @localhost botserver.local >/dev/null 2>&1".to_string(),
+            // The generated zone belongs to the configured tenant domain, which a
+            // static check command cannot know; health is the process staying up
+            // with the generated Corefile (a broken config exits immediately).
+            check_cmd: "pgrep -f 'coredns -conf' >/dev/null 2>&1".to_string(),
             exec_cmd_windows: Some("start /B {{BIN_PATH}}\\coredns.exe -conf {{CONF_PATH}}\\dns\\Corefile".to_string()),
-            check_cmd_windows: Some("nslookup botserver.local 127.0.0.1 >NUL 2>&1".to_string()),
+            check_cmd_windows: Some("tasklist /FI \"IMAGENAME eq coredns.exe\" 2>NUL | findstr /I \"coredns\" >NUL".to_string()),
             container: None,
         },
     );
@@ -325,6 +336,37 @@ mod zitadel_password_tests {
         assert!(
             directory.post_install_cmds_windows[0].contains("{{ZITADEL_PASSWORD}}"),
             "Windows role creation must use the resolved random password"
+        );
+    }
+}
+
+#[cfg(test)]
+mod dns_registration_tests {
+    use super::*;
+
+    #[test]
+    fn dns_component_reads_the_generated_corefile() {
+        let mut components = HashMap::new();
+        register_dns(&mut components);
+        let Some(dns) = components.get("dns") else {
+            panic!("dns component is registered");
+        };
+        assert!(
+            dns.exec_cmd.contains("{{CONF_PATH}}/dns/Corefile"),
+            "the start command must read the file dns_config writes: {}",
+            dns.exec_cmd
+        );
+        assert!(
+            dns.pre_install_cmds_linux
+                .iter()
+                .any(|cmd| cmd.contains("mkdir -p {{CONF_PATH}}/dns")),
+            "conf/dns must exist before the generated files are written"
+        );
+        assert!(
+            dns.exec_cmd_windows
+                .as_deref()
+                .is_some_and(|cmd| cmd.contains("dns\\Corefile")),
+            "the Windows command must use the same directory"
         );
     }
 }

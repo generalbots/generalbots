@@ -83,6 +83,17 @@ impl PackageManager {
             ),
         };
         self.run_commands(pre_cmds, &container_name, &component.name)?;
+        // #3111 — a container has no shared filesystem with the host, so the
+        // pipeline config is rendered on the host and pushed before the binary
+        // is downloaded and the service starts.
+        if component.name == "observability" {
+            botcorepkg::observability_config::push_container_vector_config(&container_name)
+                .map_err(|error| {
+                    anyhow::anyhow!(
+                        "cannot write the Vector pipeline config into {container_name}: {error}"
+                    )
+                })?;
+        }
         let packages = match self.os_type {
             OsType::Linux => &component.linux_packages,
             OsType::MacOS => &component.macos_packages,

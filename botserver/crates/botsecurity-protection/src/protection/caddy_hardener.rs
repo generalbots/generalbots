@@ -33,20 +33,21 @@ const SECURITY_HEADERS_SNIPPET: &str = r#"
 }
 "#;
 
-const CADDY_CONTAINER: &str = "pragmatismo-proxy";
-const CADDY_CONFIG_PATH: &str = "/opt/gbo/conf/config";
-
 pub struct CaddyHardener;
 
 impl CaddyHardener {
     /// Patch the Caddyfile inside the proxy container:
     /// 1. Add security_headers and rate_limit snippets if missing
-    /// 2. Import them in every vhost that uses tls_config
-    /// 3. Reload Caddy
-    pub async fn apply() -> Result<String> {
+    /// 2. Import them in every vhost block (generated `import common` or the
+    ///    legacy `import tls_config`)
+    /// 3. Reload Caddy (admin API, then the systemd unit when `admin off`)
+    ///
+    /// `container` and `config_path` come from the installer settings
+    /// (`ProxyTarget`), so no reference tenant or fixed path is named here.
+    pub async fn apply(container: &str, config_path: &str) -> Result<String> {
         let mut log = String::new();
 
-        let original = Self::read_config().await?;
+        let original = Self::read_config(container, config_path).await?;
         let patched = Self::patch_config(&original);
 
         if patched == original {
@@ -54,16 +55,16 @@ impl CaddyHardener {
             return Ok(log);
         }
 
-        Self::write_config(&patched).await?;
-        Self::reload_caddy(&mut log).await?;
+        Self::write_config(container, config_path, &patched).await?;
+        Self::reload_caddy(container, config_path, &mut log).await?;
 
         log.push_str("Caddyfile patched and Caddy reloaded\n");
         info!("Caddy hardening applied");
         Ok(log)
     }
 
-    pub async fn status() -> Result<String> {
-        let out = Self::incus_exec(&["caddy", "version"]).await?;
+    pub async fn status(container: &str) -> Result<String> {
+        let out = Self::incus_exec(container, &["caddy", "version"]).await?;
         Ok(out)
     }
 
@@ -94,12 +95,14 @@ impl CaddyHardener {
         }
 
         // Add `import security_headers` and `import rate_limit_config` inside
-        // every vhost block that already has `import tls_config`
+        // every vhost block (the generated file imports `common`; older
+        // hand-written files import `tls_config`).
         let mut out = String::with_capacity(result.len() + 512);
         for line in result.lines() {
             out.push_str(line);
             out.push('\n');
-            if line.trim() == "import tls_config" {
+            let marker = line.trim();
+            if marker == "import tls_config" || marker == "import common" {
                 if !result.contains("import security_headers") {
                     out.push_str("    import security_headers\n");
                 }
@@ -111,12 +114,12 @@ impl CaddyHardener {
         out
     }
 
-    async fn read_config() -> Result<String> {
-        let out = Self::incus_exec(&["cat", CADDY_CONFIG_PATH]).await?;
+    async fn read_config(container: &str, config_path: &str) -> Result<String> {
+        let out = Self::incus_exec(container, &["cat", config_path]).await?;
         Ok(out)
     }
 
-    async fn write_config(content: &str) -> Result<()> {
+    async fn write_config(container: &str, config_path: &str, content: &str) -> Result<()> {
         // Stage the payload in a random 0700 dir with a 0600 file (#2790).
         let staging = SecureStaging::new()?;
         let host_tmp_path = staging.stage(content.as_bytes())?;
@@ -130,35 +133,53 @@ impl CaddyHardener {
             .arg("file")?
             .arg("push")?
             .arg(&host_tmp)?
-            .arg(format!("{CADDY_CONTAINER}{tmp}"))?
+            .arg(format!("{container}{tmp}"))?
             .execute()
             .context("incus file push failed")?;
 
-        Self::incus_exec(&["mv", tmp.as_str(), CADDY_CONFIG_PATH]).await?;
-        verify_pushed(CADDY_CONTAINER, CADDY_CONFIG_PATH, content.as_bytes())?;
+        Self::incus_exec(container, &["mv", tmp.as_str(), config_path]).await?;
+        verify_pushed(container, config_path, content.as_bytes())?;
         Ok(())
     }
 
-    async fn reload_caddy(log: &mut String) -> Result<()> {
-        Self::incus_exec(&[
-            "caddy",
-            "reload",
-            "--config",
-            CADDY_CONFIG_PATH,
-            "--adapter",
-            "caddyfile",
-        ])
+    /// Reload through the admin API when it is enabled, otherwise restart the
+    /// unit. The generated default sets `admin off`, so the restart is the
+    /// normal path on a fresh install.
+    async fn reload_caddy(container: &str, config_path: &str, log: &mut String) -> Result<()> {
+        match Self::incus_exec(
+            container,
+            &[
+                "caddy",
+                "reload",
+                "--config",
+                config_path,
+                "--adapter",
+                "caddyfile",
+            ],
+        )
         .await
-        .context("caddy reload failed")?;
-
-        log.push_str("Caddy reloaded\n");
-        Ok(())
+        {
+            Ok(_) => {
+                log.push_str("Caddy reloaded through the admin API\n");
+                Ok(())
+            }
+            Err(reload_error) => {
+                let unit = format!("{container}.service");
+                Self::incus_exec(container, &["systemctl", "restart", unit.as_str()])
+                    .await
+                    .with_context(|| {
+                        format!("caddy reload failed ({reload_error}); the unit restart failed too")
+                    })?;
+                log.push_str("Caddy restarted through systemd (admin API disabled)\n");
+                Ok(())
+            }
+        }
     }
 
-    async fn incus_exec(cmd: &[&str]) -> Result<String> {
+    async fn incus_exec(container: &str, cmd: &[&str]) -> Result<String> {
         let mut c = SafeCommand::new("incus")?
             .arg("exec")?
-            .arg(CADDY_CONTAINER)?
+            .arg(container)?
             .arg("--")?;
 
         for arg in cmd {
@@ -166,6 +187,13 @@ impl CaddyHardener {
         }
 
         let out = c.execute().context("incus exec failed")?;
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            return Err(anyhow::anyhow!(
+                "incus exec {container} failed: {}",
+                stderr.trim()
+            ));
+        }
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     }
 }

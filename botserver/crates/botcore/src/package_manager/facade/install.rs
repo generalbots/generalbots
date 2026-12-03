@@ -80,6 +80,28 @@ impl PackageManager {
             ),
         };
         self.run_commands(pre_cmds, "local", &component.name)?;
+        // #3111 — Vector cannot start without `conf/monitoring/vector.toml`.
+        // Render it from the stack paths before the binary is fetched so the
+        // post-install `vector validate` step has a file to check.
+        if component.name == "observability" {
+            botcorepkg::observability_config::ensure_vector_config(&self.base_path).map_err(
+                |error| anyhow::anyhow!("cannot render the Vector pipeline config: {error}"),
+            )?;
+        }
+        // #3109 — CoreDNS reads `conf/dns/Corefile`, which nothing else writes.
+        // Render the Corefile and the tenant zone before the binary is fetched.
+        if component.name == "dns" {
+            botcorepkg::dns_config::ensure_defaults(&self.base_path).map_err(|error| {
+                anyhow::anyhow!("cannot render the DNS defaults: {error}")
+            })?;
+        }
+        // #3108 — Caddy reads `conf/Caddyfile`, which nothing else writes.
+        // Render it before the binary is fetched; the start hook validates it.
+        if component.name == "proxy" {
+            botcorepkg::proxy_config::write_default_caddyfile(&self.base_path).map_err(
+                |error| anyhow::anyhow!("cannot render the default Caddyfile: {error}"),
+            )?;
+        }
         self.install_system_packages(component)?;
         if let Some(url) = &component.download_url {
             let url = url.clone();

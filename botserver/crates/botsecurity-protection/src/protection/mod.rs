@@ -16,9 +16,11 @@ pub mod rkhunter;
 pub mod security_fix;
 pub mod sudoers;
 pub mod suricata;
+pub mod targets;
 
 pub use api::configure_protection_routes;
 pub use installer::{InstallResult, ProtectionInstaller, UninstallResult, VerifyResult};
 pub use manager::{ProtectionManager, ProtectionTool, ToolStatus};
 pub use security_fix::{run_security_fix, run_security_status, SecurityFixReport};
 pub use sudoers::print_bootstrap_instructions;
+pub use targets::ProtectionTargets;

@@ -62,8 +62,6 @@ ignoreregex =
 datepattern = {"ts":\s*%%s
 "#;
 
-const PROXY_CONTAINER: &str = "pragmatismo-proxy";
-
 /// Pure predicate: is `path` a safe source for the privileged jail copy?
 ///
 /// The file must live directly inside a fresh `SecureStaging` directory
@@ -133,12 +131,13 @@ impl Fail2banManager {
     }
 
     /// Install and configure fail2ban in the proxy (Caddy) Incus container.
-    pub async fn apply_proxy() -> Result<String> {
+    /// The container name comes from the installer settings (`ProtectionTargets`).
+    pub async fn apply_proxy(container: &str) -> Result<String> {
         let mut log = String::new();
 
         // Install fail2ban inside the proxy container
         Self::incus_exec(
-            PROXY_CONTAINER,
+            container,
             &["apt-get", "install", "-y", "--fix-missing", "fail2ban"],
         )
         .await
@@ -150,10 +149,8 @@ impl Fail2banManager {
         SafeCommand::new("incus")?
             .arg("file")?
             .arg("push")?
-            .arg("/tmp/gb-caddy-filter.conf")?
-            .arg(format!(
-                "{PROXY_CONTAINER}/etc/fail2ban/filter.d/caddy.conf"
-            ))?
+            .arg(filter.as_path().to_string_lossy().as_ref())?
+            .arg(format!("{container}/etc/fail2ban/filter.d/caddy.conf"))?
             .execute()
             .context("incus file push caddy filter failed")?;
 
@@ -163,10 +160,8 @@ impl Fail2banManager {
         SafeCommand::new("incus")?
             .arg("file")?
             .arg("push")?
-            .arg("/tmp/gb-proxy-defaults.conf")?
-            .arg(format!(
-                "{PROXY_CONTAINER}/etc/fail2ban/jail.d/defaults-debian.conf"
-            ))?
+            .arg(defaults.as_path().to_string_lossy().as_ref())?
+            .arg(format!("{container}/etc/fail2ban/jail.d/defaults-debian.conf"))?
             .execute()
             .context("incus file push proxy defaults failed")?;
 
@@ -177,17 +172,17 @@ impl Fail2banManager {
             .arg("file")?
             .arg("push")?
             .arg(jail.as_path().to_string_lossy().as_ref())?
-            .arg(format!("{PROXY_CONTAINER}/etc/fail2ban/jail.local"))?
+            .arg(format!("{container}/etc/fail2ban/jail.local"))?
             .execute()
             .context("incus file push proxy jail.local failed")?;
 
         // Enable and restart
         Self::incus_exec(
-            PROXY_CONTAINER,
+            container,
             &["systemctl", "enable", "--now", "fail2ban"],
         )
         .await?;
-        Self::incus_exec(PROXY_CONTAINER, &["systemctl", "restart", "fail2ban"]).await?;
+        Self::incus_exec(container, &["systemctl", "restart", "fail2ban"]).await?;
 
         log.push_str("fail2ban configured in proxy container (caddy-http-flood jail)\n");
         info!("fail2ban proxy jail applied");

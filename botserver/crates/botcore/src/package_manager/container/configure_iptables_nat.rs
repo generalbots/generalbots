@@ -136,7 +136,7 @@ impl ContainerOperations for PackageManager {
             .and_then(|c| c.arg("bash"))
             .and_then(|c| c.arg("-c"))
             .and_then(|c| {
-                c.arg("mkdir -p /opt/gbo/logs && nohup /opt/gbo/bin/coredns -conf /opt/gbo/conf/Corefile > /opt/gbo/logs/coredns.log 2>&1 &")
+                c.arg("mkdir -p /opt/gbo/logs && nohup /opt/gbo/bin/coredns -conf /opt/gbo/conf/dns/Corefile > /opt/gbo/logs/coredns.log 2>&1 &")
             })
             .and_then(|cmd| cmd.execute())?;
 

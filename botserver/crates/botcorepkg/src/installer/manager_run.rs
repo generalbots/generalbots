@@ -115,6 +115,16 @@ impl PackageManager {
             // reused below when resolving component environment variables.
             let vault_credentials = installer_vault::fetch_vault_credentials();
 
+            // #3109 — render the tenant Corefile and zone from `InfraDefaults`
+            // before CoreDNS starts. A fresh stack otherwise has no internal
+            // zone; existing files are only backed up when their bytes change.
+            if component.name == "dns" {
+                match crate::dns_config::ensure_defaults(&self.base_path) {
+                    Ok(outcome) => info!("Generated DNS defaults: {outcome}"),
+                    Err(error) => warn!("Could not generate DNS defaults: {error}"),
+                }
+            }
+
             if component.name == "vector_db" {
                 let (api_key, generated_locally) = qdrant_api_key(&vault_credentials);
                 // Export to this process (botserver) so every QdrantClient
@@ -161,6 +171,25 @@ impl PackageManager {
                         );
                     }
                 }
+            }
+
+            // #3111 — render the default pipeline before the health probe and
+            // the spawn: `exec_cmd` points at a file nothing else writes.
+            if component.name == "observability" {
+                crate::observability_config::ensure_vector_config(&self.base_path).map_err(
+                    |error| anyhow::anyhow!("cannot render the Vector pipeline config: {error}"),
+                )?;
+            }
+
+            // #3108 — render and validate `conf/Caddyfile` before the proxy
+            // starts. A rejected config aborts this start instead of launching
+            // a broken proxy.
+            if component.name == "proxy" {
+                crate::proxy_config::prepare_proxy(
+                    &self.base_path,
+                    &crate::proxy_config::caddy_binary(&bin_path),
+                )
+                .map_err(|error| anyhow::anyhow!("cannot prepare the default Caddyfile: {error}"))?;
             }
 
             let check_cmd = component

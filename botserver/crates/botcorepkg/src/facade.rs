@@ -83,6 +83,29 @@ impl PackageManager {
         crate::facade_download::run_commands(
             pre_cmds, "local", &component.name, &self.base_path, "",
         )?;
+        // #3111 — the pipeline config must exist before `vector validate`
+        // (post-install) and before the service starts.
+        if component.name == "observability" {
+            crate::observability_config::ensure_vector_config(&self.base_path).map_err(
+                |error| anyhow::anyhow!("cannot render the Vector pipeline config: {error}"),
+            )?;
+        }
+        // #3109 — CoreDNS reads `conf/dns/Corefile`, which nothing else writes.
+        // Render the Corefile and the tenant zone before the binary is fetched;
+        // a render failure fails the install instead of starting a resolver
+        // with no zone.
+        if component.name == "dns" {
+            crate::dns_config::ensure_defaults(&self.base_path).map_err(|error| {
+                anyhow::anyhow!("cannot render the DNS defaults: {error}")
+            })?;
+        }
+        // #3108 — Caddy reads `conf/Caddyfile`, which nothing else writes.
+        // Render it before the binary is fetched; the start hook validates it.
+        if component.name == "proxy" {
+            crate::proxy_config::write_default_caddyfile(&self.base_path).map_err(|error| {
+                anyhow::anyhow!("cannot render the default Caddyfile: {error}")
+            })?;
+        }
         crate::facade_download::install_system_packages(component, &self.os_type)?;
         if let Some(url) = &component.download_url {
             let url = url.clone();

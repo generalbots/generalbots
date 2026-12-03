@@ -63,6 +63,9 @@ pub static ALLOWED_COMMANDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| 
         "psql",
         "forgejo",
         "forgejo-runner",
+        // #3108 — `caddy validate` gates the generated Caddyfile before the
+        // proxy starts; the binary ships with the stack like the ones above.
+        "caddy",
         "incus",
         "lynis",
         "rkhunter",

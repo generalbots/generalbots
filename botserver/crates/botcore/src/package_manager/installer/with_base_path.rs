@@ -53,6 +53,16 @@ impl PackageManager {
             let conf_path = self.base_path.join("conf");
             let logs_path = self.base_path.join("logs").join(&component.name);
 
+            // #3109 — render the tenant Corefile and zone from `InfraDefaults`
+            // before CoreDNS starts (also when it is already running, so a
+            // changed address is picked up). Idempotent and backed up.
+            if component.name == "dns" {
+                match botcorepkg::dns_config::ensure_defaults(&self.base_path) {
+                    Ok(outcome) => info!("Generated DNS defaults: {outcome}"),
+                    Err(error) => warn!("Could not generate DNS defaults: {error}"),
+                }
+            }
+
             // Desktop stack: loopback-only configs (existing installs are
             // rewritten here), database auth and port checks before a start.
             #[cfg(windows)]
@@ -61,6 +71,25 @@ impl PackageManager {
                 if component.name == "tables" {
                     return Self::start_windows_tables(&bin_path, &data_path, &logs_path, &self.base_path);
                 }
+            }
+
+            // #3111 — render the default pipeline before the health probe and
+            // the spawn: `exec_cmd` points at a file nothing else writes.
+            if component.name == "observability" {
+                botcorepkg::observability_config::ensure_vector_config(&self.base_path).map_err(
+                    |error| anyhow::anyhow!("cannot render the Vector pipeline config: {error}"),
+                )?;
+            }
+
+            // #3108 — render and validate `conf/Caddyfile` before the proxy
+            // starts. A rejected config aborts this start instead of launching
+            // a broken proxy.
+            if component.name == "proxy" {
+                botcorepkg::proxy_config::prepare_proxy(
+                    &self.base_path,
+                    &botcorepkg::proxy_config::caddy_binary(&bin_path),
+                )
+                .map_err(|error| anyhow::anyhow!("cannot prepare the default Caddyfile: {error}"))?;
             }
 
             let check_cmd = component
@@ -387,9 +416,14 @@ impl PackageManager {
         if check_ok {
             return true;
         }
-        // A listening socket is not proof that a database or identity provider
-        // can serve requests (orphaned Windows children can retain sockets).
-        if matches!(component_name, "tables" | "directory" | "llm") {
+        // A listening socket is not proof that a database, identity provider or
+        // observability pipeline can serve requests (orphaned Windows children
+        // can retain sockets). For Vector only `GET /health` on its `[api]`
+        // address proves the process is up, so the port fallback is skipped.
+        if matches!(
+            component_name,
+            "tables" | "directory" | "llm" | "observability"
+        ) {
             return false;
         }
         // A component bound to its declared port is running even when the

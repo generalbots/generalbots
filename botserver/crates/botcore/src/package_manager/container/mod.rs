@@ -98,7 +98,7 @@ After=network.target
 [Service]
 User=root
 WorkingDirectory=/opt/gbo
-ExecStart=/opt/gbo/bin/coredns -conf /opt/gbo/conf/Corefile
+ExecStart=/opt/gbo/bin/coredns -conf /opt/gbo/conf/dns/Corefile
 Restart=always
 RestartSec=5
 
@@ -126,7 +126,9 @@ WantedBy=multi-user.target
 "#
     }
 
-    /// Caddy proxy service template
+    /// Caddy proxy service template. `conf/Caddyfile` is the file
+    /// `botcorepkg::proxy_config` renders before the proxy starts (#3108); the
+    /// installer, the hardener and this unit read the same path.
     pub fn proxy_service() -> &'static str {
         r#"[Unit]
 Description=Caddy Reverse Proxy
@@ -136,7 +138,7 @@ After=network.target
 User=gbuser
 Group=gbuser
 WorkingDirectory=/opt/gbo
-ExecStart=/usr/bin/caddy run --config /opt/gbo/conf/config --adapter caddyfile
+ExecStart=/opt/gbo/bin/caddy run --config /opt/gbo/conf/Caddyfile --adapter caddyfile
 Restart=always
 RestartSec=5
 

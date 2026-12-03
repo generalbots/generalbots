@@ -7,6 +7,7 @@ use super::{
     dns_hardener::DnsHardener,
     fail2ban::Fail2banManager,
     firewall::FirewallManager,
+    targets::ProtectionTargets,
 };
 
 #[derive(Debug, Serialize)]
@@ -39,7 +40,8 @@ impl StepResult {
 
 /// Run all security hardening steps in sequence.
 /// Each step is independent — a failure in one does not abort the others.
-pub async fn run_security_fix() -> SecurityFixReport {
+/// `targets` carries the tenant container names and generated-config paths.
+pub async fn run_security_fix(targets: &ProtectionTargets) -> SecurityFixReport {
     info!("Starting security fix: firewall");
     let firewall = StepResult::from(FirewallManager::apply().await);
 
@@ -47,15 +49,14 @@ pub async fn run_security_fix() -> SecurityFixReport {
     let fail2ban = StepResult::from(Fail2banManager::apply().await);
 
     info!("Starting security fix: fail2ban proxy (caddy-http-flood)");
-    let fail2ban_proxy = StepResult::from(Fail2banManager::apply_proxy().await);
+    let fail2ban_proxy = StepResult::from(Fail2banManager::apply_proxy(&targets.proxy_container).await);
 
     info!("Starting security fix: caddy hardening");
-    let caddy = StepResult::from(CaddyHardener::apply().await);
+    let caddy =
+        StepResult::from(CaddyHardener::apply(&targets.proxy_container, &targets.caddy_config).await);
 
     info!("Starting security fix: CoreDNS hardening (ACL + errors)");
-    let dns = StepResult::from(
-        DnsHardener::apply(&["pragmatismo.com.br", "ddsites.com.br"], "82.29.59.188").await,
-    );
+    let dns = StepResult::from(DnsHardener::apply(targets).await);
 
     let success = firewall.ok && fail2ban.ok && fail2ban_proxy.ok && caddy.ok && dns.ok;
 
@@ -70,12 +71,12 @@ pub async fn run_security_fix() -> SecurityFixReport {
 }
 
 /// Run status check across all security components.
-pub async fn run_security_status() -> SecurityFixReport {
+pub async fn run_security_status(targets: &ProtectionTargets) -> SecurityFixReport {
     let firewall = StepResult::from(FirewallManager::status().await);
     let fail2ban = StepResult::from(Fail2banManager::status().await);
     let fail2ban_proxy = StepResult::from(Fail2banManager::status().await);
-    let caddy = StepResult::from(CaddyHardener::status().await);
-    let dns = StepResult::from(DnsHardener::status().await);
+    let caddy = StepResult::from(CaddyHardener::status(&targets.proxy_container).await);
+    let dns = StepResult::from(DnsHardener::status(&targets.dns_container).await);
     let success = firewall.ok && fail2ban.ok && caddy.ok && dns.ok;
 
     SecurityFixReport {

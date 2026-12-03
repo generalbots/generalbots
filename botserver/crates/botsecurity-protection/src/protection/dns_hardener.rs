@@ -4,9 +4,7 @@ use tracing::info;
 use botsecurity_core::command_guard::SafeCommand;
 
 use super::secure_staging::{verify_pushed, SecureStaging};
-
-const DNS_CONTAINER: &str = "pragmatismo-dns";
-const COREFILE_PATH: &str = "/opt/gbo/conf/Corefile";
+use super::targets::ProtectionTargets;
 
 /// Corefile template with ACL (anti-amplification) + errors plugin.
 /// Zones are passed in at runtime; the forward/catch-all block is always added.
@@ -48,10 +46,20 @@ impl DnsHardener {
     /// 1. Add ACL (anti-amplification) to each zone block if missing
     /// 2. Add errors plugin to all blocks
     /// 3. Reload CoreDNS (SIGHUP)
-    pub async fn apply(zones: &[&str], server_ip: &str) -> Result<String> {
+    ///
+    /// Container, path, zones and public address come from the installer
+    /// settings (`ProtectionTargets`); no reference tenant is named here.
+    pub async fn apply(targets: &ProtectionTargets) -> Result<String> {
+        if targets.dns_zones.is_empty() {
+            return Ok("No DNS zones configured (GB_DNS_ZONES); skipped\n".to_string());
+        }
+        if targets.public_ip.trim().is_empty() {
+            return Ok("No public IP configured (GB_PUBLIC_IP); skipped\n".to_string());
+        }
+
         let mut log = String::new();
 
-        let original = Self::read_config().await?;
+        let original = Self::read_config(&targets.dns_container, &targets.dns_config).await?;
 
         // If already hardened, skip
         if original.contains("acl {") {
@@ -60,34 +68,34 @@ impl DnsHardener {
         }
 
         let mut patched = String::new();
-        for zone in zones {
+        for zone in &targets.dns_zones {
             patched.push_str(
                 &COREFILE_ZONE_TEMPLATE
                     .replace("{zone}", zone)
-                    .replace("{server_ip}", server_ip),
+                    .replace("{server_ip}", targets.public_ip.trim()),
             );
         }
         patched.push_str(COREFILE_FORWARD);
 
-        Self::write_config(&patched).await?;
-        Self::reload_coredns(&mut log).await?;
+        Self::write_config(&targets.dns_container, &targets.dns_config, &patched).await?;
+        Self::reload_coredns(&targets.dns_container, &mut log).await?;
 
         log.push_str("Corefile hardened (ACL + errors) and CoreDNS reloaded\n");
         info!("CoreDNS hardening applied");
         Ok(log)
     }
 
-    pub async fn status() -> Result<String> {
-        let out = Self::incus_exec(&["coredns", "--version"]).await?;
+    pub async fn status(container: &str) -> Result<String> {
+        let out = Self::incus_exec(container, &["coredns", "--version"]).await?;
         Ok(out)
     }
 
-    async fn read_config() -> Result<String> {
-        let out = Self::incus_exec(&["cat", COREFILE_PATH]).await?;
+    async fn read_config(container: &str, config_path: &str) -> Result<String> {
+        let out = Self::incus_exec(container, &["cat", config_path]).await?;
         Ok(out)
     }
 
-    async fn write_config(content: &str) -> Result<()> {
+    async fn write_config(container: &str, config_path: &str, content: &str) -> Result<()> {
         // Stage in a random 0700 dir with a 0600 file instead of the old
         // world-predictable /tmp/gb-corefile (#2790).
         let staging = SecureStaging::new()?;
@@ -98,26 +106,26 @@ impl DnsHardener {
             .arg("file")?
             .arg("push")?
             .arg(&host_tmp)?
-            .arg(format!("{DNS_CONTAINER}{COREFILE_PATH}"))?
+            .arg(format!("{container}{config_path}"))?
             .execute()
             .context("incus file push Corefile failed")?;
 
-        verify_pushed(DNS_CONTAINER, COREFILE_PATH, content.as_bytes())?;
+        verify_pushed(container, config_path, content.as_bytes())?;
         Ok(())
     }
 
-    async fn reload_coredns(log: &mut String) -> Result<()> {
-        Self::incus_exec(&["pkill", "-HUP", "coredns"])
+    async fn reload_coredns(container: &str, log: &mut String) -> Result<()> {
+        Self::incus_exec(container, &["pkill", "-HUP", "coredns"])
             .await
             .context("CoreDNS SIGHUP failed")?;
         log.push_str("CoreDNS reloaded\n");
         Ok(())
     }
 
-    async fn incus_exec(cmd: &[&str]) -> Result<String> {
+    async fn incus_exec(container: &str, cmd: &[&str]) -> Result<String> {
         let mut c = SafeCommand::new("incus")?
             .arg("exec")?
-            .arg(DNS_CONTAINER)?
+            .arg(container)?
             .arg("--")?;
         for arg in cmd {
             c = c.arg(arg)?;

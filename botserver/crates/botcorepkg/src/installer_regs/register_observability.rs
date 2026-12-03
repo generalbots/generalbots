@@ -1,36 +1,61 @@
 use super::*;
+use crate::observability_config::{vector_health_url, VECTOR_API_PORT, VECTOR_PROMETHEUS_PORT};
 
 pub fn register_observability(components: &mut HashMap<String, ComponentConfig>) {
+    // The probe is derived from the same constants the renderer writes into
+    // `conf/monitoring/vector.toml`, so `check_cmd` can never drift from the
+    // real `[api] address` again (it used to be `/health`, with no scheme or
+    // host, and always failed).
+    let health_url = vector_health_url();
     components.insert(
         "observability".to_string(),
         ComponentConfig {
             name: "observability".to_string(),
-            ports: vec![8686],
+            // 8686: Vector API serving `GET /health`; 8687: Prometheus exporter.
+            ports: vec![VECTOR_API_PORT, VECTOR_PROMETHEUS_PORT],
             dependencies: vec!["timeseries_db".to_string()],
             linux_packages: vec![],
             macos_packages: vec![],
             windows_packages: vec![],
             download_url: get_component_url("observability"),
             binary_name: Some("vector".to_string()),
+            // #3111 — `botcorepkg::observability_config` renders the pipeline
+            // before the binary is fetched (host side for a local install,
+            // pushed into the container for a container install); these mkdirs
+            // make the paths exist first.
             pre_install_cmds_linux: vec![
                 "mkdir -p {{CONF_PATH}}/monitoring".to_string(),
                 "mkdir -p {{DATA_PATH}}/vector".to_string(),
             ],
-            post_install_cmds_linux: vec![],
+            // The installer then validates it with Vector itself and fails the
+            // install with the validator output.
+            post_install_cmds_linux: vec![
+                "{{BIN_PATH}}/vector validate --no-environment {{CONF_PATH}}/monitoring/vector.toml".to_string(),
+            ],
             pre_install_cmds_macos: vec![
                 "mkdir -p {{CONF_PATH}}/monitoring".to_string(),
                 "mkdir -p {{DATA_PATH}}/vector".to_string(),
             ],
-            post_install_cmds_macos: vec![],
+            post_install_cmds_macos: vec![
+                "{{BIN_PATH}}/vector validate --no-environment {{CONF_PATH}}/monitoring/vector.toml".to_string(),
+            ],
             pre_install_cmds_windows: vec![],
-            post_install_cmds_windows: vec![],
+            post_install_cmds_windows: vec![
+                "{{BIN_PATH}}\\vector.exe validate --no-environment {{CONF_PATH}}\\monitoring\\vector.toml"
+                    .to_string(),
+            ],
             env_vars: HashMap::new(),
             data_download_list: Vec::new(),
             exec_cmd: "{{BIN_PATH}}/vector --config {{CONF_PATH}}/monitoring/vector.toml"
                 .to_string(),
-            check_cmd: "curl -f --connect-timeout 2 -m 5 /health >/dev/null 2>&1".to_string(),
-            exec_cmd_windows: Some("start /B {{BIN_PATH}}\\vector.exe --config {{CONF_PATH}}\\monitoring\\vector.toml".to_string()),
-            check_cmd_windows: Some("curl -f --connect-timeout 2 -m 5 http://localhost:8686/health >NUL 2>&1".to_string()),
+            check_cmd: format!("curl -f -s --connect-timeout 2 -m 5 {health_url} >/dev/null 2>&1"),
+            exec_cmd_windows: Some(
+                "start /B {{BIN_PATH}}\\vector.exe --config {{CONF_PATH}}\\monitoring\\vector.toml"
+                    .to_string(),
+            ),
+            check_cmd_windows: Some(format!(
+                "curl -f -s --connect-timeout 2 -m 5 {health_url} >NUL 2>&1"
+            )),
             container: None,
         },
     );

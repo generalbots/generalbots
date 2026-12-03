@@ -180,7 +180,7 @@ fn persist_route_block(container: &str, domain: &str, dial: &str) {
             let out = cmd.execute().map_err(|e| e.to_string())?;
             Ok(String::from_utf8_lossy(&out.stdout).to_string())
         };
-        let conf = "/opt/gbo/conf/config";
+        let conf = "/opt/gbo/conf/Caddyfile";
         let tmp = std::env::temp_dir().join(format!("gbo-caddy-{uuid}.cfg", uuid = uuid::Uuid::new_v4()));
         run(&["file", "pull", &format!("{container}{conf}"), tmp.to_str().ok_or("tmp path")?])?;
         let raw = std::fs::read_to_string(&tmp).map_err(|e| format!("read: {e}"))?;

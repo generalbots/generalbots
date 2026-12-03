@@ -382,22 +382,22 @@ impl BootstrapManager {
             }
         }
 
-        // Caddy configuration validation
-        let caddy_cmd = SafeCommand::new("caddy")
-            .and_then(|c| c.arg("validate"))
-            .and_then(|c| c.arg("--config"))
-            .and_then(|c| c.arg("/etc/caddy/Caddyfile"));
-
-        match caddy_cmd {
-            Ok(cmd) => match cmd.execute() {
-                Ok(_) => info!("Caddy configuration is valid"),
-                Err(e) => {
-                    info!("Caddy configuration not validated: {:?}", e);
-                }
-            },
-            Err(e) => {
-                info!("Caddy command unavailable: {:?}", e);
+        // Caddy configuration validation (#3108): the generated file lives at
+        // `conf/Caddyfile` and the stack's own binary validates it. Skip when
+        // the proxy is not installed on this host.
+        let caddyfile = self.stack_dir("conf/Caddyfile");
+        let caddy_bin = self.stack_path.join("bin").join("proxy").join("caddy");
+        if caddyfile.is_file() && caddy_bin.is_file() {
+            match botcorepkg::proxy_config::validate_caddyfile(&caddy_bin, &caddyfile) {
+                Ok(()) => info!("Caddy configuration is valid"),
+                Err(e) => warn!("Caddy configuration is not valid: {e}"),
             }
+        } else {
+            info!(
+                "Caddy validation skipped: {} or {} is missing",
+                caddyfile.display(),
+                caddy_bin.display()
+            );
         }
 
         info!("Bootstrap process completed!");
