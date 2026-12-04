@@ -183,11 +183,3 @@ pub struct CookieCategoryInfo {
     pub is_required: bool,
     pub cookies: Vec<CookieInfo>,
 }
-
-pub fn org_and_bot(conn: &mut diesel::PgConnection, branch_id: Uuid) -> (Uuid, Uuid) {
-    botschema::bots::table
-        .filter(botschema::bots::branch_id.eq(branch_id))
-        .select((botschema::bots::org_id, botschema::bots::id))
-        .first(conn)
-        .unwrap_or((Uuid::nil(), Uuid::nil()))
-}

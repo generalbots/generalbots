@@ -1,3 +1,4 @@
+use crate::handlers::integrations_etl_handlers;
 use crate::handlers::integrations_handlers;
 use crate::handlers::*;
 use crate::state::AppState;
@@ -126,7 +127,7 @@ pub fn configure_sources_api_routes() -> Router<Arc<AppState>> {
         .route(
             "/connectors",
             get(integrations_handlers::handle_list_connectors)
-                .post(integrations_handlers::handle_connect_connector),
+                .post(integrations_handlers::handle_create_connector),
         )
         .route(
             "/connectors/:id/connect",
@@ -146,16 +147,16 @@ pub fn configure_sources_api_routes() -> Router<Arc<AppState>> {
         )
         .route(
             "/etl",
-            get(integrations_handlers::handle_list_etl_jobs)
-                .post(integrations_handlers::handle_create_etl_job),
+            get(integrations_etl_handlers::handle_list_etl_jobs)
+                .post(integrations_etl_handlers::handle_create_etl_job),
         )
         .route(
             "/etl/:id/run",
-            post(integrations_handlers::handle_run_etl_job),
+            post(integrations_etl_handlers::handle_run_etl_job),
         )
         .route(
             "/etl/:id",
-            delete(integrations_handlers::handle_delete_etl_job),
+            delete(integrations_etl_handlers::handle_delete_etl_job),
         );
 
     Router::new()

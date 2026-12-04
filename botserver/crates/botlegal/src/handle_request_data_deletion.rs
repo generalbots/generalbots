@@ -1,13 +1,16 @@
 use super::*;
 
+use axum::http::HeaderMap;
+
 pub async fn handle_request_data_deletion(
     State(pool): State<Arc<DbPool>>,
+    headers: HeaderMap,
     Path(user_id): Path<Uuid>,
     Json(req): Json<DataDeletionRequest>,
 ) -> Result<Json<DataDeletionResult>, LegalError> {
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| LegalError::Database(e.to_string()))?;
-        let branch_id = get_branch_id(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn)?;
         let now = Utc::now();
         let token = Uuid::new_v4().to_string();
 
@@ -40,7 +43,7 @@ pub async fn handle_request_data_deletion(
                 .filter(cookie_consents::user_id.eq(user_id)),
         )
         .execute(&mut conn)
-        .unwrap_or(0);
+        .map_err(|e| LegalError::Database(e.to_string()))?;
 
         Ok::<_, LegalError>(DataDeletionResult {
             user_id,
@@ -56,12 +59,13 @@ pub async fn handle_request_data_deletion(
 }
 pub async fn handle_export_user_data(
     State(pool): State<Arc<DbPool>>,
+    headers: HeaderMap,
     Path(user_id): Path<Uuid>,
     Json(req): Json<DataExportRequest>,
 ) -> Result<Json<UserDataExport>, LegalError> {
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| LegalError::Database(e.to_string()))?;
-        let branch_id = get_branch_id(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn)?;
         let now = Utc::now();
 
         let format = req.format.unwrap_or_else(|| "json".to_string());
@@ -73,7 +77,7 @@ pub async fn handle_export_user_data(
             user_id,
             status: "completed".to_string(),
             format: format.clone(),
-            include_sections: serde_json::to_value(&sections).unwrap_or_else(|_| serde_json::Value::Null),
+            include_sections: serde_json::to_value(&sections).unwrap_or(serde_json::Value::Null),
             requested_at: now,
             started_at: Some(now),
             completed_at: Some(now),
@@ -93,7 +97,7 @@ pub async fn handle_export_user_data(
             .filter(cookie_consents::branch_id.eq(branch_id))
             .filter(cookie_consents::user_id.eq(user_id))
             .load(&mut conn)
-            .unwrap_or_else(|_| Vec::new());
+            .map_err(|e| LegalError::Database(e.to_string()))?;
 
         let consents: Vec<CookieConsent> = db_consents.into_iter().map(db_consent_to_consent).collect();
 
@@ -127,15 +131,21 @@ pub fn configure_legal_routes() -> Router<Arc<DbPool>> {
         .route("/api/legal/consent/session", get(handle_get_consent_by_session))
         .route("/api/legal/cookies/policy", get(handle_get_cookie_policy))
         .route("/api/legal/documents", get(handle_list_documents).post(handle_create_document))
-        .route("/api/legal/documents/:slug", get(handle_get_document).put(handle_update_document))
+        .route(
+            "/api/legal/documents/:identifier",
+            get(handle_get_document)
+                .put(handle_update_document)
+                .delete(handle_delete_document),
+        )
+        .route(
+            "/api/legal/documents/:identifier/pdf",
+            get(handle_document_pdf),
+        )
+        .route(
+            "/api/legal/documents/:identifier/versions",
+            get(handle_list_document_versions),
+        )
         .route("/api/legal/gdpr/delete/:user_id", post(handle_request_data_deletion))
         .route("/api/legal/gdpr/export/:user_id", post(handle_export_user_data))
         .route("/api/legal/approvals/:document_id/transition", post(handle_esign_transition))
-}
-pub(super) fn get_branch_id(conn: &mut diesel::PgConnection) -> Uuid {
-    use diesel::dsl::exists;
-    use diesel::select;
-    let _ = select(exists(branches::table.find(Uuid::nil())))
-        .get_result::<bool>(conn);
-    Uuid::nil()
 }

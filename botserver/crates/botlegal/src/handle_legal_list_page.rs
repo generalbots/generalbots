@@ -67,10 +67,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 </div>
 <div class="tabs">
 <button class="tab active" data-type="all">All Documents</button>
-<button class="tab" data-type="policies">Policies</button>
-<button class="tab" data-type="contracts">Contracts</button>
-<button class="tab" data-type="agreements">Agreements</button>
-<button class="tab" data-type="consents">Consent Forms</button>
+<button class="tab" data-type="privacy_policy">Privacy Policy</button>
+<button class="tab" data-type="terms_of_service">Terms of Service</button>
+<button class="tab" data-type="cookie_policy">Cookie Policy</button>
+<button class="tab" data-type="data_processing_agreement">Data Processing</button>
+<button class="tab" data-type="gdpr_compliance">GDPR Compliance</button>
+<button class="tab" data-type="ccpa_compliance">CCPA Compliance</button>
 </div>
 <div class="filters">
 <input type="text" class="search-box" placeholder="Search legal documents..." id="searchInput" oninput="filterDocuments()">
@@ -110,12 +112,15 @@ filterDocuments();
 
 async function loadDocuments() {
 try {
-const response = await fetch('/api/legal/documents');
+const response = await fetch('/api/legal/documents?active_only=false');
+if (!response.ok) throw new Error('HTTP ' + response.status);
 documents = await response.json();
 renderDocuments(documents);
 updateStats();
 } catch (e) {
 console.error('Failed to load documents:', e);
+document.getElementById('documentGrid').innerHTML =
+'<div class="empty-state"><h3>Could not load documents</h3><p>Sign in to a workspace to see its legal documents</p></div>';
 }
 }
 
@@ -140,12 +145,13 @@ ${d.document_type || 'Document'} • Version ${d.version || '1.0'} • Updated $
 
 function getDocIcon(type) {
 const icons = {
-policy: '📋',
-contract: '📝',
-agreement: '🤝',
-consent: '✅',
-terms: '📜',
-privacy: '🔒'
+privacy_policy: '🔒',
+terms_of_service: '📜',
+cookie_policy: '🍪',
+acceptable_use_policy: '📋',
+data_processing_agreement: '🤝',
+gdpr_compliance: '✅',
+ccpa_compliance: '✅'
 };
 return icons[type] || '📄';
 }
@@ -180,7 +186,7 @@ const status = document.getElementById('statusFilter').value;
 let filtered = documents;
 
 if (currentType !== 'all') {
-filtered = filtered.filter(d => d.document_type === currentType.slice(0, -1));
+filtered = filtered.filter(d => d.document_type === currentType);
 }
 
 if (query) {

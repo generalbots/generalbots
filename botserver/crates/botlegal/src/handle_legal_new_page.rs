@@ -40,12 +40,13 @@ h1 { font-size: 24px; margin-bottom: 24px; }
 <label>Document Type</label>
 <select id="documentType" required>
 <option value="">Select type...</option>
-<option value="policy">Policy</option>
-<option value="contract">Contract</option>
-<option value="agreement">Agreement</option>
-<option value="consent">Consent Form</option>
-<option value="terms">Terms of Service</option>
-<option value="privacy">Privacy Policy</option>
+<option value="privacy_policy">Privacy Policy</option>
+<option value="terms_of_service">Terms of Service</option>
+<option value="cookie_policy">Cookie Policy</option>
+<option value="acceptable_use_policy">Acceptable Use Policy</option>
+<option value="data_processing_agreement">Data Processing Agreement</option>
+<option value="gdpr_compliance">GDPR Compliance</option>
+<option value="ccpa_compliance">CCPA Compliance</option>
 </select>
 </div>
 <div class="form-group">

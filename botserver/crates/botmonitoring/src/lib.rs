@@ -176,6 +176,7 @@ pub fn configure<S: MonitoringState, U: MonitoringUrls>() -> Router<Arc<S>> {
         .route("/api/monitoring/quick/disk", get(quick::quick_disk::<S>))
         .route("/api/monitoring/quick/network", get(quick::quick_network::<S>))
         .route("/api/monitoring/quick/requests", get(quick::quick_requests::<S>))
+        .route("/api/monitoring/logs/stream", get(log_stream::logs_stream::<S>))
         .route("/ws/logs", get(log_stream::ws_logs::<S>))
 }
 

@@ -24,8 +24,15 @@ pub struct LegalDocument {
     pub content: String,
     pub version: String,
     pub effective_date: DateTime<Utc>,
-    pub last_updated: DateTime<Utc>,
+    /// Aligned with the `updated_at` column and the field the `/suite/legal`
+    /// pages read (#3201). It used to be serialized as `last_updated`, which
+    /// made both pages render "Never".
+    pub updated_at: DateTime<Utc>,
     pub document_type: LegalDocumentType,
+    /// `draft` | `review` | `active` | `expired`, stored in `metadata.status`.
+    pub status: String,
+    pub description: Option<String>,
+    pub expiry_date: Option<DateTime<Utc>>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -89,12 +96,20 @@ pub struct ListDocumentsQuery {
 }
 #[derive(Debug, Deserialize)]
 pub struct CreateDocumentRequest {
-    pub slug: String,
+    /// Optional: derived from the title when the caller does not send one.
+    pub slug: Option<String>,
     pub title: String,
     pub content: String,
     pub document_type: LegalDocumentType,
     pub version: Option<String>,
     pub requires_acceptance: Option<bool>,
+    /// `draft` | `review` | `active` | `expired` (default `active`).
+    pub status: Option<String>,
+    pub description: Option<String>,
+    /// `YYYY-MM-DD` or RFC 3339.
+    pub effective_date: Option<String>,
+    /// `YYYY-MM-DD` or RFC 3339; kept in `metadata.expiry_date`.
+    pub expiry_date: Option<String>,
 }
 #[derive(Debug, Deserialize)]
 pub struct UpdateDocumentRequest {
@@ -102,6 +117,10 @@ pub struct UpdateDocumentRequest {
     pub content: Option<String>,
     pub is_active: Option<bool>,
     pub requires_acceptance: Option<bool>,
+    pub status: Option<String>,
+    pub description: Option<String>,
+    /// `YYYY-MM-DD` or RFC 3339; an empty string clears the stored value.
+    pub expiry_date: Option<String>,
 }
 #[derive(Debug, Deserialize)]
 pub struct DataDeletionRequest {
@@ -167,9 +186,72 @@ pub(super) fn db_document_to_document(db: DbLegalDocument) -> LegalDocument {
         content: db.content,
         version: db.version,
         effective_date: db.effective_date,
-        last_updated: db.updated_at,
+        updated_at: db.updated_at,
         document_type,
+        status: document_status(&db.metadata, db.is_active),
+        description: document_description(&db.metadata),
+        expiry_date: document_expiry(&db.metadata),
     }
+}
+
+/// A URL-safe slug derived from the title when the caller does not send one.
+pub(super) fn slug_from_title(title: &str) -> String {
+    let mut slug = String::with_capacity(title.len());
+    for ch in title.chars() {
+        if ch.is_ascii_alphanumeric() {
+            slug.push(ch.to_ascii_lowercase());
+        } else if !slug.ends_with('-') && !slug.is_empty() {
+            slug.push('-');
+        }
+    }
+    let slug = slug.trim_matches('-').to_string();
+    if slug.is_empty() {
+        "document".to_string()
+    } else {
+        slug.chars().take(80).collect()
+    }
+}
+
+/// Builds the `metadata` object the pages read back (`status`, `description`,
+/// `expiry_date`) while preserving any other keys a caller stored earlier.
+pub(super) fn merge_document_metadata(
+    base: &serde_json::Value,
+    status: Option<&str>,
+    description: Option<&str>,
+    expiry_date: Option<Option<DateTime<Utc>>>,
+) -> serde_json::Value {
+    let mut metadata = match base {
+        serde_json::Value::Object(map) => map.clone(),
+        _ => serde_json::Map::new(),
+    };
+    if let Some(status) = status {
+        metadata.insert("status".to_string(), serde_json::json!(status));
+    }
+    if let Some(description) = description {
+        let description = description.trim();
+        if description.is_empty() {
+            metadata.remove("description");
+        } else {
+            metadata.insert(
+                "description".to_string(),
+                serde_json::json!(description),
+            );
+        }
+    }
+    if let Some(expiry) = expiry_date {
+        match expiry {
+            Some(instant) => {
+                metadata.insert(
+                    "expiry_date".to_string(),
+                    serde_json::json!(instant.to_rfc3339()),
+                );
+            }
+            None => {
+                metadata.remove("expiry_date");
+            }
+        }
+    }
+    serde_json::Value::Object(metadata)
 }
 pub(super) fn get_default_cookie_policy() -> CookiePolicy {
     let now = Utc::now();
@@ -226,11 +308,14 @@ pub(super) fn get_default_cookie_policy() -> CookiePolicy {
 }
 pub async fn handle_record_consent(
     State(pool): State<Arc<DbPool>>,
+    headers: axum::http::HeaderMap,
     Json(req): Json<CookieConsentRequest>,
 ) -> Result<Json<CookieConsentResponse>, LegalError> {
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| LegalError::Database(e.to_string()))?;
-        let branch_id = get_branch_id(&mut conn);
+        // The cookie banner runs for visitors with no account: nil is the one
+        // legitimate nil scope (#3201).
+        let branch_id = consent_branch(&headers, &mut conn);
         let now = Utc::now();
 
         let mut consents = req.consents;

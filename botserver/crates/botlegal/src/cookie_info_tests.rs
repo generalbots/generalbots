@@ -148,7 +148,10 @@ fn a_document_row_maps_its_type_and_timestamps() {
     assert_eq!(document.document_type, LegalDocumentType::TermsOfService);
     assert_eq!(document.id, Uuid::from_u128(2).to_string());
     assert_eq!(document.version, "2");
-    assert_eq!(document.last_updated, updated_at);
+    assert_eq!(document.updated_at, updated_at);
+    assert_eq!(document.status, "active");
+    assert!(document.description.is_none());
+    assert!(document.expiry_date.is_none());
 }
 
 #[test]

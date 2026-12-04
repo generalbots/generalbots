@@ -400,10 +400,11 @@ auth.password = g('auth-password');
 auth.api_key = g('auth-api-key');
 }
 try {
-const response = await fetch('/api/integrations/connectors/' + crypto.randomUUID(), {
+const response = await fetch('/api/integrations/connectors', {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({
+id: crypto.randomUUID(),
 name,
 connector_type: type,
 description: g('connector-desc') || null,
