@@ -1307,3 +1307,4 @@ calendar-save-event = Guardar evento
 calendar-weekly = Semanal
 calendar-yearly = Anual
 label-color = Color
+goals-check-in-saved = Check-in guardado.

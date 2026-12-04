@@ -1309,3 +1309,4 @@ calendar-save-event = イベントを保存
 calendar-weekly = 毎週
 calendar-yearly = 毎年
 label-color = 色
+goals-check-in-saved = チェックインを保存しました。

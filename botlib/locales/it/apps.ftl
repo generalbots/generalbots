@@ -1312,3 +1312,4 @@ calendar-save-event = Salva evento
 calendar-weekly = Settimanale
 calendar-yearly = Annuale
 label-color = Colore
+goals-check-in-saved = Check-in salvato.

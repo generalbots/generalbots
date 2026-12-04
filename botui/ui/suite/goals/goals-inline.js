@@ -50,3 +50,46 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+/* #3215 — the check-in modal GET renders a plain form; its submit posts the
+   JSON contract the endpoint expects and closes the modal on success. */
+window.submitCheckIn = function (event, keyResultId) {
+    if (event && event.preventDefault) event.preventDefault();
+    var form = event && event.target ? event.target : document.querySelector('.check-in-form');
+    if (!form || !keyResultId) return;
+    var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
+        (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
+        localStorage.getItem('gb-access-token') || '';
+    var payload = {
+        new_value: Number(form.elements.new_value && form.elements.new_value.value),
+        note: (form.elements.note && form.elements.note.value) || '',
+        confidence: (form.elements.confidence && form.elements.confidence.value) || 'medium',
+        blockers: (form.elements.blockers && form.elements.blockers.value) || ''
+    };
+    fetch('/api/goals/key-results/' + encodeURIComponent(keyResultId) + '/check-in', {
+        method: 'POST',
+        credentials: 'include',
+        headers: token
+            ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
+            : { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    }).then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (typeof window.closeModal === 'function') window.closeModal();
+        document.body.dispatchEvent(new Event('objectiveCreated'));
+        if (window.GBToasts && window.GBToasts.show) {
+            var tr = function (key, fallback) {
+                return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+            };
+            window.GBToasts.show(tr('goals-title', 'Goals'), tr('goals-check-in-saved', 'Check-in saved.'), 'success');
+        }
+    }).catch(function (error) {
+        var status = form.querySelector('.check-in-status');
+        if (!status) {
+            status = document.createElement('p');
+            status.className = 'check-in-status';
+            form.appendChild(status);
+        }
+        status.textContent = 'Could not save the check-in: ' + error.message;
+    });
+};

@@ -1310,3 +1310,4 @@ calendar-save-event = Salvar evento
 calendar-weekly = Semanal
 calendar-yearly = Anual
 label-color = Cor
+goals-check-in-saved = Check-in salvo.

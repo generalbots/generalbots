@@ -1312,3 +1312,4 @@ calendar-save-event = Сохранить событие
 calendar-weekly = Еженедельно
 calendar-yearly = Ежегодно
 label-color = Цвет
+goals-check-in-saved = Чек-ин сохранён.

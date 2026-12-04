@@ -80,7 +80,7 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/objectives/:id", get(get_objective).put(update_objective).delete(delete_objective))
         .route("/api/goals/objectives/:id/key-results", get(list_key_results).post(create_key_result))
         .route("/api/goals/key-results/:id", put(update_key_result).delete(delete_key_result))
-        .route("/api/goals/key-results/:id/check-in", post(create_check_in))
+        .route("/api/goals/key-results/:id/check-in", get(check_in_form).post(create_check_in))
         .route("/api/goals/key-results/:id/history", get(get_check_in_history))
         .route("/api/goals/dashboard", get(get_dashboard))
         .route("/api/goals/alignment", get(get_alignment))

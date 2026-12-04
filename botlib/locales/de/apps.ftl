@@ -1309,3 +1309,4 @@ calendar-save-event = Termin speichern
 calendar-weekly = Wöchentlich
 calendar-yearly = Jährlich
 label-color = Farbe
+goals-check-in-saved = Check-in gespeichert.

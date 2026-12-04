@@ -123,7 +123,9 @@ mod tests {
 mod list_objectives;
 mod update_key_result;
 mod ai_suggest;
+mod check_in_form;
 
 pub use list_objectives::*;
 pub use update_key_result::*;
 pub use ai_suggest::*;
+pub use check_in_form::*;
