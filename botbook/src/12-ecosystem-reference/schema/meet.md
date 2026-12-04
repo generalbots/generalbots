@@ -4,6 +4,18 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [meeting_chat_messages](#meeting_chat_messages)
+- [meeting_participants](#meeting_participants)
+- [meeting_recordings](#meeting_recordings)
+- [meeting_rooms](#meeting_rooms)
+- [meeting_transcriptions](#meeting_transcriptions)
+- [meeting_whiteboards](#meeting_whiteboards)
+- [scheduled_meetings](#scheduled_meetings)
+- [whiteboard_elements](#whiteboard_elements)
+- [whiteboard_exports](#whiteboard_exports)
+
 ### meeting_chat_messages
 
 - Domain: `meet` · Feature gate: `#[cfg(feature = "meet")]` · Migration: `6.5.15.1-consolidated`
@@ -94,7 +106,7 @@ Part of the [generated database reference](./index.md).
 
 ### meeting_transcriptions
 
-- Domain: `meet` · Feature gate: `#[cfg(feature = "meet")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `meet` · Feature gate: `#[cfg(feature = "meet")]` · Migration: `6.9.10-meet-transcription-branch`
 - Rust source: `botschema/src/meet.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -114,7 +126,9 @@ Part of the [generated database reference](./index.md).
 | is_final | BOOLEAN | no | TRUE | — | — |
 | metadata | JSONB | no | '{}'::jsonb | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
+| branch_id | uuid | yes | — | FK | branches.id |
+
+Indexes: `idx_meeting_transcriptions_branch_id(branch_id)`
 
 ### meeting_whiteboards
 

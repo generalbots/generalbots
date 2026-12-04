@@ -4,7 +4,7 @@ The sales pipeline template provides a complete CRM (Customer Relationship Manag
 
 ## Table of Contents
 
-- [Topic: Sales Pipeline & Deal Management](#topic-sales-pipeline-deal-management)
+- [Topic: Sales Pipeline & Deal Management](#topic-sales-pipeline--deal-management)
 - [The Code](#the-code)
 - [Sample Dialogs](#sample-dialogs)
   - [Dialog 1: Creating a New Deal](#dialog-1-creating-a-new-deal)

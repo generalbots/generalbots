@@ -4,6 +4,25 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [advisor_recommendations](#advisor_recommendations)
+- [attendance_sla_events](#attendance_sla_events)
+- [attendance_sla_policies](#attendance_sla_policies)
+- [attendance_webhooks](#attendance_webhooks)
+- [campaign_metrics](#campaign_metrics)
+- [crm_accounts](#crm_accounts)
+- [crm_activities](#crm_activities)
+- [crm_attachments](#crm_attachments)
+- [crm_audit_logs](#crm_audit_logs)
+- [crm_contacts](#crm_contacts)
+- [crm_deal_segments](#crm_deal_segments)
+- [crm_deals](#crm_deals)
+- [crm_leads](#crm_leads)
+- [crm_notes](#crm_notes)
+- [crm_opportunities](#crm_opportunities)
+- [crm_pipeline_stages](#crm_pipeline_stages)
+
 ### advisor_recommendations
 
 - Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.28-advisor-recommendations`

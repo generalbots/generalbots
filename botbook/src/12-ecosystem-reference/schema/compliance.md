@@ -4,6 +4,26 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [compliance_access_reviews](#compliance_access_reviews)
+- [compliance_audit_log](#compliance_audit_log)
+- [compliance_checks](#compliance_checks)
+- [compliance_control_evidence](#compliance_control_evidence)
+- [compliance_controls](#compliance_controls)
+- [compliance_evidence](#compliance_evidence)
+- [compliance_frameworks](#compliance_frameworks)
+- [compliance_issues](#compliance_issues)
+- [compliance_risk_assessments](#compliance_risk_assessments)
+- [compliance_risks](#compliance_risks)
+- [compliance_training_records](#compliance_training_records)
+- [consent_history](#consent_history)
+- [cookie_consents](#cookie_consents)
+- [data_deletion_requests](#data_deletion_requests)
+- [data_export_requests](#data_export_requests)
+- [legal_acceptances](#legal_acceptances)
+- [legal_document_versions](#legal_document_versions)
+
 ### compliance_access_reviews
 
 - Domain: `compliance` · Feature gate: `#[cfg(feature = "compliance")]` · Migration: `6.5.23-branch-scope-cleanup`

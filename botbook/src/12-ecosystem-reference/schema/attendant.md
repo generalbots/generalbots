@@ -4,6 +4,20 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [attendant_agent_status](#attendant_agent_status)
+- [attendant_attachments](#attendant_attachments)
+- [attendant_canned_responses](#attendant_canned_responses)
+- [attendant_queue_agents](#attendant_queue_agents)
+- [attendant_queues](#attendant_queues)
+- [attendant_session_messages](#attendant_session_messages)
+- [attendant_session_wrap_up](#attendant_session_wrap_up)
+- [attendant_sessions](#attendant_sessions)
+- [attendant_tags](#attendant_tags)
+- [attendant_transfers](#attendant_transfers)
+- [attendant_wrap_up_codes](#attendant_wrap_up_codes)
+
 ### attendant_agent_status
 
 - Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`

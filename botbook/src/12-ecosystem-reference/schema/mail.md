@@ -4,6 +4,24 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [distribution_lists](#distribution_lists)
+- [email_auto_responders](#email_auto_responders)
+- [email_drafts](#email_drafts)
+- [email_folders](#email_folders)
+- [email_label_assignments](#email_label_assignments)
+- [email_labels](#email_labels)
+- [email_messages](#email_messages)
+- [email_rules](#email_rules)
+- [email_signatures](#email_signatures)
+- [email_templates](#email_templates)
+- [global_email_signatures](#global_email_signatures)
+- [scheduled_emails](#scheduled_emails)
+- [shared_mailbox_members](#shared_mailbox_members)
+- [shared_mailboxes](#shared_mailboxes)
+- [user_email_accounts](#user_email_accounts)
+
 ### distribution_lists
 
 - Domain: `mail` · Feature gate: `#[cfg(feature = "mail")]` · Migration: `6.5.23-branch-scope-cleanup`

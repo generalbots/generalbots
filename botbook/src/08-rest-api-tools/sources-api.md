@@ -22,11 +22,11 @@ sources, so this one mount carries them too
 - [Why there is no generated page](#why-there-is-no-generated-page)
 - [Identity and tenant scope](#identity-and-tenant-scope)
 - [Envelopes](#envelopes)
-- [Knowledge sources — `/api/sources/kb`](#knowledge-sources-apisourceskb)
-- [MCP servers — `/api/sources/mcp`](#mcp-servers-apisourcesmcp)
-- [Skills — `/api/sources/skills`](#skills-apisourcesskills)
-- [Sources app fragments — `/api/ui/sources`](#sources-app-fragments-apiuisources)
-- [Connectors and ETL — `/api/integrations`](#connectors-and-etl-apiintegrations)
+- [Knowledge sources — `/api/sources/kb`](#knowledge-sources--apisourceskb)
+- [MCP servers — `/api/sources/mcp`](#mcp-servers--apisourcesmcp)
+- [Skills — `/api/sources/skills`](#skills--apisourcesskills)
+- [Sources app fragments — `/api/ui/sources`](#sources-app-fragments--apiuisources)
+- [Connectors and ETL — `/api/integrations`](#connectors-and-etl--apiintegrations)
 - [See also](#see-also)
 
 ## Why there is no generated page

@@ -4,7 +4,7 @@ The privacy template provides a complete LGPD/GDPR/CCPA-compliant Privacy Rights
 
 ## Table of Contents
 
-- [Topic: Data Privacy & Compliance](#topic-data-privacy-compliance)
+- [Topic: Data Privacy & Compliance](#topic-data-privacy--compliance)
 - [The Code](#the-code)
 - [Sample Dialogs](#sample-dialogs)
   - [Dialog 1: Data Access Request](#dialog-1-data-access-request)

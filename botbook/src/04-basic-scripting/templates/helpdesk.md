@@ -4,7 +4,7 @@ The IT Helpdesk template provides a complete IT support ticketing system that he
 
 ## Table of Contents
 
-- [Topic: IT Support & Ticket Management](#topic-it-support-ticket-management)
+- [Topic: IT Support & Ticket Management](#topic-it-support--ticket-management)
 - [The Code](#the-code)
 - [Sample Dialogs](#sample-dialogs)
   - [Dialog 1: Creating a Support Ticket](#dialog-1-creating-a-support-ticket)

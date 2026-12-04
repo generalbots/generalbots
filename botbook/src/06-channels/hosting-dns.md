@@ -15,7 +15,7 @@ General Bots integrates with hosting providers, DNS services, and Mail Delivery 
   - [Domain Provisioning](#domain-provisioning)
 - [Hosting Options](#hosting-options)
   - [VPS Providers](#vps-providers)
-  - [GPU / AI Accelerator Providers](#gpu-ai-accelerator-providers)
+  - [GPU / AI Accelerator Providers](#gpu--ai-accelerator-providers)
   - [Incus Container Deployment](#incus-container-deployment)
   - [Docker Deployment](#docker-deployment)
 - [MDA (Mail Delivery Agent) Integration](#mda-mail-delivery-agent-integration)

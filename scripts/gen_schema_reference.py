@@ -19,6 +19,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from catalog_common import insert_toc
 from schema_parse import (
     BOOK_REF, GEN_NOTE, OUT_DIR, REPO, build_inventory, read, report,
 )
@@ -217,7 +218,7 @@ def render(inv: dict) -> dict[Path, str]:
     files[BOOK_REF / "relationships.md"] = relationships_page(inv)
     for name, content in relationship_pages(inv).items():
         files[OUT_DIR / name] = content
-    return files
+    return {path: insert_toc(content) for path, content in files.items()}
 
 
 def main() -> int:

@@ -23,7 +23,7 @@ General Bots integrates with botmodels—a Python service for multimodal AI task
   - [AUDIO](#audio)
   - [SEE](#see)
 - [Starting BotModels](#starting-botmodels)
-- [Media Auto-Task (inbound media → classification → filing)](#media-auto-task-inbound-media-classification-filing)
+- [Media Auto-Task (inbound media → classification → filing)](#media-auto-task-inbound-media--classification--filing)
   - [When the vision service is unavailable](#when-the-vision-service-is-unavailable)
   - [Deploying the template](#deploying-the-template)
 - [BotModels API Endpoints](#botmodels-api-endpoints)

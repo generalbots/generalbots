@@ -56,7 +56,7 @@ botserver provides a command-line interface for managing components, secrets, an
   - [Network Security](#network-security)
   - [Credential Rotation Schedule](#credential-rotation-schedule)
   - [Incident Response](#incident-response)
-- [Advisory API and `gb audit` 🟢 STABLE (#2723)](#advisory-api-and-gb-audit-stable-2723)
+- [Advisory API and `gb audit` 🟢 STABLE (#2723)](#advisory-api-and-gb-audit--stable-2723)
   - [HTTP API (English)](#http-api-english)
   - [API de avisos (português)](#api-de-avisos-português)
   - [CLI (English)](#cli-english)

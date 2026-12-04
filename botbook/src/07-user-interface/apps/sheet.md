@@ -17,7 +17,7 @@
   - [Charts](#charts)
   - [Filters](#filters)
   - [Sort](#sort)
-  - [Import / Export](#import-export)
+  - [Import / Export](#import--export)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
 - [Sheet via Chat](#sheet-via-chat)
   - [Creating a Sales Report](#creating-a-sales-report)

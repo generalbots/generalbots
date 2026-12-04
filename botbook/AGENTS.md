@@ -123,6 +123,14 @@ generated-reference scripts are listed with the pages they own.
 it may only shrink, and `python3 scripts/botbook_guards.py --prune` removes rows
 that no longer match. Adding a row is a decision, not a way to silence a guard.
 
+**Generated pages carry their own table of contents.** The four reference
+generators call `insert_toc` (`scripts/catalog_common.py`), which writes a
+`## Table of Contents` block after the intro of any page over 2,000 words that
+has at least three `##`/`###` headings, with the anchor ids mdBook renders. A
+pure table page (no sections) gets no TOC, because there is nothing to list;
+that is the only accepted exception to the "no long page without a TOC" rule.
+Never add or edit that block by hand — the next `gen_*` run replaces the page.
+
 Still missing from #2082 and therefore **not** documented as available:
 `docs_component_versions.py` (component versions against `3rdparty.toml`),
 `docs_summary_sync.py` (auto-registering orphan pages), `docs_suite_apps_status.py`,

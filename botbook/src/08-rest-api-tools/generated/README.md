@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4454**
+- method/path pairs parsed from route literals: **4456**
 - catalog entries: **830**
-- merged routes: **4487**
+- merged routes: **4489**
 - catalog-only (no route literal found): **33**
-- route-only (no catalog summary): **3657**
+- route-only (no catalog summary): **3659**
 - families: **198**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -86,7 +86,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `dns` | 14 | [api-dns](./api-dns.md) |
 | `docs` | 104 | [api-docs](./api-docs.md) |
 | `editor` | 12 | [api-editor](./api-editor.md) |
-| `email` | 73 | [api-email](./api-email.md) |
+| `email` | 74 | [api-email](./api-email.md) |
 | `erp` | 22 | [api-erp](./api-erp.md) |
 | `events` | 19 | [api-events](./api-events.md) |
 | `external-drives` | 14 | [api-external-drives](./api-external-drives.md) |
@@ -112,7 +112,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `memory` | 11 | [api-memory](./api-memory.md) |
 | `migration` | 8 | [api-migration](./api-migration.md) |
 | `minutes` | 32 | [api-minutes](./api-minutes.md) |
-| `monitoring` | 56 | [api-monitoring](./api-monitoring.md) |
+| `monitoring` | 57 | [api-monitoring](./api-monitoring.md) |
 | `o365` | 19 | [api-o365](./api-o365.md) |
 | `ops` | 8 | [api-ops](./api-ops.md) |
 | `organizations` | 40 | [api-organizations](./api-organizations.md) |

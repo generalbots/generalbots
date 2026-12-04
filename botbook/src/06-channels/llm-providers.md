@@ -8,7 +8,7 @@ General Bots supports multiple Large Language Model (LLM) providers, both cloud-
 - [Cloud Providers](#cloud-providers)
   - [OpenAI (GPT Series)](#openai-gpt-series)
   - [Anthropic (Claude Series)](#anthropic-claude-series)
-  - [Google (Gemini & Vertex AI)](#google-gemini-vertex-ai)
+  - [Google (Gemini & Vertex AI)](#google-gemini--vertex-ai)
   - [xAI (Grok Series)](#xai-grok-series)
   - [Groq](#groq)
   - [Mistral AI](#mistral-ai)

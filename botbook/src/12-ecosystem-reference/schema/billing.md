@@ -4,6 +4,24 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [billing_alert_history](#billing_alert_history)
+- [billing_grace_periods](#billing_grace_periods)
+- [billing_invoice_items](#billing_invoice_items)
+- [billing_invoices](#billing_invoices)
+- [billing_notification_preferences](#billing_notification_preferences)
+- [billing_payments](#billing_payments)
+- [billing_quote_items](#billing_quote_items)
+- [billing_quotes](#billing_quotes)
+- [billing_recurring](#billing_recurring)
+- [billing_tax_rates](#billing_tax_rates)
+- [billing_usage_alerts](#billing_usage_alerts)
+- [inventory_movements](#inventory_movements)
+- [pos_sales](#pos_sales)
+- [pos_sessions](#pos_sessions)
+- [price_list_items](#price_list_items)
+
 ### billing_alert_history
 
 - Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`

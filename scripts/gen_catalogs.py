@@ -27,7 +27,7 @@ import sys
 
 from catalog_common import (
     CONN_BEGIN, CONN_DIR, CONN_END, SKILL_BEGIN, SKILL_END, SKILLS_PAGE, SUMMARY,
-    read, update_summary,
+    insert_toc, read, update_summary,
 )
 from gen_connector_catalog import build_connectors, report as report_connectors
 from gen_connector_catalog import summary_block as connector_block
@@ -42,8 +42,8 @@ def build() -> dict:
     """Every generated file, keyed by path."""
     _, connector_pages = build_connectors()
     skills_body, _, _ = build_skills()
-    files = {CONN_DIR / name: body for name, body in connector_pages.items()}
-    files[SKILLS_PAGE] = skills_body
+    files = {CONN_DIR / name: insert_toc(body) for name, body in connector_pages.items()}
+    files[SKILLS_PAGE] = insert_toc(skills_body)
     summary = read(SUMMARY)
     summary = update_summary(summary, connector_block(connector_pages),
                              CONN_BEGIN, CONN_END, CATALOG_SERVICE_ANCHOR)

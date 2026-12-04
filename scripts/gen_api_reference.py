@@ -40,6 +40,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gen_api_ws import build_ws  # noqa: E402  (local module, path set above)
+from catalog_common import insert_toc  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API_DIR = "botbook/src/08-rest-api-tools"
@@ -385,6 +386,7 @@ def main() -> int:
     args = parser.parse_args()
 
     pages, stats = build_rest()
+    pages = {path: insert_toc(content) for path, content in pages.items()}
     pages[WS_PAGE] = build_ws()
     pages[SUMMARY] = update_summary(read(SUMMARY), summary_block(pages))
 

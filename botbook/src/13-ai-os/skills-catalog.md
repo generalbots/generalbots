@@ -10,6 +10,27 @@ not compiled code. Installing one copies the package into the bot's Drive
 bucket and records the install; the prompt advertises each enabled skill as
 one `name: description` line, so bodies never enter the system prompt.
 
+## Table of Contents
+
+- [Install](#install)
+- [Totals — 101 skills in this repository, 1 linked only](#totals--101-skills-in-this-repository-1-linked-only)
+- [automation](#automation)
+- [business](#business)
+- [content](#content)
+- [data](#data)
+- [design](#design)
+- [documentation](#documentation)
+- [engineering](#engineering)
+- [frontend](#frontend)
+- [integration](#integration)
+- [media](#media)
+- [office](#office)
+- [operations](#operations)
+- [quality](#quality)
+- [research](#research)
+- [testing](#testing)
+- [Linked only — not included in this repository](#linked-only--not-included-in-this-repository)
+
 ## Install
 
 - `POST /api/sources/skills` — parse the front matter, hash the document and

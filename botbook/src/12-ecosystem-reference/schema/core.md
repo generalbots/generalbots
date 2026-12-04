@@ -4,6 +4,29 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [auto_tasks](#auto_tasks)
+- [basic_tools](#basic_tools)
+- [bot_configuration](#bot_configuration)
+- [bot_memories](#bot_memories)
+- [bot_shared_memory](#bot_shared_memory)
+- [bots](#bots)
+- [branches](#branches)
+- [chat_preferences](#chat_preferences)
+- [clicks](#clicks)
+- [kb_collections](#kb_collections)
+- [kb_group_associations](#kb_group_associations)
+- [message_history](#message_history)
+- [organization_invitations](#organization_invitations)
+- [organizations](#organizations)
+- [rbac_group_roles](#rbac_group_roles)
+- [rbac_groups](#rbac_groups)
+- [rbac_permissions](#rbac_permissions)
+- [rbac_role_permissions](#rbac_role_permissions)
+- [rbac_roles](#rbac_roles)
+- [rbac_user_groups](#rbac_user_groups)
+
 ### auto_tasks
 
 - Domain: `core` · Feature gate: `always available` · Migration: `6.5.42-fix-auto-tasks-schema`

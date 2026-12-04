@@ -4,7 +4,7 @@ Control hardware directly from BASIC dialogs. These keywords work on Raspberry P
 
 ## Table of Contents
 
-- [Hardware ↔ Keyword Compatibility](#hardware-keyword-compatibility)
+- [Hardware ↔ Keyword Compatibility](#hardware--keyword-compatibility)
   - [Quick Reference by Keyword](#quick-reference-by-keyword)
 - [Overview](#overview)
 - [GPIO Keywords](#gpio-keywords)
@@ -35,7 +35,7 @@ Control hardware directly from BASIC dialogs. These keywords work on Raspberry P
   - [OLED PRINT](#oled-print)
   - [OLED DRAW](#oled-draw)
   - [OLED CLEAR](#oled-clear)
-- [Relay & Actuator Keywords](#relay-actuator-keywords)
+- [Relay & Actuator Keywords](#relay--actuator-keywords)
   - [RELAY SET](#relay-set)
   - [BUZZER](#buzzer)
 - [Complete Examples](#complete-examples)

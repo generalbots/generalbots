@@ -4,6 +4,23 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [rbac_user_roles](#rbac_user_roles)
+- [session_tool_associations](#session_tool_associations)
+- [system_automations](#system_automations)
+- [tasks](#tasks)
+- [tenants](#tenants)
+- [user_llm_accounts](#user_llm_accounts)
+- [user_login_tokens](#user_login_tokens)
+- [user_organizations](#user_organizations)
+- [user_preferences](#user_preferences)
+- [user_sessions](#user_sessions)
+- [users](#users)
+- [website_crawls](#website_crawls)
+- [workflow_events](#workflow_events)
+- [workflow_executions](#workflow_executions)
+
 ### rbac_user_roles
 
 - Domain: `core` · Feature gate: `always available` · Migration: `6.5.15.1-consolidated`

@@ -21,7 +21,7 @@ botserver follows a modular architecture designed for scalability, maintainabili
   - [Request Processing Pipeline](#request-processing-pipeline)
   - [Storage Architecture](#storage-architecture)
   - [Process State and Restart Contract](#process-state-and-restart-contract)
-  - [Structure-Aware Knowledge Base — OFFLINE-ONLY](#structure-aware-knowledge-base-offline-only)
+  - [Structure-Aware Knowledge Base — OFFLINE-ONLY](#structure-aware-knowledge-base--offline-only)
 - [Security Architecture](#security-architecture)
   - [Authentication Flow](#authentication-flow)
   - [Data Protection](#data-protection)

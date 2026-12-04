@@ -16,7 +16,7 @@ and the tooling; the two sub-pages cover the
   - [Embedded vs. filesystem loading](#embedded-vs-filesystem-loading)
 - [The supported Fluent subset](#the-supported-fluent-subset)
   - [Messages and placeholders](#messages-and-placeholders)
-  - [Plural / select blocks](#plural-select-blocks)
+  - [Plural / select blocks](#plural--select-blocks)
   - [What is *not* supported](#what-is-not-supported)
   - [What happens when an argument is missing](#what-happens-when-an-argument-is-missing)
 - [Coverage today](#coverage-today)

@@ -2,7 +2,7 @@
 
 # API / monitoring
 
-56 routes in the `monitoring` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+57 routes in the `monitoring` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -49,6 +49,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/monitoring/health/uptime-history` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/health/uptime-percent` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/logs/services` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
+| GET | `/api/monitoring/logs/stream` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/metrics` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/metrics/last-sync` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/quick/cpu` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |

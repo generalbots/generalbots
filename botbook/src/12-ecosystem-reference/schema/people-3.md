@@ -4,6 +4,19 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [people](#people)
+- [people_departments](#people_departments)
+- [people_org_chart](#people_org_chart)
+- [people_person_skills](#people_person_skills)
+- [people_skills](#people_skills)
+- [people_team_members](#people_team_members)
+- [people_teams](#people_teams)
+- [people_time_off](#people_time_off)
+- [warmup_schedules](#warmup_schedules)
+- [whatsapp_business](#whatsapp_business)
+
 ### people
 
 - Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`

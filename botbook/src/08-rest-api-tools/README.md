@@ -16,7 +16,7 @@ this chapter covers the endpoint families and their response shapes.
   - [Push streams (token in query parameter or cookie)](#push-streams-token-in-query-parameter-or-cookie)
   - [Operator UAT checklist (#2503)](#operator-uat-checklist-2503)
 - [Approvals and e-signature API (issue #2501)](#approvals-and-e-signature-api-issue-2501)
-  - [Acceptance criteria — honest status](#acceptance-criteria-honest-status)
+  - [Acceptance criteria — honest status](#acceptance-criteria--honest-status)
 - [Quick example](#quick-example)
 - [Chapter contents](#chapter-contents)
 - [See also](#see-also)

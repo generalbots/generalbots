@@ -19,7 +19,7 @@ never drift between the documentation and the gate.
 - [Load and soak profiles](#load-and-soak-profiles)
 - [How the gate works](#how-the-gate-works)
 - [What a breach means](#what-a-breach-means)
-- [Office large-file memory admission (#2530 / #2531)](#office-large-file-memory-admission-2530-2531)
+- [Office large-file memory admission (#2530 / #2531)](#office-large-file-memory-admission-2530--2531)
   - [Typed refusals](#typed-refusals)
   - [Cgroup-aware admission](#cgroup-aware-admission)
   - [Synthetic corpus and the RSS ceiling gate](#synthetic-corpus-and-the-rss-ceiling-gate)

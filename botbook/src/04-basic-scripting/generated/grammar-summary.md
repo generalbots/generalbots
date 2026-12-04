@@ -7,6 +7,14 @@ compiler's own tables. Where the parser has no registration to point at, the
 fact is absent rather than guessed. The normative statement grammar lives in
 `botserver/crates/botbasic_compiler/src/syntax_transforms/`.
 
+## Table of Contents
+
+- [Block constructs](#block-constructs)
+- [Statements grouped by first token](#statements-grouped-by-first-token)
+- [First-token collisions](#first-token-collisions)
+- [Compiler directives](#compiler-directives)
+- [Rewrite aliases](#rewrite-aliases)
+
 ## Block constructs
 
 A `$block$` placeholder is a statement sequence terminated by the trailing

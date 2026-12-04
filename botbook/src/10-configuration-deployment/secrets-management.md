@@ -7,7 +7,7 @@ General Bots uses a layered approach to configuration and secrets management. Th
 - [Configuration Layers](#configuration-layers)
 - [What Goes Where?](#what-goes-where)
   - [.env (Vault Connection ONLY)](#env-vault-connection-only)
-  - [Zitadel (Identity & Access)](#zitadel-identity-access)
+  - [Zitadel (Identity & Access)](#zitadel-identity--access)
   - [Vault (Service Secrets)](#vault-service-secrets)
   - [config.csv (Bot Configuration)](#configcsv-bot-configuration)
 - [How Secrets Flow](#how-secrets-flow)

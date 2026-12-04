@@ -12,7 +12,7 @@ This guide covers building botserver from source, including dependencies, featur
   - [System Dependencies](#system-dependencies)
 - [Clone Repository](#clone-repository)
 - [Build Cache with sccache](#build-cache-with-sccache)
-  - [Installation & Configuration](#installation-configuration)
+  - [Installation & Configuration](#installation--configuration)
   - [Ephemeral vs. Persistent Environments](#ephemeral-vs-persistent-environments)
   - [Monitoring and Maintenance](#monitoring-and-maintenance)
 - [Build Configurations](#build-configurations)

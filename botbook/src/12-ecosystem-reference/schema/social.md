@@ -4,6 +4,22 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [social_announcements](#social_announcements)
+- [social_bookmarks](#social_bookmarks)
+- [social_channel_accounts](#social_channel_accounts)
+- [social_comments](#social_comments)
+- [social_communities](#social_communities)
+- [social_community_members](#social_community_members)
+- [social_hashtags](#social_hashtags)
+- [social_poll_options](#social_poll_options)
+- [social_poll_votes](#social_poll_votes)
+- [social_polls](#social_polls)
+- [social_posts](#social_posts)
+- [social_praises](#social_praises)
+- [social_reactions](#social_reactions)
+
 ### social_announcements
 
 - Domain: `social` · Feature gate: `#[cfg(feature = "social")]` · Migration: `6.5.15.1-consolidated`

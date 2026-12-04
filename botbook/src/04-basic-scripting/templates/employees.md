@@ -4,7 +4,7 @@ The HR Employees template provides a comprehensive employee management system th
 
 ## Table of Contents
 
-- [Topic: Employee Management & HR Directory](#topic-employee-management-hr-directory)
+- [Topic: Employee Management & HR Directory](#topic-employee-management--hr-directory)
 - [The Code](#the-code)
 - [Sample Dialogs](#sample-dialogs)
   - [Dialog 1: Search Employee](#dialog-1-search-employee)

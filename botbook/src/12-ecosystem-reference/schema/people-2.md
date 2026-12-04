@@ -4,6 +4,27 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [email_tracking](#email_tracking)
+- [hr_clock_entries](#hr_clock_entries)
+- [hr_holidays](#hr_holidays)
+- [hr_overtime_rules](#hr_overtime_rules)
+- [hr_schedules](#hr_schedules)
+- [hr_work_periods](#hr_work_periods)
+- [ip_reputation](#ip_reputation)
+- [ip_rotations](#ip_rotations)
+- [marketing_campaign_events](#marketing_campaign_events)
+- [marketing_campaigns](#marketing_campaigns)
+- [marketing_contacts](#marketing_contacts)
+- [marketing_email_opens](#marketing_email_opens)
+- [marketing_list_contacts](#marketing_list_contacts)
+- [marketing_lists](#marketing_lists)
+- [marketing_recipients](#marketing_recipients)
+- [marketing_suppressions](#marketing_suppressions)
+- [marketing_templates](#marketing_templates)
+- [org_ips](#org_ips)
+
 ### email_tracking
 
 - Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.15.1-consolidated`

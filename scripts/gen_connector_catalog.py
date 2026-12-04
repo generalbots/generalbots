@@ -242,6 +242,8 @@ def render_index(rows: dict[str, dict], pages: dict[str, str]) -> str:
         "and the live adapter registry. Do not edit by hand.",
         CONN_END,
         "",
+        "## How status is derived",
+        "",
         "The connectors listed here are the providers the Integrations app offers.",
         "`Status` is derived, never declared: **built** means an adapter exists and",
         "every advertised action is implemented, **partial** means the adapter (or a",

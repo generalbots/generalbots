@@ -49,7 +49,7 @@ The `TRANSFER TO HUMAN` keyword enables seamless handoff from bot conversations 
   - ["No attendants configured" Error](#no-attendants-configured-error)
   - [Transfer Not Finding Attendant by Name](#transfer-not-finding-attendant-by-name)
   - [Queue Not Updating](#queue-not-updating)
-- [Analytics & Insights](#analytics-insights)
+- [Analytics & Insights](#analytics--insights)
   - [Queue Insights](#queue-insights)
   - [LLM-Powered Analytics](#llm-powered-analytics)
   - [Customer Stuck in Human Mode](#customer-stuck-in-human-mode)

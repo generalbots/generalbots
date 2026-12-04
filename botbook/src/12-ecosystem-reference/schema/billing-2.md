@@ -4,6 +4,19 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [price_lists](#price_lists)
+- [product_categories](#product_categories)
+- [product_price_lists](#product_price_lists)
+- [product_prices](#product_prices)
+- [product_promotions](#product_promotions)
+- [product_stock](#product_stock)
+- [product_variants](#product_variants)
+- [product_variations](#product_variations)
+- [products](#products)
+- [services](#services)
+
 ### price_lists
 
 - Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`

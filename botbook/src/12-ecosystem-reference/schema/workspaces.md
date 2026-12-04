@@ -4,6 +4,23 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [aiworkspace_comments](#aiworkspace_comments)
+- [aiworkspace_members](#aiworkspace_members)
+- [aiworkspace_page_versions](#aiworkspace_page_versions)
+- [aiworkspace_pages](#aiworkspace_pages)
+- [aiworkspaces](#aiworkspaces)
+- [user_workspace_tabs](#user_workspace_tabs)
+- [workspace_comment_reactions](#workspace_comment_reactions)
+- [workspace_comments](#workspace_comments)
+- [workspace_members](#workspace_members)
+- [workspace_page_permissions](#workspace_page_permissions)
+- [workspace_page_versions](#workspace_page_versions)
+- [workspace_pages](#workspace_pages)
+- [workspace_templates](#workspace_templates)
+- [workspaces](#workspaces)
+
 ### aiworkspace_comments
 
 - Domain: `workspaces` · Feature gate: `#[cfg(feature = "workspaces")]` · Migration: `6.0.16-01-workspaces`
