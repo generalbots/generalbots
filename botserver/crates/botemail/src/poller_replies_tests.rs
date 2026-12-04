@@ -108,8 +108,8 @@ fn a_message_without_a_calendar_part_yields_no_reply() {
 
 #[test]
 fn the_mime_walk_finds_a_calendar_part_before_reading_the_message() {
-    let parsed = mailparse::parse_mail(&raw_message(&ical("REPLY", "DECLINED")))
-        .expect("the fixture is a valid MIME message");
+    let message = raw_message(&ical("REPLY", "DECLINED"));
+    let parsed = mailparse::parse_mail(&message).expect("the fixture is a valid MIME message");
     assert!(has_calendar_part(&parsed));
 
     let plain = mailparse::parse_mail(b"From: ana@example.com\r\n\r\nhi\r\n")

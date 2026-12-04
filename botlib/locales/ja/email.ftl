@@ -236,4 +236,11 @@ mail-sync-banner-never = なし
 mail-sync-banner-retry = 再試行
 mail-sync-banner-stale = 最後にダウンロードしたメッセージを表示しています。
 
+# Plain reason shown instead of the server's raw error text (#3230)
+# The raw text stays in user_email_accounts.last_error and the log.
+mail-sync-reason-auth = メールサーバーがユーザー名またはパスワードを拒否しました。
+mail-sync-reason-connect = メールサーバーに接続できませんでした。
+mail-sync-reason-unknown = メールボックスを同期できませんでした。アカウント設定を確認してください。
+mail-sync-badge-error = 同期エラー
+
 mail-send-sent = メールを送信しました: { $id }

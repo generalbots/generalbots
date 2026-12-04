@@ -236,4 +236,11 @@ mail-sync-banner-never = nie
 mail-sync-banner-retry = Erneut versuchen
 mail-sync-banner-stale = Es werden die zuletzt geladenen Nachrichten angezeigt.
 
+# Plain reason shown instead of the server's raw error text (#3230)
+# The raw text stays in user_email_accounts.last_error and the log.
+mail-sync-reason-auth = Der Mailserver hat Benutzername oder Passwort abgelehnt.
+mail-sync-reason-connect = Der Mailserver war nicht erreichbar.
+mail-sync-reason-unknown = Das Postfach konnte nicht synchronisiert werden. Prüfen Sie die Kontoeinstellungen.
+mail-sync-badge-error = Synchronisierungsfehler
+
 mail-send-sent = E-Mail gesendet: { $id }

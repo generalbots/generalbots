@@ -12,7 +12,7 @@ use crate::draft_handler;
 
 pub fn configure(state: Arc<crate::models::AppState>) -> Router {
     let router = Router::new()
-        .route("/api/email/accounts", get(accounts::list_email_accounts))
+        .route("/api/email/accounts", get(account_list::list_email_accounts))
         .route("/api/email/accounts/add", post(accounts::add_email_account))
         .route("/api/email/accounts/:account_id/oauth", post(accounts::connect_account_oauth))
         .route("/api/email/accounts/:account_id", delete(accounts::delete_email_account))

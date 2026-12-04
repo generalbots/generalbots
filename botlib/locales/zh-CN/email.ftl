@@ -236,4 +236,11 @@ mail-sync-banner-never = 从未
 mail-sync-banner-retry = 重试
 mail-sync-banner-stale = 正在显示最后下载的邮件。
 
+# Plain reason shown instead of the server's raw error text (#3230)
+# The raw text stays in user_email_accounts.last_error and the log.
+mail-sync-reason-auth = 邮件服务器拒绝了用户名或密码。
+mail-sync-reason-connect = 无法连接到邮件服务器。
+mail-sync-reason-unknown = 无法同步邮箱。请检查账户设置。
+mail-sync-badge-error = 同步错误
+
 mail-send-sent = 邮件已发送：{ $id }

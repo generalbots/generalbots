@@ -6,8 +6,9 @@
 //! #3206 — a rejected credential used to surface as plain-text HTTP 500 while
 //! the Mail list kept rendering the last cached rows. The endpoint now authenticates
 //! as the caller's own account, records the failure on `user_email_accounts` and
-//! answers a JSON body that names the account, `stale`, `last_sync_at` and
-//! `last_error`, so the UI can show the failure instead of a silent inbox.
+//! answers a JSON body that names the account, `stale`, `last_sync_at`,
+//! `last_error` (raw, for the log) and `reason_code`/`reason` (the renderable
+//! summary, #3230), so the UI can show the failure instead of a silent inbox.
 
 use super::*;
 #[cfg(feature = "mail")]
@@ -38,12 +39,15 @@ enum ListFailure {
     Folder { detail: String },
 }
 
+/// Maps a session error to the list failure variant: only a refused credential
+/// is an auth failure, anything else is a transport problem. The raw text is
+/// kept for the log; the response carries a short reason (#3230).
 #[cfg(feature = "mail")]
-fn is_auth_failure(detail: &str) -> bool {
-    let lower = detail.to_ascii_lowercase();
-    ["login failed", "xoauth2", "credential", "refresh token", "authentication"]
-        .iter()
-        .any(|needle| lower.contains(needle))
+fn session_failure(detail: String) -> ListFailure {
+    match crate::mail_reason::classify(&detail) {
+        crate::mail_reason::MailFailureReason::Auth => ListFailure::Auth { detail },
+        _ => ListFailure::Transport { detail },
+    }
 }
 
 #[cfg(feature = "mail")]
@@ -68,25 +72,14 @@ fn read_mailbox(
     })?
     .ok_or(ListFailure::NotFound)?;
 
-    let auth = crate::imap_auth::resolve_imap_auth(conn, account_uuid).map_err(|detail| {
-        if is_auth_failure(&detail) {
-            ListFailure::Auth { detail }
-        } else {
-            ListFailure::Transport { detail }
-        }
-    })?;
+    let auth = crate::imap_auth::resolve_imap_auth(conn, account_uuid).map_err(session_failure)?;
 
     let port = u16::try_from(account.imap_port).map_err(|_| ListFailure::Transport {
         detail: format!("IMAP port {} is out of range", account.imap_port),
     })?;
     let mut session =
-        crate::imap_auth::open_session(&account.imap_server, port, &auth).map_err(|detail| {
-            if is_auth_failure(&detail) {
-                ListFailure::Auth { detail }
-            } else {
-                ListFailure::Transport { detail }
-            }
-        })?;
+        crate::imap_auth::open_session(&account.imap_server, port, &auth)
+            .map_err(session_failure)?;
 
     let requested_folder = folder.to_string();
     let folder = imap_folder_name(&requested_folder);
@@ -338,6 +331,8 @@ pub async fn list_emails(
 
     // A missing folder says nothing about the mailbox health, so it must not
     // mark the account as failing (the banner would then blame the credential).
+    let (reason_code, reason) =
+        crate::mail_reason::response_fields(Some(detail.as_str()), &locale);
     if code != "mail_folder_unavailable" && !detail.is_empty() {
         log::warn!("Mail list failed for account {account_uuid}: {detail}");
         record_account_error(state.pool.clone(), account_uuid, detail).await;
@@ -354,7 +349,11 @@ pub async fn list_emails(
             "error_code": code,
             "account": health.0,
             "last_sync_at": health.1,
+            // Raw transport text: the log and the DB keep it, the UI never
+            // renders it; `reason_code`/`reason` are the renderable summary.
             "last_error": health.2,
+            "reason_code": reason_code,
+            "reason": reason,
             "message": message,
         })),
     )
@@ -417,19 +416,29 @@ pub async fn list_emails(
 
 #[cfg(all(test, feature = "mail"))]
 mod tests {
-    use super::is_auth_failure;
+    use super::{session_failure, ListFailure};
 
-    /// #3206 — a rejected credential must be classified as an auth failure (and
-    /// therefore recorded on the account) instead of a generic outage.
+    /// #3206 / #3230 — a rejected credential must be classified as an auth
+    /// failure (and therefore recorded on the account) instead of a generic
+    /// outage, while a transport error stays a transport error.
     #[test]
     fn a_rejected_credential_is_an_auth_failure() {
-        assert!(is_auth_failure(
-            "IMAP login failed: No(No { information: \"[AUTHENTICATIONFAILED] Authentication failed\" })"
+        let detail = "IMAP login failed: No(No { information: \"[AUTHENTICATIONFAILED] Authentication failed\" })".to_string();
+        assert!(matches!(session_failure(detail), ListFailure::Auth { .. }));
+
+        let oauth = "IMAP XOAUTH2 failed: invalid bearer token".to_string();
+        assert!(matches!(session_failure(oauth), ListFailure::Auth { .. }));
+
+        let refused = "IMAP connect failed: connection refused".to_string();
+        assert!(matches!(
+            session_failure(refused),
+            ListFailure::Transport { .. }
         ));
-        assert!(is_auth_failure(
-            "IMAP XOAUTH2 failed: invalid bearer token"
+
+        let folder = "Failed to select folder: No".to_string();
+        assert!(matches!(
+            session_failure(folder),
+            ListFailure::Transport { .. }
         ));
-        assert!(!is_auth_failure("IMAP connect failed: connection refused"));
-        assert!(!is_auth_failure("Failed to select folder: No"));
     }
 }

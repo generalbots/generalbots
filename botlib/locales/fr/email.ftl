@@ -236,4 +236,11 @@ mail-sync-banner-never = jamais
 mail-sync-banner-retry = Réessayer
 mail-sync-banner-stale = Affichage des derniers messages téléchargés.
 
+# Plain reason shown instead of the server's raw error text (#3230)
+# The raw text stays in user_email_accounts.last_error and the log.
+mail-sync-reason-auth = Le serveur de messagerie a refusé le nom d'utilisateur ou le mot de passe.
+mail-sync-reason-connect = Impossible de joindre le serveur de messagerie.
+mail-sync-reason-unknown = Impossible de synchroniser la boîte. Vérifiez les paramètres du compte.
+mail-sync-badge-error = Erreur de synchronisation
+
 mail-send-sent = E-mail envoyé : { $id }

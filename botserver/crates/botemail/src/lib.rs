@@ -1,5 +1,7 @@
 pub mod crm_activity;
 pub mod email_triage;
+pub mod mail_reason;
+pub mod account_types;
 pub mod schema;
 pub mod models;
 pub mod types;

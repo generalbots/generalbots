@@ -13,10 +13,7 @@ use crate::imap_auth::{verify_connectivity, ImapAuth};
 use crate::models::{
     extract_user_from_session, AppState, EmailAccountBasicRow, EmailError,
 };
-use crate::schema::user_email_accounts::dsl::{
-    created_at, display_name, email, id, imap_port, imap_server, is_active, is_primary,
-    smtp_port, smtp_server, user_email_accounts, user_id,
-};
+use crate::schema::user_email_accounts::dsl::{is_primary, user_email_accounts, user_id};
 use crate::types::{
     ApiResponse, EmailAccountRequest, EmailAccountResponse,
 };
@@ -28,15 +25,6 @@ fn encrypt_password(password: &str) -> Result<String, EmailError> {
         log::error!("Mailbox password could not be encrypted at rest: {error}");
         EmailError("Could not store the mailbox credential securely".to_string())
     })
-}
-
-fn escape_html(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
 }
 
 /// Verifies that a mailbox accepts the supplied credentials.
@@ -197,6 +185,8 @@ pub async fn add_email_account(
             auth_mode: resp_auth_mode,
             last_sync_at: None,
             last_error: None,
+            reason_code: None,
+            reason: None,
         }),
         message: Some("Email account added successfully".to_string()),
     }))
@@ -330,13 +320,20 @@ pub async fn list_email_accounts_htmx(
             ""
         };
         // A mailbox whose last sync failed is marked, so the empty list of
-        // messages is explained instead of looking like an idle inbox.
+        // messages is explained instead of looking like an idle inbox. The raw
+        // `last_error` is transport text and is never rendered; the badge names
+        // the plain reason (#3230).
         let health_badge = match account.last_error.as_deref() {
-            Some(error) => format!(
-                r#"<span class="badge badge-error" title="{}">Sync error</span>"#,
-                escape_html(error)
-            ),
-            None => String::new(),
+            Some(error) if !error.trim().is_empty() => {
+                let reason = crate::mail_reason::classify(error);
+                format!(
+                    r#"<span class="badge badge-error" data-reason-code="{}" data-i18n="mail-sync-badge-error" data-i18n-title="{}" title="{}">Sync error</span>"#,
+                    reason.code(),
+                    reason.message_id(),
+                    reason.english()
+                )
+            }
+            _ => String::new(),
         };
         use std::fmt::Write;
         if let Err(e) = write!(
@@ -352,70 +349,6 @@ pub async fn list_email_accounts_htmx(
     }
 
     axum::response::Html(html)
-}
-
-pub async fn list_email_accounts(
-    State(state): State<Arc<AppState>>,
-    headers: axum::http::HeaderMap,
-) -> Result<Json<ApiResponse<Vec<EmailAccountResponse>>>, EmailError> {
-    let Ok(current_user_id) = extract_user_from_session(&headers) else {
-        return Err(EmailError("Authentication required".to_string()));
-    };
-
-    let pool = state.pool.clone();
-    let accounts = tokio::task::spawn_blocking(move || {
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
-
-        let results = user_email_accounts
-            .filter(user_id.eq(current_user_id))
-            .filter(is_active.eq(true))
-            .order((is_primary.desc(), created_at.desc()))
-            .select((
-                id, email, display_name, imap_server, imap_port,
-                smtp_server, smtp_port, is_primary, is_active, created_at,
-                crate::schema::user_email_accounts::auth_mode,
-                crate::schema::user_email_accounts::last_sync_at,
-                crate::schema::user_email_accounts::last_error,
-            ))
-            .load::<(
-                Uuid, String, Option<String>, String, i32,
-                String, i32, bool, bool, chrono::DateTime<chrono::Utc>,
-                String, Option<chrono::DateTime<chrono::Utc>>, Option<String>,
-            )>(&mut db_conn)
-            .map_err(|e| format!("Query failed: {e}"))?;
-
-        Ok::<_, String>(results)
-    })
-    .await
-    .map_err(|e| EmailError(format!("Task join error: {e}")))?;
-    let accounts = accounts.map_err(EmailError)?;
-
-    let account_list: Vec<EmailAccountResponse> = accounts
-        .into_iter()
-        .map(|(acc_id, acc_email, acc_display_name, acc_imap_server, acc_imap_port, acc_smtp_server, acc_smtp_port, acc_is_primary, acc_is_active, acc_created_at, acc_auth_mode, acc_last_sync_at, acc_last_error)| {
-            EmailAccountResponse {
-                id: acc_id.to_string(),
-                email: acc_email,
-                display_name: acc_display_name,
-                imap_server: acc_imap_server,
-                imap_port: acc_imap_port as u16,
-                smtp_server: acc_smtp_server,
-                smtp_port: acc_smtp_port as u16,
-                is_primary: acc_is_primary,
-                is_active: acc_is_active,
-                created_at: acc_created_at.to_rfc3339(),
-                auth_mode: acc_auth_mode,
-                last_sync_at: acc_last_sync_at.map(|at| at.to_rfc3339()),
-                last_error: acc_last_error,
-            }
-        })
-        .collect();
-
-    Ok(Json(ApiResponse {
-        success: true,
-        data: Some(account_list),
-        message: None,
-    }))
 }
 
 pub async fn delete_email_account(

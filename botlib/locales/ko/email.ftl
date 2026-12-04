@@ -236,4 +236,11 @@ mail-sync-banner-never = 없음
 mail-sync-banner-retry = 다시 시도
 mail-sync-banner-stale = 마지막으로 내려받은 메시지를 표시합니다.
 
+# Plain reason shown instead of the server's raw error text (#3230)
+# The raw text stays in user_email_accounts.last_error and the log.
+mail-sync-reason-auth = 메일 서버가 사용자 이름 또는 비밀번호를 거부했습니다.
+mail-sync-reason-connect = 메일 서버에 연결할 수 없습니다.
+mail-sync-reason-unknown = 사서함을 동기화하지 못했습니다. 계정 설정을 확인하세요.
+mail-sync-badge-error = 동기화 오류
+
 mail-send-sent = 이메일을 보냈습니다: { $id }

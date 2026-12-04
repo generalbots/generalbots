@@ -236,4 +236,11 @@ mail-sync-banner-never = никогда
 mail-sync-banner-retry = Повторить
 mail-sync-banner-stale = Показаны последние загруженные письма.
 
+# Plain reason shown instead of the server's raw error text (#3230)
+# The raw text stays in user_email_accounts.last_error and the log.
+mail-sync-reason-auth = Почтовый сервер отклонил имя пользователя или пароль.
+mail-sync-reason-connect = Не удалось связаться с почтовым сервером.
+mail-sync-reason-unknown = Не удалось синхронизировать ящик. Проверьте настройки учётной записи.
+mail-sync-badge-error = Ошибка синхронизации
+
 mail-send-sent = Письмо отправлено: { $id }
