@@ -365,10 +365,20 @@ pub enum GoalsError {
     NotFound(String),
     #[error("Unauthorized: {0}")]
     Unauthorized(String),
+    #[error("Forbidden: {0}")]
+    Forbidden(String),
     #[error("Validation error: {0}")]
     Validation(String),
     #[error("Database error: {0}")]
     Database(String),
+}
+
+/// Lets `?` on a `diesel::result::Error` inside a transaction roll back the
+/// mutation while keeping the `GoalsError` the handlers already return.
+impl From<diesel::result::Error> for GoalsError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Database(error.to_string())
+    }
 }
 
 mod confidence;

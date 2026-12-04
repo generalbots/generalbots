@@ -3,7 +3,7 @@ pub(crate) use crate::schema::{okr_checkins, okr_key_results, okr_objectives, ok
 pub(crate) use crate::{AuthenticatedUser, DbPool, GetBotContextFn};
 pub(crate) use axum::{
     extract::{Path, Query, State},
-    routing::{get, post, put},
+    routing::{delete, get, post},
     Json, Router,
 };
 pub(crate) use bigdecimal::{BigDecimal, ToPrimitive};
@@ -124,16 +124,28 @@ mod tests {
     }
 }
 
+mod activity;
+mod activity_read;
 mod ai_suggest;
 mod alignment;
 mod alignment_tree;
+mod check_in;
 mod check_in_form;
+mod comments;
+mod dashboard;
 mod list_objectives;
+mod objective_write;
 mod update_key_result;
 
+pub use activity::*;
+pub use activity_read::*;
 pub use ai_suggest::*;
 pub(crate) use alignment::ensure_parent_assignment;
 pub use alignment::get_alignment;
+pub use check_in::*;
 pub use check_in_form::*;
+pub use comments::*;
+pub use dashboard::*;
 pub use list_objectives::*;
+pub use objective_write::*;
 pub use update_key_result::*;

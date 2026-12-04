@@ -1,6 +1,4 @@
 use super::*;
-use axum::body::Bytes;
-use axum::http::{header, HeaderMap};
 
 #[derive(QueryableByName)]
 struct ViewerIdRow {
@@ -104,7 +102,7 @@ pub async fn list_objectives(
             .and_then(|rows| rows.into_iter().next().map(|row| row.name));
             named.push((record, name));
         }
-        Ok(named)
+        Ok::<_, GoalsError>(named)
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
@@ -137,254 +135,50 @@ fn legacy_period_alias(period: &str) -> Option<String> {
     Some(alias.to_string())
 }
 
-/// #2032 — the New Objective fragment is a plain HTMX form, so the browser
-/// sends `application/x-www-form-urlencoded` while the JS path sends JSON.
-/// Accept both instead of rejecting one with 415. Blank form fields are dropped
-/// so an empty `<input type="date">` does not fail `NaiveDate`.
-fn decode_create_request(
-    headers: &HeaderMap,
-    body: &Bytes,
-) -> Result<CreateObjectiveRequest, GoalsError> {
-    let is_json = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.to_ascii_lowercase().contains("json"))
-        .unwrap_or(false);
 
-    if is_json {
-        return serde_json::from_slice(body)
-            .map_err(|error| GoalsError::Validation(format!("invalid JSON body: {error}")));
-    }
-
-    let pairs: Vec<(String, String)> = serde_urlencoded::from_bytes(body)
-        .map_err(|error| GoalsError::Validation(format!("invalid form body: {error}")))?;
-    let mut map = serde_json::Map::new();
-    for (key, value) in pairs {
-        if value.trim().is_empty() {
-            continue;
-        }
-        map.insert(key, serde_json::Value::String(value));
-    }
-    serde_json::from_value(serde_json::Value::Object(map))
-        .map_err(|error| GoalsError::Validation(format!("invalid objective: {error}")))
-}
-
-pub async fn create_objective(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-    user: AuthenticatedUser,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Result<Json<Objective>, GoalsError> {
-    let req = decode_create_request(&headers, &body)?;
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
-    let owner_id = req.owner_id.unwrap_or(user.user_id);
-    let owner_name = Some(user.username.clone());
-    let now = Utc::now();
-
-    let tags: Vec<Option<String>> = match req.tags {
-        Some(tags) => tags.into_iter().map(Some).collect(),
-        None => Vec::new(),
-    };
-
-    let bot_id = bot_for_branch(&pool, branch_id);
-    let weight = match req.weight {
-        Some(weight) if weight > 0.0 => {
-            BigDecimal::try_from(f64::from(weight)).unwrap_or_else(|_| BigDecimal::from(1))
-        }
-        Some(_) => {
-            return Err(GoalsError::Validation(
-                "objective weight must be greater than zero".to_string(),
-            ))
-        }
-        None => BigDecimal::from(1),
-    };
-    let new_objective = ObjectiveRecord {
-        id: Uuid::new_v4(),
-        org_id,
-        bot_id,
-        owner_id,
-        parent_id: req.parent_id,
-        title: req.title.clone(),
-        description: req.description.clone(),
-        period: req.period.clone(),
-        period_start: req.period_start,
-        period_end: req.period_end,
-        status: "draft".to_string(),
-        progress: BigDecimal::from(0),
-        visibility: req
-            .visibility
-            .as_ref()
-            .map(|v| v.to_str())
-            .unwrap_or("team")
-            .to_string(),
-        weight,
-        tags,
-        created_at: now,
-        updated_at: now,
-        branch_id,
-    };
-
-    let record = new_objective.clone();
-    let child_id = new_objective.id;
-    let parent_id = new_objective.parent_id;
-
-    tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        // A parent outside this org/branch, or one that would close an
-        // alignment cycle (A → B → A), is rejected before the row exists.
-        if let Some(parent_id) = parent_id {
-            ensure_parent_assignment(&mut conn, parent_id, org_id, branch_id, child_id)?;
-        }
-        diesel::insert_into(okr_objectives::table)
-            .values(&new_objective)
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        Ok::<_, GoalsError>(())
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    info!("Created objective: {} ({})", record.title, record.id);
-    let mut obj = record_to_objective(record);
-    obj.owner_name = owner_name;
-    Ok(Json(obj))
-}
+/// `GET /api/goals/objectives/:id` — the objective plus its latest audit
+/// entries (#3221). The feed is org/branch scoped like every other goals read,
+/// and a private objective stays visible only to its owner (#3037).
 pub async fn get_objective(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Path(objective_id): Path<Uuid>,
-) -> Result<Json<Objective>, GoalsError> {
-    let (pool, _) = state;
+) -> Result<Json<WithActivity<Objective>>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let viewer_id = user.user_id;
+    let is_admin = user.is_admin();
 
-    let result = tokio::task::spawn_blocking(move || {
+    let (record, recent_activity) = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
-        okr_objectives::table
+        if !super::target_visible(
+            &mut conn,
+            super::ActivityTarget::Objective(objective_id),
+            org_id,
+            branch_id,
+            viewer_id,
+            is_admin,
+        )? {
+            return Err(GoalsError::NotFound("Objective not found".to_string()));
+        }
+        let record = okr_objectives::table
             .find(objective_id)
-            .first::<ObjectiveRecord>(&mut conn)
-            .optional()
-            .map_err(|e| GoalsError::Database(e.to_string()))
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    result
-        .map(record_to_objective)
-        .ok_or_else(|| GoalsError::NotFound("Objective not found".to_string()))
-        .map(Json)
-}
-pub async fn update_objective(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-    Path(objective_id): Path<Uuid>,
-    Json(req): Json<UpdateObjectiveRequest>,
-) -> Result<Json<Objective>, GoalsError> {
-    let (pool, _) = state;
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        let mut objective = okr_objectives::table
-            .find(objective_id)
+            .filter(okr_objectives::org_id.eq(org_id))
+            .filter(okr_objectives::branch_id.eq(branch_id))
             .first::<ObjectiveRecord>(&mut conn)
             .optional()
             .map_err(|e| GoalsError::Database(e.to_string()))?
             .ok_or_else(|| GoalsError::NotFound("Objective not found".to_string()))?;
-
-        if let Some(title) = req.title {
-            objective.title = title;
-        }
-        if let Some(description) = req.description {
-            objective.description = Some(description);
-        }
-        if let Some(status) = req.status {
-            objective.status = status.to_str().to_string();
-        }
-        if let Some(visibility) = req.visibility {
-            objective.visibility = visibility.to_str().to_string();
-        }
-        if let Some(period_start) = req.period_start {
-            objective.period_start = Some(period_start);
-        }
-        if let Some(period_end) = req.period_end {
-            objective.period_end = Some(period_end);
-        }
-        if let Some(tags) = req.tags {
-            objective.tags = tags.into_iter().map(Some).collect();
-        }
-        // Re-parenting is the only way a cycle can enter the tree (the new row
-        // of `create_objective` cannot already be an ancestor), so the guard
-        // lives here too.
-        if let Some(parent_id) = req.parent_id {
-            ensure_parent_assignment(
-                &mut conn,
-                parent_id,
-                objective.org_id,
-                objective.branch_id,
-                objective_id,
-            )?;
-            objective.parent_id = Some(parent_id);
-        }
-        if let Some(weight) = req.weight {
-            if weight <= 0.0 {
-                return Err(GoalsError::Validation(
-                    "objective weight must be greater than zero".to_string(),
-                ));
-            }
-            objective.weight =
-                BigDecimal::try_from(f64::from(weight)).unwrap_or_else(|_| BigDecimal::from(1));
-        }
-        if let Some(progress) = req.progress {
-            if !(0.0..=100.0).contains(&progress) {
-                return Err(GoalsError::Validation(
-                    "objective progress must be between 0 and 100".to_string(),
-                ));
-            }
-            objective.progress =
-                BigDecimal::try_from(f64::from(progress)).unwrap_or_else(|_| BigDecimal::from(0));
-        }
-        objective.updated_at = Utc::now();
-
-        diesel::update(okr_objectives::table.find(objective_id))
-            .set(&objective)
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        Ok::<_, GoalsError>(objective)
+        let activity = load_recent_activity(&mut conn, org_id, branch_id, Some(objective_id), None)?;
+        Ok::<_, GoalsError>((record, activity))
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
-    info!("Updated objective: {} ({})", result.title, result.id);
-    Ok(Json(record_to_objective(result)))
-}
-pub async fn delete_objective(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-    Path(objective_id): Path<Uuid>,
-) -> Result<Json<serde_json::Value>, GoalsError> {
-    let (pool, _) = state;
-
-    tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        let deleted = diesel::delete(okr_objectives::table.find(objective_id))
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        if deleted > 0 {
-            info!("Deleted objective: {objective_id}");
-            Ok::<_, GoalsError>(())
-        } else {
-            Err(GoalsError::NotFound("Objective not found".to_string()))
-        }
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    Ok(Json(serde_json::json!({ "success": true })))
+    Ok(Json(WithActivity {
+        entity: record_to_objective(record),
+        recent_activity,
+    }))
 }

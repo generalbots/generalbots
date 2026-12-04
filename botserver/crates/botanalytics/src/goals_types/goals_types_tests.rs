@@ -94,6 +94,7 @@ fn goals_errors_map_to_the_published_http_status() {
     let cases = [
         (GoalsError::NotFound("o".to_string()), 404),
         (GoalsError::Unauthorized("u".to_string()), 401),
+        (GoalsError::Forbidden("f".to_string()), 403),
         (GoalsError::Validation("v".to_string()), 400),
         (GoalsError::Database("d".to_string()), 500),
     ];

@@ -79,9 +79,19 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/objectives", get(list_objectives).post(create_objective))
         .route("/api/goals/objectives/:id", get(get_objective).put(update_objective).delete(delete_objective))
         .route("/api/goals/objectives/:id/key-results", get(list_key_results).post(create_key_result))
-        .route("/api/goals/key-results/:id", put(update_key_result).delete(delete_key_result))
+        // #3221 — first read of the key result itself, with its audit feed.
+        .route(
+            "/api/goals/key-results/:id",
+            get(get_key_result)
+                .put(update_key_result)
+                .delete(delete_key_result),
+        )
         .route("/api/goals/key-results/:id/check-in", get(check_in_form).post(create_check_in))
         .route("/api/goals/key-results/:id/history", get(get_check_in_history))
+        // #3221 — audit trail and collaboration.
+        .route("/api/goals/activity", get(list_activity))
+        .route("/api/goals/comments", get(list_comments).post(create_comment))
+        .route("/api/goals/comments/:id", delete(delete_comment))
         .route("/api/goals/dashboard", get(get_dashboard))
         .route("/api/goals/alignment", get(get_alignment))
         .route("/api/goals/templates", get(list_templates))

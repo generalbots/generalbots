@@ -1,55 +1,87 @@
+//! Key-result writes and reads (#3221 audit trail).
+//!
+//! `get_dashboard` and the check-in handlers moved to `dashboard.rs` and
+//! `check_in.rs` so the file stays well under the 450-line limit. Every write
+//! here now writes exactly one `okr_activity_log` row inside the same
+//! transaction as the change itself.
+
+use super::activity::{
+    insert_activity, key_result_activity_value, ActivityContext, ActivityDraft, OkrActivityType,
+};
+use super::activity_read::{load_recent_activity, WithActivity};
 use super::*;
 
 pub async fn update_key_result(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Path(key_result_id): Path<Uuid>,
     Json(req): Json<UpdateKeyResultRequest>,
 ) -> Result<Json<KeyResult>, GoalsError> {
-    let (pool, _) = state;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let actor_id = user.user_id;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
+        conn.transaction::<KeyResultRecord, GoalsError, _>(|conn| {
+            let mut kr = okr_key_results::table
+                .find(key_result_id)
+                .filter(okr_key_results::org_id.eq(org_id))
+                .filter(okr_key_results::branch_id.eq(branch_id))
+                .first::<KeyResultRecord>(conn)
+                .optional()
+                .map_err(|e| GoalsError::Database(e.to_string()))?
+                .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))?;
 
-        let mut kr = okr_key_results::table
-            .find(key_result_id)
-            .first::<KeyResultRecord>(&mut conn)
-            .optional()
-            .map_err(|e| GoalsError::Database(e.to_string()))?
-            .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))?;
+            let before = key_result_activity_value(&kr);
 
-        if let Some(title) = req.title {
-            kr.title = title;
-        }
-        if let Some(description) = req.description {
-            kr.description = Some(description);
-        }
-        if let Some(target_value) = req.target_value {
-            kr.target_value =
-                BigDecimal::try_from(target_value).unwrap_or_else(|_| BigDecimal::from(0));
-        }
-        if let Some(current_value) = req.current_value {
-            kr.current_value =
-                BigDecimal::try_from(current_value).unwrap_or_else(|_| BigDecimal::from(0));
-        }
-        if let Some(weight) = req.weight {
-            kr.weight = BigDecimal::try_from(weight as f64).unwrap_or_else(|_| BigDecimal::from(1));
-        }
-        if let Some(due_date) = req.due_date {
-            kr.due_date = Some(due_date);
-        }
-        if let Some(status) = req.status {
-            kr.status = status.to_str().to_string();
-        }
-        kr.updated_at = Utc::now();
+            if let Some(title) = req.title {
+                kr.title = title;
+            }
+            if let Some(description) = req.description {
+                kr.description = Some(description);
+            }
+            if let Some(target_value) = req.target_value {
+                kr.target_value =
+                    BigDecimal::try_from(target_value).unwrap_or_else(|_| BigDecimal::from(0));
+            }
+            if let Some(current_value) = req.current_value {
+                kr.current_value =
+                    BigDecimal::try_from(current_value).unwrap_or_else(|_| BigDecimal::from(0));
+            }
+            if let Some(weight) = req.weight {
+                kr.weight = BigDecimal::try_from(weight as f64)
+                    .unwrap_or_else(|_| BigDecimal::from(1));
+            }
+            if let Some(due_date) = req.due_date {
+                kr.due_date = Some(due_date);
+            }
+            if let Some(status) = req.status {
+                kr.status = status.to_str().to_string();
+            }
+            kr.updated_at = Utc::now();
 
-        diesel::update(okr_key_results::table.find(key_result_id))
-            .set(&kr)
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
+            diesel::update(okr_key_results::table.find(key_result_id))
+                .set(&kr)
+                .execute(conn)
+                .map_err(|e| GoalsError::Database(e.to_string()))?;
 
-        Ok::<_, GoalsError>(kr)
+            insert_activity(
+                conn,
+                ActivityDraft::new(
+                    ActivityContext::new(org_id, kr.bot_id, branch_id, actor_id),
+                    OkrActivityType::KeyResultUpdated,
+                )
+                .objective(kr.objective_id)
+                .key_result(key_result_id)
+                .old_value(before)
+                .new_value(key_result_activity_value(&kr)),
+            )?;
+
+            Ok(kr)
+        })
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
@@ -57,240 +89,113 @@ pub async fn update_key_result(
     info!("Updated key result: {} ({})", result.title, result.id);
     Ok(Json(record_to_key_result(result)))
 }
+
 pub async fn delete_key_result(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-    Path(key_result_id): Path<Uuid>,
-) -> Result<Json<serde_json::Value>, GoalsError> {
-    let (pool, _) = state;
-
-    tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        let deleted = diesel::delete(okr_key_results::table.find(key_result_id))
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        if deleted > 0 {
-            info!("Deleted key result: {key_result_id}");
-            Ok::<_, GoalsError>(())
-        } else {
-            Err(GoalsError::NotFound("Key result not found".to_string()))
-        }
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    Ok(Json(serde_json::json!({ "success": true })))
-}
-pub async fn create_check_in(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
     Path(key_result_id): Path<Uuid>,
-    Json(req): Json<CreateCheckInRequest>,
-) -> Result<Json<CheckIn>, GoalsError> {
+) -> Result<Json<serde_json::Value>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
-    let user_id = user.user_id;
-    let now = Utc::now();
-
-    let pool_clone = pool.clone();
-    let previous_value = tokio::task::spawn_blocking(move || {
-        let mut conn = pool_clone.get().ok()?;
-        okr_key_results::table
-            .find(key_result_id)
-            .select(okr_key_results::current_value)
-            .first::<BigDecimal>(&mut conn)
-            .ok()
-    })
-    .await
-    .ok()
-    .flatten();
-
-    let bot_id = bot_for_branch(&pool, branch_id);
-    let new_checkin = CheckInRecord {
-        id: Uuid::new_v4(),
-        org_id,
-        bot_id,
-        key_result_id,
-        user_id,
-        previous_value,
-        new_value: BigDecimal::try_from(req.new_value).unwrap_or_else(|_| BigDecimal::from(0)),
-        note: req.note.clone(),
-        confidence: req.confidence.as_ref().map(|c| c.to_str().to_string()),
-        blockers: req.blockers.clone(),
-        created_at: now,
-        branch_id,
-    };
-
-    let record = new_checkin.clone();
-    let new_val = req.new_value;
+    let actor_id = user.user_id;
 
     tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
+        conn.transaction::<(), GoalsError, _>(|conn| {
+            let record = okr_key_results::table
+                .find(key_result_id)
+                .filter(okr_key_results::org_id.eq(org_id))
+                .filter(okr_key_results::branch_id.eq(branch_id))
+                .first::<KeyResultRecord>(conn)
+                .optional()
+                .map_err(|e| GoalsError::Database(e.to_string()))?
+                .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))?;
 
-        diesel::insert_into(okr_checkins::table)
-            .values(&new_checkin)
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
+            diesel::delete(okr_key_results::table.find(key_result_id))
+                .execute(conn)
+                .map_err(|e| GoalsError::Database(e.to_string()))?;
 
-        diesel::update(okr_key_results::table.find(key_result_id))
-            .set((
-                okr_key_results::current_value
-                    .eq(BigDecimal::try_from(new_val).unwrap_or_else(|_| BigDecimal::from(0))),
-                okr_key_results::updated_at.eq(Utc::now()),
-            ))
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        Ok::<_, GoalsError>(())
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    info!("Created check-in for key result: {key_result_id}");
-    Ok(Json(record_to_checkin(record)))
-}
-pub async fn get_check_in_history(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-    Path(key_result_id): Path<Uuid>,
-) -> Result<Json<Vec<CheckIn>>, GoalsError> {
-    let (pool, _) = state;
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        okr_checkins::table
-            .filter(okr_checkins::key_result_id.eq(key_result_id))
-            .order(okr_checkins::created_at.desc())
-            .load::<CheckInRecord>(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    let history: Vec<CheckIn> = result.into_iter().map(record_to_checkin).collect();
-    Ok(Json(history))
-}
-pub async fn get_dashboard(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-) -> Result<Json<GoalsDashboard>, GoalsError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        let total: i64 = okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        let completed: i64 = okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .filter(okr_objectives::status.eq("completed"))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        let at_risk: i64 = okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .filter(okr_objectives::status.eq("at_risk"))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        let total_key_results: i64 = okr_key_results::table
-            .filter(okr_key_results::org_id.eq(org_id))
-            .filter(okr_key_results::branch_id.eq(branch_id))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        let at_risk_key_results: i64 = okr_key_results::table
-            .filter(okr_key_results::org_id.eq(org_id))
-            .filter(okr_key_results::branch_id.eq(branch_id))
-            .filter(okr_key_results::status.eq("at_risk"))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        let objectives = match okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .select(okr_objectives::progress)
-            .load::<BigDecimal>(&mut conn)
-        {
-            Ok(objectives) => objectives,
-            Err(error) => {
-                log::warn!("goals dashboard progress query failed: {error}");
-                Vec::new()
-            }
-        };
-
-        let avg_progress = if objectives.is_empty() {
-            0.0
-        } else {
-            let sum: f32 = objectives.iter().map(|p| p.to_f32().unwrap_or(0.0)).sum();
-            sum / objectives.len() as f32
-        };
-
-        let upcoming_krs = match okr_key_results::table
-            .filter(okr_key_results::org_id.eq(org_id))
-            .filter(okr_key_results::branch_id.eq(branch_id))
-            .filter(okr_key_results::due_date.is_not_null())
-            .order(okr_key_results::due_date.asc())
-            .limit(5)
-            .load::<KeyResultRecord>(&mut conn)
-        {
-            Ok(krs) => krs,
-            Err(error) => {
-                log::warn!("upcoming key results query failed: {error}");
-                Vec::new()
-            }
-        };
-
-        let upcoming_check_ins: Vec<UpcomingCheckIn> = upcoming_krs
-            .into_iter()
-            .map(|kr| UpcomingCheckIn {
-                key_result_id: kr.id,
-                key_result_title: kr.title,
-                objective_title: String::new(),
-                due_date: kr.due_date,
-            })
-            .collect();
-
-        Ok::<_, GoalsError>(GoalsDashboard {
-            total_objectives: total,
-            completed_objectives: completed,
-            at_risk_objectives: at_risk,
-            total_key_results,
-            at_risk_key_results,
-            average_progress: avg_progress,
-            upcoming_check_ins,
-            recent_activity: vec![],
+            // `key_result_id` cascades with the row, so the delete entry keeps
+            // the id in metadata and leaves the column empty.
+            insert_activity(
+                conn,
+                ActivityDraft::new(
+                    ActivityContext::new(org_id, record.bot_id, branch_id, actor_id),
+                    OkrActivityType::KeyResultDeleted,
+                )
+                .objective(record.objective_id)
+                .old_value(key_result_activity_value(&record))
+                .metadata(serde_json::json!({
+                    "key_result_id": record.id,
+                    "title": record.title,
+                })),
+            )?;
+            Ok(())
         })
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
-    Ok(Json(result))
+    info!("Deleted key result: {key_result_id}");
+    Ok(Json(serde_json::json!({ "success": true })))
+}
+
+/// `GET /api/goals/key-results/:id` — the key result plus its latest audit
+/// entries. The goals UI only had list/update/delete, so a detail view had no
+/// way to show what changed.
+pub async fn get_key_result(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
+    Path(key_result_id): Path<Uuid>,
+) -> Result<Json<WithActivity<KeyResult>>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let viewer_id = user.user_id;
+    let is_admin = user.is_admin();
+
+    let (record, recent_activity) = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
+        if !super::target_visible(
+            &mut conn,
+            super::ActivityTarget::KeyResult(key_result_id),
+            org_id,
+            branch_id,
+            viewer_id,
+            is_admin,
+        )? {
+            return Err(GoalsError::NotFound("Key result not found".to_string()));
+        }
+        let record = okr_key_results::table
+            .find(key_result_id)
+            .filter(okr_key_results::org_id.eq(org_id))
+            .filter(okr_key_results::branch_id.eq(branch_id))
+            .first::<KeyResultRecord>(&mut conn)
+            .optional()
+            .map_err(|e| GoalsError::Database(e.to_string()))?
+            .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))?;
+        let activity =
+            load_recent_activity(&mut conn, org_id, branch_id, None, Some(key_result_id))?;
+        Ok::<_, GoalsError>((record, activity))
+    })
+    .await
+    .map_err(|e| GoalsError::Database(e.to_string()))??;
+
+    Ok(Json(WithActivity {
+        entity: record_to_key_result(record),
+        recent_activity,
+    }))
 }
 
 pub async fn list_key_results(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     Path(objective_id): Path<Uuid>,
 ) -> Result<Json<Vec<KeyResult>>, GoalsError> {
-    let (pool, _) = state;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
@@ -298,6 +203,8 @@ pub async fn list_key_results(
             .map_err(|e| GoalsError::Database(e.to_string()))?;
         okr_key_results::table
             .filter(okr_key_results::objective_id.eq(objective_id))
+            .filter(okr_key_results::org_id.eq(org_id))
+            .filter(okr_key_results::branch_id.eq(branch_id))
             .order(okr_key_results::created_at.asc())
             .load::<KeyResultRecord>(&mut conn)
             .map_err(|e| GoalsError::Database(e.to_string()))
@@ -308,6 +215,7 @@ pub async fn list_key_results(
     let key_results: Vec<KeyResult> = result.into_iter().map(record_to_key_result).collect();
     Ok(Json(key_results))
 }
+
 pub async fn create_key_result(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
@@ -316,11 +224,11 @@ pub async fn create_key_result(
 ) -> Result<Json<KeyResult>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
+    let actor_id = user.user_id;
     let owner_id = user.user_id;
     let now = Utc::now();
 
     let start_value = req.start_value.unwrap_or(0.0);
-
     let bot_id = bot_for_branch(&pool, branch_id);
     let new_kr = KeyResultRecord {
         id: Uuid::new_v4(),
@@ -352,11 +260,37 @@ pub async fn create_key_result(
         let mut conn = pool
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
-        diesel::insert_into(okr_key_results::table)
-            .values(&new_kr)
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        Ok::<_, GoalsError>(())
+        conn.transaction::<(), GoalsError, _>(|conn| {
+            // A key result may only hang off an objective in the caller's own
+            // org/branch; the previous code trusted the path parameter.
+            okr_objectives::table
+                .find(objective_id)
+                .filter(okr_objectives::org_id.eq(org_id))
+                .filter(okr_objectives::branch_id.eq(branch_id))
+                .select(okr_objectives::id)
+                .first::<Uuid>(conn)
+                .optional()
+                .map_err(|e| GoalsError::Database(e.to_string()))?
+                .ok_or_else(|| GoalsError::NotFound("Objective not found".to_string()))?;
+
+            diesel::insert_into(okr_key_results::table)
+                .values(&new_kr)
+                .execute(conn)
+                .map_err(|e| GoalsError::Database(e.to_string()))?;
+
+            insert_activity(
+                conn,
+                ActivityDraft::new(
+                    ActivityContext::new(org_id, bot_id, branch_id, actor_id),
+                    OkrActivityType::KeyResultCreated,
+                )
+                .objective(objective_id)
+                .key_result(new_kr.id)
+                .new_value(key_result_activity_value(&new_kr))
+                .metadata(serde_json::json!({ "title": new_kr.title })),
+            )?;
+            Ok(())
+        })
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;

@@ -15,6 +15,13 @@ pub use botschema::okr_checkins;
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::okr_templates;
 
+// Canonical definition lives in `botschema` (#1497). Both tables were declared
+// with no consumer until #3221 wired the audit trail and comments.
+pub use botschema::okr_activity_log;
+
+// Canonical definition lives in `botschema` (#1497).
+pub use botschema::okr_comments;
+
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::dashboards::dashboards;
 
