@@ -5,7 +5,7 @@ use crate::types::{
 use botcoresecrets::SecretsManager;
 use axum::{
     extract::{Path, Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use diesel::RunQueryDsl;
@@ -89,25 +89,28 @@ pub(crate) fn create_connector_id(requested: Option<Uuid>) -> Uuid {
 /// with a `Path<Uuid>` extractor, so every create request failed extraction.
 pub async fn handle_create_connector(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(payload): Json<CreateConnectorBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let id = create_connector_id(payload.id);
-    store_connector(&state, id, payload.connector).await
+    store_connector(&state, &headers, id, payload.connector).await
 }
 
 /// `POST /api/integrations/connectors/:id/connect` — update/connect keeps the
 /// path id and the upsert semantics.
 pub async fn handle_connect_connector(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(payload): Json<ConnectConnectorRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    store_connector(&state, id, payload).await
+    store_connector(&state, &headers, id, payload).await
 }
 
 /// Validates, vaults the sensitive auth fields and upserts the connector row.
 async fn store_connector(
     state: &Arc<AppState>,
+    headers: &HeaderMap,
     id: Uuid,
     payload: ConnectConnectorRequest,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
@@ -115,6 +118,11 @@ async fn store_connector(
         .conn
         .get()
         .map_err(|_| json_error(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+
+    // `connectors.branch_id` is NOT NULL with an FK to branches, and the route
+    // used to omit it, so every create answered connector_store_failed.
+    let branch_id = botsecurity_core::scope::branch_from_jwt(headers, &mut conn)
+        .unwrap_or_else(|| default_branch(&mut conn));
 
     let schedule = payload.schedule.clone();
     if let Err(e) = crate::connector_ops::validate_schedule(schedule.as_deref()) {
@@ -166,9 +174,9 @@ async fn store_connector(
     };
 
     diesel::sql_query(
-        "INSERT INTO connectors (id, bot_id, name, connector_type, description, auth_config, endpoints, schedule, is_active, secrets_vault_path) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9) \
-         ON CONFLICT (id) DO UPDATE SET name = $3, description = $5, auth_config = $6, endpoints = $7, schedule = $8, secrets_vault_path = $9, updated_at = NOW()",
+        "INSERT INTO connectors (id, bot_id, branch_id, name, connector_type, description, auth_config, endpoints, schedule, is_active, secrets_vault_path) \
+         VALUES ($1, $2, $10, $3, $4, $5, $6, $7, $8, true, $9) \
+         ON CONFLICT (id) DO UPDATE SET name = $3, description = $5, auth_config = $6, endpoints = $7, schedule = $8, secrets_vault_path = $9, branch_id = $10, updated_at = NOW()",
     )
     .bind::<diesel::sql_types::Uuid, _>(&id)
     .bind::<diesel::sql_types::Uuid, _>(&Uuid::nil())
@@ -179,8 +187,12 @@ async fn store_connector(
     .bind::<diesel::sql_types::Jsonb, _>(&endpoints)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&payload.schedule)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&vault_path)
+    .bind::<diesel::sql_types::Uuid, _>(&branch_id)
     .execute(&mut conn)
-    .map_err(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "connector_store_failed"))?;
+    .map_err(|error| {
+        log::error!("connector store failed for {id}: {error}");
+        json_error(StatusCode::INTERNAL_SERVER_ERROR, "connector_store_failed")
+    })?;
 
     Ok(Json(serde_json::json!({"success": true, "id": id, "secrets_vaulted": !secrets.is_empty()})))
 }
@@ -342,3 +354,17 @@ struct ConnectorDbRow {
 #[cfg(test)]
 #[path = "integrations_handlers_tests.rs"]
 mod integrations_handlers_tests;
+
+/// The first branch row: the fallback for an API caller with no branch claim
+/// (desktop/no-security and service tokens). `connectors.branch_id` is NOT NULL.
+fn default_branch(conn: &mut diesel::PgConnection) -> Uuid {
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    diesel::sql_query("SELECT id FROM branches ORDER BY created_at LIMIT 1")
+        .get_result::<Row>(conn)
+        .map(|row| row.id)
+        .unwrap_or_else(|_| Uuid::nil())
+}

@@ -164,6 +164,8 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/itsm/**", "DELETE", ""),
         RoutePermission::new("/api/legal/**", "GET", ""),
         RoutePermission::new("/api/legal/**", "POST", ""),
+        RoutePermission::new("/api/legal/**", "PUT", ""),
+        RoutePermission::new("/api/legal/**", "DELETE", ""),
         RoutePermission::new("/api/erp/**", "GET", ""),
         RoutePermission::new("/api/erp/**", "POST", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
