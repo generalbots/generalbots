@@ -347,8 +347,11 @@
   function ensureStyles() {
     if (document.getElementById(STYLE_ID)) return;
     var css = [
-      /* The button sits in chat's header toolbar beside .gb-chat-header-btn, so it wears the same design-system tokens: one quiet border that lights up on hover, the shared radius, motion and focus ring (#3060 tab polish). */
-      '.gb-parity-workshop-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:var(--id-radius-sm);background:transparent;color:var(--id-muted);cursor:pointer;transition:background var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease)}.gb-parity-workshop-btn:hover{background:var(--id-surface-solid);border-color:var(--id-line);color:var(--id-ink)}.gb-parity-workshop-btn:active{background:var(--id-accent-soft);border-color:var(--id-accent);color:var(--id-accent-text)}.gb-parity-workshop-btn:focus-visible{outline:none;box-shadow:var(--id-focus)}.gb-parity-workshop-btn svg{display:block}',
+      /* The button sits in chat's header toolbar beside .gb-chat-header-btn, but it
+         opens the workshop, so it is the one tinted control there: an accent-soft
+         tile that inverts to solid accent on hover, keeping the shared 28px hit
+         area, radius, motion and focus ring (#3060 tab polish). */
+      '.gb-parity-workshop-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--id-accent-soft);border-radius:var(--id-radius-sm);background:var(--id-accent-soft);color:var(--id-accent-text);cursor:pointer;box-shadow:inset 0 1px 0 color-mix(in srgb, var(--id-surface-solid) 50%, transparent);transition:background var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease),box-shadow var(--id-dur-fast) var(--id-ease)}.gb-parity-workshop-btn:hover{background:var(--id-accent);border-color:var(--id-accent);color:var(--id-on-accent);box-shadow:var(--id-shadow-btn-pri)}.gb-parity-workshop-btn:active{background:var(--id-accent);border-color:var(--id-accent);color:var(--id-on-accent);box-shadow:none}.gb-parity-workshop-btn:focus-visible{outline:none;box-shadow:var(--id-focus)}.gb-parity-workshop-btn svg{display:block}',
       '.gb-parity-workshop{position:fixed;inset:0;z-index:var(--z-top);display:flex;align-items:center;justify-content:center}.gb-parity-backdrop{position:absolute;inset:0;background:color-mix(in srgb, var(--id-paper) 45%, transparent)}.gb-parity-panel{position:relative;width:calc(100% - 32px);max-width:960px;max-height:88vh;overflow:auto;padding:20px 22px;border-radius: var(--id-radius-control);background:var(--id-surface-solid);color:var(--id-ink);box-shadow:0 18px 60px color-mix(in srgb, var(--id-overlay) 28%, transparent)}',
       '.gb-parity-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:8px}.gb-parity-title{margin:0;font-size:var(--id-text-2xl);font-weight:600}.gb-parity-lead{margin:2px 0 0;font-size:var(--id-text-sm);color:var(--id-muted)}.gb-parity-close{flex:none;width:30px;height:30px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:inherit;font-size: var(--id-text-2xl);line-height:1;cursor:pointer}.gb-parity-close:hover{background:var(--id-accent-soft)}',
       '.gb-parity-status{min-height:18px;margin-bottom:8px;font-size:var(--id-text-sm);color:var(--id-muted)}.gb-parity-section{margin:12px 0;padding:14px;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);background:var(--id-surface)}.gb-parity-kicker{display:block;font-size:var(--id-text-xs);letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--id-muted)}.gb-parity-hint{font-size:var(--id-text-sm);color:var(--id-muted)}.gb-parity-section-title{margin:16px 0 2px;font-size:var(--id-text-lg);font-weight:600}.gb-parity-warn{padding:10px 12px;border-radius: var(--id-radius-sm);background:var(--id-warn-soft);color:var(--id-warn-text)}',
@@ -427,7 +430,10 @@
     var label = T("chat-parity-workshop", "Assistant workshop"), button = document.createElement("button");
     button.type = "button";
     button.className = "gb-parity-workshop-btn";
-    button.setAttribute("data-i18n", "chat-parity-workshop");
+    /* data-i18n rewrites textContent, which would wipe the icon: translate the
+       title and the accessible name instead, and keep the label in both. */
+    button.setAttribute("data-i18n-title", "chat-parity-workshop");
+    button.setAttribute("data-i18n-aria-label", "chat-parity-workshop");
     button.title = label;
     button.setAttribute("aria-label", label);
     button.innerHTML = ICONS.wrench;
