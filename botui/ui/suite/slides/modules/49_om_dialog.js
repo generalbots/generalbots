@@ -1,8 +1,4 @@
 "use strict";
-/* Slides object model — accessible local editor shell (#2430). Clicking the
- * toolbar entry opens a focus-trapped dialog with Esc/focus restore, a polite
- * status region and no window.alert/confirm/prompt. All labels resolve via gbT.
- * Media sections live in 49_om_dialog_media.js and register through Sections. */
 
 (function () {
   var OM = window.GBSlidesOM;

@@ -1,6 +1,4 @@
 "use strict";
-/* Slides Insert hub — dialog shell, category rail, grid and preview (#2428).
- * Built lazily on first open; the app shell is never reloaded. */
 
 var SlidesInsertHub = {
   dialog: null,
@@ -40,7 +38,7 @@ SlidesInsertHub.close = function () {
   this.dialog.remove();
   this.dialog = null;
   if (this.opener && this.opener.focus) {
-    try { this.opener.focus(); } catch (e) { /* opener gone */ }
+    try { this.opener.focus(); } catch (e) {   }
   }
   this.opener = null;
   this.optionCache = null;

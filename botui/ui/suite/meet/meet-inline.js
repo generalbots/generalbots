@@ -1,8 +1,6 @@
-// Guard against re-execution - check BEFORE any declarations
     if (!window._meetInlineLoaded) {
         window._meetInlineLoaded = true;
 
-        // Use window object for all state to avoid redeclaration
         window._meetState = window._meetState || {
             localStream: null,
             screenStream: null,

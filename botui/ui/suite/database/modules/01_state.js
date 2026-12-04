@@ -68,7 +68,6 @@
         try {
             localStorage.setItem(DB.widthKey, JSON.stringify(DB.columnWidths));
         } catch (e) {
-            /* storage unavailable — widths are session-scoped only */
         }
     };
 })();

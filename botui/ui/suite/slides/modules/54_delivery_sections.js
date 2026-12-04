@@ -1,7 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — named slide sections with a jump list and
- * section navigation. Sections are local metadata; no PPTX section compile or
- * server write is attempted. */
 (function (window) {
   var D = window.GBSlidesDelivery;
 

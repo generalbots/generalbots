@@ -1,28 +1,3 @@
-/**
- * #2933 — deterministic static coverage for the shell reflow/idle fixes.
- *
- * Chrome reported ~35 forced reflows, 160-1343 ms DOMContentLoaded/load
- * handlers and a 1072 ms visibilitychange handler during boot, theme switch
- * and unlock. Three concrete fixes are pinned here:
- *   (a) the token bridge batches every DOM read before its first write and
- *       derives the colour scheme from values it already read (no read-after-
- *       write syncColorScheme tail);
- *   (b) non-critical paint in the named long handlers runs on an idle callback
- *       with a setTimeout fallback — rail, keyboard flag, widget chrome,
- *       post-reveal clamp, empty-state card, marker overlay;
- *   (c) the lock-screen dialog is built exactly once and kept in the DOM;
- *       lock/unlock and the deferred visibilitychange path only flip its
- *       `hidden` flag, with no markup parse, style injection or layout read;
- *   (d) i18n skips its boot `localeChanged` announce when the resolved locale
- *       matches the language the shell was already rendered in;
- *   (e) the four named periodic ticks skip hidden/overlapping work and never
- *       rewrite unchanged text or read layout; the two computer-use ticks arm
- *       through the shared session scheduler (#2943), not a raw timer.
- *
- * Every case is a literal source assertion. Non-vacuity: restoring any of the
- * removed inline calls, or removing a guard, flips a case to FAIL.
- * No server, browser, cargo or network. The driver owns issue closure/UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -65,9 +40,6 @@ function ordered(src, before, after, msg) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-// (a) Token bridge: one computed-style snapshot, every DOM read captured
-// before the first inline write, and a pure scheme derivation replacing the
-// post-write syncColorScheme() re-read.
 h.staticTest("#2933 token bridge batches DOM reads before writes; no read-after-write reflow", function () {
   var src = h.readRepo(SCHEME);
   var bridge = span(src, "function bridge(themeId, themeName, onDone) {", "window.GBThemeScheme = {");
@@ -98,15 +70,12 @@ h.staticTest("#2933 token bridge batches DOM reads before writes; no read-after-
   absent(bridge, "syncColorScheme();", "the old read-after-write tail is gone");
   absent(bridge, "backgroundLuminanceIsDark()", "the bridge no longer re-detects after writing");
 
-  // Both token vocabularies and the owner-facing API survive (#2930 guard).
   contains(bridge, "vars[\"--background\"] = background;", "base vocabulary preserved");
   contains(bridge, "vars[\"--foreground\"] = foreground;", "foreground vocabulary preserved");
   contains(src, "bridge: bridge,", "bridge API preserved");
   contains(src, "clearInline: clearInline,", "cleanup API preserved");
 });
 
-// (b) Idle deferral in each of the named long handlers, with a fallback and
-// the critical work still synchronous.
 h.staticTest("#2933 non-critical paint defers to requestIdleCallback with a setTimeout fallback", function () {
   var sidebar = h.readRepo(SIDEBAR);
   var sidebarInit = span(sidebar, "function init() {", "if (document.readyState === \"loading\") {");
@@ -164,8 +133,6 @@ h.staticTest("#2933 non-critical paint defers to requestIdleCallback with a setT
     "the old inline empty-state render is gone");
 });
 
-// (c) The dialog is built once and cached. Neither the deferred visibility
-// path nor lock/unlock constructs layout: they flip one `hidden` attribute.
 h.staticTest("#2933 lock-screen builds the overlay once; visibility/lock paths only flip hidden", function () {
   var src = h.readRepo(LOCK);
   contains(src, "document.addEventListener(\"visibilitychange\", onVisibilityChange);",
@@ -178,7 +145,6 @@ h.staticTest("#2933 lock-screen builds the overlay once; visibility/lock paths o
   contains(vis, "var hidden = document.hidden;", "only a cheap flag is read inline");
   var deferAt = vis.indexOf("deferIdle(");
   h.assert(deferAt !== -1, "visibilitychange must defer its work");
-  // No construction on this path AT ALL — including inside the idle callback.
   ["buildOverlay(", "wireOverlay(", "ensureStyles(", "appendChild(", "innerHTML",
     "setContentHidden(", "focusPassword(", "tick(", "setInterval("].forEach(function (call) {
     absent(vis, call, "no overlay construction on the visibility path: <" + call + ">");
@@ -189,7 +155,6 @@ h.staticTest("#2933 lock-screen builds the overlay once; visibility/lock paths o
   contains(deferred, "else if (!isLocked()) resetIdle();", "resume re-arms idle without re-locking");
   absent(deferred, "lock(\"resume\")", "resume never re-locks");
 
-  // One idempotent builder; the node is appended hidden and wired once.
   h.assertEqual(countIn(src, "buildOverlay("), 2,
     "dialog is constructed in exactly one place (definition + one call)");
   var ensure = span(src, "function ensureOverlay() {", "function setReason(reason) {");
@@ -200,7 +165,6 @@ h.staticTest("#2933 lock-screen builds the overlay once; visibility/lock paths o
   contains(initSpan, "deferIdle(function () {", "construction is scheduled on boot idle");
   contains(initSpan, "ensureOverlay();", "the dialog exists before any lock/visibility event");
 
-  // lock/unlock are attribute flips, never a rebuild or a layout read.
   var setLocked = span(src, "function setLocked(on, reason) {", "function unlock() {");
   contains(setLocked, "overlay.hidden = false;", "lock reveals the cached node");
   contains(setLocked, "overlay.hidden = true;", "unlock hides the cached node");
@@ -211,7 +175,6 @@ h.staticTest("#2933 lock-screen builds the overlay once; visibility/lock paths o
   var unlockSpan = span(src, "function unlock() {", "function lock(reason) {");
   absent(unlockSpan, ".remove(", "unlock keeps the dialog in the DOM");
 
-  // The clock tick stays bounded: text writes only, no layout reads.
   var tickSpan = span(src, "function tick() {", "function setStatus(");
   ["getBoundingClientRect", "getComputedStyle", "offsetWidth", "offsetHeight", "scrollTop"].forEach(function (read) {
     absent(tickSpan, read, "tick never reads layout: <" + read + ">");
@@ -220,7 +183,6 @@ h.staticTest("#2933 lock-screen builds the overlay once; visibility/lock paths o
   contains(src, "window.addEventListener(\"localeChanged\", refreshLabels);",
     "cached labels follow a runtime locale switch");
 
-  // The overlay's i18n contract and public API are untouched.
   var overlay = span(src, "function buildOverlay(reason) {", "function wireOverlay(overlay) {");
   contains(overlay, "t(\"taskbar-lock\", \"Lock screen\")", "lock dialog label preserved");
   contains(overlay, "t(\"auth-login-password\", \"Password\")", "password label preserved");
@@ -229,8 +191,6 @@ h.staticTest("#2933 lock-screen builds the overlay once; visibility/lock paths o
   contains(src, "window.LockScreen = { init: init, lock: lock,", "public API preserved");
 });
 
-// (d) The boot announce re-rendered ~20 imperative surfaces with text that was
-// already correct. Skip it when the locale matches the rendered <html lang>.
 h.staticTest("#2933 i18n skips the redundant boot announce when the locale is unchanged", function () {
   var src = h.readRepo(I18N);
   contains(src, "function sameRenderedLocale(locale, renderedLang) {", "locale comparison helper ships");
@@ -247,8 +207,6 @@ h.staticTest("#2933 i18n skips the redundant boot announce when the locale is un
   contains(setLocale, "await loadTranslations(locale);", "runtime switches still load the catalogue");
 });
 
-// #2921 — an early gbT() miss is queued, not warned. Once the catalogue is
-// live, every queued key is re-resolved and only genuinely absent keys warn.
 h.staticTest("#2921 early gbT calls do not warn when the key resolves later", function () {
   var src = h.readRepo(I18N);
   contains(src, "const earlyKeys = new Set();", "early misses are queued");
@@ -278,10 +236,6 @@ h.staticTest("#2921 early gbT calls do not warn when the key resolves later", fu
     "the queue is drained with live catalogues");
 });
 
-// (e) Periodic ticks: hidden tabs and overlapping requests skip; unchanged
-// clock text is not rewritten; no tick reads layout. #2943 — the two
-// computer-use ticks now arm through the shared session scheduler, never a
-// raw timer, so a tab with no session issues zero guaranteed-401 polls.
 h.staticTest("#2933 periodic ticks are bounded, gated and skip hidden tabs", function () {
   [["BCOMP", COMPUTER, "pollPendingBrowser", 10000],
     ["BTERM", TERMINAL, "pollPendingTerminal", 10000]].forEach(function (spec) {
@@ -316,16 +270,12 @@ h.staticTest("#2933 periodic ticks are bounded, gated and skip hidden tabs", fun
   contains(clock, "setInterval(renderClock, 1000);", "minute-precision cadence preserved");
 });
 
-// (f) Non-vacuity: no hardcoded user-facing strings were added, all edited
-// modules stay under 450 lines, and the shipped APIs/behaviour remain.
 h.staticTest("#2933 non-vacuity: no new user strings, small modules, preserved behaviour", function () {
   EDITED.forEach(function (path) {
     var src = h.readRepo(path);
     var lines = src.split("\n").length;
     h.assert(lines < 450, path + " must stay under 450 lines, got " + lines);
     h.assert(src.length > 500, path + " must remain a non-trivial shipped module");
-    // These three modules shipped without any user-facing literal; the fix
-    // must not smuggle one in. WCHROME/AUTH already use gbT with fallbacks.
     if (path === SCHEME || path === SIDEBAR || path === VIEWPORT) {
       absent(src, "gbT(", path + " must not introduce a user-facing literal");
       absent(src, "data-i18n", path + " must not introduce a raw i18n key");

@@ -1,7 +1,4 @@
 "use strict";
-/* Sheet advanced module: 10_i18n — the sheet UI translates through the shared
-   runtime (window.i18n / botlib/locales) instead of a private dictionary
-   (#2091). Keys live in the `sheet-*` / `action-*` namespaces. */
 
 (function () {
   function paramsOf(fallbackOrParams, maybeParams) {

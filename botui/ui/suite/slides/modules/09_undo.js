@@ -1,8 +1,4 @@
 "use strict";
-/* Slides undo/redo — style formatting and element delete (#2289).
- * Stack stores actions that can reapply and persist inverse operations so the
- * server copy stays consistent with the visible state.
- */
 (function () {
   var undoStack = [];
   var redoStack = [];
@@ -150,7 +146,6 @@
         locked: false
       }
     };
-    // flat fallback fields some handlers accept
     payload.element_id = el.dataset.id;
     payload.element_type = type;
     payload.x = payload.element.x; payload.y = payload.element.y;
@@ -171,7 +166,6 @@
   async function applyDeleteAction(action) {
     var el = findElement(action.elementId);
     if (!el) return;
-    // remove locally without recording another undo entry
     applying = true;
     try {
       if (window.SlideCanvas && window.SlideCanvas.selectedId === action.elementId) {
@@ -199,7 +193,6 @@
     });
   }
   async function applyRestoreAction(action) {
-    // Ask server to re-add element, then refresh canvas from server state by reloading deck view.
     await fetch("/api/slides/element/add", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -214,7 +207,6 @@
         );
       }
     });
-    // Re-render current slide to get canonical element DOM/bindings.
     if (window.htmx) {
       var slide = action.slideIndex;
       htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(getDeckId()) + '&slide=' + encodeURIComponent(slide),
@@ -257,7 +249,6 @@
     }
   }
 
-  // Public API
   window.SlidesUndo = {
     push: push,
     undo: doUndo,

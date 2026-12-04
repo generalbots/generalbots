@@ -1,10 +1,3 @@
-/* Drive preview — one shell for every previewable type (#2105).
- *
- * showPreviewModal() keeps its historical signature (fileName, ext, blob) and
- * now takes an optional path so the shell can offer "Copy path". The shell is
- * shared with the Office preview and every renderer lives in
- * 08_preview_render.js; parsing/tokenizing lives in 08_preview_parse.js.
- */
 "use strict";
 
 var PREVIEW_IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "svg"];
@@ -35,15 +28,12 @@ function closeDrivePreview() {
   }
 }
 
-/* The shared pane contract's Back control emits gbpane:close; Drive's detail
-   is an overlay, so closing the pane must also dispose of the preview. */
 document.addEventListener("gbpane:close", function (event) {
   if (event.target && event.target.classList && event.target.classList.contains("drive-container")) {
     closeDrivePreview();
   }
 });
 
-/* Builds the shared overlay: title, type badge, size, actions and body. */
 function openDrivePreviewShell(options) {
   var opts = options || {};
   var title = opts.title || "Preview";
@@ -248,8 +238,6 @@ function showPreviewModal(fileName, ext, blob, path) {
   }
   if (PREVIEW_TEXT_EXT.indexOf(normalizedExt) !== -1) {
     var loading = renderDrivePreviewMessage(body, "Reading file...");
-    // Big logs/CSVs must not be pulled into memory whole: read at most the
-    // preview budget and tell the user the view is partial.
     var byteLimited = blob.size > PREVIEW_BYTE_LIMIT;
     var source = byteLimited ? blob.slice(0, PREVIEW_BYTE_LIMIT) : blob;
     context.byteLimited = byteLimited;
@@ -267,8 +255,6 @@ function showPreviewModal(fileName, ext, blob, path) {
     "This type cannot be rendered in the browser. Download the file to open it with its own application.");
 }
 
-/* Office documents (docx/xlsx/pptx) arrive as a server-rendered, escaped
- * HTML fragment: it keeps the shared shell but uses a light document page. */
 function showOfficePreviewModal(fileName, html) {
   var shell = openDrivePreviewShell({ title: fileName, badge: "office" });
   var page = drivePreviewElement("div", "gb-preview-office");

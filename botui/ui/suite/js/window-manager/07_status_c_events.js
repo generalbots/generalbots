@@ -1,4 +1,3 @@
-/* Split from 07_status.js for #2305 (450-line limit): help/boot/exports. */
 (function (window) {
   "use strict";
   var _I = window.__GBStatusInternal || {};
@@ -64,7 +63,6 @@
     if (id) setStatus(id, detail);
   });
 
-  // Backwards-compatible bridge for the pre-#1849 Vibe event.
   document.addEventListener("gb:vibe-status", function (event) {
     var detail = event && event.detail ? event.detail : {};
     var patch = {
@@ -81,8 +79,6 @@
     registry.forEach(function (app) {
       if (app && app.id) listenApp(app.id);
     });
-    // The catalog carries the authoritative app descriptions; replay the
-    // default payload so hover help picks them up on already-open windows.
     if (window.WindowManager && window.WindowManager.openWindows) {
       window.WindowManager.openWindows.forEach(function (win) {
         if (!win || !win.id) return;
@@ -106,8 +102,6 @@
     refreshHelp(document);
     Object.keys(store).forEach(function (id) {
       if (!store[id].customText) {
-        // Default payloads follow the active locale; app-authored text is
-        // left untouched.
         var defaultText = translate("status-" + store[id].state, store[id].text);
         if (defaultText) store[id].text = defaultText;
       }
@@ -115,8 +109,6 @@
     });
   });
 
-  // Delegated hover/focus help refresh keeps data-help labels in the active
-  // locale even when a control is added after boot.
   document.addEventListener("mouseover", function (event) {
     var el = event.target && event.target.closest ? event.target.closest("[data-help]") : null;
     if (!el) return;

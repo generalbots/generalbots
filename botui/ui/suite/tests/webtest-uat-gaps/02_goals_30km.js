@@ -1,10 +1,3 @@
-/**
- * [UAT:GOALS-01] "Defina uma meta de correr 30 km por mês e acompanhe"
- * Steps exercised: (1) a 30 km goal is created with current 0;
- * (2) registering 5 km renders the 5/30 bar at ~16%.
- * Exercises the real goals modules (05_crud.createKeyResult,
- * 03_objectives.renderKeyResults) with a fetch/DOM stub.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -41,7 +34,6 @@ h.test("[UAT:GOALS-01] create a 30 km goal at zero and show 5/30 progress", func
   var ctx = makeGoals();
   h.assert(typeof ctx.app.createKeyResult === "function", "goals CRUD not loaded");
 
-  // Step 1 — the goal is created with target 30 and current 0.
   ctx.app.createKeyResult("obj-run", {
     title: "Run 30 km per month",
     target_value: 30,
@@ -55,7 +47,6 @@ h.test("[UAT:GOALS-01] create a 30 km goal at zero and show 5/30 progress", func
   h.assert(body.target_value === 30, "target is not 30: " + post.opts.body);
   h.assert(body.current_value === 0, "current is not 0: " + post.opts.body);
 
-  // Step 2 — five kilometres produce a 5 / 30 bar at roughly 16%.
   var html = ctx.app.renderKeyResults([
     { title: "Run 30 km per month", current_value: 5, target_value: 30 },
   ]);

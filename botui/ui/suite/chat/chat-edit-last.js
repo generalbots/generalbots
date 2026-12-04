@@ -1,9 +1,4 @@
 "use strict";
-/**
- * Chat — ↑ on an empty composer recalls the last message you sent so it can be
- * edited and sent again (assistant shell behaviour, ported to the windowed
- * chat). Never fires while a mention/suggestion dropdown is open.
- */
 
 (function () {
   function lastUserText() {
@@ -30,11 +25,11 @@
     var text = lastUserText();
     if (!text) return false;
     input.value = text;
-    try { input.dispatchEvent(new Event("input", { bubbles: true })); } catch (error) { /* ignore */ }
+    try { input.dispatchEvent(new Event("input", { bubbles: true })); } catch (error) {   }
     try {
       input.focus();
       input.setSelectionRange(text.length, text.length);
-    } catch (error) { /* selection unsupported */ }
+    } catch (error) {   }
     return true;
   }
 

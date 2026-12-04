@@ -1,4 +1,3 @@
-/* Mail app — split from mail/mail.js for #1731 */
 
   function initMail() {
     initFolderHandlers();
@@ -6,10 +5,6 @@
     document.body.removeEventListener("change", handleCheckboxChange);
     document.body.addEventListener("change", handleCheckboxChange);
 
-    // The desktop shell injects the Mail fragment after htmx's initial pass,
-    // so its hx-get buttons are not bound. Process the injected window before
-    // triggering the first folder load; otherwise the list stays on its
-    // loading spinner forever.
     if (typeof htmx !== "undefined") {
       var win = document.getElementById("window-body-mail");
       if (win) htmx.process(win);
@@ -109,8 +104,6 @@
       .then(function (res) {
         if (res && Array.isArray(res.suggestions) && res.suggestions.length) {
           var chips = res.suggestions.map(function (s) {
-            // #2953: model-produced text is untrusted; escape it before it
-            // becomes markup, otherwise an <img> tracking pixel can load.
             var safeJs = window.GBMailSanitize
               ? window.GBMailSanitize.escapeJsAttr(s)
               : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -127,7 +120,6 @@
         }
       })
       .catch(function (err) {
-        /* Best-effort smart-reply suggestions; compose remains fully usable. */
         console.debug("[gb-mail] Smart reply fetch failed:", err);
       });
   }
@@ -160,7 +152,6 @@
           var mine = res.nudges.filter(function (n) { return n.email_id === emailId; });
           if (mine.length) {
             banner.innerHTML = mine.map(function (n) {
-              // #2953: never interpolate raw API values into an HTML string.
               var escape = window.GBMailSanitize
                 ? window.GBMailSanitize.escapeText
                 : function (v) {
@@ -181,7 +172,6 @@
         }
       })
       .catch(function (err) {
-        /* Best-effort nudge suggestions; inbox remains usable without them. */
         console.debug("[gb-mail] Nudge fetch failed:", err);
       });
   }
@@ -197,15 +187,10 @@
         if (banner) banner.innerHTML = "";
       })
       .catch(function (err) {
-        /* Best-effort nudge dismiss; UI is already updated optimistically. */
         console.debug("[gb-mail] Nudge dismiss failed:", err);
       });
   }
 
-  // A meeting invitation is a normal email with `Meeting: <title>` in the
-  // subject and `When: YYYY-MM-DDTHH:MM` in the body. Offering Accept in the
-  // message pane lets the recipient put it on their own calendar without a
-  // separate compose/meeting dialog.
   function injectMeetingAction() {
     var view = document.querySelector("#mail-content .mail-content-view");
     if (!view || view.dataset.meetingChecked) return;
@@ -228,9 +213,6 @@
     button.dataset.meetingStart = when[1];
     button.dataset.meetingEnd = when[2] || "";
     button.dataset.eventId = eventId ? eventId[1] : "";
-    // The organizer's address is carried on the Reply action by the message
-    // fragment; reuse it for the RSVP so accepting an invite answers the
-    // sender, not an address parsed out of rendered prose.
     var reply = actions.querySelector("[data-reply-from]");
     if (reply) {
       var raw = reply.getAttribute("data-reply-from") || "";
@@ -249,9 +231,6 @@
     actions.appendChild(decline);
   }
 
-  // RSVP back to the organizer so accepting an invite is a two-way calendar
-  // transaction, as in a real collaboration suite. The calendar event is
-  // already local; this answer goes to the address on the original message.
   function sendMeetingRsvp(button, token, accepted) {
     var to = button.dataset.organizer || "";
     var accounts = window.MailAccounts || [];
@@ -395,9 +374,6 @@
     }
   });
 
-  // Reply/Forward from the message pane must use the JSON compose modal:
-  // the old inline hx-post form omitted account_id and got a 415. The
-  // capture-phase listener runs before htmx's delegated click handler.
   (function () {
     function senderAddress(raw) {
       var value = String(raw || "").trim();
@@ -424,15 +400,10 @@
       var sub = document.getElementById("compose-subject");
       if (to) to.value = forward ? "" : (replyAll || senderAddress(from));
       if (sub) sub.value = subject;
-      // #3075 — "Reply all" answers the sender and carries the other
-      // recipients in Cc. Every value here is a bare address, so the
-      // `type=email` validation accepts it and the send API parses it.
       var ccField = document.querySelector('#compose-form input[name="cc"]');
       if (ccField) ccField.value = forward ? "" : replyCc;
       var ccRow = document.querySelector("#compose-form .cc-bcc");
       if (ccRow && replyCc) ccRow.style.display = "flex";
-      // #3075 — the reply keeps the original Message-ID so the recipient's
-      // client files it in the same conversation.
       var thread = document.getElementById("compose-in-reply-to");
       if (thread) thread.value = forward ? "" : inReplyTo;
     }, true);

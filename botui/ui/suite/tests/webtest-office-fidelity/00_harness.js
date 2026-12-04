@@ -1,11 +1,3 @@
-/**
- * Core harness for the #2457 offline Office-fidelity harness.
- *
- * Ordered modules, counters, assertions, shared-vm loader and a report that
- * also prints the feature-coverage matrix derived from recorded test results.
- * A local logger is used because the browser-side gbLog global is absent in
- * Node. No file outside this directory is written by this suite.
- */
 "use strict";
 
 var fs = require("fs");
@@ -34,7 +26,6 @@ function record(name, kind, fn) {
 function test(name, fn) { record(name, "RUNTIME", fn); }
 function staticTest(name, fn) { record("[STATIC] " + name, "STATIC", fn); }
 
-/** A confirmed, documented degradation: fn must ASSERT the degraded shape. */
 function knownBug(name, fn) {
   try {
     fn();
@@ -84,7 +75,6 @@ function sourceHas(relPath, pattern, msg) {
   assert(new RegExp(pattern).test(readRepo(relPath)), msg || relPath + " must contain " + pattern);
 }
 
-/** Load several ordered scripts into ONE fresh vm context. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {

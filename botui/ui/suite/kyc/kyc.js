@@ -6,7 +6,6 @@ var certificates=[];
 var currentTab='verifications';
 var selectedSignDoc=null;
 
-// #2521 — the shared skeleton is js/gb-app-kit.js; this app keeps no copy of it.
 var kit = window.GBAppKit;
 function gbT(key,fallback){ return typeof window.gbT==='function'?window.gbT(key,fallback):fallback; }
 function escapeHtml(str){ return kit.escapeHtml(str); }
@@ -22,9 +21,6 @@ function switchTab(tab,btn){
     });
 }
 
-// #3080 — the API reports the KYC state machine statuses (pending,
-// under_review, incomplete, liveness_required, approved, rejected, expired);
-// counting only 'verified'/'failed' showed 0 regardless of the data.
 function updateStats(){
     var pending=verifications.filter(function(v){return ['pending','under_review','incomplete','liveness_required'].indexOf(v.status)>=0}).length;
     var verified=verifications.filter(function(v){return v.status==='approved'}).length;
@@ -121,8 +117,6 @@ async function loadCertificates(){
     if(data){certificates=Array.isArray(data)?data:[];renderCertificates()}
 }
 
-// #3080 — a terminal KYC decision is never implicit: the reviewer confirms,
-// and the request carries `confirmed: true` (the API refuses it otherwise).
 function confirmDecision(message, onConfirm){
     if(window.GBModal && typeof window.GBModal.confirm==='function'){ window.GBModal.confirm(message, onConfirm); return; }
     if(window.confirm(message)) onConfirm();

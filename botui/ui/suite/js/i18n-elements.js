@@ -1,6 +1,3 @@
-/* Element and page translation (data-i18n attributes) for the suite i18n
-   runtime. Split out of i18n.js so every module stays under the 450-line
-   limit; behaviour is unchanged. Loaded right after i18n.js. */
 (function () {
   "use strict";
   var shared = window.__gbI18nShared || {};
@@ -22,13 +19,9 @@
     if (key) {
       const params = elementParams(element);
       const value = t(key, params);
-      // A missing catalogue entry returns the key. Keep the authored English
-      // text in that case instead of replacing it with a raw identifier.
       if (value !== key) element.textContent = value;
     }
 
-    // Opt-in HTML translation for strings that intentionally carry markup
-    // (e.g. a link inside a sentence). Only catalogue content is injected.
     const htmlKey = element.getAttribute("data-i18n-html");
     if (htmlKey) {
       const value = t(htmlKey, elementParams(element));
@@ -53,8 +46,6 @@
       if (value !== ariaLabelKey) element.setAttribute("aria-label", value);
     }
 
-    // #3007 — <optgroup>/<option> keep their visible text in the `label`
-    // attribute, which data-i18n (textContent) cannot reach.
     const labelKey = element.getAttribute("data-i18n-label");
     if (labelKey) {
       const value = t(labelKey);

@@ -1,14 +1,9 @@
 "use strict";
 
-// GB Sidebar Conversations (#1188): rendering and loading of the chat
-// history list in the left bar. Extracted from sidebar.js to respect the
-// file size budget; sidebar.js keeps thin delegators.
 
 window.GBSidebarConvos = window.GBSidebarConvos || {};
 
 (function (mod) {
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -33,7 +28,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     }
   }
 
-  // Kept local: uses the sidebar module's authToken() helper.
   function authHeaders() {
     var h = {};
     var token = authToken();
@@ -73,7 +67,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     list.querySelectorAll(".chat-sidebar-conv-item").forEach(function (el) {
       var match = el.getAttribute("data-session-id") === sessionId;
       el.classList.toggle("active", match);
-      // #3007 — announce the current conversation to assistive tech as well.
       var open = el.querySelector(".chat-sidebar-conv-open");
       if (open) {
         if (match) open.setAttribute("aria-current", "true");
@@ -91,12 +84,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     var item = document.createElement("div");
     item.className = "chat-sidebar-conv-item";
     item.setAttribute("data-session-id", session.session_id);
-    // Carry the real ISO timestamp so the history grouping/search module
-    // can bucket by updated_at even after this node is re-rendered.
     if (session.updated_at) item.setAttribute("data-ts", session.updated_at);
-    // #3007 — the row's primary action is a real <button> (keyboard reachable
-    // and Enter/Space activatable). The lock/rename/delete buttons stay
-    // siblings instead of nesting inside it (axe nested-interactive).
     item.innerHTML =
       '<button type="button" class="chat-sidebar-conv-info chat-sidebar-conv-open">' +
       '<span class="chat-sidebar-conv-name"></span>' +
@@ -161,8 +149,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     return item;
   }
 
-  /// Deletes the conversation, its messages and its container folder, then
-  /// refreshes the rail. Used by the hover button and the context menu.
   mod.deleteConversation = function (sessionId, item) {
     if (!sessionId) return;
     if (!(window.GBModal||{confirm:confirm}).confirm("Delete this conversation and its workspace files?")) {
@@ -220,8 +206,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     var lockedToggle = document.createElement("button");
     lockedToggle.type = "button";
     lockedToggle.className = "chat-sidebar-conv-locked-toggle";
-    // #1982 — a themed SVG instead of the padlock emoji, which ignored the
-    // palette and rendered differently on every platform.
     lockedToggle.innerHTML =
       '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -244,8 +228,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       empty.className = "chat-sidebar-history-empty";
       empty.textContent = t("sidebar-no-conversations", "No conversations yet");
       list.appendChild(empty);
-      // #1682 — the locked entry must stay reachable when every conversation
-      // is locked (otherwise the user can never unlock one).
       list.appendChild(lockedToggleButton());
       return;
     }
@@ -273,8 +255,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
   }
 
   mod.loadHistory = function () {
-    // A refresh requested while another is in flight must not be dropped:
-    // queue it so lock/rename/delete actions always re-render afterwards.
     if (historyLoading) { historyPending = true; return; }
     var list = document.getElementById("chatConversations");
     if (!list) return;
@@ -314,17 +294,12 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
 
   mod.openConversation = function (sessionId) {
     if (!sessionId) return;
-    // Reuse the open chat window: this opens the conversation as a TAB in the
-    // existing window instead of spawning a second window (#1439 regression).
     var hasChatWindow = !!(
       window.WindowManager &&
       typeof WindowManager.getWindow === "function" &&
       WindowManager.getWindow("chat")
     );
     if (hasChatWindow) {
-      // The tab label must say WHICH conversation this is: a hard-coded
-      // "Conversation" left every history tab indistinguishable (#2219-family
-      // chat navigation review).
       var nameEl = document.querySelector(
         '.chat-sidebar-conv-item[data-session-id="' + sessionId + '"] .chat-sidebar-conv-name'
       );

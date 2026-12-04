@@ -1,7 +1,5 @@
 "use strict";
 
-// VM file attachments — inline and window preview.
-// Split out of the former 70_vm_attachments module for #1731; globals unchanged.
 
 function vmAuthFetch(url, init) {
   if (typeof vmFetchAuthenticated === "function") return vmFetchAuthenticated(url, init);
@@ -38,8 +36,6 @@ function vmFetchBlobUrl(url, box) {
   });
 }
 
-// #1672 — inline preview inside the attachment card. The frame is created
-// lazily on the first click; nothing is fetched while the card is idle.
 function vmToggleInlinePreview(card, url, path, convId) {
   if (!card) return;
   var existing = card.querySelector(".gb-attachment-inline");

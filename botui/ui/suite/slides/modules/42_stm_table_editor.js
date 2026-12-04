@@ -1,6 +1,4 @@
 "use strict";
-/* Slides table & media authoring (#2487) — in-canvas cell editing, structural
- * table operations and a single-step undo/redo scoped to table edits. */
 (function () {
   var STM = window.SlidesTableMedia = window.SlidesTableMedia || {};
   var state = {

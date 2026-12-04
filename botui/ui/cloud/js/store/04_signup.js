@@ -28,9 +28,6 @@ function closeEmbeddedSignup() {
   if (iframe) iframe.src = 'about:blank';
 }
 
-// #2812 — only accept the handoff from the configured login origin, and only
-// once: the short-lived state cookie is consumed on receipt. A wildcard
-// postMessage target on the sender is useless if this origin check is absent.
 function gbTrustedLoginOrigin(origin) {
   var allowed = [window.location.origin];
   try { if (window.GB_LOGIN_URL) allowed.push(new URL(window.GB_LOGIN_URL, window.location.origin).origin); } catch (_) {}

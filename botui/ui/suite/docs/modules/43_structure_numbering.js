@@ -1,13 +1,4 @@
 "use strict";
-/* Docs long-document structure (#2426), multilevel heading numbering.
- *
- * Numbering is bound to the paragraph style (h1..h6). A level can be decimal
- * (1, 1.1, 1.1.1) or legal (1., 1.1., 1.1.1.). Deeper levels restart under a
- * new higher-level heading unless that level is set to "continue previous";
- * an explicit restart marker on a heading restarts numbering at that heading.
- * The computed label is stored in data-gb-num and rendered in a non-editable
- * .gb-num-label span, so it survives re-serialisation and export.
- */
 (function (window) {
   var NS = window.DocsStructure;
   if (!NS) return;
@@ -19,20 +10,16 @@
   }
   NS.headingLevel = levelOf;
 
-  /* Pure formatter, also used by the offline harness. */
   NS.formatLevel = function (counters, level, scheme) {
     var parts = [];
     for (var i = 1; i <= level; i++) parts.push(String(counters[i] || 0));
     return scheme === "legal" ? parts.join(".") + "." : parts.join(".");
   };
 
-  /* records: [{level, restart}] in document order → labels in the same order. */
   NS.computeNumbering = function (records, config) {
     var levels = (config && config.levels) || NS.defaultConfig().levels;
     var restartPerSection = !config || config.restartPerSection !== false;
     var counters = {};
-    /* A "continue previous" level resumes the earlier list verbatim: both its
-     * sequence counter and the parent prefix it started under. */
     var resumePrefix = {};
     for (var c = 1; c <= LEVELS; c++) counters[c] = 0;
     return (records || []).map(function (record) {
@@ -89,16 +76,12 @@
     });
   }
 
-  /* The heading title without the generated number, kept as an attribute so
-   * cross-reference fields can show "text only" without parsing rendered HTML. */
   function cleanTitle(heading) {
     var clone = heading.cloneNode(true);
     clearLabels(clone);
     return (clone.textContent || "").trim();
   }
 
-  /* Render the labels on a clone; called both by applyNumbering() and by the
-   * update-all pass so the numbering is always fresh before fields resolve. */
   NS.renderNumbering = function (root) {
     var headings = walk(root);
     var labels = NS.computeNumbering(recordsOf(headings), NS.config());
@@ -132,7 +115,6 @@
     return !!heading && !!heading.getAttribute && heading.getAttribute("data-gb-num-restart") === "1";
   }
 
-  /* Mark the heading containing the caret as a restart point, then renumber. */
   NS.restartHere = function () {
     var a = NS.getArticle();
     var sel = NS.selection();

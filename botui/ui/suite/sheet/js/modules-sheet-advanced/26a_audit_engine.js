@@ -1,6 +1,4 @@
 "use strict";
-/* Sheet advanced module: 26a_audit_engine — evaluator half of the bounded local
-   formula stepper (#2491). Uses the parser from 26_audit_eval.js. */
 (function () {
   var I = window.__SheetAuditEvalInternals;
   var text = I.text;

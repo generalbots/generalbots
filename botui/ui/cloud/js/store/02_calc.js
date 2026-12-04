@@ -4,7 +4,6 @@ let selectedLLMPrice = 0;
 function selectProfile(profile) {
   currentProfile = profile;
   document.querySelectorAll('.calc-prof-btn').forEach(b => b.classList.toggle('active', b.dataset.profile === profile));
-  // Estimator: auto-select + mark the recommended server size for this profile
   const p = PROFILE_RECS[profile];
   const rec = p && p.rec;
   document.querySelectorAll('.calc-vps-btn').forEach(btn => {
@@ -147,7 +146,6 @@ function submitCalculator() {
     return;
   }
 
-  // Get active LLM provider if selected
   const llmCard = document.querySelector('.calc-llm-card.selected');
   const provider = llmCard ? llmCard.dataset.provider : null;
   const aiList = [];
@@ -155,11 +153,10 @@ function submitCalculator() {
     aiList.push(provider.charAt(0).toUpperCase() + provider.slice(1) + ' Tokens');
   }
 
-  // Build the unified payload structure expected by cloud-checkout.js
   const payloadObj = {
     plan: 'private-cloud',
     period: 'monthly',
-    storage: parseInt(storage.val || '0') + 50, // 50GB included base
+    storage: parseInt(storage.val || '0') + 50,  
     vps: vps.val,
     gpu: gpu.val,
     phone: phone.val,

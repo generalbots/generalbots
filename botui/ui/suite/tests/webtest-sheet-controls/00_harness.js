@@ -1,10 +1,3 @@
-/**
- * Sheets enterprise controls — offline test harness (#2437).
- * Run with: node botui/ui/suite/tests/webtest-sheet-controls.js
- *
- * Loads the eight REAL shipped control modules into one vm sandbox with stubbed
- * window/document/localStorage/gbT. No production file is modified or copied.
- */
 "use strict";
 
 var fs = require("fs");
@@ -51,8 +44,6 @@ function moduleSource(fileName) {
   return readFile(MODULE_DIR + fileName);
 }
 
-/* Deterministic stand-in for gbT: interpolate catalog-style fallbacks so that
- * level/banner helpers are observable without hardcoding translated text. */
 function gbT(key, fallback, params) {
   var text = String(fallback == null ? key : fallback);
   if (params) {

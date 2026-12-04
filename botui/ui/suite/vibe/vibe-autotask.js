@@ -1,9 +1,3 @@
-/**
- * Legacy fallback for when the real AgentLoop (window.VibeRun.start) is
- * unavailable. #820 — this must NOT fabricate a fake plan. It reports the
- * failure honestly so the user retries against the AgentLoop instead of
- * seeing invented "Project Setup" / "Database Schema" nodes.
- */
 function callAutotask(intent) {
     vibeAddMsg("system", "🔌 AgentLoop unavailable — could not start a Vibe run.");
     vibeAddMsg(

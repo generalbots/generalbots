@@ -1,13 +1,10 @@
 "use strict";
-/* Advanced charting — colour-blind-safe palettes and contrast checks (#2490). */
 
 (function () {
-  // Okabe–Ito: eight colours distinguishable under the common CVD types.
   const CVD = [
     "#0072B2", "#E69F00", "#009E73", "#D55E00",
     "#CC79A7", "#56B4E9", "#F0E442", "#000000",
   ];
-  // Dark-surface high-contrast set: light marks with one warm accent.
   const CONTRAST = [
     "#56B4E9", "#F0E442", "#FFFFFF", "#E69F00",
     "#CC79A7", "#009E73", "#D55E00", "#94A3B8",
@@ -71,7 +68,6 @@
     }).join("");
   }
 
-  // A mark outline is added when its fill is too close to the chart surface.
   function outline(hex, surface) {
     return contrastRatio(hex, surface || "#0F172A") >= 3 ? "none" : pickText(hex === surface ? "#0F172A" : surface || "#0F172A");
   }

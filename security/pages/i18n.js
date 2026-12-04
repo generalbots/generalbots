@@ -1,14 +1,3 @@
-/*
- * Security bulletin catalogue loader (#2716).
- *
- * Contract: every user-visible string in the bulletin pages is a data-i18n
- * key. Catalogues live in ../lang/<locale>.json next to this script's parent
- * directory, so pages may be mounted at any depth. PT-BR is the authoritative
- * locale; `en` is the second locale; the remaining catalogues may lag, but a
- * missing key always falls back through en -> pt-BR and never renders a
- * `[key]` placeholder. When no catalogue loads at all, the inline PT-BR text
- * authored in the HTML remains on screen.
- */
 (function () {
   "use strict";
 
@@ -53,7 +42,6 @@
         return normalize(stored);
       }
     } catch {
-      /* storage disabled: fall back to the browser locale */
     }
     return normalize(window.navigator.language);
   }
@@ -117,7 +105,6 @@
     try {
       window.localStorage.setItem(storageKey, locale);
     } catch {
-      /* locale still works for this page through the ?lang= query string */
     }
 
     var base = catalogBase();

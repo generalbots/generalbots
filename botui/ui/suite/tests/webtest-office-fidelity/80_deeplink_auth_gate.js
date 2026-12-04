@@ -1,28 +1,3 @@
-/**
- * Anonymous Drive deep-link regression guard (offline, no browser/server).
- *
- * A deep link resolves apps from `window.APPS_REGISTRY`, which 01_registry.js
- * filters for anonymous visitors. Before the fix, `drive` was absent so the
- * fallback hxGet became `/suite/partials/drive.html` — a file that does not
- * exist — leaving a blank window stuck on "Application loading...".
- *
- * The fix asks the registry whether a *known* app was withheld by the
- * anonymous gate and, when it was, injects a localized login prompt using two
- * catalogue keys that already ship in all eight locales. Unknown ids keep the
- * legacy partial fallback; preview gating and authenticated deep links are
- * untouched.
- *
- * Probes:
- *   (a) openDeepLink checks known + auth-withheld BEFORE any fetch;
- *   (b) the registry exports the same predicate it uses for its own filter;
- *   (c) runtime: withheld drive → zero fetches, login prompt injected;
- *   (d) runtime: authenticated drive → real partial still fetched;
- *   (e) runtime: unknown id → legacy fallback still fetched;
- *   (f) no new i18n key, no locale edit, pinned literals and APIs survive.
- *
- * GB_DEEPLINK_PROBE_ROOT can point at a /tmp tree for mutation probes without
- * touching the repository. The driver owns issue closure and live browser UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -138,7 +113,6 @@ h.staticTest("#2944 non-vacuity: small modules, pinned APIs and required guard",
     "this guard must be required by the fidelity runner");
 });
 
-/** Deterministic WindowManager sandbox: no DOM, no network, no server. */
 function makeWindow(withheld, filteredIds) {
   var state = { fetchCalls: [], opened: [], injected: [] };
   var full = [

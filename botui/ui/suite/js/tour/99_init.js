@@ -1,4 +1,3 @@
-/* Guided tour engine — public API and boot (3/3, last). */
 (function (window) {
   "use strict";
 

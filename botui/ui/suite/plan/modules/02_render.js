@@ -1,14 +1,11 @@
-/* Plan app — module 2/4: Kanban, Gantt and list renderers (split from plan/plan.js for #1731) */
 
 (function (app) {
   "use strict";
   const { STATUSES, PRIORITIES, $, el, today, fmtDate, daysBetween, clamp, Store } = app;
 
-  // Linked lazily — provided by the editor/actions module, resolved on first call.
   const promptNewTask = (...args) => app.promptNewTask(...args);
   const openTaskEditor = (...args) => app.openTaskEditor(...args);
 
-  // #1978 — a themed SVG in an element (el() appends strings as text nodes).
   function iconEl(name) {
     const span = document.createElement("span");
     span.className = "gb-icon";
@@ -200,7 +197,6 @@
               class: "plan-row-del",
               onclick: function (ev) {
                 ev.stopPropagation();
-                // #2297 — themed confirm instead of the blocking native dialog.
                 GBModal.confirm(window.gbT ? window.gbT("plan-confirm-delete-task", "Delete task?") : "Delete task?", function () {
                   Store.removeTask(t.id);
                 });

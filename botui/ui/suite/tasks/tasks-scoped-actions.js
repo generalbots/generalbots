@@ -71,21 +71,15 @@ async function cancelTask(taskId) {
 function showDetailedView(taskId) {
   addAgentLog("info", `[TASK] Opening detailed view for task #${taskId}...`);
 
-  // For now, just reload the task details
-  // In the future, this could open a modal or new page with more details
   loadTaskDetails(taskId);
   showToast("Detailed view loaded", "info");
 }
 
-// =============================================================================
-// TASK LIFECYCLE
-// =============================================================================
 
 function onTaskCompleted(data, appUrl) {
   const title = data.title || data.message || "Task";
   const taskId = data.task_id || data.id;
 
-  // Add to bell notifications using global GBAlerts infrastructure
   if (window.GBAlerts) {
     window.GBAlerts.taskCompleted(title, appUrl);
   }
@@ -108,7 +102,6 @@ function onTaskCompleted(data, appUrl) {
 }
 
 function showAppUrlNotification(appUrl) {
-  // Create a prominent notification for the app URL
   let notification = document.getElementById("app-url-notification");
   if (!notification) {
     notification = document.createElement("div");
@@ -155,7 +148,6 @@ function showAppUrlNotification(appUrl) {
     ">×</button>
   `;
 
-  // Auto-hide after 30 seconds
   setTimeout(() => {
     if (notification.parentElement) {
       notification.style.animation = "slideOutRight 0.5s ease forwards";
@@ -166,7 +158,6 @@ function showAppUrlNotification(appUrl) {
 
 function playCompletionSound() {
   try {
-    // Create a simple beep sound using Web Audio API
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const oscillator = audioCtx.createOscillator();
     const gainNode = audioCtx.createGain();
@@ -185,7 +176,6 @@ function playCompletionSound() {
     oscillator.start(audioCtx.currentTime);
     oscillator.stop(audioCtx.currentTime + 0.5);
 
-    // Play a second higher tone for success feel
     setTimeout(() => {
       const osc2 = audioCtx.createOscillator();
       const gain2 = audioCtx.createGain();
@@ -209,9 +199,6 @@ function onTaskFailed(task, error) {
   updateTaskCard(task);
 }
 
-// =============================================================================
-// TOAST NOTIFICATIONS
-// =============================================================================
 
 function showToast(message, type = "info", duration = 4000, onClick = null) {
   let container = document.getElementById("toast-container");
@@ -277,9 +264,6 @@ function showToast(message, type = "info", duration = 4000, onClick = null) {
   }, duration);
 }
 
-// =============================================================================
-// UTILITY FUNCTIONS
-// =============================================================================
 
 function debounce(func, wait) {
   let timeout;
@@ -319,9 +303,6 @@ function formatTime(seconds) {
   return `${hours}h ${mins}m`;
 }
 
-// =============================================================================
-// GLOBAL STYLES FOR TOAST ANIMATIONS
-// =============================================================================
 
 if (typeof taskStyleElement === "undefined") {
   var taskStyleElement = document.createElement("style");
@@ -373,5 +354,3 @@ if (typeof taskStyleElement === "undefined") {
   document.head.appendChild(taskStyleElement);
 }
 
-// Goal/pending/scheduler/monitor detail selection is handled by tasks-toasts.js
-// and tasks-scoped-selection.js with resilient DOM fallbacks.

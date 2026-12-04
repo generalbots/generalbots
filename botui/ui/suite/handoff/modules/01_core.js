@@ -1,4 +1,3 @@
-/* Handoff app — module 1/5: state, tabs and API core (split from handoff/handoff.js for #1731) */
 
 (function (app) {
 'use strict';
@@ -22,12 +21,6 @@ Object.assign(app, {
         this.loadAll();
     },
 
-    // #2959 — the suite keeps the live bearer in GBSecurity's closure /
-    // sessionStorage and chat-init deliberately purges the legacy `gb_token`
-    // localStorage key. Reading only that stale key made every handoff call
-    // carry `Authorization: Bearer null`, which auth rejected with 401 before
-    // the tenant-scoped handler ran. Prefer the canonical accessor; the legacy
-    // key stays as a fallback for standalone / older shell contexts.
     authToken() {
         if (typeof window.getGBAccessToken === 'function') {
             return window.getGBAccessToken() || null;

@@ -1,13 +1,3 @@
-/* chat/modules/78_voice_mode.js — immersive voice surface (live or turn-based).
- *
- * The voice button in the composer opens a centered panel with a live
- * waveform: bars follow the microphone level while listening, switch to a
- * speech-like animation while the assistant talks, and pulse while the answer
- * is generated. The status line reports the real transport: "Live voice" only
- * after 76_voice_duplex.js connected to BotModels, otherwise the explicit
- * "Turn-based voice (duplex unavailable)" fallback label. Closing the panel
- * ends voice mode and releases the microphone in one action.
- */
 "use strict";
 
 (function () {
@@ -170,8 +160,6 @@
     else close();
   });
 
-  // The duplex transport publishes the recognised user text; show it until the
-  // bot reply replaces it, without adding new DOM ids or classes.
   window.addEventListener("gb-voice-transcript", function (event) {
     var overlay = document.getElementById("gbVoiceMode");
     if (!overlay || !event.detail || !event.detail.text) return;
@@ -183,7 +171,5 @@
     if (overlay) overlay.dataset.transcript = "";
   });
 
-  // A one-shot microphone recording also gets the visual feedback, but the
-  // duplex panel only opens for the continuous mode above.
   window.GBVoiceMode = { open: open, close: close };
 })();

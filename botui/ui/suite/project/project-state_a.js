@@ -1,11 +1,6 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("project");
-// Top-level `var` (not `let`/`const`) — the window manager re-injects app
-// scripts every time the Projects window opens, and `let`/`const` throw
-// "Identifier has already been declared" on the second injection.
 var currentView = 'gantt';
 var currentZoom = 'week';
-// #2092 — user-facing strings go through the shared catalogue; the English
-// literal stays as the authored fallback.
 function projectT(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
@@ -70,8 +65,6 @@ function fitGanttToScreen() {
 }
 
 function toggleDetailsPanel() {
-    // #2954 — a stale click or a late async continuation can reach this after
-    // the app window (and #details-panel) was removed. Fail closed.
     const panel = document.getElementById('details-panel');
     if (!panel) return;
     panel.classList.toggle('collapsed');
@@ -79,7 +72,6 @@ function toggleDetailsPanel() {
 
 async function loadProjectData(projectId) {
     currentProjectId = projectId;
-    // #2954 — #project-app can be gone when a late fetch resolves after close.
     const appRoot = document.querySelector('.project-app');
     if (appRoot) appRoot.classList.add('has-project');
     document.getElementById('add-task-btn').disabled = false;
@@ -118,7 +110,6 @@ async function loadProjectData(projectId) {
     }
 }
 
-/* Resolve a task's assigned_to (Vec<Uuid>) into resource names. */
 function assigneeNames(task) {
     const ids = task.assigned_to || task.assignedTo || [];
     if (!ids || !ids.length) return '-';
@@ -430,7 +421,6 @@ function showTaskDetail(taskId) {
             </div>
         </div>
     `;
-    // #2954 — the detail panel may have been removed with the app window.
     const detailsPanel = document.getElementById('details-panel');
     if (detailsPanel) detailsPanel.classList.remove('collapsed');
 }

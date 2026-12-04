@@ -1,7 +1,4 @@
-/* Dashboards app — split from dashboards/dashboards.js for #1731 */
 
-  // DATA SOURCES
-  // =============================================================================
 
   async function loadDataSources() {
     try {

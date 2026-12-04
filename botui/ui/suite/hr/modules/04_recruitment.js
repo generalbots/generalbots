@@ -1,10 +1,8 @@
-/* HR app — module 4/6: recruitment and payroll/training actions (split from hr/hr.js for #1731) */
 
 (function (app) {
 'use strict';
 const { fetchApi, esc, showFeedback, loadStats, loadTraining, loadPayroll } = app;
 
-// Linked lazily — loadPerformance is defined by a module loaded after this one.
 const loadPerformance = (...args) => app.loadPerformance(...args);
 
 let jobsData = [];
@@ -65,7 +63,6 @@ grid.innerHTML = `
 }
 
 function postJob() {
-// #2297 — themed modal input: the native prompt blocks the whole desktop.
 GBModal.prompt('Job title / position:', async function (position) {
 if (!position) return;
 const department = document.getElementById('empDeptFilter') ? document.getElementById('empDeptFilter').value : '';
@@ -127,7 +124,6 @@ function startReview() {
 }
 
 function addCourse() {
-  // Three fields, asked one at a time — each answered in the themed modal.
   GBModal.prompt('Course name:', function (course) {
     if (!course) return;
     GBModal.prompt('Provider:', '', function (provider) {

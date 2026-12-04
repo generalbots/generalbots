@@ -1,7 +1,4 @@
 "use strict";
-/* Slides Insert hub — catalog of insertables and local preferences (#2428).
- * Every visible label is resolved through gbT; keywords are search metadata,
- * not UI chrome. Geometry defaults are canvas pixels at scale 1. */
 
 function siT(key, fallback, params) {
   return typeof window.gbT === "function"
@@ -25,7 +22,6 @@ var SI_CATEGORIES = [
   { id: "reuse", key: "slides-insert-cat-reuse", fallback: "Reuse from deck" },
 ];
 
-/* Local, vendored SVG path data — no CDN, no remote URL. */
 var SI_GLYPHS = {
   check: "M20 6 9 17l-5-5",
   star: "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.9 6.9-1z",
@@ -49,7 +45,6 @@ function siAdd(id, category, key, fallback, kind, keywords, extra) {
   }, extra || {}));
 }
 
-/* Layouts. The server accepts exactly these six ids (botslides::layouts). */
 siAdd("layout-title", "layouts", "slides-insert-layout-title", "Title slide", "layout", "title cover", { glyph: "title", w: 960, h: 540, layout: "title" });
 siAdd("layout-content", "layouts", "slides-insert-layout-content", "Title and content", "layout", "body content", { glyph: "content", layout: "content" });
 siAdd("layout-two-column", "layouts", "slides-insert-layout-two-column", "Two columns", "layout", "two column split", { glyph: "two-col", layout: "two_column" });
@@ -57,7 +52,6 @@ siAdd("layout-section", "layouts", "slides-insert-layout-section", "Section head
 siAdd("layout-image", "layouts", "slides-insert-layout-image", "Image highlight", "layout", "photo picture", { glyph: "image", layout: "image" });
 siAdd("layout-blank", "layouts", "slides-insert-layout-blank", "Blank", "layout", "empty", { glyph: "blank", layout: "blank" });
 
-/* Text. Options are rendered data-driven by the preview pane. */
 var SI_TEXT_OPTIONS = [
   { type: "textarea", name: "text", key: "slides-insert-text-label", fallback: "Text", placeholderKey: "slides-insert-text-placeholder", placeholderFallback: "Type text to insert", value: "" },
 ];
@@ -67,7 +61,6 @@ siAdd("text-caption", "text", "slides-insert-text-caption", "Caption", "text", "
 siAdd("text-quote", "text", "slides-insert-text-quote", "Quote", "text", "blockquote citation", { glyph: "quote", w: 420, h: 110, fontSize: 22, style: "italic", options: SI_TEXT_OPTIONS });
 siAdd("text-code", "text", "slides-insert-text-code", "Code block", "text", "source monospace", { glyph: "code", w: 420, h: 150, fontSize: 14, mono: true, options: SI_TEXT_OPTIONS });
 
-/* Media. Drive paths are resolved to a public link with the existing Files API. */
 var SI_IMAGE_OPTIONS = [
   { type: "url", name: "url", key: "slides-insert-url-label", fallback: "Image URL", placeholderKey: "slides-insert-url-placeholder", placeholderFallback: "https://example.com/image.png", value: "" },
   { type: "drive", name: "drivePath", key: "slides-insert-drive-label", fallback: "Drive file path", placeholderKey: "slides-insert-drive-placeholder", placeholderFallback: "/folder/photo.png", value: "" },
@@ -84,7 +77,6 @@ siAdd("media-drive", "media", "slides-insert-media-drive", "Image from Drive", "
 siAdd("media-upload", "media", "slides-insert-media-upload", "Upload image", "image", "upload local file", { glyph: "upload", w: 420, h: 260, options: SI_IMAGE_OPTIONS });
 siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "video", "movie mp4 link", { glyph: "video", w: 480, h: 270, options: SI_IMAGE_OPTIONS });
 
-/* Shapes use the existing shape_type field of /api/slides/element/add. */
 [["rectangle", "slides-insert-shape-rectangle", "Rectangle", "rect square"],
  ["rounded", "slides-insert-shape-rounded", "Rounded rectangle", "rounded corners"],
  ["circle", "slides-insert-shape-circle", "Ellipse", "circle oval"],
@@ -97,7 +89,6 @@ siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "vi
   siAdd("shape-" + s[0], "shapes", s[1], s[2], "shape", s[3], { glyph: s[0], w: 180, h: 110, shapeType: s[0] });
 });
 
-/* Icons are local SVG glyphs inserted as text so the server needs no new type. */
 [["check", "slides-insert-icon-check", "Check", "check tick ok"],
  ["star", "slides-insert-icon-star", "Star icon", "star favourite"],
  ["heart", "slides-insert-icon-heart", "Heart", "heart like"],
@@ -114,7 +105,6 @@ siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "vi
   siAdd("icon-" + s[0], "icons", s[1], s[2], "icon", s[3], { glyph: s[0], w: 72, h: 72, fontSize: 44 });
 });
 
-/* Charts. */
 [["bar", "slides-insert-chart-bar", "Bar chart", "bar columns"],
  ["line", "slides-insert-chart-line", "Line chart", "line trend"],
  ["pie", "slides-insert-chart-pie", "Pie chart", "pie circle"],
@@ -130,7 +120,6 @@ var SI_TABLE_OPTIONS = [
 ];
 siAdd("table-grid", "tables", "slides-insert-table-grid", "Table", "table", "grid rows columns", { glyph: "table", w: 420, h: 220, options: SI_TABLE_OPTIONS });
 
-/* Diagrams are composed from several shape elements in one placement. */
 [["flow", "slides-insert-diagram-flow", "Flow chart", "flow process steps"],
  ["timeline", "slides-insert-diagram-timeline", "Timeline", "timeline dates"],
  ["org", "slides-insert-diagram-org", "Org chart", "organisation hierarchy"],
@@ -139,7 +128,6 @@ siAdd("table-grid", "tables", "slides-insert-table-grid", "Table", "table", "gri
   siAdd("diagram-" + s[0], "diagrams", s[1], s[2], "diagram", s[3], { glyph: s[0], w: 520, h: 260, diagram: s[0] });
 });
 
-/* Equations are plain text (Unicode maths), so no new renderer is needed. */
 [["emc", "slides-insert-equation-emc", "Mass–energy", "E = mc^2", "E = m c²"],
  ["quadratic", "slides-insert-equation-quadratic", "Quadratic formula", "x = (-b ± √Δ)/2a", "x = (−b ± √Δ) / 2a"],
  ["pythagoras", "slides-insert-equation-pythagoras", "Pythagoras", "a^2 + b^2 = c^2", "a² + b² = c²"],
@@ -149,7 +137,6 @@ siAdd("table-grid", "tables", "slides-insert-table-grid", "Table", "table", "gri
   siAdd("equation-" + s[0], "equations", s[1], s[2], "equation", s[3], { glyph: "equation", w: 380, h: 80, fontSize: 26, formula: s[4], formulaKey: s[1] + "-value" });
 });
 
-/* Fields compute their value at insert time; no user-facing literal is hardcoded. */
 [["slide-number", "slides-insert-field-slide-number", "Slide number", "number page"],
  ["date", "slides-insert-field-date", "Date", "date today"],
  ["author", "slides-insert-field-author", "Author", "author name"],
@@ -159,7 +146,6 @@ siAdd("table-grid", "tables", "slides-insert-table-grid", "Table", "table", "gri
   siAdd("field-" + s[0], "fields", s[1], s[2], "field", s[3], { glyph: "field", w: 220, h: 50, fontSize: 14, field: s[0], valueKey: s[1] + "-value" });
 });
 
-/* Local preferences: recent ids and favourites (never stored in the deck). */
 var SI_STORE_RECENT = "slides_insert_recent";
 var SI_STORE_FAVORITES = "slides_insert_favorites";
 
@@ -174,7 +160,7 @@ function siReadStore(key) {
 }
 
 function siWriteStore(key, values) {
-  try { window.localStorage.setItem(key, JSON.stringify(values)); } catch (e) { /* storage disabled */ }
+  try { window.localStorage.setItem(key, JSON.stringify(values)); } catch (e) {   }
 }
 
 function siRecentIds() { return siReadStore(SI_STORE_RECENT); }

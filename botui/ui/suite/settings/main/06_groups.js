@@ -1,6 +1,3 @@
-/* Settings module 06b: group management.
-   #2307 — split from 06_users_groups.js to stay under the 450-line limit.
-   Shared helpers come from S._ugCommon (published by 06_users_groups.js). */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;

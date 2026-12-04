@@ -1,8 +1,3 @@
-/**
- * Invariants that windowing must not change (RUNTIME), plus labelled [STATIC]
- * source assertions for CSS/HTML/device criteria and reported KNOWN BUGs.
- * No production file is modified by this harness.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -20,7 +15,6 @@ function windowed(count, height) {
   return E;
 }
 
-/* ------------------------------------------------------- RUNTIME invariants */
 h.test("persistence is session-scoped, fixed-clock and capped at 500 entries", function () {
   var E = D.fresh();
   var S = E.sandbox;
@@ -96,7 +90,6 @@ h.test("finalizeStreaming removes the bubble via the virtualizer and clears turn
   h.equal(E.dom.messages.getAttribute("aria-busy"), null, "transcript busy flag removed");
 });
 
-/* -------------------------------------------- [STATIC] source-only criteria */
 h.staticTest("visualViewport keyboard bridge is shipped in shell and chat", function () {
   h.sourceHas("js/mobile-viewport.js", "window\\.visualViewport", "shell reads visualViewport");
   h.sourceHas("js/mobile-viewport.js", "addEventListener\\(\"resize\"", "shell listens to viewport resize");
@@ -146,11 +139,7 @@ h.staticTest("[STATIC] single mobile media intake sheet is shipped", function ()
   h.note("criterion 3 of #2516: one 44px Camera/Photos/File/Voice sheet");
 });
 
-/* --------------------------------------------------------------- KNOWN BUGs */
 h.test("short turns keep exact placeholder height and do not jump the reader", function () {
-  /* Regression for the former 24px placeholder floor: a <24px message was
-   * inflated to 24px; the accumulated drift skipped anchor compensation when it
-   * passed a viewport and the reader jumped. Placeholders now keep exact h. */
   var E = D.fresh();
   var c = E.dom.messages;
   var V = E.window.GBChatVirtual;
@@ -185,9 +174,6 @@ h.test("chat boot defers optional modules instead of blocking on all of them", f
     + " (criterion 5, scroll-up during a stream, is RUNTIME-proven in 20_scroll.js)");
 });
 
-/* Regression for the evidence mapping itself: the boot-split KNOWN BUG must be
- * attributed to criterion 4 (3G first token), not criterion 5 (#2014 scroll
- * intent). A wrong mapping makes the per-criterion closure table misleading. */
 h.staticTest("[REGRESSION] #2516 boot gap maps to criterion 4; criterion 5 stays runtime-proven", function () {
   var src = h.readFile("tests/webtest-ui-chat-mobile/30_invariants.js");
   h.assert(src.indexOf("criterion 4 of #2516 remains open: progressive/deferred module split") >= 0,

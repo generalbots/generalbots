@@ -1,17 +1,4 @@
 "use strict";
-/* Minutes — meeting minutes engine.
- *
- * Features:
- *   - Meeting metadata: title, date, attendees, agenda
- *   - Notes with timestamps
- *   - Action items: who, what, when, status
- *   - Decisions: log of formal decisions
- *   - Auto-summary: extract decisions and action items from text
- *   - Export to Markdown / DOCX
- *   - Search across meetings
- *
- * Public: window.Minutes
- */
 (function (window) {
   const STORAGE_KEY = "gb-minutes-meetings";
 

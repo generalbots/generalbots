@@ -1,8 +1,4 @@
 "use strict";
-/* Docs language tools — local spellcheck with reviewable suggestions (#2484).
- *
- * Words are compared against the built-in list, the user dictionary, any
- * enabled example domain list and the local glossary. No network request. */
 
 (function () {
   var NS = window.DocsLang;

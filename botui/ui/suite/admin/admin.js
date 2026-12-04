@@ -1,9 +1,4 @@
-/* Admin Module JavaScript */
 
-/**
- * Set active navigation item in admin sidebar
- * @param {HTMLElement} el - The clicked navigation element
- */
 function setActiveNav(el) {
     document.querySelectorAll('.admin-nav .nav-item').forEach(item => {
         item.classList.remove('active');
@@ -11,9 +6,6 @@ function setActiveNav(el) {
     el.classList.add('active');
 }
 
-/**
- * Toggle mobile sidebar visibility
- */
 function toggleAdminSidebar() {
     const sidebar = document.querySelector('.admin-sidebar');
     if (sidebar) {
@@ -21,9 +13,6 @@ function toggleAdminSidebar() {
     }
 }
 
-/**
- * Load dashboard template as fallback when HTMX fails
- */
 document.addEventListener('htmx:responseError', function(e) {
     if (e.detail.target.id === 'admin-content') {
         const template = document.getElementById('dashboard-template');
@@ -33,9 +22,6 @@ document.addEventListener('htmx:responseError', function(e) {
     }
 });
 
-/**
- * Close mobile sidebar when clicking outside
- */
 document.addEventListener('click', function(e) {
     const sidebar = document.querySelector('.admin-sidebar');
     const menuToggle = document.querySelector('.admin-menu-toggle');
@@ -47,31 +33,19 @@ document.addEventListener('click', function(e) {
     }
 });
 
-/**
- * Handle keyboard navigation for admin panel
- */
 document.addEventListener('keydown', function(e) {
-    // Close sidebar on Escape
     if (e.key === 'Escape') {
         const sidebar = document.querySelector('.admin-sidebar');
         if (sidebar && sidebar.classList.contains('open')) {
             sidebar.classList.remove('open');
         }
         
-        // Also close any open modals
         document.querySelectorAll('.modal[open]').forEach(modal => {
             modal.close();
         });
     }
 });
 
-/**
- * Confirm dangerous actions
- * @param {string} message - Confirmation message
- * @param {Function} [onConfirm] - Called when confirmed
- * @param {Function} [onCancel] - Called when cancelled
- * @returns {void}
- */
 function confirmAction(message, onConfirm, onCancel) {
     var msg = message || 'Are you sure you want to perform this action?';
     if (window.GBModal && typeof window.GBModal.confirm === 'function') {
@@ -84,11 +58,6 @@ function confirmAction(message, onConfirm, onCancel) {
     if (typeof onCancel === 'function') onCancel();
 }
 
-/**
- * Format bytes to human readable string
- * @param {number} bytes - Number of bytes
- * @returns {string} - Formatted string (e.g., "1.5 GB")
- */
 function formatBytes(bytes) {
     if (bytes === 0) return '0 Bytes';
     const k = 1024;
@@ -97,11 +66,6 @@ function formatBytes(bytes) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-/**
- * Format date to relative time
- * @param {string|Date} date - Date to format
- * @returns {string} - Relative time string
- */
 function formatRelativeTime(date) {
     const now = new Date();
     const past = new Date(date);

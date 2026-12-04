@@ -1,12 +1,4 @@
 "use strict";
-/* Generated-app frame source (#2028 / #2107) — zero-dependency unit test.
- * run: node tests/app_frame_source.test.js
- *
- * The desktop webview's page origin is a custom scheme (`tauri://localhost`),
- * whose hostname reads `localhost`. A hostname-only loopback test called that
- * page loopback, so the inline document was refused and the card kept the
- * unreachable `http://127.0.0.1:8081` URL ("App could not be reached").
- */
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
@@ -51,7 +43,6 @@ function loadAppFrame(pageHref, serverOrigin) {
 const payload = { url: SANDBOX_URL, title: "Weather" };
 const payloadWithInline = { url: SANDBOX_URL, title: "Weather", html_base64: "PGgxPmhpPC9oMT4=" };
 
-/* ── page classification table ─────────────────────────────────────────── */
 
 const pages = [
   ["tauri://localhost/suite/desktop.html", false, true],
@@ -71,7 +62,6 @@ pages.forEach(function (row) {
     "desktopAssetOrigin(" + pageHref + ") = " + row[2]);
 });
 
-/* ── desktop asset origins: inline doc first, then the sidecar origin ───── */
 
 ["tauri://localhost/suite/desktop.html", "asset://localhost/suite/desktop.html",
   "http://tauri.localhost/suite/desktop.html"].forEach(function (pageHref) {
@@ -84,7 +74,6 @@ pages.forEach(function (row) {
     "loopback 8081 URL is rewritten to the sidecar origin on " + pageHref);
 });
 
-/* ── real loopback pages keep the URL untouched ─────────────────────────── */
 
 ["http://localhost:3000/chat", "http://127.0.0.1:5858/suite/desktop.html"].forEach(function (pageHref) {
   const frame = loadAppFrame(pageHref);
@@ -92,7 +81,6 @@ pages.forEach(function (row) {
   check(frame.frameSource(payload, pageHref) === SANDBOX_URL, "loopback URL unchanged on " + pageHref);
 });
 
-/* ── a remote page cannot reach loopback: use the inline document ───────── */
 
 const remote = loadAppFrame("https://beiner.generalbots.org/drive");
 check(remote.prefersInline(payload, "https://beiner.generalbots.org/drive") === true,
@@ -102,7 +90,6 @@ check(remote.frameSource(payload, "https://beiner.generalbots.org/drive") === nu
 check(remote.frameSource({ url: "https://cdn.example/app.html" }, "https://beiner.generalbots.org/drive")
   === "https://cdn.example/app.html", "non-loopback URL is loaded as-is");
 
-/* ── configured shell origin wins over the 127.0.0.1:8080 default ───────── */
 
 const configured = loadAppFrame("tauri://localhost/suite/desktop.html", "http://127.0.0.1:5858/");
 check(configured.frameSource(payload, "tauri://localhost/suite/desktop.html")

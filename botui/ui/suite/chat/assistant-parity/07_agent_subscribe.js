@@ -1,13 +1,3 @@
-/* Assistant parity — subscription-agent vocabulary and locked Agent switch.
- *
- * Chat already hydrates `sub:<provider>` entries from /api/ai-accounts in
- * chat-model-picker.js, groups them in 02_model_dock.js and owns the Agent
- * switch in 46_chat_controls.js / chat-agent-mode.js. This module adds only the
- * missing pieces: assistant's engine-name vocabulary, the per-agent enabled
- * models (`sub:<provider>/<model>`) and the rule that a subscription model
- * holds the Agent switch on. It never opens a second socket or replaces the
- * native model picker.
- */
 "use strict";
 (function () {
   var P = (window.GBChatAssistantParity = window.GBChatAssistantParity || {});
@@ -26,17 +16,15 @@
         var all = window.GBShared.auth.headers();
         Object.keys(all).forEach(function (key) { h[key] = all[key]; });
       }
-    } catch (error) { /* fall through */ }
+    } catch (error) {   }
     try {
       var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
         (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
         sessionStorage.getItem("gb-access-token") || "";
       if (token) h.Authorization = "Bearer " + token;
-    } catch (error) { /* anonymous chat */ }
+    } catch (error) {   }
     return h;
   }
-  /* Each tier is a function so the catalogue key stays literal at the gbT
-   * call site (the i18n gate scans those call sites). */
   var NAMES = {
     local: [
       function () { return t("chat-vm-engine-local-short", "Local"); },
@@ -133,7 +121,7 @@
     try {
       if (value) localStorage.setItem(storageKey(), JSON.stringify(value));
       else localStorage.removeItem(storageKey());
-    } catch (error) { /* private window */ }
+    } catch (error) {   }
   }
   function controls() {
     return window.GBChatControls || null;
@@ -246,7 +234,7 @@
           window.gbLinkedAgents = linked;
           linked.forEach(fetchModels);
         })
-        .catch(function () { /* linked agents are optional */ });
+        .catch(function () {   });
       return;
     }
     linked.forEach(fetchModels);
@@ -264,11 +252,8 @@
           .filter(Boolean);
         addModels(agentGroup(), account.provider, enabled);
       })
-      .catch(function () { /* model list is optional; the plain sub:<id> stays */ });
+      .catch(function () {   });
   }
-  /* 10i_accounts.js equivalent: chat's chat-model-picker already reads
-   * /api/llm/accounts and installs `acct:` options. Derive the normalized
-   * account list from those options instead of issuing a second request. */
   function accountsFromPicker() {
     var picker = select();
     var result = [];
@@ -297,8 +282,6 @@
       var picker = select();
       if (!picker) return P;
       picker.addEventListener("change", sync);
-      /* 46_chat_controls.js creates the panel on gb-chat-ready: re-apply the
-       * lock once the real checkbox exists. */
       window.addEventListener("gb-chat-ready", sync);
       window.addEventListener("gb:auth:login", function () {
         hydrated = Object.create(null);

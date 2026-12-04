@@ -1,6 +1,4 @@
 "use strict";
-/* #2458 — time, timezone, keyboard layout and locale controls for the OS
- * appliance. Gated OS API calls; a DOM event surfaces NTP status for UAT. */
 (function (window, document) {
   function t(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
   function id(x) { return document.getElementById(x); }
@@ -18,7 +16,7 @@
       document.dispatchEvent(new CustomEvent("gb:time-change", {
         detail: { setting: setting, value: value, ok: !!body.ok }
       }));
-    }).catch(function () { /* web mode has no OS backend */ });
+    }).catch(function () {   });
   }
   function ntpStatus(synchronized) {
     var el = id("osClockWarning");
@@ -28,8 +26,6 @@
   }
   function init() {
     document.addEventListener("gb:ntp-status", function (e) { ntpStatus(!!(e.detail && e.detail.synchronized)); });
-    // #2458/#2467 — first-run step 0 persists its locale choices before
-    // provisioning starts.
     document.addEventListener("gb:first-run-complete", function (e) {
       var s = e.detail || {};
       if (s.timezone) set("timezone", s.timezone);

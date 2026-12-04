@@ -1,27 +1,5 @@
 "use strict";
-/* docs authoring module — tables & images (split from 09_authoring, #1145).
- * References/citations/equations live in 10_references.js.
- */
 "use strict";
-/* docs authoring module — tables, images, citations (references).
- *
- * The docs editor is a single contenteditable <article>. This module adds the
- * three authoring primitives a professional document needs that the base
- * editor lacks:
- *
- *   insertTable(rows, cols)  — an editable table at the caret
- *   insertImage(url, alt)    — an <img> at the caret
- *   addReference(...)        — append a bibliography entry (persists in the
- *                              document itself, so it round-trips with save)
- *   insertCitation(index)    — a [n] marker that links to the reference
- *
- * Equations are intentionally out of scope here: they need a math renderer
- * (KaTeX/MathJax) which is not vendored, and the project forbids CDN assets.
- *
- * Public API (window.DocsAuthoring):
- *   insertTable, openTableModal, insertImage, openImageModal,
- *   addReference, insertCitation, openReferences, closeReferences
- */
 (function (window) {
   var CSS_ID = "gb-docs-authoring-css";
   var panel = null;
@@ -103,7 +81,6 @@
     document.head.appendChild(style);
   }
 
-  /* Insert a DOM node at the caret, then place the caret after it. */
   function insertNodeAtCaret(node) {
     var a = article();
     if (!a) return false;
@@ -124,7 +101,6 @@
     return true;
   }
 
-  /* ---- Tables ---- */
   function buildTable(rows, cols) {
     var table = document.createElement("table");
     table.className = "docs-table";
@@ -186,7 +162,6 @@
     };
   }
 
-  /* ---- Images ---- */
   function insertImage(url, alt) {
     if (!url) return;
     var img = document.createElement("img");
@@ -220,7 +195,6 @@
     };
   }
 
-  /* ---- Citations / references ---- */
 
   ensureCss();
   function insertLink() {

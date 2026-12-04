@@ -1,5 +1,4 @@
 "use strict";
-/* #2342 (partial) — persistent engineer status strip: connection, bot/session, model, turn state. */
 (function () {
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -108,7 +107,6 @@
   function update() {
     var strip = ensureStrip();
     if (!strip) return;
-    // Read phase: every displayed value before the first write.
     var conn = connectionInfo();
     var connItem = strip.querySelector(".gb-chat-es-conn");
     var bot = currentBot();
@@ -117,7 +115,6 @@
     var modelInfo = currentModelInfo();
     var model = modelInfo.label || "—";
     var turn = turnInfo();
-    // Write phase: no layout reads below.
     if (connItem) connItem.dataset.state = conn.key;
     text(document.getElementById("chatStatusConnText"), conn.label);
     text(document.getElementById("chatStatusBot"), bot);

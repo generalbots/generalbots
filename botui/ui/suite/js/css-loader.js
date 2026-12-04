@@ -1,7 +1,3 @@
-/**
- * CSS Lazy Loader - Efficient on-demand stylesheet loading
- * Prevents duplicate loads and handles caching automatically
- */
 const CSSLoader = (function () {
     const loadedStyles = new Set();
     const loadingPromises = new Map();

@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets print, reporting and scheduled delivery (#2438) — page-by-page
- * browser preview. The exported helpers are pure so pagination, repeated
- * titles and header/footer fields can be verified without a browser. */
 
 (function () {
   var C = window.SheetReportingCore;

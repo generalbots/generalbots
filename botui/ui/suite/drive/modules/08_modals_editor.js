@@ -1,7 +1,5 @@
-/* Drive Module v2.0 — 08 Modals (editor): revoke/copy link, editor, new bot. */
 "use strict";
 
-// Split from 08_modals.js for #1731. Loaded right after the modals file.
 
 async function revokeShareLink(token, path) {
     if (!token) return;
@@ -10,7 +8,7 @@ async function revokeShareLink(token, path) {
             try {
                 window.GBModal.confirm(gbT("drive-revoke-this-link-anyone-holding-it-will-lose-acc", "Revoke this link? Anyone holding it will lose access immediately."), "Confirm", function () { resolve(true); }, function () { resolve(false); });
                 return;
-            } catch (e) { /* fall through */ }
+            } catch (e) {   }
         }
         resolve(false);
     });

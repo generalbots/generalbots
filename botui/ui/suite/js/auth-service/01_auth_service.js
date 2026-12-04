@@ -1,7 +1,3 @@
-/**
- * Authentication Service Module
- * Handles login, logout, token management, and user session state
- */
 
 (function (window, document) {
   "use strict";
@@ -52,8 +48,6 @@
     init() {
       this.loadStoredUser();
       this.setupTokenRefresh();
-      // NOTE: Interceptors are now handled centrally by security-bootstrap.js
-      // No need to set up duplicate fetch interceptors here
     }
 
     loadStoredUser() {
@@ -89,11 +83,7 @@
       }
     }
 
-    // NOTE: setupInterceptors is deprecated - auth headers are now handled
-    // centrally by security-bootstrap.js which loads before any app code.
-    // This ensures ALL fetch, XHR, and HTMX requests get auth headers automatically.
     setupInterceptors() {
-      // Interceptors handled by security-bootstrap.js
       gbLog.debug("[AuthService] Fetch interceptors delegated to GBSecurity");
     }
 

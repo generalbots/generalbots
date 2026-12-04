@@ -1,8 +1,3 @@
-/**
- * RUNTIME assertions for the shipped render integration (36) and live range
- * binding (31) that feeds it. Determinism is proven by calling the REAL
- * renderSvg twice under a fixed clock and comparing the emitted SVG strings.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -20,7 +15,6 @@ function svgFor(type, options, analysis, data, labels) {
   return def;
 }
 
-// ── renderSvg determinism and structure (36) ────────────────────────────
 test("renderSvg emits a deterministic, accessible SVG frame", function () {
   var def = svgFor("waterfall");
   var first = e.charting.renderSvg(def, 480, 300);
@@ -86,7 +80,6 @@ test("t() resolves gbT first, then SheetI18n, then the English fallback", functi
   }
 });
 
-// ── local chart store (36) ───────────────────────────────────────────────
 test("addLocal uses the fixed clock/random and marks the chart local-only", function () {
   var before = e.charting.localCharts().length;
   var added = e.charting.addLocal(svgFor("pareto"));
@@ -109,7 +102,6 @@ test("local charts are keyed by sheet id and worksheet index", function () {
   assert(typeof e.bodyHandlers["htmx:afterSwap"] === "function", "htmx listener not registered");
 });
 
-// ── dynamic range binding (31) ───────────────────────────────────────────
 function gridRows(rows) {
   var cells = e.makeMap([]);
   Object.keys(rows).forEach(function (key) { cells.set(key, { value: rows[key] }); });
@@ -147,8 +139,6 @@ test("a range expands when rows are added without changing the definition", func
   e.setGrid({ cells: cells });
   var def = rangeDef("A1:B6");
   var before = e.data.model(def);
-  /* The still-empty fifth row inside the range gets a synthetic row-number
-   * label and null data; filling it later expands the bound chart in place. */
   deep(before.labels, ["North", "South", "East", "West", "6"]);
   deep(before.series[0].data, [10, 20, 30, 40, null]);
   cells.set("5,0", { value: "Central" });
@@ -184,8 +174,6 @@ test("empty ranges stay finite end to end", function () {
   e.setGrid({ cells: e.makeMap([]) });
   var def = rangeDef("A1:B3");
   var model = e.data.model(def);
-  /* Observed: an all-empty label column is treated as data, so bindRange
-   * synthesises row-number labels; no series values are produced. */
   deep(model.labels, ["1", "2", "3"]);
   deep(model.values, []);
   var svg = e.charting.renderSvg(def, 480, 300);

@@ -1,12 +1,3 @@
-/**
- * Offline harness for the #2485 docs NAV slice (nav pane, bookmarks, quick
- * parts, autotext). Run with: node botui/ui/suite/tests/webtest-docs-nav.js
- *
- * Loads the shipped IIFEs 19_nav_core, 20_nav_pane, 22_bookmarks,
- * 23_quickparts and 24_nav_init into ONE shared vm sandbox. The DOM stub in
- * ./01_dom implements exactly the surface those modules touch. Clock, uid,
- * storage, caret and translator are fixed for deterministic assertions.
- */
 "use strict";
 
 var fs = require("fs");
@@ -48,8 +39,6 @@ function deepEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-// Synchronous thenable: dialog promise chains resolve inside a test instead
-// of leaking unresolved microtasks into the report.
 function SyncPromise(executor) {
   var self = this;
   this._settled = false;

@@ -1,4 +1,3 @@
-// Projector State
     let projectorState = {
         isOpen: false, contentType: null, source: null, options: {},
         currentSlide: 1, totalSlides: 1, currentImage: 0, totalImages: 1,
@@ -6,8 +5,6 @@
         lineNumbers: true, wordWrap: false
     };
 
-    // Icon contract (#3167): every control icon is inline SVG from GBIcons,
-    // never an emoji glyph. Falls back to nothing if the set is unavailable.
     function projectorIcon(name, size) {
         return window.GBIcons ? window.GBIcons.html(name, size || 16) : "";
     }
@@ -158,7 +155,7 @@
         const slideContainer = document.createElement('div');
         slideContainer.className = 'slide-container';
         slideContainer.id = 'slide-container';
-        const slideImg = document.createElement('img'); // each slide converted to image
+        const slideImg = document.createElement('img');  
         slideImg.className = 'slide-content';
         slideImg.id = 'slide-content';
         slideImg.src = `${data.source_url}?slide=1`;
@@ -204,8 +201,6 @@
         fetch(data.source_url)
             .then(res => res.text())
             .then(text => {
-                // #2745 — fetched markdown is untrusted; parseMarkdown builds HTML
-                // from regex replacements without escaping `<`. Sanitize before innerHTML.
                 const parsed = parseMarkdown(text);
                 wrapper.innerHTML =
                     window.GBSanitize && typeof window.GBSanitize.html === 'function'

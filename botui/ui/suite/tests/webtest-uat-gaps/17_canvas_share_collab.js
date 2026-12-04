@@ -1,12 +1,3 @@
-/**
- * [UAT:CANVAS-05] "Share this canvas so a teammate can edit it with me"
- * Steps exercised: (1) the Share/Collaborate controls report the real link,
- * the real collaborator audience and the real connection state (not a static
- * hint); (2) a local edit is broadcast to a second browser and that browser's
- * move is applied to the first canvas through the shipped collab hooks.
- * Drives real canvas modules 02 (loadCollaborators) and 04 (shareCanvas,
- * toggleCollaborate, initCollab) with fetch/GBCollab/GBModal DOM stubs.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -74,7 +65,6 @@ h.test("[UAT:CANVAS-05] share reports real state and a second browser's edit is 
   });
   var app = ctx.app;
 
-  // Step 1 - the controls report the real link, audience and session state.
   app.toggleCollaborate();
   return flush().then(function () {
     var msg = ctx.alerts[ctx.alerts.length - 1] || "";
@@ -105,7 +95,6 @@ h.test("[UAT:CANVAS-05] share reports real state and a second browser's edit is 
     h.assert(ctx.copied[0].indexOf("designs%2Flanding.draw") !== -1,
       "Share link does not carry the drawing identity: " + ctx.copied[0]);
 
-    // Step 2 - connect the real collab hooks, then edit and receive a remote move.
     app.initCollab();
     h.assert(ctx.connectCalls.length === 1 && ctx.connectCalls[0].app === "canvas",
       "collaboration session did not connect");
@@ -126,7 +115,6 @@ h.test("[UAT:CANVAS-05] share reports real state and a second browser's edit is 
     h.assert(app.elements[0].x === 70 && app.elements[0].y === 30,
       "second browser's move was not reflected on the first canvas");
 
-    // An unsaved canvas reports its real state instead of a fake link.
     var unsaved = makeSharedCanvas({ people: [] });
     unsaved.app.toggleCollaborate();
     return flush().then(function () {

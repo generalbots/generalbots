@@ -1,7 +1,3 @@
-/**
- * RUNTIME + KNOWN BUG tests executing the REAL shipped js/gb-search.js.
- * The search bar is the browser face of GET /api/ui/search (unified_search.rs).
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -120,8 +116,6 @@ test("#2505: the empty-result panel escapes the typed query", function () {
 });
 
 test("#2505 regression: clearing a query below the minimum cancels the stale search", function () {
-  // onInput() clears the pending debounce before the length guard, so a short
-  // query can no longer resurrect results from a previous longer query.
   var f = fx.create();
   f.mountSearch();
   f.searchQuery("termination");

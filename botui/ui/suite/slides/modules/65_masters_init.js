@@ -1,6 +1,4 @@
 "use strict";
-/* Slides masters (#2429) — layer 3d: toolbar wiring and dialog assembly.
- * Everything opened here is local only; nothing is persisted to the server. */
 (function (window) {
   var M = (window.GBSlidesMasters = window.GBSlidesMasters || {});
   var bound = false;

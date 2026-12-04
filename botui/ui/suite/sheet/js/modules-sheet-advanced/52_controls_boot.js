@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — tab shell, toolbar wiring and public
- * facade. All modules are local-only previews; boot never contacts a server. */
 
 (function () {
   var C = window.SheetControls;

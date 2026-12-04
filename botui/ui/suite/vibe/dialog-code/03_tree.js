@@ -1,9 +1,7 @@
-/* Vibe Code dialog — split from vibe/vibe-dialog-code.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__code;
     var D = window.VibeDialogs;
-    /* ------------------------------------------------- file ops */
 
     function displayName(path) {
         var clean = String(path).replace(/\/+$/, "");
@@ -11,10 +9,6 @@
         return segs[segs.length - 1] || clean;
     }
 
-    // Build a hierarchical tree from the backend's recursive flat paths
-    // (`src/`, `src/main.py`, `index.js`). Returns a root node whose
-    // `folders` map holds subdirectories and whose `files` array holds the
-    // full relative path of each file leaf.
     function buildTree(paths) {
         var root = { folders: {}, files: [] };
         paths.forEach(function (p) {
@@ -64,8 +58,6 @@
             row.innerHTML = '<span class="vibe-arrow" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("chevronRight", 12) : "") + '</span>' + M.folderIcon() +
                 '<span class="vibe-file-name">' + D.esc(key) + "</span>";
             var arrow = row.querySelector(".vibe-arrow");
-            // #1395 — preserve expansion state across loadFiles() re-renders
-            // (after save / project switch) keyed by full folder path.
             var folderPath = node._path ? node._path + "/" + key : key;
             row.setAttribute("data-folder", folderPath);
             var expanded = !!M.state.expandedFolders[folderPath];
@@ -81,8 +73,6 @@
             });
             list.appendChild(row);
             list.appendChild(childWrap);
-            // Render the folder's descendants directly into its child block;
-            // collapsing the folder hides the whole block at once.
             child._path = folderPath;
             M.renderTree(child, childWrap, depth + 1);
         });

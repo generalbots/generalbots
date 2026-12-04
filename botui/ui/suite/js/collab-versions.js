@@ -1,22 +1,5 @@
 "use strict";
-/* GBCollabVersions — shared version-history panel for every collaboration app.
- *
- * Backed by the generic REST API at /api/collab/versions. Apps snapshot their
- * serialized content on save (deduped by content hash server-side) and open
- * this panel to browse/restore/name prior states. Restore is append-only:
- * the backend inserts a NEW current version rather than mutating history.
- *
- * Public API (window.GBCollabVersions):
- *   snapshot({ resourceType, resourceId, content, name })  — POST a snapshot
- *   open({ resourceType, resourceId, title, onRestore })    — open the panel
- *   close()                                                 — close it
- *
- * `onRestore(content)` is called with the restored document content so the
- * app can replace its editor and re-save (never called automatically).
- */
 (function (window) {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -164,11 +147,6 @@
       });
   }
 
-  /* #GHSA-pg7j-pqpj-87m3 — a version's content is attacker-influenced (any
-   * collaborator may create one) and every app hands it to an HTML sink. HTML
-   * snapshots are allowlisted here, before any callback sees them; deck JSON and
-   * plain text are left intact so structured restores keep working. Callbacks
-   * still sanitize their own sink (slides-collab.js), so this is depth. */
   function sanitizeRestoredContent(content) {
     var value = String(content === null || content === undefined ? "" : content);
     if (!/^\s*</.test(value)) return content;
@@ -181,10 +159,6 @@
 
   function doRestore(id) {
     var restore = function () {
-      // #3058 — restoring used to fetch the old snapshot and hand it to the app
-      // without ever making it current, so history stayed at N versions and a
-      // reload brought the pre-restore document back. The append-only endpoint
-      // creates the new current version and records the restore in the feed.
       api("/api/collab/versions/" + encodeURIComponent(id) + "/restore", { method: "POST" })
         .then(function (detail) {
           if (typeof state.onRestore === "function") state.onRestore(sanitizeRestoredContent(detail.content));

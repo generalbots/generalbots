@@ -1,18 +1,7 @@
 "use strict";
-/* Docs advanced module: 08_comments — range-anchored threaded comments.
- *
- * Reaches sheet parity: selecting text shows a floating "💬 Comment" chip that
- * opens a comment anchored to the selected character range, and the toolbar
- * Comments button aggregates every range comment into the document-level panel
- * via include_children.
- *
- * Range comments are addressed as resourceType "docs:range" with resourceId
- * "{docId}:{start}-{end}" (global character offsets), so the shared
- * /api/collab/* backend groups them under the document (resourceType "docs").
- */
 (function () {
   var chip = null;
-  var pending = null; // { start, end } captured when the chip was shown
+  var pending = null;  
   var debounceTimer = null;
 
   function article() {

@@ -1,7 +1,3 @@
-/**
- * Deterministic, dependency-free DOM stub for the slides review-tools tests.
- * Supports only the selector shapes the eight shipped modules use.
- */
 "use strict";
 
 var DOC = null;

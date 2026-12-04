@@ -1,10 +1,4 @@
 "use strict";
-/**
- * 16c_machine_nav.js - The rail while the machine page is open, in the
- * Settings pattern: the page name, "Back to conversation" and one numbered
- * row per section. The chosen section is remembered in this browser
- * profile. Arrow keys, Home and End move between the rows.
- */
 (function () {
     var A = window.GBAssistant;
     var M = A.machine;
@@ -17,7 +11,7 @@
         try { return localStorage.getItem(KEY); } catch (e) { return null; }
     }
     function remember(id) {
-        try { localStorage.setItem(KEY, id); } catch (e) { /* storage unavailable */ }
+        try { localStorage.setItem(KEY, id); } catch (e) {   }
     }
     M.section = known(stored()) ? stored() : M.SECTIONS[0].id;
 
@@ -43,7 +37,6 @@
         mark();
     };
 
-    /* Show one section: a live one resumes the poll, the others ask once. */
     M.select = function (id) {
         M.section = known(id) ? id : M.SECTIONS[0].id;
         remember(M.section);

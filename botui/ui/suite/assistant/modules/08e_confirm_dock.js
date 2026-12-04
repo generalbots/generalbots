@@ -1,20 +1,4 @@
 "use strict";
-/**
- * 08e_confirm_dock.js - Confirm cards stay where the person can answer them.
- *
- * - While the card that asks about an engine picked in the menu is open,
- *   sending does not go out on the engine chosen before: the text and its
- *   attachments stay in the composer, the card says the message waits for
- *   the answer and takes the focus. "Continuar" sends the held message on
- *   the engine just chosen (through the remaining send checks); "Cancelar"
- *   or Escape keeps the text and sends nothing. The focus returns to the
- *   composer either way.
- * - When the view switches between the empty state and a conversation, each
- *   open `.gb-confirm` card moves above the composer that now shows instead
- *   of staying in the hidden one.
- *
- * Loaded after 05e and 08d so this check runs before theirs.
- */
 (function () {
     var A = window.GBAssistant;
 
@@ -26,7 +10,6 @@
         if (input) { input.focus(); }
     }
 
-    /* Each open card goes right above the visible composer. */
     function dockConfirms() {
         var composer = A.visibleComposer && A.visibleComposer();
         if (!composer || !composer.parentNode) { return; }
@@ -54,8 +37,6 @@
         return card && card.isConnected ? card : null;
     }
 
-    /* The send the open card holds: the composer's own send, with the text
-       and attachments it read when the person pressed Enter. */
     var held = null;
 
     function answered(card, go) {

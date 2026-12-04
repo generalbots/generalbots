@@ -1,24 +1,3 @@
-/**
- * Shell overlay hit-testing guards — issues #3184 and #3190.
- * Run with: node botui/ui/suite/tests/webtest-shell-overlays.js
- *
- * Offline, read-only static audit of the SHIPPED desktop shell sources. It
- * pins the two invariants the bugs broke:
- *
- *  #3184  The guided-tour layers cover the viewport but are never a click
- *         target: `.gb-tour-layer` / `.gb-tour-prompt-layer` keep
- *         `pointer-events: none`, and only the card surfaces
- *         (`.gb-tour-callout`, `.gb-tour-prompt`) opt back in with `auto`.
- *         The dead `gb-tour-active` body-class toggle must not come back.
- *
- *  #3190  A hidden lock screen must not paint nor hit-test: the static
- *         stylesheet carries `#gb-lock-screen[hidden]{display:none;
- *         pointer-events:none}`, the node has no opacity/visibility
- *         transition, and `ensureStyles()` runs before the node is appended.
- *
- * A computed-style / elementFromPoint assertion still belongs to browser UAT;
- * this gate only stops the source from regressing.
- */
 "use strict";
 
 var fs = require("fs");
@@ -51,7 +30,6 @@ function withoutComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-/** All declarations applied by rules whose selector list contains `selector`. */
 function declarationsFor(css, selector) {
   var text = withoutComments(css);
   var out = [];
@@ -72,7 +50,6 @@ function hasDeclaration(declarations, property, value) {
   return pattern.test(declarations);
 }
 
-/* ── #3184 — guided-tour layers are click-through ────────────────────────── */
 
 var tourCss = read(TOUR_CSS);
 
@@ -92,7 +69,6 @@ var overlayJs = read(OVERLAY_JS);
 check(overlayJs.indexOf("gb-tour-active") === -1,
   "02_overlay.js no longer toggles the unconsumed gb-tour-active class");
 
-/* ── #3190 — hidden lock screen is not painted nor clickable ─────────────── */
 
 var chromeCss = read(CHROME_CSS);
 var hiddenGuard = declarationsFor(chromeCss, "#gb-lock-screen[hidden]");

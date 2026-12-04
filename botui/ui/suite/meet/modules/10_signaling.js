@@ -1,4 +1,3 @@
-/* Meet — WebRTC signaling and peer connections. */
 (function () {
     "use strict";
     var M = window.GBMeetInternal;
@@ -10,8 +9,6 @@
 
     async function fetchIceServers() {
         try {
-            // #3046 — the handler requires the suite JWT; without it the
-            // request answered 401 and only public STUN was offered.
             var headers = {};
             try {
                 var token = typeof window.getGBAccessToken === 'function'
@@ -110,8 +107,6 @@
         const state = window._meetState;
         const pc = state.peerConnections[fromId];
         if (!pc) return;
-        // #3046 — applying an answer outside have-local-offer throws
-        // "Called in wrong state" and poisons the negotiation; ignore it.
         if (pc.signalingState !== 'have-local-offer') return;
         await pc.setRemoteDescription(new RTCSessionDescription(sdp));
     }

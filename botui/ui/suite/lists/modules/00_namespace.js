@@ -1,7 +1,4 @@
 "use strict";
-/* #2537 - shared namespace for the structured segment builder.
-   Plain script (not a module) so it works from the HTMX-injected lists
-   fragment without a bundler. Every new string goes through gbT(). */
 (function (global) {
   var ns = global.GBSegments || {};
   global.GBSegments = ns;
@@ -30,7 +27,6 @@
     while (node.firstChild) node.removeChild(node.firstChild);
   };
 
-  // A single, authoritative debounce helper so preview calls never stack.
   ns.debounce = function (fn, delay) {
     var timer = null;
     return function () {

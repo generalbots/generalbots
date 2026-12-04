@@ -1,11 +1,3 @@
-/**
- * Offline harness for #2511 office-translation verification.
- *
- * Mirrors webtest-docs-lang/00_harness.js: ordered async-capable tests,
- * assertions, real-source vm loaders and deterministic browser stubs. The REAL
- * shipped files are read from botui/ui/suite and executed - no copies, mocks of
- * the code under test, or fabricated PASS results.
- */
 "use strict";
 
 var fs = require("fs");
@@ -23,7 +15,6 @@ function log(message) {
   console.log(message);
 }
 
-/** Queue a test; the returned promise (if any) is awaited by finish(). */
 function test(name, fn) {
   QUEUE.push({ name: name, fn: fn });
 }
@@ -47,7 +38,6 @@ function fileExists(relPath) {
   return fs.existsSync(path.join(SUITE_DIR, relPath));
 }
 
-/** Deterministic clock and uid source so shipped helpers are reproducible. */
 function fixedClock() {
   function FixedDate(value) {
     return new Date(value == null ? FIXED_NOW : value);
@@ -88,7 +78,6 @@ function loadScripts(relPaths, sandbox) {
   return context;
 }
 
-/** Minimal article used by both the translate module and the language modules. */
 function makeArticle(innerHTML, docId) {
   return {
     innerHTML: innerHTML,
@@ -102,11 +91,6 @@ function makeArticle(innerHTML, docId) {
   };
 }
 
-/**
- * Execute the REAL shipped docs translation module in a vm sandbox.
- * Every browser dependency is an inert stub; network calls are captured with
- * their full JSON body so apply and undo-history seeding can be observed.
- */
 function makeTranslateFixture(options) {
   options = options || {};
   var article = makeArticle(options.html || "<p>Hello <strong>world</strong></p>",
@@ -224,7 +208,6 @@ function makeTranslateFixture(options) {
   };
 }
 
-/** Load the shipped local-language modules (glossary, variables, variants). */
 function makeLangFixture() {
   var windowStub = {
     gbT: function (key, fallback) { return fallback; },
@@ -275,7 +258,6 @@ function report() {
   process.exitCode = FAIL > 0 ? 1 : 0;
 }
 
-/** Run queued tests in registration order, then print the report. */
 function finish() {
   (async function () {
     for (var i = 0; i < QUEUE.length; i++) {

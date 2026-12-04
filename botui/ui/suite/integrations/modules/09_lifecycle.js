@@ -1,7 +1,5 @@
 "use strict";
 
-/* #2339 — make the blast radius of a revoke visible before the destructive
-   confirm, using data already present in the workspace. */
 (function (namespace) {
     function t(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;

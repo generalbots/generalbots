@@ -1,19 +1,3 @@
-/**
- * #2922 — deterministic static guard for the four Slides paths that 404'd in
- * production: `GET /api/slides/media/list`, `POST /api/slides/slide/add`,
- * `POST /api/slides/presenter/start` and `/ws/slides/:presentation_id`.
- *
- * Two halves, both literal source assertions:
- *   (1) the assembled router in botslides declares each path with the right
- *       HTTP method and handler, is installed behind the `slides` feature and
- *       is covered by an offline route-contract test that proves a real 101;
- *   (2) every shipped client caller uses that exact path, so a client/server
- *       path drift cannot ship unnoticed.
- *
- * This guard cannot prove what binary a remote host serves — that is browser
- * UAT and the driver's job. It proves the source contract the built binary is
- * produced from. No server, browser, cargo or network call is involved.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -43,7 +27,6 @@ function absent(src, needle, msg) {
     (msg || "source must not contain") + " <" + needle + ">");
 }
 
-/** A path must be declared once and immediately wired to method(handler). */
 function route(flat, path, methodAndHandler) {
   var needle = '"' + path + '"';
   var at = flat.indexOf(needle);
@@ -58,7 +41,6 @@ h.staticTest("#2922 the four required Slides paths are registered with the docum
   h.assert(src.length > 4000, "routes.rs must be the non-trivial shipped router");
   var flat = compact(src);
 
-  // Non-vacuity: this is the router builder, with many other sibling routes.
   contains(flat, "pubfnconfigure_slides_routes", "the router builder must exist");
   h.assertGreater(countIn(flat, ".route("), 30,
     "the builder must contain many sibling routes, not only the four asserted ones");
@@ -68,11 +50,9 @@ h.staticTest("#2922 the four required Slides paths are registered with the docum
   route(flat, "/api/slides/presenter/start", "post(handle_start_presenter::<D>)");
   route(flat, "/ws/slides/:presentation_id", "get(handle_slides_websocket::<D>)");
 
-  // The router runs on axum 0.7: `{name}` would be a literal segment (404).
   absent(flat, '"/ws/slides/{presentation_id}"', "axum 0.8 spelling must not be used");
   absent(flat, '"/api/slides/{id}"', "axum 0.8 spelling must not be used");
 
-  // Source declarations are worthless if the served router never installs them.
   var layers = compact(h.readRepo(SERVER_LAYERS));
   contains(layers, '#[cfg(feature="slides")]', " Slides routes are feature gated");
   contains(layers, "pub(super)fnadd_slides_routes", "add_slides_routes must exist");
@@ -97,14 +77,11 @@ h.staticTest("#2922 every shipped caller uses the exact registered path", functi
     var src = h.readRepo(entry[0]);
     h.assert(src.length > 200, "non-vacuity: non-trivial caller " + entry[0]);
     contains(src, entry[1], entry[0] + " must call the registered path");
-    // No trailing-slash or singular variant may creep back in.
     absent(src, "/api/slides/slide/add/", entry[0] + " stale slide/add path");
     absent(src, "/api/slides/media/list/", entry[0] + " stale media/list path");
     absent(src, "/api/slides/presenter/start/", entry[0] + " stale presenter/start path");
   });
 
-  // GBCollab builds the WS URL from the app name; `slides` must opt into it,
-  // otherwise the client falls back to REST presence and never upgrades.
   var collab = h.readRepo(COLLAB);
   h.assert(collab.length > 12000, "non-vacuity: collab.js is the shipped client");
   contains(collab, 'return proto + "//" + loc.host + "/ws/" + app + "/" + encodeURIComponent(docId);',
@@ -149,10 +126,6 @@ h.staticTest("#2947 the media/list preloader is gated to the Slides app", functi
   h.assert(init.length > 400, "non-vacuity: captions init module is non-trivial");
   var flat = compact(init);
 
-  // bind() installs a body-level htmx:afterSwap listener that survives the
-  // Slides window being closed. It must check the swapped element belongs to
-  // Slides before scheduling refreshAll(), otherwise every app's swaps fire
-  // GET /api/slides/media/list and log a console 404.
   contains(flat, 'document.body.addEventListener("htmx:afterSwap"',
     "the global swap listener must remain for live Slides swaps");
   contains(flat, 'if(!isSlidesNode(target))return;window.setTimeout(refreshAll,0);',
@@ -162,15 +135,11 @@ h.staticTest("#2947 the media/list preloader is gated to the Slides app", functi
   contains(flat, 'functionslidesMounted(){returnisSlidesNode(document.getElementById("slides-app"));',
     "mount detection must be anchored on the Slides app root");
 
-  // Only the gated refreshAll and the user-initiated captions button may call
-  // the endpoint; no third, unconditional caller may creep back in.
   h.assertEqual(countIn(flat, "STM.loadSlideMedia()"), 2,
     "loadSlideMedia is called only by the gated refreshAll and the captions hub");
-  // The body listener is installed once, even if Slides is reopened.
   contains(flat, 'if(!STM.captionsSwapBound){STM.captionsSwapBound=true;',
     "the global body listener must be installed only once");
 
-  // The route the gated preloader calls must still be registered (#2922).
   var routes = compact(h.readRepo(ROUTES));
   route(routes, "/api/slides/media/list", "get(handle_list_media::<D>)");
   var inventory = compact(h.readRepo(
@@ -193,8 +162,8 @@ h.test("#2947 an unrelated app's HTMX swap never calls the media/list preloader"
     renderMediaOverlay: function () {},
   };
   sandbox.document = {
-    readyState: "complete", // -> bind() runs immediately, as on a loaded window
-    getElementById: function () { return null; }, // no #slides-app in a non-Slides app
+    readyState: "complete",  
+    getElementById: function () { return null; },  
     addEventListener: function () {},
     body: {
       addEventListener: function (name, fn) {
@@ -206,7 +175,6 @@ h.test("#2947 an unrelated app's HTMX swap never calls the media/list preloader"
 
   h.assert(swapListener !== null, "the global swap listener must still be installed");
   h.assertEqual(calls, 0, "binding outside Slides must not call loadSlideMedia");
-  // Simulate an HTMX swap in Tasks/Paper/CRM: the target is not in Slides.
   swapListener({ detail: { target: { closest: function () { return null; } } } });
   h.assertEqual(timers.length, 0, "unrelated swap must not schedule a refresh");
   h.assertEqual(calls, 0, "unrelated swap must not issue GET /api/slides/media/list");

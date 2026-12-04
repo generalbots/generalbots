@@ -1,10 +1,3 @@
-/* Chat messages module: Strip leaked plans/tool-call JSON and detect embedded HTML apps. */
-// A model sometimes returns a complete HTML app instead of prose. It must
-// never be injected into the chat DOM (styles leak, scripts execute, and the
-// raw CSS/JS shows as garbage). Render it in an opaque sandboxed iframe.
-// Remove a UI-plan JSON object the model printed instead of (or in addition
-// to) the server consuming it. Handles both `__ui_plan__` and the common
-// `ui_plan` misspelling, plus the plan tail if braces are split.
 function stripClientPlan(text) {
   var raw = String(text || "");
   var marker = raw.search(/"_{0,2}ui_plan_{0,2}"\s*:/);
@@ -49,13 +42,6 @@ function inlineArtifactTitle(html) {
   return "Interactive app";
 }
 
-// Some models emit a `show_app` tool call as *text* instead of invoking it:
-// a JSON object whose arguments carry the HTML app. Recover it and render the
-// sandboxed app instead of printing the JSON (the "garbage on screen" case).
-// The model sometimes prints a tool call as text instead of (or in addition
-// to) the server executing it. `{"tool_call": true, "name": "propose_plan",
-// "arguments": {...}}` must never reach the reader; the matching surface is
-// already rendered from the CUSTOM frame.
 function stripToolCallJson(text) {
   var raw = String(text || "");
   var names = "propose_plan|show_app|ask_user|show_surface|classify_media|vm_exec";

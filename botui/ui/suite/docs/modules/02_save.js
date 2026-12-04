@@ -1,8 +1,5 @@
 "use strict";
-/* docs save — auto-save, status, AI driver */
 
-/* #GHSA-pg7j-pqpj-87m3 — shared Docs allowlist for bodies restored from the
- * offline draft. Falls back to inert text when the sanitizer is absent. */
 function sanitizeDocsDraftHtml(html) {
   if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
   return String(html === null || html === undefined ? "" : html)
@@ -37,9 +34,6 @@ function resolveDocsSaveId(id) {
   return String(docId);
 }
 function scheduleSave(id, content) {
-  // #2253 — a shared-link view has no write path: the server answers 401 for
-  // every mutating Docs route without a session, so queueing a save here would
-  // only show a spurious "saving" status.
   if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
   var docId = resolveDocsSaveId(id);
   if (!docId) {
@@ -55,9 +49,6 @@ function scheduleSave(id, content) {
       body: JSON.stringify({ id: docId, content: content })
     })
       .then(function (r) {
-        // #3010 — a role denial is not an offline document: keep no local
-        // draft for a write the server refused, and say so, instead of showing
-        // "Offline — saved locally" for a read-only collaborator.
         if (r.status === 401 || r.status === 403) {
           var denial = new Error("denied");
           denial.denied = true;
@@ -77,7 +68,6 @@ function scheduleSave(id, content) {
             action: "edit",
             payload: {}
           }).catch(function (err) {
-            /* Best-effort activity side effect after a successful save. */
             console.debug("[gb-docs] Activity record failed:", err);
           });
         }
@@ -87,7 +77,6 @@ function scheduleSave(id, content) {
             resourceId: String(docId),
             content: content
           }).catch(function (err) {
-            /* Best-effort collaboration snapshot after a successful save. */
             console.debug("[gb-docs] Collab snapshot failed:", err);
           });
         }
@@ -100,8 +89,6 @@ function scheduleSave(id, content) {
           setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
           return;
         }
-        // Offline (or server error): keep the content locally so it survives
-        // a reload and is re-synced when the browser reconnects.
         if (window.GBOfflineDraft) window.GBOfflineDraft.save(docDraftKey(docId), content);
         setSaveStatus("Offline — saved locally", true);
         if (window.GBOfflineDraft) {
@@ -111,7 +98,6 @@ function scheduleSave(id, content) {
   }, SAVE_DEBOUNCE_MS);
 }
 
-/* Restore a local draft (or flush it back to the server after reconnect). */
 function restoreDocDraft() {
   var article = getActiveArticle();
   if (!article) return;
@@ -122,7 +108,6 @@ function restoreDocDraft() {
   var draft = window.GBOfflineDraft.load(docDraftKey(docId));
   if (!draft) return;
   if (window.GBOfflineDraft.isOnline()) {
-    // Reconnected: push the draft to the server, then clear it.
     fetch("/api/docs/autosave", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -136,9 +121,6 @@ function restoreDocDraft() {
       })
       .catch(function () { setSaveStatus("Still offline — saved locally", true); });
   } else {
-    // Still offline: restore the draft into the editor so nothing is lost.
-    // A draft can have been written by a collaborator, so it is allowlisted
-    // before display and the sanitized body is what gets re-scheduled.
     var safeDraft = sanitizeDocsDraftHtml(draft.c);
     article.innerHTML = safeDraft;
     scheduleSave(docId, safeDraft);
@@ -193,15 +175,8 @@ var DocumentAIDriver = {
   }
 };
 
-// Toolbar buttons in docs.html address the active document as `current`; the
-// real id lives on the rendered view. Rewrite the parameter once per HTMX
-// request so undo/redo, TOC, track-changes and footnote actions target the
-// document the user is editing instead of a literal "current".
 document.addEventListener("htmx:configRequest", function (event) {
   var parameters = (event.detail && event.detail.parameters) || {};
-  // Sidebar panel fragments compute outline/TOC from the live editor HTML;
-  // the stored copy lags behind the autosave debounce and a Drive-opened
-  // document may not be stored yet.
   var elt = event.detail && event.detail.elt;
   var path = (elt && elt.getAttribute && elt.getAttribute("hx-post")) || "";
   if (path.indexOf("/suite/docs/fragments/") === 0) {

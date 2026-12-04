@@ -1,4 +1,3 @@
-/* Mail app — split from mail/mail.js for #1731 */
 
   function openTemplates() {
     var modal = document.getElementById("templates-modal");
@@ -120,9 +119,6 @@
         if (sig.content_html) {
           var body = document.getElementById("compose-body");
           if (body) {
-            // #2953: signatures are user-authored HTML. Strip remote fonts,
-            // stylesheets and tracking pixels before inserting them into the
-            // suite document; fail closed if the sanitizer did not load.
             var clean = window.GBMailSanitize
               ? window.GBMailSanitize.html(sig.content_html)
               : "";
@@ -139,8 +135,6 @@
     openTemplates();
   }
 
-  // #3075 — the chips are backed by the selected File objects, so the send
-  // path can actually attach them; removing a chip drops the file too.
   function pendingAttachments() {
     if (!Array.isArray(window.__mailPendingAttachments)) {
       window.__mailPendingAttachments = [];

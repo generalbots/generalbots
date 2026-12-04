@@ -1,12 +1,3 @@
-/**
- * #2426 offline verification of the shipped docs structure helpers
- * (modules 42_structure_core, 43_structure_numbering, 44_structure_fields,
- * 45_structure_captions). Pure helpers are called directly; DOM-bound helpers
- * are run against the harness fake DOM and observed through the real data
- * attributes / label nodes they write. STATIC checks document deferred scope
- * (index generation, TOC page numbers, CSL citations) without fabricating a
- * runtime result for behaviour that is not shipped in these four modules.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -15,7 +6,6 @@ var assert = h.assert;
 var readFile = h.readFile;
 var loadStructure = h.loadStructure;
 
-// ── Fixture builders (plain fake-DOM nodes, no production logic) ──────
 
 function heading(doc, tag, text, id) {
   var node = doc.createElement(tag);
@@ -50,7 +40,6 @@ function makeField(doc, targetId, kind, format) {
   return field;
 }
 
-// ── Load / export surface ─────────────────────────────────────────────
 
 test("RUNTIME #2426: four real modules load in order and export the pure API", function () {
   var f = loadStructure();
@@ -63,7 +52,6 @@ test("RUNTIME #2426: four real modules load in order and export the pure API", f
   });
 });
 
-// ── Core pure helpers (42) ────────────────────────────────────────────
 
 test("RUNTIME #2426: defaultConfig has six decimal levels and restart on", function () {
   var cfg = loadStructure().NS.defaultConfig();
@@ -122,7 +110,6 @@ test("RUNTIME #2426: setConfig delegates to the persistence store", function () 
   assert(written.key === "structureConfig" && written.value === cfg, "config must be stored under structureConfig");
 });
 
-// ── Multilevel numbering (43) ────────────────────────────────────────
 
 test("RUNTIME #2426: formatLevel renders decimal and legal labels", function () {
   var NS = loadStructure().NS;
@@ -216,7 +203,6 @@ test("RUNTIME #2426: headingLevel parses h1..h6 and ignores other tags", functio
   assert(NS.headingLevel(null) === 0, "null -> 0");
 });
 
-// ── Cross-reference fields (44) ──────────────────────────────────────
 
 var SCOPE = { id: "sec-scope", kind: "heading", number: "4.2", text: "Scope", prefix: "" };
 var FIGURE = { id: "fig-3", kind: "figure", number: "3", text: "Architecture", prefix: "Figure" };
@@ -272,7 +258,6 @@ test("RUNTIME #2426: kindLabel and captionLabel use the English fallback in Node
   assert(NS.captionLabel("table", "2") === "Table 2", "table caption label");
 });
 
-// ── Captions (45) ────────────────────────────────────────────────────
 
 test("RUNTIME #2426: captionKind defaults to figure and honours table", function () {
   var NS = loadStructure().NS;
@@ -290,7 +275,6 @@ test("RUNTIME #2426: captionHtml records kind/number/id and escapes the title", 
   assert(html.indexOf("Table 2:") >= 0, "prefix label expected");
 });
 
-// ── DOM-bound helpers exercised through the real shipped code ───────
 
 test("RUNTIME #2426: renderNumbering writes deterministic labels and spans", function () {
   var f = loadStructure();
@@ -400,7 +384,6 @@ test("RUNTIME #2426: listHtml builds a TOF from caption fields", function () {
   assert(html.indexOf("Alpha") >= 0 && html.indexOf("Gamma") >= 0, "titles must appear");
 });
 
-// ── Clearly-labelled STATIC guards for deferred scope ────────────────
 
 test("STATIC #2426: structure modules neither fabricate page numbers nor generate page fields", function () {
   var fields = readFile("docs/modules/44_structure_fields.js");

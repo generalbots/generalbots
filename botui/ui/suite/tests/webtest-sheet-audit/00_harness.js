@@ -1,15 +1,3 @@
-/**
- * Sheet formula auditing offline harness (#2491).
- *
- * Loads the nine REAL shipped audit IIFEs from modules-sheet-advanced/ into ONE
- * Node vm sandbox with stubbed window/document/gbT/localStorage/fixed clock.
- * Nothing is reimplemented: every RUNTIME assertion executes the production
- * namespaces. Deferred browser/CI/backend criteria are labelled [STATIC] source
- * assertions; observed defects are labelled KNOWN BUG and never patched here.
- *
- * DOM sentinels are code-like tokens so the i18n literal scanner has no source
- * string to report. No dynamic i18n-key concatenation is used anywhere.
- */
 "use strict";
 
 var fs = require("fs");
@@ -23,8 +11,6 @@ var MODULE_DIR = "sheet/js/modules-sheet-advanced/";
 var FIXED_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
 var FIXED_SHEET_ID = "sheet-audit-2491";
 
-/* Exact order used by sheet.html (lines 303-311). 26_audit_eval defines the
- * parser 26a_audit_engine consumes, so it MUST precede 26a. */
 var ORDER = [
   "25_audit_graph.js",
   "25a_audit_reports.js",
@@ -47,7 +33,6 @@ function source(fileName) {
   return readSuite(MODULE_DIR + fileName);
 }
 
-/* ------------------------------ engine ----------------------------------- */
 
 function makeBook() {
   return {
@@ -254,7 +239,6 @@ function createEngine() {
   };
 }
 
-/* --------------------------- test bookkeeping ---------------------------- */
 
 var PASS = 0;
 var FAIL = 0;

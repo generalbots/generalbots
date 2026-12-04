@@ -1,18 +1,10 @@
 "use strict";
-/* Docs structured document model (#2423), core namespace and local state.
- *
- * Bounded FRONTEND slice only. The projection lives in document-scoped
- * localStorage (the same pattern as the review/forms layers) and is explicitly
- * labelled "Local only — not saved to the server". Nothing here claims a real
- * DOCX/ODT round-trip, server op validation, HTML-body migration, co-editing
- * merge or 100k-word scale — those need a compiler/backend and are deferred. */
 (function (window) {
   var NS = (window.DocsModel = window.DocsModel || {});
   var PREFIX = "docs2423:";
   NS.PREFIX = PREFIX;
   NS.SCHEMA_VERSION = 1;
 
-  /* ---- i18n -------------------------------------------------------------- */
   function substitute(text, params) {
     var out = String(text == null ? "" : text);
     if (!params || typeof params !== "object") return out;
@@ -40,7 +32,6 @@
   NS.esc = esc;
   NS.localNote = function () { return tr("docs-model-note-local", "Local only — not saved to the server"); };
 
-  /* ---- identity + document-scoped storage -------------------------------- */
   function uid(prefix) {
     var tail = "";
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -88,7 +79,6 @@
   }
   NS.writeStore = writeStore;
 
-  /* ---- state ------------------------------------------------------------- */
   function defaultState() {
     return {
       doc: null,
@@ -133,14 +123,12 @@
   NS.me = function () { return rememberAuthor(NS.state.currentAuthor); };
   NS.setCurrentAuthor = function (name) { NS.state.currentAuthor = rememberAuthor(name); NS.persist(); };
 
-  /* ---- status region ----------------------------------------------------- */
   NS.status = function (message) {
     var host = document.getElementById ? document.getElementById("docs-model-status") : null;
     if (host) host.textContent = message;
   };
   NS.statusKey = function (key, fallback, params) { NS.status(tr(key, fallback, params)); };
 
-  /* ---- a11y focus trap contract (pure, harness-testable) ----------------- */
   function focusMove(keys, current, event) {
     var ev = event || {};
     if (ev.key === "Escape") return { action: "close" };

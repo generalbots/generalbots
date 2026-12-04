@@ -1,39 +1,10 @@
-/* #2144 — download a drawing as SVG or PNG, without any external library.
- *
- * Two panels offer a drawing: the live preview in chat
- * (`chat/chat-live-artifact.js`) and the final artifact panel
- * (`chat/chat-artifacts.js`). Both hand their markup here, so the rules for
- * "what a downloaded drawing looks like" live in one place:
- *
- *   prepare()     markup → a self-contained SVG document: adds the missing
- *                 `xmlns`, derives width/height from the viewBox (an <svg> with
- *                 only a viewBox is rasterised by the browser at 300x150),
- *                 removes the draw-on animation leftovers, and paints the
- *                 background the preview shows.
- *   rasterise()   markup → a <canvas> at a sane scale, via an <img> and a blob
- *                 URL. No library, no server round trip.
- *   saveBlob()    hands the blob to the desktop Save dialog when the suite runs
- *                 inside the Tauri shell (`GBShared.saveBlob`), otherwise uses
- *                 a temporary object URL + <a download>.
- *
- * Streaming matters: the live preview owns a real <svg> element that grows as
- * the model emits tokens. Serialising it always yields a well-formed document
- * (the DOM closes what the model left open), so "download the current state"
- * needs no special case — a half-drawn picture downloads as a half-drawn
- * picture instead of failing.
- */
 "use strict";
 
 window.GBArtifactExport = window.GBArtifactExport || (function () {
   var DEFAULT_SCALE = 2;
-  var MAX_SIDE = 4096; // a 4k-per-side cap keeps the PNG canvas sane
+  var MAX_SIDE = 4096;  
   var DEFAULT_BACKGROUND = "#ffffff";
 
-  // The draw-on animation (`GBLiveSvg.animateIn`) writes these inline on every
-  // stroked path and clears them when the animation finishes. Serialising in
-  // the middle of a 520 ms draw would otherwise export a dashed or invisible
-  // stroke. The animation also leaves transform-box/origin behind, which is
-  // pure noise in a file.
   var ANIMATION_STYLES = [
     "stroke-dasharray",
     "stroke-dashoffset",
@@ -64,9 +35,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
     return match[2] !== undefined ? match[2] : match[3];
   }
 
-  // The intrinsic box of a drawing: width/height when they are plain pixels,
-  // otherwise the viewBox extent. Percentage sizes are ignored on purpose —
-  // they cannot size an <img>.
   function dimensions(markup) {
     var tag = openTag(markup);
     var width = numeric(attr(tag, "width"));
@@ -118,9 +86,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
       out = out.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
     }
     var box = dimensions(out);
-    // Explicit options win (a canvas layer is stretched to the canvas box);
-    // otherwise a missing *or non-pixel* size is filled in from the viewBox —
-    // a root with width="100%" cannot size an <img>.
     var width = options.width ||
       (numeric(attr(out, "width")) ? "" : (box.width ? String(box.width) : ""));
     var height = options.height ||
@@ -131,14 +96,10 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
   }
 
   function backgroundRect(color) {
-    // 100% of the viewport equals the drawing box: the root carries explicit
-    // width/height after sizeOpenTag(), so this matches the preview surface.
     return '<rect x="0" y="0" width="100%" height="100%" fill="' +
       escapeAttr(color) + '"/>';
   }
 
-  // Markup → a self-contained SVG document. Anything that is not a drawing is
-  // handed back untouched so callers can test `prepare(x)` for emptiness.
   function prepare(markup, options) {
     options = options || {};
     var text = String(markup == null ? "" : markup).trim();
@@ -151,8 +112,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
       ? DEFAULT_BACKGROUND
       : options.background;
     if (background) {
-      // Locate the opening tag *after* scrubbing: a style attribute on the
-      // root is removed there, so the pre-scrub text no longer matches.
       var cleaned = openTag(out);
       var openEnd = out.indexOf(cleaned) + cleaned.length;
       out = out.slice(0, openEnd) + backgroundRect(background) + out.slice(openEnd);
@@ -160,7 +119,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
     return out;
   }
 
-  // Accepts a live element (the streaming preview root) or markup.
   function serialize(source, options) {
     if (!source) return "";
     var markup = typeof source === "string" ? source : source.outerHTML || "";
@@ -190,7 +148,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
     var height = box.height || 150;
     var longest = Math.max(width, height);
     if (longest * scale > MAX_SIDE) {
-      // Respect the cap even for a drawing larger than the cap itself.
       scale = MAX_SIDE / longest;
     }
     return scale;
@@ -212,7 +169,7 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
       var image = new Image();
       function cleanup() {
         if (url) {
-          try { URL.revokeObjectURL(url); } catch (e) { /* already gone */ }
+          try { URL.revokeObjectURL(url); } catch (e) {   }
           url = null;
         }
       }
@@ -277,8 +234,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
   }
 
   function saveBlob(blob, name) {
-    // The desktop build must use the native Save dialog; the browser path is a
-    // plain <a download>. Both are already implemented by gb-shared.js.
     if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
       return Promise.resolve(window.GBShared.saveBlob(blob, name));
     }
@@ -291,7 +246,7 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
     link.click();
     if (link.remove) link.remove();
     setTimeout(function () {
-      try { URL.revokeObjectURL(url); } catch (e) { /* already gone */ }
+      try { URL.revokeObjectURL(url); } catch (e) {   }
     }, 1000);
     return Promise.resolve(null);
   }
@@ -310,8 +265,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
 
   function downloadPng(baseName, markup, options) {
     var settings = options || {};
-    // prepare() paints the background into the SVG itself, so the PNG and the
-    // SVG download show exactly the same picture.
     var svg = prepare(markup, settings);
     if (!openTag(svg)) return Promise.reject(new Error("there is no drawing to export"));
     return rasterise(svg, { scale: settings.scale })
@@ -334,10 +287,7 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
       });
   }
 
-  /* ------------------------------------------------------------- chat panels */
 
-  // A drawing taken from the live preview is named after the moment it was
-  // saved: two downloads of a streaming picture must not overwrite each other.
   function drawingName() {
     var now = new Date();
     function pad(value) { return (value < 10 ? "0" : "") + value; }
@@ -345,9 +295,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
       "-" + pad(now.getHours()) + pad(now.getMinutes());
   }
 
-  // One entry point for the panels: read the markup lazily (so a drawing that
-  // is still streaming downloads its current state), pick the format, and
-  // report a failure instead of throwing at the caller.
   function download(format, markupOrGetter, baseName) {
     var markup = typeof markupOrGetter === "function"
       ? markupOrGetter()
@@ -364,7 +311,6 @@ window.GBArtifactExport = window.GBArtifactExport || (function () {
     });
   }
 
-  // The chip both chat panels use. `className` keeps each panel's own styling.
   function drawingButton(format, markupOrGetter, options) {
     options = options || {};
     var label = options.label || (format === "png" ? "Download PNG" : "Download SVG");

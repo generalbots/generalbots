@@ -1,9 +1,3 @@
-/**
- * Vibe Deeplink consumer (#753) — inside the Vibe app partial.
- * Reads window.__gbAppParams__ (set by the shell's openDeepLink) and
- * location.search for ?vibe= / ?run_id=, then focuses the project
- * and/or loads a specific run into the surface.
- */
 (function () {
     "use strict";
 

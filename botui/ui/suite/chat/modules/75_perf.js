@@ -1,14 +1,3 @@
-/**
- * Chat performance budgets (#1680).
- *
- * Records the three budgets the workspace promises:
- * - run-card first paint < 150 ms
- * - log frame latency p95 < 250 ms
- * - reconnect resume < 1 s
- *
- * Values stay in a bounded ring buffer and are exposed for the automated
- * browser tests (`window.GBPerf.metrics()`), never sent to a third party.
- */
 (function () {
     "use strict";
 
@@ -35,10 +24,6 @@
         return sorted[index];
     }
 
-    // The send is the only anchor that measures the promise "first paint
-    // under 150 ms" from the user's action. The mounted event's startedAt is
-    // the mount time when the server has not sent an epoch yet, which made
-    // every sample 0 (#1680).
     window.addEventListener("gb-chat-message-sent", function () {
         sentAt = now();
     });
@@ -66,7 +51,6 @@
 
     window.addEventListener("gb-chat-connected", function () {
         reconnectStarted = now();
-        // A resume replays frames recorded earlier; they are not live latency.
         resuming = true;
     });
 

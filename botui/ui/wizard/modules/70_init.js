@@ -1,4 +1,3 @@
-/* First-run wizard — listeners and boot sequence (loads last). */
 (function () {
   "use strict";
 
@@ -15,9 +14,6 @@
     el.body.insertBefore(banner, el.body.firstChild);
   }
 
-  // #1961 — the desktop-local product is Chat + Drive. On Windows that means
-  // agent mode (WSL2) is off unless the user opts in with the host toggle, so
-  // a fresh install never greets a Chat/Drive user with "Missing: systemd".
   function desktopLocalWindows() {
     var context = state.context || {};
     var platform = String(context.platform || "").toLowerCase();
@@ -79,7 +75,6 @@
         draft.workspace = Object.assign(draft.workspace, saved.workspace || {});
         draft.services = (saved.services && !Array.isArray(saved.services)) ? saved.services : {};
         Object.keys(draft.services).forEach(function (id) { draft.services[id].client_secret = ""; });
-        /* Only "p2p" is an opt-in; anything else stays on the offline default. */
         draft.network = { mode: saved.network && saved.network.mode === "p2p" ? "p2p" : "offline" };
         if (saved.appearance && saved.appearance.accent) {
           draft.appearance = { accent: saved.appearance.accent };
@@ -90,10 +85,8 @@
           draft.skip_all_agentic_work = true;
         }
       } else if (desktopLocalWindows()) {
-        // First run: Chat/Drive is the default mode, not an error to dismiss.
         draft.skip_all_agentic_work = true;
       }
-      // Setup always provisions the free engine, whatever an older draft held.
       draft.model = W.freeModel();
       state.resumed = !!state.context.resume_step;
       state.provisioning.components = (state.context.completed_components || []).map(function (id) {

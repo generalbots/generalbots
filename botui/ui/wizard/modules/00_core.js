@@ -1,5 +1,3 @@
-/* First-run wizard controller — core namespace, shared state and small helpers.
- * Split out of wizard.js; load order is fixed by index.html. */
 (function () {
   "use strict";
 
@@ -61,7 +59,6 @@
     });
   }
 
-  /* A uniform random index below `limit` (rejection sampling, no modulo bias). */
   function randomBelow(limit) {
     var buf = new Uint8Array(1);
     var ceiling = 256 - (256 % limit);
@@ -72,9 +69,6 @@
     }
   }
 
-  /* 18 characters with at least one upper case letter, lower case letter,
-     digit and symbol: the directory's default password rules refuse a
-     password that lacks one of them. */
   function generatePassword() {
     var classes = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!@#$%&*"];
     var alphabet = classes.join("");

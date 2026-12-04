@@ -1,23 +1,9 @@
 "use strict";
 
-// GB Snap Assist (#1155): Windows-11 style window snapping for the desktop
-// shell. Provides:
-//   1. Hover-maximize layout picker (halves, quarters, thirds, full).
-//   2. Drag-to-edge ghost overlay with release snapping.
-//   3. Keyboard snapping: Alt+Left/Right (half), Alt+Up/Down (cycle),
-//      Shift = third.
-//   4. Snap side-by-side memory: snapping one window left leaves the other
-//      side open for the next window (classic Windows 7 behavior).
-//   5. Restore: dragging a snapped window back returns its previous geometry.
-//
-// All geometry is applied through WindowManager.snapWindow(id, layout) so the
-// window data model stays the single source of truth.
 
 window.GBSnapAssist = window.GBSnapAssist || {};
 
 (function (mod) {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -29,7 +15,7 @@ window.GBSnapAssist = window.GBSnapAssist || {};
 
   var ghost = null;
   var dragState = null;
-  var EDGE = 12; // pixels from the screen edge that trigger snapping
+  var EDGE = 12;  
 
   var LAYOUTS = {
     left: { x: 0, y: 0, w: 0.5, h: 1 },
@@ -50,7 +36,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
     return window.WindowManager || null;
   }
 
-  // ── Layout picker on the maximize dot ────────────────────────
 
   var picker = null;
 
@@ -106,7 +91,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
     if (!manager || !LAYOUTS[layout]) return;
     var obj = manager.openWindows.find(function (w) { return w.id === id; });
     if (!obj) return;
-    // Maximize dot toggles fullscreen; picker "full" reuses the same path.
     var el = document.getElementById("window-" + id);
     if (!el) return;
     if (layout === "full") {
@@ -114,14 +98,11 @@ window.GBSnapAssist = window.GBSnapAssist || {};
       return;
     }
     manager.snapWindow(id, layout === "two-thirds" ? "third-right" : layout);
-    // Side-by-side memory: after a half snap, remember the open side so the
-    // next window snapped there fills it (Windows 7 behavior).
     if (layout === "left" || layout === "right") {
       mod.pendingSide = layout === "left" ? "right" : "left";
     }
   }
 
-  // ── Ghost overlay + edge drag ────────────────────────────────
 
   function showGhost(layout) {
     hideGhost();
@@ -156,7 +137,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
     if (y > h - EDGE) res.push("bottom");
     if (res.length === 0) return null;
     var primary = res[0];
-    // Corner quarters combine edge hits.
     if (res.length === 2) {
       var a = res[0], b = res[1];
       var map = {
@@ -171,7 +151,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
   }
 
   function beginDrag(id, el) {
-    // Restore a snapped window before dragging so it can be dropped anywhere.
     var manager = wm();
     var obj = manager.openWindows.find(function (w) { return w.id === id; });
     if (obj && obj.snapLayout) {
@@ -226,7 +205,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
     document.removeEventListener("pointerup", onDragUp);
   }
 
-  // ── Keyboard snapping ────────────────────────────────────────
 
   function onKeyDown(e) {
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
@@ -246,15 +224,11 @@ window.GBSnapAssist = window.GBSnapAssist || {};
     applyLayout(manager.activeWindowId, layout);
   }
 
-  // ── Init ─────────────────────────────────────────────────────
 
   mod.init = function () {
     if (mod.initialized) return;
     mod.initialized = true;
 
-    // #2223 — the header no longer renders a maximize dot; the expand control
-    // is the fullscreen dot, so snap layouts hang off it: single click toggles
-    // fullscreen (unchanged), a sustained hover opens the layout picker.
     document.addEventListener("mouseover", function (e) {
       var dot = e.target.closest(".window-dot-fullscreen");
       if (!dot) return;
@@ -263,8 +237,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
       var el = header.closest("[id^=window-]");
       if (!el) return;
       var id = el.id.replace("window-", "");
-      // Delay so a quick click still toggles maximize instead of opening the
-      // picker; a sustained hover (>=350ms) opens the picker.
       clearTimeout(mod.__hoverTimer);
       mod.__hoverTimer = setTimeout(function () { openPicker(id, dot); }, 350);
     });
@@ -279,7 +251,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
       closePicker();
     });
 
-    // Hook titlebar drag to enable edge snapping.
     document.addEventListener("pointerdown", function (e) {
       var header = e.target.closest(".window-header-glass") || e.target.closest(".window-header");
       if (!header) return;
@@ -287,8 +258,6 @@ window.GBSnapAssist = window.GBSnapAssist || {};
       var el = header.closest("[id^=window-]");
       if (!el) return;
       var id = el.id.replace("window-", "");
-      // Only engage for normal (non-maximized) windows; maximized windows
-      // restore via WindowManager's own drag handler.
       var obj = wm().openWindows.find(function (w) { return w.id === id; });
       if (obj && !obj.isMaximized) {
         beginDrag(id, el);

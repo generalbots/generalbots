@@ -1,4 +1,3 @@
-/* Headless acceptance checks for the first-run wizard (#1586-#1591). */
 (function () {
   "use strict";
 
@@ -150,7 +149,6 @@
     var sentRequest = null;
     bridge.provision = function (req) { sentRequest = JSON.parse(JSON.stringify(req)); return realProvision(req); };
     click("#nextBtn");
-    // `next()` renders the installer synchronously, before the first timer.
     assert(window.GBWizard.state.step === 7, "install step is reachable");
     assert(!!document.getElementById("installPercent"), "installer progress is on screen");
     assert(!!document.getElementById("hostReadiness"), "host readiness is checked before services start");

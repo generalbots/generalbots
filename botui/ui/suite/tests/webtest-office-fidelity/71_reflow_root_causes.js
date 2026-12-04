@@ -1,17 +1,3 @@
-/**
- * #2933 — deterministic static coverage for the last reflow root cause and a
- * non-vacuous re-pin of the already-landed shell fixes.
- *
- * Guard 68 pinned the token bridge in theme-scheme.js, idle deferral in the
- * named long handlers and the once-built lock overlay. This guard complements
- * it with the piece guard 68 never covered: the theme *owner* still deferred
- * its bridge call through a 50 ms setTimeout in the stylesheet onload handler.
- * It also re-pins the four invariants with independent, complementary literal
- * assertions so reverting any one of them flips a case to FAIL.
- *
- * Every case is a source assertion. No server, browser, cargo or network. The
- * driver owns issue closure and the live Chrome [Violation] budget UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -52,9 +38,6 @@ function ordered(spanText, markers, msg) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-// (a) The theme owner no longer defers the bridge onto a 50 ms task. The
-// stylesheet load event is the style-resolution barrier, so the batched
-// read/compute/write bridge runs inline and the dropdown follows it.
 h.staticTest("#2933 theme owner bridges on load without a 50 ms timer or its own layout reads", function () {
   var owner = h.readRepo(OWNER);
   var onload = span(owner, "link.onload = () => {", "link.onerror =");
@@ -67,7 +50,6 @@ h.staticTest("#2933 theme owner bridges on load without a 50 ms timer or its own
   ordered(onload, ["getElementById(\"theme-css\")", "scheme.bridge(", "updateDropdown();"],
     "single read, then one batched bridge/write, then dropdown sync");
 
-  // The owner delegates every style read to the one batched bridge.
   absent(owner, "getPropertyValue(", "the owner never reads a raw CSS property itself");
   LAYOUT_READS.forEach(function (read) {
     absent(owner, read, "the owner never forces layout: <" + read + ">");
@@ -77,9 +59,6 @@ h.staticTest("#2933 theme owner bridges on load without a 50 ms timer or its own
     "the single data-theme write site is preserved");
 });
 
-// (b) The token bridge is read-batch-before-write. This is an independent
-// phrasing of guard 68's invariant: every DOM/style read is captured before the
-// first inline write, and the colour scheme is derived from values already read.
 h.staticTest("#2933 token bridge captures all reads before its single write phase", function () {
   var src = h.readRepo(SCHEME);
   var bridge = span(src, "function bridge(themeId, themeName, onDone) {", "window.GBThemeScheme = {");
@@ -109,8 +88,6 @@ h.staticTest("#2933 token bridge captures all reads before its single write phas
   absent(bridge, "syncColorScheme();", "no read-after-write scheme re-detection tail");
 });
 
-// (c) Non-critical paint still defers to idle with a timer fallback. Re-pinned
-// on the two owned shell files so reverting either idle helper is caught.
 h.staticTest("#2933 sidebar and viewport keep idle deferral with a setTimeout fallback", function () {
   var sidebar = h.readRepo(SIDEBAR);
   var init = span(sidebar, "function init() {", "if (document.readyState === \"loading\") {");
@@ -137,8 +114,6 @@ h.staticTest("#2933 sidebar and viewport keep idle deferral with a setTimeout fa
   contains(schedule, "window.requestAnimationFrame", "one apply per frame");
 });
 
-// (d) The lock overlay is built once and the visibility path only flips a
-// flag. Re-pinned with different literals than guard 68.
 h.staticTest("#2933 lock visibility handler never constructs the overlay", function () {
   var src = h.readRepo(LOCK);
   var vis = span(src, "function onVisibilityChange() {", "function listenTauri() {");
@@ -171,8 +146,6 @@ h.staticTest("#2933 lock visibility handler never constructs the overlay", funct
   });
 });
 
-// (e) Non-vacuity: owned files stay small and shipped; no user-facing literal
-// was smuggled into the two modules that had none; public APIs survive.
 h.staticTest("#2933 non-vacuity: owned modules stay small, shipped and API-stable", function () {
   OWNED.forEach(function (path) {
     var src = h.readRepo(path);

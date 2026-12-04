@@ -1,19 +1,11 @@
 "use strict";
 
-/* #2346 — provider-definition source/provenance helpers and CRUD calls.
-   The CRUD route is the contract published in the issue; when a build does
-   not expose it the view degrades to a truthful read-only transparency report
-   built from the catalog response (which already exists). */
 (function (namespace) {
-    // Loaded after 01_state.js — safe to decorate its normalizers here.
     if (typeof namespace.installSourceEnrichment === "function") {
         namespace.installSourceEnrichment();
     }
 
     function t(key, fallback, params) {
-        // #2339 — forward interpolation params (e.g. { $ms }) to gbT; the
-        // two-arg wrapper dropped them, leaving placeholders/values blank in
-        // last-test diagnostics and source labels.
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
@@ -102,8 +94,6 @@
         } catch (error) {
             if (requestId !== state.providerSourceRequest) return;
             var status = error && typeof error.status === "number" ? error.status : 0;
-            // 404/405 = route not shipped by this build. Other failures still
-            // show the catalog as provenance evidence, plus a retry action.
             state.providerSourceEditable = false;
             state.providerSourceStatus = status === 404 || status === 405 ? "read-only" : "error";
             state.providerDefinitions = state.providers.map(definitionFromCatalog);
@@ -149,8 +139,6 @@
             guidance: formValue(form, "guidance")
         };
         if (editing) {
-            // Keep fields this client does not model (params, auth, surfaces…)
-            // so a round-trip never silently drops provider capabilities.
             var original = state.editingProviderOriginal || {};
             payload = Object.assign({}, original, payload);
         }

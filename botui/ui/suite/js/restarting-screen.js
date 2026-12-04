@@ -1,18 +1,8 @@
 "use strict";
-/* #2450 — branded "Restarting…" screen.
- *
- * A kiosk has no terminal to fall back to: when the webview is closing for a
- * restart/shutdown, or the shell reports a crashed service, the user must see
- * a branded recovery surface instead of a black TTY. The screen is driven by
- * a DOM event (`gb:restarting`) so it is testable in a plain browser, and by
- * the Tauri `gb-restarting` event in the appliance.
- */
 (function (window, document) {
   function t(key, fallback) {
     if (typeof window.gbT !== "function") return fallback;
     var value = window.gbT(key, fallback);
-    // A registered key whose catalogue value has not reached this build is
-    // rendered as "[key]" — never show that placeholder on a kiosk screen.
     return value && value.charAt(0) === "[" ? fallback : value;
   }
   var ID = "gb-restarting-screen";

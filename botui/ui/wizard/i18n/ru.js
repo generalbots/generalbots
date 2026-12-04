@@ -1,4 +1,3 @@
-/* Setup wizard dictionary — Russian (fallback for every locale). */
 window.GBWizardLocales = window.GBWizardLocales || {};
 window.GBWizardLocales["ru"] = {
   "wizard.title": "Установите генерала Ботс",

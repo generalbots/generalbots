@@ -1,8 +1,5 @@
 "use strict";
 
-// GB Sidebar Apps (#1188): unified launcher inside the left bar — every
-// APPS_REGISTRY app in one grid, with an ON/OFF switch and a filter box.
-// Loaded BEFORE sidebar.js, which delegates renderApps() here.
 
 window.GBSidebarApps = window.GBSidebarApps || {};
 
@@ -13,9 +10,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
 
-  // The collapsed rail (icon-only state of the same bar) lists a fixed handful
-  // of shortcuts. Honour the same per-app preference there so a hidden app is
-  // not resurrected just because the sidebar is collapsed.
   mod.applyCollapsed = function () {
     var p = window.GBLauncherAppsPrefs;
     document
@@ -27,8 +21,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
 
   function appsOn() {
     try {
-      // Hidden by default — the sidebar is for pinned essentials and
-      // conversations. The user opts into the full app grid via the toggle.
       return localStorage.getItem(SWITCH_KEY) === "1";
     } catch (e) {
       return true;
@@ -43,22 +35,12 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     );
   }
 
-  // Every app the rail is ALLOWED to offer, before the user's own ON/OFF
-  // choices are applied. `js/launcher-apps-manage.js` lists exactly this set,
-  // so an app hidden by the user is always reachable to be turned back on.
-  // APPS_REGISTRY itself is never modified — palette and deep links still work.
   mod.railApps = function () {
     var previewOn = !!(window.GBPreviewMode && window.GBPreviewMode.isOn());
     return (window.APPS_REGISTRY || [])
-      // #1386c — the rail lists apps the user can open by hand. Every other
-      // native surface is a Vibe workbench pane (opened from the Vibe
-      // toolbar), so it never shows up as a standalone app here.
-      // #2097 — `launcher_visibility: "always"` pins an app regardless;
-      // preview apps stay out of the rail unless Preview mode is on.
       .filter(function (a) {
         if (a.launcher_visibility === "always") return true;
         if ((a.preview || a.launcher_visibility === "preview") && !previewOn) return false;
-        // Preview apps are openable (not auto-pinned) when preview mode is on.
         return true;
       })
       .slice()
@@ -67,8 +49,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
       });
   };
 
-  // The rail's visible subset: the per-app ON/OFF preference is applied here,
-  // at render time, so a disabled app never flashes while the bar is drawn.
   function visibleApps() {
     var p = window.GBLauncherAppsPrefs;
     return mod.railApps().filter(function (a) {
@@ -84,7 +64,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     var wrap = document.createElement("div");
     wrap.className = "gb-side-apps";
 
-    // Header: title + count + ON/OFF switch.
     var head = document.createElement("div");
     head.className = "gb-side-apps-head";
     var title = document.createElement("span");
@@ -106,7 +85,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     head.appendChild(count);
     head.appendChild(swLabel);
 
-    // Body: filter + grid.
     var body = document.createElement("div");
     body.className = "gb-side-apps-body";
     if (!sw.checked) body.hidden = true;
@@ -120,9 +98,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     var grid = document.createElement("div");
     grid.className = "gb-side-apps-grid";
 
-    // Preview mode (#1348): reveals the applications the registry marks
-    // preview-only (#2097). They are absent from APPS_REGISTRY until this
-    // switch is on, which is what keeps unreleased apps out of the way.
     var previewRow = document.createElement("div");
     previewRow.className = "gb-side-preview";
     var previewLabel = document.createElement("span");
@@ -145,9 +120,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     body.appendChild(search);
     body.appendChild(grid);
 
-    // Bottom of the rail: the only way back for an app the user turned off.
-    // It stays outside `body` so it is reachable even when the app grid is
-    // collapsed by the panel switch above.
     var manageBar = document.createElement("div");
     manageBar.className = "gb-side-apps-manage";
     var manageBtn = document.createElement("button");
@@ -177,8 +149,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     nav.appendChild(wrap);
 
     function fill() {
-      // Per-app ON/OFF preference is applied by visibleApps() before anything
-      // is drawn, so a hidden app is never painted even for a frame.
       var reg = visibleApps();
       var allowed = mod.railApps().length;
       title.textContent = tr("sidebar-apps", "Apps");
@@ -191,8 +161,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
           ? "gb-side-app-tile gb-side-app-tile-preview"
           : "gb-side-app-tile";
         tile.setAttribute("data-app-id", app.id);
-        // #2479 — an app whose provision component is absent on this image
-        // is shown with an honest "needs" explanation, never as a dead pane.
         var unavailable = !!app.unavailable_reason;
         if (unavailable) {
           tile.classList.add("gb-side-app-tile-unavailable");
@@ -214,8 +182,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
           ? app.title + " — " + app.unavailable_reason
           : app.title;
 
-        // Per-app OFF: the tile disappears from the rail only. The app stays in
-        // APPS_REGISTRY, so the palette and deep links still open it.
         var hide = tile.querySelector(".gb-side-app-hide");
         var hideTitle = tr("sidebar-app-hide", "Hide {app} from this bar", { app: app.title });
         hide.title = hideTitle;
@@ -229,7 +195,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
           if (unavailable) return;
           if (window.openDeepLink) window.openDeepLink(app.id, {});
         });
-        // Right-click is the second, keyboard-free route to the same action.
         tile.addEventListener("contextmenu", function (ev) {
           ev.preventDefault();
           if (window.GBLauncherAppsPrefs) window.GBLauncherAppsPrefs.setEnabled(app.id, false);
@@ -247,8 +212,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
       }
 
       var hidden = allowed - reg.length;
-      // The count names the preview share so it is obvious why the grid grew
-      // when the switch was turned on; the off count explains a short rail.
       count.textContent = previewCount
         ? tr("sidebar-apps-count-preview", "{count} (+ {preview} preview)", {
             count: reg.length,
@@ -272,7 +235,6 @@ window.GBSidebarApps = window.GBSidebarApps || {};
           (tile.getAttribute("data-app-id") || "").includes(q);
         tile.style.display = hit ? "" : "none";
       });
-      // The "everything is off" hint only describes the unfiltered rail.
       var hint = grid.querySelector(".gb-side-apps-empty");
       if (hint) hint.style.display = q ? "none" : "";
     }
@@ -284,14 +246,9 @@ window.GBSidebarApps = window.GBSidebarApps || {};
       } catch (e) { window.gbLogError ? gbLogError(e, "filter") : console.error("filter", e); }
     });
     previewSwitch.addEventListener("change", function () {
-      // Persisting calls refreshAppsCatalog(), which re-dispatches
-      // `gb-apps-catalog-loaded`; fill() runs again from that event, so the
-      // grid is not rebuilt twice here.
       if (window.GBPreviewMode) window.GBPreviewMode.set(previewSwitch.checked);
       else fill();
     });
-    // Keep the left-bar switch in sync when preview mode changes elsewhere
-    // (e.g. the Settings toggle). GBPreviewMode is the canonical source.
     window.addEventListener("gb-preview-changed", function (e) {
       var on = !!(e && e.detail && e.detail.preview);
       if (window.GBPreviewMode) on = window.GBPreviewMode.isOn();
@@ -304,21 +261,14 @@ window.GBSidebarApps = window.GBSidebarApps || {};
     mod.fillRail = fill;
     mod.applyCollapsed();
 
-    // The backend catalog merges into APPS_REGISTRY asynchronously —
-    // refresh the grid when it lands so nothing is missing.
     window.addEventListener("gb-apps-catalog-loaded", fill);
   };
 
-  // A tile's hide action (or the Manage apps panel) changed the per-app
-  // preference: redraw the rail. Bound once, so locale re-renders do not stack
-  // duplicate handlers.
   window.addEventListener("gb-launcher-apps-changed", function () {
     if (typeof mod.fillRail === "function") mod.fillRail();
     mod.applyCollapsed();
   });
 
-  // Language switch: labels here are generated imperatively, so clear the
-  // bind guard and render again to pick up the new catalogue.
   window.addEventListener("localeChanged", function () {
     var nav = document.getElementById("sidebarAppsNav");
     if (nav) nav.dataset.gbAppsBound = "";

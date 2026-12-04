@@ -1,10 +1,4 @@
 "use strict";
-/* Text-size manager — scales the root font size.
- * Sizes: small (14px), default (16px), large (18px), xlarge (20px).
- * Stored in localStorage, applied before first paint. Ctrl+= / Ctrl+- / Ctrl+0
- * on pages without the app zoom (zoom.js owns those keys where it is loaded).
- * Exposes window.GBTextSize.
- */
 (function () {
     var STORAGE_KEY = "gb-text-size";
     var STEPS = ["small", "default", "large", "xlarge"];
@@ -14,14 +8,14 @@
         try {
             var v = localStorage.getItem(STORAGE_KEY);
             if (v && PX[v] !== undefined) { return v; }
-        } catch (e) { /* */ }
+        } catch (e) {   }
         return "default";
     }
 
     function applySize(name) {
         if (!PX[name]) { name = "default"; }
         var px = PX[name];
-        var scale = px / 14; /* base design is 14px */
+        var scale = px / 14;  
         document.documentElement.style.setProperty("--id-scale", String(scale));
         document.documentElement.style.setProperty("--id-text-base", px + "px");
         document.documentElement.style.setProperty("--id-text-md", (px + 1) + "px");
@@ -33,7 +27,7 @@
 
     function set(name) {
         if (!PX[name]) { name = "default"; }
-        try { localStorage.setItem(STORAGE_KEY, name); } catch (e) { /* */ }
+        try { localStorage.setItem(STORAGE_KEY, name); } catch (e) {   }
         applySize(name);
     }
 
@@ -50,10 +44,8 @@
         return STEPS[next];
     }
 
-    /* Apply immediately */
     applySize(stored());
 
-    /* Keyboard shortcuts: Ctrl+= (increase), Ctrl+- (decrease), Ctrl+0 (reset) */
     document.addEventListener("keydown", function (e) {
         if (!(e.ctrlKey || e.metaKey) || window.GBZoom) { return; }
         if (e.key === "=" || e.key === "+") {

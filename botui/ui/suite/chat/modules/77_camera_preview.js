@@ -1,13 +1,3 @@
-/* chat/modules/77_camera_preview.js — decide when a <video> is capturable.
- *
- * #2106 — the chat camera used to wait for `video.play()` to resolve before it
- * enabled the shutter. WebKitGTK (Tauri desktop) can leave that promise pending
- * forever when the media pipeline never starts, so the dialog sat on "Waiting
- * for the camera to start…" with a disabled shutter and the user could never
- * take a photo. Readiness is decided here from the frames themselves, under an
- * independent deadline: a blocked autoplay still decodes frames, and
- * `videoWidth > 0` is exactly what `canvas.drawImage(video, …)` needs.
- */
 "use strict";
 
 (function () {
@@ -17,11 +7,6 @@
     return !!video && video.videoWidth > 0 && video.videoHeight > 0;
   }
 
-  /// Watches `video` until it presents a frame or the deadline elapses.
-  ///
-  /// Returns `{ promise, cancel }`. The promise resolves `true` (frames are
-  /// there) or `false` (nothing arrived) and is never rejected, so a stalled
-  /// pipeline cannot keep the dialog waiting.
   function watch(video, options) {
     var settings = options || {};
     var timeoutMs = settings.timeoutMs > 0 ? settings.timeoutMs : 6000;
@@ -76,8 +61,6 @@
       video.addEventListener(name, probe);
     });
 
-    // The first presented frame is the strongest signal, but older WebKitGTK
-    // builds expose the API and then never call back — the poll covers that.
     if (typeof video.requestVideoFrameCallback === "function") {
       try {
         frameCallback = video.requestVideoFrameCallback(function () {

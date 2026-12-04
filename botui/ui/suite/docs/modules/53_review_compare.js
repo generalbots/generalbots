@@ -1,9 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), compare-two-documents UI.
- *
- * Produces a local redline (per-hunk accept/reject) and a merge-result preview.
- * Export of the redline to DOCX/PDF and colour-coded author summaries are
- * deferred — the preview here is plain text with no server round-trip. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;

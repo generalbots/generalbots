@@ -1,8 +1,4 @@
 "use strict";
-/* Docs structured document model (#2423), boot wiring.
- *
- * Only delegated clicks and state hydration. No server calls, no innerHTML,
- * no native dialogs. */
 (function (window) {
   var NS = window.DocsModel;
   if (!NS) return;

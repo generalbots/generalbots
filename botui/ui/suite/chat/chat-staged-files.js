@@ -1,12 +1,4 @@
 "use strict";
-/**
- * Chat — preview the files staged in the composer before sending.
- *
- * Clicking the attachment chip opens a small panel under the composer with one
- * row per staged file: images get a thumbnail, everything else shows type and
- * size. The bytes come straight from the File objects, so nothing is uploaded
- * to preview.
- */
 
 (function () {
   var OPEN_CLASS = "gb-staged-preview";
@@ -35,7 +27,7 @@
     if (!panel) return;
     var thumbs = panel.querySelectorAll("img[data-blob-url]");
     for (var index = 0; index < thumbs.length; index++) {
-      try { URL.revokeObjectURL(thumbs[index].dataset.blobUrl); } catch (error) { /* gone */ }
+      try { URL.revokeObjectURL(thumbs[index].dataset.blobUrl); } catch (error) {   }
     }
     panel.remove();
   }

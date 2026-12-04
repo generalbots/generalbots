@@ -1,18 +1,4 @@
 "use strict";
-/**
- * settings-engine-names.js — one vocabulary for engine types across the
- * Settings app, ported from the gbgov assistant's 00_engine_names.js.
- *
- * Every surface that names an engine reads from window.GBSettingsEngineNames.
- * Three tiers per type:
- *   short  — one-word tags and status text
- *   group  — section headings, the Usage & limits chips
- *   detail — the sentence that explains the engine in full
- *
- * The detail tier deliberately reuses the existing mdl-local / mdl-free /
- * mdl-own keys so the Model panel and the limits panel say the same thing;
- * only the subscription (acp) engine needs a new detail key.
- */
 (function () {
   var W = window;
 
@@ -36,7 +22,6 @@
     acp: { short: "Subscription", group: "Subscriptions", detail: "Subscription agent" }
   };
 
-  /* Canonical kinds used by /api/llm/limits, mapped to the engine type. */
   var LIMIT_KEYS = { subscription: "acp", api_key: "own_key", local: "local", free: "free" };
 
   function engineName(type, tier) {

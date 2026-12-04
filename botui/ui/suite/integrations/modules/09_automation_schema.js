@@ -1,8 +1,5 @@
 "use strict";
 
-/* #2339 — schema-assisted automation authoring. Parameter definitions come
-   from catalog action metadata already loaded in the provider map; the raw
-   JSON box stays available as an advanced fallback. */
 (function (namespace) {
     var fieldCounter = 0;
 

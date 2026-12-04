@@ -1,7 +1,3 @@
-/**
- * Chat Code UX (#748) — syntax-highlighted code blocks, unified diff viewer,
- * and tool progress cards rendered inline in chat messages.
- */
 (function () {
     "use strict";
     var LANGUAGE_TOKENIZERS = {
@@ -54,9 +50,6 @@
     function highlight(text, lang) {
         var rules = LANGUAGE_TOKENIZERS[lang || ""] || LANGUAGE_TOKENIZERS.js;
         if (!rules.length) return escapeHtml(text);
-        // Tokenize the raw source in one pass. The previous version ran each
-        // rule over the HTML produced by the earlier ones, so the string rule
-        // matched class="gb-kw" and code rendered as `"gb-kw">def`.
         var out = "";
         var pos = 0;
         while (pos < text.length) {
@@ -118,8 +111,6 @@
             if (pre.classList.contains("gb-enhanced")) continue;
             var code = pre.querySelector("code");
             if (!code) {
-                // Bare <pre> blocks (tool output, plainer renderers) were skipped,
-                // so the longest listings were the ones that never collapsed.
                 code = document.createElement("code");
                 code.textContent = pre.textContent || "";
                 pre.textContent = "";
@@ -134,12 +125,7 @@
             if (!lang && /^diff\s|^diff --git/.test(text)) lang = "diff";
             var diffMode = lang === "diff" || isDiff(text);
             var body = diffMode ? renderDiff(text) : highlight(text, lang);
-            // A long listing used to fill the whole window and push the answer
-            // itself off screen, so long blocks start collapsed with an explicit
-            // "show all" (and the copy button stays available either way).
             var lines = text.split("\n").length;
-            // One enormous line wraps into dozens of visual rows, so length
-            // counts as much as the line count when deciding to collapse.
             var collapsible = lines > COLLAPSE_AFTER_LINES || text.length > 900;
             var copyLabel = (typeof gbT === "function") ? gbT("action-copy", "Copy") : "Copy";
             var copiedLabel = (typeof gbT === "function") ? gbT("chat-copied", "Copied") : "Copied";
@@ -177,17 +163,11 @@
             });
         }
     }
-    // A single bot turn can still flood the window when its content is plain
-    // text (not fenced code) — e.g. a tool that dumps a long listing. Collapse
-    // such turns behind a "Show all" toggle so the answer stays readable.
     function collapseLong(container) {
         if (!container) return;
         var content = container.querySelector(".message-content");
         if (!content) return;
         if (content.classList.contains("gb-long-handled")) return;
-        // #2516 — the collapse threshold is a viewport, not a desktop
-        // constant: 480px already fills a phone screen. Use the visible
-        // viewport (keyboard excluded) when the bridge is available.
         var vh = window.GBChatVisibleHeight ? window.GBChatVisibleHeight() : window.innerHeight;
         var collapseAt = Math.max(240, Math.round((vh || 800) * 0.5));
         if (content.scrollHeight <= collapseAt) return;
@@ -204,7 +184,6 @@
         });
         container.appendChild(toggle);
     }
-    /* Tool progress cards */
     function toolStatusIcon(status) {
         switch (status) {
             case "done": return "\u2713";
@@ -243,7 +222,7 @@
             try {
                 var obj = JSON.parse(piece);
                 if (obj.tool_name || obj.name) cards.push(obj);
-            } catch (e) { /* not JSON */ }
+            } catch (e) {   }
         }
         if (cards.length === 0) {
             var re = /\b(?:tool|executed)\s*:\s*([A-Za-z0-9_\/\- ]{1,40})\s*(-{1,2}|–)\s*(running|done|awaited|awaiting|error|failed)/gi;

@@ -1,11 +1,3 @@
-/**
- * Deterministic sandbox factory for the two shipped #2505 browser IIFEs.
- *
- * Both modules are loaded UNMODIFIED into one vm context. Stubs cover
- * window/document/gbT/localStorage/fetch/Promise/timers, a fixed Date.now and
- * all sinks the modules call (deep links, chat input, modal prompts, tours).
- * Fixtures only feed production code and observe what it does.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -18,7 +10,6 @@ function FixedDate() {}
 FixedDate.now = function () { return FIXED_NOW; };
 FixedDate.prototype.toISOString = function () { return "2026-01-15T12:00:00.000Z"; };
 
-/** Synchronous Promise-like: shipped .then/.catch chains settle inside an assertion. */
 function SyncThenable(value, rejected) {
   this.value = value;
   this.rejected = !!rejected;
@@ -112,7 +103,6 @@ function registryFromCatalog(catalog) {
   });
 }
 
-/** Build a fresh fixture and execute the real shipped IIFEs in it. */
 function create(opts) {
   opts = opts || {};
   var doc = dom.makeDocument();

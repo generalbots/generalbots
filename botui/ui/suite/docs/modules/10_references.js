@@ -1,7 +1,4 @@
 "use strict";
-/* docs references & citations & equations (#1145 split).
- * Bibliography persists inside the document so it round-trips with save.
- */
 
 (function (window) {
   var panel = null;
@@ -18,7 +15,6 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
-  /* ---- Citations / references ---- */
   function referencesList() {
     var a = article();
     if (!a) return null;
@@ -149,7 +145,6 @@
     if (panel) panel.classList.remove("gref-open");
   }
 
-  /* ---- Equations (self-contained LaTeX subset — no KaTeX/MathJax) ---- */
   var SYMBOLS = {
     times: "×", pm: "±", mp: "∓", le: "≤", leq: "≤", ge: "≥", geq: "≥",
     neq: "≠", ne: "≠", approx: "≈", infty: "∞", cdot: "·", sum: "∑",
@@ -264,8 +259,6 @@
     };
   }
 
-  // Merged public API: core authoring primitives (09_authoring.js) plus
-  // this module's references/citations/equations surface.
   var core = window.DocsAuthoringCore || {};
   window.DocsAuthoring = Object.assign({}, core, {
     addReference: addReference,

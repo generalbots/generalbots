@@ -1,7 +1,4 @@
-/* Editor app — module 3/3: file bootstrap, Vibe workspace explorer and Monaco loader (split from editor-inline-panels.js for #1731) */
 
-        // #2282 — boot scoped to this window so two Drive-opened editors keep
-        // independent file contexts (page globals clobbered by the next open).
         var __editorBootRoot = (document.currentScript && document.currentScript.closest('[id^="window-body-"]')) || null;
         if (!__editorBootRoot) {
             var __ebs = document.querySelectorAll('[id^="window-body-editor"]');
@@ -19,8 +16,6 @@
         }
         if (__editorBootRoot) __editorBootRoot.__monacoEditorInstance = null;
 
-        // #2282 — capture THIS window's root and context once. A second editor
-        // opened later must not redirect this window's async content load.
         var editorRoot = __editorBootRoot || document;
         var editorCtx = __editorBootCtx();
         (function() {
@@ -71,13 +66,6 @@
             }
         });
 
-        // ================================================================
-        // Workspace explorer (#editor-tree) — project VM dev source.
-        // When the Editor is opened from Vibe with a project context, the
-        // sidebar lists the project workspace files (the same files the LLM
-        // edits through chat). The user opens, edits and saves them here
-        // BEFORE commit (Source Control) or deploy to production.
-        // ================================================================
         var vibeProjectId = null;
         var vibeFilePath = null;
 
@@ -118,7 +106,6 @@
         }
 
         function vibeTreeHtml(files) {
-            // Build a nested tree from sorted relative paths.
             var root = {};
             files.forEach(function (p) {
                 var parts = p.split('/');
@@ -181,9 +168,6 @@
                             vibeOpenFile(node.getAttribute('data-vibe-path'));
                         });
                     });
-                    // Open the requested file when the caller named one (an
-                    // AutoTask row's "edit source" action passes ?path=),
-                    // otherwise the entry point so the editor is never blank.
                     var requested = window.__EDITOR_VIBE_PATH
                         || new URLSearchParams(window.location.search).get('path')
                         || '';
@@ -216,8 +200,6 @@
                 });
         }
 
-        // Save into the project workspace (POST /files {path, content}) when a
-        // project context is active; otherwise fall back to the Drive save.
         var __driveSaveEditorFile = saveEditorFile;
         saveEditorFile = function () {
             if (vibeProjectId && vibeFilePath) {
@@ -226,7 +208,6 @@
                 var body = {
                     path: vibeFilePath,
                     content: window.__CSV_ACTIVE ? (function () {
-                        // Rebuild CSV from the table, mirroring the Drive path.
                         var table = document.querySelector('#csv-editor table.csv-table');
                         if (!table) return vibeEditorContent();
                         var headers = Array.from(table.querySelectorAll('thead th')).slice(1).map(function (th) { return th.textContent; });
@@ -256,9 +237,6 @@
             __driveSaveEditorFile();
         };
 
-        // Boot the explorer once the app params arrive (deep links set
-        // __gbAppParams__ just before the body injection; poll briefly to
-        // absorb late shell bootstrap).
         (function vibeExplorerBoot(tries) {
             var pid = vibeProjectContext();
             if (!pid) {
@@ -277,21 +255,18 @@
                     var name = data && data.project && (data.project.name || data.project.project_id);
                     if (rootLabel && name) rootLabel.textContent = String(name);
                 })
-                .catch(function () { /* label stays generic */ });
+                .catch(function () {   });
             var refresh = document.getElementById('editor-tree-refresh');
             if (refresh && !refresh.dataset.wired) {
                 refresh.dataset.wired = '1';
                 refresh.addEventListener('click', vibeLoadTree);
             }
-            // #1408 — when a Vibe agent run finishes, reload the workspace
-            // tree so files written by the run appear in the open Editor.
             document.addEventListener('gb:vibe-app-refresh', function () {
                 if (typeof vibeLoadTree === 'function') vibeLoadTree();
             });
             vibeLoadTree();
         })(0);
 
-        // Fallback: if Monaco doesn't load in 3s, show textarea
         var monacoFallbackTimer = setTimeout(function() {
             var ta = document.getElementById('text-editor');
             var mc = document.getElementById('monaco-editor');
@@ -303,10 +278,6 @@
 
         let monacoEditorInstance = null;
 
-        // editor-inline-monaco.js defines initMonaco. If the boot module wins
-        // the load order (or the inline script is still pending), calling it
-        // directly threw ReferenceError and the Editor never fell back to the
-        // textarea. Keep the textarea usable until the initializer exists.
         function bootMonaco() {
             if (typeof initMonaco === "function") {
                 initMonaco();
@@ -318,7 +289,6 @@
             if (ta && mc) { ta.style.display = 'block'; mc.style.display = 'none'; }
         }
 
-        // Load Monaco Editor
         if (!document.getElementById('monaco-script')) {
             const script = document.createElement('script');
             script.id = 'monaco-script';

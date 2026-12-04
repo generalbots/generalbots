@@ -1,8 +1,3 @@
-/**
- * Vibe Shell (Terminal) dialog — real PTY over WebSocket.
- * Creates a terminal via /api/terminal/create and attaches xterm.js
- * to /api/terminal/ws (vendored local bundle, no CDN).
- */
 (function () {
     "use strict";
 
@@ -11,10 +6,6 @@
     var fitAddon = null;
     var ws = null;
     var sessionId = null;
-    // The dialog's teardown nulls `term` while a pending create/connect may
-    // still resolve afterwards; WS callbacks must not crash on a null term
-    // (#912). tornDown also stops the retry loop from resurrecting a closed
-    // dialog.
     var tornDown = false;
 
     function writeTerm(text) {
@@ -23,11 +14,6 @@
         }
     }
 
-    // Dispose the previous terminal session, socket and xterm instance. A
-    // re-opened dialog MUST NOT keep the old PTY alive: every live session
-    // prints its own `root@name>` prompt into the same terminal, which is
-    // exactly the "prompt repeated 3 times" the user saw after opening the
-    // Terminal three times. Only one session may be attached at a time.
     function disposeTerminal() {
         tornDown = true;
         if (ws) {
@@ -43,8 +29,6 @@
     }
 
     function buildTerm(container) {
-        // Kill any previous session BEFORE building a new one so prompts
-        // from stale PTYs never stack on top of the fresh shell.
         disposeTerminal();
         tornDown = false;
         if (!window.Terminal) {
@@ -94,14 +78,7 @@
         }
     }
 
-    // Resolve the selected project's terminal target: exec into the project
-    // VM container. SECURITY: never fall back to a shell on the botserver
-    // host — the previous workspace-cwd fallback opened the server's own
-    // filesystem (the backend now refuses container-less sessions too).
     function resolveTarget() {
-        // Same source as the rest of the shell (S.projectId): the in-memory
-        // selection first, then the persisted one so a terminal still works
-        // right after a page reload without re-selecting the project.
         var pid =
             (typeof window.currentProjectId !== "undefined" && window.currentProjectId) ||
             (function () {
@@ -114,10 +91,6 @@
                 if (data && data.success === false) throw new Error(data.error || "VM lookup failed");
                 var vms = (data && (data.vms || (data.success && data.data && data.data.vms))) || [];
                 if (Array.isArray(vms) && vms.length) {
-                    // #1288 — only a RUNNING VM may be attached: incus exec
-                    // into a stopped/creating container blocks forever. A
-                    // non-running VM surfaces the "start it (Play)" hint
-                    // instead of hanging the dialog on a silent shell.
                     var preferred = vms.find(function (v) {
                         return String(v.env || "").indexOf("development") !== -1 &&
                             String(v.status || "").indexOf("run") !== -1;
@@ -128,7 +101,6 @@
                         return { container: preferred.container_name };
                     }
                 }
-                // No running VM: refuse rather than expose a host shell.
                 return { container: null, error: "The project VM is not running — start it (▶ Play) to open a terminal inside it." };
             })
             .catch(function (error) {
@@ -142,8 +114,6 @@
 
         resolveTarget().then(function (target) {
             if (tornDown) return;
-            // Exec into the project VM when available; otherwise root the
-            // shell at the project workspace (never the whole host).
             var createBody = {};
             if (target && target.container) {
                 createBody.container = target.container;
@@ -156,7 +126,7 @@
                 body: createBody,
             });
         }).then(function (data) {
-            if (!data) return; // host-shell refusal already reported
+            if (!data) return;  
             if (!data.id) {
                 throw new Error((data && data.error) || "The terminal backend did not create a session");
             }
@@ -169,25 +139,14 @@
                 localStorage.getItem("gb-access-token") ||
                 sessionStorage.getItem("gb-access-token") ||
                 "";
-            // #2729 — the WS handshake requires the unguessable per-session
-            // capability returned by /api/terminal/create.
             var url = proto + "//" + location.host + "/api/terminal/ws?id=" +
                 encodeURIComponent(sessionId) +
                 "&capability=" + encodeURIComponent(data.capability || "") +
                 (token ? "&token=" + encodeURIComponent(token) : "");
             ws = new WebSocket(url);
             ws.onopen = function () {
-                // The dialog may have been closed while the WS connected;
-                // bail so we never write to a disposed terminal.
                 if (!term) return;
-                // The PTY shell prints its own prompt — no client-side prompt
-                // is needed (a fake prompt would double up with the real one).
-                // Leading \r\n separates the banner from any prior output so
-                // a new shell's prompt always starts on a fresh line.
                 writeTerm("\r\n\x1b[32mconnected — project WSL/Incus workspace\x1b[0m\r\n");
-                // Grab focus so the user can type immediately after the
-                // dialog opens — without it, keystrokes go nowhere until
-                // the terminal is clicked once.
                 if (term) term.focus();
             };
             ws.onmessage = function (ev) {
@@ -234,10 +193,6 @@
             });
         },
         teardown: function () {
-            // Null the globals BEFORE dispose so any in-flight ws.onmessage /
-            // onopen callback that fires during teardown sees term === null
-            // and bails instead of calling write() on a half-disposed
-            // terminal.
             disposeTerminal();
         },
     });

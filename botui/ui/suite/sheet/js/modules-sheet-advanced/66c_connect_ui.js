@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - shared i18n-safe UI primitives.
- * window.SheetConnectUi. Every user-facing literal goes through t(key,
- * fallback) and carries the matching data-i18n* attribute for relocalize. */
 
 (function () {
   var C = window.SheetConnectCore;

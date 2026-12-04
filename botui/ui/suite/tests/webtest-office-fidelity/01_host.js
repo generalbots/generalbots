@@ -1,12 +1,3 @@
-/**
- * Deterministic Node host for the real shipped office export IIFEs.
- *
- * Modules 01 (CSV base), 02 (XLSX/store-ZIP) and 04 (DOCX/PPTX/Markdown) are
- * loaded UNMODIFIED into one vm sandbox. The stubs only emulate the browser
- * surface those modules touch (window/document/Blob/URL/clock/timer). Nothing
- * here reimplements production export logic; fixtures merely feed the helpers
- * and observe the bytes they emit.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -39,7 +30,6 @@ function FakeBlob(parts, options) {
   }, 0);
 }
 
-/** Blob constructor that records every object the helpers create. */
 function observingBlob(sink) {
   function Observed(parts, options) {
     var blob = new FakeBlob(parts, options);
@@ -50,7 +40,6 @@ function observingBlob(sink) {
   return Observed;
 }
 
-/** First byte-bearing part of a FakeBlob (exports always pass a Uint8Array). */
 function blobBytes(blob) {
   for (var i = 0; i < blob.parts.length; i++) {
     if (blob.parts[i] && blob.parts[i].length !== undefined &&
@@ -80,7 +69,6 @@ function makeDocument(ctx) {
   };
 }
 
-/** Fresh vm context with the real modules already executed. */
 function create() {
   var ctx = { blobs: [], clicks: [], timers: [] };
   var win = { crcTable: null };
@@ -112,7 +100,6 @@ function create() {
   return ctx;
 }
 
-/** Minimal grid stub understood by the shipped readGridAsArray(). */
 function makeGrid(rows) {
   var cells = [];
   var width = rows.reduce(function (max, row) { return Math.max(max, row.length); }, 0);
@@ -134,7 +121,6 @@ function makeGrid(rows) {
   };
 }
 
-/** Minimal contenteditable stub understood by exportDOCX/exportMarkdown. */
 function makeDocElement(blocks) {
   var nodes = blocks.map(function (block) {
     return {

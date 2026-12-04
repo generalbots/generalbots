@@ -1,6 +1,3 @@
-/* slides diagrams — local-only render layer over the slide canvas (#2488).
- * Uses .sl-diag-node (never .sl-element) so the existing SlideCanvas.persistElement
- * server write is never triggered. Dragging stores coordinates in localStorage. */
 "use strict";
 
 (function () {

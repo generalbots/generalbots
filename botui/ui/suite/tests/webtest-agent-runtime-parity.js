@@ -1,11 +1,3 @@
-/**
- * Static self-test for the gbgov -> classic Suite agent-runtime port.
- * Run with: node botui/ui/suite/tests/webtest-agent-runtime-parity.js
- *
- * No browser, no server, no cargo, no network: only the shipped sources and
- * the ten Fluent catalogues are inspected. Non-vacuous: removing a nav item,
- * a module registration, a status region or any locale key makes it fail.
- */
 "use strict";
 
 var assert = require("assert");
@@ -45,7 +37,6 @@ var GATE = read("botui/ui/suite/chat/assistant-parity/08_agent_gate.js");
 var INIT = read("botui/ui/suite/chat/assistant-parity/99_init.js");
 var SOURCES = [RUNTIME, RUNTIME_TEXT, LICENSES, AGENT_PARTIAL, LICENSE_PARTIAL, GATE];
 
-// 1. Settings nav registry + index wiring (additive: existing sections untouched).
 has(NAV, '{ id: "agent-runtime"', "agent-runtime is a registered settings node");
 has(NAV, '{ id: "licenses"', "licenses is a registered settings node");
 has(SETTINGS_INDEX, "showSection('agent-runtime', this)", "Settings nav opens the agent-runtime section");
@@ -58,7 +49,6 @@ has(SETTINGS_INDEX, "/suite/settings/partials/19_licenses.html", "licenses parti
 has(AGENT_PARTIAL, 'id="agent-runtime-card" role="status" aria-live="polite"', "agent status is announced");
 has(LICENSE_PARTIAL, 'id="licenses-card"', "licenses section has a render target");
 
-// 2. Runtime contract: existing API, in-memory polling, Tauri bridge only.
 has(RUNTIME, 'fetch("/api/product"', "status reuses the existing product endpoint");
 has(RUNTIME, "1500", "poll interval is 1.5 s");
 has(RUNTIME, 'agent_runtime_status', "Tauri status command");
@@ -68,7 +58,6 @@ has(RUNTIME, 'window.GBSettingsAgentRuntime', "public runtime API is exposed");
 has(RUNTIME, 'aria-live="polite"', "progress region is announced");
 has(RUNTIME, "GBSettingsOnSection", "runtime hooks the existing Settings nav");
 
-// 3. Chat parity: no duplicate picker, no second socket, in-memory state.
 has(GATE, "window.GBChatAssistantParity", "chat gate registers on the parity namespace");
 has(GATE, "P.agentRuntimeReady", "Assistant's agentRuntimeReady equivalent exists");
 has(GATE, "window.ChatState", "gate reads classic chat state");
@@ -80,20 +69,17 @@ assert(!/new\s+WebSocket|["']\/ws["']/.test(GATE), "gate never opens a second We
 has(INIT, "08_agent_gate.js", "99_init registers the ordered gate module");
 has(INIT, 'safe("agentGate")', "99_init mounts the gate module");
 
-// 4. Licenses come from the local suite copy only.
 has(LICENSES, 'BASE = "/suite/about/licenses/"', "licenses read the local suite copy");
 has(LICENSES, 'readText("NOTICE")', "NOTICE is rendered");
 has(LICENSES, 'readText("LICENSES-desktop.md")', "component record is rendered");
 assert(!/https?:\/\//.test(LICENSES), "licenses module performs no external fetch");
 
-// 5. Size limit and hygiene.
 SOURCES.forEach(function (source, index) {
   var lines = source.split(/\r?\n/).length;
   assert(lines < 450, "source " + index + " is " + lines + " lines (limit 450)");
   assert(!/https?:\/\/(cdn|unpkg|jsdelivr)/.test(source), "no CDN reference in source " + index);
 });
 
-// 6. Every literal key used by the new UI is catalogued in ALL ten locales.
 var usedKeys = [];
 SOURCES.forEach(function (source) {
   keysOf(source).forEach(function (key) {

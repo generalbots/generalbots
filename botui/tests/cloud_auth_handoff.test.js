@@ -1,7 +1,4 @@
 "use strict";
-/* #2812 — one-time SSO handoff: tokens in fragments, state replay protection.
- * run: node tests/cloud_auth_handoff.test.js
- */
 const SSO = require("../ui/login/js/sso-handoff.js");
 const auth = require("../ui/login/js/cloud-auth.js");
 
@@ -14,7 +11,6 @@ function check(condition, label) {
 const now = 1700000000000;
 const clock = function () { return now; };
 
-// One-time semantics: a consumed state cannot be replayed.
 const doc = { _value: "", get cookie() { return this._value; }, set cookie(v) {
   const m = /^([^=]+)=([^;]*)/.exec(String(v));
   if (m && m[1] === SSO.KEY) this._value = m[2] ? m[1] + "=" + m[2] : "";
@@ -23,11 +19,9 @@ const h = SSO.create({ _now: clock, _doc: doc, _host: "localhost" });
 check(SSO.consume(h.state, h.ts, { _doc: doc, _now: clock }) === true, "first state use accepted");
 check(SSO.consume(h.state, h.ts, { _doc: doc, _now: clock }) === false, "replayed state rejected (one-time)");
 
-// Expiry and clock skew.
 check(SSO.valid("s", String(now - 60001), "s." + (now - 60001), now) === false, "expired state rejected");
 check(SSO.valid("s", String(now + 6000), "s." + (now + 6000), now) === false, "future state rejected");
 
-// Hostile inputs never throw or validate.
 const hostile = ["", "..", "a.b.c", "abc", "-1", "0", "99999999999999999999", "1e3", " 123 ", null, undefined, {}, []];
 for (const v of hostile) {
   check(SSO.valid("s", v, "s." + v, now) === false, "hostile ts " + JSON.stringify(v) + " rejected");
@@ -36,7 +30,6 @@ check(SSO.valid("", String(now), "s." + now, now) === false, "empty state reject
 check(SSO.valid("s", String(now), "%ZZ", now) === false, "malformed cookie rejected");
 check(SSO.valid("s", String(now), "s." + now + ".extra", now) === false, "extra cookie parts rejected");
 
-// The token never lands in a query string, including when injected via redirect.
 const dest = auth.buildAuthDestination(
   new URL("https://cloud.example/dashboard?token=INJECTED#old"),
   { token: "SECRET", email: "e@x", name: "n" },
@@ -49,8 +42,6 @@ check(parsed.hash.indexOf("gb_token=SECRET") !== -1, "token present in fragment 
 check(parsed.hash.indexOf("gb_state=s") !== -1, "state present in fragment");
 check(parsed.hash.indexOf("INJECTED") === -1 && parsed.hash.indexOf("old") === -1, "injected params discarded");
 
-// Browser call sites omit _doc: gbSsoCreate must default to the page document
-// so the receiver can consume the one-time state and keep the token.
 const browserDoc = { _value: "", get cookie() { return this._value; }, set cookie(v) {
   const m = /^([^=]+)=([^;]*)/.exec(String(v));
   if (m && m[1] === SSO.KEY) this._value = m[2] ? m[1] + "=" + m[2] : "";
@@ -63,12 +54,10 @@ check(SSO.consume(bh.state, bh.ts, { _doc: browserDoc }) === true, "browser-issu
 delete global.document;
 delete global.location;
 
-// Trusted-origin parser refuses hostile schemes/credentials.
 check(SSO.trustedOrigin("javascript:alert(1)", "https://login.example") === null, "javascript: origin rejected");
 check(SSO.trustedOrigin("https://u:p@cloud.example", "https://login.example") === null, "credentialed origin rejected");
 check(SSO.trustedOrigin("https://cloud.example", "https://login.example") === "https://cloud.example", "cloud origin accepted");
 
-// Shared-cookie domain must be the registrable domain, never a public suffix.
 check(SSO.cookieDomain("localhost") === "", "localhost uses a host-only cookie");
 check(SSO.cookieDomain("127.0.0.1") === "", "loopback IP uses a host-only cookie");
 check(SSO.cookieDomain("login.generalbots.org") === ".generalbots.org", "login host shares registrable domain");

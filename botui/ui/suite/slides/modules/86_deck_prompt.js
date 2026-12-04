@@ -1,9 +1,5 @@
 "use strict";
 
-// #3095 / #3100 — the prompt bar behind the deck and poster generator and the
-// refinement commands. One prompt produces a deck and a poster; a refinement
-// sentence applies to exactly one slide. Every write lands in the polite live
-// region and every string goes through gbT.
 
 (function deckPromptInit() {
   var generateButton = document.getElementById("slidesDeckGenerateBtn");
@@ -37,10 +33,6 @@
     return node && node.value ? node.value.trim() : "";
   };
 
-  /* #3169 — the deck and the poster are built from the person's active
-   * identity, not from a preset picked out of their prompt: accent, surfaces,
-   * ink, type stacks and the accent-derived series ladder travel with the
-   * request. The server builds its theme from these values. */
   var identity = function () {
     var tokens = window.GBIdentityTokens;
     return tokens && typeof tokens.snapshot === "function" ? tokens.snapshot() : null;

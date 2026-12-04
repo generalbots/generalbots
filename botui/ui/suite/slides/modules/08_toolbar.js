@@ -1,14 +1,4 @@
 "use strict";
-/* #2184 — formatting row of the two-row slides toolbar.
- *
- * The canvas renders elements from the server, so a style change has to go to
- * `/api/slides/element/update` (the handler merges the `style` object into the
- * element) AND be applied locally for instant feedback. Every control acts on
- * the element currently selected on the slide.
- * #2291 — colour pickers use GBColorPicker: live preview stays local, a single
- * commit (swatch/hex/native change) produces one update + one edit record +
- * one snapshot per interaction (never per drag pixel).
- */
 (function () {
   function selectedElement() {
     var id = window.SlideCanvas && window.SlideCanvas.selectedId;
@@ -84,7 +74,6 @@
     if (window.recordSlidesSnapshot) window.recordSlidesSnapshot();
   }
 
-  // Toggle helper: bold/italic flip between on and off instead of only setting.
   function toggle(current, on, off) {
     return current === on ? off : on;
   }
@@ -120,8 +109,6 @@
       style[styleKey] = input.value;
       persist(style);
     });
-    // Fallback: if richer picker is unavailable, commit on native change only
-    // (never on per-pixel input) to avoid flooding.
     input.addEventListener("change", function () {
       if (input._gbColorEnhanced) return;
       var style = {};
@@ -194,8 +181,6 @@
   }
 })();
 
-// Export handler (toolbar action). SLIDE-06 (#2155): PDF exports one slide per
-// page by printing the server's full-deck HTML export in a paged print view.
 window.GBSlidesExport = function (event) {
   event.preventDefault();
   var form = event.target;

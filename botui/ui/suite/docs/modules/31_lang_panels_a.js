@@ -1,5 +1,4 @@
 "use strict";
-/* Docs language tools — spelling and grammar/style panels (#2484). */
 
 (function () {
   var NS = window.DocsLang;

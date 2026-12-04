@@ -1,6 +1,4 @@
 "use strict";
-/* #2464 — power profile selector and fwupd firmware page. Driven by gated OS
- * APIs; DOM events let the web shell simulate device lists and results. */
 (function (window, document) {
   function t(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
   function id(x) { return document.getElementById(x); }
@@ -16,7 +14,7 @@
       body: JSON.stringify({ profile: profile })
     }).then(function (r) { return r.json(); }).then(function (body) {
       document.dispatchEvent(new CustomEvent("gb:power-profile", { detail: { profile: profile, ok: !!body.ok } }));
-    }).catch(function () { /* web mode */ });
+    }).catch(function () {   });
   }
   function firmware(action) {
     fetch("/api/os/firmware", {
@@ -28,7 +26,7 @@
       document.dispatchEvent(new CustomEvent("gb:firmware-action", {
         detail: { action: action, ok: !!body.ok, restart_required: !!body.restart_required }
       }));
-    }).catch(function () { /* web mode */ });
+    }).catch(function () {   });
   }
   function showDevices(devices) {
     var el = id("osFirmwareDevices");

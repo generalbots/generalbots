@@ -1,6 +1,4 @@
 
-// A `connected` frame can arrive before tasks-scoped-decisions.js parses; this
-// stub is replaced by that file's `function addAgentLog` when it loads.
 if (typeof addAgentLog !== "function") var addAgentLog = function () {};
 
 function handleWebSocketMessage(data) {
@@ -15,9 +13,7 @@ function handleWebSocketMessage(data) {
     case "task_started":
       gbLog.debug("[Tasks WS] TASK_STARTED:", data.message);
       addAgentLog("accent", `[TASK] Started: ${data.message}`);
-      // Update terminal in detail panel
       updateDetailTerminal(data.task_id, data.message, "started");
-      // Add new task card to the list without full refresh
       if (data.task_id) {
         addTaskCardToList(data.task_id, data.message || "New Task", "running");
         selectTask(data.task_id);
@@ -33,7 +29,6 @@ function handleWebSocketMessage(data) {
       );
       addAgentLog("info", `[${data.step}] ${data.message}`);
 
-      // Auto-select this task if none selected
       if (data.task_id && !TasksState.selectedTaskId) {
         gbLog.debug(
           "[Tasks WS] Auto-selecting task from progress:",
@@ -43,17 +38,14 @@ function handleWebSocketMessage(data) {
         loadTaskDetails(data.task_id);
       }
 
-      // Update STATUS section with current action
       updateStatusFromProgress(data.message, data.step);
 
-      // Update terminal in detail panel with real data
       updateDetailTerminal(
         data.task_id,
         data.message,
         data.step,
         data.activity,
       );
-      // Update progress bar in detail panel
       updateDetailProgress(
         data.task_id,
         data.current_step,
@@ -66,7 +58,6 @@ function handleWebSocketMessage(data) {
       gbLog.debug("[Tasks WS] TASK_COMPLETED:", data.message);
       addAgentLog("success", `[COMPLETE] ${data.message}`);
 
-      // Extract app_url from details if present
       let appUrl = null;
       if (data.details && data.details.startsWith("app_url:")) {
         appUrl = data.details.substring(8);
@@ -74,7 +65,6 @@ function handleWebSocketMessage(data) {
         showAppUrlNotification(appUrl);
       }
 
-      // Update terminal with completion
       updateDetailTerminal(
         data.task_id,
         data.message,
@@ -90,15 +80,12 @@ function handleWebSocketMessage(data) {
 
       onTaskCompleted(data, appUrl);
 
-      // Play completion sound
       playCompletionSound();
 
-      // Update task card status in-place, then refresh list once
       if (data.task_id) {
         updateTaskCardStatus(data.task_id, "completed");
         setTimeout(() => {
           loadTaskDetails(data.task_id);
-          // Trigger list refresh (throttled to 2s so won't flicker)
           if (typeof htmx !== "undefined") {
             htmx.trigger(document.body, "taskCreated");
           }
@@ -111,7 +98,6 @@ function handleWebSocketMessage(data) {
       addAgentLog("error", `[ERROR] ${data.error || data.message}`);
       updateDetailTerminal(data.task_id, data.error || data.message, "error");
       onTaskFailed(data, data.error);
-      // Refresh task details to show error
       if (data.task_id) {
         setTimeout(() => loadTaskDetails(data.task_id), 500);
       }
@@ -137,26 +123,20 @@ function handleWebSocketMessage(data) {
       break;
 
     case "llm_stream":
-      // Don't show raw LLM stream in terminal - it contains HTML/code garbage
-      // Progress is shown via manifest_update events instead
       gbLog.debug("[Tasks WS] LLM streaming...");
       break;
 
     case "llm_generating":
       gbLog.debug("[Tasks WS] LLM_GENERATING:", data.message);
       addAgentLog("info", `[AI] ${data.message}`);
-      // Update STATUS section with AI progress
       updateStatusFromProgress(data.message, "llm_generating");
-      // Update terminal
       updateDetailTerminal(data.task_id, data.message, "llm_generating");
       break;
 
     case "llm_complete":
       gbLog.debug("[Tasks WS] LLM_COMPLETE:", data.message);
       addAgentLog("success", `[AI] ${data.message}`);
-      // Update STATUS section
       updateStatusFromProgress(data.message, "llm_complete");
-      // Update terminal
       updateDetailTerminal(data.task_id, `✓ ${data.message}`, "success");
       break;
 
@@ -172,18 +152,15 @@ function handleWebSocketMessage(data) {
         "\n  details length:",
         data.details?.length,
       );
-      // Visual indicator in console
       console.warn(
         "[MANIFEST] Processing manifest_update for task:",
         data.task_id,
       );
-      // Auto-select task if none selected or if this is a new running task
       if (data.task_id && !TasksState.selectedTaskId) {
         gbLog.debug("[Tasks WS] Auto-selecting task:", data.task_id);
         TasksState.selectedTaskId = data.task_id;
         loadTaskDetails(data.task_id);
       }
-      // Update the progress log section with manifest data
       if (data.details) {
         try {
           const manifestData = JSON.parse(data.details);
@@ -198,7 +175,6 @@ function handleWebSocketMessage(data) {
               ?.map((s) => s.name + ":" + s.status)
               .join(", "),
           );
-          // Always render for the task, even if not selected (store for later)
           try {
             renderManifestProgress(data.task_id, manifestData, 0, true);
           } catch (renderError) {

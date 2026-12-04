@@ -1,16 +1,3 @@
-/* GBCollab — shared realtime collaboration client (WebSocket + presence).
- * Used by sheet, docs, slides, plan. Public API (window.GBCollab): connect({
- * app, docId, host?, callbacks... }), send*, disconnect, retry, getUser, helpers.
- * Auth: a SaaS JWT from localStorage.gb-access-token is sent as ?token=... on
- * the upgrade; Slides rejects an invalid token (401) and never upgrades.
- *
- * #2926 — reconnects use bounded exponential backoff and stop after a finite
- * number of attempts. A 1008 close, or a 1006 whose reason names a policy
- * denial / HTTP 4xx, is TERMINAL: browsers hide the status of a denied upgrade
- * and report only 1006, and a policy denial is never retried — `_isTerminalClose`
- * returns before the backoff is scheduled. A bare 1006 is a network drop and
- * gets bounded backoff.
- */
 (function (window) {
   const RECONNECT_DELAY_MS = 2000;
   const BACKOFF_MAX_MS = 30000;
@@ -38,8 +25,6 @@
   }
 
   function readToken() {
-    // WebSockets verify a SaaS JWT; REST uses an opaque `gb_…` token. Mixing
-    // them made every socket fail with malformed_token, so prefer WS_TOKEN.
     try {
       const ws = localStorage.getItem(STORAGE_KEYS.WS_TOKEN) ||
         sessionStorage.getItem(STORAGE_KEYS.WS_TOKEN) || "";
@@ -58,13 +43,9 @@
         if (token) store.setItem(STORAGE_KEYS.WS_TOKEN, token);
         else store.removeItem(STORAGE_KEYS.WS_TOKEN);
       });
-    } catch (_) { /* storage disabled */ }
+    } catch (_) {   }
   };
 
-  // #2926 — the pure DOM renderers moved to collab-socket.js, which every
-  // page that loads this file already loads first. Keeping them there lets
-  // this module stay under the 450-line ceiling; the rule is still stated
-  // once, and GBCollab.helpers below still exports the same names.
   var R = window.GBCollabRender;
   var pickColor = R.pickColor;
   var el = R.el;
@@ -81,8 +62,6 @@
   function defaultUrl(app, docId) {
     const loc = window.location;
     const proto = loc.protocol === "https:" ? "wss:" : "ws:";
-    // Same-origin: botui (:3000) and prod Caddy both proxy /ws to botserver,
-    // so the page host is correct everywhere; hardcoding :8080 breaks prod.
     return proto + "//" + loc.host + "/ws/" + app + "/" + encodeURIComponent(docId);
   }
 
@@ -102,8 +81,6 @@
     this.terminal = false;
     this._manualClose = false;
     this.user = readUser();
-    // Server-authoritative sequence cursor (#791): fetch every op after it
-    // on reconnect before live messages are trusted, so nothing is lost.
     this.lastSeq = this.opts.lastSeq || 0;
     this.knownUsers = new Map();
     this.callbacks = {
@@ -125,9 +102,6 @@
       console.warn("[GBCollab] app and docId required");
       return null;
     }
-    // #2029 — the old guard refused every connection without an explicit url.
-    // botserver does serve /ws/docs, /ws/sheet and /ws/slides, which is what
-    // defaultUrl builds; apps without a realtime route use REST presence only.
     var HAS_REALTIME = { docs: true, sheet: true, slides: true, canvas: true };
     if (!this.opts.url && HAS_REALTIME[this.app] !== true) {
       console.info("[GBCollab] no realtime route for '" + this.app + "'; using REST presence");
@@ -144,8 +118,6 @@
 
   GBCollab.prototype._open = function () {
     this._manualClose = false;
-    // #3012 — a reconnect replaces the socket, so close the previous one first
-    // (see collab-socket.js: a zombie kept applying every remote edit twice).
     window.GBCollabSocket.closeIfOpen(this.ws);
     const token = readToken();
     const sep = this.url.indexOf("?") === -1 ? "?" : "&";
@@ -190,7 +162,6 @@
     if (!ev) return false;
     const code = ev.code;
     const reason = ev.reason || "";
-    // 1008 = policy violation; a denial may report 1006 + reason; a bare 1006 is a network drop (bounded retries).
     return code === 1008 || (code === 1006 && TERMINAL_REASON.test(reason));
   };
 
@@ -198,7 +169,6 @@
     if (!document.body) return;
     let node = document.getElementById(STATUS_ID);
     if (!node) {
-      // Exactly ONE status region for the whole tab, whatever the app.
       node = el("div", { id: STATUS_ID, class: "gb-collab-status", role: "status", "aria-live": "polite", style: { position: "fixed", right: "12px", bottom: "12px", zIndex: "9999", display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", borderRadius: "8px", background: "#7f1d1d", color: "#f8fafc", font: "13px sans-serif", boxShadow: "0 4px 16px rgba(0,0,0,.4)" } });
       document.body.appendChild(node);
     }
@@ -249,8 +219,6 @@
   };
 
   GBCollab.prototype._catchUp = function () {
-    // Session-oplog recovery (#789, #791): apply every op after lastSeq before
-    // the live feed is trusted. Hooks: opLogUrl(docId, since), opSeqOf(op).
     if (!this.opts.opLogUrl || !this.callbacks.onEdit || !this.lastSeq) return;
     const url = this.opts.opLogUrl(this.docId, this.lastSeq);
     fetch(url)
@@ -340,7 +308,6 @@
   };
   GBCollab.prototype.sendEdit = function (opts) {
     opts = opts || {};
-    // #2447: send both `content` (legacy) and `value` (server field).
     if (opts.row !== undefined && opts.col !== undefined) {
       const payload = { row: opts.row, col: opts.col, content: opts.content, value: opts.content, length: opts.length, format: opts.format, removeLength: opts.removeLength };
       return this.send("edit", payload);
@@ -360,9 +327,5 @@
   GBCollab.prototype.isConnected = function () { return this.connected; };
   GBCollab.helpers = { renderAvatars: renderAvatars, renderTypingIndicator: renderTypingIndicator, avatar: avatar, pickColor: pickColor, escapeHtml: escapeHtml, el: el };
   window.GBCollab = new GBCollab();
-  // #3012 — the apps call `window.GBCollab.helpers`, but `window.GBCollab` is
-  // an INSTANCE while helpers live on the constructor. Without this line the
-  // guard in every app silently skipped the shared renderers (the docs typing
-  // indicator never painted even though the frames arrived).
   window.GBCollab.helpers = GBCollab.helpers;
 })(window);

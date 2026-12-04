@@ -1,12 +1,4 @@
 "use strict";
-/**
- * 10g_settings_agents.js - Settings > Modelo > "Agente por assinatura".
- *
- * Claude Code, Codex and Antigravity connect through the agent workspace: an
- * isolated VM where the agent's own program runs and the person signs in
- * with their subscription (/api/ai-accounts). Nothing starts until the
- * person clicks Conectar.
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
@@ -60,7 +52,6 @@ en: {
   eIncusPerm:"Agent Mode cannot reach its service. Remove and reinstall from Settings › Agent Mode.",
   eImageFailed:"Agent Mode could not prepare the isolated space: the system image is missing or damaged. Remove and reinstall from Settings › Agent Mode." } };
 function g(k) { var l = A.locale && A.locale.startsWith("pt") ? L["pt-BR"] : L.en; return l[k] || L.en[k] || k; }
-/** Map stable server error codes to locale keys; unknown codes fall through. */
 var ERR_CODES = { incus_missing:"eIncusMissing", incus_permission:"eIncusPerm", instance_image_failed:"eImageFailed" };
 function localizeError(msg, code) { return ERR_CODES[code] ? g(ERR_CODES[code]) : msg; }
 function agentModeUnavailable() { return !!(A.productConfig && A.productConfig.agent_backend_unavailable); }
@@ -69,8 +60,6 @@ function logo(id) {
   var svg = (A._providerLogos || {})[id];
   return '<span class="gb-of-logo" aria-hidden="true">' + (svg || '') + '</span>';
 }
-/* Reads carry a 15 s deadline (02b_requests.js); connect and sign-in calls
- * run as long as the server needs. */
 function api(path, body, method) {
   if (body === undefined) {
     return A.fetchJSON(path, null, 15000).then(function (res) {
@@ -91,9 +80,6 @@ function api(path, body, method) {
       });
     });
 }
-/* The sign-in status, as a background request: 8 s deadline, never two at
- * once for the same agent. A quick {"status": "stopped" | "starting" |
- * "unavailable"} (or a 503) is the workspace's state, not the account's. */
 function statusPoll(a) {
   return A.pollJSON("/api/ai-accounts/" + a.id + "/status", { init: { method: "POST", body: "{}" } }).then(function (res) {
     var d = res.data || {};
@@ -103,15 +89,12 @@ function statusPoll(a) {
   });
 }
 
-/* One status poll per agent whose sign-in is in progress. */
 var polls = {};
 function stopPoll(id) { if (polls[id]) { polls[id].stop(); delete polls[id]; } }
 var WATCH_MS = 3000, WATCH_BACKOFF = 30000;
 var VM_BADGE = { stopped: ["gb-of-muc", "vmStopped"], starting: ["gb-of-warnc", "vmStarting"], unavailable: ["gb-of-muc", "vmUnavailable"] };
 function stopAll() { Object.keys(polls).forEach(stopPoll); }
 var PENDING = ["connecting", "waiting", "verifying", "starting"];
-/* Sign-ins this page started. A sign-in left half-done earlier (status
- * "connecting": the CLI is starting, waiting or verifying) is offered again. */
 var started = {};
 function badge(status, vm) {
   var k = VM_BADGE[vm] || (status === "linked" ? ["gb-of-ok", "linked"] : status === "connecting" ? ["gb-of-warnc", "connecting"] : ["gb-of-muc", "off"]);
@@ -144,8 +127,6 @@ function rowHtml(a, st) {
     '<div class="gb-prov-flow" data-flow="' + a.id + '"></div>' + (status === "linked" ? '<div data-agm="' + a.id + '"></div>' : '') + '</div>';
 }
 
-/* The agent's models (/api/ai-accounts/:provider/models): the ones switched
- * on appear in the chat's model menu; the list folds under its header. */
 var openModels = {};
 var HINT = 'class="gb-of-hint" style="margin:0;padding:10px 16px;border-top:1px solid var(--id-line)"';
 function mountModels(el, a) {
@@ -230,13 +211,10 @@ function mountModels(el, a) {
   }).catch(function (e) { body.innerHTML = '<p class="gb-set-warn" style="margin:0;padding:10px 16px;border-top:1px solid var(--id-line)">' + esc(g("readFail") + " " + e.message) + '</p>'; });
 }
 
-/* What the sign-in has shown so far, per agent: a status poll that comes
- * back without the link or the code never takes them off the screen. */
 var flows = {};
 function show(node, on) { if (node) { node.style.display = on ? "" : "none"; } }
 function setText(node, text) { if (node && node.textContent !== text) { node.textContent = text; } }
 
-/** The box is built once per sign-in; later polls only change what differs. */
 function flowParts(el, a) {
   var box = el.querySelector('[data-flow="' + a.id + '"]');
   if (!box) { return null; }
@@ -266,8 +244,6 @@ function flowParts(el, a) {
   return box;
 }
 
-/* The desktop app opens the page in the person's own browser (opener
- * plugin); a plain browser keeps the visible button. */
 function openOutside(url) {
   var tauri = window.__TAURI_INTERNALS__;
   if (!tauri || typeof tauri.invoke !== "function" || !/^https:\/\//.test(url)) { return false; }
@@ -275,9 +251,6 @@ function openOutside(url) {
   return true;
 }
 
-/** The sign-in step: link, code to type there, or a box for the code it returns.
- *  The words are the shell's own per step; a workspace message (vm*Msg)
- *  replaces them while the machine is off or starting. */
 function showFlow(el, a, d) {
   var f = flows[a.id] || (flows[a.id] = { url: "", code: "", msg: "", opened: false });
   if (d.url) { f.url = d.url; }
@@ -322,7 +295,6 @@ function watch(el, a) {
   p.start(WATCH_MS);
 }
 
-/** The sign-in ended (linked, error or back to unlinked): this row only is drawn again. */
 function redrawRow(el, a, d) {
   var row = el.querySelector('[data-agent="' + a.id + '"]');
   if (!row) { return; }
@@ -338,7 +310,6 @@ function redrawRow(el, a, d) {
 
 function bindRow(el, a) {
   mountModels(el, a);
-  /* "Install Agent Mode" button opens the agent-runtime settings section. */
   var installBtn = el.querySelector('[data-agent="' + a.id + '"] [data-agent-install]');
   if (installBtn) {
     installBtn.addEventListener("click", function () {
@@ -367,9 +338,6 @@ function bindRow(el, a) {
         });
     });
   }
-  /* Same as picking the agent in the chat's model menu (the conversation's
-   * Agent switch turns on and the next message goes to this agent), but the
-   * page stays open: the choice shows in "Motor em uso" and in the row. */
   var use = el.querySelector('[data-agent-use="' + a.id + '"]');
   if (use) {
     use.addEventListener("click", function () {
@@ -414,7 +382,6 @@ function renderAgents(el) {
   });
 }
 
-/* A sign-in finished elsewhere: one status call lets the server see the credentials. */
 function checkOnce(el, a, tries) {
   statusPoll(a).then(function (res) {
     if (res.skipped) {
@@ -427,16 +394,8 @@ function checkOnce(el, a, tries) {
     if (res.ok && d.status === "linked" && !started[a.id]) { redrawRow(el, a, d); }
   });
 }
-/* The chat's model menu lists linked agents: read them again after a change. */
-  // The metadata/loader trio (A._agentMeta, A.loadLinkedAgents, refreshPickers)
-  // moved to 10h_settings_key_models.js so this module stays under the 450-line
-  // ceiling. Assistant.html loads 10h before 10g, so nothing observes the move.
   A._agentCatalog = AGENTS;
   A._agentApi = api;
-    // 10h wires this into the provider panel; expose it instead of relying
-    // on a cross-module bare identifier (which threw at load).
     A.renderAgents = renderAgents;
-    // 10h loads before this file, so its wiring ran with an undefined symbol;
-    // wire the panel here as well.
     if (A._modelProviders) { A._modelProviders.renderAcp = renderAgents; }
 })();

@@ -1,18 +1,9 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), core namespace and state.
- *
- * Local-only browser layer. Every review object lives in document-scoped
- * localStorage (the same pattern as docs2484/docs2485/docs2426): a stable
- * document id prefixes each key. Nothing in this slice talks to the server,
- * sends notifications, or claims DOCX w:ins/w:del persistence — those are
- * explicitly deferred. The UI is labelled "Local only — not saved to the
- * server" so a reviewer is never misled about durability. */
 (function (window) {
   var NS = (window.DocsReview = window.DocsReview || {});
   var PREFIX = "docs2425:";
   NS.PREFIX = PREFIX;
 
-  /* ---- i18n -------------------------------------------------------------- */
   function substitute(text, params) {
     var out = String(text == null ? "" : text);
     if (!params || typeof params !== "object") return out;
@@ -41,7 +32,6 @@
   NS.esc = esc;
   NS.localNote = function () { return tr("docs-review-note-local", "Local only — not saved to the server"); };
 
-  /* ---- identity + storage ------------------------------------------------ */
   function uid(prefix) {
     var tail = "";
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -91,7 +81,6 @@
   }
   NS.writeStore = writeStore;
 
-  /* ---- default state ---------------------------------------------------- */
   function defaultState() {
     return {
       changes: [],
@@ -149,7 +138,6 @@
   function me() { return NS.state.currentUser || NS.ME; }
   NS.me = me;
 
-  /* ---- status region ---------------------------------------------------- */
   function status(message) {
     var host = document.getElementById ? document.getElementById("docs-review-status") : null;
     if (host) { host.textContent = message; }
@@ -157,10 +145,6 @@
   NS.status = status;
   NS.statusKey = function (key, fallback, params) { status(tr(key, fallback, params)); };
 
-  /* ---- a11y focus trap (pure, harness-testable) ------------------------- */
-  /* Given the ordered list of focusable keys, the currently focused key and a
-   * keyboard event, decide what the dialog shell must do. Kept DOM-free so the
-   * contract (Esc closes, Tab wraps in both directions) can be proven offline. */
   function focusMove(keys, current, event) {
     var ev = event || {};
     if (ev.key === "Escape") return { action: "close" };

@@ -1,4 +1,3 @@
-/* First-run wizard state: steps, draft shape and provider guidance. */
 (function () {
   "use strict";
 
@@ -46,9 +45,6 @@
     }
   ];
 
-  /* Four engines, same order and words as the app's Settings > Modelo page
-     (10c_settings_garage.js INFO map). Subscription agents (Claude Code, Codex,
-     Antigravity) are connected AFTER setup, inside the app. */
   var MODELS = [
     { id: "local",   num: "01", titleKey: "model.local.title",  descKey: "model.local.desc",  consequenceKey: "model.local.consequence",  tone: "ok",  privacy: 5, icon: "M3 4h18v12H3zM8 20h8M12 16v4" },
     { id: "own-key", num: "02", titleKey: "model.ownkey.title", descKey: "model.ownkey.desc", consequenceKey: "model.ownkey.consequence", tone: "mid", privacy: 3, icon: "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01" },
@@ -56,10 +52,6 @@
     { id: "acp",     num: "04", titleKey: "model.acp.title",    descKey: "model.acp.desc",    consequenceKey: "model.acp.consequence",    tone: "out", privacy: 2, icon: "M4 4h16v16H4zM8 9l3 3-3 3M13 15h3" }
   ];
 
-  // The free tier ships a single keyless provider. Kilo's gateway is the only
-  // free endpoint verified to follow the native vm_exec JSON protocol and to
-  // return well-formed tool calls (OVH answers in prose, LLM7 requires a key).
-  // The model id must match FREE_MODEL in botserver/crates/botsettings.
   var FREE_MODEL_ID = "nvidia/nemotron-3-ultra-550b-a55b:free";
   var FREE_PROVIDERS = [
     {
@@ -78,23 +70,16 @@
     return null;
   }
 
-  /* Setup always starts on the free engine: the other three need the running
-     app (machine scan, provider lists, key tests, agent sign-in) and are set
-     in Settings > Modelo afterwards. */
   function freeModel() {
     var free = FREE_PROVIDERS[0];
     return { mode: "free", provider: free.id, endpoint: free.endpoint, model: free.model, api_key: "", tested: false };
   }
 
-  /* A service is on when its switch is on; drafts saved before the switch
-     existed count as on when they already carry a client ID. */
   function serviceEnabled(saved) {
     if (!saved) { return false; }
     return typeof saved.enabled === "boolean" ? saved.enabled : !!saved.client_id;
   }
 
-  /* What the provisioning and finish requests carry: only switched-on
-     services that have a client ID, in the ServiceClient shape. */
   function sentServices(services) {
     var out = {};
     Object.keys(services || {}).forEach(function (id) {
@@ -117,12 +102,8 @@
       model: freeModel(),
       workspace: { path: "", size: "standard" },
       services: {},
-      // The shell persists only "p2p" as an opt-in; anything else is the
-      // offline default, so the page starts on offline too.
       network: { mode: "offline" },
       appearance: { accent: "" },
-      // Windows agent mode requires WSL2; Chat/Drive-only users can skip all
-      // agent-related setup. Persisted so re-runs remember the choice (#1937).
       skip_all_agentic_work: false
     },
     provisioning: {

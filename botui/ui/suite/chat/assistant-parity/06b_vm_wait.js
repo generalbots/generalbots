@@ -1,10 +1,3 @@
-/* Assistant parity — while a VM permission card waits in the open chat turn.
- *
- * Ported from the assistant's 08d/08e/08f modules against Chat's own transport:
- * no "Thinking…" label while a card blocks the turn, a send is confirmed above
- * the composer (chat's busy-send guard stays in charge of streaming cleanup),
- * and open confirm cards move with the composer.
- */
 "use strict";
 (function () {
   var P = (window.GBChatAssistantParity = window.GBChatAssistantParity || {});
@@ -106,7 +99,7 @@
     if (turn && typeof turn.active === "function" && turn.active() &&
         typeof turn.progress === "function") {
       try { turn.progress(t("chat-vm-consent-waiting", "Waiting for your permission")); }
-      catch (error) { /* the turn label is decoration only */ }
+      catch (error) {   }
     }
     if (P.consentVm && P.consentVm.typing() === false && P.consentVm.announce &&
         card.dataset.announced !== "1") {

@@ -1,13 +1,4 @@
 "use strict";
-/* Docs deterministic layout/pagination preview (#2424), local state.
- *
- * Bounded FRONTEND slice only. The layout projection lives in ONE
- * document-scoped localStorage key `docs-layout:<docId>` (the same pattern as
- * the model/review/forms layers) and is explicitly labelled
- * "Local only — preview, not the PDF renderer". Nothing here claims real PDF
- * export parity, tagged PDF/PDF-UA, a 100-page benchmark, print CSS
- * byte-comparison or CI page-image comparison — those need a compiler, a real
- * renderer and a backend and are deferred. */
 (function (window) {
   var NS = (window.DocsLayout = window.DocsLayout || {});
   NS.PREFIX = "docs-layout:";
@@ -125,21 +116,17 @@
   NS.loadState = loadState;
   NS.persist = function () { return writeStore(NS.state); };
 
-  /* ---- status region (writes need role="status" aria-live="polite") ------- */
   NS.status = function (message) {
     var host = document.getElementById ? document.getElementById("docs-layout-status") : null;
     if (host) host.textContent = message;
   };
   NS.statusKey = function (key, fallback, params) { NS.status(tr(key, fallback, params)); };
 
-  /* ---- a11y focus-trap contract (pure, harness-testable) ------------------ */
   function focusMove(keys, current, event) {
     var ev = event || {};
     if (ev.key === "Escape") return { action: "close" };
     if (ev.key !== "Tab" || !keys || !keys.length) return { action: "none" };
     var index = keys.indexOf(current);
-    /* Focus escaped the dialog: bring it back to the first (or last for
-     * Shift+Tab) focusable instead of skipping one. */
     if (index < 0) {
       var edge = ev.shiftKey ? keys.length - 1 : 0;
       return { action: "focus", index: edge, key: keys[edge] };

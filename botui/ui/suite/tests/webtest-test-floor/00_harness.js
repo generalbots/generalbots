@@ -1,17 +1,8 @@
-/**
- * Shared harness for the offline test-floor static audit (#2544).
- *
- * The scanner is deliberately lexical: it counts `#[test]` / `#[tokio::test]`
- * attributes in .rs files, reads Cargo manifests and CI YAML, and reports what
- * is OBSERVED. It never imports or executes production code, never runs cargo
- * and never writes a baseline/ratchet file (those are owned by other changes).
- */
 "use strict";
 
 var fs = require("fs");
 var path = require("path");
 
-// webtest-test-floor -> tests -> suite -> ui -> botui -> workspace root
 var ROOT = path.resolve(__dirname, "..", "..", "..", "..", "..");
 var SERVER_DIR = path.join(ROOT, "botserver");
 var CRATES_DIR = path.join(SERVER_DIR, "crates");
@@ -73,7 +64,6 @@ function findLine(relPath, needle) {
   return 0;
 }
 
-// ── Lexical Rust scanner ────────────────────────────────────────────────
 
 var TEST_ATTR_RE = /#\s*\[\s*(?:tokio\s*::\s*)?test\b/g;
 var TOKIO_ATTR_RE = /#\s*\[\s*tokio\s*::\s*test\b/g;
@@ -132,7 +122,6 @@ function listCrates() {
   return names;
 }
 
-// ── CRM / Campaign integration scan ─────────────────────────────────────
 
 function scanIntegration() {
   var files = [];
@@ -159,7 +148,6 @@ function scanIntegration() {
   };
 }
 
-// ── Exemptions / CI / coverage ──────────────────────────────────────────
 
 function readExemptions() {
   var rel = "botserver/test-exemptions.toml";

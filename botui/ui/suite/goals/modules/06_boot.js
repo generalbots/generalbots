@@ -1,4 +1,3 @@
-/* Goals app — module 6/6: dashboard stats, window API and boot (split from goals/goals.js for #1731) */
 
 (function (app) {
   "use strict";
@@ -23,9 +22,6 @@
     stopGoalRun,
   } = app;
 
-  // =============================================================================
-  // EXPORT TO WINDOW
-  // =============================================================================
 
   window.switchGoalsView = switchGoalsView;
   window.toggleGoalsPanel = toggleGoalsPanel;
@@ -34,9 +30,6 @@
   window.selectObjective = selectObjective;
   window.showCreateObjectiveModal = showCreateObjectiveModal;
   window.closeCreateObjectiveModal = closeCreateObjectiveModal;
-  // #2032 — the New Objective fragment calls closeModal() after a
-  // successful create and from its Cancel/× buttons; the global was
-  // never defined, so those buttons did nothing.
   window.closeModal = closeCreateObjectiveModal;
   window.createObjective = createObjective;
   window.editObjective = editObjective;
@@ -71,10 +64,6 @@
       });
   }
 
-  // #2032 — the sidebar selector and the header badge used to be frozen at
-  // 2025 in the markup, and the create form sent a bare `Q2`, so the two could
-  // never match. Both now derive the year from the clock and speak the same
-  // `q2-2026` form the API stores.
   function initPeriodSelector() {
     var select = document.getElementById("period-select");
     var now = new Date();
@@ -100,9 +89,6 @@
   document.body.addEventListener("objectiveUpdated", function () { loadGoalsStats(); });
   document.body.addEventListener("objectiveDeleted", function () { loadGoalsStats(); });
 
-  // =============================================================================
-  // INITIALIZE
-  // =============================================================================
 
   if (document.readyState === "loading") {
     (function(){ var __cb = init; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

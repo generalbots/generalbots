@@ -1,22 +1,4 @@
 "use strict";
-/* AIFeatures — smart compose, autoformat, suggestions (all client-side, no LLM).
- *
- * Smart Compose: predicts next words based on trigram model of common Portuguese
- * and English patterns. Lightweight, no network.
- *
- * AutoFormat: detects cell content type and applies formatting:
- *   - "R$ 1.234,56" → currency
- *   - "12/05/2024" → date
- *   - "1.234,56" → number
- *   - "25%" → percentage
- *   - "(11) 91234-5678" → phone
- *   - "123.456.789-00" → CPF
- *
- * Suggestions: contextual hints based on:
- *   - column header (R$ → currency, "Total" → sum, "Data" → date)
- *   - previous rows
- *   - formula patterns
- */
 (function (window) {
 
   const TRIGRAMS_PT = {

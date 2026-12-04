@@ -1,7 +1,4 @@
 "use strict";
-/* #2290 — toolbar overflow affordance for Sheet.
- * Adds a trailing chevron when a toolbar row/cluster overflows and exposes
- * hidden commands in a popover menu (reachable in <=2 interactions). */
 (function () {
   function isFullyVisible(container, el) {
     var c = container.getBoundingClientRect();
@@ -30,10 +27,6 @@
       });
   }
 
-  /* #2515 — on a phone the format row is out of the layout so the grid gets
-     the vertical space it needs; its commands stay reachable through THIS
-     overflow menu. The hidden row's controls have a zero rect, so the
-     isFullyVisible filter below already includes them. */
   function menuSources(container) {
     var sources = [container];
     if (container.classList.contains("sheet-toolbar-row-main") &&
@@ -166,7 +159,6 @@
     menu.addEventListener("click", function (ev) {
       ev.stopPropagation();
     });
-    // Initial + delayed (HTMX/font/layout settles)
     update();
     setTimeout(update, 50);
     setTimeout(update, 300);

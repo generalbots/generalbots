@@ -1,5 +1,3 @@
-    // Playlists
-    // ---------------------------------------------------------------------
 
     let currentPlaylist = null;
     let playlistQueue = [];
@@ -33,7 +31,6 @@
             );
             if (auth && auth.id) return auth.id;
         } catch (e) {
-            /* ignore */
         }
         return null;
     }
@@ -273,7 +270,6 @@
                 position_seconds: 0,
             }),
         }).catch(() => {
-            /* analytics are best-effort */
         });
     }
 
@@ -314,17 +310,14 @@
             .replace(/'/g, "&#39;");
     }
 
-    // Load playlists on startup and when the panel opens.
     document.addEventListener("DOMContentLoaded", loadPlaylists);
 
-    // Wire the panel toggle to refresh the list.
     const _origTogglePlaylistPanel = togglePlaylistPanel;
     window.togglePlaylistPanel = function () {
         _origTogglePlaylistPanel();
         loadPlaylists();
     };
 
-    // Auto-advance to the next queue item when the current owned media ends.
     document.addEventListener("ended", function (e) {
         const t = e.target;
         if (!t) return;

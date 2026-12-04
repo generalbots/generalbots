@@ -1,15 +1,3 @@
-/*
- * #2089 — localized application metadata.
- *
- * The catalog ships English `title`/`description` literals from
- * `botserver/src/apps/registry`; every key in `botlib/locales/<locale>/apps.ftl`
- * (`app-<id>-name` / `app-<id>-desc`) overrides them. Renderers that build
- * their own DOM (launcher, spotlight, pinned chips, taskbar previews, alt-tab,
- * window chrome) call these helpers instead of reading `app.title` directly,
- * so a locale change is picked up by the next render.
- *
- * Load after `/suite/js/i18n.js` (it provides `window.gbT`).
- */
 (function () {
   "use strict";
 
@@ -34,12 +22,8 @@
     return window.gbT ? window.gbT(key, literal) : literal;
   }
 
-  // Keeps window titles, dock labels and the document title in sync when the
-  // user switches language without a reload.
   function appForWindow(id, byId) {
     if (byId[id]) return byId[id];
-    // Force-new windows carry a unique suffix (`chat-3f9k2`); match the
-    // longest registry id the window id starts with.
     var match = null;
     Object.keys(byId).forEach(function (key) {
       if (id.indexOf(key) === 0 && (!match || key.length > match.length)) match = key;

@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 04_undo — undo/redo stack, fill shortcuts, navigation shortcuts */
 
 (function () {
   const MAX_UNDO = 100;
@@ -187,8 +186,6 @@
         const newSnap = {};
         newSnap[key] = { value: newValue.startsWith("=") ? "" : newValue, formula: newValue.startsWith("=") ? newValue : (before ? before.formula || "" : "") };
         res.then(function (result) {
-          // #2435 criterion 6 — a guardrail refusal resolves with {ok:false}.
-          // Nothing was persisted, so it must not become an undoable "Edit".
           if (result && result.ok === false) return;
           pushEntry("Edit", oldSnap, newSnap);
           updateButtons();

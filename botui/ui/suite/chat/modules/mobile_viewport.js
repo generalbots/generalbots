@@ -1,6 +1,4 @@
 "use strict";
-/* #2516 — chat-scoped visualViewport bridge: visible height for the composer
-   cap and transcript; re-pin only while typing, 10_scroll.js intent wins. */
 (function () {
   var app, input, messages, height = 0, published = 0, frame = 0;
   function nodes() {

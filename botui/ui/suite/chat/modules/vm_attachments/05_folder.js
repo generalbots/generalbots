@@ -1,7 +1,5 @@
 "use strict";
 
-// VM file attachments — card append, conversation resolution and output/ folder grouping.
-// Split out of the former 70_vm_attachments module for #1731; globals unchanged.
 
 function vmAppendCard(wrapper, conversationId, path, name) {
   var card = document.createElement("span");
@@ -27,9 +25,6 @@ function vmAppendCard(wrapper, conversationId, path, name) {
   return card;
 }
 
-// Resolve the conversation a rendered reply belongs to. Background chat
-// tabs hydrate detached panes; falling back to the active tab linked their
-// files to the wrong conversation.
 function vmConversationIdForElement(el) {
   try {
     var pane = el && el.closest ? el.closest(".chat-pane-messages") : null;
@@ -40,7 +35,7 @@ function vmConversationIdForElement(el) {
       var tab = GBMultiChat.tabs[tabId];
       if (tab.sessionId) return tab.sessionId;
     }
-  } catch (e) { /* stock surface */ }
+  } catch (e) {   }
   return null;
 }
 
@@ -51,7 +46,6 @@ function vmConversationIdFromCards(root) {
   return card ? card.dataset.conversationId : "";
 }
 
-// The conversation the user is looking at, not the VM's last active folder.
 function vmCurrentConversationId() {
   try {
     if (window.GBTabs && GBTabs.activeTab) {
@@ -61,7 +55,7 @@ function vmCurrentConversationId() {
     if (window.ChatState && ChatState.currentSessionId) {
       return Promise.resolve(ChatState.currentSessionId);
     }
-  } catch (e) { /* fall through */ }
+  } catch (e) {   }
   return vmActiveConversationId();
 }
 
@@ -86,23 +80,15 @@ function vmAttachmentAnchor(container) {
     var rect = container.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) return container;
   }
-  // A background tab's pane is detached while it waits; keep its files in
-  // that pane instead of stapling them onto the visible conversation.
   if (container && container.closest && container.closest(".chat-pane-messages")) {
     return container;
   }
-  // The reply may render into a hidden chat tab; attach the manifest to the
-  // last visible bot message so the active pane always shows the files.
   var pane = vmVisiblePane();
   if (!pane) return null;
   var bots = pane.querySelectorAll(".message.bot");
   return bots.length ? bots[bots.length - 1] : null;
 }
 
-// Folder rows follow the server's newest-first listing (#1693). Reply links
-// arrive in tool order, which can put an older file first; the VM listing is
-// ordered by mtime, so it is the source of truth. Cached per conversation and
-// invalidated on every live reply that may add files.
 var vmFolderOrder = {};
 function vmApplyFolderOrder(grid, rank) {
   var items = Array.prototype.slice.call(grid.querySelectorAll(".gb-attachment"));
@@ -149,8 +135,6 @@ function vmOrderFolder(grid) {
         vmApplyFolderOrder(grid, vmFolderOrder[conversationId]);
         return;
       }
-      // History replay groups every reply at once; one listing per
-      // conversation is enough, so concurrent folders share the request.
       if (!vmFolderPending[conversationId]) {
         vmFolderPending[conversationId] = vmAttachmentsRequest(
           "/api/agent/vm/files?conversation_id=" + encodeURIComponent(conversationId)
@@ -167,15 +151,9 @@ function vmOrderFolder(grid) {
         vmApplyFolderOrder(grid, rank);
       });
     })
-    .catch(function () { /* keep the reply order */ });
+    .catch(function () {   });
 }
 
-// The `**Files**` heading and its bullets only existed to carry the attachment
-// cards (render_result in botserver). Once vmGroupAttachments has moved those
-// cards into the folder grid the items are empty and the heading is noise
-// (#2008). This must run AFTER the move: before it every `li` still holds a
-// card whose name/badge/description/button text makes textContent non-empty,
-// so a pre-move cleanup never matches.
 function vmDropOrphanFileList(content) {
   if (!content || !content.querySelectorAll) return;
   var lists = content.querySelectorAll("ul, ol");
@@ -196,13 +174,6 @@ function vmDropOrphanFileList(content) {
   }
 }
 
-// The same generated file reaches several bot messages (the WORKSPACE RUN
-// progress card and the final answer both get one), so the conversation showed
-// the same "output" listing twice. One card per file: walking newest -> oldest,
-// the first card seen owns the file and every older duplicate is dropped
-// (together with a folder left empty). Conversation-wide on purpose: hydration
-// order is not guaranteed, so fixing only the current reply leaves the
-// duplicate painted by an earlier pass.
 function vmDedupeConversationCards(root, anchor) {
   var scope = root || document;
   var bots = Array.prototype.slice.call(scope.querySelectorAll(".message.bot"));
@@ -210,11 +181,6 @@ function vmDedupeConversationCards(root, anchor) {
     ? (anchor.classList && anchor.classList.contains("message") ? anchor : anchor.closest(".message.bot"))
     : null;
   var myIndex = bots.indexOf(self);
-  // Files already carried by an EARLIER reply are not new: the user asked for
-  // only what this turn produced, so those stay behind "Show all".
-  // Only replies from PREVIOUS turns count. The progress card of the same turn
-  // ("WORKSPACE RUN", rendered before the answer) carries the same files and
-  // must not make the answer's own files look old.
   var turnStart = 0;
   for (var u = myIndex - 1; u >= 0; u--) {
     if (bots[u].classList && bots[u].classList.contains("user")) {
@@ -229,7 +195,6 @@ function vmDedupeConversationCards(root, anchor) {
       if (early[q].dataset.path) earlierPaths[early[q].dataset.path] = true;
     }
   }
-  // One card per file: newest mention owns it, older duplicates are dropped.
   var seen = {};
   for (var i = bots.length - 1; i >= 0; i--) {
     var cards = bots[i].querySelectorAll(".gb-attachment");
@@ -251,8 +216,6 @@ function vmDedupeConversationCards(root, anchor) {
   }
 }
 
-// One folder card for every attachment of the reply (#1584)// One folder card for every attachment of the reply (#1584)// One folder card for every attachment of the reply (#1584): the user sees
-// "output" as a folder with all generated files, not a flat list of links.
 function vmGroupAttachments(anchor) {
   if (!anchor) return;
   var dedupeScope = (anchor.closest && anchor.closest(".chat-pane-messages")) || document;
@@ -282,9 +245,6 @@ function vmGroupAttachments(anchor) {
     target.appendChild(folder);
   }
   var grid = folder.querySelector(".gb-folder-grid");
-  // New cards lead the folder (#1693): the file the user just asked for is
-  // the first row, older outputs follow as history. Inserting in reverse
-  // keeps the source order (newest first) while placing it on top.
   for (var j = cards.length - 1; j >= 0; j--) {
     grid.insertBefore(cards[j], grid.firstChild);
   }
@@ -310,17 +270,12 @@ function vmGroupAttachments(anchor) {
       (cardConversation ? Promise.resolve(cardConversation) : vmCurrentConversationId())
         .then(function (convId) {
           if (!convId) throw new Error("No active VM");
-          // #2047 — the menu needs the explicit list (the internal path still
-          // treats an empty list as "everything in output/").
           return vmSaveWithMenu(saveAll, convId, vmFolderFileNames(folder));
         })
         .catch(vmNotifyError);
     });
   }
 
-  // #1902 — only the most recent run's output is shown inline; older runs
-  // collapse behind an expand control so empty/older bullets don't bury the
-  // latest result.
   var toggle = folder.querySelector(".gb-folder-toggle");
   if (toggle && !toggle.dataset.bound) {
     toggle.dataset.bound = "1";
@@ -329,9 +284,7 @@ function vmGroupAttachments(anchor) {
     try {
       var bots = (pane || document).querySelectorAll(".message.bot");
       if (bots.length && anchor !== bots[bots.length - 1]) isLatest = false;
-    } catch (e) { /* default expanded */ }
-    // Older files of the conversation stay hidden: the reply only advertises
-    // what it just produced. "Show all" reveals the whole conversation.
+    } catch (e) {   }
     function applyOlderState(showAll) {
       var older = grid.querySelectorAll('.gb-attachment[data-gb-older="1"]');
       for (var o = 0; o < older.length; o++) {
@@ -340,8 +293,6 @@ function vmGroupAttachments(anchor) {
       toggle.dataset.collapsed = showAll ? "0" : "1";
     }
     if (!isLatest) {
-      // An older reply keeps its whole listing behind a control; expanding it
-      // also reveals that turn's historical files.
       grid.style.display = "none";
       toggle.textContent = gbT("chat-show-older-output", "Show older output");
       toggle.dataset.collapsed = "1";
@@ -372,7 +323,5 @@ function vmGroupAttachments(anchor) {
       });
     }
   }
-  // The cards no longer live in the `**Files**` list, so drop the emptied
-  // bullets and their heading after the move (#2008).
   vmDropOrphanFileList(target);
 }

@@ -1,4 +1,3 @@
-/* Settings module 99: init, public module surface and boot. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;

@@ -24,7 +24,6 @@ h.test("LISTS: mounts after load (readyState complete)", function () {
 });
 
 h.test("LISTS: one listener per control (type change/search handler source guard)", function () {
-  // lists uses inline handlers in HTML for some controls; ensure module boot doesn't duplicate core listeners when re-run.
   var ids = ["lists-search-input","listsList","list-modal","list-form","list-form-id","list-form-name","list-form-type","list-form-query","list-form-submit","members-modal"];
   var doc = h.makeDocument({ readyState: "complete", ids: ids });
   var sandbox = {

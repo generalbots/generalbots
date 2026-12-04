@@ -1,11 +1,3 @@
-/**
- * Charting-depth offline harness (#2490): ONE vm sandbox, real shipped IIFEs.
- *
- * Host globals are stubbed (window/document/gbT/localStorage/sessionStorage/
- * setTimeout); Date.now and Math.random are patched INSIDE the vm realm so
- * local chart ids and any timed work are deterministic. No production file is
- * modified and no browser is required.
- */
 "use strict";
 
 var fs = require("fs");
@@ -18,7 +10,6 @@ var MODULES_REL = "sheet/js/modules-sheet-advanced/";
 var FIXED_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
 var FIXED_RANDOM = 0.42;
 
-/* Dependency order: 34b/34c/35/36 grab namespaces at load time. */
 var ORDER = [
   "31_charting_data.js",
   "32_charting_palette.js",
@@ -42,9 +33,6 @@ function repoFile(relPath) {
   return fs.readFileSync(path.join(REPO_ROOT, relPath), "utf8");
 }
 
-/* Minimal Fluent-style interpolation: shipped catalogs use {name} placeholders
- * (see botlib/locales/en/sheet-charting.ftl:50). This is a translation STUB,
- * not a reimplementation of chart logic. */
 function translate(key, fallback, params) {
   var text = fallback === undefined ? key : fallback;
   if (params && typeof params === "object") {
@@ -77,7 +65,6 @@ function createEngine() {
       getItem: function (key) { return key === "sheet_active_index" ? String(activeIndex) : null; },
       setItem: function (key, value) { if (key === "sheet_active_index") activeIndex = parseInt(value, 10) || 0; },
     },
-    /* Capture, do not run: applyAll() touches the DOM and is a browser concern. */
     setTimeout: function (fn, ms) { scheduled.push({ fn: fn, ms: ms }); return scheduled.length; },
   };
   sandbox.document = {
@@ -158,7 +145,6 @@ function createEngine() {
     }
   }
 
-  /* Same ctx shape production renderSvg builds (36_charting_render.js:77-80). */
   function ctxFor(def, width, height) {
     var canvasW = width || 480;
     var canvasH = height || 300;
@@ -176,7 +162,6 @@ function createEngine() {
     };
   }
 
-  /* Same overlay map production renderSvg builds (36_charting_render.js:84-91). */
   function mapFor(ctx) {
     var geo = ctx.geo;
     var count = Math.max(1, ctx.model.labels.length);

@@ -1,5 +1,4 @@
 "use strict";
-/* SheetAdvanced module 02: conditional formats + data validation + named ranges + tables */
 (function (window) {
   const P = window.SheetAdvancedProto;
   const H = window.SheetAdvancedHelpers;

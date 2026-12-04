@@ -1,17 +1,4 @@
 "use strict";
-/* Shared HTML sanitizer for Docs document bodies (#2840).
- *
- * Document content reaches the editor from three untrusted surfaces:
- *   - GET  /api/docs/open-from-drive   (modules/99_init.js)
- *   - POST /api/docs/history           (modules/11_history_server.js)
- *   - collab "edit" WebSocket message (modules/05_collab.js)
- * The read-only share viewer sanitizes the same class of content. This is that
- * vetted sanitizer, extracted so every sink uses ONE implementation. Authored
- * formatting (p/b/i/table/span/...) survives; active content does not.
- *
- * Loaded by docs.html (editor) and shared.html (viewer) before their scripts.
- * Exposes window.DocsSanitize and the short global docsSanitizeHtml().
- */
 (function (global) {
   "use strict";
 
@@ -27,9 +14,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  // DOMParser has already decoded HTML entities in the attribute value; strip
-  // whitespace/control characters so "java\nscript:" and "java&#10;script:"
-  // cannot slip past the scheme check.
   function isScriptUrl(value) {
     var v = String(value == null ? "" : value)
       .replace(/[\u0000-\u0020\u007f]/g, "")
@@ -42,7 +26,6 @@
   function sanitize(html) {
     var input = String(html == null ? "" : html);
     if (typeof DOMParser === "undefined") {
-      // Non-DOM runtime: fail closed, never hand raw markup back to a sink.
       return escapeText(input);
     }
     var doc;
@@ -82,8 +65,6 @@
     return doc.body.innerHTML;
   }
 
-  // Small, side-effect-free self-test. Open the editor with
-  // "#docs-sanitize-selftest" to log it, or call DocsSanitize.selfTest().
   function selfTest() {
     var cases = [
       { name: "formatting preserved", input: "<p>Hello <b>world</b></p>", keep: "<b>world</b>" },
@@ -111,6 +92,6 @@
   global.docsSanitizeHtml = sanitize;
 
   if (global.location && /docs-sanitize-selftest/.test(String(global.location.hash))) {
-    try { if (global.gbLog && global.gbLog.debug) global.gbLog.debug("[DocsSanitize] selfTest", selfTest()); } catch (e) { /* no logging */ }
+    try { if (global.gbLog && global.gbLog.debug) global.gbLog.debug("[DocsSanitize] selfTest", selfTest()); } catch (e) {   }
   }
 })(typeof window !== "undefined" ? window : this);

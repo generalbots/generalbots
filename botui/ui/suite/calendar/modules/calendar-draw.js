@@ -2,7 +2,6 @@
     'use strict';
     var CS = window.__calCS;
 
-    /** #2941 — never iterate a non-array 401/500 error body. */
     function events() {
         if (!CS) return [];
         if (!Array.isArray(CS.events)) CS.events = [];
@@ -116,7 +115,7 @@
 
     function drawEvents() {
         if (!CS) return;
-        events(); // #2941 normalize before the painters iterate
+        events();  
         if (CS.currentView === 'month') return drawEventsMonth();
         if (CS.currentView === 'week') return drawEventsWeek();
         return drawEventsDay();

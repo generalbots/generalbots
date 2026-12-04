@@ -1,10 +1,6 @@
-/* Vibe Source Control dialog — split from vibe/vibe-dialog-git.js for #1731 */
 (function (D) {
     "use strict";
 
-    // #2093 — translated text with an authored English fallback. When the
-    // catalogue has no entry the fallback is returned with its placeholders
-    // filled in, so a missing key never shows `{ name }` to the user.
     function t(key, fallback, params) {
         const value = window.gbT ? window.gbT(key, fallback, params) : fallback;
         if (value !== fallback || !params) return value;
@@ -58,7 +54,7 @@
                 });
                 if (M.state.branch && names.indexOf(M.state.branch) !== -1) sel.value = M.state.branch;
             })
-            .catch(function () { /* branch bar keeps its previous content */ });
+            .catch(function () {   });
     }
 
     function switchBranch(name) {
@@ -96,7 +92,6 @@
                 M.state.log = (data && data.log) || (data && data.commits) || [];
             })
             .catch(function (err) {
-                /* Best-effort git log load; dialog can retry. */
                 console.debug("[gb-vibe] Git log fetch failed:", err);
             });
     }

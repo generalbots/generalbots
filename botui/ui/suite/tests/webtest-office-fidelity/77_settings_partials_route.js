@@ -1,24 +1,3 @@
-/**
- * #2935 criterion 3 — offline, deterministic coverage for the Settings window's
- * ten HTMX partial requests. Host evidence from pragmatismo.generalbots.org is
- * unobtainable on this box (DNS/connect failure), so the guard pins the source
- * chain that decides whether those ten URLs are 200 or 404 in a deployment:
- *
- *   (a) all ten partial files named in the issue ship as non-trivial HTML;
- *   (b) the Settings boot document (settings/index.html, loaded through the
- *       deep link /suite/settings/index.html) references EXACTLY those ten
- *       absolute paths — no stale/renamed URL and no `?v=` query on a partial;
- *   (c) /suite/:dir/partials/*path is proxied by botui to botserver, which
- *       serves /suite from BOTUI_PATH with ServeDir — a stale or unset
- *       BOTUI_PATH on the host is therefore the documented 404 root cause;
- *   (d) release packaging copies the WHOLE suite tree (Linux + Windows), so a
- *       partial cannot be dropped from the installer;
- *   (e) the guard is registered in the harness and stays under 450 lines.
- *
- * Each case fails on a targeted mutation: delete a partial, rename a boot URL,
- * remove the proxy route, or remove a packaging copy. No browser, server,
- * cargo, network or commit. The driver owns issue closure and host evidence.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -35,7 +14,6 @@ var RELEASE = ".github/workflows/release.yml";
 var RUNNER = "botui/ui/suite/tests/webtest-office-fidelity.js";
 var GUARD = "botui/ui/suite/tests/webtest-office-fidelity/77_settings_partials_route.js";
 
-// The exact ten URLs from issue #2935 (browser console on the host).
 var TEN = [
   "01_profile_security.html",
   "06_dialogs.html",
@@ -50,7 +28,6 @@ var TEN = [
   "17_limits.html",
   "18_agent_runtime.html",
   "19_licenses.html",
-  // #3100 and the sidebar extraction, 2026-12-01.
   "00_sidebar.html",
   "20_sandbox.html",
 ];
@@ -71,7 +48,6 @@ function lineContaining(src, needle, msg) {
   h.assert(false, (msg || "missing line with") + " <" + needle + ">");
 }
 
-/** Extract every hx-get partial URL without a regex (captures any query too). */
 function partialRefs(src) {
   var marker = 'hx-get="/suite/settings/partials/';
   var refs = [];
@@ -87,7 +63,6 @@ function partialRefs(src) {
   return refs;
 }
 
-/** Recursively collect .html files under the settings surface. */
 function htmlFiles(dir, out) {
   h.fs.readdirSync(dir).forEach(function (name) {
     var full = h.path.join(dir, name);
@@ -97,10 +72,7 @@ function htmlFiles(dir, out) {
   return out;
 }
 
-// (a) The ten files named in #2935 must exist as non-trivial HTML documents.
 h.staticTest("#2935 all ten Settings partials from the host console ship as non-trivial HTML files", function () {
-  // Relocked 2026-12-01 (13 -> 15): #3100 shipped the sandbox partial and the
-  // settings sidebar was extracted into its own boot partial. GB7's growth.
   h.assertEqual(TEN.length, 15, "ten issue partials plus limits, agent runtime, licenses, the extracted sidebar and the sandbox surface");
   TEN.forEach(function (name) {
     var rel = PARTIAL_DIR + name;
@@ -115,13 +87,9 @@ h.staticTest("#2935 all ten Settings partials from the host console ship as non-
   h.assert(all.length >= TEN.length, "the partial directory must hold at least the ten issue files");
 });
 
-// (b) The boot document references exactly those ten clean absolute paths.
 h.staticTest("#2935 Settings boot document references every partial URL, no stale path and no ?v= query", function () {
   var index = h.readRepo(INDEX);
   var refs = partialRefs(index);
-  // Relocked 2026-12-01 (13 -> 15): #3100 added the sandbox settings surface
-  // (`20_sandbox.html`) and the settings sidebar was extracted into its own
-  // boot partial (`00_sidebar.html`). GB7's own growth; characterization.
   h.assertEqual(refs.length, 15, "the boot document must issue exactly fifteen partial requests (sandbox and the extracted sidebar added since #2935)");
   var unique = refs.filter(function (url, i) { return refs.indexOf(url) === i; });
   h.assertEqual(unique.length, 15, "each partial must be requested once");
@@ -134,14 +102,11 @@ h.staticTest("#2935 Settings boot document references every partial URL, no stal
     h.assert(url.indexOf("?") === -1, "no ?v= cache-buster on a partial URL: <" + url + ">");
   });
 
-  // The deep link that opens this boot document is the Settings app entry.
   var registry = h.readRepo(REGISTRY);
   var entry = lineContaining(registry, 'id: "settings"', "settings app registry entry");
   h.assert(entry.indexOf('hxGet: "/suite/settings/index.html"') !== -1,
     "settings deep link must fetch the boot document, not a renamed page");
 
-  // Nested partials are not boot requests, but every reference in the whole
-  // Settings surface must still resolve (catches a stale nested chain).
   var files = htmlFiles(h.path.join(h.REPO_DIR, SETTINGS_DIR), []);
   h.assert(files.length > TEN.length, "nested Settings partials must be present");
   files.forEach(function (file) {
@@ -155,7 +120,6 @@ h.staticTest("#2935 Settings boot document references every partial URL, no stal
   });
 });
 
-// (c) The static-serving chain: botui proxy -> botserver ServeDir(BOTUI_PATH).
 h.staticTest("#2935 partials proxy from botui to botserver, which serves /suite from BOTUI_PATH", function () {
   var ui = h.readRepo(UI_ROUTER);
   var genericPartialRoute = '.route("/suite/:dir/partials/*path", any(proxy_api))';
@@ -181,7 +145,6 @@ h.staticTest("#2935 partials proxy from botui to botserver, which serves /suite 
     "the existence check must gate the ServeDir mount");
 });
 
-// (d) Packaging copies the whole suite tree on both release platforms.
 h.staticTest("#2935 Linux and Windows release packaging copy the whole suite tree; CI sets BOTUI_PATH", function () {
   var pkg = h.readRepo(LINUX_PKG);
   var linuxLine = lineContaining(pkg, '"$ROOT/botui/ui/suite"', "Linux suite copy line");
@@ -200,7 +163,6 @@ h.staticTest("#2935 Linux and Windows release packaging copy the whole suite tre
     "the CI smoke test starts botserver against the packaged suite root");
 });
 
-// (e) Non-vacuity: registered, substantial, scoped to #2935.
 h.staticTest("#2935 guard is wired into the harness and stays a small focused static check", function () {
   var src = h.readRepo(GUARD);
   h.assert(src.length > 4000, "guard must be a non-trivial assertion set");

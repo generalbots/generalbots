@@ -1,13 +1,5 @@
 "use strict";
 
-/**
- * Operational view of the Analytics app (#2116).
- *
- * Injects the Operations pane next to the existing product dashboard. Every
- * panel loads from its own analytics endpoint through HTMX; this file only
- * builds the markup, so a panel that fails renders its server-side "no data"
- * state instead of a client-side placeholder.
- */
 (function () {
     var slot = document.getElementById("analyticsOpsSlot");
     if (!slot) return;

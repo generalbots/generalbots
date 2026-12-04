@@ -1,18 +1,11 @@
 "use strict";
-/* slides events — sidebar, collab, auth, canvas styles, HTMX listeners */
 
-// Toolbar forms send the deck id as `id`/`presentation_id` = "current". Once a
-// deck is open, point those parameters at the real id so save/rename/export
-// and element actions reach the open deck. Scoped to Slides requests so
-// opening a deck never rewrites generic `id` params for Docs/Sheets toolbars.
 document.addEventListener("htmx:configRequest", function (event) {
   var detail = event.detail || {};
   var path = detail.path ||
     (detail.pathInfo && detail.pathInfo.requestPath) || "";
   if (path.indexOf("/slides/") === -1) return;
   var parameters = detail.parameters || {};
-  // Toolbar forms address the visible slide as "current"; always send its
-  // 0-based index.
   var canvas = document.getElementById("slide-canvas");
   var visibleSlide = canvas && canvas.dataset.slideId ? canvas.dataset.slideId : "0";
   ["slide", "slide_index", "current_slide"].forEach(function (key) {
@@ -30,18 +23,7 @@ document.addEventListener("htmx:configRequest", function (event) {
   });
 });
 
-// Re-render the current slide after a toolbar insert. The element API answers
-// JSON, so those forms save with hx-swap="none" and ask for a fresh view
-// instead of replacing the canvas with the response body.
-// A successful insert saves and refreshes the slide; close its modal too.
-// AI answers are JSON ({response}); render the text in the modal's result box
-// instead of swapping the object into the DOM.
 document.addEventListener("htmx:afterSwap", function (event) {
-  // The insert dialog ships `position` defaulting to 0, so "+ → Adicionar
-  // Slide" put the new slide before slide 1: the canvas kept showing the
-  // slide on screen and the deck looked unchanged (UAT SLIDE-02). Default to
-  // "right after the slide being viewed". The form may load into a child of
-  // the modal container (e.g. modal body), so accept swaps inside it too.
   var target = event.detail && event.detail.target;
   if (!target) return;
   var container = (target.id === "slides-modal-container")
@@ -76,7 +58,6 @@ window.GBSlidesEndPresent = function () {
   try {
     if (document.fullscreenElement && document.exitFullscreen) {
       document.exitFullscreen().catch(function (err) {
-        /* Best-effort fullscreen exit when ending presentation. */
         console.debug("[gb-slides] Exit fullscreen failed:", err);
       });
     }
@@ -86,13 +67,10 @@ window.GBSlidesEndPresent = function () {
   }
 };
 
-// Start presentation: the API call created the session; go fullscreen and
-// announce presenter mode locally. Previously its JSON replaced the button.
 window.GBSlidesStartPresent = function () {
   try {
     if (document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(function (err) {
-        /* Best-effort fullscreen for presentation mode. */
         console.debug("[gb-slides] Fullscreen request failed:", err);
       });
     }
@@ -102,7 +80,6 @@ window.GBSlidesStartPresent = function () {
   }
 };
 
-// Export handler is provided by modules/08_toolbar.js (GBSlidesExport).
 
 window.afterSlideInsert = function (element) {
   var insertedAt = null;
@@ -117,7 +94,6 @@ window.afterSlideInsert = function (element) {
   if (modal) {
     modal.remove();
   } else {
-    // Toolbar forms render as a bare form inside #modal-container.
     var container = element && element.closest ? element.closest("#slides-modal-container") : null;
     if (container) container.innerHTML = "";
     else if (element && element.remove) element.remove();
@@ -125,8 +101,6 @@ window.afterSlideInsert = function (element) {
   if (window.refreshSlideView) window.refreshSlideView(insertedAt);
 };
 
-// #2459 — the one normalized slide-transition signal. gbPerfSignal only emits
-// the app label ("slides"); no deck id, slide content or user data is carried.
 function gbSlidesMarkTransition() {
   if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("slides", "slide");
 }
@@ -145,8 +119,6 @@ window.refreshSlideView = function (slideIndex) {
       "&slide=" + encodeURIComponent(index),
     { target: "#slides-content", swap: "innerHTML" }
   );
-  // The canvas and the thumbnail rail are separate containers; adding a
-  // slide refreshed only the canvas, leaving the rail one slide behind.
   var thumbs = document.getElementById("sidebar-thumbs");
   if (thumbs) {
     htmx.ajax(
@@ -173,9 +145,6 @@ document.addEventListener("click", function (e) {
   }
 });
 
-// #1715 — the delete API existed with no caller; the presentation card's
-// Delete button resolves through here. The list fragment refreshes in place
-// (scoped to this app window — #sidebar-files also exists in the docs app).
 function deletePresentation(id) {
   if (!id || !(window.GBModal||{confirm:confirm}).confirm((window.gbT ? window.gbT("slides-delete-confirm", "Delete this presentation?") : "Delete this presentation?"))) return;
   fetch("/api/slides/delete", {
@@ -249,9 +218,6 @@ function initAuth() {
   if (window.GBAuthGuard) GBAuthGuard.injectLoginButton(document.getElementById("gb-auth-button"));
 }
 
-// Single source of truth for the active presentation id. A fresh blank deck
-// gets a stable, unique id up front so it can never be persisted under the
-// shared "current" sentinel (which would overwrite every other blank deck).
 function getSlidesPresentationId() {
   var id = window.__SLIDES_PRESENTATION_ID;
   if (id && id !== "current" && id !== "new") return id;
@@ -263,9 +229,6 @@ function getSlidesPresentationId() {
 }
 window.getSlidesPresentationId = getSlidesPresentationId;
 
-// Every toolbar form used to post presentation_id "current" and
-// slide_index "current" literally, so acting on an imported/saved deck wrote
-// to the blank deck (or 404'd). htmx re-evaluates `js:` values per request.
 function gbSlidesParams() {
   var canvas = document.getElementById("slide-canvas");
   var slide = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
@@ -281,9 +244,6 @@ function gbSlidesParams() {
 }
 window.gbSlidesParams = gbSlidesParams;
 
-// hx-vals cannot use `js:` here: htmx evaluates it while processing the
-// injected window, before this module exists, and then binds nothing at all.
-// Rewrite the literal "current"/"new" placeholders at request time instead.
 document.addEventListener("htmx:configRequest", function (event) {
   var detail = event.detail || {};
   var path = detail.path || "";
@@ -307,10 +267,6 @@ document.addEventListener("htmx:configRequest", function (event) {
   }
 });
 
-// #3055 — the socket used to be opened during boot, before the deck id was
-// known, so it joined a freshly minted UUID room and two people on the same
-// deck never met. The boot flow now connects after the id is resolved, and a
-// later deep link rebinds the socket to the deck it opens.
 function rebindCollab() {
   if (!window.GBCollab) return;
   var id = getSlidesPresentationId();
@@ -356,15 +312,11 @@ function initCollab() {
       if (window.SlidesPresence) window.SlidesPresence.sync(users);
     },
     onEdit: function (msg) {
-      // `content` travels inside `data`, the field the server relays; an older
-      // sibling may still send it at the top level (#3056).
       var raw = msg && (msg.content || (msg.data && msg.data.content));
       if (!raw) return;
       try {
         var update = JSON.parse(raw);
         if (update.element_id && update.x !== undefined && update.y !== undefined) {
-          // The thumbnail rail carries the same [data-id] and comes first
-          // in the DOM; scope the edit to the live canvas (#3056).
           var el = document.querySelector('#slide-canvas [data-id="' + update.element_id + '"]')
             || document.querySelector('#slides-content [data-id="' + update.element_id + '"]');
           if (el) {
@@ -376,10 +328,6 @@ function initCollab() {
               el.dataset.rotation = update.rotation;
               el.style.transform = "rotate(" + update.rotation + "deg)";
             }
-            // #3056 — text edits must reach the peer too. The server already
-            // persisted them, so a peer that ignored this payload showed stale
-            // copy until it reloaded. Only the text container is replaced so
-            // the element's inline geometry and children stay intact.
             if (typeof update.text === "string") {
               var textHost = el.querySelector(".sl-text, p, span");
               if (textHost) textHost.textContent = update.text;
@@ -394,8 +342,6 @@ function initCollab() {
 
 document.addEventListener("htmx:afterSwap", function (e) {
   if (e.target.id === "slides-content" || (e.target.closest && e.target.closest("#slides-content"))) {
-    // Any rendered deck (import or metadata card) tells the toolbar which id
-    // to address; never adopt the legacy "current"/"new" sentinel.
     var view = document.getElementById("slides-view");
     if (view && view.dataset.presentationId) {
       var adopted = view.dataset.presentationId;
@@ -420,8 +366,6 @@ document.addEventListener("htmx:afterSwap", function (e) {
         var slideId = thumb.dataset.slide;
         var view = document.getElementById("slides-content");
         if (view && slideId) {
-          // Thumbnails are the real slide-navigation control: this handler, not
-          // refreshSlideView, loads the next visible slide (#2459).
           gbSlidesMarkTransition();
           htmx.ajax("GET", "/suite/slides/fragments/presentation-view", {
             target: "#slides-content",
@@ -429,7 +373,6 @@ document.addEventListener("htmx:afterSwap", function (e) {
             values: { id: getSlidesPresentationId(), slide: slideId }
           });
         }
-        // Presenter drives every follower's slide (remote control).
         if (window.SlidesPresenter && window.SlidesPresenter.isPresenter && window.SlidesPresenter.isPresenter()) {
           var idx = $$(".sl-thumb").indexOf(thumb);
           if (idx >= 0 && window.GBCollab) window.GBCollab.send("remote_nav", { slide_index: idx });

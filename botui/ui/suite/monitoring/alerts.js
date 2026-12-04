@@ -1,5 +1,4 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("monitoring");
-/* Alerts page JavaScript */
 
 function gbConfirm(message, title) {
     if (window.GBModal && typeof window.GBModal.confirm === 'function') {
@@ -16,11 +15,9 @@ function gbConfirm(message, title) {
 }
 
 function switchTab(tab, btn) {
-    // Update tab buttons
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
 
-    // Update panels
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     document.getElementById(`${tab}-panel`).classList.add('active');
 }
@@ -89,7 +86,6 @@ function openAlertDetailModal(alertId) {
     const modal = document.getElementById('alert-detail-modal');
     const content = document.getElementById('alert-detail-content');
 
-    // Load alert details
     htmx.ajax('GET', `/api/monitoring/alerts/${alertId}`, {
         target: content,
         swap: 'innerHTML'
@@ -138,7 +134,6 @@ function toggleRule(ruleId, enabled) {
 }
 
 function editRule(ruleId) {
-    // Load rule into form and open modal
     htmx.ajax('GET', `/api/monitoring/alerts/rules/${ruleId}`, {
         target: '#create-alert-form',
         swap: 'outerHTML'
@@ -162,7 +157,6 @@ function exportHistory() {
     window.open(`/api/monitoring/alerts/history/export?range=${timeFilter}`, '_blank', 'noopener,noreferrer');
 }
 
-// Close modals on escape key
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeCreateAlertModal();
@@ -170,7 +164,6 @@ document.addEventListener('keydown', function(e) {
     }
 });
 
-// Close modals when clicking overlay
 document.querySelectorAll('.modal-overlay').forEach(overlay => {
     overlay.addEventListener('click', function(e) {
         if (e.target === this) {
@@ -179,7 +172,6 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => {
     });
 });
 
-// Update counts from HTMX responses
 document.body.addEventListener('htmx:afterSwap', function(evt) {
     if (evt.target.id === 'alerts-list') {
         const count = evt.target.querySelectorAll('.alert-item').length;

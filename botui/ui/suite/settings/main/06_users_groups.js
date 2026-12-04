@@ -1,7 +1,3 @@
-/* Settings module 06a: shared helpers, user management and session logout.
-   #2307 — all DOM access is null-safe: a missing id degrades to a status
-   message instead of throwing and killing the rest of the callback.
-   Shared helpers are published on S._ugCommon for 06_groups.js. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;
@@ -153,8 +149,6 @@
     }
     var addUserForm = byId("add-user-form");
     if (addUserForm) addUserForm.addEventListener("submit", handleAddUser);
-    // The HTMX list loader was removed with the old admin partial; the JS
-    // module is now the only owner of the users list.
     loadUsers();
   }
 
@@ -318,7 +312,6 @@
         method: "POST",
         headers: { Authorization: "Bearer " + token },
       }).catch(function (err) {
-        /* Best-effort server logout; local session is cleared below. */
         console.debug("[gb-settings] Server logout request failed:", err);
       });
     }

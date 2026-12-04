@@ -1,7 +1,4 @@
 "use strict";
-/* Agent Executor (#1157): turns a natural-language goal into an ordered plan
-   via POST /api/agent/plan and executes each step by opening the target app.
-   Used by Spotlight and the Concierge app. */
 
 const AgentExecutor = (() => {
   let executing = false;
@@ -55,7 +52,6 @@ const AgentExecutor = (() => {
       notify("Concierge", "App “" + appId + "” is not installed.", "warning");
       return;
     }
-    // #1176 — per-app agent consent: never drive an app the user denied.
     if (window.AgentControl) {
       window.AgentControl.gate(app.id, "open", title || app.title, function () {
         doOpen(app, title, params);

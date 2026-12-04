@@ -1,8 +1,5 @@
-/* Drive Module v2.0 — 98 File Actions (clipboard + trash) */
 "use strict";
 
-// Split from 98_actions.js for #1731. Loaded right after the core file;
-// functions stay global, exactly as before.
 
 var clipboardFileBuckets = {};
 
@@ -82,7 +79,6 @@ async function pasteFiles() {
     loadFiles(currentPath, currentBucket);
 }
 
-// ── Trash operations ──────────────────────────────────────────────────
 async function restoreTrash(id) {
     try {
         await apiRequest("/trash/restore", {
@@ -102,7 +98,7 @@ async function emptyTrash() {
             try {
                 window.GBModal.confirm(gbT("drive-permanently-delete-all-items-in-trash-this-canno", "Permanently delete all items in trash? This cannot be undone."), "Confirm", function () { resolve(true); }, function () { resolve(false); });
                 return;
-            } catch (e) { /* fall through */ }
+            } catch (e) {   }
         }
         resolve(false);
     });

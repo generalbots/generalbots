@@ -1,4 +1,3 @@
-/* Calendar Module JavaScript - Real API Integration & Conflict Prevention */
 
 (function() {
     if (window.GBAppLifecycle) GBAppLifecycle.begin('calendar');
@@ -9,22 +8,13 @@
             dayView: null, weekView: null, monthView: null, eventModal: null, eventPopup: null
         };
 
-    // State
 
-    // DOM Elements
 
-    /**
-     * Bind UI listeners. The implementation lives in calendar-more.js (loaded
-     * after this file), which registers it on window.CalendarModule.
-     */
     function bindEvents() {
         var extended = window.CalendarModule && window.CalendarModule.__bindEvents;
         if (typeof extended === "function") return extended();
     }
 
-    /**
-     * Initialize calendar module
-     */
     function refreshElements() {
         CS.miniCalDays = document.getElementById('mini-cal-days');
         CS.miniCalTitle = document.getElementById('mini-cal-title');
@@ -39,7 +29,7 @@
     function init() {
         refreshElements();
 
-        if (!document.getElementById('calendar-app')) return; // Not on calendar page
+        if (!document.getElementById('calendar-app')) return;  
 
         generateTimeSlots();
         renderMiniCalendar();
@@ -50,9 +40,6 @@
         loadEvents();
     }
 
-    /**
-     * Generate time slots for day/week views
-     */
     function generateTimeSlots() {
         const dayTimeSlots = document.getElementById('day-time-slots');
         const weekTimeSlots = document.getElementById('week-time-slots');
@@ -66,7 +53,6 @@
         if (dayTimeSlots) dayTimeSlots.innerHTML = html;
         if (weekTimeSlots) weekTimeSlots.innerHTML = html;
 
-        // Generate week grid columns
         const weekGrid = document.getElementById('week-grid');
         if (weekGrid) {
             let gridHtml = '';
@@ -81,9 +67,6 @@
         }
     }
 
-    /**
-     * Render mini calendar in sidebar
-     */
     function renderMiniCalendar() {
         if (!CS.miniCalDays || !CS.miniCalTitle) return;
 
@@ -103,13 +86,11 @@
         let html = '';
         const today = new Date();
 
-        // Previous month days
         const prevMonthLastDay = new Date(year, month, 0).getDate();
         for (let i = startDay - 1; i >= 0; i--) {
             html += `<button class="mini-day other-month" data-date="${year}-${month}-${prevMonthLastDay - i}">${prevMonthLastDay - i}</button>`;
         }
 
-        // Current month days
         for (let d = 1; d <= daysInMonth; d++) {
             const isToday = today.getDate() === d && today.getMonth() === month && today.getFullYear() === year;
             const isSelected = CS.selectedDate.getDate() === d && CS.selectedDate.getMonth() === month && CS.selectedDate.getFullYear() === year;
@@ -119,7 +100,6 @@
             html += `<button class="${classes.join(' ')}" data-date="${year}-${month + 1}-${d}">${d}</button>`;
         }
 
-        // Next month days
         const remainingDays = 42 - (startDay + daysInMonth);
         for (let i = 1; i <= remainingDays; i++) {
             html += `<button class="mini-day other-month" data-date="${year}-${month + 2}-${i}">${i}</button>`;
@@ -128,9 +108,6 @@
         CS.miniCalDays.innerHTML = html;
     }
 
-    /**
-     * Render current view (day, week, or month)
-     */
     function renderCurrentView() {
         switch (CS.currentView) {
             case 'day':
@@ -146,9 +123,6 @@
         updatePeriodTitle();
     }
 
-    /**
-     * Render day view
-     */
     function renderDayView() {
         refreshElements();
         if (!CS.dayView || !CS.weekView || !CS.monthView) return;
@@ -172,9 +146,6 @@
         }
     }
 
-    /**
-     * Render week view
-     */
     function renderWeekView() {
         refreshElements();
         if (!CS.dayView || !CS.weekView || !CS.monthView) return;
@@ -206,9 +177,6 @@
         weekDaysHeader.innerHTML = html;
     }
 
-    /**
-     * Render month view
-     */
     function renderMonthView() {
         refreshElements();
         if (!CS.dayView || !CS.weekView || !CS.monthView) return;
@@ -231,7 +199,6 @@
         let html = '';
         const today = new Date();
 
-        // Previous month days
         const prevMonthLastDay = new Date(year, month, 0).getDate();
         for (let i = startDay - 1; i >= 0; i--) {
             html += `
@@ -242,7 +209,6 @@
             `;
         }
 
-        // Current month days
         for (let d = 1; d <= daysInMonth; d++) {
             const isToday = today.getDate() === d && today.getMonth() === month && today.getFullYear() === year;
             html += `
@@ -253,7 +219,6 @@
             `;
         }
 
-        // Next month days
         const totalCells = Math.ceil((startDay + daysInMonth) / 7) * 7;
         const remainingDays = totalCells - (startDay + daysInMonth);
         for (let i = 1; i <= remainingDays; i++) {
@@ -268,9 +233,6 @@
         monthGrid.innerHTML = html;
     }
 
-    /**
-     * Update period title based on current view
-     */
     function updatePeriodTitle() {
         if (!CS.currentPeriod) return;
 
@@ -304,9 +266,6 @@
         CS.currentPeriod.textContent = title;
     }
 
-    /**
-     * Get start of week (Sunday)
-     */
     function getWeekStart(date) {
         const d = new Date(date);
         const day = d.getDay();
@@ -314,18 +273,15 @@
         return d;
     }
 
-    /**
-     * Update current time indicator position
-     */
     function updateCurrentTimeIndicator() {
         const indicator = document.getElementById('current-time-indicator');
         if (!indicator) return;
 
         const now = new Date();
         const minutes = now.getHours() * 60 + now.getMinutes();
-        const top = (minutes / 60) * 48; // 48px per hour
+        const top = (minutes / 60) * 48;  
 
-        indicator.style.top = `${top + 52}px`; // Offset for header
+        indicator.style.top = `${top + 52}px`;  
 
         if (CS.currentView === 'month') {
             indicator.style.display = 'none';
@@ -334,9 +290,6 @@
         }
     }
 
-    /**
-     * Navigate by direction (-1 or 1)
-     */
     function navigate(direction) {
         switch (CS.currentView) {
             case 'day':
@@ -355,9 +308,6 @@
         loadEvents();
     }
 
-    /**
-     * Load CS.events from backend API
-     */
     function loadEvents() {
         let start, end;
         if (CS.currentView === 'month') {
@@ -371,7 +321,7 @@
             const weekEnd = new Date(weekStart);
             weekEnd.setDate(weekStart.getDate() + 7);
             end = weekEnd.toISOString();
-        } else { // day
+        } else {  
             const dayStart = new Date(CS.selectedDate);
             dayStart.setHours(0,0,0,0);
             start = dayStart.toISOString();
@@ -383,7 +333,6 @@
         fetch(`/api/calendar/events?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`)
             .then(r => r.json())
             .then(data => {
-                // #2941 — a 401/500 body is not an event list: normalize, show the shipped error state.
                 var valid = Array.isArray(data);
                 CS.events = valid ? data : [];
                 if (window.GBAppLifecycle && typeof window.GBAppLifecycle.setState === 'function' && valid !== !CS.eventsLoadError) {
@@ -397,23 +346,11 @@
             });
     }
 
-    /**
-     * Draw CS.events on grids
-     */
     function drawEvents() {
-        // The per-view painters live in calendar-more.js (loaded after this
-        // file); calling them as bare identifiers here threw ReferenceError,
-        // so events were saved but never painted (UAT #2262).
         var extended = window.CalendarModule && window.CalendarModule.__drawEvents;
         if (typeof extended === "function") return extended();
     }
 
-    // Expose the core functions so calendar-more.js (loaded after) can
-    // extend the module instead of re-declaring them from an empty scope.
-    // NOTE: showEventPopup is defined in calendar-more.js, which loads AFTER
-    // this file. Referencing it here threw a ReferenceError while building
-    // this object, so window.CalendarModule was never assigned and the whole
-    // app failed to initialise (UAT #2262).
     window.CalendarModule = {
         init: init,
         navigate: navigate,

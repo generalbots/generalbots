@@ -85,7 +85,6 @@
     }
   }
 
-  // Preserve a simple fallback API for legacy callers without raw HTML injection.
   window.showNotification = notifyFallback;
 
   function getRequestPath(detail) {
@@ -331,7 +330,6 @@
   } else if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", install, { once: true });
   } else {
-    // Body not yet parsed but readyState is not loading in some cases; retry shortly.
     setTimeout(install, 0);
   }
 })();

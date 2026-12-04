@@ -1,13 +1,5 @@
-/* ============================================ */
-/* GB FLUENT — Simple context menu everywhere   */
-/* Copy / paste / cut / select all, plus        */
-/* DuckDuckGo search and Wikipedia definition.  */
-/* Desktop (wallpaper) menu stays separate.      */
-/* ============================================ */
 (function () {
   "use strict";
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -43,7 +35,6 @@
     try {
       gbFormat(cmd);
     } catch (err) {
-      /* ignore */
     }
   }
 
@@ -173,7 +164,6 @@
         try {
           item.action();
         } catch (err) {
-          /* ignore */
         }
       });
       menu.appendChild(row);
@@ -187,12 +177,6 @@
 
   function onContextMenu(e) {
     if (e.defaultPrevented) return;
-    // Drive files and folders (HTMX app) own their context menu with
-    // actions like Download, Rename or Duplicate. That handler registers its
-    // document listener later than this one (the drive app is injected after
-    // the shell), so this menu must step aside for those targets — otherwise
-    // two menus appear at once. Not preventDefault: the drive handler then
-    // runs normally.
     if (typeof e.target.closest === "function" &&
         e.target.closest(".file-card, .drive-file-item")) {
       return;

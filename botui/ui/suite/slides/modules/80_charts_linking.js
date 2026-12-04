@@ -1,8 +1,4 @@
 "use strict";
-/* Slides chart Sheet-range linking (#2486) — layer 4: a faithful LOCAL model of
- * a Sheet range link. No real Sheet fetch is performed: a caller supplies a
- * value matrix explicitly (applyMatrix). State transitions (link set, source
- * changed -> STALE, refresh -> timestamp + STALE cleared) are real. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var L = (C.link = C.link || {});
@@ -77,8 +73,6 @@
     return changed;
   };
 
-  /* Simulated fetch result: the first matrix column supplies categories, every
-   * remaining column becomes a series (the first row supplies series names). */
   L.columnsFromMatrix = function (matrix, hasHeader) {
     var rows = Array.isArray(matrix) ? matrix : [];
     if (!rows.length) return { categories: [], series: [] };

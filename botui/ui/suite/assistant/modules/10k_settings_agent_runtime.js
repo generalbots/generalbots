@@ -1,33 +1,19 @@
 "use strict";
 function gt(key, en) { return window.gbT ? window.gbT(key, en) : en; }
 
-/**
- * 10k_settings_agent_runtime.js -- Settings > Modo Agente.
- *
- * Renders the agent runtime card, Tauri bridge calls, polling during
- * install, action binding and the removal confirmation dialog.
- * Text helpers live in 10j_settings_agent_text.js (A._artText).
- *
- * Polls agent_runtime_status every 1.5 s while installing (the assistant
- * shell does not listen to Tauri events yet).
- */
 (function () {
 var A = window.GBAssistant;
 var T = A._artText || {};
 var tr = T.tr || function (pt, en) { return A.locale && A.locale.startsWith("pt") ? pt : en; };
 var esc = T.esc || function (s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
 
-var localPaused = false; /* fallback if status lacks paused field */
+var localPaused = false;  
 
-/* ---- Tauri / API bridge ---- */
 
-/* The shell page is served by the local server; the desktop app injects
- * `__TAURI_INTERNALS__` into it (same bridge as 09d_settings_profile.js). */
 function bridge() { return window.__TAURI_INTERNALS__ || (window.__TAURI__ && window.__TAURI__.core) || null; }
 function hasTauri() { var b = bridge(); return !!(b && typeof b.invoke === "function"); }
 function invoke(cmd, args) { return bridge().invoke(cmd, args || {}); }
 
-/* The server's codes (/api/product) mapped to the card's states. */
 var SERVER_STATE = {
     ready: "ready", unsupported: "unsupported", wsl_missing: "needs_wsl",
     distro_missing: "not_installed", runtime_not_installed: "not_installed"
@@ -56,7 +42,6 @@ function invokeRemove(keepExport) {
 }
 function invokeCheckUpdate() { return invoke("agent_runtime_check_update"); }
 
-/* ---- polling ---- */
 
 var pollTimer = null;
 
@@ -77,7 +62,6 @@ function stopPoll() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 }
 
-/* ---- card rendering ---- */
 
 function renderCard(panel, status) {
     var isPaused = status.paused || localPaused || A._artPaused;
@@ -86,7 +70,6 @@ function renderCard(panel, status) {
     var html = '<div class="gb-set-card"><h2 class="gb-set-title">' +
         esc(tr("Modo Agente", "Agent Mode")) + '</h2>';
 
-    /* Manual setup: short text, no actions */
     if (status.managed === false) {
         html += chipHtml("ready") +
             '<p class="gb-set-desc" style="margin-top:8px">' +
@@ -97,16 +80,13 @@ function renderCard(panel, status) {
         return;
     }
 
-    /* Intro line */
     html += '<p class="gb-set-desc">' +
         esc(tr("O Modo Agente permite usar assistentes por assinatura (Claude Code, Codex, Antigravity) que executam comandos em um ambiente isolado neste computador.",
                 "Agent Mode lets you use subscription assistants (Claude Code, Codex, Antigravity) that run commands in an isolated environment on this computer.")) +
         '</p>';
 
-    /* Short chip */
     html += chipHtml(state);
 
-    /* Body description */
     var desc = T.stateDesc(state, status);
     if (desc) {
         desc.split("\n").forEach(function (line) {
@@ -114,14 +94,12 @@ function renderCard(panel, status) {
         });
     }
 
-    /* Tech details (collapsed) for install states */
     if (state === "not_installed" || state === "needs_wsl") {
         html += '<details class="gb-art-tech" style="margin-top:4px"><summary>' +
             esc(tr("Detalhes técnicos", "Technical details")) +
             '</summary><p class="gb-set-hint">' + esc(T.techDetails()) + '</p></details>';
     }
 
-    /* Version + disk for ready */
     if (state === "ready") {
         if (status.runtime_version) {
             html += '<div class="gb-set-field"><span class="gb-set-label">' +
@@ -135,10 +113,8 @@ function renderCard(panel, status) {
         }
     }
 
-    /* Progress during install */
     if (state === "installing") { html += T.progressHtml(status); }
 
-    /* Error detail from status.last_error: { step, code, detail } */
     var lastErr = status.last_error || (status.last_error_code
         ? { code: status.last_error_code, detail: status.last_error_detail || status.detail } : null);
     if (state === "broken" && lastErr) {
@@ -151,7 +127,6 @@ function renderCard(panel, status) {
         }
     }
 
-    /* Policy-blocked: IT text */
     if (state === "policy_blocked") {
         html += '<div class="gb-art-it-box">' +
             '<p class="gb-set-desc" style="font-weight:500;margin-top:8px">' +
@@ -162,18 +137,14 @@ function renderCard(panel, status) {
             esc(tr("Copiar texto", "Copy text")) + '</button></div>';
     }
 
-    /* needs_reboot: instruction text */
     if (state === "needs_reboot") {
-        /* no extra text needed: stateDesc already has the instruction */
     }
 
-    /* Experimental note for install-offering states */
     if (state === "not_installed" || state === "needs_wsl" || state === "paused" || state === "broken") {
         html += '<p class="gb-set-hint" style="margin-top:8px">' +
             esc(T.experimentalNote()) + '</p>';
     }
 
-    /* Actions */
     if (hasTauri()) {
         html += '<div class="gb-art-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">';
         html += actionButtons(state, status);
@@ -227,7 +198,6 @@ function actionButtons(state) {
     }
 }
 
-/* ---- action binding ---- */
 
 function refresh(panel) {
     fetchStatus().then(function (st) {
@@ -309,7 +279,6 @@ function bind(panel, sel, fn) {
     if (el) { el.addEventListener("click", function () { fn(el); }); }
 }
 
-/* ---- remove confirmation ---- */
 
 function showRemoveConfirm(panel) {
     var card = panel.querySelector(".gb-set-card");
@@ -337,7 +306,6 @@ function showRemoveConfirm(panel) {
     });
 }
 
-/* ---- section entry point ---- */
 
 function renderAgentRuntime(panel) {
     fetchStatus().then(function (status) {
@@ -355,7 +323,6 @@ function renderAgentRuntime(panel) {
     });
 }
 
-/* ---- public API for other modules ---- */
 A.openAgentRuntimeSettings = function () { A.openSettings("agent-runtime"); };
 A.agentRuntimeReady = function () { return A.agentRuntimeState === "ready"; };
 A.fetchAgentRuntimeState = function () {
@@ -365,7 +332,6 @@ A.fetchAgentRuntimeState = function () {
     });
 };
 
-/* ---- register ---- */
 A.registerSettingsSection({
     id: "agent-runtime", icon: "server",
     key: "settings.agent-runtime", render: renderAgentRuntime

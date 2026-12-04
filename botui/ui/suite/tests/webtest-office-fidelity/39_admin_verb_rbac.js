@@ -1,23 +1,3 @@
-/**
- * [STATIC] deterministic coverage for the #2448 admin-verb RBAC bypass fix.
- * Every case reads real shipped Rust source as text and FAILS if any part of
- * the guard disappears: no runtime claim, no server, no browser, no cargo.
- * Each case first proves the surrounding function exists (non-vacuity), then
- * asserts literal substrings and their strict ordering, so a truncated, empty
- * or reverted file can never satisfy a case by accident.
- *
- * Covered:
- *   (a) CommandAuthError is a typed error with fixed sanitized messages, the
- *       pure decision table denies non-admins and an unresolved role fails
- *       closed, and converting the error cannot leak a command or DB detail;
- *   (b) BOTH gates are present: execute_command's catalog-verb gate and the
- *       api.exec loopback gate call authorize_admin_command / the reverse
- *       admin_only_verb_binding lookup and return Err before any handler or
- *       HTTP call runs;
- *   (c) the seven targeted bin tests exist, including a non-vacuous loop that
- *       checks every admin-only binding on its own route, and the two Office
- *       verbs behind that loop are still declared admin_only.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -34,19 +14,16 @@ var TESTS_MARK = "#[cfg(test)]";
 var EXEC_FN = "pub async fn execute_command(";
 var REVERSE_FN = "pub fn admin_only_verb_binding(method: &str, path: &str) -> bool {";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(h.readRepo(relPath).indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Literal substring assertion on an already-read source span. */
 function spanHas(span, needle, msg) {
   h.assert(span.indexOf(needle) !== -1,
     (msg || "span must contain") + " <" + needle + "> :: " + span.slice(0, 220));
 }
 
-/** Exact source span between two markers (exclusive of the end marker). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -58,7 +35,6 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** Every marker must be present, in this strict order. */
 function ordered(span, markers, what) {
   var last = -1;
   markers.forEach(function (marker) {
@@ -70,13 +46,10 @@ function ordered(span, markers, what) {
   });
 }
 
-/** Count literal (non-overlapping) occurrences in a span. */
 function count(span, needle) {
   return span.split(needle).length - 1;
 }
 
-// (a) Typed error, fixed messages, fail-closed decision table and resolver.
-//     A denial must never interpolate a command name, REST path or DB error.
 h.staticTest("Typed CommandAuthError uses fixed messages and fails closed on role resolution", function () {
   var typeSpan = between(AUTH, DERIVE, "impl From<CommandAuthError> for String {");
   ordered(typeSpan, [
@@ -119,8 +92,6 @@ h.staticTest("Typed CommandAuthError uses fixed messages and fails closed on rol
     "role resolution must call the shared resolver exactly once");
 });
 
-// (b) Both enforcement points must survive. Removing either the verb gate at
-//     the top of execute_command or the api.exec route gate breaks a case.
 h.staticTest("The catalog verb gate and the api.exec route gate both deny before execution", function () {
   var src = h.readRepo(EXEC);
   contains(EXEC, "use super::command_auth::{authorize_admin_command, requires_admin, resolve_gated_role};",
@@ -131,8 +102,6 @@ h.staticTest("The catalog verb gate and the api.exec route gate both deny before
   h.assert(dispatch !== -1, "missing handler dispatch <    match name {> in " + EXEC);
   var beforeDispatch = src.slice(execStart, dispatch);
 
-  // Gate #1 — every catalog verb is authorised before the dispatch match can
-  //           run a handler.
   ordered(beforeDispatch, [
     "    let gated = requires_admin(name);",
     "    let role = gated.then(|| resolve_gated_role(state, user_id)).flatten();",
@@ -144,8 +113,6 @@ h.staticTest("The catalog verb gate and the api.exec route gate both deny before
   h.assertEqual(count(beforeDispatch, "authorize_admin_command("), 1,
     "the catalog gate must call authorize_admin_command exactly once before dispatch");
 
-  // Gate #2 — a prompt injection that names a bound admin REST route instead
-  //           of the verb is denied before the trusted HTTP loopback.
   var apiExec = between(EXEC, "        \"api.exec\" => {",
     "        \"crm.people.list\" | \"people.list\" =>");
   ordered(apiExec, [
@@ -158,8 +125,6 @@ h.staticTest("The catalog verb gate and the api.exec route gate both deny before
   h.assertEqual(count(apiExec, "authorize_admin_command("), 1,
     "the api.exec gate must make its own authorize_admin_command call");
 
-  // The reverse lookup keys on the catalog admin_only flag of the verb bound
-  // to the concrete (method, path), never on the supplied path text alone.
   var reverse = between(VERB_ENDPOINTS, REVERSE_FN,
     "/// Compares a filled path with a bind template.");
   ordered(reverse, [
@@ -171,9 +136,6 @@ h.staticTest("The catalog verb gate and the api.exec route gate both deny before
   ], "reverse lookup keys on the catalog admin_only flag");
 });
 
-// (c) Seven targeted tests pin both gates and the reverse lookup. The
-//     every-binding loop asserts a non-zero gated count so it cannot pass
-//     vacuously, and the two Office verbs it covers stay admin_only.
 h.staticTest("Seven targeted RBAC tests exist and cover every admin-only binding", function () {
   contains(AUTH, TESTS_MARK, "command_auth test module is compiled in");
   contains(VERB_ENDPOINTS, TESTS_MARK, "reverse-lookup test module is compiled in");
@@ -276,8 +238,6 @@ h.staticTest("Seven targeted RBAC tests exist and cover every admin-only binding
     "        assert!(gated > 0, \"no admin-only verb bindings found\");"
   ], "every admin-only binding is checked and the loop cannot be empty");
 
-  // The two Office verbs whose routes the reverse-lookup test pins are the
-  // admin_only:true declarations in office_review_ops.rs.
   ["docs.track_changes.accept_all", "sheet.worksheets.delete"].forEach(function (verb) {
     var block = between(OFFICE, "\"" + verb + "\",", "    cmd(");
     ordered(block, ["        None,", "        true,"],

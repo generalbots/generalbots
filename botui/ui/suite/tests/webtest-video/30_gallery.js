@@ -1,7 +1,3 @@
-/**
- * webtest_video evidence gallery generator
- * Split from webtest_video.js for #1731.
- */
 "use strict";
 
 const fs = require("fs");

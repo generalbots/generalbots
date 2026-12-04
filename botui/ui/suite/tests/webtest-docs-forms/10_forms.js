@@ -1,11 +1,3 @@
-/**
- * #2427 offline verification of the shipped docs forms state, template and
- * content-control modules (58_forms_state, 59_forms_templates,
- * 60_forms_controls). Pure helpers are called directly; DOM-bound helpers run
- * against the shared fake DOM and are read back through their real data-*
- * attributes. All DOM sentinels use code-like "<...>" tokens so no hardcoded
- * user-facing literal is introduced.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -27,7 +19,6 @@ function controlElement(f, descriptor) {
   return node;
 }
 
-// ── Load / export surface ──────────────────────────────────────────────
 
 test("RUNTIME #2427: ten real modules load in order and export the namespace", function () {
   var f = loadForms();
@@ -43,7 +34,6 @@ test("RUNTIME #2427: ten real modules load in order and export the namespace", f
   });
 });
 
-// ── State core (58) ────────────────────────────────────────────────────
 
 test("RUNTIME #2427: defaultState is a complete, deterministic local snapshot", function () {
   var a = loadForms().NS.defaultState();
@@ -161,7 +151,6 @@ test("RUNTIME #2427: focusMove closes on Escape and wraps Tab in both directions
   assert(move(keys, "a", { key: "Enter" }).action === "none", "other keys are ignored");
 });
 
-// ── Templates (59) ─────────────────────────────────────────────────────
 
 test("RUNTIME #2427: template gallery enumerates and searches localized names", function () {
   var T = loadForms().NS.templates;
@@ -198,7 +187,6 @@ test("RUNTIME #2427: apply inserts placeholder HTML and records the selection", 
   assert(loadForms().NS.templates.apply(letter) === false, "apply without an article is a no-op");
 });
 
-// ── Content controls (60) ──────────────────────────────────────────────
 
 test("RUNTIME #2427: control type catalogue and typeName fallback", function () {
   var C = loadForms().NS.controls;
@@ -308,8 +296,6 @@ test("RUNTIME #2427: updateInDom normalizes a string options patch (regression)"
   var host = f.doc.createElement("div");
   var node = controlElement(f, C.create("dropdown", { id: "u2", label: "pick", options: ["A"] }));
   host.appendChild(node);
-  /* The control inspector passes options as the raw textarea string; without
-   * list() normalization attrs() calls descriptor.options.join() on a string. */
   assert(C.updateInDom("u2", { options: "B,C" }, host) === true, "string options patch applied");
   assert(f.NS.state.controls[0].options.join("|") === "B|C", "string options normalized to an array");
 });

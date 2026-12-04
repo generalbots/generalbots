@@ -1,8 +1,6 @@
 var ChatState = {
   ws: null,
   currentSessionId: null,
-  // #2229 — when set, addMessage appends to this container (e.g. a
-  // DocumentFragment during history replay) instead of the live #messages node.
   appendTarget: null,
   clientId: (function() { try { return (localStorage.getItem("gb.client.id") || ""); } catch(e) { return ""; } })() || (function() { var id = "c" + Math.random().toString(36).substring(2) + Date.now().toString(36); try { localStorage.setItem("gb.client.id", id); } catch (e) { window.gbLogError ? gbLogError(e, "chat-state") : console.error("chat-state", e); } return id; })(),
   currentUserId: null,
@@ -33,8 +31,6 @@ var ChatState = {
   projectCatalog: [],
 };
 
-// #2347 — bearer tokens must not be read from or persisted to localStorage.
-// Chat keeps the live token only in GBSecurity memory/sessionStorage.
 function getChatAccessToken() {
   try {
     if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {

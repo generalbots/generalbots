@@ -1,8 +1,4 @@
 "use strict";
-/* Taskbar window previews + jump lists for the desktop (#1155 multitasking).
-   Hover shows a thumbnail on mouse pointers; on touch the same information is
-   reached by tapping the dock item, with a long-press shortcut for the jump
-   list. The right-click jump list stays identical on desktop (#2419). */
 
 const TaskbarPreviews = (() => {
   function label(key, fallback) {
@@ -12,11 +8,6 @@ const TaskbarPreviews = (() => {
   function attach() {
     const taskbar = document.getElementById("taskbar") || document.querySelector(".taskbar");
     if (!taskbar) return;
-    // #1305 — previews are HOVER tooltips on the taskbar dock item. They must
-    // NOT trigger on gb-window-focus: that event fires on every window
-    // focus/caption click, and the old code appended the preview into the
-    // window's own status bar ([data-window-id] is the footer bar),
-    // rendering a black blob at the top-left of the window.
     let hoverTimer = null;
     let hoverWinId = null;
     const dockSelector = ".taskbar-dock-item";
@@ -31,7 +22,7 @@ const TaskbarPreviews = (() => {
       if (!item) return;
       const id = dockWinId(item);
       if (!id) return;
-      if (hoverWinId === id) return; // already showing for this item
+      if (hoverWinId === id) return;  
       clearTimeout(hoverTimer);
       hoverWinId = id;
       hoverTimer = setTimeout(() => {
@@ -72,8 +63,6 @@ const TaskbarPreviews = (() => {
       }
     }
 
-    // Tap is the discoverable path: the preview now carries the jump-list
-    // buttons, so no action exists behind hover or right-click only.
     gestures.onTap(document, (e) => {
       const item = e.target.closest && e.target.closest(dockSelector);
       if (!item) return;
@@ -105,9 +94,6 @@ const TaskbarPreviews = (() => {
   function showPreview(win, anchorEl) {
     if (!win) return;
     hidePreview();
-    // Anchor INSIDE the taskbar dock item (position:relative there), never
-    // inside the window chrome — a preview in the window footer is the #1305
-    // black-blur regression.
     const btn = anchorEl || document.querySelector(`.taskbar-dock-item#dock-item-${CSS.escape(String(win.id))}`);
     if (!btn) return;
     const tip = document.createElement("div");

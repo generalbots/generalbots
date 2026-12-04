@@ -1,14 +1,4 @@
 "use strict";
-/* Docs long-document structure (#2426), general field engine.
- *
- * A field is a non-editable <span data-gb-field="xref"> carrying its target,
- * kind and display format as data attributes plus a rendered label span. Targets
- * are headings, bookmarks, figure captions and table captions; labels resolve to
- * the current number and/or text and refresh in one pass. Page-number fields
- * are intentionally absent: there is no page model, so no page value is ever
- * fabricated. Equation references (modules 38-41) use a different class and are
- * not touched here.
- */
 (function (window) {
   var NS = window.DocsStructure;
   if (!NS) return;
@@ -72,7 +62,6 @@
 
   NS.targets = function () { return NS.targetsFrom(NS.getArticle()); };
 
-  /* Pure resolver; `page` deliberately resolves to an empty string. */
   NS.label = function (target, format) {
     if (!target || format === "page") return "";
     var prefix = target.prefix || "";
@@ -124,7 +113,6 @@
   }
   NS.fieldNodes = fieldNodes;
 
-  /* Recompute every field label against the (already renumbered) root. */
   NS.updateIn = function (root) {
     var map = NS.targetsFrom(root);
     fieldNodes(root).forEach(function (field) {

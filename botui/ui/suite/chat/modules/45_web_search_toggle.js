@@ -1,14 +1,6 @@
 "use strict";
-/* #1593 — per-conversation web-search switch in the chat composer.
- *
- * The button carries the full state: aria-pressed, a visible label and a
- * tooltip. The choice is stored per bot and user so a reload keeps it, and the
- * chat payload sends `web_search` with every message; when it is false the
- * server skips the whole search pipeline. Default is on. */
 (function () {
   var STORAGE_PREFIX = "gb-web-search:v2:";
-  // Off by default: the desktop assistant answers from the model and the
-  // knowledge base unless the user explicitly asks for live sources.
   var enabled = false;
 
   function botName() {
@@ -29,9 +21,6 @@
   function read() {
     try {
       var raw = window.localStorage.getItem(storageKey());
-      // Off by default: no stored choice means the user never turned it on.
-      // The early `true` returns made a fresh install start with web on, so
-      // every message went through the search pipeline.
       if (raw === null) return false;
       return raw === "true";
     } catch (e) {
@@ -43,7 +32,6 @@
     try {
       window.localStorage.setItem(storageKey(), value ? "true" : "false");
     } catch (e) {
-      /* storage can be unavailable in a private webview; the button still works */
     }
   }
 
@@ -72,9 +60,6 @@
     if (label) label.textContent = enabled ? tr("chat-web-on-short", "Web on") : tr("chat-web-off-short", "Web off");
   }
 
-  // #1897 — a flip must be visible even when the module runs inside the
-  // desktop shell, where the composer has no room for a wide label. Confirm
-  // the new state through the shared toast stack as well.
   function confirmState() {
     if (window.GBToasts && typeof GBToasts.show === "function") {
       GBToasts.show(
@@ -101,9 +86,6 @@
     setEnabled(!enabled);
   }
 
-  // #1897 — the composer is injected by the chat partial and re-rendered on
-  // app switches, so element-level binding left later buttons dead (the same
-  // silent no-op as #1892). Delegate once at document level.
   function onDocumentClick(event) {
     var target = event.target;
     if (!target || typeof target.closest !== "function") return;

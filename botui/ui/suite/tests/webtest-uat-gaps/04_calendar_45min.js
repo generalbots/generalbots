@@ -1,10 +1,3 @@
-/**
- * [UAT:CALENDAR-01] "Marque uma reunião com o time amanhã às 15h por 45 minutos"
- * Steps exercised: (2) confirming saves exactly one calendar event;
- * (3) the event keeps its 45-minute duration (not the default hour).
- * The chat confirmation (step 1) is LLM-driven and stays out of this offline test.
- * Exercises the real event-form submit handler in calendar/modules/calendar-more.js.
- */
 "use strict";
 
 var env = require("./00_env");

@@ -1,8 +1,3 @@
-/**
- * [STATIC] source assertions for criteria that cannot be proven in a Node vm,
- * plus KNOWN BUG characterizations. No [STATIC] test claims runtime PASS and no
- * production defect is patched here. Source files are read only.
- */
 "use strict";
 
 var h = require("./00_harness");

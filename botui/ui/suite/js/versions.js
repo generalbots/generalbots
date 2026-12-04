@@ -1,28 +1,4 @@
-/*
- * System Versions Panel - Issue #468
- *
- * Backend API Contract:
- *
- * GET /api/system/versions
- * Response: {
- *   botserver: "0.1.0",
- *   botui: "0.1.0",
- *   rust: "1.75.0",
- *   postgresql: "16.1",
- *   valkey: "7.2.4",
- *   otterio: "2024-01-20T00:00:00Z",
- *   qdrant: "1.7.0",
- *   vault: "1.15.0",
- *   zitadel: "2.45.0"
- * }
- *
- * POST /api/system/check-updates
- * Request: { component: "botserver" }
- * Response: { component: "botserver", current: "0.1.0", latest: "0.1.1", update_available: true }
- */
 
-// #2095 — user-visible strings come from the catalogue; the authored English
-// text is the fallback when the active locale has no entry yet.
 function versionsT(key, fallback) {
   return window.gbT ? window.gbT(key, fallback) : fallback;
 }
@@ -134,7 +110,6 @@ function checkUpdate(componentId, btn) {
     });
 }
 
-// Load versions when the panel is shown
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
     (function(){ var __cb = loadVersions; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

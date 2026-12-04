@@ -1,5 +1,4 @@
 "use strict";
-/* Split from 01_core.js for #2305 (450-line limit): sync/init and exports. */
 (function () {
   var _I = window.__SheetCore01 || {};
   var hostEl = null;
@@ -60,9 +59,6 @@
       setSelection(r1, c1, r2, c2);
       var g = _I.getGrid();
       if (!g) return;
-      // A full-row or full-column selection must not force-scroll to the far
-      // corner (~1M index) — that is a surprising, disorienting jump. Only
-      // bring bounded (small) ranges into view.
       const nr = Math.max(r1, r2), nc = Math.max(c1, c2);
       const fullRow = r1 === 0 && r2 === g.totalRows - 1;
       const fullCol = c1 === 0 && c2 === g.totalCols - 1;

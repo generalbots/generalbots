@@ -1,5 +1,4 @@
 "use strict";
-/* Assistant shell dictionary -- Portugues (Brasil). */
 window.GBAssistantLocales = window.GBAssistantLocales || {};
 window.GBAssistantLocales["pt-BR"] = {
     "assistant.new-chat":         "Nova conversa",
@@ -275,7 +274,6 @@ window.GBAssistantLocales["pt-BR"] = {
     "settings.preview.windowed-open": "Abrir suite em janelas"
 
     ,
-    // Keys added for the parity shell (#2440 sweep)
     "assistant-loading": "Carregando…",
     "cancel": "Cancelar",
     "download-failed": "Erro ao baixar",

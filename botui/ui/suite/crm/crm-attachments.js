@@ -1,19 +1,8 @@
-/* #3071 — deal attachments.
- *
- * The record drawer already renders the deal (`data-entity="opportunity"`,
- * `data-id`). This module appends a document section to it: the file is
- * uploaded to the bot Drive (`scope: "bot"`), then registered against the deal
- * so every collaborator of the branch sees the same document and opens the
- * same object. The registry row is branch-scoped server-side; the Drive object
- * keeps its own permissions.
- */
 "use strict";
 (function () {
     var panel = document.getElementById("record-detail-panel");
     if (!panel) return;
 
-    /* Types `/api/files/download-inline` serves as renderable media; anything
-     * else comes back as an opaque attachment (botdrive `transfer.rs`). */
     var PREVIEWABLE = ["pdf", "png", "jpg", "jpeg", "gif", "webp"];
 
     var mountedId = null;
@@ -23,8 +12,6 @@
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
 
-    // #3071 — authHeaders(extra) merges an object, so passing a boolean left
-    // every JSON POST without Content-Type and the API answered 415.
     function headers(json) {
         var extra = json ? { "Content-Type": "application/json" } : {};
         if (window.authHeaders) return window.authHeaders(extra);
@@ -52,12 +39,6 @@
         return name.slice(0, 120 - extension.length) + extension;
     }
 
-    /* Mirrors the server's `sanitize_upload_filename`
-     * (botsecurity-core/src/upload_policy.rs): last path component, control
-     * chars and `"'<>|?*` dropped, anything outside [letters digits . - _ space]
-     * becomes `_`, trimmed. `/api/files/write` stores the object under that
-     * sanitized basename, so registering any other spelling records a key that
-     * does not exist — the attachment then 404s on download for every user. */
     function storedName(name) {
         var base = String(name || "file").split(/[\\/]/).pop() || "file";
         var cleaned = base
@@ -194,10 +175,6 @@
             });
     }
 
-    /* Saves a blob under its real name. `download-inline` sends everything
-     * outside PREVIEWABLE as `application/octet-stream`, and a blob URL has no
-     * filename of its own — opening it in a tab yields a blank page or a file
-     * named after the UUID. */
     function saveBlob(url, name) {
         var link = document.createElement("a");
         link.href = url;
@@ -210,9 +187,6 @@
 
     function openAttachment(item) {
         var preview = PREVIEWABLE.indexOf(extensionOf(item)) >= 0;
-        /* Opened inside the click gesture: Chrome drops the transient
-         * activation once the awaited fetch resolves, and the tab is then
-         * blocked by the popup guard. */
         var target = preview ? window.open("about:blank", "_blank") : null;
         if (target) target.opener = null;
         showStatus(t("crm-loading", "Loading…"));
@@ -314,8 +288,6 @@
             window.GBModal.confirm(message, function () { deleteAttachment(deal, item); });
             return;
         }
-        /* No modal module on this page: the button is already the explicit
-         * user action, so the row is removed instead of silently ignored. */
         deleteAttachment(deal, item);
     }
 

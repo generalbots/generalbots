@@ -1,8 +1,3 @@
-/**
- * Shared harness for webtest-apps (#2418).
- * Node/vm-based checks: file existence, readyState-complete mount guards,
- * handler duplication guards, and hostile-input-as-text assertions.
- */
 "use strict";
 
 var fs = require("fs");

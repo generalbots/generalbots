@@ -1,11 +1,3 @@
-/**
- * Offline harness for #2484 docs language-helper verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-lang.js
- *
- * Mirrors webtest-gb7/00_harness.js and webtest-docs-find/00_harness.js:
- * ordered modules, counters, assertions, file/vm helpers and a report. A local
- * logger is used because the browser-side gbLog global is absent in bare Node.
- */
 "use strict";
 
 var fs = require("fs");
@@ -51,7 +43,6 @@ function loadScript(relPath, sandbox) {
   return context;
 }
 
-/** Run several shipped scripts into ONE context so they share window.DocsLang. */
 function loadScripts(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {

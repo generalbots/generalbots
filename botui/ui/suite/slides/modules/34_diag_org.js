@@ -1,7 +1,4 @@
 "use strict";
-/* Slides diagram authoring — data-driven org chart from local rows (#2488).
- * Accepts a pasted sheet range or CSV file (name, title, reports-to). Parsing is
- * local only: no backend fetch, no CRM/Sheet binding until the compile gate. */
 
 var SDOrg = {
   separatorOf: function (line) {

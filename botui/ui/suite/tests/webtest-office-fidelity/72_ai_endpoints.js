@@ -1,27 +1,3 @@
-/**
- * #2923 — deterministic static coverage for the Slides/Sheet AI endpoints.
- *
- * Cases (literal source assertions, no execution, no server/browser):
- *   (a) neither handler ships the old keyword-to-hints table or its canned
- *       "cannot modify" / "only explains how to use" strings;
- *   (b) both handlers reach a real configured LLM: Slides mirrors Docs'
- *       llm_complete contract through the botlib HTTP client, Sheet reuses its
- *       existing call_llm path;
- *   (c) both return typed action/data for allowlisted verbs and an explicit
- *       typed 503 ai_unavailable envelope otherwise — never a plausible
- *       instruction reply on failure;
- *   (d) the DTO fields and both botbook AI sections match those statuses, with
- *       the fabricated slide_count/generation_time_ms/operation payloads gone;
- *   (e) offline unit tests in each crate cover typed actions, unlisted verbs,
- *       typed unavailability and the absence of the hint table.
- *
- * NON-VACUITY: every case first proves the real source spans are non-empty;
- * scoped absence checks apply only to those spans. Restoring a keyword table,
- * dropping an LLM call, widening the verb allowlist, returning instructions on
- * failure, deleting a test, reverting a botbook section or removing this
- * module's require line makes the matching case FAIL. GB_OFFICE_AI_PROBE_ROOT
- * can point at a /tmp copy for the mutation probe without touching the repo.
- */
 "use strict";
 
 var h = require("./00_harness");

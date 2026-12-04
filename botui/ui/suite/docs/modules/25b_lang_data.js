@@ -1,8 +1,4 @@
 "use strict";
-/* Docs language tools — local reference data (#2484).
- *
- * Small, deliberately modest lists: enough to prove the local engine works
- * offline. Anything bigger belongs behind a server endpoint (out of scope). */
 
 (function () {
   var NS = window.DocsLang;
@@ -19,8 +15,6 @@
     ["zh", "docs-lang-lang-zh", "Chinese"]
   ];
 
-  // Common English words + a few domain-neutral document terms. Split from a
-  // compact source so the file stays readable and below the size limit.
   var CORE = (
     "a about above across after again against all also am an and another any are as at be because been before being below between both but by can cannot could did do does doing down during each either else enough even ever every few first for from further get give had has have having he her here hers herself him himself his how i if in into is it its itself just know last less let like made make many may me might more most much must my myself no nor not now of off on once only or other others our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up upon us use used very was we were what when where which while who whom why will with would you your yours yourself yourselves " +
     "able account address agreement already amount annual answer application area arrive article ask associated available away back bad base basic begin beginning best better big body book bring build business call care case change children clear client close collect color come common company complete concern condition connect consider contact contain continue control cost create current customer daily date day decision define department design develop different direct document does done due early easy effect email employee end English enough enter entire environment equal error especially event example expect experience explain express extent face fact factor fail family far field file final find finish first follow form forward found free full function future general goal good great group growth guide hand handle hard head health help high history hold home hour house idea identify imagine improve include increase indeed indicate individual industry information instead interest internal issue item job keep key kind large last late learn leave left legal level light limit line list local long look low machine main make manage market material matter may mean measure meet member mention message method middle might mile million minute model moment money month more morning move name national necessary need network never new next night none north note number object occur offer office often okay old once one only open operation opportunity option order organization original other output overall owner paper part particular partner pass past people period person plan point policy possible power practice prepare present press pretty previous price private problem process program project proper prove provide public purpose quality question quick quite reach read ready real reason receive record reduce refer reference region related relation remain remember report request require research result return review right role room rule run safe sales same save say second section security see seem sell send sense service several shall short show side sign simple since single size small social software someone something sometimes south space speak special start state statement station stop store story strategy strong study stuff subject submit success such suggest support sure system table take talk task team tell term test text than thank think third this time today together tomorrow too total touch toward town track trade train travel treat try turn type understand unit until update use user usually various very view wait want war watch way week weight welcome well west what whatever when where whether which while white who whole why wide wife will win word work world worry would write year yes yet young your"
@@ -64,8 +58,6 @@
     ["punctuation", "docs-lang-style-punctuation", "Punctuation"]
   ];
 
-  // A null replacement is guidance only: it stays reviewable and has no silent
-  // Accept action (handled by the panels module).
   NS.STYLE_RULES = [
     { group: "plain", pattern: /\butilize\b/gi, replacement: "use" },
     { group: "plain", pattern: /\bin order to\b/gi, replacement: "to" },

@@ -1,23 +1,3 @@
-/**
- * Browser-sweep pageerror regression guard (offline, no browser/server/cargo).
- *
- * Two exact root causes found by a real Chrome sweep, pinned at the source:
- *  (a) #2939 — the Attendant outside-click listener dereferenced
- *      document.getElementById("statusDropdown") after the window was closed;
- *      every later sidebar click threw "Cannot read properties of null
- *      (reading 'classList')". The lookup must be null-checked before the
- *      .classList.remove("show") call, with no behaviour change when present.
- *  (b) window-manager — registerHelp called resolveTarget(), which lived only
- *      inside 07_status_b_render.js and was never exported on
- *      window.__GBStatusInternal, so 07_status_c_events.js threw
- *      "ReferenceError: resolveTarget is not defined". Export it from the
- *      render module and import it in the events module; one definition only.
- *
- * GB_SWEEP86_PROBE_ROOT points at a /tmp tree holding mutated copies named
- * 01_init_queue.js / 07_status_b_render.js / 07_status_c_events.js, so a
- * mutation probe can prove the guard FAILS when either fix is removed.
- * The driver owns live UAT, issue comments/closure and deployment.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -51,16 +31,12 @@ function span(src, startMarker, endMarker) {
   h.assert(end > start, "empty span between <" + startMarker + "> and <" + endMarker + ">");
   return src.slice(start, end);
 }
-/** Drop // comment lines so prose cannot satisfy or fail a code check. */
 function codeOnly(src) {
   return src.split("\n").filter(function (line) {
     return line.trim().indexOf("//") !== 0;
   }).join("\n");
 }
 
-// ---------------------------------------------------------------------------
-// (a) The Attendant outside-click handler is null-safe.
-// ---------------------------------------------------------------------------
 h.staticTest("#2939 the outside-click handler null-checks the dropdown before classList", function () {
   var src = codeOnly(readSrc(ATTENDANT));
   h.assertEqual(countIn(src, 'document.addEventListener("click",'), 1,
@@ -82,7 +58,6 @@ h.staticTest("#2939 the outside-click handler null-checks the dropdown before cl
     "order must be lookup → null-check → classList.remove (lookup=" + atLookup +
     " guard=" + atGuard + " remove=" + atRemove + ")");
 
-  // Whitespace-stripped: the original unguarded lookup→classList chain must be gone.
   var flat = handler.replace(/\s/g, "");
   absent(flat, 'getElementById("statusDropdown").classList',
     "no direct getElementById(...).classList dereference remains");
@@ -90,9 +65,6 @@ h.staticTest("#2939 the outside-click handler null-checks the dropdown before cl
     "the dropdown is looked up exactly once (no second unguarded lookup)");
 });
 
-// ---------------------------------------------------------------------------
-// (b) resolveTarget has one definition, is exported, and is consumed once.
-// ---------------------------------------------------------------------------
 h.staticTest("resolveTarget is defined once and exported on __GBStatusInternal", function () {
   var src = codeOnly(readSrc(RENDER));
   h.assertEqual(countIn(src, "function resolveTarget(target) {"), 1,
@@ -118,9 +90,6 @@ h.staticTest("the events module imports resolveTarget and never redefines it", f
   contains(register, "if (!el) return null;", "an unresolved target is handled without throwing");
 });
 
-// ---------------------------------------------------------------------------
-// Runtime proof (a): stubbed Attendant DOM, real shipped module in a vm.
-// ---------------------------------------------------------------------------
 function makeAttendant(dropdownExists) {
   var calls = { clickHandlers: [], chatListeners: [], removed: 0 };
   var dropdown = null;
@@ -152,8 +121,6 @@ function makeAttendant(dropdownExists) {
   sandbox.window = sandbox;
   h.vm.createContext(sandbox);
   h.vm.runInContext(readSrc(ATTENDANT), sandbox, { filename: ATTENDANT });
-  // readyState === "loading" defers the module's own init; drive the real
-  // listener installer directly so only this handler is under test.
   sandbox.setupEventListeners();
   h.assertEqual(calls.clickHandlers.length, 1, "one document click handler installed");
   return { sandbox: sandbox, calls: calls };
@@ -172,7 +139,7 @@ function click(sandbox, calls, isInside) {
 
 h.test("outside click with the dropdown absent does not throw and touches nothing", function () {
   var t = makeAttendant(false);
-  click(t.sandbox, t.calls, false); // throws with the pre-fix direct dereference
+  click(t.sandbox, t.calls, false);  
   h.assertEqual(t.calls.removed, 0, "no classList call when the dropdown is missing");
 });
 
@@ -188,9 +155,6 @@ h.test("a click inside the status anchor leaves the dropdown untouched", functio
   h.assertEqual(t.calls.removed, 0, "the anchor click keeps the dropdown open");
 });
 
-// ---------------------------------------------------------------------------
-// Runtime proof (b): both real status modules share one __GBStatusInternal.
-// ---------------------------------------------------------------------------
 function makeEl() {
   return {
     tagName: "BUTTON", attrs: {}, nodeType: 1,
@@ -281,9 +245,6 @@ h.test("the WindowManager bridge reaches the same resolveTarget path", function 
   h.assertEqual(el.getAttribute("data-tooltip"), "Bridge tip", "the bridge sets the same tooltip");
 });
 
-// ---------------------------------------------------------------------------
-// Guard hygiene and mutation non-vacuity.
-// ---------------------------------------------------------------------------
 h.staticTest("guard 86 is registered and its shipped sources stay focused", function () {
   [ATTENDANT, RENDER, EVENTS].forEach(function (rel) {
     var src = readSrc(rel);

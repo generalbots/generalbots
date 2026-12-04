@@ -1,7 +1,6 @@
 (function () {
     "use strict";
 
-    // #2282 — per-window file context (page globals clobbered by next open).
     var __canvasRoot = (function () { var s = document.currentScript; return s && s.closest ? s.closest('[id^="window-body-canvas"]') : null; })();
     var __canvasWinId = __canvasRoot ? (__canvasRoot.dataset.windowId || __canvasRoot.id.replace("window-body-", "")) : "";
     var __canvasFileCtx = (function () {
@@ -50,15 +49,10 @@
         if (status) status.textContent = text;
     }
 
-    // Normalize any element shape (full canvas element, or legacy
-    // vibe-design {type,x,y,w,h,text}) into a drawable canvas element.
     function toCanvasElement(el) {
         if (!el) return null;
         var copy = Object.assign({}, el);
-        delete copy.img; // HTMLImageElement is not JSON-serializable
-        // Legacy vibe-design elements store w/h; the canvas draw shape is
-        // width/height. Normalize first so saved designs take the
-        // full-element branch below and keep stroke/fill/strokeWidth (#1713).
+        delete copy.img;  
         if (copy.width === undefined && copy.w !== undefined) {
             copy.width = copy.w;
             copy.height = copy.h;
@@ -74,7 +68,6 @@
             if (copy.id === undefined) copy.id = Date.now() + Math.floor(Math.random() * 10000);
             return copy;
         }
-        // Legacy design element
         var w = el.w || el.width || 160;
         var h = el.h || el.height || 90;
         var elem = {
@@ -99,16 +92,11 @@
             keys.forEach(function (k) {
                 if (el[k] !== undefined) copy[k] = el[k];
             });
-            // HTMLImageElement is not JSON-serializable; keep its source so
-            // an image element survives save/reload (#1708 no-loss).
             if (el.img && el.img.src) copy.imgSrc = el.img.src;
             return copy;
         });
     }
 
-    // #1708 — the generated architecture SVG loaded as background must
-    // survive a save: both save paths used to write `generated: null`,
-    // destroying it on the first Save/undo/redo.
     function currentGenerated() {
         var bg = document.getElementById("canvas-bg-svg");
         var html = bg && bg.innerHTML ? bg.innerHTML.trim() : "";
@@ -121,8 +109,6 @@
         return t.replace(/\.draw$/i, "");
     }
 
-    // #2155 — delegate to svg import helper so flowcharts (paths/markers) can
-    // become editable; falls back to background when fidelity would be lost.
     function importSvgAsElements(svgText) {
         if (window.GBCanvasSvgImport && typeof window.GBCanvasSvgImport.importAsElements === "function") {
             window.GBCanvasSvgImport.importAsElements(svgText, {
@@ -132,7 +118,6 @@
             });
             return;
         }
-        // Fallback: keep drawing visible even if helper script is missing.
         var bg = document.getElementById("canvas-bg-svg");
         if (bg) bg.innerHTML = svgText;
         if (window._canvasApp && typeof window._canvasApp.setCanvasBackgroundHidden === "function") {
@@ -143,8 +128,6 @@
 
     function loadDriveDraw() {
         var f = currentCanvasFile();
-        // A deep link can carry only the path: the API resolves the bucket from
-        // the scope (default bucket) when it is omitted (#1708).
         if (!f.path) return;
         var body = { path: f.path, scope: f.scope };
         if (f.bucket) body.bucket = f.bucket;
@@ -157,9 +140,6 @@
                 var text;
                 try { text = atob(d.content); } catch (e) { return; }
                 if (/\.svg$/i.test(f.path || "")) {
-                    // Keep the source SVG untouched: subsequent saves go to a
-                    // sibling .draw file (which also round-trips the original
-                    // SVG through `generated` when it stays a background).
                     __setCanvasPath(f.path.replace(/\.svg$/i, ".draw"));
                     importSvgAsElements(text);
                     return;
@@ -171,7 +151,6 @@
                 if (app && typeof app.setCanvasElements === "function") {
                     app.setCanvasElements(items.map(toCanvasElement).filter(Boolean));
                 }
-                // LLM-generated architecture background (vibe-style .draw)
                 if (parsed.generated && parsed.generated.svg) {
                     var bg = document.getElementById("canvas-bg-svg");
                     if (bg) bg.innerHTML = parsed.generated.svg;
@@ -183,11 +162,9 @@
                 if (nameEl) nameEl.value = parsed.title || f.name.replace(/\.draw$/i, "");
                 setStatus("Loaded · " + f.name);
             })
-            .catch(function () { /* file missing — blank canvas */ });
+            .catch(function () {   });
     }
 
-    // Write the current elements back to a .draw file on the drive (or
-    // download a local .draw when there is no drive context).
     function saveDriveDraw() {
         var f = currentCanvasFile();
         var app = window._canvasApp;
@@ -203,9 +180,6 @@
 
         var name = canvasTitle();
 
-        // #1975 — the saved file must carry the name the user typed, otherwise
-        // renaming a canvas left the old filename on the drive and searching
-        // for the new name found nothing. Same-folder rename, sanitized once.
         function desiredName(folder) {
             var safe = String(name || "Untitled Canvas")
                 .replace(/[\/\\?%*:|"<>]/g, "-")
@@ -228,9 +202,6 @@
         }
 
         if (!f.bucket && !f.path) {
-            // Standalone canvas: keep a copy in the caller's Drive so the name
-            // is searchable; fall back to a local download when Drive answers
-            // nothing (offline or desktop-local without an account).
             writeDraw(desiredName(""), "user", null).catch(function () {
                 var blob = new Blob([content], { type: "application/json" });
                 var link = document.createElement("a");
@@ -258,7 +229,7 @@
                     source_bucket: f.bucket || null,
                     dest_bucket: f.bucket || null,
                 }),
-            }).catch(function () { /* no old file to rename: write anyway */ })
+            }).catch(function () {   })
             : Promise.resolve();
 
         rename
@@ -268,8 +239,6 @@
             });
     }
 
-    // Reset the board to a blank canvas; the next Save creates a new .draw
-    // file (same folder when launched from Drive, local download otherwise).
     function newCanvas() {
         var app = window._canvasApp;
         if (app && typeof app.setCanvasElements === "function") app.setCanvasElements([]);
@@ -279,8 +248,6 @@
         setStatus("New canvas — press Save");
     }
 
-    // Drive-aware save dispatch: Drive file → write .draw to Drive; Vibe
-    // project → project.draw; otherwise → download a local .draw.
     var prevClear = window._canvasApp && window._canvasApp.clearCanvas;
     var prevUndo = window._canvasApp && window._canvasApp.undo;
     var prevRedo = window._canvasApp && window._canvasApp.redo;
@@ -304,7 +271,7 @@
     function saveCanvasDispatch() {
         if (driveFileOpen()) { saveDriveDraw(); return; }
         if (hasVibeProject() && window.saveProjectDraw) { window.saveProjectDraw(); return; }
-        saveDriveDraw(); // standalone — downloads .draw
+        saveDriveDraw();  
     }
 
     if (window._canvasApp) {
@@ -317,23 +284,19 @@
     window.saveCanvas = saveCanvasDispatch;
     window.newCanvas = newCanvas;
 
-    // Boot once the canvas is mounted.
     (function waitBoot() {
         if (document.getElementById("main-canvas")) {
-            // #1975 — a drawing handed off from chat renders immediately,
-            // without a Drive round-trip (the Drive write may be unavailable
-            // on builds whose suite session token is not a JWT).
             var pending = null;
             var pendingName = "";
             try {
                 pending = localStorage.getItem("gb-canvas-pending-svg");
                 pendingName = localStorage.getItem("gb-canvas-pending-name") || "";
-            } catch (e) { /* storage unavailable */ }
+            } catch (e) {   }
             if (pending) {
                 try {
                     localStorage.removeItem("gb-canvas-pending-svg");
                     localStorage.removeItem("gb-canvas-pending-name");
-                } catch (e) { /* ignore */ }
+                } catch (e) {   }
                 var nameEl = document.getElementById("canvas-name");
                 if (nameEl && pendingName) nameEl.value = pendingName;
                 importSvgAsElements(pending);

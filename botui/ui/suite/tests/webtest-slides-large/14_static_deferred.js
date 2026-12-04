@@ -1,11 +1,3 @@
-/**
- * #2529 size claims, honest findings and [STATIC] scope documentation.
- *
- * [STATIC] assertions record acceptance criteria that are NOT shipped. They
- * assert absence in shipped source and deliberately make no runtime claim.
- * Genuine discrepancies between the issue text and the observed code are
- * reported with note() -- they are never patched here.
- */
 "use strict";
 
 var h = require("./00_harness");

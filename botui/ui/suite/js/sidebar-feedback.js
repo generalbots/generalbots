@@ -49,7 +49,6 @@
         window.location.href = full;
       }
     }
-    // try to fetch product context
     try {
       if (window.__GB_PRODUCT__) { go(window.__GB_PRODUCT__); return; }
       fetch("/api/product", { credentials: "same-origin" })
@@ -79,13 +78,11 @@
       var text = (textarea.value || "").trim();
       if (!text) return;
       openIssue(text);
-      // keep text (per UX: pick one and document - we keep it so user can retry/edit)
     });
 
     if (collapsed) {
       var openFeedback = function (e) {
         e.stopPropagation();
-        // expand sidebar if collapsed to show the box
         var sidebar = qs("#chatSidebar") || qs(".chat-sidebar");
         if (sidebar && sidebar.classList.contains("collapsed") && typeof window.toggleChatSidebar === "function") {
           window.toggleChatSidebar();
@@ -96,7 +93,6 @@
         }, 150);
       };
       collapsed.addEventListener("click", openFeedback);
-      // role="button" needs Enter/Space to behave like a button.
       collapsed.addEventListener("keydown", function (e) {
         if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
           e.preventDefault();

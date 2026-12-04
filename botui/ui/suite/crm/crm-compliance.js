@@ -1,10 +1,3 @@
-/* #3080 — KYC / compliance review inside the CRM contact drawer.
-   The contact detail fragment is server-rendered by botcontacts; this module
-   appends the reviewable KYC pack (risk score + reasons, documents, cases,
-   decision history) and drives the request/approve/reject actions.
-
-   A terminal decision is never one click: it goes through GBModal and is sent
-   with `confirmed: true`, which the server refuses to accept otherwise. */
 "use strict";
 (function() {
     var t = function(key, fallback) {
@@ -39,9 +32,6 @@
         });
     }
 
-    /* Mirrors the server's upload sanitizer: `/api/files/write` stores the
-       object under the sanitized basename, so the reference must use the same
-       spelling or the document would point at a key that does not exist. */
     function storedName(name) {
         var base = String(name || "file").split(/[\\/]/).pop() || "file";
         var cleaned = base
@@ -160,8 +150,6 @@
     function renderHistory(pack) {
         if (!pack.decisions || pack.decisions.length === 0) return "";
         var rows = pack.decisions.slice(0, 8).map(function(decision) {
-            /* #3080 — the trail stores the verified subject; only the resolved
-               e-mail/username (or a neutral label) may reach the UI. */
             var actor = decision.actor_name || t("crm-kyc-reviewer-unknown", "Reviewer");
             return '<li class="lead-timeline-item">' +
                 '<span class="lead-timeline-type">' + esc(decision.to_status) + "</span>" +
@@ -238,9 +226,6 @@
     }
 
     function reload(contactId) {
-        // Re-opening the drawer re-renders the server fragment (and with it the
-        // new timeline entry); the `crm:record-opened` event then reloads the
-        // pack. Only fetch directly when the drawer cannot be reopened.
         if (typeof window.openCrmRecordDetail === "function") {
             window.openCrmRecordDetail("contact", contactId);
             return;
@@ -263,10 +248,6 @@
             });
     }
 
-    /* #3080 — the panel has a real upload: the image goes to the bot Drive
-       through the existing `/api/files/write` endpoint, then the returned key
-       is registered with the KYC request (`document_path`), so the reviewer can
-       open the same object later. No binary is invented in the KYC table. */
     function uploadImage(contactId, file, reference) {
         return new Promise(function(resolve, reject) {
             var reader = new FileReader();
@@ -299,8 +280,6 @@
             });
     }
 
-    /* Opens the Drive object the request registered. The key is fetched with
-       the same session token the attachments module uses. */
     function openDocument(path, name) {
         var target = window.open("about:blank", "_blank");
         if (target) target.opener = null;

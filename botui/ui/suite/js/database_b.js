@@ -1,7 +1,3 @@
-/* Split from database.js for #2305 (450-line limit).
-   #2307 — the insert modal markup was never shipped with an opener, and the
-   dialog helpers assumed ids that do not exist in every host page. Everything
-   below is null-safe and creates its own UI when the host page omits it. */
 Object.assign(DB, {
     clearSql: function () {
         const editor = document.getElementById('dbSqlEditor');
@@ -31,8 +27,6 @@ Object.assign(DB, {
         el.setAttribute('aria-live', isError ? 'assertive' : 'polite');
     },
 
-    // The legacy partial ships #dbInsertModal without an opener; when the
-    // partial is absent (e.g. an HTMX host page) build the whole dialog here.
     _ensureInsertModal: function () {
         const existing = document.getElementById('dbInsertModal');
         if (existing) return existing;
@@ -149,8 +143,6 @@ Object.assign(DB, {
         }
     },
 
-    // #2307 — no native confirm(). Prefer the shared modal, otherwise render a
-    // local one so the action is never silently skipped or auto-approved.
     _confirm: function (message, onYes) {
         if (window.GBModal && typeof window.GBModal.confirm === 'function') {
             window.GBModal.confirm(message, this.t('db-confirm-title', 'Confirm'), onYes);

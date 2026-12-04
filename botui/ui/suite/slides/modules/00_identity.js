@@ -1,22 +1,7 @@
 "use strict";
-/* Slides identity bridge (#3169) — the ONLY place in Slides that reads a
- * colour, a font stack or a type step. Every renderer, canvas path, chart and
- * export builder asks this module for a value instead of carrying a literal.
- *
- * The values are the computed `--id-*` custom properties of the active theme,
- * read once from `:root` with getComputedStyle and cached until the identity
- * changes (accent, colour scheme or text size, all of which rewrite the
- * `style` attribute of <html>). Canvas, SVG and export paths cannot consume
- * `var(--id-*)` directly, so they call color()/font()/px() and get the resolved
- * value — there is no second palette table and no copied hex constant here.
- *
- * DOM-free callers (offline harnesses) get empty strings, which every consumer
- * treats as "unknown" and falls back to a neutral, never to a literal colour. */
 (function (window) {
   var T = (window.GBIdentityTokens = window.GBIdentityTokens || {});
 
-  /* Token key -> custom property. Keep this list to tokens DESIGN-SYSTEM.md
-   * documents; a new consumer must reuse one of these names. */
   T.VARS = {
     accent: "--id-accent",
     accentHover: "--id-accent-hover",
@@ -72,8 +57,6 @@
   }
   T.readRaw = readRaw;
 
-  /* The signature moves whenever accent.js, textsize.js or theme.js write on
-   * <html>. One attribute read replaces a getComputedStyle storm per element. */
   function signature() {
     var el = root();
     if (!el || typeof el.getAttribute !== "function") return "";
@@ -96,10 +79,6 @@
     return all[name] || "";
   };
 
-  /* A stored value may be a literal colour (picked by the person or received
-   * from the server) or a token reference written by the object model. Token
-   * references resolve at render time, so a deck saved under one accent follows
-   * the active theme instead of freezing yesterday's hex (#3169). */
   T.TOKEN_REF = "token:";
   T.resolve = function (value) {
     var text = String(value == null ? "" : value);
@@ -107,17 +86,13 @@
     return T.color(text.slice(T.TOKEN_REF.length));
   };
 
-  /* Heading / body stack from the identity, never a generic serif or Arial. */
   T.font = function (role) {
     var all = values();
     var stack = role === "title" || role === "major" ? all.fontHeading : all.fontSans;
     if (!stack) return "";
-    /* A stack authored as `'Fira Sans', …` is valid in a CSS declaration and in
-     * an SVG font-family attribute; drop surrounding quotes only when absent. */
     return stack.replace(/\s*,\s*/g, ", ");
   };
 
-  /* ---- colour math ----------------------------------------------------- */
 
   function clampByte(n) {
     return Math.max(0, Math.min(255, Math.round(n)));
@@ -212,9 +187,6 @@
     return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
   };
 
-  /* Push a colour toward the ink until it separates from the surface. Series
-   * colours must stay legible on paper, so a low-contrast tint is not allowed
-   * to ship: it is mixed further instead of being accepted as "decorative". */
   function separate(color, ink, surface, minimum) {
     var current = color;
     for (var i = 0; i < 8 && T.contrast(current, surface) < minimum; i += 1) {
@@ -223,10 +195,6 @@
     return current;
   }
 
-  /* Six chart-series colours derived from the accent plus the identity ink and
-   * muted greys. A monochrome ladder keeps the accent family honest (only the
-   * accent varies per theme) while the contrast pass keeps every series visible
-   * on the surface in both colour schemes. */
   T.series = function () {
     var all = values();
     var accent = parse(all.accent);
@@ -243,9 +211,6 @@
     return out;
   };
 
-  /* Type step in px for SVG/canvas attributes. Tokens are authored in rem (or
-   * rewritten to px by textsize.js); both resolve against the root font size,
-   * so the deck follows the person's text-size preference. */
   T.px = function (name, fallback) {
     var raw = readRaw(name);
     var match = /^(-?[\d.]+)(px|rem|em|pt)?$/.exec(raw);
@@ -265,8 +230,6 @@
     return Math.round(amount);
   };
 
-  /* Masters tokens: the 13 PowerPoint-style slots resolved from the identity
-   * (ink/surface/secondary/accent ladder + the heading/body stacks). */
   T.flat = function () {
     var all = values();
     var ladder = T.series();
@@ -285,8 +248,6 @@
     return flat;
   };
 
-  /* The payload the deck/poster generator sends so the server builds its theme
-   * from the same identity instead of a preset table (#3169). */
   T.snapshot = function () {
     var all = values();
     return {
@@ -299,8 +260,6 @@
     };
   };
 
-  /* Live re-theme: charts and previews re-read the tokens when the identity
-   * changes in Settings › Appearance, without a page reload. */
   T.watch = function (handler) {
     if (typeof handler !== "function" || typeof window.MutationObserver !== "function") return;
     var el = root();

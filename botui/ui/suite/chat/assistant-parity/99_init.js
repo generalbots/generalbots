@@ -1,4 +1,3 @@
-/* Boot parity modules; the gate module loads after first paint. */
 "use strict";
 (function () {
   var P = window.GBChatAssistantParity = window.GBChatAssistantParity || {};

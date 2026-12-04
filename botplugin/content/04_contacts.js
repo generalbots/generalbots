@@ -1,5 +1,3 @@
-/* General Bots content script — module 4/5: contact header controls
-   Split from botplugin/content.js for #1731. Loaded fourth by manifest.json. */
 (function () {
   "use strict";
 

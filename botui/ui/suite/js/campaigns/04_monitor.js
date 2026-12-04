@@ -2,7 +2,6 @@
 
 window.CampStudio = window.CampStudio || {};
 
-// #3073 — locale-aware labels with an English fallback.
 function label(key, fallback) {
   return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
 }
@@ -90,8 +89,6 @@ window.CampStudio.monitor = {
         "</td></tr>";
     }).join("");
 
-    // #3073 — fill the exact recipient count from the same pre-send endpoint
-    // the reviewer uses; never show a hardcoded or estimated number.
     visible.forEach(function (r) {
       var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + r.id + '"]');
       if (!cell) return;

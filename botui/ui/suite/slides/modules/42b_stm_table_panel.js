@@ -1,6 +1,4 @@
 "use strict";
-/* Slides table & media authoring (#2487) — table panel synchronisation. Split
- * from the editor module to keep each source file below the project limit. */
 (function () {
   var STM = window.SlidesTableMedia = window.SlidesTableMedia || {};
 

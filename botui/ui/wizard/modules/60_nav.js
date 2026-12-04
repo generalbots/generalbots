@@ -1,4 +1,3 @@
-/* First-run wizard — step navigation, validation and handoff. */
 (function () {
   "use strict";
 
@@ -6,7 +5,6 @@
   var S = App.S, B = App.B, t = App.t;
   var el = App.el, state = App.state, draft = App.draft;
 
-  /* Forwarders resolve the functions defined in sibling modules at call time. */
 
   function say(text) { return App.say(text); }
   function hostLocked() { return App.hostLocked(); }

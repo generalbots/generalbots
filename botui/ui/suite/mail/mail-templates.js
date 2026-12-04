@@ -1,16 +1,5 @@
 "use strict";
 
-/**
- * mail-templates.js
- *
- * Populates the three template slots declared in mail.html with real, functional
- * markup wired to the existing backend endpoints:
- *   - mailTplSlot1 : main mail layout (folder sidebar + message list + detail)
- *   - mailTplSlot2 : compose modal body (compose form posting JSON to /api/email/send)
- *   - mailTplSlot3 : add-account modal body (form posting to /api/email/accounts/add)
- *
- * No dummy / placeholder markup. Everything is bound to real endpoints.
- */
 (function () {
   function inject(slotId, html) {
     var slot = document.getElementById(slotId);
@@ -31,7 +20,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  // ---- Slot 1: main mail layout ------------------------------------------------
   var mainLayout = [
     '<div class="mail-layout">',
     '  <aside class="mail-sidebar">',
@@ -109,11 +97,7 @@
 
   inject("mailTplSlot1", mainLayout);
 
-  // ---- Slot 2: compose modal body ---------------------------------------------
   var composeForm = [
-    // /api/email/send requires JSON (account_id, to, subject, body, is_html).
-    // An htmx hx-post would send form-encoded data and the API answers 415, so
-    // modules/01_compose.js owns submission with fetch + application/json.
     '<form id="compose-form" class="compose-form">',
     '  <select id="compose-account" name="account_id" class="compose-input"',
     '          aria-label="Account" data-i18n-aria-label="mail-dialog-account-name"></select>',
@@ -162,7 +146,6 @@
 
   inject("mailTplSlot2", composeForm);
 
-  // ---- Slot 3: add-account modal body ------------------------------------------
   var addAccountForm = [
     '<form id="account-form" class="account-form">',
     '  <div class="form-group">',
@@ -203,9 +186,6 @@
     '    <input type="checkbox" name="is_primary" id="account-primary" />',
     '    <span>Set as primary account</span>',
     '  </label>',
-    // Microsoft 365, Outlook.com and Gmail refuse a static password over
-    // IMAP/SMTP, so those mailboxes are connected through the provider's own
-    // consent screen instead of this form.
     '  <div class="oauth-connect">',
     '    <p class="oauth-hint">Microsoft 365, Outlook.com and Gmail sign in through the provider. Fill in the email address above, then choose the provider.</p>',
     '    <div class="oauth-buttons">',
@@ -222,7 +202,6 @@
 
   inject("mailTplSlot3", addAccountForm);
 
-  // The account form posts JSON to the real backend endpoint.
   var accountFormEl = document.getElementById("account-form");
   if (accountFormEl) {
     accountFormEl.addEventListener("submit", function (e) {
@@ -274,9 +253,6 @@
     });
   }
 
-  // Starts the provider consent flow for an OAuth2 mailbox. The address is
-  // required because the provider account it is connected to has to match the
-  // mailbox being stored; the response carries the consent URL to visit.
   window.connectMailProvider = function (provider) {
     var email =
       ((document.getElementById("account-email") || {}).value || "").trim();

@@ -1,12 +1,3 @@
-/**
- * Deterministic hand-built + generated OOXML corpus fixture set (#2457).
- *
- * The licensed 100-files-per-format corpus is out of scope offline; this is a
- * small, de-identified, fully deterministic seed whose parts exercise the same
- * feature tags. Generated fixtures come from the REAL shipped export helpers;
- * hand-built fixtures are minimal XML packaged by the REAL makeZipStored()
- * writer and then read back by the independent ZIP reader.
- */
 "use strict";
 
 var host = require("./01_host");
@@ -83,11 +74,6 @@ function pptParts() {
   };
 }
 
-/**
- * Structured slide fixture for the #2457 table/chart regression: a real table
- * grid and a chart with cached series. This is the shape the server sends and
- * the browser exporter (04_docx_pptx_md.js) must turn into native OOXML nodes.
- */
 function structuredPptxSlides() {
   return [
     {
@@ -156,7 +142,6 @@ function fromGenerated(ctx, id, kind, tags, blob, expect) {
   };
 }
 
-/** Build the whole deterministic corpus from one real module host. */
 function buildAll(ctx) {
   var corpus = [];
   var docElement = host.makeDocElement([

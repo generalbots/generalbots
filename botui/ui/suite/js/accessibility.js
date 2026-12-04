@@ -1,19 +1,12 @@
-/* Accessibility and keyboard-first use (GB7-27).
- * Adds ARIA landmarks, skip-nav, keyboard shortcuts, focus trapping
- * in modals, high-contrast mode, and reduced-motion support. */
 "use strict";
 
 (function () {
-  // #2095 — every user-visible string goes through the catalogue; the authored
-  // English text is the fallback when the locale bundle lacks the key.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
 
   function addSkipNav() {
     if (document.getElementById("gb-skip-nav")) return;
-    // Prefer the always-present main landmark; #messages only exists after
-    // the chat app loads (and axe fails a skip link whose target is absent).
     var target = document.getElementById("desktop-content");
     if (target) target.setAttribute("tabindex", "-1");
     var skip = document.createElement("a");
@@ -22,9 +15,6 @@
     skip.href = target ? "#desktop-content" : "#messages";
     skip.tabIndex = 0;
     skip.textContent = t("a11y-skip-to-content", "Skip to main content");
-    // DESIGN-SYSTEM.md: identity tokens only — accent surface, on-accent ink,
-    // identity radius. focus-visible keeps the ring even though the link is
-    // already revealed on focus.
     skip.style.cssText = "position:fixed;top:-100px;left:50%;transform:translateX(-50%);background:var(--id-accent);color:var(--id-on-accent);padding:var(--id-space-2) var(--id-space-5);border-radius:0 0 var(--id-radius-sm) var(--id-radius-sm);z-index:var(--z-blocker);font-family:var(--id-font-sans);font-size:var(--id-text-sm);font-weight:600;text-decoration:none;transition:top var(--id-dur-fast) var(--id-ease);";
     skip.addEventListener("focus", function () { skip.style.top = "0"; });
     skip.addEventListener("blur", function () { skip.style.top = "-100px"; });
@@ -34,9 +24,6 @@
   function addAriaLandmarks() {
     var chat = document.getElementById("chat-app");
     if (chat && !chat.getAttribute("role")) {
-      // The desktop workspace (`#desktop-content`) owns the page's single
-      // main landmark. A chat window is one region inside it, never a second
-      // main — two main landmarks fail landmark-one-main on the served page.
       chat.setAttribute("role", "region");
       chat.setAttribute("aria-label", t("a11y-chat-conversation", "Chat conversation"));
     }
@@ -61,9 +48,6 @@
     }
   }
 
-  // #2439/#3007 — a role="button" element that is not a real <button> gets no
-  // Enter/Space activation from the browser. Without this, the Start launcher,
-  // the collapsed sidebar rail and the Start-menu tiles are mouse-only.
   function activateRoleButtonsWithKeyboard(e) {
     if (e.defaultPrevented) return;
     if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
@@ -89,10 +73,6 @@
       }
 
       if (e.key === "?" && e.shiftKey) {
-        // #2439 — the shell's window-manager owns shortcut help and binds on
-        // window-bubble. Do not consume the event when it is installed, so the
-        // shell handler can toggle its single help dialog. Legacy fallback
-        // only when the shell module is absent.
         if (window.GBWindowKeyboardShortcuts && typeof window.GBWindowKeyboardShortcuts.help === "function") return;
         e.preventDefault();
         showKeyboardHelp();
@@ -177,9 +157,6 @@
     if (back && typeof back.focus === "function" && document.contains(back)) back.focus();
   }
 
-  // Re-reads the focusable list on every Tab so a dialog that swaps its own
-  // content (the setup wizard) cannot trap focus on a detached node. Guarded so
-  // repeated opens do not stack listeners.
   function focusableIn(modal) {
     var selector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     return Array.prototype.filter.call(modal.querySelectorAll(selector), function (el) {
@@ -244,8 +221,6 @@
     applyReducedMotion();
     applyHighContrast();
     observeNewModals();
-    // #1551: the chat fragment mounts after DOMContentLoaded (HTMX). Re-apply
-    // landmarks when it appears so the log and composer always have labels.
     document.body.addEventListener("htmx:afterSwap", addAriaLandmarks);
     var chatObserver = new MutationObserver(function () {
       if (document.getElementById("messages")) addAriaLandmarks();

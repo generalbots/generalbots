@@ -288,9 +288,6 @@
         exportTableCSV: async function () {
             if (!DB.currentTable) return;
             try {
-                // window.open can't carry the Authorization header (the global
-                // fetch wrapper only injects it for fetch/HTMX/XHR), so fetch
-                // the CSV and trigger a blob download instead.
                 var resp = await fetch(DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/export?format=csv');
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var blob = await resp.blob();
@@ -353,8 +350,6 @@
             var container = document.getElementById('new-table-columns');
             var row = document.createElement('div');
             row.className = 'db-column-row';
-            // #1944 — keep the automation field names identical to the static
-            // row so a __ui_plan__ fill/select step works on added columns too.
             row.innerHTML = '<input type="text" placeholder="column_name" data-gb-field="Column Name" class="db-input">'
                 + '<select class="db-select" data-gb-field="Column Type"><option>VARCHAR(255)</option><option>TEXT</option><option>INTEGER</option>'
                 + '<option>BIGINT</option><option>DECIMAL</option><option>BOOLEAN</option>'

@@ -1,8 +1,5 @@
 "use strict";
 
-// GB Widget Registry (#1160, #1150): desktop widget pane, instance storage
-// and launch modes. DOM construction lives in widget-renderer.js; launcher
-// pins live in pinned-launcher.js. Persistence: localStorage["gb-widgets"].
 
 (function () {
   if (window.GBWidgets) return;
@@ -27,8 +24,6 @@
   var zCounter = 20;
   var SPAWN_STEP = 36;
 
-  // Cascade new widgets across the workspace so overlapping stacks never
-  // hide earlier ones.
   function nextPosition() {
     var host = pane || document.getElementById("desktop-content");
     var maxX = host ? Math.max(0, host.clientWidth - 300) : 900;
@@ -154,7 +149,6 @@
     focusInst(inst);
   }
 
-  // ── Public API ───────────────────────────────────────────────
 
   var API = {
     init: function (workspaceEl) {
@@ -162,8 +156,6 @@
       pane = document.createElement("div");
       pane.id = "gb-widget-pane";
       pane.className = "gb-widget-pane";
-      // aria-label is only valid on elements with a role; a bare div has none
-      // (axe: aria-prohibited-attr, #1680).
       pane.setAttribute("role", "region");
       pane.setAttribute("aria-label", "Desktop widgets");
       var host = workspaceEl || document.getElementById("desktop-content");
@@ -180,13 +172,10 @@
 
     byId: byId,
 
-    // Definitions for the desktop "Add widget" picker (context menu).
     systemWidgets: function () {
       return SYSTEM_WIDGETS.slice();
     },
 
-    // Context-menu picker listing every system widget; picks position from
-    // the triggering mouse event.
     openPicker: function (e) {
       var x = e && e.clientX ? e.clientX : 60;
       var y = e && e.clientY ? e.clientY : 60;
@@ -227,8 +216,6 @@
       if (!def) return;
       var existingId = "sys-" + id;
       if (byId(existingId)) {
-        // One instance per system widget: focus the existing one instead of
-        // creating a duplicate DOM id.
         this.ensureVisible(existingId);
         return;
       }

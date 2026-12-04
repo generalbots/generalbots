@@ -1,9 +1,3 @@
-/**
- * Structured data / what-if — invariant tests (#2436).
- * Every runtime check calls a helper exported by a shipped module loaded from
- * disk by 00_harness.js. Scope gaps are labelled STATIC and never presented as
- * runtime results.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -46,7 +40,6 @@ var ALL_SOURCE = h.MODULE_RELS.map(function (rel) { return SOURCES[rel]; }).join
 var SLICER_SRC = SOURCES["sheet/js/modules-sheet-advanced/40_structured_slicer.js"];
 var SCENARIO_SRC = SOURCES["sheet/js/modules-sheet-advanced/42_structured_scenarios.js"];
 
-// ── Exported surface ──────────────────────────────────────────────────
 test("core exports the addressing, state and write helpers", function () {
   ["t", "state", "save", "mutate", "parseRef", "parseRange", "colName", "refOf",
     "cellData", "cellValue", "numeric", "writeValue", "writeValues", "escapeHtml",
@@ -66,7 +59,6 @@ test("feature modules export their documented entry points", function () {
   });
 });
 
-// ── Structured cell addressing (core) ─────────────────────────────────
 test("parseRef resolves A1, absolute and multi-letter columns", function () {
   assert(JSON.stringify(S.parseRef("A1")) === JSON.stringify({ col: 0, row: 0 }), "A1 mismatch");
   assert(JSON.stringify(S.parseRef("$B$7")) === JSON.stringify({ col: 1, row: 6 }), "$B$7 mismatch");
@@ -114,7 +106,6 @@ test("escapeHtml escapes markup in generated attributes", function () {
     "escapeHtml output mismatch");
 });
 
-// ── Local authoring state (no server schema) ───────────────────────────
 test("local state starts empty and flags itself as local-only", function () {
   env.localStorage.clear();
   var initial = S.state();
@@ -136,7 +127,6 @@ test("malformed stored state falls back to the empty model", function () {
   assert(S.state().scenarios.length === 0, "malformed state not rejected");
 });
 
-// ── Slicer: header model, added column, filter, clear ──────────────────
 function seedSlicer() {
   h.attachGrid(env);
   set("A1", { value: "Region" });
@@ -195,7 +185,6 @@ test("slicer supports multi-select across distinct values", function () {
   assert(dataRows(tableHost().innerHTML) === 4, "multi-select did not restore all rows");
 });
 
-// ── Sparklines ─────────────────────────────────────────────────────────
 test("[UAT:DB-04] sparkline svg is deterministic and encodes a numeric series", function () {
   var first = Spark.svg([1, 2, 3], "line", "series");
   assert(first === Spark.svg([1, 2, 3], "line", "series"), "svg is not deterministic");
@@ -233,7 +222,6 @@ test("sparkline values read only numeric cells from the source range", function 
     "numeric series mismatch");
 });
 
-// ── Goal seek ──────────────────────────────────────────────────────────
 test("goal seek models compound linear formulas and rejects unsupported forms", function () {
   assert(Goal.simpleModel("=B1*2+10", "B1", 3, "") === 16, "compound product model mismatch");
   assert(Goal.simpleModel("=2*B1-5", "B1", 3, "") === 1, "leading coefficient mismatch");
@@ -271,7 +259,6 @@ test("goal seek rejects invalid references without throwing", function () {
   assert(result.converged === false && result.reason === "invalid", "invalid input accepted");
 });
 
-// ── Scenarios ──────────────────────────────────────────────────────────
 test("scenario capture records changing cells and apply restores them", function () {
   h.attachGrid(env);
   set("B1", { value: "10" });
@@ -293,7 +280,6 @@ test("scenario capture records changing cells and apply restores them", function
   assert(undo[1] === "record", "undo was not recorded");
 });
 
-// ── Clearly labelled STATIC scope checks ───────────────────────────────
 test("STATIC scope gap: no Excel Table object or structured-reference parser ships", function () {
   ["[#Headers]", "[#Totals]", "[@", "createTable", "renameTable", "addColumn", "structuredRef"]
     .forEach(function (token) {

@@ -1,8 +1,3 @@
-/**
- * Round-trip corpus tests: structural extraction, feature checks, text sanity
- * and measured degradation detection. Every fixture is built once from the
- * real helper host and scored with the same schema as the Python CI tool.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -74,16 +69,9 @@ h.test("structural score detects a dropped feature [docx:tables]", function () {
   h.assert(score.overall < 1, "overall score must fall below 1.0");
 });
 
-// #2457 used to live here as a DEGRADED known bug: the browser exporter only
-// wrote slide title/body text, so table/chart structure was flattened away.
-// 068a5ac4d added native a:tbl / graphicFrame / chart-part writers. The two
-// tests below keep both halves honest: structured input MUST round-trip as
-// native OOXML (a FAIL, never a silent pass, if it regresses), while flat text
-// input MUST stay flat instead of being dressed up as fake structure.
 h.test("[UAT:SLIDE-05] shipped PPTX exporter round-trips structured tables/charts [pptx:tables] [pptx:charts]", function () {
   var source = fixtures.filter(function (f) { return f.id === "hb-pptx-table-chart"; })[0];
   var before = features.featureVector("pptx", source.archive);
-  // Real server-style slide.elements[]: a table_data grid + chart_data series.
   var blob = ctx.Docs.exportPPTX(corpus.structuredPptxSlides(), { filename: "structured.pptx" });
   var archive = zip.readStoredZipLocal(host.blobBytes(blob));
   var after = features.featureVector("pptx", archive);
@@ -91,7 +79,6 @@ h.test("[UAT:SLIDE-05] shipped PPTX exporter round-trips structured tables/chart
   var tables = score.rows.filter(function (r) { return r.feature === "tables"; })[0];
   var charts = score.rows.filter(function (r) { return r.feature === "charts"; })[0];
 
-  // Native structure is mandatory — these are FAILs if the exporter falls back.
   h.assertGreater(after.tables, 0, "structured export must contain a native a:tbl");
   h.assertGreater(after.charts, 0, "structured export must contain a native chart");
   h.assertEqual(tables.status, "kept", "table structure must survive the round trip");
@@ -110,9 +97,6 @@ h.test("[UAT:SLIDE-05] shipped PPTX exporter round-trips structured tables/chart
 h.test("flat PPTX text input stays flat instead of faking structure [pptx:tables] [pptx:charts]", function () {
   var source = fixtures.filter(function (f) { return f.id === "hb-pptx-table-chart"; })[0];
   var before = features.featureVector("pptx", source.archive);
-  // Legacy feed: only the extracted text is preserved, so there is no
-  // structured data to recover. The honest result is zero native tables/charts
-  // — never a fake shape invented from pipe-joined prose.
   var flattenedBlob = ctx.Docs.exportPPTX([
     { title: "Quarterly results", body: before.text },
     { title: "Margin trend", body: before.text },

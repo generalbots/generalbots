@@ -1,13 +1,6 @@
 "use strict";
 
-// VM file attachments — inline reference scan, empty-list cleanup and hydration entry point.
-// Split out of the former 70_vm_attachments module for #1731; globals unchanged.
 
-// Markdown the model emits for generated files — `[name](vmfile:CONV/output/name)`
-// — does not survive the markdown/sanitizer pipeline on every path, so it can
-// reach the DOM as plain text ("[a.pdf](vmfile:...)") with no anchor to click.
-// Scan the rendered text nodes and replace each reference with a real
-// attachment card (Preview / Download / Save).
 var vmReferencePattern = /\[([^\]\n]{1,200})\]\(vmfile:([^)\s]+)\)/g;
 
 function vmReferenceCardElement(label, target) {
@@ -32,9 +25,6 @@ function vmReferenceCardElement(label, target) {
   return card;
 }
 
-// ChatCodeUX wraps numbers inside a code block in <span class="gb-num">, so a
-// `[file](vmfile:…)` link can be split across text nodes and the text-node scan
-// below never matches it (#2151). Rebuild the block from its full text first.
 function vmRenderCodeReferences(root) {
   if (!root || !root.querySelectorAll) return;
   var blocks = root.querySelectorAll("pre code, code.gb-code-body");
@@ -101,9 +91,6 @@ function vmRenderInlineReferences(root) {
   }
 }
 
-// A card that replaced the only text of a markdown list item leaves
-// `<ul><li></li></ul>` behind — the empty bullet the user sees above the folder
-// card. Lift the card out of the list and drop the now empty list.
 function vmDropEmptyListItems(root) {
   if (!root || !root.querySelectorAll) return;
   var items = root.querySelectorAll("li");
@@ -127,10 +114,8 @@ function vmDropEmptyListItems(root) {
   }
 }
 
-// Bind inline vmfile cards and append output/ files the model did not link.
 function hydrateVmAttachments(container) {
   if (!container) return;
-  // A live reply can add files; the cached newest-first ranking is stale.
   if (typeof ChatState === "undefined" || !ChatState.suppressPersist) {
     vmFolderOrder = {};
   }
@@ -148,11 +133,6 @@ function hydrateVmAttachments(container) {
   if (!anchor) return;
   vmGroupAttachments(anchor);
 
-  // History replay already carries the files the model linked. The
-  // conversation-wide fallback must not staple today's output/ folder onto
-  // old turns, so it only runs for a live reply. Record the conversation's
-  // existing files as seen first, otherwise the next live answer would
-  // re-attach every PDF produced before the reload.
   if (typeof ChatState !== "undefined" && ChatState.suppressPersist) {
     conversationPromise.then(function (conversationId) {
       if (!conversationId) return;
@@ -172,23 +152,17 @@ function hydrateVmAttachments(container) {
           seen["output/" + name] = true;
         });
       });
-    }).catch(function () { /* replay stays best-effort */ });
+    }).catch(function () {   });
     return;
   }
   conversationPromise
     .then(function (conversationId) {
       if (!conversationId) return;
-      // Claim the conversation synchronously: replay hydrates every message
-      // at once, and each callback used to create its own empty set, so the
-      // same output/ files were appended to all 34 replies.
       var seen = VmAttachments.renderedPaths[conversationId];
       if (!seen) {
         seen = {};
         VmAttachments.renderedPaths[conversationId] = seen;
       }
-      // The fallback folder belongs to the newest reply, never to an older
-      // turn that happened to hydrate first. Stay inside the reply's own
-      // pane so a background tab never paints the visible conversation.
       var fallbackPane = anchor.closest ? anchor.closest(".chat-pane-messages") : null;
       var fallback = null;
       if (fallbackPane) {
@@ -220,9 +194,6 @@ function hydrateVmAttachments(container) {
         missing.forEach(function (name) {
           var path = "output/" + name;
           var card = vmAppendCard(wrapper, conversationId, path, name);
-          // These come from the conversation-wide listing, i.e. files produced
-          // by EARLIER turns. They stay collapsed behind "Show all" so a reply
-          // only advertises what it just created.
           if (card) card.dataset.gbOlder = "1";
           seen[path] = true;
         });
@@ -241,10 +212,6 @@ function hydrateVmAttachments(container) {
     .catch(vmNotifyError);
 }
 
-// Any render path can insert the `vmfile:` text after hydration has already
-// run (history replay batches into a fragment; ChatCodeUX splits numbers into
-// spans). Watch the transcript and hydrate any bot message that still carries
-// an unrendered reference, debounced so a replay of N turns costs one pass.
 (function vmWatchRunAttachments() {
   if (typeof MutationObserver !== "function") return;
   var timer = null;
@@ -260,9 +227,6 @@ function hydrateVmAttachments(container) {
     }
   }
   function watch() {
-    // `#messages` can be built after DOMContentLoaded (and replaced when a
-    // session switches), so observe the document and resolve the pane in the
-    // sweep instead of binding to a node that may not exist yet.
     if (!document.body) return;
     new MutationObserver(function () {
       if (timer) return;

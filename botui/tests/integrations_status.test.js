@@ -1,13 +1,4 @@
 "use strict";
-/* #1616 — connected-services card must never present a status-load failure as
- * a connection state. Zero-dependency test (run: node tests/integrations_status.test.js)
- *
- * Loads the real state + render modules with a tiny element shim and asserts
- * both branches required by the issue:
- *   - status request succeeds  -> real rows / "0 connected services"
- *   - status request fails     -> "Status unavailable" + retry, with no
- *                                 "could not be loaded" connection wording
- */
 
 const fs = require("fs");
 const path = require("path");
@@ -60,9 +51,6 @@ function loadModules() {
     Intl: Intl,
     setTimeout: function () {},
   };
-  // Mirror the production load order in integrations.html: 02_render.js calls
-  // namespace.buildTestCell() (render test-cell), which 02a defines. Loading
-  // only the first two modules left that helper undefined.
   for (const file of ["01_state.js", "02_render.js", "02a_render_test_cell.js"]) {
     vm.runInNewContext(fs.readFileSync(path.join(MODULES, file), "utf8"), sandbox, {
       filename: path.join(MODULES, file),
@@ -73,7 +61,6 @@ function loadModules() {
 
 const api = loadModules();
 
-// --- Success branch: real rows render a real connection state.
 let root = makeRoot();
 let state = api.createState(root);
 state.connectedStatus = "ready";
@@ -96,7 +83,6 @@ check(root.nodes["[data-connected-view]"].innerHTML.indexOf("Work Gmail") !== -1
 check(root.nodes["[data-connected-view]"].innerHTML.indexOf("gmail.readonly") !== -1,
   "success branch shows the granted scope");
 
-// Empty success is a real state, not an error.
 root = makeRoot();
 state = api.createState(root);
 state.connectors = [];
@@ -106,7 +92,6 @@ check(root.nodes["[data-connected-status]"].textContent === "0 connected service
 check(root.nodes["[data-connected-view]"].innerHTML.indexOf("No connected services yet") !== -1,
   "empty success offers the explore action");
 
-// --- Failure branch: status request does not answer.
 root = makeRoot();
 state = api.createState(root);
 state.connectors = [];
@@ -121,7 +106,6 @@ check(unavailable.indexOf("could not be loaded") === -1,
 check(unavailable.indexOf("not a disconnected account") !== -1,
   "copy explicitly distinguishes failure from disconnected");
 
-// Error branch with a cause stays honest and still offers retry.
 root = makeRoot();
 state = api.createState(root);
 state.connectors = [];

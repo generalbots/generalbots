@@ -1,8 +1,4 @@
 "use strict";
-/**
- * 16_machine.js - Agent machine: state, live counters and the footer line.
- * The page itself is drawn by 16b_machine_view.js.
- */
 (function () {
     var A = window.GBAssistant;
     var M = A.machine = { model: { status: "loading", snapshots: [], accounts: [] }, busy: false, activity: [] };
@@ -121,8 +117,6 @@
         var cfg = A.productConfig || {};
         return (cfg.compiled_features || []).includes("agent-vm") && !cfg.agent_backend_unavailable;
     }
-    /* Reads carry a deadline (02b_requests.js); operations (POST) run as
-       long as the server needs. */
     async function request(path, body) {
         if (body === undefined) {
             var res = await A.fetchJSON(path, null, 8000).catch(function (err) {
@@ -168,9 +162,6 @@
         crumbMeta();
     }
 
-    /* One refresh at a time: a second call while one runs gets the same
-       answer. The reads go one after another, so a stalled one holds a
-       single connection until its deadline. Resolves false on failure. */
     A.refreshMachineStatus = function (detail, force) {
         if (M.busy) return Promise.resolve(true);
         if (refreshing && !force) return refreshing;
@@ -223,8 +214,6 @@
         return !next.error;
     }
 
-    /** A state learnt elsewhere (the sidebar's processor poll). "running"
-        only replaces a state that said the machine was not running. */
     M.noteState = function (state) {
         if (!state || M.busy || refreshing) return;
         var s = String(state).toLowerCase() === "frozen" ? "error" : String(state).toLowerCase();
@@ -248,9 +237,6 @@
         M.busy = false; await A.refreshMachineStatus(true, true);
     };
 
-    /* Every 5 s while the page shows a live section (16b_machine_view.js)
-       and the window is visible; 30 s after a failure. A machine that is
-       off is not polled until it starts. */
     function tick() {
         if (M.busy || !(M.model.row || M.model.status === "starting")) return POLL_MS;
         return A.refreshMachineStatus(true).then(function (ok) { return ok ? POLL_MS : POLL_BACKOFF; });

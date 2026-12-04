@@ -1,7 +1,4 @@
 "use strict";
-/* #2460 — Drive removable-media panel. Lists mounted devices reported by the
- * OS API, offers a one-action import using Drive's existing folder-upload
- * pipeline (with progress) and a safe eject that surfaces "in use". */
 (function (window, document) {
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
@@ -39,7 +36,6 @@
     importBtn.type = "button";
     importBtn.textContent = t("drive-removable-import", "Import to Drive");
     importBtn.addEventListener("click", function () {
-      // Reuse Drive's folder picker + upload progress pipeline.
       var input = document.getElementById("folder-input");
       if (input) { input.click(); return; }
       showStatus(t("drive-removable-picker-missing", "Use Upload folder to import this device."));
@@ -87,8 +83,6 @@
     if (!isDesktopLocal()) return;
     if (!document.getElementById("driveRemovablePanel")) { panel(); load(); }
   }
-  // #2925 — the product config can arrive after Drive is injected over HTMX;
-  // retry once the capability is known so desktop keeps the panel on a late boot.
   document.addEventListener("gb-product-config", init);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

@@ -113,12 +113,10 @@
         row.insertBefore(node("span", "gb-composer-keyhint", tr("Enter envia · Shift+Enter quebra linha", "Enter sends · Shift+Enter adds a line")), send);
     }
 
-    /* The drawer stops above the composer so the engine panel stays usable. */
     function placeDrawer() {
         if (!drawer || drawer.hidden) { return; }
         var chat = drawer.parentElement;
         var dock = document.getElementById("gbComposerDock");
-        /* In the empty state the composer sits mid-page, outside the dock. */
         var below = dock && dock.offsetParent ? dock : Array.from(document.querySelectorAll(".gb-composer-inner, .gb-composer-card"))
             .filter(function (item) { return item.offsetParent; })[0];
         var gap = 0;
@@ -179,8 +177,6 @@
         return A.currentLimitEngine && A.cachedLimits && A.cachedLimits() ? A.currentLimitEngine(model, isLocal()) : null;
     }
 
-    /* The bars /api/llm/limits reports for the current engine; without
-       data the drawer says so and shows no number. */
     function fillLimits(box, model) {
         var engine = limitEngine(model);
         var bars = engine ? A.limitBars(engine) : [];
@@ -259,9 +255,6 @@
         });
     }
 
-    /* /api/user/usage/summary: { days, models:{…}, per_day, totals:{…},
-       pricing_available, engines:[{engine,tokens,messages,cost,providers:[…]}] }.
-       When engines is present and non-empty, group by engine type then provider. */
     function usageEngineName(key) {
         if (key === "unknown") { return tr("Uso anterior ao registro por motor", "Usage from before engines were recorded"); }
         return A.engineNameByLimitKind(key, "group") || key;
@@ -333,7 +326,6 @@
         report.replaceChildren.apply(report, rows);
     }
 
-    /* The engine panel's line: the share of the current engine's tightest window. */
     function paintUsageLine() {
         var model = A.selectedModel || A.defaultModel || "";
         var engine = limitEngine(model);

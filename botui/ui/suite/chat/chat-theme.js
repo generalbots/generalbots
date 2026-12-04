@@ -1,6 +1,3 @@
-/* #2933 — parse the colour instead of appending a probe node and reading its
- * computed style: the old probe forced a synchronous style/layout pass twice
- * inside the boot-time theme response handler. */
 function parseColor(color) {
   if (!color) return null;
   var value = String(color).trim().toLowerCase();
@@ -22,8 +19,6 @@ function parseColor(color) {
   return null;
 }
 
-/* Read a resolved colour from the identity/palette tokens instead of carrying
- * a second literal palette in this module. */
 function tokenColor(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
@@ -81,7 +76,6 @@ function loadBotConfig() {
       }
     })
     .catch(function (err) {
-      // Best-effort: bot theme config is optional; defaults remain usable.
       console.debug("[chat-theme] could not load bot config", err);
     });
 }

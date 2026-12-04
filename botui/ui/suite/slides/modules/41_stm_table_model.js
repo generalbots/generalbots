@@ -1,6 +1,4 @@
 "use strict";
-/* Slides table & media authoring (#2487) — table grid model. Spanned cells are
- * represented as null placeholders so every mutation can emit a valid table. */
 (function () {
   var STM = window.SlidesTableMedia = window.SlidesTableMedia || {};
   var DEFAULT_OPTIONS = {
@@ -64,8 +62,6 @@
     return model;
   }
 
-  /* Replace every span with explicit cells. Structural edits expand first so a
-   * merge can never leave a dangling placeholder behind. */
   STM.tableExpandAll = function (model) {
     var next = clone(model);
     var cols = next.cols;

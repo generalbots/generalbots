@@ -1,9 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), deterministic pagination pass.
- *
- * `paginate(input)` is pure: line boxes in, page boxes out. `repaginate(prev,
- * input)` reuses the unchanged prefix of page boxes so an edit on one page does
- * not rebuild earlier pages. This is a PREVIEW model, not the PDF renderer. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;
@@ -14,8 +9,6 @@
       b: (page.boxes || []).map(function (box) {
         return [box.id, box.y, box.height, box.column, box.anchor];
       }),
-      /* Include line content so a text edit invalidates that page box: an
-       * unchanged earlier page still keeps object identity on repaginate. */
       t: (page.lines || []).map(function (line) { return [line.id, line.text]; }),
       f: (page.footnotes || []).map(function (note) { return note.id; }),
       h: page.headerLines, ft: page.footerLines, w: page.watermark
@@ -136,8 +129,6 @@
     };
   };
 
-  /* Recompute but reuse the stable page-box prefix. Only pages from the first
-   * changed page onward are rebuilt; earlier boxes keep object identity. */
   NS.repaginate = function (previous, input) {
     var fresh = NS.paginate(input);
     var prior = previous && previous.pages ? previous.pages : [];

@@ -24,9 +24,6 @@ function skipDecision() {
   closeDecisionModal();
 }
 
-// =============================================================================
-// SPLITTER DRAG FUNCTIONALITY
-// =============================================================================
 
 (function initSplitter() {
   var splitter = document.getElementById("tasks-splitter");
@@ -71,9 +68,6 @@ function skipDecision() {
   splitter.addEventListener("pointercancel", stopDrag);
 })();
 
-// =============================================================================
-// HTMX TASK CREATION HANDLER
-// =============================================================================
 
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   if (!evt.detail.pathInfo) return;
@@ -130,9 +124,6 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   }
 });
 
-// =============================================================================
-// FILTER PILL CLICK HANDLER
-// =============================================================================
 
 document.querySelectorAll(".filter-pill").forEach(function (pill) {
   pill.addEventListener("click", function () {
@@ -143,9 +134,6 @@ document.querySelectorAll(".filter-pill").forEach(function (pill) {
   });
 });
 
-// =============================================================================
-// HTMX TASK LIST REFRESH HANDLER
-// =============================================================================
 
 document.body.addEventListener("htmx:afterSwap", function (e) {
   if (e.detail.target && e.detail.target.id === "task-list") {

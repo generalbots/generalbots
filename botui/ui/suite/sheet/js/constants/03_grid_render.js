@@ -1,5 +1,4 @@
 "use strict";
-/* sheet grid rendering — headers, cell pool and row painting */
 
 (function () {
   var D = window.SheetDefaults;
@@ -50,7 +49,6 @@
     this.body.appendChild(inner);
     this.bodyInner = inner;
 
-    // Row number pool (appended to bodyInner, left:0, scrolls naturally with cells)
     this.headerColPool = [];
 
     this.midRow.appendChild(this.scrollArea);
@@ -58,18 +56,14 @@
     this.root.appendChild(this.headerRow);
     this.root.appendChild(this.midRow);
 
-    // Selection overlay inside bodyInner so it scrolls naturally
     this.selectionOverlay = document.createElement("div");
     this.selectionOverlay.className = "vg-selection";
     this.selectionOverlay.style.cssText = "position:absolute;border:2px solid var(--id-accent);background:color-mix(in srgb, var(--id-accent) 8%, transparent);pointer-events:none;z-index:10;display:none;";
     this.bodyInner.appendChild(this.selectionOverlay);
 
-    // Accessibility (#2493): install ARIA grid semantics, live region and the
-    // virtualised row-proxy layer before the tree is attached to the document.
     if (typeof this.initA11y === "function") this.initA11y();
 
     this.scrollArea.addEventListener("scroll", this.onScroll.bind(this), { passive: true });
-    // track active instance on interaction (#2270)
     var self = this;
     this.root.addEventListener("pointerdown", function () {
       if (window.SheetDefaults && self.instance) window.SheetDefaults.setActiveSheetInstance(self.instance);
@@ -80,18 +74,11 @@
     host.appendChild(this.root);
     this.updateViewport();
     this.renderHeaders();
-    // #2435 — ensure the bounded /window prefetch is installed before the first
-    // viewport change reaches requestRange. The window-cache module also
-    // self-installs when loaded last; this is a defensive no-op otherwise.
     if (window.SheetWindowCache && typeof window.SheetWindowCache.ensureInstalled === "function") {
       window.SheetWindowCache.ensureInstalled();
     }
     this.requestRange();
-    // Select first cell by default — unless the window was opened by a deep
-    // link that asked for a specific cell (#2271), which must not be undone by
-    // this deferred default.
     setTimeout(function () {
-      // honor per-instance pending cell if set, else legacy global
       var pending = (self.instance && self.instance.pendingCell) || window.__SHEET_PENDING_CELL;
       if (pending) {
         if (self.instance) self.instance.pendingCell = null;
@@ -111,8 +98,6 @@
     corner.setAttribute("role", "columnheader");
     corner.style.cssText = "width:" + HEADER_WIDTH + "px;background:var(--sheet-bg, var(--sheet-bg, var(--id-ink)));border-right:1px solid var(--sheet-border, var(--sheet-border, var(--id-ink)));flex-shrink:0;";
     this.headerRow.appendChild(corner);
-    // Virtualized headers: absolute-positioned inside the translated header
-    // row, so only the visible columns exist in the DOM (#786).
     for (let c = cols.start; c < cols.end; c++) {
       const h = document.createElement("div");
       h.className = "ss-col-head";
@@ -133,8 +118,6 @@
     } else {
       node = document.createElement("div");
       node.className = "vg-cell";
-      // Accessibility (#2493): a stable id per pooled DOM node. The row proxies
-      // reference these ids with aria-owns as the virtual window scrolls.
       node.id = (this.a11yGridId || "gb-sheet-grid") + "-cell-" + this.pool.length;
       node.setAttribute("role", "gridcell");
       node.contentEditable = "false";
@@ -160,7 +143,6 @@
 
     this.renderRowHeaders(range);
 
-    // Render the virtualised cells
     for (let r = range.start; r < range.end; r++) {
       this.renderRow(r);
     }
@@ -170,10 +152,6 @@
     if (typeof this.syncA11yRows === "function") this.syncA11yRows(range);
   };
 
-  // #2025 — a cell with an explicit fill (a value the bot wrote with a
-  // background, or conditional formatting) must stay readable in either theme.
-  // Parse the fill and pick near-black/near-white text from its luminance,
-  // unless the cell states its own colour.
   function parseColor(value) {
     var text = String(value == null ? "" : value).trim();
     var m = /^#([0-9a-f]{3})$/i.exec(text);
@@ -217,10 +195,6 @@
     if (s.border) node.style.border = s.border;
   };
 
-  // Cell text that does not fit used to be clipped at the column edge, so a
-  // title in a one-column cell read "FINAN…". Excel spills text into the empty
-  // cells on its right; replicate that when at least three neighbours are free
-  // and the cell is not part of a merged region (#2152).
   function mergedRegion(row, col) {
     var sheet = window.__LOADED_SHEET;
     var ws = sheet && sheet.worksheets && sheet.worksheets[D.WORKSHEET_INDEX];
@@ -248,9 +222,6 @@
     return true;
   };
 
-  // Conditional-format rules and number-format colour sections ([Red], [Green],
-  // …) are carried by the cell but were never applied during paint, so a
-  // "negative red, positive green" cash-flow stayed the default white (#2260).
   function colorNameToHex(name) {
     var map = { red: "#DC2626", green: "#16A34A", blue: "#2563EB",
       yellow: "#CA8A04", magenta: "#C026D3", cyan: "#0891B2",
@@ -273,12 +244,10 @@
         case "<>": return num !== rhs;
       }
     }
-    // "between a and b"
     var bm = condition.match(/^between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)$/i);
     if (bm && num != null && !isNaN(num)) {
       return num >= Number(bm[1]) && num <= Number(bm[2]);
     }
-    // equality on text
     return String(text).trim().toLowerCase() === condition.toLowerCase();
   }
 
@@ -322,7 +291,6 @@
       const ref = colName(c) + (row + 1);
       const key = row + "," + c;
       const cellData = this.cells.get(key);
-      // A cell value of 0 (or false) is valid data, not an empty cell (#numeric-cells).
       const value = cellData && cellData.value !== null && cellData.value !== undefined
         ? String(cellData.value) : "";
       const formula = cellData ? (cellData.formula || "") : "";
@@ -338,7 +306,6 @@
       node.style.top = rTop(row) + "px";
       node.style.width = this.colWidthOf(c) + "px";
       node.style.height = rH(row) + "px";
-      // Reset style then apply cell-level style
       node.style.fontWeight = "";
       node.style.fontStyle = "";
       node.style.textDecoration = "";
@@ -363,7 +330,6 @@
     }
   };
 
-  // sync proto for per-window instances (#2270)
   for (var _k3 in VirtualGrid) {
     if (typeof VirtualGrid[_k3] === "function") D.GridProto[_k3] = VirtualGrid[_k3];
   }

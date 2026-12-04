@@ -1,13 +1,3 @@
-/* Drive quick open (#1973).
- *
- * Ctrl/Cmd+Shift+K used to focus the toolbar search box, which is one keystroke away
- * from just clicking it. It now opens a searchable list of recent files across
- * every Drive location (the same union the Recent tab shows), quick-open style:
- * type to filter, arrows to move, Enter to open, Esc to dismiss.
- *
- * The toolbar search stays as it was for full-content search; the list itself
- * is populated from `fetchRecentEntries()` (05_files.js).
- */
 (function (window) {
     "use strict";
 

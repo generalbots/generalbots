@@ -1,28 +1,9 @@
-/* #1693/#2005 — live preview of what the model draws while it streams.
- *
- * #1693 previewed a fenced drawing by re-assigning iframe.srcdoc on every
- * chunk. That re-parsed the whole document from scratch on each frame, so the
- * preview flickered and only made sense once </svg> had arrived: a static
- * picture at the end, never a drawing being drawn.
- *
- * SVG now grows on a persistent surface owned by `chat-live-artifact-svg.js`
- * (tokenizer + incremental append + per-element animation). This module keeps
- * the block detection, the card chrome and the "Open in Canvas" handoff.
- *
- * HTML/JS artifacts keep the opaque sandboxed iframe from #1693 — they need
- * scripting and must never share the suite origin.
- */
 "use strict";
 
 window.GBLiveArtifact = window.GBLiveArtifact || (function () {
-  // #2019 — models fence drawings as ```svg, ~~~svg, ```svg+xml or even a
-  // language-less fence, and sometimes precede the element with an XML prolog
-  // or a doctype. All of those must reach the live preview.
   var FENCE = /(```|~~~)\s*([a-z0-9+._-]*)\s*\r?\n([\s\S]*)$/i;
   var SVG_LANGS = ["svg", "svg+xml", "image/svg+xml"];
   var HTML_LANGS = ["html", "htm", "xml", "html5", "xhtml"];
-  // Models often answer a drawing request with the bare element instead of a
-  // fenced block. A message that is *only* an SVG is treated the same way.
   var BARE_SVG = /^\s*((?:<\?xml[\s\S]*?\?>\s*)?(?:<!doctype[^>]*>\s*)?<svg[\s>][\s\S]*<\/svg\s*>)\s*$/i;
   var BARE_OPEN_SVG = /^\s*((?:<\?xml[\s\S]*?\?>\s*)?(?:<!doctype[^>]*>\s*)?<svg[\s>][\s\S]*)$/i;
 
@@ -38,13 +19,7 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     return normalized;
   }
 
-  /* ---------------------------------------------------------------- blocks */
 
-  // #2019 — models often answer a drawing request with the markup
-  // HTML-escaped (`&lt;svg …&gt;…&lt;/svg&gt;`), because they "write code".
-  // Detection has to see real tags or the reply stays plain text in the bubble.
-  // Only unescape when the text really carries escaped markup, so ordinary
-  // prose containing a literal `&lt;` is left alone.
   function unescapeMarkup(text) {
     return text
       .replace(/&lt;/gi, "<")
@@ -69,9 +44,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       : text;
   }
 
-  // #2019 — a tool-call envelope may carry the drawing as a JSON string
-  // (`{"svg": "<svg …>"}`). Unwrap the last SVG-bearing string before
-  // detection so the payload does not print as JSON in the bubble.
   function findSvgString(value, depth) {
     if (value === null || value === undefined || depth > 4) return null;
     if (typeof value === "string") {
@@ -109,8 +81,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     }
   }
 
-  // #2019 — "Here is your robot: <svg>…</svg> — enjoy!" must still preview.
-  // The drawing wins when it outweighs the prose around it.
   function dominantSvg(text) {
     var start = text.search(/<svg[\s>]/i);
     if (start < 0) return null;
@@ -139,8 +109,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       var closed = end >= 0;
       var body = (closed ? rest.slice(0, end) : rest).trim();
       var lang = fenceLang(match[2], body);
-      // A language-less fence is only a drawing when its body is an SVG; any
-      // other bare fence stays ordinary markdown.
       if (body.length >= 12 && (match[2] !== "" || lang === "svg")) {
         return { lang: lang || "html", body: body, closed: closed };
       }
@@ -150,8 +118,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     if (bare && bare[1].trim().length >= 12) {
       return { lang: "svg", body: bare[1].trim(), closed: true };
     }
-    // Still streaming a bare <svg> with no fence yet: preview it too, instead
-    // of flashing the raw markup until </svg> lands.
     if (text.indexOf("```") < 0 && text.indexOf("~~~") < 0) {
       var open = BARE_OPEN_SVG.exec(text);
       if (open) {
@@ -167,20 +133,14 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     return null;
   }
 
-  // #2019 — remove whichever variant was detected (raw, escaped, fenced,
-  // prolog-prefixed or prose-wrapped) from the bubble text.
   function strip(content) {
     var text = String(content || "");
     var block = lastBlock(text);
     if (!block) return text;
 
-    // A JSON tool envelope carries the drawing as data, not as prose: drop the
-    // whole envelope instead of leaving `{"svg":""}` behind.
     if (unwrapJsonEnvelope(text)) return "";
 
     var out = text;
-    // The detected body may include the XML prolog/doctype, so remove it
-    // verbatim first (raw or HTML-escaped form).
     var bodyVariants = [block.body, escapeMarkup(block.body)];
     for (var i = 0; i < bodyVariants.length; i += 1) {
       var at = out.indexOf(bodyVariants[i]);
@@ -195,7 +155,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       var decoded = unescapeMarkup(body).trim();
       return hasSvgRoot(decoded) || fenceLang("", decoded) === "svg" ? "" : all;
     });
-    // Still-streaming fence with no closing marker yet.
     out = out.replace(/(```|~~~)[^\n]*\n([\s\S]*)$/, function (all, marker, body) {
       var decoded = unescapeMarkup(body).trim();
       return hasSvgRoot(decoded) ? "" : all;
@@ -206,10 +165,8 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       out = out.replace(/<svg[\s>][\s\S]*?<\/svg\s*>/gi, "");
       out = out.replace(/&lt;\s*svg[\s>][\s\S]*$/i, "");
       out = out.replace(/<svg[\s>][\s\S]*$/i, "");
-      // Empty fences and a dangling opening marker left by the removal.
       out = out.replace(/(```|~~~)[^\n]*\n\s*\1/g, "");
       out = out.replace(/(```|~~~)\s*[a-z0-9+._-]*\s*$/i, "");
-      // Orphaned prolog/doctype left by the removed drawing.
       out = out.replace(/<\?xml[\s\S]*?\?>/gi, "");
       out = out.replace(/<!doctype[^>]*>/gi, "");
     }
@@ -217,11 +174,7 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
   }
 
 
-  /* ---------------------------------------------------------------- surfaces */
 
-  // #1693 — HTML/JS artifacts run in an opaque, sandboxed frame. They keep the
-  // srcdoc reload: a generated app is only meaningful once its document is
-  // complete, and it must never share the suite origin.
   function renderHtml(state, block) {
     if (!state.frame) {
       var frame = document.createElement("iframe");
@@ -241,8 +194,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     state.frame.srcdoc = block.body;
   }
 
-  // #2006 — hand the drawing to the Canvas app. When the app is not mounted,
-  // open it first and deliver the SVG once its module registers.
   function canvasReady() {
     return !!(window.GBLiveCanvas &&
       typeof window.GBLiveCanvas.isMounted === "function" &&
@@ -251,11 +202,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
 
   function sendToCanvas(svg) {
     var detail = { svg: svg, title: "Chat drawing" };
-    // The canvas module binds its listener when `08_live_canvas.js` runs, which
-    // is *after* the window markup (and `#canvas-bg-svg`) is injected, so
-    // `isMounted()` can be true with nothing listening yet. Delivering once
-    // silently dropped the drawing. Deliver, then re-deliver until the
-    // background layer actually holds shapes (#2144).
     function deliver() {
       var tries = 0;
       var timer = null;
@@ -267,7 +213,7 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
           document.dispatchEvent(new CustomEvent("gb:canvas-set-background", {
             detail: detail,
           }));
-        } catch (e) { /* CustomEvent unavailable */ }
+        } catch (e) {   }
       };
       var landed = function () {
         var layer = document.getElementById("canvas-bg-svg");
@@ -301,13 +247,7 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     deliver();
   }
 
-  /* -------------------------------------------------------------- downloads */
 
-  // #2144 — the drawing has to leave chat as a file, not only through
-  // Save-to-Drive. `js/artifact-download.js` serialises the live root (a DOM
-  // closes whatever the model has not finished, so the *current* state of a
-  // streaming drawing is always a valid document), paints the preview
-  // background and rasterises PNG at 2x without any external library.
   function currentDrawing(box) {
     var state = box.__gbLiveSvg;
     var root = state && state.root;
@@ -327,7 +267,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     );
   }
 
-  /* ------------------------------------------------------------------ chrome */
 
   function build(container) {
     var box = document.createElement("div");
@@ -351,8 +290,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       if (svg) sendToCanvas(svg);
     });
     head.appendChild(send);
-    // #2144 — Download sits next to "Open in Canvas" so the drawing can leave
-    // chat as a file even before the model finishes streaming.
     var downloadSvg = downloadButton(
       box, "svg", "SVG", "Download the drawing as SVG"
     );
@@ -366,9 +303,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     expand.className = "gb-attachment-inline-btn";
     expand.textContent = (typeof gbT === "function") ? gbT("chat-expand", "Expand") : "Expand";
     expand.setAttribute("aria-expanded", "false");
-    // #2099 — expanding opens the preview in a modal layer instead of only
-    // growing it inside the 80% bubble. The box itself is portaled, so the
-    // streaming renderer keeps writing into the same node.
     expand.addEventListener("click", function () {
       if (window.GBArtifactOverlay) {
         window.GBArtifactOverlay.toggle(box, expand, { label: "Live preview" });
@@ -392,9 +326,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
       root: null, frame: null, applied: {}, containers: {}, parts: 0,
     };
     container.appendChild(box);
-    // #2099 — the box can be portaled into the expand overlay, leaving the
-    // message; keep a handle so the streaming render reuses it instead of
-    // building a second preview inside the bubble.
     container.__gbLiveBox = box;
     return box;
   }
@@ -423,8 +354,6 @@ window.GBLiveArtifact = window.GBLiveArtifact || (function () {
     if (state.frame) state.frame.hidden = isSvg;
     state.host.hidden = !isSvg;
     state.send.hidden = !isSvg;
-    // A generated HTML app is not a drawing: there is no SVG to export, and
-    // the opaque iframe cannot be serialised from the suite document.
     state.downloadSvg.hidden = !isSvg;
     state.downloadPng.hidden = !isSvg;
     if (!isSvg) {

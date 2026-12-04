@@ -1,7 +1,4 @@
 "use strict";
-/* Slides animation — per-object timeline panel (#2431).
- * Ordered effect list, drag/keyboard reorder, parameter editor, preview scrubber.
- * Plain script; all visible strings come from saT(). */
 
 (function (window) {
   var A = window.SlidesAnimation;

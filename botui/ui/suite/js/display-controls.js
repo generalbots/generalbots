@@ -1,7 +1,4 @@
 "use strict";
-/* #2456 — Display settings: brightness, resolution, scale, rotation, output
- * mode, night light and auto-rotate. Driven by the gated OS display API; a DOM
- * event lets the web shell simulate hot-plug and command results for UAT. */
 (function (window, document) {
   function t(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
   function id(x) { return document.getElementById(x); }
@@ -23,7 +20,7 @@
       document.dispatchEvent(new CustomEvent("gb:display-change", {
         detail: { setting: setting, value: value, ok: !!body.ok }
       }));
-    }).catch(function () { /* the OS backend may be unavailable in web mode */ });
+    }).catch(function () {   });
   }
   function hotplug(outputs) {
     var el = id("osDisplayHotplug");

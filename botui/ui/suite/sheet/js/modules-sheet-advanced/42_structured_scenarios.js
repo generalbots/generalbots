@@ -1,5 +1,4 @@
 "use strict";
-/* Sheets structured data (#2436) — local scenario manager with comparison. */
 
 (function () {
   const S = window.SheetStructured;

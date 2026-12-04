@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 05_clipboard — clipboard, cut/paste, clear, autofill engine */
 
 (function () {
   function grid() {

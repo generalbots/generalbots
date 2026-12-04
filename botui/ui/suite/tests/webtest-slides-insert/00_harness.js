@@ -1,13 +1,3 @@
-/**
- * Slides Insert hub — durable offline test harness (#2428).
- * Run with: node botui/ui/suite/tests/webtest-slides-insert.js
- *
- * The four real shipped IIFEs are evaluated in ONE shared Node vm sandbox with
- * stubbed window/document/gbT/storage/clock/uid. No production logic is copied,
- * instrumented or modified: every runtime assertion calls a genuine function
- * loaded from botui/ui/suite/slides/modules/. DOM-only and backend-deferred
- * behaviour is labelled STATIC in the test files, never reported as runtime.
- */
 "use strict";
 
 var fs = require("fs");
@@ -43,8 +33,6 @@ function test(name, fn) {
   }
 }
 
-/* Promise tests MUST run one at a time: the shared sandbox has mutable
- * storage, fetch handlers and DOM. Their bodies are deferred to finish(). */
 function asyncTest(name, fn) {
   RESULTS.push({ name: name, status: "PENDING", error: "" });
   PENDING.push({ name: name, fn: fn });
@@ -66,7 +54,6 @@ function silentConsole() {
   return { log: function () {}, warn: function () {}, error: function () {} };
 }
 
-// ── Minimal DOM (only operations the shipped insert modules actually call) ──
 var ACTIVE_DOC = null;
 
 function dataName(key) {
@@ -274,7 +261,6 @@ function memoryStorage() {
   };
 }
 
-// ── One shared sandbox for all shipped modules ────────────────────────────
 function loadModules() {
   var doc = fakeDocument();
   var statusBar = doc.createElement("div");

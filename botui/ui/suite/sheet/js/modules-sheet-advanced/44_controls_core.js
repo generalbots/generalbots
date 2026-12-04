@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — local-only shared core.
- * Namespace: window.SheetControls. This slice never writes server schema:
- * policy preview state is workbook-scoped in localStorage and clearly labelled
- * as local only, with no server enforcement, signing or persistence. */
 
 (function () {
   var dialogSeq = 0;
@@ -126,7 +122,6 @@
     return result;
   }
 
-  /* Non-cryptographic preview hash. Never presented as real security. */
   function hash(value) {
     var text = String(value == null ? "" : value);
     var h = 2166136261;
@@ -164,7 +159,6 @@
     if (region.classList) region.classList.toggle("ss-ctrl-status-error", Boolean(isError));
   }
 
-  /* Focus-trapped dialog: Esc closes, Tab cycles, focus returns to opener. */
   function makeDialog(titleKey, titleFallback) {
     var restore = document.activeElement;
     var dialog = element("div", "ss-ctrl-dialog");

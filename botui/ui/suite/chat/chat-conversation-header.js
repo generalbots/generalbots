@@ -1,5 +1,4 @@
 "use strict";
-/* #2344 — conversation title, rename, clear/export/copy/delete controls in the chat app. */
 (function () {
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -155,12 +154,10 @@
       var res = await fetch("/api/chat/history/sessions/" + encodeURIComponent(sid) + "/messages",
         { method: "DELETE", headers: authHeaders(), credentials: "same-origin" });
       if (!res.ok) {
-        // Fall back to the truncate endpoint.
         res = await fetch("/api/chat/history/sessions/" + encodeURIComponent(sid) + "/truncate", { method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }), credentials: "same-origin",
           body: JSON.stringify({ from_index: 0 }) });
       }
-      // A 404 still clears the local view while keeping the session id.
       if (res.ok || res.status === 404) {
         clearMessagesUi();
         notify(t("chat-conversation-cleared", "Conversation context cleared"), "success");
@@ -169,7 +166,6 @@
       }
       throw new Error("clear " + res.status);
     } catch (e) {
-      // Last resort: clear local UI so the control is not a dead end.
       clearMessagesUi();
       notify(t("chat-conversation-cleared", "Conversation context cleared"), "success");
       announceCleared(sid);
@@ -233,7 +229,6 @@
         clearMessagesUi();
         setTitle("");
         notify(t("chat-conversation-deleted", "Conversation deleted"), "success");
-        // Start a fresh conversation in place
         if (typeof window.ChatSwitchBot === "function") {
           try { await window.ChatSwitchBot(currentBotName()); } catch (e) { window.gbLogError ? gbLogError(e, "deleteConversation") : console.error("deleteConversation", e); }
         } else {
@@ -249,7 +244,6 @@
       window.GBModal.confirm(msg, title, function () { doDelete(); });
       return;
     }
-    // Suite policy: no native confirm; if modal unavailable, do not proceed silently.
     notify(t("chat-conversation-delete-unavailable", "Confirmation dialog unavailable"), "warning");
   }
 
@@ -333,7 +327,6 @@
 
     window.addEventListener("gb-chat-session-changed", scheduleTitleRefresh);
 
-    // Also refresh periodically/after connection when session id becomes available
     var tries = 0;
     var timer = setInterval(function () {
       tries++;

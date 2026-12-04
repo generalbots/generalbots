@@ -1,16 +1,4 @@
 "use strict";
-/**
- * 08_consent.js - Consent/permission card for the assistant shell.
- *
- * Port of the legacy 40_consent_cards.js protocol, restyled for the
- * assistant shell identity.  The server sends a consent_request in a
- * bot-response frame (message_type 2) or embeds a base64 marker
- * "GB-CONSENT-REQUEST:<base64>" in the answer text.
- *
- * Decisions POST /api/consent/resolve. A blocking request (Virtual Machine
- * action) wakes the waiting tool call; any other grant sends a
- * continuation message to resume the turn.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -24,7 +12,6 @@
             .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    /* ---- Decode base64 marker ---- */
     function decodeMarker(content) {
         if (typeof content !== "string") { return null; }
         var idx = content.indexOf(MARKER);
@@ -44,7 +31,6 @@
         } catch (e) { return null; }
     }
 
-    /* ---- Describe the detail object in plain language ---- */
     function describeDetail(detail) {
         if (detail == null) { return ""; }
         if (typeof detail === "string") { return detail; }
@@ -64,7 +50,6 @@
         } catch (e) { return ""; }
     }
 
-    /* ---- Build the card DOM ---- */
     function buildCard(req) {
         if (req.detail && req.detail.vm && A.buildVmConsentCard) {
             return A.buildVmConsentCard(req, resolve, activeThread());
@@ -107,7 +92,6 @@
         return card;
     }
 
-    /* ---- Resolve ---- */
     function resolve(card, requestId, decision) {
         var hadFocus = card.contains(document.activeElement);
         var buttons = card.querySelectorAll(".gb-consent-btn");
@@ -119,22 +103,17 @@
         }).then(function (r) {
             return r.json().catch(function () { return null; }).then(function (body) { return { ok: r.ok, status: r.status, body: body }; });
         }).then(function (res) {
-            // The server refuses a decision that does not belong to this
-            // conversation: the card stays open for a valid answer.
             if (res.status === 403 || (res.body && res.body.error === "forbidden")) {
                 refuseHere(card);
                 return;
             }
             if (!res.ok || (res.body && res.body.error)) {
-                // #2561 — expired or unknown request: show a clear message
-                // and release the composer so the conversation is not stuck.
                 swapExpired(card);
                 retireCard(card, "failed");
                 return;
             }
             swapOutcome(card, decision, true);
             retireCard(card, "done");
-            // A blocking request wakes the waiting tool call on the server.
             if (card.dataset.blocking === "1") {
                 if (A.onVmConsentDecision) { A.onVmConsentDecision(decision, hadFocus); }
             } else {
@@ -158,7 +137,6 @@
         line.textContent = A.t("assistant.consent-forbidden", "Esta decisão não pôde ser registrada aqui.");
     }
 
-    /* Expired or unknown (the turn that asked is gone): the card closes. */
     function swapExpired(card) {
         var label = A.t("assistant.consent-expired", "Este pedido expirou.");
         card.classList.add("gb-consent-resolved");
@@ -197,11 +175,10 @@
             if (activeThread() !== thread) { return; }
             try {
                 A.sendMessage("Approved. Continue and run the previously requested command now with the same parameters.");
-            } catch (e) { /* grant still applies */ }
+            } catch (e) {   }
         }, 200);
     }
 
-    /* ---- Public API ---- */
     A.consentDecodeMarker = decodeMarker;
     A.consentStripMarker = function (text) {
         if (typeof text !== "string") { return text; }
@@ -209,7 +186,6 @@
     };
     A.consentBuildCard = buildCard;
 
-    /* Last request from WS frame */
     var lastConsentRequest = null;
 
     A.onConsentFrame = function (data) {
@@ -218,10 +194,6 @@
         }
     };
 
-    /**
-     * Check if a message contains a consent request. Returns the card
-     * element or null.
-     */
     A.consentFromContent = function (content) {
         var req = lastConsentRequest || decodeMarker(content);
         if (!req) { return null; }
@@ -229,10 +201,6 @@
         return buildCard(req);
     };
 
-    /* Every pending card the shell knows, of every conversation. A card is
-       shown only in its own conversation: a Virtual Machine request inside
-       the answer that waits for it (a slot in the steps), any other request
-       in the dock above the composer. */
     var cards = new Map();
     var settled = new Set();
 
@@ -294,8 +262,6 @@
         if (A.onConsentPendingChanged) { A.onConsentPendingChanged(); }
     }
 
-    /* The server closes the card when the request is decided. A card the
-       person just answered keeps its outcome line for a moment first. */
     A.removeConsentCard = function (id) {
         id = String(id);
         var card = cards.get(id);
@@ -303,12 +269,10 @@
         drop(id);
     };
 
-    /* Conversations with a card still waiting for an answer, and how. */
     A.pendingConsentThreads = function () {
         var threads = {};
         cards.forEach(function (card) {
             if (card.classList.contains("gb-consent-resolved")) { return; }
-            /* "wait": a turn is paused on it; "open": an offer after the turn. */
             var id = card.dataset.threadId;
             threads[id] = card.dataset.blocking === "1" || threads[id] === "wait" ? "wait" : "open";
         });
@@ -333,10 +297,6 @@
         setTimeout(function () { drop(id); }, 2500);
     }
 
-    /* Reads every pending request. With an id, only that one is added; a
-       full read also forgets cards the server no longer holds (decided or
-       expired elsewhere). Unscoped older requests join the open
-       conversation. Returns a promise. */
     A.reviveConsentCards = function (requestId) {
         if (A.compiledFeatures.indexOf("consent") === -1) { return Promise.resolve(); }
         return A.apiFetch("/api/consent/pending").then(function (r) {
@@ -356,6 +316,6 @@
                 });
             }
             A.syncPermissionDock();
-        }).catch(function () { /* best-effort */ });
+        }).catch(function () {   });
     };
 })();

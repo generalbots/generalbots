@@ -1,23 +1,3 @@
-/* chat/modules/77_camera.js — take a photo in the browser and send it.
- *
- * The camera button opens a live preview, captures one frame to JPEG and
- * stages it as a normal chat attachment. The server already describes image
- * attachments through BotModels (`/api/vision/describe`), so the assistant
- * analyzes the photo with the same open-source stack as uploaded images.
- * Browsers without getUserMedia fall back to the native capture input.
- *
- * #1898 — WebKitGTK can leave `getUserMedia()` pending forever when no
- * permission handler answers (Tauri 2 desktop). A pending promise used to keep
- * the modal preview on screen with a black video and no way back, which the
- * user perceived as a frozen app. Every request now runs under a watchdog and
- * degrades to the native capture input, and the dialog is always dismissable
- * (buttons, overlay click, Escape).
- *
- * #2106 — a resolved stream is not a picture: WebKitGTK can also leave
- * `video.play()` pending forever, so readiness is now taken from the frames
- * (`77_camera_preview.js`) under its own deadline. Either the shutter becomes
- * usable or the dialog hands the user to the system picker — never "Waiting…".
- */
 "use strict";
 
 (function () {
@@ -25,8 +5,6 @@
   var overlay = null;
   var requestSeq = 0;
   var WATCHDOG_MS = 10000;
-  // The play phase needs its own deadline: the getUserMedia watchdog above is
-  // already cleared by the time a stream arrives.
   var PLAY_WATCHDOG_MS = 6000;
   var DIAGNOSTIC_MS = 2000;
   var FRAME_POLL_MS = 250;
@@ -57,8 +35,6 @@
   }
 
   function close() {
-    // Invalidate any in-flight request so a late stream is released instead of
-    // leaking a camera that the user already dismissed.
     requestSeq += 1;
     if (cancelFrameWatch) cancelFrameWatch();
     cancelFrameWatch = null;
@@ -155,8 +131,6 @@
     return !!video && video.videoWidth > 0 && video.videoHeight > 0;
   }
 
-  /// Camera state for the "still waiting" diagnostic (#2106): a granted
-  /// permission with no frames looks very different from having no device.
   function describeDevices() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
       return Promise.resolve("");
@@ -209,9 +183,6 @@
     return video;
   }
 
-  /// Asks for a video stream, but never waits forever: a watchdog rejects the
-  /// request when the backend (WebKitGTK permission handler) simply never
-  /// answers, and a stream that arrives after we gave up is stopped at once.
   function requestCamera() {
     return new Promise(function (resolve, reject) {
       var settled = false;
@@ -245,13 +216,6 @@
     });
   }
 
-  /// Starts the preview and decides readiness from the frames, never from
-  /// `video.play()`: WebKitGTK can leave that promise pending forever even
-  /// though the element already holds a capturable frame (#2106).
-  ///
-  /// Resolves `true` when the shutter may be used, `false` when no frame
-  /// arrived before the play watchdog — the caller then hands the user to the
-  /// system picker instead of leaving a black modal on "Waiting…".
   function startPreview(video, token) {
     var ready = false;
     var diagnostic = setTimeout(function () {
@@ -267,9 +231,7 @@
     }, DIAGNOSTIC_MS);
 
     var played = typeof video.play === "function" ? video.play() : Promise.resolve();
-    // A blocked autoplay rejects; a stalled pipeline stays pending. Neither
-    // says anything about whether frames are decodable, so both are ignored.
-    Promise.resolve(played).catch(function () { /* autoplay blocked */ });
+    Promise.resolve(played).catch(function () {   });
 
     var watcher =
       window.GBCameraPreview && typeof GBCameraPreview.watch === "function"
@@ -312,7 +274,6 @@
           return;
         }
         if (typeof mediaStream.getVideoTracks === "function" && mediaStream.getVideoTracks().length === 0) {
-          // A grant without a video track can never produce a photo.
           mediaStream.getTracks().forEach(function (track) { track.stop(); });
           close();
           useFallbackInput(tr("chat-camera-missing", "No camera was found on this device."));
@@ -325,8 +286,6 @@
       .then(function (ready) {
         if (ready !== false) return;
         if (token !== requestSeq || !overlay) return;
-        // No frame arrived: the WebView pipeline is dead for this device. Drop
-        // the black modal and offer the native picker with the reason.
         close();
         useFallbackInput(
           tr(
@@ -357,8 +316,6 @@
           if (fallbackInput()) fallbackInput().click();
           return;
         }
-        // Timeout: the WebView never answered. The native capture input is the
-        // only path that still works, so hand the user over to it.
         if (name === "TimeoutError") {
           useFallbackInput(
             tr(
@@ -389,8 +346,6 @@
     }
   }
 
-  // #1898 — delegation keeps the button alive when the composer is re-rendered
-  // after module boot (same late-composer failure as the mic and web search).
   document.addEventListener("click", function (event) {
     var button = event.target && event.target.closest ? event.target.closest("#cameraBtn") : null;
     if (!button) return;

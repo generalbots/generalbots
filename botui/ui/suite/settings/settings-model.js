@@ -1,10 +1,5 @@
 "use strict";
 
-// Settings → Model (#2568). The classic Settings shell exposes the same model
-// surface the assistant shell has: where the bot thinks (this machine, your own
-// OpenAI-compatible endpoint, or the free hosted model) plus test/save. Reads
-// and writes the /api/llm/config* routes from the botsettings crate; every
-// route is admin-gated server-side, so a 401/403 renders the read-only notice.
 (function () {
   var state = { cfg: null, modes: [], loaded: false, busy: false };
 
@@ -108,8 +103,6 @@
   }
 
   function modeLabel(id) {
-    // The engine vocabulary is the single source of truth shared with the
-    // Usage & limits panel; the detail tier maps to the same mdl-* keys.
     var names = window.GBSettingsEngineNames;
     if (names && typeof names.engineName === "function") {
       return names.engineName(id, "detail");
@@ -242,7 +235,6 @@
     var save = document.getElementById("mdl-free-save");
     if (save) {
       save.addEventListener("click", function () {
-        // #2297 — themed confirm; without the shell modal nothing is sent.
         var message = t("mdl-confirm-external", "What you write and attach will be sent to %h, outside this computer. Continue?").replace("%h", host);
         if (window.GBModal && typeof window.GBModal.confirm === "function") {
           window.GBModal.confirm(message, function () { putConfig({ mode: "free" }, save); });
@@ -298,7 +290,6 @@
     if (window.GBModal && typeof window.GBModal.confirm === "function") {
       window.GBModal.confirm(message, saveOwnKeyConfirmed);
     }
-    // #2297 — no themed modal: keep the key, send nothing.
   }
 
   function putConfig(body, button) {
@@ -339,8 +330,6 @@
         if (error && (error.status === 401 || error.status === 403)) {
           throw error;
         }
-        // A server without the model routes (or a transient failure) must not
-        // leave the panel silently blank.
         if (error && error.status === 404) {
           say(t("mdl-unavailable", "This server does not expose the model API."), true);
         } else {
@@ -372,16 +361,12 @@
     return load();
   };
 
-  // settings-nav.js intercepts section clicks (capture phase) and calls this
-  // hook on every activation, so the panel loads whenever the section opens —
-  // from the sidebar, a deep link or a UI plan.
   var previousHook = window.GBSettingsOnSection;
   window.GBSettingsOnSection = function (section) {
     if (typeof previousHook === "function") {
       try {
         previousHook(section);
       } catch (e) {
-        /* an earlier hook is optional */
       }
     }
     if (section === "model") window.loadModelPanel();

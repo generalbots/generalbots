@@ -1,11 +1,3 @@
-/**
- * #2529 real shipped JS executed in a vm sandbox -- [BASELINE-OBSERVE].
- *
- * 01_state.js and 13_delta.js are loaded UNMODIFIED into a deterministic
- * context. These tests prove local behaviour of the shipped incremental-save
- * module: op dispatch, request shape, index parsing and the failure toast.
- * They do NOT claim any server, network or runtime-performance result.
- */
 "use strict";
 
 var h = require("./00_harness");

@@ -1,5 +1,4 @@
 "use strict";
-/* Split from 76_voice_duplex.js for #2305 (450-line limit): transport/connect and API. */
 (function () {
   var _I = window.__GBVoiceDuplexInternal || {};
   var d = _I.d, tr = _I.tr, core = _I.core, dispatch = _I.dispatch, setPhase = _I.setPhase, sendJson = _I.sendJson;
@@ -56,8 +55,6 @@
             window.GBVoiceAudio.stop();
             return;
           }
-          // #1893 — connected is not the same as capturing. If no frame
-          // arrives, say why instead of leaving a silent live session.
           if (d.captureTimer) clearTimeout(d.captureTimer);
           d.captureTimer = setTimeout(function () {
             d.captureTimer = null;
@@ -86,7 +83,7 @@
           window.dispatchEvent(new CustomEvent("gb-voice-transcript", {
             detail: { text: message.text, final: false },
           }));
-        } catch (e) { /* CustomEvent unavailable */ }
+        } catch (e) {   }
       }
       return;
     }
@@ -132,7 +129,7 @@
       window.dispatchEvent(new CustomEvent("gb-voice-transcript", {
         detail: { text: transcript, final: true },
       }));
-    } catch (e) { /* CustomEvent unavailable */ }
+    } catch (e) {   }
     if (typeof window.sendMessage !== "function") return;
     setPhase("thinking");
     window.sendMessage(transcript);
@@ -193,7 +190,6 @@
     try {
       d.ws.send(pcm.buffer);
     } catch (e) {
-      // The close handler owns the fallback; a single dropped frame is fine.
     }
   }
 
@@ -215,7 +211,6 @@
       } else {
         d.bargeHits = 0;
       }
-      // Echo control: do not feed the synthesised reply back into STT.
       return;
     }
     sendPcm(samples, inputRate);
@@ -236,8 +231,6 @@
   function speakReply(text) {
     var content = String(text || "").trim();
     if (!content) { setPhase("listening"); return; }
-    // #2230 — never play the same reply twice (duplicate completions or a
-    // re-rendered transcript) within a short window.
     var now = Date.now();
     if (content === d.lastSpoken && now - d.lastSpokenAt < 5000) {
       setPhase("listening");
@@ -295,7 +288,7 @@
       window.dispatchEvent(new CustomEvent("gb-voice-duplex", {
         detail: { enabled: c.state.duplex, mode: c.state.mode },
       }));
-    } catch (e) { /* CustomEvent unavailable */ }
+    } catch (e) {   }
   }
 
   window.addEventListener("gb-chat-bot-complete", function (event) {

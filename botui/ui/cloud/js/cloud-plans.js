@@ -143,7 +143,6 @@ function selectPlan(planId) {
   const plan = allPlans[planId];
   if (!plan) return;
   if (plan.price.type === 'custom') {
-    // E-mail surface removed (#1546): route the inquiry through the site contact page.
     window.location.href = CLOUD_CONFIG.contactUrl;
     return;
   }
@@ -218,4 +217,3 @@ function doLogout() {
   window.location.href = '/';
 }
 
-/* escapeHtml comes from /cloud/js/gb-shared.js (loaded by the cloud pages). */

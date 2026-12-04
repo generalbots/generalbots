@@ -1,8 +1,5 @@
 "use strict";
 
-// #3098 / #3100 — the image-to-video surface: motion template picker, still
-// image upload, clip progress and download. Every string goes through gbT and
-// every status write lands in the polite live region.
 
 (function i2vInit() {
   const grid = document.getElementById("templateGrid");

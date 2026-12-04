@@ -1,6 +1,4 @@
 "use strict";
-/* Issue #2434 - in-app self-test panel with known vectors. Every case runs
- * through the same local evaluator used by the wizard. */
 (function () {
   var E = window.SheetFormulaErrors;
   var V = window.SheetFunctionsEvaluator;

@@ -1,7 +1,5 @@
-/* Admin modals — role management */
 (function (window) {
   "use strict";
-  // #2093 — translated admin message with an authored English fallback.
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value !== fallback || !params) return value;
@@ -14,21 +12,17 @@
   var hideModal = A.hideModal;
   var showNotification = A.showNotification;
 
-// ROLE MANAGEMENT FUNCTIONS (roles.html)
-// =============================================================================
 
 let currentRole = null;
 let availablePermissions = [];
 let assignedPermissions = [];
 
 function selectRole(roleId, element) {
-  // Update UI selection
   document
     .querySelectorAll(".role-item")
     .forEach((item) => item.classList.remove("selected"));
   if (element) element.classList.add("selected");
 
-  // Show role detail
   document
     .getElementById("role-placeholder")
     ?.style.setProperty("display", "none");
@@ -36,7 +30,6 @@ function selectRole(roleId, element) {
     .getElementById("role-detail")
     ?.style.setProperty("display", "block");
 
-  // Fetch role details
   fetch(`/api/rbac/roles/${roleId}`)
     .then((response) => response.json())
     .then((data) => {
@@ -60,11 +53,9 @@ function renderRoleDetail(role) {
       "role-type-badge " + (role.isSystem ? "system" : "custom");
   }
 
-  // Enable/disable delete button based on system role
   const deleteBtn = document.getElementById("btn-delete-role");
   if (deleteBtn) deleteBtn.disabled = role.isSystem;
 
-  // Load permissions
   loadRolePermissions(role.id);
 }
 
@@ -359,7 +350,6 @@ function filterRoles(type) {
   });
 }
 
-// =============================================================================
 
   A.selectRole = selectRole;
   A.renderRoleDetail = renderRoleDetail;

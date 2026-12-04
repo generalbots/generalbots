@@ -1,7 +1,3 @@
-/**
- * webtest_video test cases TC01-TC07 (desktop globals, windows, security)
- * Split from webtest_video.js for #1731; keeps the original test order.
- */
 "use strict";
 
 const {

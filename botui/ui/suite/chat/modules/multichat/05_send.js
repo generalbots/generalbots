@@ -1,14 +1,9 @@
 "use strict";
 
-// Vibe multi-chat (#1282/#1283/#1285-fe) — tab send path, delivery guard and pending queue.
-// Split out of the former 22_multichat module for #1731 (450-line limit). Mechanical split:
-// same functions, globals and DOM/network behavior. Load order matters — the
-// module namespace lives on window.GBMultiChat, created by 01_state.js.
 
 (function () {
   var MC = window.GBMultiChat;
 
-  /* ── Sending from a specific tab ── */
 
   function clearTabAck(t) {
     if (!t) return;
@@ -19,9 +14,6 @@
     t.pendingAck = null;
   }
 
-  // A tab socket can look OPEN after a server restart and still drop the
-  // frame. Arm a short delivery guard: if no frame comes back, reconnect and
-  // resend once so a message never disappears silently.
   function armTabAck(t, payload) {
     if (!t) return;
     clearTabAck(t);
@@ -29,9 +21,6 @@
     t.pendingAck = ack;
     function expire() {
       if (t.pendingAck !== ack) return;
-      // An OPEN socket with no frame is usually a slow model, not a lost
-      // message. Reconnecting here resent the prompt and produced two
-      // answers. Only retry when the socket is actually closed.
       if (t.ws && t.ws.readyState === WebSocket.OPEN) {
         t.pendingAck = null;
         return;
@@ -46,7 +35,7 @@
       ack.attempts += 1;
       try {
         if (t.ws && t.ws.readyState < WebSocket.CLOSING) t.ws.close();
-      } catch (e) { /* already closed */ }
+      } catch (e) {   }
       t.pending = t.pending || [];
       t.pending.push(ack.payload);
       MC.connectTab(t);
@@ -64,18 +53,11 @@
     var file = files[0] || null;
     text = (text || "").trim();
     if (!text && !files.length) return;
-    // Parallel tabs ALWAYS use their own socket + session: the stock
-    // pipeline's socket is bound to the default conversation, so routing
-    // through it sent the message (and received the reply) under the WRONG
-    // session — parallel tabs shared one history. The tab's own socket is
-    // connected with the tab's session id.
     var display = text || ("📎 " + file.name);
     if (typeof window.armChatPending === "function") {
       window.armChatPending(text || (file && file.name) || "");
     }
     MC.appendToContainer(t.pane, "user", display);
-    // #2098 — the progress element belongs to THIS tab's pane and lives until
-    // the tab's completion frame, so a slow agent never looks dead.
     if (window.GBTurn) {
       GBTurn.start(text || (file && file.name) || "", {
         tabId: t.id,
@@ -94,7 +76,6 @@
       channel: "web",
       content: text,
       message_type: 1,
-      // #1753 — this tab's formats, never the global/other-tab set.
       active_switchers: Array.from(
         t.switchers instanceof Set ? t.switchers : []
       ),
@@ -118,13 +99,7 @@
         if (!t.ws || t.ws.readyState >= WebSocket.CLOSING) MC.connectTab(t);
       }
     }
-    // Audio recordings and uploaded files in a parallel tab used to be
-    // dropped: the router only forwarded text, so the attachment never
-    // reached the tab's socket. Read it like the stock path does and send the
-    // same `file` payload.
     if (files.length) {
-      // The stock send path forwards every attachment as `files[]`; the tab
-      // router used to send only the first one and silently drop the rest.
       var readers = files.map(function (attachment) {
         return new Promise(function (resolve, reject) {
           var reader = new FileReader();
@@ -151,10 +126,7 @@
       dispatch();
     }
   };
-  // Flush queued parallel-tab frames once their socket opens.
   (function () {
-    // connectTab is private; wrap its socket-open behavior by observing the
-    // pending queue on every state change instead of patching the closure.
     setInterval(function () {
       Object.keys(MC.tabs).forEach(function (id) {
         var t = MC.tabs[id];
@@ -179,7 +151,6 @@
     });
   };
 
-  /* ── Published for the sibling multichat modules ── */
 
   MC.clearTabAck = clearTabAck;
 })();

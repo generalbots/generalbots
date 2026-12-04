@@ -1,4 +1,3 @@
-/* Vibe Source Control dialog — split from vibe/vibe-dialog-git.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__git;
@@ -117,7 +116,6 @@
             .catch(function () { M.loadTree(); });
     }
 
-    /* Diff line highlighting: +green / -red / @@hunks (style only). */
     function highlightDiff(text) {
         return text.split("\n").map(function (line) {
             var esc = D.esc(line);

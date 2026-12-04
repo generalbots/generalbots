@@ -1,9 +1,3 @@
-/**
- * Confidence treatment (#2509), proved by EXECUTING the shipped 62 ingest-review
- * IIFE: what the review UI shows, blanks, blocks and records. Bug proofs live
- * in 40_bug_proofs.js so a production fix can retire them without disturbing
- * the behavioural characterization below.
- */
 "use strict";
 
 var h = require("./00_harness");

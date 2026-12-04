@@ -1,12 +1,6 @@
-/**
- * Vibe Base (Browser) dialog — real CDP session.
- * Creates a session via /api/browser/session, navigates, and renders
- * live screenshots from /api/browser/session/:id/screenshot.
- */
 (function () {
     "use strict";
 
-    // #2093 — translated text with an authored English fallback.
     function t(key, fallback, params) {
         const value = window.gbT ? window.gbT(key, fallback, params) : fallback;
         if (value !== fallback || !params) return value;
@@ -15,9 +9,6 @@
         }, fallback);
     }
 
-    // #2541 — reuse existing catalogue keys for a truthful preview status.
-    // The sandbox API reports `expired` / `interrupted_by_restart` as machine
-    // codes; boot reconciliation stamps the spaced form on runs. Accept both.
     function staleStatusText(reason) {
         var raw = String(reason || "").toLowerCase();
         if (raw.indexOf("interrupted by server restart") !== -1 ||
@@ -31,15 +22,12 @@
         return null;
     }
 
-    // #2541 — an iframe hides its `x-gb-preview-status` header, so a sandbox
-    // preview is confirmed through the JSON status endpoint instead.
     function sandboxPreviewStatus(url) {
         var path = sandboxStatusPath(url);
         if (!path) return Promise.resolve(null);
         return D.api(path).then(function (data) {
             return (data && (data.reason || data.status)) || null;
         }).catch(function (error) {
-            // Best-effort: a reachable preview URL is still returned.
             window.gbLogError ? gbLogError(error, "sandboxPreviewStatus") : console.error("sandboxPreviewStatus", error);
             return null;
         });
@@ -47,8 +35,6 @@
 
     var D = window.VibeDialogs;
     var state = { sessionId: null, capability: null, url: "", busy: false };
-    // #2879 — every session-scoped request must carry the capability minted
-    // at creation; the server verifies it in constant time against the owner.
     function sessionApi(path, options) {
         options = options || {};
         options.headers = options.headers || {};
@@ -168,18 +154,12 @@
         });
     }
 
-    /* #1192 — run the project's OWN custom app from its workspace instead of a
-       bundled template. Falls back to the deployed preview URL when the
-       workspace has no source. */
     function workspaceServeUrl(projectId) {
         if (!projectId) return Promise.resolve(null);
         return D.api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/files")
             .then(function (data) {
                 var files = (data && data.files) || [];
                 var hasIndex = files.some(function (f) { return f === "index.html"; });
-                // #1448 — a Node app has no static entry point: remember the
-                // kind so the fallback error says "Run first" instead of the
-                // generic publish message.
                 state.isNodeApp = !hasIndex && files.some(function (f) { return f === "package.json"; });
                 if (!hasIndex) return null;
                 var token = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || localStorage.getItem("token") || localStorage.getItem("id_token") || localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";

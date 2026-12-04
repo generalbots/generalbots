@@ -1,7 +1,4 @@
 "use strict";
-/* Docs table accessibility check (#2482). Reports missing header scope,
- * inconsistent column counts and unlabelled tables, then jumps to the
- * offending table. The results panel reuses the focus-trapped modal. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var UI = (window.DocsTablesUI = window.DocsTablesUI || {});
@@ -73,7 +70,7 @@
 
   function jumpTo(table) {
     if (table.scrollIntoView) {
-      try { table.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (error) { /* old engine */ }
+      try { table.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (error) {   }
     }
     NS.focusCell(table, 0, 0);
     if (UI.refresh) UI.refresh(table);

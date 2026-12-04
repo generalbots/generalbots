@@ -1,14 +1,9 @@
-/* Dashboards app — split from dashboards/dashboards.js for #1731 */
 
-  // =============================================================================
-  // CREATE DASHBOARD MODAL
-  // =============================================================================
 
   function showCreateDashboardModal() {
     const modal = document.getElementById("createDashboardModal");
     if (modal) {
       modal.style.display = "flex";
-      // Reset form
       const form = modal.querySelector("form");
       if (form) form.reset();
     }
@@ -42,7 +37,6 @@
         closeCreateDashboardModal();
         loadDashboards();
 
-        // Open the new dashboard for editing
         if (result.id) {
           openDashboard(result.id);
         }
@@ -55,7 +49,6 @@
     }
   }
 
-  // Handle form submission
   document.addEventListener("submit", (e) => {
     if (e.target.id === "createDashboardForm") {
       e.preventDefault();
@@ -69,9 +62,6 @@
     }
   });
 
-  // =============================================================================
-  // DASHBOARD VIEWER
-  // =============================================================================
 
   async function openDashboard(dashboardId) {
     try {
@@ -95,11 +85,9 @@
     if (viewer) viewer.classList.remove("hidden");
     if (list) list.classList.add("hidden");
 
-    // Update title
     const titleEl = document.getElementById("viewer-dashboard-name");
     if (titleEl) titleEl.textContent = dashboard.name;
 
-    // Render widgets
     renderWidgets(dashboard.widgets || []);
   }
 
@@ -183,7 +171,6 @@
       return `<div class="widget-table-wrap"><table class="widget-table"><thead><tr>${columns.map(c => `<th>${dashEscapeHtml(c.label || c.field || "")}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`;
     }
 
-    // Charts: line, bar, area, pie, scatter, gauge
     const data = widget.data || (widget.latest_data && widget.latest_data.values) || [];
     const values = Array.isArray(data)
       ? data.map(d => {

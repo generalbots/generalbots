@@ -1,20 +1,3 @@
-/**
- * #2930 — deterministic static coverage for the single-owner theme fix.
- *
- * Before the fix, four scripts wrote the same `data-theme` attribute using two
- * vocabularies and three localStorage keys: the light/dark manager never
- * loaded in the desktop shell, the theme-id manager and the legacy base
- * fragment both wrote <html>/<body>, and Settings wrote a third key. Whichever
- * ran last won, so "Light" had no visible effect.
- *
- * This guard pins the authoritative writer, the canonical attribute and one
- * storage key, the scoped base-token selectors for both light and dark, and
- * the shared token vocabulary. Every case is a literal source assertion — no
- * server, browser, cargo or network. Non-vacuity: any second writer restored
- * in any of the four manager files flips a case to FAIL.
- *
- * The driver owns issue closure and browser UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -23,7 +6,6 @@ var OWNER = "botui/ui/suite/js/theme-manager.js";
 var SCHEME = "botui/ui/suite/js/theme-scheme.js";
 var IDENTITY = "botui/ui/suite/identity/theme.js";
 var LEGACY = "botui/ui/suite/js/base/02_theme.js";
-// #2995 — Settings modules are theme consumers, never writers.
 var SETTINGS_LEGACY = "botui/ui/suite/settings/main/05_ui_bindings.js";
 var SETTINGS_PREFS = "botui/ui/suite/settings/settings-preferences.js";
 var LIGHT_CSS = "botui/ui/suite/public/themes/light.css";
@@ -67,8 +49,6 @@ function ordered(span, markers, msg) {
   });
 }
 
-// (a) Exactly one writer of the canonical attribute. A second writer in ANY
-// of the four managers — restored legacy body writes included — fails here.
 h.staticTest("#2930 exactly one authoritative writer of data-theme, in ThemeManager.applyThemeId", function () {
   var owner = h.readRepo(OWNER);
   h.assert(owner.length > 6000, "theme-manager.js must be a non-trivial shipped module");
@@ -111,8 +91,6 @@ h.staticTest("#2930 exactly one authoritative writer of data-theme, in ThemeMana
   });
 });
 
-// #2995 — the two themes named in the regression must have a visible shape,
-// not just a different accent. Light paints white; 3D Bevel paints hard edges.
 h.staticTest("#2995 Light is white and 3D Bevel has bevelled edges", function () {
   var light = h.readRepo(LIGHT_CSS);
   var bevel = h.readRepo(BEVEL_THEME_CSS);
@@ -133,9 +111,6 @@ h.staticTest("#2995 Light is white and 3D Bevel has bevelled edges", function ()
   contains(owner, "?v=3", "theme CSS cache is busted after the treatment change");
 });
 
-// (b) One key and one vocabulary: the attribute carries theme ids, the
-// light/dark/System preference is resolved to a pair of ids and all three
-// legacy stores are migrated into the single key without losing a choice.
 h.staticTest("#2930 one localStorage key, theme-id vocabulary, three-way legacy migration", function () {
   var owner = h.readRepo(OWNER);
   var head = between(owner, "const ThemeManager = (() => {", "// Bot ID to theme mapping");
@@ -183,9 +158,6 @@ h.staticTest("#2930 one localStorage key, theme-id vocabulary, three-way legacy 
     "the adapter delegates to the owner when present");
 });
 
-// (c) DESIGN-SYSTEM.md: one identity look for every theme. The :root bridge
-// aliases the legacy HSL/full-colour vocabularies to --id-*; theme blocks may
-// only change the accent (dark accents are keyed by data-color-scheme).
 h.staticTest("#2930 scoped :root base tokens and accent-only theme blocks", function () {
   var css = h.readRepo(TOKENS_CSS);
   var base = between(css, ":root {", " * Theme accents");
@@ -244,13 +216,10 @@ h.staticTest("#2930 scoped :root base tokens and accent-only theme blocks", func
   absent(scheme, 'setAttribute("data-theme"', "the scheme helper never writes the attribute");
 });
 
-// (d) Non-vacuity: the shipped public API and all 30 themes survive, and the
-// old multi-writer shapes are gone. Reintroducing any of them fails this case.
 h.staticTest("#2930 non-vacuity: themes and API preserved, old writer shapes absent", function () {
   var owner = h.readRepo(OWNER);
   var themes = between(owner, "const themes = [", "];");
   ["default", "light", "carbon", "aurora", "nord", "sentient"].forEach(function (id) {
-    // sentient has no theme CSS but is the dark target; it lives in base CSS.
     if (id === "sentient") return;
     h.assert(themes.indexOf('id: "' + id + '"') !== -1, "theme " + id + " must survive");
   });
@@ -267,7 +236,6 @@ h.staticTest("#2930 non-vacuity: themes and API preserved, old writer shapes abs
   contains(owner, "gbT(\"theme-high-contrast\", \"High contrast\")",
     "the i18n theme label is preserved with its English fallback");
 
-  // Any resurrection of the old shapes is a failure, not a note.
   [OWNER, SCHEME, IDENTITY, LEGACY].forEach(function (path) {
     var src = h.readRepo(path);
     absent(src, "dataset.theme =", path + " must not assign dataset.theme");

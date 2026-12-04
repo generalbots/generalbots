@@ -1,6 +1,4 @@
 "use strict";
-/* Docs language tools — wiring (#2484). One delegated listener for the dialog
- * panels, one toolbar hook and an opt-in as-you-type autoformat listener. */
 
 (function () {
   var NS = window.DocsLang;

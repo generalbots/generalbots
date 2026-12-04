@@ -1,8 +1,3 @@
-/**
- * Chat Agent Mode — handles toggling between Agent and Chat mode,
- * multi-panel layout management, and WebSocket message routing
- * for thought process, terminal output, browser preview, and step tracking.
- */
 (function () {
     "use strict";
 
@@ -11,7 +6,6 @@
     var totalSteps = 0;
     var terminalLineCount = 0;
 
-    // #1167-fe — per-tab persistence of the agent mode toggle.
     var AGENT_MODE_STORE_KEY = "gb.agentMode.v1";
 
     function loadTabModeMap() {
@@ -25,11 +19,9 @@
     function saveTabModeMap(map) {
         try {
             localStorage.setItem(AGENT_MODE_STORE_KEY, JSON.stringify(map));
-        } catch (e) { /* storage unavailable */ }
+        } catch (e) {   }
     }
 
-    // Tab identity: workspace tab id when tabs are active, otherwise the
-    // legacy single-surface key so behavior is unchanged with tabs off.
     function activeModeKey() {
         if (window.GBTabs && window.GBTabs.isActive()) {
             var tab = window.GBTabs.activeTab();
@@ -71,7 +63,6 @@
             : "Chat mode active for this tab";
     }
 
-    // Persistence + control frame after every explicit or restored mode change.
     function applyAgentModeSideEffects() {
         var map = loadTabModeMap();
         map[activeModeKey()] = agentMode;
@@ -80,7 +71,6 @@
         updateAgentStatusChip();
     }
 
-    // Restore the mode stored for a tab whenever focus moves between tabs.
     function setupAgentModeTabSync() {
         window.addEventListener("gb-tab-focused", function () {
             var stored = !!loadTabModeMap()[activeModeKey()];
@@ -137,7 +127,6 @@
             if (quickActions) quickActions.style.display = "";
         }
 
-        // #1167-fe — persist per active tab, notify server, refresh chip.
         applyAgentModeSideEffects();
     }
 
@@ -233,9 +222,6 @@
         });
     }
 
-    /* ===========================================
-       Agent Mode WebSocket Message Handlers
-       =========================================== */
 
     function handleAgentMessage(data) {
         if (!agentMode) return;
@@ -403,16 +389,12 @@
         return div.innerHTML;
     }
 
-    /* ===========================================
-       Expose to global scope
-       =========================================== */
 
     window.AgentMode = {
         init: initAgentMode,
         handleMessage: handleAgentMessage,
         setMode: setMode,
         isActive: function () { return agentMode; },
-        // #1167-fe additions
         refreshStatusChip: updateAgentStatusChip,
         enabledForActiveTab: function () {
             return !!loadTabModeMap()[activeModeKey()];

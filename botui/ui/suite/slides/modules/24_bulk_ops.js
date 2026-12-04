@@ -1,7 +1,4 @@
 "use strict";
-/* Slides bulk operations (#2433): accessible multi-slide selection with move,
- * duplicate, delete and hide. All changes are local DOM/localStorage only, one
- * step undoable, and confirmed through the in-app accessible dialog. */
 (function () {
   var O = window.GBSlidesOutline;
   var STORE = { hidden: "bulk-hidden", removed: "bulk-removed", order: "bulk-order" };

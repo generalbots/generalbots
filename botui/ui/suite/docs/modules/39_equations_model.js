@@ -1,13 +1,4 @@
 "use strict";
-/* Docs equation editor (#2483) — document model and single-step writes.
- *
- * Equations live in the article as <span class="docs-eq" contenteditable=false>
- * wrapping native MathML. LaTeX source, placement and numbering metadata are
- * data attributes, so equations stay searchable and re-editable. Every
- * insertion, edit and deletion is committed through one gbFormat("insertHTML") call
- * over the exact target range: one native undo step, no surrounding markup
- * corruption. The outerHTML path is only a fallback for engines/stubs without
- * execCommand. */
 (function (window) {
   var NS = (window.DocsEquations = window.DocsEquations || {});
   var EQ_CLASS = "docs-eq";
@@ -25,7 +16,7 @@
   function save() {
     var a = article();
     if (!a) return;
-    try { a.dispatchEvent(new Event("input", { bubbles: true })); } catch (error) { /* stub */ }
+    try { a.dispatchEvent(new Event("input", { bubbles: true })); } catch (error) {   }
     if (typeof scheduleSave === "function") {
       var id = a.getAttribute ? (a.getAttribute("data-doc-id") || "current") : "current";
       scheduleSave(id, a.innerHTML);
@@ -119,7 +110,7 @@
       try {
         range.deleteContents();
         range.insertNode(document.createTextNode(fallbackText || ""));
-      } catch (fallbackError) { /* detached range: nothing to commit */ }
+      } catch (fallbackError) {   }
     }
     save();
     return ok;

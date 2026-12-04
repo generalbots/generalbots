@@ -2,7 +2,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("biometry");
 (function(){
 var state={kyc:[],signatures:[],certificates:[],audit:[],livenessSessions:[],currentTab:'kyc',selectedSignDoc:null,signaturePad:null,drawing:false,lastX:0,lastY:0,livenessActive:false};
 
-// #2521 — the shared skeleton is js/gb-app-kit.js; this app keeps no copy of it.
 var kit = window.GBAppKit;
 function escapeHtml(str){ return kit.escapeHtml(str); }
 function showFeedback(msg,type){ return kit.showFeedback('biometry', msg, type); }

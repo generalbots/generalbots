@@ -1,4 +1,3 @@
-/* Settings module 07: appearance, wallpaper, push and section handlers. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;
@@ -16,9 +15,6 @@ function languageChangedLabel() {
 function applyLocale(locale) {
   localStorage.setItem(STORAGE_KEYS.LOCALE, locale);
   document.documentElement.lang = locale;
-  // Re-render every translated node in place. The desktop shell also listens
-  // for localeChanged to retranslate launchers, status bars and toasts that
-  // build their own DOM, so no reload is needed.
   if (window.i18n && typeof window.i18n.setLocale === "function") {
     return window.i18n.setLocale(locale);
   }
@@ -57,9 +53,6 @@ function currentBotId() {
 }
 
 window.setTheme = function (theme, element) {
-  // ThemeManager is the single owner of data-theme and the gb-theme key.
-  // Delegate to it so the shell, apps and settings cannot fight over the
-  // attribute; this module only updates its own selection UI.
   if (window.GBTheme && typeof window.GBTheme.set === "function") {
     window.GBTheme.set(theme);
   }
@@ -106,8 +99,6 @@ function applyWallpaper(name) {
 window.setWallpaper = function (name, element) {
   localStorage.setItem(STORAGE_KEYS.WALLPAPER, name);
   applyWallpaper(name);
-  // Apply to the desktop shell too (same-tab windows don't receive the
-  // `storage` event).
   document.body.setAttribute("data-wallpaper", name);
   showToast("Wallpaper updated");
   window.dispatchEvent(
@@ -186,16 +177,13 @@ window.togglePushNotifications = function (checkbox) {
   localStorage.setItem("gb-push-enabled", enabled);
   if (enabled) {
     requestPushPermissionAndSubscribe().catch(function (err) {
-      /* Push subscription is user-initiated but browser/permission failures are common. */
       console.warn("[gb-settings] Push subscribe failed:", err);
     });
   } else {
     unregisterPushSubscription().catch(function (err) {
-      /* Best-effort unsubscribe; local preference is already updated. */
       console.debug("[gb-settings] Push unsubscribe failed:", err);
     });
   }
-  // Persist the whole preferences form to the server (best effort).
   var form = checkbox.closest("form");
   if (form) {
     var params = new URLSearchParams(new FormData(form));
@@ -207,7 +195,6 @@ window.togglePushNotifications = function (checkbox) {
       },
       body: JSON.stringify(Object.fromEntries(params.entries())),
     }).catch(function (err) {
-      /* Best-effort preferences persist; local toggle already applied. */
       console.debug("[gb-settings] Push preference save failed:", err);
     });
   }
@@ -285,7 +272,6 @@ function loadNotificationPreferences() {
       if (prefs) applyNotificationPreferences(prefs);
     })
     .catch(function (err) {
-      /* Best-effort notification preferences load; defaults remain in effect. */
       console.debug("[gb-settings] Notification preferences fetch failed:", err);
     });
 }
@@ -312,9 +298,6 @@ function requestPushPermissionAndSubscribe() {
     showToast("Push notifications are not supported in this browser");
     return Promise.resolve();
   }
-  // #1816: fetch the VAPID public key from the server first.  When no key is
-  // configured (common in the desktop-local build) we skip the subscription
-  // with a friendly message instead of crashing on null applicationServerKey.
   return fetchVapidKey().then(function (vapidKey) {
     if (!vapidKey) {
       showToast("Push notifications are not yet available in the desktop edition");

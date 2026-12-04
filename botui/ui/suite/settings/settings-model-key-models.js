@@ -1,10 +1,4 @@
 "use strict";
-/**
- * settings-model-key-models.js — "Models for this key" under the provider
- * setup screen in classic Settings > Model. Ported from gbgov's assistant
- * 10h module. discovery endpoints are best-effort: a missing backend shows an
- * honest "not available" notice instead of a broken button.
- */
 (function () {
   var C = null;
 

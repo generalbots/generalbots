@@ -1,8 +1,3 @@
-/* Locale-aware formatters (#2087).
- *
- * Split out of i18n.js to keep both files under the 450-line limit. Loaded
- * right after the canonical loader; uses the active locale from window.i18n.
- */
 (function () {
   "use strict";
 
@@ -56,7 +51,6 @@
     window.i18n.formatRelativeTime = formatRelativeTime;
   }
 
-  // #2329 central formatter module: raw Intl locale formatting is allowed here.
   if (!window.gbFormatNumber) {
     window.gbFormatNumber = function (value, options, locale) {
       var loc = locale || (options && options.locale) || activeLocale();

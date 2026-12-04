@@ -1,24 +1,3 @@
-/**
- * #2921 — deterministic static guard for the suite i18n key graph.
- *
- * Two cases, both source-only (no server, browser, cargo or network):
- *
- *  (A) Every user-facing key the suite asks for resolves in the canonical
- *      English catalogue. `data-i18n` attributes and the gbT() family
- *      (`gbT`/`t`/`tOr`/`tr`/`gbChatText`/`i18n.t`) are scanned; app-owned
- *      dictionaries exempt their own keys, exactly as scripts/i18n_lint.py
- *      does. Non-English locales resolve through the runtime English fallback
- *      (see js/i18n.js `englishFallback`), so English is the authority for
- *      "resolves" — the all-locales requirement is pinned in case (B).
- *
- *  (B) Every #2921 key is authored in ALL EIGHT locale catalogues. These are
- *      the keys reported missing on the Slides page (shell, sidebar, chat,
- *      notepad, billing, toasts). A key absent from even one locale fails with
- *      the key and the locale listed.
- *
- * Both cases assert non-zero counts so an empty scan can never pass vacuously.
- * The driver owns issue closure and browser re-UAT.
- */
 "use strict";
 
 var fs = require("fs");
@@ -29,8 +8,6 @@ var SUITE = path.join(h.REPO_DIR, "botui", "ui", "suite");
 var LOCALES_DIR = path.join(h.REPO_DIR, "botlib", "locales");
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
-// The exact keys this issue adds to every catalogue (71 from the report and
-// its follow-up comment, plus the remaining shipped keys the same scan found).
 var ISSUE_KEYS = [
   "about-dependency-tree-missing",
   "app-events-desc", "app-events-name", "app-notepad-desc", "app-notepad-name",
@@ -66,11 +43,8 @@ var DATA_I18N_RE = /data-i18n(?:-[a-z-]+)?=\s*["']([^"']+)["']/g;
 var CALL_RE = /\b(?:gbT|gbChatText|gbTOr|tOr|i18n\.t|t|tr)\(\s*["']([a-z0-9][a-z0-9._-]*)["']/g;
 var DICT_ENTRY_RE = /(?:["']([A-Za-z0-9_.-]+)["']|\b([A-Za-z_][A-Za-z0-9_.-]*))\s*:\s*["'`]/g;
 var FTL_KEY_RE = /^([A-Za-z0-9_.-]+)\s*=\s*(.*)$/;
-// Only literal message ids can resolve from a Fluent catalogue. Filters out
-// attributes holding a JS expression such as `+ column.labelKey +`.
 var VALID_KEY_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** Every .js/.html source under the suite, excluding third-party bundles. */
 function sources(dir, out) {
   fs.readdirSync(dir, { withFileTypes: true }).forEach(function (entry) {
     var full = path.join(dir, entry.name);
@@ -83,13 +57,11 @@ function sources(dir, out) {
   return out;
 }
 
-/** The app scope of a suite file, mirroring i18n_lint.app_scope(). */
 function scopeOf(file) {
   var rel = path.relative(SUITE, file).split(path.sep);
   return rel.length > 1 ? rel[0] : "";
 }
 
-/** Keys an app resolves from its own dictionary, not from the FTL catalogue. */
 function localKeys(scope) {
   var keys = new Set();
   var base = scope ? path.join(SUITE, scope) : SUITE;
@@ -105,7 +77,6 @@ function localKeys(scope) {
   return keys;
 }
 
-/** FTL message ids of one locale (all .ftl files in its directory). */
 function catalogue(locale) {
   var keys = new Set();
   var dir = path.join(LOCALES_DIR, locale);
@@ -120,7 +91,6 @@ function catalogue(locale) {
   return keys;
 }
 
-/** key -> Set of source files that use it, plus the counted call forms. */
 function usedKeys(files) {
   var used = new Map();
   var dataCount = 0;
@@ -173,14 +143,11 @@ h.staticTest("#2921 every data-i18n key and gbT-family call resolves in the Engl
   var checked = 0;
   var missing = [];
   scanned.used.forEach(function (filesForKey, key) {
-    // String-concatenation fragments ("category-" + id) and test-only keys are
-    // not catalogue message ids.
     if (key.endsWith("-")) return;
     var onlyTests = Array.from(filesForKey).every(function (file) {
       return path.relative(SUITE, file).split(path.sep)[0] === "tests";
     });
     if (onlyTests) return;
-    // An app-owned dictionary resolves the key locally, as i18n_lint does.
     var files = Array.from(filesForKey);
     if (files.every(function (file) { return local(scopeOf(file)).has(key); })) return;
     checked++;

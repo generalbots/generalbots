@@ -15,8 +15,6 @@ function hideMentionDropdown() {
   ChatState.mentionState.results = [];
 }
 
-// #3007 — the results list is a listbox; the textarea keeps focus, so the
-// highlighted option is announced through aria-activedescendant.
 function syncMentionActiveDescendant(index) {
   var container = document.getElementById("mentionResults");
   var input = document.getElementById("messageInput");
@@ -32,8 +30,6 @@ function syncMentionActiveDescendant(index) {
     if (selected) activeId = item.id;
   });
   if (!input) return;
-  // A late fetch can resolve after the dropdown was closed; never leave the
-  // composer pointing at an option that is no longer shown.
   if (activeId && shown) input.setAttribute("aria-activedescendant", activeId);
   else input.removeAttribute("aria-activedescendant");
 }
@@ -66,9 +62,6 @@ function searchEntities(query) {
       return { type: type, name: EntityTypes[type].label, icon: EntityTypes[type].icon, isTypeHint: true };
     });
 
-  // A bare `@calculator` is a project reference, not only an entity type.
-  // Search the user's Vibe projects alongside the type hints so the selected
-  // project id travels with the message and the LLM never guesses a workspace.
   fetchProjectMentions(query, filteredTypes);
 }
 
@@ -176,8 +169,6 @@ function renderMentionResults(results) {
     if (item.disabled) classes += " disabled";
     var subtitle = item.subtitle ? '<span class="mention-item-subtitle">' + escapeHtml(item.subtitle) + "</span>" : "";
     var hint = item.isTypeHint ? '<span class="mention-item-hint">Type : to search</span>' : "";
-    // #3007 — listbox options carry an id + selected state; the composer points
-    // at the highlighted one through aria-activedescendant.
     return '<div class="' + classes + '" role="option" id="mention-option-' + index + '"' +
       ' aria-selected="' + (index === ChatState.mentionState.selectedIndex ? "true" : "false") + '"' +
       (item.disabled ? ' aria-disabled="true"' : "") +
@@ -219,17 +210,12 @@ function selectMentionItem(index) {
     searchEntities(ChatState.mentionState.query);
     return;
   } else {
-    // Projects use the concise `@calculator` form requested for chat. The
-    // selectedMentions record remains canonical and carries the UUID.
     insertText = item.type === "project"
       ? "@" + item.name + " "
       : "@" + item.type + ":" + item.name + " ";
     input.value = beforeMention + insertText + afterMention;
     input.setSelectionRange(beforeMention.length + insertText.length, beforeMention.length + insertText.length);
     hideMentionDropdown();
-    // Remember the selection so sendMessage can attach structured mentions
-    // (#939): only integrations carry the connection id - other entity kinds
-    // keep an empty id to avoid changing their behavior.
     if (!ChatState.selectedMentions) ChatState.selectedMentions = [];
     ChatState.selectedMentions.push({
       kind: item.type,
@@ -311,8 +297,6 @@ function setupMentionClickHandlers(container) {
       var type = this.getAttribute("data-type");
       var name = this.getAttribute("data-name");
       var id = this.getAttribute("data-id");
-      // #1437 — mention tags carrying a person id deep-link to the CRM
-      // record (app://crm?person_id=) through the desktop window manager.
       var entityType = EntityTypes[type.toLowerCase()];
       if (id && entityType && window.WindowManager && window.openDeepLink) {
         window.openDeepLink(entityType.route, { person_id: id }, { ownerId: "chat" });
@@ -320,8 +304,6 @@ function setupMentionClickHandlers(container) {
       }
       navigateToEntity(type, name);
     });
-    // #3007 — a role="link" span gets no Enter/Space activation from the
-    // browser; route both keys through the click handler above.
     mention.addEventListener("keydown", function (e) {
       if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
       e.preventDefault();
@@ -330,8 +312,6 @@ function setupMentionClickHandlers(container) {
     mention.addEventListener("mouseenter", function () {
       var type = this.getAttribute("data-type");
       var name = this.getAttribute("data-name");
-      // #3007 — this handler has no event parameter; `e.target` threw a
-      // ReferenceError here, so the entity card never opened.
       showEntityCard(type, name, this);
     });
     mention.addEventListener("focus", function () {
@@ -391,7 +371,6 @@ return fetch("/api/search/entity?type=" + encodeURIComponent(type) + "&name=" + 
 .catch(function () { return "Unable to load details"; });
 }
 
-// Bind the entity-card "View" button to navigate to the referenced entity.
 if (typeof window !== 'undefined' && !window.__entityCardViewBound) {
   window.__entityCardViewBound = true;
   document.addEventListener("click", function (e) {
@@ -406,7 +385,6 @@ if (typeof window !== 'undefined' && !window.__entityCardViewBound) {
   });
 }
 
-// Export functions to global scope for use in chat-init.js
 if (typeof window !== 'undefined') {
 window.handleMentionInput = handleMentionInput;
 window.handleMentionKeydown = handleMentionKeydown;

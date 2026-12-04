@@ -1,11 +1,3 @@
-/**
- * Minimal but faithful DOM stub for #2533 shipped docs-large IIFEs.
- *
- * Supports exactly the surface modules 84..91 touch: createElement, attributes,
- * dataset, classList/className, textContent, append/remove, closest,
- * querySelector(All), focus and listener dispatch. DOM sentinels in tests are
- * code-like tokens (angle brackets), never user-facing English literals.
- */
 "use strict";
 
 function walk(root, fn) {
@@ -52,8 +44,6 @@ function FakeNode(tag, ownerDoc) {
   this._text = "";
   this._ownerDoc = ownerDoc || null;
   var self = this;
-  // Mirror dataset writes into data-* attributes as a real DOM element does,
-  // so shipped code using getAttribute("data-block-id") observes them.
   this.dataset = new Proxy({}, {
     set: function (target, prop, value) {
       target[prop] = value;

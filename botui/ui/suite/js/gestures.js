@@ -1,11 +1,3 @@
-/* Shared pointer-event input layer (#2419).
- *
- * Plain script, loaded before app scripts. Exposes window.gbGestures with
- * onTap / onLongPress / onSwipe plus two small geometry helpers. Every helper
- * returns a cleanup function so a re-rendered app can detach its listeners.
- * Mouse behaviour is left to the legacy click/contextmenu handlers: long-press
- * deliberately ignores mouse pointers so desktop interactions stay identical.
- */
 "use strict";
 
 (function () {
@@ -27,7 +19,6 @@
             try {
                 target.setPointerCapture(e.pointerId);
             } catch (error) {
-                /* Pointer can be gone between events; tracking still works. */
                 if (window.gbLogError) window.gbLogError(error, "gestures.capture");
             }
         }

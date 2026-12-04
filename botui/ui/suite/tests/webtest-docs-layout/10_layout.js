@@ -1,14 +1,3 @@
-/**
- * #2424 offline verification of docs/modules/75..79_layout_*.js.
- *
- * The five modules are IIFEs extending window.DocsLayout. They are loaded in
- * order into ONE vm sandbox with stubbed window/document/gbT/localStorage:
- * no module touches the DOM at load time, so every exported pure helper is
- * reachable as genuine runtime behaviour. Only genuinely private behaviour
- * (the "total comes from computed pages, not a stored counter" wiring) is
- * covered by clearly-labelled STATIC source assertions. No production logic is
- * reimplemented here; all fixtures feed the real helpers.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -28,7 +17,6 @@ var MODULES = [
 var SOURCE_PAGINATE = "docs/modules/78_layout_paginate.js";
 var SOURCE_HEADERS = "docs/modules/79_layout_headers.js";
 
-/** Fresh module instance with deterministic DOM/i18n/localStorage stubs. */
 function fixture() {
   var store = {};
   var sandbox = {
@@ -53,7 +41,6 @@ function fixture() {
   return { NS: ctx.window.DocsLayout, ctx: ctx, store: store };
 }
 
-/** A fixed, synthetic line list: one independent paragraph per line. */
 function fixedLines(count, prefix) {
   var tag = prefix || "p";
   var out = [];
@@ -74,7 +61,6 @@ function pageOf(NS, lines, geometry) {
   };
 }
 
-// ── Load / export surface ────────────────────────────────────────────
 
 test("RUNTIME #2424: all five layout modules load and export the pure API", function () {
   var NS = fixture().NS;
@@ -113,7 +99,6 @@ test("RUNTIME #2424: focusMove is a pure focus-trap contract", function () {
   assert(NS.focusMove([], null, { key: "Tab" }).action === "none", "empty key set is a no-op");
 });
 
-// ── Geometry ─────────────────────────────────────────────────────────
 
 test("RUNTIME #2424: page geometry is deterministic for a fixed section config", function () {
   var NS = fixture().NS;
@@ -148,8 +133,6 @@ test("RUNTIME #2424: orientation, columns, gutter and mirrored margins resolve",
   var mEven = NS.resolveGeometry(NS.defaultSetup(), mirrorOpts, 2);
   assert(mOdd.marginLeft !== mEven.marginLeft && mOdd.marginRight !== mEven.marginRight,
     "mirrored margins produce different inner/outer edges on odd and even pages");
-  /* Regression (#2424): the gutter must sit on the inner edge. Odd page inner
-   * is left (72+20=92); even page inner is right after the swap (72+20=92). */
   assert(mOdd.marginLeft === 92 && mOdd.marginRight === 120,
     "odd page gutter on inner left edge");
   assert(mEven.marginLeft === 120 && mEven.marginRight === 92,
@@ -196,7 +179,6 @@ test("RUNTIME #2424: linesFromBlocks maps typed blocks to line metadata", functi
   assert(lines[2].forceBreak === true && lines[3].forceSection === true, "break blocks are flagged");
 });
 
-// ── Keep rules ───────────────────────────────────────────────────────
 
 test("RUNTIME #2424: paragraph/keep runs group consecutive lines by key", function () {
   var NS = fixture().NS;
@@ -275,7 +257,6 @@ test("RUNTIME #2424: normalizeBoxes assigns columns/y and handles floats", funct
     "footnoteOf returns the payload or null");
 });
 
-// ── Pagination ───────────────────────────────────────────────────────
 
 function paginateFixture(NS, overrides) {
   var opts = overrides || {};
@@ -368,7 +349,6 @@ test("RUNTIME #2424: empty and missing inputs are safe", function () {
   assert(NS.resolveFields(null, {}) === "" && NS.footnoteOf(null) === null, "null inputs are safe");
 });
 
-// ── Headers / footers ────────────────────────────────────────────────
 
 test("RUNTIME #2424: pageVariant resolves first/even/odd variants", function () {
   var NS = fixture().NS;
@@ -415,7 +395,6 @@ test("[UAT:DOC-08] RUNTIME #2424: resolvePageChrome resolves per-page header/foo
     "odd-page chrome uses computed page number and total");
 });
 
-// ── STATIC guards (private wiring not observable through pure helpers) ─
 
 test("STATIC #2424: pagination derives totals from computed pages and reuses signatures", function () {
   var src = readFile(SOURCE_PAGINATE);

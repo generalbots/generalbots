@@ -1,17 +1,3 @@
-/**
- * #2926 — deterministic static coverage for the bounded collaboration
- * WebSocket reconnect policy in botui/ui/suite/js/collab.js. The old client
- * retried every failed upgrade every 2 s for the whole tab lifetime, with no
- * cap, no backoff and no visible offline state. The fix adds a finite attempt
- * cap, bounded exponential delay, conservative terminal-close classification,
- * exactly one localized aria-live status region and a manual retry control.
- *
- * All cases are literal source assertions: no server, browser, cargo or
- * network is involved. Each case first proves the shipped artifact and the
- * extracted spans are non-empty, then pins exact strings, strict ordering and
- * negative guards — reverting any part of the fix flips a case to FAIL.
- * The driver owns issue closure and browser UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -53,8 +39,6 @@ function ordered(span, markers, msg) {
   });
 }
 
-// (a) A finite attempt cap, a bounded exponential delay, and a stop branch.
-// The old unconditional `setTimeout(..., RECONNECT_DELAY_MS)` must be gone.
 h.staticTest("#2926 bounded exponential backoff with a finite attempt cap and a terminal stop branch", function () {
   var src = h.readRepo(COLLAB);
   h.assert(src.length > 12000, "collab.js must be a non-trivial shipped module");
@@ -88,9 +72,6 @@ h.staticTest("#2926 bounded exponential backoff with a finite attempt cap and a 
     "cap constant is declared once and enforced once");
 });
 
-// (b) A close carrying 1008, or 1006 with a rejection reason, is terminal:
-// browsers hide the HTTP status of a denied upgrade, so 401/403/404/forbidden
-// named in the reason must be treated conservatively and never retried.
 h.staticTest("#2926 1008 and 1006 policy denials are terminal; only transient closes reach the backoff", function () {
   var src = h.readRepo(COLLAB);
   var close = between(src, "GBCollab.prototype._isTerminalClose = function (ev) {",
@@ -122,8 +103,6 @@ h.staticTest("#2926 1008 and 1006 policy denials are terminal; only transient cl
     "classification is applied exactly once");
 });
 
-// (c) Exactly ONE status region, with an accessible live region, localized
-// text via gbT (English fallbacks), and a manual retry control.
 h.staticTest("#2926 one localized aria-live status region with a manual retry control", function () {
   var src = h.readRepo(COLLAB);
   var status = between(src, "GBCollab.prototype._showUnavailable = function () {",
@@ -162,8 +141,6 @@ h.staticTest("#2926 one localized aria-live status region with a manual retry co
   absent(src, 'setAttribute("data-i18n"', "no catalog binding was invented in JS");
 });
 
-// (d) Manual retry and lifecycle transitions must reset the bounded state and
-// never let an intentional disconnect trigger an automatic reconnect.
 h.staticTest("#2926 manual retry resets state; successful open and disconnect/retarget clear the offline state", function () {
   var src = h.readRepo(COLLAB);
   var retry = between(src, "GBCollab.prototype.retry = function () {", SCHEDULE_START);
@@ -197,8 +174,6 @@ h.staticTest("#2926 manual retry resets state; successful open and disconnect/re
   spanHas(openStart, "this._manualClose = false;", "opening re-enables close-event handling");
 });
 
-// (e) Non-vacuity: the public API used by docs/slides/sheet is intact, the
-// module stays under 450 lines, and the old fixed-delay loop is absent.
 h.staticTest("#2926 non-vacuity: public API preserved, no fixed-interval loop, under 450 lines", function () {
   var src = h.readRepo(COLLAB);
   var lines = src.split("\n").length;

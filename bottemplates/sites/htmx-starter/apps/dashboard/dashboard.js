@@ -1,4 +1,3 @@
-// Chart.js configuration
 const chartColors = {
     primary: '#0ea5e9',
     success: '#10b981',
@@ -82,7 +81,6 @@ function renderCategoryChart(event) {
     });
 }
 
-// Chart period toggle
 document.querySelectorAll('.chart-btn[data-period]').forEach(btn => {
     btn.addEventListener('click', function() {
         document.querySelectorAll('.chart-btn[data-period]').forEach(b => b.classList.remove('active'));
@@ -95,7 +93,6 @@ document.querySelectorAll('.chart-btn[data-period]').forEach(btn => {
     });
 });
 
-// Update last updated timestamp
 function updateTimestamp() {
     document.getElementById('last-update').textContent = new Date().toLocaleString();
 }

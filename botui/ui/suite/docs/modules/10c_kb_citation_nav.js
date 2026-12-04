@@ -1,12 +1,4 @@
 "use strict";
-/* Docs KB citation navigation (#2499).
- *
- * Consumer of the `docs-kb-citation-open` event emitted by 10b_kb_citations.js.
- * Resolves the cited page/section/clause inside the open document, scrolls to
- * it and flashes it. When the target is not part of the current document an
- * accessible status message is announced instead. Every visible word comes
- * from an existing i18n key; server-derived values are written only through
- * textContent (never innerHTML). */
 (function (window) {
   var EVENT = "docs-kb-citation-open";
   var NAV_EVENT = "docs-kb-citation-nav";
@@ -94,8 +86,6 @@
       .slice(0, 48);
   }
 
-  /* A section resolves to a real heading: by id (the anchors 14_toc_anchors.js
-   * assigns), by its slug, or by its visible text. */
   function findHeading(article, citation) {
     var source = citation.source || {};
     var locator = source.locator == null ? "" : String(source.locator);
@@ -124,8 +114,6 @@
     return null;
   }
 
-  /* A clause (or slide/cell/reference) resolves to the first document scope
-   * containing its locator text, reusing the shared nav index. */
   function findClause(article, citation) {
     var heading = findHeading(article, citation);
     if (heading) return heading;

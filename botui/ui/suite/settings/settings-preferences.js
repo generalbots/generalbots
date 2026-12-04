@@ -1,4 +1,3 @@
-    // Handle hash navigation on load
     document.addEventListener('DOMContentLoaded', function () {
         const hash = window.location.hash.substring(1);
         if (hash) {
@@ -9,20 +8,11 @@
         }
     });
 
-    // #1295 — Admin Panel deep-links (formerly /suite/admin/index.html) land
-    // here with ?view=admin: open the first admin-only section after RBAC
-    // has run. Admin entries may be hidden for non-admins, so resolve the
-    // target at that point, not before.
     (function () {
         var params = new URLSearchParams(window.location.search);
-        // #2013 — the `admin` deep link resolves to Settings with
-        // `{ view: "admin" }` in `__gbAppParams__` (no query string on the
-        // shell URL), so accept both sources.
         var appParams = window.__gbAppParams__ || {};
         if (params.get('view') === 'admin' || appParams.view === 'admin') {
             var openAdminView = function () {
-                // Only land on an admin section that survived RBAC gating;
-                // hidden entries (non-admin) fall back to Profile.
                 var adminNav = Array.prototype.filter.call(
                     document.querySelectorAll('.nav-item[data-admin-only="true"]'),
                     function (n) { return n.offsetParent !== null; });
@@ -40,7 +30,6 @@
         }
     })();
 
-    // Theme selection - handle both .theme-card and .theme-option elements
     document.querySelectorAll('.theme-card').forEach(card => {
         card.addEventListener('click', function () {
             const theme = this.dataset.theme;
@@ -52,16 +41,7 @@
         });
     });
 
-    // Desktop wallpaper picker — the single implementation lives in
-    // settings-main.js (WALLPAPERS/getWallpaper/applyWallpaper/setWallpaper/
-    // initWallpapers, #1293). The inline copy that used to run here
-    // overwrote window.setWallpaper with a version that skipped the
-    // gb-wallpaper-changed event, so the desktop never repainted (#1339).
 
-    // #1295 — RBAC gating for admin-only sections. Signal precedence:
-    // gb-user roles in localStorage, then management_is_admin; refreshed
-    // from /api/auth/me when available. The backend API still enforces
-    // authorization — this only hides navigation.
     function currentUserIsAdmin() {
         try {
             var raw = localStorage.getItem('gb-user');
@@ -92,10 +72,6 @@
         }
     }
 
-    // #3087 — `fetch('/api/auth/me')` without the bearer token answers 401 in
-    // the shell (the JWT lives in storage, not a cookie), so an admin was
-    // treated as a non-admin and every `data-admin-only` section — Model,
-    // On-device AI, Users, Bots, DNS — was hidden for both real admins.
     function settingsAuthHeaders() {
         if (typeof window.authHeaders === 'function') {
             try { return window.authHeaders(); } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
@@ -127,18 +103,15 @@
             }
         })
         .catch(function (err) {
-            /* Best-effort preferences load; defaults remain in effect. */
             console.debug("[gb-settings] Preferences fetch failed:", err);
         });
 
-    // Live-update desktop wallpaper when changed in another tab
     window.addEventListener('storage', function (e) {
         if (e.key === 'gb-wallpaper' && e.newValue) {
             applyWallpaper(e.newValue);
         }
     });
 
-    // Versions tab - load when shown
     var versionsLoaded = false;
     window.loadVersions = function () {
       if (versionsLoaded) return;
@@ -196,7 +169,6 @@
         });
     };
 
-    // Override showSection to trigger versions loading
     var origShowSection = window.showSection;
     window.showSection = function (sectionId, navElement) {
       if (typeof origShowSection === "function") {
@@ -207,11 +179,9 @@
       }
     };
 
-    // Initialize theme options - mark current theme as active
     (function initThemeOptions() {
         const savedTheme = localStorage.getItem('gb-theme') || 'sentient';
 
-        // Mark the active theme option
         document.querySelectorAll('.theme-option').forEach(opt => {
             if (opt.dataset.theme === savedTheme) {
                 opt.classList.add('active');
@@ -220,7 +190,6 @@
             }
         });
 
-        // Also mark theme-card if present
         document.querySelectorAll('.theme-card').forEach(card => {
             if (card.dataset.theme === savedTheme) {
                 card.classList.add('active');
@@ -230,9 +199,6 @@
         });
     })();
 
-    // #1304 — the theme card is fed by the shared ThemeManager so Settings and
-    // the sidebar combobox can never drift apart. Clicking an option applies
-    // the theme immediately through the same code path the combobox uses.
     (function initSettingsThemeGrid() {
         function render() {
             var grid = document.getElementById('settings-theme-grid');
@@ -251,8 +217,6 @@
                 btn.setAttribute('data-theme', id);
                 btn.innerHTML = '<span>' + label + '</span>';
                 btn.addEventListener('click', function () {
-                    // #2995 — set() persists the preference before loading;
-                    // loadTheme() alone would revert the choice on reload.
                     tm.set(id);
                     Array.prototype.forEach.call(grid.children, function (other) {
                         other.classList.toggle('active', other === btn);
@@ -270,7 +234,6 @@
                 if (render() || tries > 20) clearInterval(timer);
             }, 150);
         }
-        // Keep the active highlight in sync when the theme changes elsewhere.
         window.addEventListener('gb:themechange', function () {
             var grid = document.getElementById('settings-theme-grid');
             if (!grid) return;
@@ -281,7 +244,6 @@
         });
     })();
 
-    // Load translation script and translate page
     (function loadTranslations() {
         var script = document.createElement('script');
         script.src = '/suite/js/translations.js';

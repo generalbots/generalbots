@@ -1,7 +1,4 @@
 "use strict";
-/* #2537 - clearly-labelled OFFLINE preview. These are synthetic contacts used
-   only to exercise the builder UI when the server preview endpoint is absent.
-   The UI must display the sample-data badge next to every number from here. */
 (function (global) {
   var ns = global.GBSegments;
   if (!ns) return;
@@ -89,8 +86,6 @@
     return !!(field && field.consentChannel);
   }
 
-  // Consent conditions do not *select* recipients here; they define the
-  // channels being checked. Anyone not opted in to one of them is suppressed.
   function evaluateEligibility(node, contact) {
     if (!ns.isGroup(node)) return true;
     if (node.match === "any") {

@@ -1,9 +1,5 @@
 "use strict";
 
-// Automations panel: create, list, toggle and delete scheduled runs of
-// implemented integration actions, run one immediately, and inspect a per
-// automation run log. Delegated events keep this independent from the render
-// pipeline.
 
 (function (namespace) {
     var LOG_LIMIT = 5;
@@ -40,7 +36,6 @@
         try {
             sessionStorage.setItem(logKey(id), JSON.stringify((entries || []).slice(0, LOG_LIMIT)));
         } catch (_e) {
-            // sessionStorage may be unavailable/full; the log is best-effort.
         }
     }
     function implementedProviders(state) {
@@ -129,7 +124,6 @@
 
     function logEntriesMarkup(item, id) {
         var rows = readLog(id).map(function (entry) {
-            // #2329 — same date/time contract as the rest of the suite.
             var when = entry.at && window.gbFormatDateTime
                 ? window.gbFormatDateTime(entry.at)
                 : t("integrations-automation-log-entry", "run");
@@ -289,7 +283,7 @@
     function clearHistory(app, article, button) {
         var id = article && article.dataset.automationId;
         if (!app || !article || !id || !button) return;
-        try { sessionStorage.removeItem(logKey(id)); } catch (_e) { /* best-effort */ }
+        try { sessionStorage.removeItem(logKey(id)); } catch (_e) {   }
         Array.prototype.forEach.call(article.querySelectorAll("[data-automation-log-local]"), function (node) { node.remove(); });
         var entries = article.querySelector("[data-automation-log-entries]");
         if (entries && !entries.querySelector("[data-automation-log-entry]")) {
@@ -300,8 +294,6 @@
     }
 
 
-    // Shared with 06b_automations_events.js (same namespace) so the
-    // delegated handlers live in their own module.
     namespace.__automationInternals = {
         t: t, root: root, botId: botId, base: base,
         fillProviderSelect: fillProviderSelect, syncActions: syncActions,

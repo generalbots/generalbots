@@ -1,10 +1,3 @@
-/* Drive #1955 — local sync manager: rsync jobs owned by the botserver.
- *
- * Lists jobs with their last status, creates/edits/deletes them, runs one now,
- * and resolves conflicts (keep local / keep Drive / keep both). Opens from the
- * toolbar sync button, the tray "Drive Sync…" entry, or /drive?panel=sync.
- * The browser-side File System Access mirror (12_offline_sync*) stays as it is:
- * that one needs no server, this one runs on a schedule. */
 "use strict";
 
 (function () {
@@ -271,7 +264,6 @@
     var panel = (location.search.match(/[?&]panel=([^&]+)/) || [])[1];
     if (panel === "sync") open();
     api("/status").then(function (status) { setState(status.state); }).catch(function (err) {
-      /* Best-effort initial sync status fetch; panel can refresh on demand. */
       console.debug("[gb-drive] Sync status fetch failed:", err);
     });
   }

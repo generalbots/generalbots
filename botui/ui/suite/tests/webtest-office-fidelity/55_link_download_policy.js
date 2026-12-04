@@ -1,15 +1,3 @@
-/**
- * #2452 — deterministic static coverage for the shipped share-link
- * `allow_download` policy (migration 6.9.6 + DTO + mint/list + read gate).
- *
- * All assertions are literal substrings of production source. Nothing is
- * executed: no server, no browser, no cargo, no network. NON-VACUITY: each case
- * first proves the real artifacts ship (functions/structs/migration markers)
- * and extracts a non-empty source span between literal markers; ordering and
- * absence checks are strict. The cases FAIL if the download gate is removed
- * from `body_for_link`, if the mint stops persisting the flag, if the list stops
- * exposing it, or if any of the five deterministic Rust tests is deleted.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -21,18 +9,15 @@ var LINKS = "botserver/src/main_module/routes/collab_routes/links.rs";
 var SHARED = "botserver/crates/botdocs/src/shared_link.rs";
 var GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(src, needle, msg) {
   h.assert(src.indexOf(needle) !== -1, (msg || "source must contain") + " <" + needle + ">");
 }
 
-/** Absence assertion — a forbidden token must not appear in the given span. */
 function absent(src, needle, msg) {
   h.assert(src.indexOf(needle) === -1,
     (msg || "source must not contain") + " <" + needle + "> :: " + src.slice(0, 200));
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function span(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -42,7 +27,6 @@ function span(src, startMarker, endMarker) {
   return src.slice(start, end);
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(src, before, after, msg) {
   var b = src.indexOf(before);
   var a = src.indexOf(after);
@@ -50,7 +34,6 @@ function ordered(src, before, after, msg) {
     (msg || "ordering regressed") + " :: <" + before + "> before <" + after + ">");
 }
 
-/** Count exact, literal occurrences of a needle in a source string. */
 function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
@@ -60,14 +43,12 @@ h.staticTest("#2452 migration adds nullable allow_download BOOLEAN DEFAULT TRUE;
   var dto = h.readRepo(DTO);
   var tests = h.readRepo(DTO_TESTS);
 
-  // Non-vacuity: the migration, request DTO and its two unit tests all ship.
   contains(sql, "ALTER TABLE resource_links", "download-policy migration ships");
   contains(dto, "pub struct LinkBody {", "LinkBody request DTO ships");
   contains(dto, "impl LinkBody {", "LinkBody helper impl ships");
   contains(tests, "fn link_body_without_a_download_policy_keeps_legacy_behaviour()",
     "request-side legacy-behaviour test ships");
 
-  // The column is nullable with a TRUE default and is never forced NOT NULL.
   var alter = span(sql, "ALTER TABLE resource_links", "COMMENT ON COLUMN resource_links.allow_download IS");
   contains(alter, "ADD COLUMN IF NOT EXISTS allow_download BOOLEAN DEFAULT TRUE;",
     "allow_download is a nullable boolean defaulting to TRUE");
@@ -77,7 +58,6 @@ h.staticTest("#2452 migration adds nullable allow_download BOOLEAN DEFAULT TRUE;
   contains(sql, "NULL or TRUE keeps the legacy allow-download behaviour.",
     "migration records the backward-compatible NULL/TRUE rule");
 
-  // The request field is optional, serde-defaulted, and absent means allowed.
   var body = span(dto, "pub struct LinkBody {", "impl LinkBody {");
   contains(body, "#[serde(default)]\n    pub allow_download: Option<bool>,",
     "LinkBody accepts an optional, serde-defaulted allow_download");
@@ -88,7 +68,6 @@ h.staticTest("#2452 migration adds nullable allow_download BOOLEAN DEFAULT TRUE;
     "an absent request policy resolves to allowed");
   absent(helper, "unwrap_or(false)", "an absent policy must never resolve to denied");
 
-  // Both request-side tests are declared exactly once with their assertions.
   h.assertEqual(countIn(tests, "fn link_body_without_a_download_policy_keeps_legacy_behaviour()"), 1,
     "legacy-behaviour request test must be declared exactly once");
   h.assertEqual(countIn(tests, "fn link_body_with_downloads_disabled_is_recorded_explicitly()"), 1,
@@ -106,13 +85,11 @@ h.staticTest("#2452 mint persists the flag and list exposes it; DTO serializes i
   var gates = h.readRepo(GATES);
   var dto = h.readRepo(DTO);
 
-  // Non-vacuity: mint, list and the response/row DTO types all ship.
   contains(h.readRepo(LINKS), "pub async fn create_link(", "link mint handler ships");
   contains(permissions, "pub async fn list_links(", "link list handler ships");
   contains(dto, "pub struct LinkItem {", "link response DTO ships");
   contains(dto, "pub(crate) struct LinkRow {", "link query row ships");
 
-  // The mint resolves the policy once, writes it, then echoes it back.
   var create = span(h.readRepo(LINKS), "pub async fn create_link(",
     "/// `GET /api/collab/links?resource_type=&resource_id=` — list active links.");
   contains(create, "let allow_download = req.downloads_allowed();",
@@ -130,7 +107,6 @@ h.staticTest("#2452 mint persists the flag and list exposes it; DTO serializes i
   absent(create, ".bind::<Bool, _>(!allow_download)", "mint must not invert the requested policy");
   absent(create, ".bind::<Bool, _>(true)", "mint must not hard-code downloads as allowed");
 
-  // The list selects and forwards the raw nullable flag for legacy rows.
   var list = span(permissions, "pub async fn list_links(",
     "/// `DELETE /api/collab/links/:token` — revoke a link (owner of its resource");
   contains(list, "SELECT token, role, expires_at, created_at, allow_download FROM resource_links",
@@ -139,7 +115,6 @@ h.staticTest("#2452 mint persists the flag and list exposes it; DTO serializes i
   ordered(list, "SELECT token, role, expires_at, created_at, allow_download FROM resource_links",
     "allow_download: r.allow_download,", "list must read the column before mapping it");
 
-  // Response and query rows model the column as nullable (legacy NULL allowed).
   var item = span(dto, "pub struct LinkItem {", "pub(crate) struct PermissionRow {");
   contains(item, "pub allow_download: Option<bool>,", "LinkItem serializes a nullable policy");
   var row = span(dto, "pub(crate) struct LinkRow {", "pub(crate) fn valid_editable_role(");
@@ -152,7 +127,6 @@ h.staticTest("#2452 body_for_link gates source on allow_download.unwrap_or(true)
   var src = h.readRepo(SHARED);
   var dtoTests = h.readRepo(DTO_TESTS);
 
-  // Non-vacuity: the gate, the role set, the handler and the test module ship.
   contains(gates, "fn body_for_link<'a>(", "source-body gate ships");
   contains(gates, "fn role_allows_source(", "role capability gate ships");
   contains(src, "pub async fn handle_shared_document(", "shared-link handler ships");
@@ -160,7 +134,6 @@ h.staticTest("#2452 body_for_link gates source on allow_download.unwrap_or(true)
   var tests = src.slice(src.indexOf("#[cfg(test)]"));
   h.assert(tests.length > 0, "shared_link test module span must be non-empty");
 
-  // Every gate is part of ONE conjunction that feeds the body field only.
   var body = span(gates, "fn body_for_link<'a>(",
     "/// Unknown, expired, revoked and wrong-type links are indistinguishable:");
   contains(body, "allow_download: Option<bool>,", "body gate takes the nullable link policy");
@@ -178,11 +151,9 @@ h.staticTest("#2452 body_for_link gates source on allow_download.unwrap_or(true)
   absent(body, "unwrap_or(false)", "legacy NULL must never deny the body");
   absent(body, ".unwrap()", "nullable policy must not be force-unwrapped");
 
-  // The read path must actually load and pass the stored flag to the gate.
   contains(src, "expires_at, allow_download", "load_link SELECT reads the policy column");
   contains(src, "link.allow_download,", "handler passes the stored policy into body_for_link");
 
-  // Five deterministic tests: two request-side, three read-side.
   h.assertEqual(countIn(dtoTests, "fn link_body_without_a_download_policy_keeps_legacy_behaviour()"), 1,
     "request legacy-behaviour test must be declared exactly once");
   h.assertEqual(countIn(dtoTests, "fn link_body_with_downloads_disabled_is_recorded_explicitly()"), 1,

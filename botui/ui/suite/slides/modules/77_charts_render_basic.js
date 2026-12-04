@@ -1,8 +1,4 @@
 "use strict";
-/* Slides chart SVG geometry (#2486) — layer 3a: shared scale helpers plus the
- * clustered/stacked column, horizontal bar, line and area builders. Geometry is
- * a list of plain descriptors ({tag, attrs, text}); materialize() turns them
- * into SVG nodes without innerHTML. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var G = (C.geom = C.geom || {});

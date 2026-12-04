@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 22_panels — protection, chart delete, import and pivot UI */
 
 (function () {
   var CELL_LIMIT = 200;
@@ -18,7 +17,6 @@
     );
   }
 
-  // Kept local: uses the sheet module's accessToken() helper.
   function authHeaders(extra) {
     var headers = extra || {};
     var token = accessToken();
@@ -85,8 +83,6 @@
       });
   }
 
-  // Re-render a side panel from a freshly loaded Spreadsheet. Panels replaced
-  // #sheet-content, so refreshing them never needs to touch the grid.
   function refreshPanel(name) {
     return loadFreshSheet()
       .then(function (sheet) {

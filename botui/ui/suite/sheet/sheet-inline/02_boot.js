@@ -1,4 +1,3 @@
-/* Boot: load sheet data from per-window storage (avoids race with multiple windows) */
 (function(){
   var D = window.SheetDefaults = window.SheetDefaults || {};
   window.__SHEET_INSTANCES__ = window.__SHEET_INSTANCES__ || {};
@@ -13,9 +12,6 @@
     inst = window.__SHEET_INSTANCES__[winId] = window.__SHEET_INSTANCES__[winId] || { windowId: winId, body: bodyEl, worksheetIndex: 0 };
   }
   function q(sel) { return bodyEl ? bodyEl.querySelector(sel) : document.querySelector(sel); }
-  // #3052 — a window that opens straight into a workbook (deep link, Drive
-  // path) still needs the file list so the sidebar "+ New" is reachable. This
-  // paints #sidebar-files only; the workbook/grid is never re-rendered.
   function loadFilesSidebar() {
     setTimeout(function () {
       if (typeof loadSidebar === 'function') loadSidebar(bodyEl || inst);
@@ -25,16 +21,12 @@
     var D = window.SheetDefaults || {};
     var keepBinding = true;
     if (inst && ('loadedSheet' in obj || 'sheetId' in obj)) {
-      // #3052 — every binding write goes through bindSheet: a boot block that
-      // runs late (or an unbound sibling window) must never replace a real
-      // workbook with the placeholder "current".
       var nextId = ('sheetId' in obj) ? obj.sheetId : inst.sheetId;
       var nextLoaded = ('loadedSheet' in obj) ? obj.loadedSheet : undefined;
       var landed = true;
       if (typeof D.bindSheet === 'function') {
         landed = D.bindSheet(inst, nextId, nextLoaded);
       } else {
-        // The constants module loads before this one; keep a safe fallback.
         var realNext = !(nextId === '' || nextId === 'current' || nextId === 'loading' || nextId == null);
         var realCur = !!(inst.loadedSheet && inst.loadedSheet.id) || !(inst.sheetId === '' || inst.sheetId === 'current' || inst.sheetId === 'loading' || !inst.sheetId);
         if (!realNext && realCur) landed = false;
@@ -63,9 +55,6 @@
     if ('bootCell' in obj) window.__SHEET_BOOT_CELL = obj.bootCell;
   }
 
-  // #2269 — the Drive file could not be read: keep the window in an explicit
-  // error state. Booting the blank stand-in here made a failed open look like
-  // an empty spreadsheet whose edits and "saved" toast went nowhere.
   if (sheetData && sheetData.loadError) {
     setState({
       loadError: { message: sheetData.loadError, bucket: sheetData.requestedBucket || '', path: sheetData.requestedPath || '' },
@@ -86,9 +75,6 @@
     return;
   }
 
-  // #3052 — the per-window params come first: the desktop URL keeps the deep
-  // link of whichever file was opened through the route, so a second window
-  // reading location.search would adopt the first window's workbook.
   var qs = (sheetData && sheetData.urlParams) || window.__SHEET_URL_PARAMS || window.location.search;
   if (qs && !qs.startsWith('?')) qs = '?' + qs;
   var gp = window.__gbAppParams__ || {};
@@ -120,10 +106,6 @@
   }
 
   if (!bucket || !path) {
-    // #3052 — no workbook was named: the window stays UNBOUND. "current" is the
-    // app placeholder, not a document, so this state must not trigger a read:
-    // a deep link into a shared workbook names the real id moments later, and
-    // the grid skips its first range read until then (02_grid_geometry.js).
     setState({ sheetId: "current", bootPromise: Promise.resolve() });
     loadFilesSidebar();
     return;

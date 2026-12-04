@@ -1,14 +1,4 @@
 "use strict";
-/**
- * 10h_settings_key_models.js - "Modelos disponíveis" on the provider setup
- * screen (Settings > Modelo > "Servidor ou chave própria" > a provider).
- *
- * One key, many models: the server lists the models the key unlocks (in its
- * own order), the person switches them on and off, and "Salvar modelos"
- * stores the account. The switched-on models appear in the chat model menu.
- * A stored key loads the list by itself, a successful connection test loads it
- * with the typed key, and "Atualizar" asks again.
- */
 (function () {
 var A = window.GBAssistant;
 var FILTER_FROM = 12;
@@ -42,10 +32,6 @@ function g(k) {
 }
 function esc(s) { return M().esc(s); }
 
-/**
- * Mounts the block into `box`. `ctx` = { id, name, keyOptional,
- * url(): the chat address in use, key(): the key typed in the form }.
- */
 function mount(box, ctx) {
   var account = null;
   var all = [];
@@ -70,7 +56,6 @@ function mount(box, ctx) {
     return M().failMsg(g(key), d && d.error) +
       (d && d.detail ? " " + g("said") + " “" + d.detail + "”" : "");
   }
-  /* The key is stored for this account, or it is the main own-key setup's key for the same host. */
   function keyStored() {
     if (account && account.has_key) { return true; }
     var c = A._modelShared && A._modelShared.cfg;
@@ -127,7 +112,6 @@ function mount(box, ctx) {
     }
   }
 
-  /* Loads the list by itself when a key is there to use. */
   function autoLoad() {
     if (ctx.url() && (keyStored() || ctx.key() || ctx.keyOptional)) { fetchModels(); }
   }
@@ -201,8 +185,6 @@ function mount(box, ctx) {
 
   fetchBtn.addEventListener("click", fetchModels);
 
-  /* The accounts endpoint may not be ported in this build. Probe it once and
-     say so in words instead of offering controls that cannot work. */
   A.apiFetch("/api/llm/accounts")
     .then(function (r) { if (!r.ok) { throw new Error("http_" + r.status); } return r.json(); })
     .then(function (d) {
@@ -222,17 +204,10 @@ function mount(box, ctx) {
       console.debug("gbKeyModels: key accounts unavailable", e);
     });
 
-  /* The setup form calls this after a successful connection test; before the
-     probe above has answered, the load waits for it. */
   return { refresh: function () { if (available) { autoLoad(); } else { wantLoad = true; } } };
 }
 
 A._keyModels = { mount: mount };
-/**
- * Linked-agent metadata and the "load again after a change" hook, moved here
- * from 10g_settings_agents.js (#2926 450-line ceiling). Assistant.html loads
- * this file before 10g, so every caller sees them earlier, never later.
- */
 (function () {
   var A = window.GBAssistant;
   function catalog() { return A._agentCatalog || []; }
@@ -244,11 +219,9 @@ function refreshPickers() {
     .then(function () { if (A.renderModelPickers) { A.renderModelPickers(); } });
 }
 
-/** Look up an agent's display metadata by provider id. */
 A._agentMeta = function (provider) { return catalog().filter(function (a) { return a.id === provider; })[0] || null; };
 if (A._modelProviders) { A._modelProviders.renderAcp = A.renderAgents; }
 else { A._acpRenderPending = A.renderAgents; }
-/* The chat's model menu lists the connected agents (05b_model_picker.js). */
 A.loadLinkedAgents = function () {
   return api("/api/ai-accounts").then(function (data) {
     A.linkedAgents = (data.accounts || []).filter(function (x) { return x.status === "linked"; })

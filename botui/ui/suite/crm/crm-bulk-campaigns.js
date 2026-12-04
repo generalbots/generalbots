@@ -1,6 +1,3 @@
-/* #1441 P2/#1456 — campaigns (create, send, metrics) and the audit drawer,
-   split out of crm-bulk.js so every module stays under the 450-line limit.
-   Behaviour is unchanged; the small helpers below mirror crm-bulk.js. */
 "use strict";
 (function() {
     function headers(json) {
@@ -50,25 +47,14 @@
         if (list && window.htmx) htmx.trigger(list, 'load');
     }
 
-    // ── Campaigns: create, send, metrics ────────────────────────────────────
-    // The form lives inside the shared modal and is cloned from a <template>, so
-    // the submit is handled by delegation: elements returned by
-    // getElementById/querySelector in the desktop shell are wrapped and do not
-    // reliably expose their methods.
     var campaignDraft = { id: null, campaign_type: 'email' };
 
     function campaignPayload(form) {
         var data = {};
         var fd = new FormData(form);
-        // #3078 — the form names the channel `channel`, the API field is
-        // `campaign_type`. It used to be overwritten with the draft default, so
-        // the channel picked in the modal was never persisted.
         fd.forEach(function (value, key) {
             if (!value) return;
             if (key === 'channel') { data.campaign_type = value; return; }
-            // `datetime-local` is local wall-clock time; the API stores an
-            // instant. Convert here (the server cannot know the visitor's
-            // offset) instead of sending a value the API had to drop.
             if (key === 'scheduled_at') { data.scheduled_at = localToIso(value); return; }
             if (key === 'budget') { data.budget = parseFloat(value); return; }
             data[key] = value;
@@ -116,11 +102,6 @@
           });
     });
 
-    // Campaign edit — same modal and same delegated submit, with the id seeded.
-    // #3078 — the template only lists the channels it can label. A campaign
-    // stored with another value (`multi`, `instagram`, …) must still round-trip:
-    // setting `.value` to a missing option blanks the select, so add the real
-    // value as an option instead of silently showing "no channel".
     function selectStoredChannel(form, value) {
         var select = form.querySelector('[name="channel"]');
         var channel = value || 'email';
@@ -184,8 +165,6 @@
                 .then(function(data) {
                     var box = document.getElementById('campaign-result');
                     if (box) {
-                        // #3078 — the endpoint returns `sent/delivered/opened/
-                        // clicked`; reading `total_*` always showed zero.
                         var metrics = {
                             sent: data.sent !== undefined ? data.sent : (data.total_sent || 0),
                             delivered: data.delivered !== undefined ? data.delivered : (data.total_delivered || 0),
@@ -204,7 +183,6 @@
         }
     });
 
-    // ── Audit drawer ───────────────────────────────────────────────────────
     var auditDrawer = document.getElementById('crm-audit-drawer');
     var auditBtn = document.getElementById('crm-audit-btn');
     function escAudit(value) {

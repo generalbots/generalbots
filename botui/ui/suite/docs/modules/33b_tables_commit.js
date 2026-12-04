@@ -1,7 +1,4 @@
 "use strict";
-/* Docs rich table selection + commit (#2482). Continuation of 33_tables_model.
- * Selection is scoped to the innermost table so nested tables never leak into
- * an outer table operation. Every DOM change is committed as ONE undo step. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
 
@@ -68,7 +65,6 @@
   }
   NS.selectedCells = selectedCells;
 
-  /* Map the cells selected by the user to their placement coordinates. */
   function selectionRect(table) {
     var cells = selectedCells(table);
     if (!cells.length) return null;
@@ -99,12 +95,10 @@
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(range);
-    } catch (error) { /* detached node / stub: caret is best effort */ }
+    } catch (error) {   }
   }
   NS.focusCell = focusCell;
 
-  /* The single write boundary. selectNode + insertHTML is one native undo
-   * entry; the outerHTML fallback exists for engines without execCommand. */
   function replaceTable(table, newTable, focus) {
     if (!table || !table.parentNode) return null;
     var id = table.getAttribute("data-docs-tables-id") || NS.uid();
@@ -138,7 +132,6 @@
   }
   NS.replaceTable = replaceTable;
 
-  /* Same single-step boundary for non-table replacements (text conversion). */
   NS.replaceNode = function (node, html, callback) {
     if (!node || !node.parentNode || !html) return false;
     var committed = false;

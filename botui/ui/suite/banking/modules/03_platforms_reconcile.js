@@ -1,9 +1,7 @@
-/* Banking app — module 3/5: platforms and reconciliation (split from banking/banking.js for #1731) */
 
 (function (app) {
 'use strict';
 Object.assign(app, {
-    // ---------------- Platforms ----------------
     async loadPlatforms() {
         try {
             const data = await this.api('/api/banking/platforms');
@@ -47,7 +45,6 @@ Object.assign(app, {
 
     viewPlatformOrders(id) { this.toast('Orders view for platform ' + id + ' (coming soon)'); },
 
-    // ---------------- Reconcile ----------------
     async loadReconcile() {
         try {
             const data = await this.api('/api/banking/reconcile/pairs');

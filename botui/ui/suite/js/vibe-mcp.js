@@ -1,7 +1,3 @@
-// Guard against double-declaration: vibe-mcp-panel.html is re-injected by
-// the desktop window manager on every open, so a top-level `const` threw
-// 'Identifier vibeMcp has already been declared'. Assigning to window keeps
-// a single singleton; the init hook re-runs against the fresh DOM.
 window.vibeMcp = window.vibeMcp || {
     init: function() {
         this.refreshServers();
@@ -102,7 +98,6 @@ window.vibeMcp = window.vibeMcp || {
     renderTools: function(tools) {
         if (!tools || tools.length === 0) return '<div class="mcp-no-tools">No tools available</div>';
         
-        // Show up to 3 tools
         const displayTools = tools.slice(0, 3);
         let toolsHtml = displayTools.map(t => `<div class="mcp-tool-pill">${t.name}</div>`).join('');
         

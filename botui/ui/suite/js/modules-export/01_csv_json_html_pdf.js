@@ -1,5 +1,4 @@
 "use strict";
-/* ExportImport module 01: CSV, JSON, HTML, PDF (print) */
 (function (window) {
   function escapeCsv(v) {
     if (v == null) return "";
@@ -89,8 +88,6 @@
   function exportPDF(elem, opts) {
     if (!elem) return;
     const css = (opts && opts.css) || "body{font-family:sans-serif;padding:24px;color:#000;background:#fff;}table{border-collapse:collapse;width:100%;}td,th{border:1px solid #ccc;padding:4px;}";
-    // `srcdoc` (via gbPrintHtml) instead of `document.write`: the markup is
-    // parsed in its own document and the print dialog owns the lifecycle.
     const html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Print</title><style>" + css + "</style></head><body>" + elem.outerHTML + "</body></html>";
     gbPrintHtml(html);
   }

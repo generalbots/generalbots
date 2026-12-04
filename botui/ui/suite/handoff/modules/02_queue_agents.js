@@ -1,4 +1,3 @@
-/* Handoff app — module 2/5: queue, transfers and agents (split from handoff/handoff.js for #1731) */
 
 (function (app) {
 'use strict';
@@ -116,7 +115,6 @@ Object.assign(app, {
     },
 
     inviteAgent() {
-        // #2297 — one field at a time, each in the themed modal.
         GBModal.prompt('Agent name:', (name) => {
             if (!name) return;
             GBModal.prompt('Agent email:', '', (email) => {

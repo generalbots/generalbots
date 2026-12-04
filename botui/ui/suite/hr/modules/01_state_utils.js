@@ -1,4 +1,3 @@
-/* HR app — module 1/6: API base and shared helpers (split from hr/hr.js for #1731) */
 
 (function (app) {
 'use strict';
@@ -15,8 +14,6 @@ localStorage.getItem('gb-access-token') || localStorage.getItem('management_toke
 } catch (e) { tok = null; }
 if (!tok) {
 const loginUrl = window.GB_LOGIN_URL || '/login';
-// Full URL — a relative redirect would resolve against the login host
-// after auth and bounce back to login (login loop).
 window.location.href = loginUrl + '?redirect=' + encodeURIComponent(window.location.href);
 throw new Error('Not authenticated');
 }

@@ -1,26 +1,3 @@
-/**
- * #2448 + #2452 — deterministic static coverage for the shipped typed
- * agent-batch UNDO model and the deterministic ownership-transfer path.
- *
- * Cases (all literal source assertions, no execution):
- *   (a) UndoScope binds user/bot/session, nil and empty ids are rejected,
- *       validate_operations is all-or-nothing and revert_plan is LIFO, with
- *       unit tests for foreign-scope and double-undo rejection;
- *   (b) PgUndoStore persists typed envelopes into consent_audit with distinct
- *       outcome markers and a conditional (single-use) UPDATE, while the UI
- *       attaches data-batch-id from an explicit batch id, never a request id;
- *   (c) transfer.rs ships transfer_ownership with validated targets, unchanged
- *       owner-or-admin authorization and sanitized rejection, and the shared
- *       link remains read-only with role/download gated source bytes;
- *   (d) dto_tests.rs ships the allow_download / role / domain DTO tests.
- *
- * NON-VACUITY: every case first proves the real production files ship with
- * their real function names, struct fields, SQL and test bodies and that the
- * extracted spans are non-empty; absence and ordering checks are then SCOPED
- * to those exact spans/files. Reverting any of these files flips the matching
- * case to FAIL. Source assertions only: no runtime verification is implied;
- * the driver owns issue closure and deployment.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -35,18 +12,15 @@ var SHARED_LINK = "botserver/crates/botdocs/src/shared_link.rs";
 var SHARED_GATES = "botserver/crates/botdocs/src/shared_link_gates.rs";
 var DTO_TESTS = "botserver/src/main_module/routes/collab_routes/dto/dto_tests.rs";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(src, needle, msg) {
   h.assert(src.indexOf(needle) !== -1, (msg || "source must contain") + " <" + needle + ">");
 }
 
-/** Absence assertion — a forbidden token must not appear in the given span. */
 function absent(src, needle, msg) {
   h.assert(src.indexOf(needle) === -1,
     (msg || "source must not contain") + " <" + needle + "> :: " + src.slice(0, 200));
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function span(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -56,7 +30,6 @@ function span(src, startMarker, endMarker) {
   return src.slice(start, end);
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(src, before, after, msg) {
   var b = src.indexOf(before);
   var a = src.indexOf(after);
@@ -64,14 +37,10 @@ function ordered(src, before, after, msg) {
     (msg || "ordering regressed") + " :: <" + before + "> before <" + after + ">");
 }
 
-/** Count exact, literal occurrences of a needle in a source string. */
 function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
 
-// (a) The typed undo model binds the authenticated actor, bot and session,
-// refuses nil/empty identities and empty/non-reversible batches, and produces
-// a reversed restore plan. The tests pin foreign-scope and double-undo denial.
 h.staticTest("#2448 UndoScope binds user/bot/session, nil/empty ids and non-reversible batches are rejected, revert_plan is LIFO, and tests cover foreign scope plus double undo", function () {
   var src = h.readRepo(UNDO_MOD);
   var tests = h.readRepo(UNDO_TESTS);
@@ -162,10 +131,6 @@ h.staticTest("#2448 UndoScope binds user/bot/session, nil/empty ids and non-reve
     "the plan must be reverse insertion order");
 });
 
-// (b) The production store shares the consent gate's audit table and uses
-// distinct outcome markers plus a conditional UPDATE so two concurrent undos
-// cannot both consume one batch. The card derives data-batch-id from an
-// explicit batch id and never mistakes a consent request id for one.
 h.staticTest("#2448 UndoStore persists to consent_audit with outcome markers and a conditional single-use consume; the UI sets data-batch-id from an explicit batch id, never a request id", function () {
   var src = h.readRepo(UNDO_STORE);
   var gate = h.readRepo(CONSENT_GATE);
@@ -239,9 +204,6 @@ h.staticTest("#2448 UndoStore persists to consent_audit with outcome markers and
     "the attribute must be derived from the resolver, not from the request id");
 });
 
-// (c) The transfer handler resolves a validated local target while keeping
-// the owner-or-admin rule and a sanitized, generic rejection. The shared-link
-// read path remains read-only and gates source bytes by role and download flag.
 h.staticTest("#2452 transfer_ownership ships with validated target, owner/admin authorization and sanitized rejection; shared-link read-only guards remain", function () {
   var src = h.readRepo(TRANSFER);
   var shared = h.readRepo(SHARED_LINK);
@@ -331,9 +293,6 @@ h.staticTest("#2452 transfer_ownership ships with validated target, owner/admin 
     "download-disabled test ships");
 });
 
-// (d) The collab DTO tests live in dto/dto_tests.rs (the child module Rust
-// actually loads) and pin allow_download, editable-role and grantee-domain
-// behavior as deterministic unit tests.
 h.staticTest("#2452 dto_tests.rs ships the allow_download / role / domain DTO tests under the loaded dto module", function () {
   var src = h.readRepo(DTO_TESTS);
 

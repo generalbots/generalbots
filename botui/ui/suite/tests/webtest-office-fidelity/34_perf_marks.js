@@ -1,21 +1,3 @@
-/**
- * [STATIC] deterministic guards for the #2459 office performance-mark dispatchers.
- * Every case reads real shipped source as text and FAILS if a hook, an allowlist,
- * the afterApply ordering or a report field is removed: no runtime claim, no
- * server, no browser, no cargo, no PII introduced here.
- *
- * Covered contracts:
- *   (a) gbPerfSignal maps save/export/slide/recalc to document CustomEvents and
- *       carries only a normalized app label (+ a known export format) — no ids
- *   (b) every shipped UI hook calls gbPerfSignal with the correct app/stage,
- *       guarded and placed on the success path only
- *   (c) the sheet recalc callback runs only after cells are applied and rendered
- *       inside a live range response; scroll/resize/format/sort pass no callback
- *   (d) report() exposes openToSave/openToExport/openToSlide/openToRecalc with
- *       noPii = true and no document/user fields
- *
- * All assertions are literal source substrings plus span/ordering checks.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -30,7 +12,6 @@ var GRID_EDITING = "botui/ui/suite/sheet/js/constants/04_grid_editing.js";
 var GRID_BOOT = "botui/ui/suite/sheet/js/constants/06_boot.js";
 var SHEET_SORT = "botui/ui/suite/sheet/js/modules-sheet-advanced/11_sort.js";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -38,7 +19,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Exact source span between two markers (exclusive of the end marker). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -50,7 +30,6 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** A field that must never reach a CustomEvent detail or a report entry. */
 var PII_FIELDS = ["docId", "resourceId", "token", "email", "userId", "tenantId", "fileName", "content:"];
 
 function absent(span, needle, msg) {
@@ -60,13 +39,9 @@ function absent(span, needle, msg) {
 
 function countOf(text, needle) { return text.split(needle).length - 1; }
 
-// (a) + (d) — one dispatcher contract plus its report surface, both shipped in
-// office-perf-marks.js. The closed allowlists guarantee a normalized label; the
-// detail literal and the report object must carry no document/user identity.
 h.staticTest("gbPerfSignal dispatch and report expose only normalized PII-free fields", function () {
   var src = h.readRepo(MARKS);
 
-  // Closed allowlists: only a known app label and a known format can be emitted.
   contains(MARKS, 'var NO_LABEL = "unknown";', "unknown fallback label exists");
   contains(MARKS, "var KNOWN_APPS = (", "app allowlist is declared");
   contains(MARKS, "var KNOWN_FORMATS = (", "format allowlist is declared");
@@ -75,7 +50,6 @@ h.staticTest("gbPerfSignal dispatch and report expose only normalized PII-free f
   contains(MARKS, "return KNOWN_FORMATS.indexOf(lower) !== -1 ? lower : NO_LABEL;",
     "formatLabel() only returns allowlisted formats");
 
-  // The four production stages map to document CustomEvents via a fixed table.
   var dispatch = between(MARKS, "global.gbPerfSignal = function (appId, stage, format) {",
     "global.GBOfficePerf = api;");
   var names = between(MARKS, "var names = {", "var name = names[stage];");
@@ -87,8 +61,6 @@ h.staticTest("gbPerfSignal dispatch and report expose only normalized PII-free f
   });
   h.assertEqual(countOf(names, ': "'), 5, "the stage map must have exactly five entries");
 
-  // Only the normalized label, the stage and (for exports) a normalized format
-  // are dispatched, through one CustomEvent on document.
   [
     "var detail = { appId: label(appId, 32), stage: stage };",
     'if (stage === "export" || stage === "exported") detail.format = formatLabel(format);',
@@ -103,8 +75,6 @@ h.staticTest("gbPerfSignal dispatch and report expose only normalized PII-free f
     absent(detail, field, "CustomEvent detail must not carry " + field);
   });
 
-  // Ordering: label() exists before the dispatcher, which precedes the exposed
-  // API object; inside, the names table precedes the guarded dispatch.
   var labelPos = src.indexOf("function label(value, maxLength) {");
   var dispatchPos = src.indexOf("global.gbPerfSignal = function (appId, stage, format) {");
   var apiPos = src.indexOf("global.GBOfficePerf = api;");
@@ -117,8 +87,6 @@ h.staticTest("gbPerfSignal dispatch and report expose only normalized PII-free f
   h.assert(mapPos !== -1 && detailPos !== -1 && sendPos !== -1 && mapPos < detailPos && detailPos < sendPos,
     "names table -> detail -> dispatchEvent must appear in that order");
 
-  // report(): the four required durations plus the no-PII declaration, and no
-  // document/user field in the whole report span.
   var report = between(MARKS, "function report() {", "var api = {");
   h.assert(report.indexOf("var result = { noPii: true, apps: {} };") !== -1,
     "report must declare noPii: true :: <" + report.slice(0, 200) + ">");
@@ -136,8 +104,6 @@ h.staticTest("gbPerfSignal dispatch and report expose only normalized PII-free f
   });
 });
 
-// (b) — every shipped dispatcher, exactly once, guarded, inside its success
-// path. Removing any one of these five hooks makes this case FAIL.
 h.staticTest("Every shipped office UI hook dispatches the correct app and stage", function () {
   var guard = 'if (typeof window.gbPerfSignal === "function")';
   var hooks = [
@@ -171,7 +137,6 @@ h.staticTest("Every shipped office UI hook dispatches the correct app and stage"
       hook.label + " hook must live inside its handler :: <" + span.slice(0, 200) + ">");
   });
 
-  // The three async hooks are fail-closed: success marker < dispatch < catch.
   hooks.slice(0, 3).forEach(function (hook) {
     var span = between(hook.path, hook.fn, hook.end);
     var success = span.indexOf(hook.success);
@@ -182,7 +147,6 @@ h.staticTest("Every shipped office UI hook dispatches the correct app and stage"
       hook.label + " must dispatch only after a successful response :: <" + span.slice(0, 260) + ">");
   });
 
-  // The two synchronous signals are invoked from a real UI transition/edit path.
   contains(GRID_GEOMETRY, "D.markSheetRecalc = markSheetRecalc;",
     "the recalc mark helper is exported for the grid edit paths");
   var refresh = between(SLIDES_EVENTS, "window.refreshSlideView = function (slideIndex) {",
@@ -193,8 +157,6 @@ h.staticTest("Every shipped office UI hook dispatches the correct app and stage"
     "the slide mark must run when a slide view (including thumbnails) refreshes");
 });
 
-// (c) — the recalc mark is a callback on a live range response: cells applied,
-// render done, callback before any catch; passive fetches never pass it.
 h.staticTest("Sheet recalc mark fires only after cells are applied and rendered", function () {
   var rr = between(GRID_GEOMETRY, "VirtualGrid.requestRange = function (afterApply) {",
     "VirtualGrid.renderRowHeaders = function (range) {");
@@ -217,7 +179,6 @@ h.staticTest("Sheet recalc mark fires only after cells are applied and rendered"
   h.assertEqual(countOf(rr, "afterApply();"), 1, "requestRange must invoke the callback exactly once");
   absent(rr.slice(failure), "afterApply", "the recalc callback must never run on a failed fetch");
 
-  // Passive range fetches must not emit a recalc mark.
   function passive(path, start, end, call, label) {
     var span = between(path, start, end);
     h.assert(span.indexOf(call) !== -1, label + " must still refresh a range :: <" + span.slice(0, 200) + ">");
@@ -233,8 +194,6 @@ h.staticTest("Sheet recalc mark fires only after cells are applied and rendered"
   passive(SHEET_SORT, "function reloadFromServer() {",
     "function openMenu(col, anchor) {", "g.requestRange();", "sort");
 
-  // The only two paths that opt in are an accepted cell write and an accepted
-  // formula-bar edit, both after the server confirmed the change.
   var edit = between(GRID_EDITING, "VirtualGrid.onCellBlur = function (e) {",
     "VirtualGrid.onCellKeyDown = function (e) {");
   var okEdit = edit.indexOf("if (res && res.success) {");

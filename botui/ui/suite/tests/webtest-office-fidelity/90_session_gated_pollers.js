@@ -1,37 +1,3 @@
-/**
- * #2943 — deterministic static guard for the unauthenticated-app-sweep fix.
- *
- * A real 67-app open/close sweep on a tab with no session produced 1,117
- * console 401s because every app that loads the shared collaboration modules
- * armed its own periodic authenticated poller (unread badge, @mentions feed,
- * presence heartbeat, conflict watch) with no session at all. The fix puts ONE
- * session gate at the scheduler used by all of them, in the shared module that
- * loads before every consumer:
- *
- *   botui/ui/suite/js/collab-comments/01_helpers.js
- *     hasSession()  — window.getGBAccessToken() is the single authority
- *     schedule(fn, ms) — no token -> no timer, no request, one localized hint
- *
- * This guard pins both halves so neither can silently regress:
- *   (1) the gate short-circuits BEFORE the immediate poll and setInterval;
- *   (2) every collab/mentions/actions poller registers through that gate, with
- *       no raw timer left in the poller modules — including the two chat
- *       actions/pending pollers (60_computer_use.js, 61_terminal_use.js).
- *
- * Non-vacuity: GB_COLLAB_POLL_GATE_PROBE_ROOT may point at a /tmp tree holding
- * a mutated copy named 01_helpers.js (gate removed); that makes case (1) FAIL.
- * GB_CHAT_POLL_GATE_PROBE_ROOT may point at a /tmp tree holding a mutated
- * 60_computer_use.js (raw setInterval); that makes the chat-poller case FAIL.
- * Follow-up (same issue): non-collab apps still emitted guaranteed-401 fetches
- * from an unauthenticated tab. The fix puts ONE more gate in the central
- * security-bootstrap fetch interceptor that every suite fetch() passes through:
- * no getGBAccessToken() -> no network request for a same-origin private API,
- * while /api/product, /api/i18n/*, /api/auth and /api/client-errors stay public.
- * The sign-in toast is still the one owned by GBCollabPollScheduler.
- *
- * No server, browser, cargo or i18n change is involved; the driver owns live
- * UAT, issue closure and CI deployment.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -112,8 +78,6 @@ h.staticTest("#2943 the shared scheduler gates every poll on a live session befo
   contains(src, "window.GBCollabPollScheduler = { hasSession: hasSession, schedule: schedule };",
     "the scheduler must be exported for consumers that load after the helpers");
 
-  // Verbatim body of the scheduler. The gate is the mutation-probe target:
-  // removing it must make this case FAIL.
   var schedule = span(src, "function schedule(fn, ms) {", "\n  }");
   h.assert(schedule.length > 120, "non-vacuity: scheduler body must be substantial, got " + schedule.length);
   var flat = schedule.replace(/\s/g, "");
@@ -190,7 +154,6 @@ h.staticTest("#2943 the presence heartbeat and conflict watch register only thro
 h.staticTest("#2943 no unguarded periodic authenticated registration remains in the collab pollers", function () {
   var dir = path.join(h.REPO_DIR, "botui", "ui", "suite", "js", "collab-comments");
   var files = fs.readdirSync(dir).filter(function (name) {
-    // 01_helpers.js owns the single gated timer; every consumer is gated.
     return /\.js$/.test(name) && name !== "01_helpers.js";
   });
   h.assert(files.length >= 2, "non-vacuity: expected the shipped collab-comments consumers");
@@ -217,8 +180,6 @@ h.staticTest("#2943 the chat browser/terminal action pollers arm only through th
     "no raw timer may arm the browser actions/pending poll");
   h.assertEqual(countIn(terminal, "setInterval("), 0,
     "no raw timer may arm the terminal actions/pending poll");
-  // The gate may be loaded lazily on a chat-only tab, but only the shared
-  // helper may supply it — never a locally re-implemented session check.
   contains(browser, '"/suite/js/collab-comments/01_helpers.js";',
     "the browser poller must bootstrap the shared gate, not a local one");
   contains(terminal, '"/suite/js/collab-comments/01_helpers.js";',
@@ -261,8 +222,6 @@ h.staticTest("#2943 follow-up one central fetch gate drops guaranteed-401 reques
   absent(gate, "GBToasts", "the central gate must not emit a second toast");
   absent(gate, "showPollHintOnce", "the single hint stays owned by GBCollabPollScheduler");
 
-  // HTMX issues XHR, which the fetch interceptor never sees: private API
-  // requests must be cancelled at htmx:configRequest when no session exists.
   var htmxFn = span(src, "document.addEventListener(\"htmx:configRequest\", function (event) {",
     "\n      });");
   contains(htmxFn.replace(/\s/g, ""),

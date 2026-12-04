@@ -1,18 +1,4 @@
 "use strict";
-/**
- * 12_blocks.js - Activity block shell and registry.
- *
- * Server event contract (gb.activity):
- * { gb_event:true, type:"CUSTOM", data:{ name:"gb.activity", payload:{
- *   id, kind, status:"started"|"completed"|"failed"|"needs_input",
- *   summary:{...}, error? }}}
- *
- * The same id arrives twice (started -> completed/failed). Update in place.
- * Activities of a turn group into one stack above the answer text.
- * Renderers per kind live in 12a_block_kinds.js, the live frame handler and
- * the workspace run block in 12b_block_live.js, attachment cards and the
- * answer toolbar in 12b_blocks_activity.js.
- */
 (function () {
 var A = window.GBAssistant;
 var I = window.GBIcon || function () { return ""; };
@@ -20,7 +6,6 @@ function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").repla
 function fmtBytes(b) { return A.fmtBytes(b || 0); }
 function t(ptT, enT) { return A.locale && A.locale.startsWith("pt") ? ptT : enT; }
 
-/* ---- Status mapping ---- */
 function mapStatus(s) {
     if (s === "started") { return "running"; }
     if (s === "completed") { return "done"; }
@@ -40,7 +25,6 @@ function countHtml(text) {
     return text ? '<span class="gb-block-count">' + esc(text) + '</span>' : "";
 }
 
-/* ---- Generic block shell ---- */
 function block(opts) {
     var status = opts.status || "done";
     var openByDefault = opts.open !== undefined ? opts.open : (status === "running" || status === "needs-you");
@@ -75,7 +59,6 @@ function noteRow(text, tone) {
     return '<div class="gb-block-row gb-block-note' + (tone ? " gb-block-note--" + tone : "") + '"><span class="gb-block-row-value">' + esc(text) + '</span></div>';
 }
 
-/* ---- File types: icon and a short mono badge (PDF, XLS, DOC...) ---- */
 var TYPES = [
     ["image", "IMG", "jpg jpeg png gif webp bmp svg ico"],
     ["pdf", "PDF", "pdf"],
@@ -102,7 +85,6 @@ function fileIcon(name) {
     if (kind === "code") { return "terminal"; }
     return "file";
 }
-/** Class that tints a file icon or badge with a state token by type. */
 function fileTint(name) { return "gb-ft--" + fileType(name).kind; }
 function fileBadge(name) {
     var type = fileType(name);
@@ -120,14 +102,12 @@ function updateBlockStatus(el, newStatus) {
     if (chip) { chip.outerHTML = chipHtml(newStatus); }
 }
 
-/* Shared helpers for the split block modules. */
 A._blk = {
     esc: esc, t: t, fmtBytes: fmtBytes, mapStatus: mapStatus, statusLabel: statusLabel,
     block: block, row: row, noteRow: noteRow, chipHtml: chipHtml,
     fileIcon: fileIcon, fileBadge: fileBadge, updateStatus: updateBlockStatus
 };
 
-/* ---- Registry ---- */
 A.setPermissionActivityStatus = function (requestId, status) {
     document.querySelectorAll(".gb-block[data-permission-id]").forEach(function (el) {
         if (el.dataset.permissionId === requestId) { updateBlockStatus(el, status); }

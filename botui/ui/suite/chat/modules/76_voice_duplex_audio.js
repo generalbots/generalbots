@@ -1,10 +1,3 @@
-/* chat/modules/76_voice_duplex_audio.js — microphone and playback plumbing.
- *
- * Owns the Web Audio graph for duplex voice: AudioWorklet capture (with a
- * ScriptProcessor fallback), linear resampling to 16-bit mono 16 kHz, and
- * queued PCM playback of the assistant frames. 76_voice_duplex.js owns the
- * protocol and barge-in state; this module only moves samples.
- */
 "use strict";
 
 (function () {
@@ -71,7 +64,7 @@
 
   function stopPlayback() {
     (a.sources || []).forEach(function (source) {
-      try { source.stop(); } catch (e) { /* already ended */ }
+      try { source.stop(); } catch (e) {   }
     });
     a.sources = [];
     a.playAt = 0;
@@ -82,18 +75,18 @@
       try {
         a.worklet.port.onmessage = null;
         a.worklet.disconnect();
-      } catch (e) { /* already disconnected */ }
+      } catch (e) {   }
       a.worklet = null;
     }
     if (a.processor) {
       try {
         a.processor.onaudioprocess = null;
         a.processor.disconnect();
-      } catch (e) { /* already disconnected */ }
+      } catch (e) {   }
       a.processor = null;
     }
     if (a.micSource) {
-      try { a.micSource.disconnect(); } catch (e) { /* already disconnected */ }
+      try { a.micSource.disconnect(); } catch (e) {   }
       a.micSource = null;
     }
     if (a.stream) {
@@ -101,7 +94,7 @@
       a.stream = null;
     }
     if (a.micCtx) {
-      try { a.micCtx.close(); } catch (e) { /* already closed */ }
+      try { a.micCtx.close(); } catch (e) {   }
       a.micCtx = null;
     }
   }
@@ -116,7 +109,7 @@
       a.playCtx = new Ctx();
     }
     if (a.playCtx.state === "suspended" && typeof a.playCtx.resume === "function") {
-      a.playCtx.resume().catch(function () { /* autoplay policy */ });
+      a.playCtx.resume().catch(function () {   });
     }
     return a.playCtx;
   }
@@ -148,7 +141,6 @@
         if (index >= 0) a.sources.splice(index, 1);
       };
     } catch (e) {
-      // Playback failure must not silence the session; the next frame retries.
     }
   }
 
@@ -168,7 +160,7 @@
     }
     var url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "application/javascript" }));
     return ctx.audioWorklet.addModule(url).then(function () {
-      try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
+      try { URL.revokeObjectURL(url); } catch (e) {   }
       var node = new window.AudioWorkletNode(ctx, WORKLET_NAME, {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -222,7 +214,7 @@
       var Ctx = window.AudioContext || window.webkitAudioContext;
       a.micCtx = new Ctx();
       if (a.micCtx.state === "suspended" && typeof a.micCtx.resume === "function") {
-        a.micCtx.resume().catch(function () { /* autoplay policy */ });
+        a.micCtx.resume().catch(function () {   });
       }
       a.resample = { phase: 0, last: 0 };
       a.micSource = a.micCtx.createMediaStreamSource(stream);
@@ -237,7 +229,7 @@
     stopPlayback();
     a.onSamples = null;
     if (a.playCtx) {
-      try { a.playCtx.close(); } catch (e) { /* already closed */ }
+      try { a.playCtx.close(); } catch (e) {   }
       a.playCtx = null;
     }
   }

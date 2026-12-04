@@ -1,16 +1,11 @@
 
-// Agent preview window (#1584 follow-up): one surface for everything the
-// workspace produces. PDFs and images reload every 3s while the file is still
-// being written; HTML is re-rendered as it is built; text/CSV/media use their
-// native renderer. Polling stops when the window closes or the file has been
-// stable for a few cycles.
 
 (function (window, document) {
   "use strict";
   var N = (document.__gb_mod_preview_window = {});
   var POLL_MS = 3000;
   var STABLE_CYCLES = 3;
-  var MAX_POLLS = 200; // ~10 minutes
+  var MAX_POLLS = 200;  
 
   var state = {
     conversation: "",
@@ -100,7 +95,6 @@
       try {
         URL.revokeObjectURL(state.objectUrl);
       } catch (e) {
-        /* already revoked */
       }
       state.objectUrl = null;
     }
@@ -145,7 +139,6 @@
     table.className = "gb-preview-table";
     rows.forEach(function (line, index) {
       var tr = document.createElement("tr");
-      // Simple comma split: a preview, not a CSV parser.
       line.split(",").forEach(function (cell) {
         var node = document.createElement(index === 0 ? "th" : "td");
         node.textContent = cell.replace(/^"|"$/g, "");
@@ -166,8 +159,6 @@
       var html = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
       var frame = document.createElement("iframe");
       frame.className = "gb-preview-frame";
-      // Generated pages are untrusted: scripts may run, but in an isolated
-      // origin (no allow-same-origin) so they cannot touch the app.
       frame.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-modals");
       frame.srcdoc = html;
       body.appendChild(frame);
@@ -217,8 +208,6 @@
       return;
     }
 
-    // Office documents have no browser renderer. Show the file itself with
-    // its size and a working download instead of a dead error.
     var card = document.createElement("div");
     card.className = "gb-preview-filecard";
     var icon = document.createElement("div");

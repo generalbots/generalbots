@@ -1,7 +1,4 @@
 "use strict";
-/* Sheet grid keyboard model (#2493). Extends — never replaces — the existing
-   arrow/edit behaviour with the full spreadsheet map: data-edge jumps, page
-   moves, row/column selection, range extension, F2 and type-to-edit. */
 
 (function () {
   var D = window.SheetDefaults;
@@ -20,8 +17,6 @@
     return !!(data && ((data.value != null && String(data.value) !== "") || data.formula));
   }
 
-  // Nearest populated cell beyond the cursor in a direction, or the sheet edge.
-  // Only the loaded cell Map is scanned (never the 1M x 16K address space).
   function dataEdge(g, row, col, direction) {
     var found = null;
     try {
@@ -54,9 +49,6 @@
     return { row: row, col: (g.totalCols || 1) - 1 };
   }
 
-  // Ctrl+End must land on the bottom-right of the USED range. The nominal
-  // last row of a virtual sheet is ~1M rows away, which is useless to a
-  // keyboard user and looked like a hang while the grid caught up (#2493).
   function dataExtent(g) {
     var maxRow = -1;
     var maxCol = -1;
@@ -150,8 +142,6 @@
       return;
     }
     if (editing) {
-      // Commit on Enter/Tab as the original editor did: blur fires onCellBlur,
-      // then move the selection. F2 is the explicit edit key, Escape cancels.
       if (key === "Enter" || key === "Tab") {
         e.preventDefault();
         cell.blur();
@@ -287,8 +277,6 @@
     }
   };
 
-  // Every ordinary selection (mouse, deep link, keyboard) resets the range
-  // anchor; Ctrl+Shift+arrow restores its saved anchor after setRange().
   var originalSelectCell = VirtualGrid.selectCell;
   if (typeof originalSelectCell === "function") {
     VirtualGrid.selectCell = function (row, col, preventScroll) {
@@ -297,7 +285,6 @@
     };
   }
 
-  // Keep the prototype copy used by per-window grids (#2270) in sync.
   if (D.GridProto) {
     D.GridProto.handleGridKeyDown = VirtualGrid.handleGridKeyDown;
     if (typeof VirtualGrid.selectCell === "function") D.GridProto.selectCell = VirtualGrid.selectCell;

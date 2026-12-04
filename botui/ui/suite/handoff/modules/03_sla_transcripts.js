@@ -1,4 +1,3 @@
-/* Handoff app — module 3/5: SLA, transcripts and CSAT detail tables (split from handoff/handoff.js for #1731) */
 
 (function (app) {
 'use strict';

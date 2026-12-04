@@ -1,4 +1,3 @@
-// Theme management
 function initTheme() {
     const savedTheme = localStorage.getItem("theme") || "light";
     document.documentElement.setAttribute("data-theme", savedTheme);
@@ -19,7 +18,6 @@ function updateThemeIcon(theme) {
     icon.textContent = theme === "light" ? "🌙" : "☀️";
 }
 
-// Check if in development mode
 async function checkDevMode() {
     try {
         const response = await fetch("/api/auth/mode");
@@ -31,11 +29,9 @@ async function checkDevMode() {
             document.body.style.paddingTop = "2.5rem";
         }
     } catch (err) {
-        // Ignore - assume production mode
     }
 }
 
-// Load enabled OAuth providers
 async function loadOAuthProviders() {
     const loadingEl = document.getElementById("oauth-loading");
     const buttonsEl = document.getElementById("oauth-buttons");
@@ -50,7 +46,6 @@ async function loadOAuthProviders() {
         if (data.providers && data.providers.length > 0) {
             buttonsEl.style.display = "grid";
 
-            // Show buttons for enabled providers
             data.providers.forEach((provider) => {
                 const btn = document.getElementById(
                     "btn-" + provider.id,
@@ -60,7 +55,6 @@ async function loadOAuthProviders() {
                 }
             });
 
-            // Check if any buttons are visible
             const visibleButtons =
                 buttonsEl.querySelectorAll("a:not(.hidden)");
             if (visibleButtons.length === 0) {
@@ -73,7 +67,6 @@ async function loadOAuthProviders() {
     } catch (err) {
         console.error("Failed to load OAuth providers:", err);
         loadingEl.style.display = "none";
-        // Show all buttons as fallback (they'll redirect to error page if not configured)
         buttonsEl.style.display = "grid";
         buttonsEl.querySelectorAll("a").forEach((btn) => {
             btn.classList.remove("hidden");
@@ -81,13 +74,11 @@ async function loadOAuthProviders() {
     }
 }
 
-// Initialize
 document.addEventListener("DOMContentLoaded", () => {
     initTheme();
     checkDevMode();
     loadOAuthProviders();
 
-    // Handle form validation
     const form = document.getElementById("login-form");
     form.addEventListener("submit", (e) => {
         const email = document.getElementById("email").value;
@@ -101,16 +92,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
-// Show error message
 function showError(message) {
     const container = document.getElementById("message-container");
     container.innerHTML = `<div class="error-message">${message}</div>`;
 }
 
-// Handle HTMX events
 document.body.addEventListener("htmx:afterRequest", (event) => {
     if (event.detail.xhr.status === 200) {
-        // Check if we got a redirect header
         const redirect =
             event.detail.xhr.getResponseHeader("HX-Redirect");
         if (redirect) {

@@ -1,10 +1,3 @@
-/* Drive preview — renderers for CSV, JSON, code, logs and Markdown (#2105).
- *
- * Every renderer appends into the body element of the shared preview shell
- * (08_preview.js) and never builds the shell itself. HTML is produced from
- * escaped text only: the tokenizers in 08_preview_parse.js escape every
- * token, and Markdown still goes through sanitizeHtml().
- */
 "use strict";
 
 var PREVIEW_ROW_LIMIT = 500;
@@ -58,8 +51,6 @@ function drivePreviewNoticeBar(notes, buttons) {
   return bar;
 }
 
-/* Saves an already-fetched blob, honouring the desktop Save dialog when the
- * shell provides it (same behaviour as downloadFile in 02_api.js). */
 function drivePreviewSaveBlob(blob, fileName) {
   if (!blob) {
     if (typeof showNotification === "function") showNotification("Nothing to download", "error");
@@ -107,7 +98,6 @@ function renderDrivePreviewMessage(body, message) {
   return box;
 }
 
-/* Rendered view + lazily created raw view, driven by one toggle button. */
 function drivePreviewAttachRawToggle(body, rawText, renderedEl, labels) {
   var texts = labels || {};
   var rawEl = drivePreviewElement("pre", "gb-preview-raw", rawText);
@@ -239,7 +229,6 @@ function drivePreviewCopy(text, button) {
       return;
     }
   } catch (err) {
-    // fall through to the textarea fallback
   }
   gbCopyText(text).then(function (copied) {
     if (copied) done();

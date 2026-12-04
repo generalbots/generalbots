@@ -1,14 +1,7 @@
-/* Goals app — module 1/6: state and shared helpers (split from goals/goals.js for #1731)
-   =============================================================================
-   GOALS/OKR MODULE - Objectives & Key Results
-   ============================================================================= */
 
 (function (app) {
   "use strict";
 
-  // =============================================================================
-  // STATE
-  // =============================================================================
 
   const state = {
     currentView: "dashboard",
@@ -21,9 +14,6 @@
     },
   };
 
-  // =============================================================================
-  // UTILITIES
-  // =============================================================================
 
   function escapeHtml(value) {
     if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
@@ -45,14 +35,6 @@
     }
   }
 
-  /**
-   * Turns a value that reached the UI as data into readable text (#1979).
-   * Objectives, key results and run values are authored by API callers and
-   * agents, so a description or a value can arrive as a JSON object, a JSON
-   * string or a plain scalar. The UI must show that as words, never as raw
-   * JSON: `{ "owner": "ana", "quarter": "Q3" }` becomes
-   * `owner: ana · quarter: Q3`.
-   */
   function humanizeText(value) {
     if (value === null || value === undefined) return "";
     if (typeof value === "number" || typeof value === "boolean") return String(value);
@@ -73,7 +55,6 @@
       try {
         return humanizeText(JSON.parse(text));
       } catch {
-        // Not JSON after all — show the text itself.
       }
     }
     return text;

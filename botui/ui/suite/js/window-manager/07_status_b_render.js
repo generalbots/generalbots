@@ -1,4 +1,3 @@
-/* Split from 07_status.js for #2305 (450-line limit): rendering and status operations. */
 (function (window) {
   "use strict";
   var _I = window.__GBStatusInternal || {};
@@ -26,8 +25,6 @@
       primary.setAttribute("data-state", data.state);
       primary.setAttribute("aria-live", data.state === "error" ? "assertive" : "polite");
       var primaryHelp = data.detail ? data.text + " — " + data.detail : data.text;
-      // When the app supplied a description, that is the useful hover text;
-      // don't let the generic state key overwrite it with just "Ready".
       applyHelp(primary, primaryHelp, data.detail ? "" : (data.helpKey || ""));
     }
 
@@ -119,8 +116,6 @@
       appId: id,
       windowId: id,
       action: action || "set",
-      // Marks events produced by the manager itself; listeners must ignore
-      // these to avoid a set → event → set feedback loop.
       source: "window-manager",
     });
     ["gb:status:" + id, "gb:status-changed:" + id, "gb:status"].forEach(function (name) {

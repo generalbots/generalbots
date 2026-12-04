@@ -1,7 +1,4 @@
 "use strict";
-/* Slides diagram authoring — local inline SVG icon library (#2488).
- * Every glyph is vendored path data: no CDN, no fetch. `currentColor` lets the
- * deck theme recolour icons; each SVG carries a <title> for alt text. */
 
 var SD_ICONS = [
   { id: "check", key: "slides-diagrams-icon-check", fallback: "Check", words: "tick ok done", d: "M20 6 9 17l-5-5" },

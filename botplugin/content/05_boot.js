@@ -1,5 +1,3 @@
-/* General Bots content script — module 5/5: runtime messages and boot
-   Split from botplugin/content.js for #1731. Loaded last by manifest.json. */
 (function () {
   "use strict";
 
@@ -54,6 +52,5 @@
 
   setTimeout(GB.init, 2000);
 
-  // The parts registry is only needed while the modules above are loading.
   delete globalThis.__gbContent;
 })();

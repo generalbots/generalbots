@@ -1,6 +1,3 @@
-/* Slides Insert hub — RUNTIME invariants from the four shipped IIFEs (#2428).
- * STATIC blocks only assert source/catalog facts; they never claim a runtime
- * result. Fake DOM nodes are host stubs, never copies of production logic. */
 "use strict";
 
 var h = require("./00_harness");
@@ -27,7 +24,6 @@ function selectedCards() {
   }).map(function (card) { return card.dataset.itemId; }).join(",");
 }
 
-// ── RUNTIME: shipped surface + catalog ────────────────────────────────────
 test("RUNTIME: four shipped modules expose their real helper surfaces", function () {
   ["siT", "siFind", "siLabel", "siMatches", "siItemsFor", "siRemember",
     "siFavorites"].forEach(function (name) {
@@ -120,7 +116,6 @@ test("RUNTIME: unknown recent ids are ignored and favourites toggle both ways", 
   assert(s.siItemsFor("reuse", "").length === 0, "reuse must start empty in the catalog");
 });
 
-// ── RUNTIME: dialog shell, grid, keyboard ─────────────────────────────────
 test("RUNTIME: open() builds an accessible, focus-managed dialog", function () {
   env.reset();
   var host = doc.createElement("div");
@@ -280,7 +275,6 @@ test("RUNTIME: init adopts the legacy button and binds the Ctrl+Alt+I shortcut",
   hub.close();
 });
 
-// ── RUNTIME: placement helpers (pure parts) ───────────────────────────────
 test("RUNTIME: typeOf maps insert kinds onto the existing element API", function () {
   var expected = {
     image: "image", video: "image", chart: "chart", table: "table",
@@ -345,7 +339,6 @@ test("RUNTIME: image extras are cached locally and applied to the canvas image",
   hub.close();
 });
 
-// ── STATIC: source/catalog facts, never runtime claims ────────────────────
 test("STATIC: shipped insert modules use no CDN, innerHTML or legacy modal posts", function () {
   h.MODULE_RELS.forEach(function (rel) {
     var src = h.readSuite(rel);
@@ -380,9 +373,6 @@ test("STATIC: every shipped slides-insert key exists in all eight catalogs", fun
   });
 });
 
-// ── STATIC SCOPE-GAPS: real, documented limits of the shipped code ────────
-// These are source facts only. They are NOT runtime results and NOT claims
-// that the corresponding issue acceptance item is complete.
 test("STATIC SCOPE-GAP: legacy per-type modal removal is backend-deferred", function () {
   var actions = h.readSuite("slides/modules/12_insert_actions.js");
   assert(actions.indexOf("SlidesInsertHub.adoptLegacy = function") >= 0,

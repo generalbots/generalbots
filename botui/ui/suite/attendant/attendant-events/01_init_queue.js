@@ -1,14 +1,10 @@
 
-            // =====================================================================
-            // Initialization
-            // =====================================================================
             (function(){ var __cb = async () => {
                 await checkCRMEnabled();
                 setupEventListeners();
             }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
 
             async function checkCRMEnabled() {
-                // CRM is now enabled by default
                 try {
                     const response = await fetch(
                         `${API_BASE}/api/attendance/attendants`,
@@ -18,30 +14,25 @@
                     if (response.ok && Array.isArray(data)) {
                         attendants = data;
                         if (attendants.length > 0) {
-                            // Set current attendant (first one for now, should come from auth)
                             currentAttendantId = attendants[0].attendant_id;
                             document.getElementById(
                                 "attendantName",
                             ).textContent = attendants[0].attendant_name;
                         } else {
-                            // No attendants configured, use default
                             document.getElementById(
                                 "attendantName",
                             ).textContent = "Agent";
                         }
                     } else {
-                        // API error, use default
                         document.getElementById(
                             "attendantName",
                         ).textContent = "Agent";
                     }
 
-                    // Always load queue and connect WebSocket - CRM enabled by default
                     await loadQueue();
                     connectWebSocket();
                 } catch (error) {
                     console.error("Failed to load attendants:", error);
-                    // Still enable the console with default settings
                     document.getElementById("attendantName").textContent = "Agent";
                     await loadQueue();
                     connectWebSocket();
@@ -49,21 +40,18 @@
             }
 
             function showCRMDisabled() {
-                // Kept for backwards compatibility but no longer used by default
                 document.getElementById("crmDisabled").classList.add("active");
                 document.getElementById("crmDisabled").style.display = "flex";
                 document.getElementById("mainLayout").style.display = "none";
             }
 
             function setupEventListeners() {
-                // Chat input auto-resize
                 const chatInput = document.getElementById("chatInput");
                 chatInput.addEventListener("input", function () {
                     this.style.height = "auto";
                     this.style.height = Math.min(this.scrollHeight, 120) + "px";
                 });
 
-                // Send on Enter (without Shift)
                 chatInput.addEventListener("keydown", (e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
@@ -81,9 +69,6 @@
                 });
             }
 
-            // =====================================================================
-            // Queue Management
-            // =====================================================================
             async function loadQueue() {
                 try {
                     const response = await fetch(
@@ -111,7 +96,6 @@
 
                 emptyState.style.display = "none";
 
-                // Sort by priority and waiting time
                 conversations.sort((a, b) => {
                     if (b.priority !== a.priority)
                         return b.priority - a.priority;
@@ -204,18 +188,14 @@
                 });
             }
 
-            // =====================================================================
-            // Conversation Selection & Chat
-            // =====================================================================
             async function selectConversation(sessionId) {
                 currentSessionId = sessionId;
-                conversationHistory = []; // Reset history for new conversation
+                conversationHistory = [];  
                 const conv = conversations.find(
                     (c) => c.session_id === sessionId,
                 );
                 if (!conv) return;
 
-                // Update UI
                 document
                     .querySelectorAll(".conversation-item")
                     .forEach((item) => {
@@ -232,7 +212,6 @@
                     "none";
                 document.getElementById("activeChat").style.display = "flex";
 
-                // Update header
                 document.getElementById("customerAvatar").textContent =
                     (conv.user_name || "A")[0].toUpperCase();
                 document.getElementById("customerName").textContent =
@@ -242,19 +221,15 @@
                 document.getElementById("customerChannel").className =
                     `channel-tag channel-${conv.channel.toLowerCase()}`;
 
-                // Show customer details
                 document.getElementById("customerDetails").style.display =
                     "block";
                 document.getElementById("detailEmail").textContent =
                     conv.user_email || "-";
 
-                // Load messages
                 await loadMessages(sessionId);
 
-                // Load AI insights
                 await loadInsights(sessionId);
 
-                // Populate customer details + tags from the real session record
                 try {
                     const sessionResp = await fetch(
                         `${API_BASE}/api/attendant/sessions/${encodeURIComponent(sessionId)}`,
@@ -295,10 +270,8 @@
                     console.warn("Failed to load customer details", e);
                 }
 
-                // Load previous conversations for this customer
                 loadHistoricalConversation(sessionId);
 
-                // Assign to self if unassigned
                 if (!conv.assigned_to && currentAttendantId) {
                     await assignConversation(sessionId, currentAttendantId);
                 }

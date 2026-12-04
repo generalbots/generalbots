@@ -1,17 +1,3 @@
-/**
- * SECURITY BOOTSTRAP - Centralized Authentication Engine
- *
- * This file MUST be loaded IMMEDIATELY after HTMX and BEFORE any other scripts.
- * It provides a unified security mechanism for ALL apps in the suite.
- *
- * Features:
- * - Automatic Authorization header injection for ALL HTMX requests
- * - Fetch API interception for ALL fetch() calls
- * - XMLHttpRequest interception for legacy code
- * - Token refresh handling
- * - Session management
- * - Centralized auth state
- */
 
 (function (window, document) {
   "use strict";
@@ -19,11 +5,6 @@
   var S = (N.s = { _accessToken: null, _refreshToken: null, _tokenExpires: null, _sessionId: null, _userData: null });
    gbLog.debug("[GBSecurity] Loading...");
 
-  // SECURITY: Tokens stored in closure variables instead of
-  // localStorage/sessionStorage to prevent XSS-based exfiltration
-  // (Issue #575). Access token lives in memory only and is NOT
-  // accessible via window.GBSecurity or DevTools console.
-  // Refresh token uses sessionStorage only (cleared on tab close).
 
   var AUTH_KEYS = {
     ACCESS_TOKEN: "gb-access-token",
@@ -40,16 +21,9 @@
     initialized: false,
 
     getToken: function () {
-      // Fresh SSO/login JWTs land in localStorage (suite-sso hop) or
-      // management_token (chat ?token= capture); a stale sessionStorage
-      // copy from a previous login must never shadow them — otherwise
-      // CRM/Drive silently degrade to anonymous and grids come back empty.
       return (
         S._accessToken ||
         localStorage.getItem("gb-access-token") ||
-        // #3042 — the suite keeps the live JWT in `gb-ws-token`; without this
-        // fallback a refreshed page had no token at all, so the client gate
-        // fabricated 401s and private fetches went out anonymous.
         localStorage.getItem("gb-ws-token") ||
         localStorage.getItem("management_token") ||
         sessionStorage.getItem("gb-access-token") ||
@@ -90,22 +64,16 @@
       } else {
         S._tokenExpires = null;
       }
-      // Store access token in sessionStorage as fallback for page-navigation
-      // survival. Primary storage is the closure (_accessToken) for XSS
-      // protection (Issue #575). SessionStorage is cleared on tab close.
       if (accessToken) {
         sessionStorage.setItem(AUTH_KEYS.ACCESS_TOKEN, accessToken);
       } else {
         sessionStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);
       }
-      // Store refresh token in sessionStorage for cross-page navigation
-      // (cleared when tab closes).
       if (refreshToken) {
         sessionStorage.setItem(AUTH_KEYS.REFRESH_TOKEN, refreshToken);
       } else {
         sessionStorage.removeItem(AUTH_KEYS.REFRESH_TOKEN);
       }
-      // Store persistent flag to know if session is "remembered"
       if (persistent) {
         sessionStorage.setItem("gb-persistent", "1");
       } else {
@@ -157,18 +125,14 @@
       S._tokenExpires = null;
       S._sessionId = null;
       S._userData = null;
-      // Clean up any residual sessionStorage items
       Object.keys(AUTH_KEYS).forEach(function (key) {
         sessionStorage.removeItem(AUTH_KEYS[key]);
       });
       sessionStorage.removeItem("gb-persistent");
-      // Cloud management tokens must also go — otherwise the chat
-      // re-authenticates as the previous user after logout.
       localStorage.removeItem("management_token");
       localStorage.removeItem("management_email");
       localStorage.removeItem("management_name");
       localStorage.removeItem("management_is_admin");
-      // Clear per-bot chat session caches
       var i = 0, keys = [];
       for (i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
@@ -197,10 +161,6 @@
       return headers;
     },
 
-    // Public endpoints that must NEVER carry a stale Bearer token.  A
-    // previous-login token is expired/foreign and the server rejects it
-    // with 401, which kills the bot-public check and cascades into a
-    // 10× concurrent-redirect freeze.
     isPublicEndpoint: function (url) {
       if (typeof url !== "string") return false;
       return (
@@ -212,9 +172,6 @@
       );
     },
 
-    // Credentials must never leak to third-party origins (weather, maps,
-    // analytics, user-supplied URLs). Only same-origin API calls get the
-    // bearer token and session id.
     isSameOrigin: function (url) {
       if (typeof url !== "string" || url.length === 0) return false;
       try {
@@ -228,10 +185,6 @@
       if (window.__BOT_IS_PUBLIC__) return;
       console.warn("[GBSecurity] Unauthorized response from:", url);
 
-      // Fresh visit with NO token anywhere — every page-load fires ~10 API
-      // calls that return 401 before the bot-public check / login flow can
-      // supply a token. Suppress ALL redirects in this state to prevent the
-      // concurrent-redirect cascade that freezes the page.
       if (
         !S._accessToken &&
         !localStorage.getItem("gb-access-token") &&
@@ -242,9 +195,6 @@
         return;
       }
 
-      // Cosmetic / pre-init endpoints that can legitimately return 401
-      // before session initialisation. The frontend has fallbacks for all
-      // of them so there is never a reason to bounce to login.
       if (
         typeof url === "string" &&
         (/\/api\/apps\/catalog/.test(url) ||

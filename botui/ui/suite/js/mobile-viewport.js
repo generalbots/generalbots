@@ -1,6 +1,4 @@
 "use strict";
-/* Mobile viewport bridge (#2516): publishes visualViewport as --gb-vv-height,
-   --gb-vv-bottom (keyboard inset) and --gb-vv-top; consumers stay declarative. */
 const MobileViewport = (() => {
   let started = false, frame = 0, keyIdle = 0, keyState = false;
 
@@ -8,7 +6,6 @@ const MobileViewport = (() => {
     if (typeof window.requestIdleCallback === "function") return window.requestIdleCallback(fn, { timeout: 800 });
     return window.setTimeout(fn, 1);
   }
-  // #2933 — coalesce the cosmetic keyboard flag to one idle toggle.
   function queueKeyboard(root, open) {
     keyState = open;
     if (keyIdle) return;
@@ -33,11 +30,9 @@ const MobileViewport = (() => {
     root.style.setProperty("--gb-vv-height", Math.round(vv.height) + "px");
     root.style.setProperty("--gb-vv-bottom", Math.round(bottom) + "px");
     root.style.setProperty("--gb-vv-top", Math.round(vv.offsetTop) + "px");
-    // Cosmetic keyboard flag.
     queueKeyboard(root, bottom > 120);
   }
 
-  // #2933 — one apply per frame; start() still paints synchronously.
   function schedule() {
     if (frame) return;
     frame = window.requestAnimationFrame(function () { frame = 0; apply(); });
@@ -53,7 +48,6 @@ const MobileViewport = (() => {
       vv.addEventListener("scroll", schedule);
     }
     window.addEventListener("orientationchange", function () {
-      // The viewport settles after the rotation animation.
       setTimeout(schedule, 250);
     });
     window.addEventListener("resize", schedule);

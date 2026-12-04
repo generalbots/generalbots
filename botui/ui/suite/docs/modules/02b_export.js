@@ -1,8 +1,4 @@
 "use strict";
-/* Docs export menu. GBDocsExport (docs-export-helpers.js) now receives an
-   AbortSignal and lifecycle hooks: a fast export settles before the delay so
-   no UI is painted; a slow one shows progress + Cancel in a polite region.
-   The degraded warning is tied to real detected elements only. */
 (function () {
   var FORMATS = [["DOCX", "docx"], ["ODT", "odt"], ["PDF", "pdf"], ["HTML", "html"], ["Markdown", "md"], ["Text", "txt"]];
   var menu = null, STATUS_ID = "docsExportStatus";
@@ -17,8 +13,6 @@
     var article = activeArticle();
     return (article && article.dataset && article.dataset.docId) || "current";
   }
-  /* Mirrors the exporter's drop condition: an empty table or a chart with no
-     source data is skipped — real detection, never a guess. */
   function droppedStructured(article) {
     if (!article || typeof article.querySelectorAll !== "function") return 0;
     var dropped = 0, tables = article.querySelectorAll("table"), i, cells;
@@ -32,8 +26,6 @@
     }
     return dropped;
   }
-  /* One polite live region (role=status / aria-live=polite), no overlay. The
-     text lives in a child span so clearing status never removes Cancel. */
   function statusRegion() {
     var bar = document.querySelector(".docs-status-bar") || document.body;
     if (!bar) return null;
@@ -64,8 +56,6 @@
       window.GBToasts.show(typeof docsT === "function" ? docsT("docs-export-title", "Export") : "Export", msg, "warn");
     }
   }
-  /* #2459 — progress text and Cancel share the live region, so a slow export
-     is visible and interruptible without a backend job API. */
   function progressControls() {
     var region = statusRegion();
     if (!region) return null;
@@ -93,8 +83,6 @@
     label.appendChild(document.createTextNode(docsT("status-in-progress", "In Progress")));
     progressControls();
   }
-  /* Idempotent idle restore: drops the delayed paint (a fast export shows
-     nothing), the controller and the Cancel button. */
   function clearProgress() {
     if (progressTimer !== null) { clearTimeout(progressTimer); progressTimer = null; }
     exportController = null;
@@ -152,8 +140,6 @@
     var right = document.querySelector(".toolbar-right");
     if (!right) { setTimeout(wire, 100); return; }
     if (document.getElementById("docsExportBtn")) return;
-    // #2448 criterion 6: the Export action declares the catalog verb it
-    // performs (`docs.export`, registered in botserver/src/apps/commands).
     var holder = document.createElement("div");
     holder.innerHTML = '<button type="button" class="btn-icon" id="docsExportBtn" data-verb="docs.export" title="Export" aria-label="Export document" style="font-size: var(--id-text-sm);padding:4px 6px;">' + (window.GBIcons ? window.GBIcons.html("download", 15) : "") + '</button>';
     var button = holder.firstChild;
@@ -169,10 +155,6 @@
   window.DocsExportMenu = { open: open, close: close };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else setTimeout(wire, 0);
-  // #3018 — a window re-render replaces the toolbar and the button (and its
-  // click listener) with it, while wire() refuses to run when it finds an
-  // existing button. Re-wire whenever the toolbar subtree changes so the
-  // Export action never becomes a dead icon.
   if (typeof MutationObserver === "function") {
     var wireScheduled = false;
     new MutationObserver(function () {

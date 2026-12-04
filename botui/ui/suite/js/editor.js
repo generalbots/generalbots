@@ -26,7 +26,6 @@ const botCoderEditor = {
             this.setupKeyboardShortcuts();
             this.refreshFiles();
 
-            // Auto-save debouncer could be added here on content change
             this.editor.onDidChangeModelContent(() => {
                 const statusSpan = document.getElementById('botcoderFileStatus');
                 if (statusSpan && this.currentFile) {
@@ -38,7 +37,6 @@ const botCoderEditor = {
     },
 
     setupKeyboardShortcuts: function() {
-        // Ctrl+S to save
         this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
             this.saveCurrentFile();
         });
@@ -56,7 +54,7 @@ const botCoderEditor = {
         if (fileName.endsWith('.html')) return 'html';
         if (fileName.endsWith('.css')) return 'css';
         if (fileName.endsWith('.json')) return 'json';
-        if (fileName.endsWith('.bas')) return 'basic'; // Custom type maybe
+        if (fileName.endsWith('.bas')) return 'basic';  
         if (fileName.endsWith('.rs')) return 'rust';
         return 'plaintext';
     },
@@ -65,7 +63,6 @@ const botCoderEditor = {
         try {
             document.getElementById('botcoderCurrentFile').textContent = 'Loading...';
             
-            // Check if already open
             if (this.models[filePath]) {
                 this.switchToTab(filePath);
                 return;
@@ -115,7 +112,6 @@ const botCoderEditor = {
     closeTab: function(filePath, e) {
         if (e) e.stopPropagation();
 
-        // #2297 — themed confirm; finishCloseTab does the actual closing.
         if (this.models[filePath] && this.models[filePath].dirty) {
             const self = this;
             GBModal.confirm(`Save changes to ${filePath} before closing?`, function () {
@@ -197,7 +193,6 @@ const botCoderEditor = {
                 }
             }, 2000);
             
-            // Sync via websocket theoretically
             this.syncFile(this.currentFile, content);
             
         } catch (err) {
@@ -207,24 +202,14 @@ const botCoderEditor = {
     },
 
     syncFile: function(filePath, content) {
-        // Implement WebSocket auto-sync logic here
-        // if (ws && ws.readyState === WebSocket.OPEN) { ... }
     },
 
-    /**
-     * Publishes the current file as a new deployment project (Issue #525).
-     *
-     * Prompts the user for a project name and type, then sends a POST
-     * request to /api/deployment/deploy. Replaces the previous mock
-     * GBModal.alert() implementation.
-     */
     publishFile: async function() {
         if (!this.currentFile) {
             GBModal.alert('No file open to publish.');
             return;
         }
 
-        // #2297 — two fields asked in the themed modal, one after the other.
         const self = this;
         GBModal.prompt(
             'Enter project name for deployment:',
@@ -291,7 +276,7 @@ const botCoderEditor = {
                 const data = await response.json();
                 this.renderFileTree(data.files || []);
             } else {
-                this.mockFileTree(); // fallback to mock
+                this.mockFileTree();  
             }
         } catch(e) {
             this.mockFileTree();

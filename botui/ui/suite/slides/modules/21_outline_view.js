@@ -1,7 +1,4 @@
 "use strict";
-/* Slides outline view (#2433): editable local hierarchy of slide titles and
- * bullets, promote/demote, keyboard + drag reorder, and Word paste-as-bullets.
- * The hierarchy is a local-only document derived from the rendered slides. */
 (function () {
   var O = window.GBSlidesOutline;
   var STORE = "outline";

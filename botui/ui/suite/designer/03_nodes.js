@@ -1,6 +1,4 @@
-/* Dialog Designer — split from suite/designer.js for #1731 */
 
-// Render Node
 function renderNode(node) {
     const template = nodeTemplates[node.type];
     const typeClass = node.type.toLowerCase().replace(/\s+/g, '-');
@@ -67,14 +65,12 @@ function renderNode(node) {
         ${portsHtml}
     `;
 
-    // Make draggable
     nodeEl.addEventListener('mousedown', (e) => {
         if (e.target.classList.contains('node-port')) return;
         selectNode(node.id);
         startNodeDrag(e, node);
     });
 
-    // Field change handlers
     nodeEl.querySelectorAll('.node-field-input, .node-field-select').forEach(input => {
         input.addEventListener('change', (e) => {
             node.fields[e.target.dataset.field] = e.target.value;
@@ -82,7 +78,6 @@ function renderNode(node) {
         });
     });
 
-    // Port handlers for connections
     nodeEl.querySelectorAll('.node-port').forEach(port => {
         port.addEventListener('mousedown', (e) => {
             e.stopPropagation();
@@ -119,7 +114,6 @@ function getNodeIcon(type) {
     return icons[type] || '<circle cx="12" cy="12" r="10"/>';
 }
 
-// Node dragging
 function startNodeDrag(e, node) {
     state.isDragging = true;
     const nodeEl = document.getElementById(node.id);
@@ -149,7 +143,6 @@ function startNodeDrag(e, node) {
     document.addEventListener('mouseup', onUp);
 }
 
-// Node selection
 function selectNode(id) {
     if (state.selectedNode) {
         const prevEl = document.getElementById(state.selectedNode);

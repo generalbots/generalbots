@@ -1,11 +1,3 @@
-/**
- * [UAT:DB-01] "Show me the tables in the database and the row counts"
- * Steps exercised: (1) the schema list shows each table with its row count;
- * (2) selecting a table opens its first rows in the grid;
- * (3) sorting a column reloads it in the requested order and draws the arrow.
- * Drives the real database modules (03_actions loadSchema/loadTableData,
- * 02_render renderTableList/renderGrid, 04_actions selectTable/sortBy).
- */
 "use strict";
 
 var env = require("./00_env");
@@ -25,7 +17,6 @@ function flush() {
 function makeDatabase() {
   var calls = [];
   var doc = h.makeDocument({ readyState: "complete" });
-  // A real browser's textContent -> innerHTML behaviour, used by DB.sanitize.
   var originalCreate = doc.createElement;
   doc.createElement = function (tag) {
     var el = originalCreate(tag);
@@ -95,13 +86,11 @@ h.test("[UAT:DB-01] list tables with counts, open rows and sort a column", funct
   h.assert(typeof ctx.sandbox.DBApp.selectTable === "function", "DBApp not loaded");
 
   return ctx.sandbox.DBApp.refreshSchema().then(function () {
-    // Step 1 — both tables are listed with their real row counts.
     var list = ctx.doc.getElementById("db-table-list").innerHTML;
     h.assert(list.indexOf("customers") !== -1, "customers missing from table list: " + list);
     h.assert(list.indexOf("120 rows") !== -1, "customer row count missing: " + list);
     h.assert(list.indexOf("42 rows") !== -1, "order row count missing: " + list);
 
-    // Step 2 — selecting a table fetches its data and renders the first rows.
     ctx.sandbox.DBApp.selectTable("customers");
     return flush().then(function () {
       h.assert(
@@ -115,7 +104,6 @@ h.test("[UAT:DB-01] list tables with counts, open rows and sort a column", funct
         "row count not updated after opening the table",
       );
 
-      // Step 3 — the first sort orders ascending, the second descending.
       ctx.sandbox.DBApp.sortBy("email");
       return flush();
     }).then(function () {

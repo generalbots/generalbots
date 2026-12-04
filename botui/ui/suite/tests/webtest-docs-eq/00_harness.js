@@ -1,11 +1,3 @@
-/**
- * Offline harness for #2483 docs equations LaTeX → MathML verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-eq.js
- *
- * Mirrors webtest-docs-find/00_harness.js (ordered modules, counters,
- * assertions, vm loader, report). A local logger is defined because the
- * browser-side gbLog global is not present in a bare Node process.
- */
 "use strict";
 
 var fs = require("fs");

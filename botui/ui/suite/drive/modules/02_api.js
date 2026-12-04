@@ -1,4 +1,3 @@
-/* Drive Module v2.0 — 02 API */
 "use strict";
 
 async function apiRequest(endpoint, options = {}) {
@@ -88,9 +87,6 @@ async function downloadFile(path, bucket) {
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const blob = await res.blob();
-        // #1834 — the desktop WebView ignores blob + `<a download>`; the
-        // shared helper opens the native Save dialog there and keeps the
-        // anchor for the web build.
         if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
             const saved = await window.GBShared.saveBlob(blob, fileName);
             if (!saved) showNotification("Downloaded " + fileName, "success");
@@ -110,10 +106,6 @@ async function downloadFile(path, bucket) {
     }
 }
 
-// Media and documents Drive has no dedicated app for. `/api/files/open`
-// maps these to the generic "preview" app (the docs viewer), which cannot
-// play a video or show a player, so opening one from the grid used to do
-// nothing visible. Double-clicking one now opens the built-in viewer modal.
 var PREVIEWABLE_EXT = [
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "svg",
     "mp4", "webm", "mov", "m4v", "mkv", "avi", "ogv",
@@ -125,12 +117,6 @@ var PREVIEWABLE_EXT = [
     "docx", "doc", "odt", "rtf", "xlsx", "xls", "xlsb", "ods", "pptx", "ppt"
 ];
 
-// Office documents render through the server-side converter (docx-rs,
-// calamine, slide XML) instead of the raw-bytes viewer.
-// Extensions the server-side converter actually renders. .doc/.odt/.rtf go
-// through the OOXML reader (no word/document.xml) and .ppt through the ZIP
-// reader (OLE), so the endpoint answered 422 for them; they now use the
-// regular blob preview instead of failing in the Office modal.
 var OFFICE_PREVIEW_EXT = ["docx", "xlsx", "xls", "xlsb", "ods", "pptx"];
 
 function getFileExt(path) {
@@ -147,14 +133,8 @@ async function previewFile(path, bucket) {
     try {
         var fileName = path.split("/").pop() || "preview";
         var ext = getFileExt(path);
-        // A search hit may live in a bucket other than the current one; the
-        // caller passes the row's own bucket so the preview never reads the
-        // wrong store (#1710).
         var previewBucket = bucket || getEffectiveBucket();
         showNotification("Loading preview...", "info");
-        // Fetch the raw bytes instead of the base64 JSON envelope: the
-        // base64 route inflated the payload by a third and decoded it
-        // byte-by-byte in JS, which stalls the tab on a real video.
         const headers = { "Content-Type": "application/json" };
         const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
         if (token) headers["Authorization"] = "Bearer " + token;
@@ -181,11 +161,6 @@ async function previewFile(path, bucket) {
     }
 }
 
-// #2282 — bind a Drive file to ONE app window. The context lives in a
-// per-window map and in data attributes on that window's body; the old page
-// globals (__EDITOR_FILE_PATH, __CANVAS_FILE_BUCKET, …) are deliberately NOT
-// written here because a second open would clobber the first window's target.
-// The apps still read those globals as a fallback for direct app opens.
 function stampWindowBodyFileCtx(winId, ctx) {
     var body = document.getElementById("window-body-" + winId);
     if (body) {
@@ -195,9 +170,6 @@ function stampWindowBodyFileCtx(winId, ctx) {
     }
 }
 
-// Open an editor app with its context scoped to the new window. `ctxMapName`
-// is the app-specific registry (__EDITOR_FILE_CTX, __CANVAS_FILE_CTX, …);
-// `afterInject` runs once the app fragment has been mounted (photo editor).
 function openDriveEditorWindow(winId, fileName, htmlUrl, bucket, path, scope, ctxMapName, afterInject) {
     var ctx = { bucket: bucket || "", path: path || "", scope: scope || "bot" };
     window.__GB_WINDOW_FILE_CTX = window.__GB_WINDOW_FILE_CTX || {};
@@ -207,8 +179,6 @@ function openDriveEditorWindow(winId, fileName, htmlUrl, bucket, path, scope, ct
         window[ctxMapName][winId] = ctx;
     }
     window.WindowManager.open(winId, fileName, "");
-    // open() creates the window body; stamp after it exists so the attributes
-    // stay on this window even when another editor is opened later.
     stampWindowBodyFileCtx(winId, ctx);
     fetch(htmlUrl).then(function (r) { return r.text(); }).then(function (html) {
         window.WindowManager._injectBodyContent(winId, html);
@@ -223,12 +193,7 @@ function openDriveEditorWindow(winId, fileName, htmlUrl, bucket, path, scope, ct
 
 async function openFile(path, bucket) {
     try {
-        // #2281 — resolve the target bucket once (param wins; fallback to the
-        // effective bucket when absent) and use it in every branch so opening a
-        // file from Shared/Public/search never reads/writes the wrong bucket.
         const resolvedBucket = bucket || getEffectiveBucket();
-        // #1801 — local files have no editor-app integration yet; the preview
-        // modal is the working viewer for every local type.
         if (parseLocalBucket(resolvedBucket)) {
             previewFile(path, resolvedBucket);
             return;
@@ -241,12 +206,8 @@ async function openFile(path, bucket) {
         if (app === "sheets" && window.WindowManager) {
             const fileName = path.split("/").pop() || "Spreadsheet";
             const ts = Date.now();
-            // #2268/#2281 — a file's bucket comes from the rendered row
-            // (parameter -> resolvedBucket), never the global current bucket;
-            // #2272 keeps the per-app window-id namespace (`sheet-`).
             var winId = "sheet-" + ts;
             var qs = url.split('?')[1] || '';
-            // Per-window sheet data map — avoids race when multiple files open rapidly
             window.__SHEET_DATA_MAP = window.__SHEET_DATA_MAP || {};
             window.__SHEET_DATA_MAP[winId] = { urlParams: qs, fileName: fileName };
             try {
@@ -257,17 +218,9 @@ async function openFile(path, bucket) {
                 });
                 if (sheetResp.ok) {
                     var sheetData = await sheetResp.json();
-                    // Keep the server-assigned sheet id (deterministic per
-                    // source file) so edits persist to the same document and
-                    // link back to the source xlsx for save-back.
                     window.__SHEET_DATA_MAP[winId].loadedSheet = sheetData;
                     window.__SHEET_DATA_MAP[winId].boot = Promise.resolve();
                 } else {
-                    // #2269 — a failed load must not become a silent blank
-                    // workbook: a synthetic `new-<ts>` document has no
-                    // source_bucket/source_path, so its edits are stranded and
-                    // Save still reports success. Hand the window an explicit
-                    // error state instead.
                     window.__SHEET_DATA_MAP[winId].loadError =
                         'Could not open ' + fileName + ' from Drive (HTTP ' + sheetResp.status + ').';
                     window.__SHEET_DATA_MAP[winId].requestedBucket = resolvedBucket;
@@ -294,9 +247,6 @@ async function openFile(path, bucket) {
               });
             return;
         }
-        // docx/pptx open in the Docs/Slides app window. The shell URL has no
-        // query string of its own, so the app reads file/bucket from
-        // window.__gbAppParams__ (see docs 99_init / slides boot).
         if (app === "docs" && window.WindowManager) {
             window.WindowManager.openDeepLink("docs", { file: path, bucket: resolvedBucket || "" });
             return;
@@ -307,7 +257,6 @@ async function openFile(path, bucket) {
         }
         if (app === "designer" && window.WindowManager) {
             var fileName = path.split("/").pop() || "Script";
-            // #2282 — context is bound to this window only (no page globals).
             openDriveEditorWindow("designer-" + Date.now(), fileName,
                 "/suite/designer.html", resolvedBucket, path, currentScope, null);
             return;
@@ -319,8 +268,6 @@ async function openFile(path, bucket) {
             return;
         }
         if (app === "photo-editor" && window.WindowManager) {
-            // #1306 — image files open the Photo Editor as an APP WINDOW:
-            // never window.open, never a raw fragment navigation.
             var fileName = path.split("/").pop() || "Photo";
             var winId = "photo-editor-" + Date.now();
             openDriveEditorWindow(winId, fileName,
@@ -337,13 +284,10 @@ async function openFile(path, bucket) {
             var winId = "editor-" + Date.now();
             openDriveEditorWindow(winId, fileName,
                 "/suite/editor.html", resolvedBucket, path, currentScope, "__EDITOR_FILE_CTX");
-            // Per-window boot gate; the global kept for direct-app backward compat.
             window.__EDITOR_BOOTS = window.__EDITOR_BOOTS || {};
             window.__EDITOR_BOOTS[winId] = Promise.resolve();
             return;
         }
-        // PDFs and unknown types have no app window; the Drive preview modal
-        // is the working viewer (htmx has no #main-content target here).
         previewFile(path, resolvedBucket);
         window.history.pushState({}, "", "/#" + app + "?bucket=" + encodeURIComponent(resolvedBucket || "") + "&path=" + encodeURIComponent(path));
     } catch (err) {

@@ -1,4 +1,3 @@
-/* Automations app — part 2: board rendering, runs, SSE checklist, polling */
 "use strict";
 
 function autoStatusClass(status) {
@@ -325,10 +324,6 @@ function tickElapsedTimers() {
     });
 }
 
-// #2945 — a poller must never issue requests once its owning window is gone.
-// The window manager removes the app root and emits `gb-window-close`;
-// GBAppLifecycle clears every timer registered under this id, and this extra
-// guard covers the small window between the two.
 function autoAppActive() {
     const root = document.getElementById("automations-app");
     return !!(root && root.isConnected && !document.hidden);
@@ -371,8 +366,6 @@ document.addEventListener("click", function (event) {
 (function initAutomationsApp() {
     const root = document.getElementById("automations-app");
     if (!root) return;
-    // #2945 — own the timers so closing this window tears them down instead
-    // of letting them poll /api/automations/* from inside every other app.
     if (window.GBAppLifecycle) window.GBAppLifecycle.begin("automations");
     document.getElementById("auto-new").addEventListener("click", function () { openScheduleModal(null); });
     document.getElementById("auto-refresh").addEventListener("click", loadSchedulesAndRender);

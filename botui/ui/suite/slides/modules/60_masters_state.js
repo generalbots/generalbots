@@ -1,9 +1,4 @@
 "use strict";
-/* Slides masters / layouts / theme tokens / brand kit (#2429).
- * Layer 1 — DOM-free local state. Deck-scoped localStorage, one full-state
- * checkpoint per mutation, nothing is written to the server. The pure cascade
- * and apply logic lives in 61_masters_cascade.js so an offline harness can
- * exercise every acceptance criterion without a browser. */
 (function (window) {
   var M = (window.GBSlidesMasters = window.GBSlidesMasters || {});
   var STORE = "slides:masters:v1:";
@@ -19,9 +14,6 @@
   M.ROLES = ["title", "subtitle", "body", "picture", "chart", "table", "date", "footer", "number"];
   M.EFFECTS = ["flat", "subtle", "dramatic"];
 
-  /* Placeholder roles reference theme tokens by default. Text roles bind to
-   * ink (dk1/dk2) because the slide surface is the identity surface (lt1);
-   * both flip automatically in the dark scheme, where ink is light. */
   M.ROLE_BINDINGS = {
     title: { font: "font.major", color: "color.dk1" },
     subtitle: { font: "font.minor", color: "color.dk2" },
@@ -54,9 +46,6 @@
   };
   M.storeKey = function () { return STORE + M.deckId(); };
 
-  /* Identity-derived token map, resolved from --id-* by 00_identity.js. Empty
-   * values mean "no identity available" (offline harness); consumers then show
-   * nothing rather than inventing a colour. */
   M.identityFlat = function () {
     var tokens = window.GBIdentityTokens;
     if (!tokens || typeof tokens.flat !== "function") return {};
@@ -67,10 +56,6 @@
     return flat[key] || "";
   };
 
-  /* The default master theme is the identity itself: every slot is filled from
-   * the active --id-* tokens, so the deck follows the person's accent, surface,
-   * ink and typography (#3169). A theme that stops following the identity is a
-   * theme the person explicitly designed (see setMasterToken). */
   function defaultFlat() {
     var flat = {};
     M.TOKEN_KEYS.forEach(function (key) { flat[key] = ""; });
@@ -146,7 +131,7 @@
   };
   M.init = function () { if (!M.state) M.state = M.load(); return M.state; };
   M.save = function () {
-    try { window.localStorage.setItem(M.storeKey(), JSON.stringify(M.state)); } catch (e) { /* disabled */ }
+    try { window.localStorage.setItem(M.storeKey(), JSON.stringify(M.state)); } catch (e) {   }
     M.emit("change");
   };
   M.reset = function () { M.state = M.fresh(); M.save(); return M.state; };
@@ -183,10 +168,6 @@
   M.canUndo = function () { return M.undoStack.length > 0; };
   M.canRedo = function () { return M.redoStack.length > 0; };
 
-  /* Resolved theme view: the stored tokens with the identity overlaid while the
-   * theme still follows it. Renderers, chart style and the masters panels all
-   * read this view, so switching the accent re-colours the deck without
-   * touching the stored state (#3169). */
   M.view = function (theme) {
     if (!theme) return null;
     var flat = M.clone(theme.flat || {});
@@ -233,10 +214,6 @@
     return result;
   };
 
-  /* Change a master theme token. Every slide inheriting this theme with no
-   * explicit override for the token resolves to the new value immediately.
-   * Writing a token is an explicit design decision: the theme stops following
-   * the identity so the person's own value is the one that ships. */
   M.setMasterToken = function (themeId, key, value) {
     return M.mutate(function (state) {
       var theme = state.themes[themeId || state.master.defaultThemeId];

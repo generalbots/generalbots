@@ -1,8 +1,4 @@
 "use strict";
-/* Slides diagram authoring — shape ports and orthogonal connectors (#2488).
- * A connector stores endpoint node ids + port names, never absolute points:
- * recompute() re-routes every path from the current node rectangles, so boxes
- * can move without arrows detaching. */
 
 var SDFlow = {
   PORTS: ["n", "e", "s", "w"],

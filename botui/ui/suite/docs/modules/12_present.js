@@ -1,15 +1,4 @@
 "use strict";
-/* docs advanced module: 12_present — full-screen presenting mode (#1695).
- *
- * "Collaborative documents and presentations" lists presenting as part of the
- * parity claim. The editor had no presentation surface: this module freezes
- * the document read-only, hides the editing chrome, enters full screen and
- * pages through the content with PageUp/PageDown (or the arrow keys / space),
- * restoring everything on Escape or the floating exit button.
- *
- * Public API (window.DocsPresent):
- *   enter() / exit() / toggle() / isActive() / nextPage() / prevPage()
- */
 (function () {
   var active = false;
   var previousEditable = null;
@@ -81,9 +70,7 @@
     buildExitBar();
     document.addEventListener("keydown", onKey, true);
     if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      // Full screen is a nicety: a denied request must not break presenting.
       document.documentElement.requestFullscreen().catch(function (err) {
-        /* Best-effort fullscreen; permission denial is non-actionable for presenting. */
         console.debug("[gb-docs] Fullscreen request failed:", err);
       });
     }
@@ -106,7 +93,6 @@
     }
     if (document.fullscreenElement && document.exitFullscreen) {
       document.exitFullscreen().catch(function (err) {
-        /* Best-effort fullscreen exit; failure is non-actionable. */
         console.debug("[gb-docs] Exit fullscreen failed:", err);
       });
     }
@@ -118,8 +104,6 @@
   }
 
   document.addEventListener("fullscreenchange", function () {
-    // Leaving full screen by the browser UI must also leave present mode,
-    // otherwise the editor stays read-only with no visible way back.
     if (!document.fullscreenElement && active) exit();
   });
 

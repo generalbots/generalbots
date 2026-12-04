@@ -1,11 +1,3 @@
-/* #1843 — shared container/VM tab strip.
- *
- * The browser app keeps personal tabs locally (browser-inline.js). Tabs opened
- * inside the user's agent VM live on the server and are shared by every
- * conversation: this module lists them, badges them green ("VM"), attaches a
- * tab to the current conversation and streams its frames (VNC-like) over the
- * existing /api/browser/session/:id/stream socket.
- */
 (function () {
     "use strict";
 
@@ -33,10 +25,6 @@
     var stateEl = null;
     var timer = null;
 
-    // #2967 — getGBAccessToken() is the single session authority. A stale
-    // storage token pre-attached here pins a chat-only credential (the central
-    // interceptor will not overwrite an existing Authorization header), so
-    // every VM tabs poll would answer 401.
     function hasSession() {
         try {
             return typeof window.getGBAccessToken === "function" && !!window.getGBAccessToken();
@@ -73,9 +61,6 @@
             vmEnabled = true;
             return Promise.resolve(String(explicit));
         }
-        // #2967 — no session means no status call and no poller. With the agent
-        // VM off there is no tab surface to list, so do not silently fall back
-        // to "default" and hammer /api/browser/vm/*/tabs from every app.
         if (!hasSession()) return Promise.resolve(null);
         return fetch("/api/agent/vm/status", { headers: authHeaders() })
             .then(function (r) { return r.ok ? r.json() : null; })
@@ -90,8 +75,6 @@
     }
 
     function api(path, method, body) {
-        // #2967 — a request without the canonical token is a guaranteed 401;
-        // drop it before fetch instead of leaving a console flood behind.
         if (!hasSession()) return Promise.resolve(null);
         var opts = { method: method || "GET", headers: authHeaders() };
         if (body) {
@@ -108,9 +91,6 @@
         return "/api/browser/vm/" + encodeURIComponent(vm) + "/tabs" + (suffix || "");
     }
 
-    // #2967 — this module lives in the Browser app fragment. The window
-    // manager detaches that root on close but a raw interval would survive and
-    // keep polling the VM tabs route from inside every subsequently open app.
     function browserAppActive() {
         var root = document.querySelector('.gb-app[data-gb-app="browser"]');
         return !!(root && root.isConnected && !document.hidden);
@@ -126,15 +106,11 @@
                 currentTabId = null;
             }
         }).catch(function () {
-            // Offline / browser feature not compiled: hide the strip instead of
-            // covering the user's personal browsing with an empty bar.
             strip.style.display = "none";
         });
     }
 
     function render() {
-        // Keep the strip visible even when empty: it holds the "+ VM tab"
-        // control that opens the first shared tab.
         strip.style.display = "flex";
         list.textContent = "";
         tabs.forEach(function (tab) {
@@ -228,7 +204,7 @@
         render();
         var body = { conversation_id: conversationId };
         api(tabPath("/" + encodeURIComponent(tab.id) + "/attach"), "POST", body)
-            .catch(function () { /* the stream still works without an attach */ })
+            .catch(function () {   })
             .then(function () {
                 showPage(tab);
                 startStream(tab.id);
@@ -317,7 +293,7 @@
         var body = { x: x, y: y };
         if (doubleClick) body.click_count = 2;
         api("/api/browser/session/" + encodeURIComponent(currentTabId) + "/click", "POST", body)
-            .catch(function () { /* keep the surface quiet; the frame shows the result */ });
+            .catch(function () {   });
     }
 
     function wrapLocalNavigation() {
@@ -347,7 +323,6 @@
 
         resolveVm().then(function (name) {
             if (!name) {
-                // Agent VM off: no tab surface, no timer, no 401 flood.
                 if (strip) strip.style.display = "none";
                 return;
             }
@@ -365,8 +340,6 @@
         });
     }
 
-    // #2967 — GBAppLifecycle clears the timer on gb-window-close; this listener
-    // also covers the small window before the close event is dispatched.
     document.addEventListener("gb-window-close", function (event) {
         var id = event && event.detail && event.detail.id;
         if (id === "browser" || (typeof id === "string" && id.indexOf("browser-") === 0)) stopPolling();

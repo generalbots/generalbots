@@ -1,13 +1,4 @@
 "use strict";
-/* Chat camera preview readiness — zero-dependency unit test
- * (run: node tests/chat_camera_preview.test.js)
- *
- * #2106 — the chat camera waited for `video.play()` to resolve before it
- * enabled the shutter. WebKitGTK can leave that promise pending forever, so the
- * dialog stayed on "Waiting for the camera to start…". Readiness now comes from
- * `GBCameraPreview.watch()` (frames + its own deadline). These assertions pin
- * the contract: resolve true on the first capturable frame, resolve false when
- * nothing arrives, and never leave listeners or timers behind. */
 
 const fs = require("fs");
 const path = require("path");
@@ -42,7 +33,6 @@ function loadPreview() {
   return sandbox.window.GBCameraPreview;
 }
 
-/* ── fake media element ─────────────────────────────────────────────────── */
 
 class FakeVideo {
   constructor() {
@@ -93,7 +83,6 @@ class FakeVideo {
   }
 }
 
-/* ── assertions ─────────────────────────────────────────────────────────── */
 
 async function main() {
   const preview = loadPreview();
@@ -104,7 +93,6 @@ async function main() {
   check(preview.videoReady({ videoWidth: 0, videoHeight: 0 }) === false, "0x0 is not ready");
   check(preview.videoReady({ videoWidth: 1280, videoHeight: 720 }) === true, "1280x720 is ready");
 
-  // 1. A frame that arrives before any event resolves the watch.
   const withFrame = new FakeVideo();
   withFrame.videoWidth = 640;
   withFrame.videoHeight = 480;
@@ -112,14 +100,12 @@ async function main() {
   check((await first.promise) === true, "an already-capturable element resolves true");
   check(withFrame.listenerCount() === 0, "listeners are removed after resolving");
 
-  // 2. `playing` alone is enough, without waiting for the deadline.
   const evented = new FakeVideo();
   const second = preview.watch(evented, { timeoutMs: 500, pollMs: 10 });
   evented.presentFrame(320, 240);
   evented.dispatch("playing");
   check((await second.promise) === true, "the playing event resolves true once frames exist");
 
-  // 3. No events at all: the poll still notices the frames (stalled play()).
   const polled = new FakeVideo();
   const third = preview.watch(polled, { timeoutMs: 500, pollMs: 10 });
   setTimeout(() => {
@@ -128,7 +114,6 @@ async function main() {
   }, 30);
   check((await third.promise) === true, "polling resolves true without media events");
 
-  // 4. A black element resolves false at the deadline instead of hanging.
   const black = new FakeVideo();
   const started = Date.now();
   const fourth = preview.watch(black, { timeoutMs: 60, pollMs: 10 });
@@ -136,7 +121,6 @@ async function main() {
   check(Date.now() - started >= 50, "the deadline was actually waited for");
   check(black.listenerCount() === 0, "listeners are removed after the deadline");
 
-  // 5. cancel() settles the promise and releases everything.
   const cancelled = new FakeVideo();
   const fifth = preview.watch(cancelled, { timeoutMs: 5000, pollMs: 10 });
   fifth.cancel();
@@ -144,13 +128,11 @@ async function main() {
   check(cancelled.listenerCount() === 0, "cancel() removes the listeners");
   check(cancelled.cancelledCallbacks === 1, "cancel() cancels the frame callback");
 
-  // 6. requestVideoFrameCallback is the strongest signal when it fires.
   const frameCallback = new FakeVideo();
   const sixth = preview.watch(frameCallback, { timeoutMs: 500, pollMs: 10 });
   frameCallback.presentFrame(800, 600);
   check((await sixth.promise) === true, "a presented frame resolves true");
 
-  // 7. The camera module must not gate readiness on play() (#2106).
   const camera = fs.readFileSync(path.join(__dirname, "..", "ui", "suite", "chat", "modules", "77_camera.js"), "utf8");
   check(camera.includes("GBCameraPreview.watch("), "the camera uses the frame watcher");
   check(!/return Promise\.resolve\(played\)/.test(camera), "readiness is not chained on play()");

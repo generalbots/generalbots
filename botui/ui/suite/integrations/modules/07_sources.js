@@ -1,14 +1,5 @@
 "use strict";
 
-/* Data Sources tab (#1352) — folds the Sources ingestion capabilities into the
-   Integrations app. Every call targets an endpoint that already exists:
-     /api/sources/mcp            JSON   MCP server catalog
-     /api/sources/mcp/:name/…    JSON   enable/disable a server
-     /api/ui/sources/repositories  HTML fragment
-     /api/ui/sources/models        HTML fragment
-     /api/ui/sources/accounts      HTML fragment (IMAP accounts)
-     /api/ui/sources/api-keys      HTML fragment (BYOK keys)
-   No new botserver routes are introduced. */
 
 (function (namespace) {
     namespace.sources = [
@@ -106,8 +97,6 @@
         view.innerHTML = '<div class="integrations-sources-grid">' + servers.map(mcpCard).join("") + '</div>';
     };
 
-    /* query, skeletonCards and stateView come from 02_render.js via the
-       namespace — defined once, reused here. */
 
     function mcpCard(server) {
         var toggle = '<button class="integrations-button integrations-button-subtle" type="button" data-action="mcp-toggle"' +

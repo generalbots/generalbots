@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — tab shell, toolbar wiring and public facade. Every
- * tab is local-only; boot never contacts the server or claims a real parse. */
 
 (function () {
   var C = window.SheetIngestCore;

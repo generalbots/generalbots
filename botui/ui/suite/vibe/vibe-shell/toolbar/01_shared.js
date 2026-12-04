@@ -1,16 +1,5 @@
-/* Vibe Shell toolbar — split from vibe-shell/10_toolbar.js for #1731 */
 
 "use strict";
-/**
- * Vibe Shell — single-row command bar (VB4-inspired style only).
- * One compact row: Project + Branch selectors, transport (Run/Hide/Stop),
- * the shared desktop apps (Terminal, Browser, Chat), the Vibe tool windows
- * (Runner Log, Knowledge Graph, Canvas, Metrics) and New Project.
- *
- * Style follows VB4's toolbar: one row of big buttons, each an SVG icon
- * over a short label. No status bar, no menu bar — Run/Hide/Stop light up
- * instead of a status readout; feedback is a transient hint pill.
- */
 
     var S = window.VibeShell;
 
@@ -25,9 +14,6 @@
         return node;
     }
 
-    /* Open one of the shared desktop apps (they also run standalone from the
-       desktop shell). Deep-link params e.g. pick the project VM (terminal) or
-       load a URL (browser). */
     function openSharedApp(appId, params) {
         var mgr = wm();
         if (mgr && mgr.getApp && mgr.getApp(appId) && typeof mgr.openDeepLink === "function") {
@@ -41,12 +27,6 @@
         }
         var app = (window.APPS_REGISTRY || []).find(function (a) { return a.id === appId; });
         if (app) {
-            // Standalone fallback (no desktop WindowManager): app partials
-            // are HTMX fragments — a raw _blank open renders an
-            // unbootstrapped empty shell. Route through the desktop shell
-            // (/suite/desktop.html#/{app}) so the fragment boots inside the
-            // real desktop; params travel via the query string (browser.html
-            // deepLinkUrl reads ?url=...).
             var params2 = params || {};
             var qs = Object.keys(params2).map(function (k) {
                 return encodeURIComponent(k) + "=" + encodeURIComponent(String(params2[k]));
@@ -56,16 +36,11 @@
         }
     }
 
-    /* ── Shared app openers ────────────────────────────────────────── */
     function openTerminal() {
         var pid = S.projectId();
         openSharedApp("terminal", pid ? { project: pid } : {});
     }
 
-    /* #1192 — run the project's OWN custom app: the LLM writes source files to
-       the project workspace (`VIBE_WORKSPACE_ROOT/{slug}/`). If it contains an
-       `index.html`, Play serves that app directly through the authenticated
-       workspace route; otherwise it falls back to a deployed preview URL. */
     function workspaceServeUrl(projectId) {
         if (!projectId) return Promise.reject(new Error("Select a project first"));
         return vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(projectId) + "/files")
@@ -106,12 +81,6 @@
 
     function openBrowser(url) {
         if (url) {
-            // The browser window renders the preview inside an iframe, which
-            // cannot send an Authorization header — the vm-preview/serve
-            // endpoints accept `?token=` instead. Resolve the token here (the
-            // shell knows it via getGBAccessToken()) and append it to the URL
-            // so the app is authenticated regardless of which browser.html
-            // version is cached in the service worker.
             url = withPreviewToken(url);
             openSharedApp("browser", { url: url });
             return;
@@ -119,8 +88,6 @@
         openSharedApp("browser", {});
     }
 
-    // Append the caller's access token to a same-origin preview URL so the
-    // embedded iframe can authenticate. No-op for foreign/external URLs.
     function withPreviewToken(url) {
         try {
             var u = new URL(url, window.location.href);
@@ -141,11 +108,6 @@
         }
     }
 
-    /* #1271 — open a project's app in the Browser window. Run on the dev VM
-       first (real node process); fall back to the static workspace stream,
-       then to a deployed preview URL. Used by the toolbar Browser/Run
-       buttons AND by the chat flow: a chat message that changes the app
-       should end with the browser showing the result on current dev. */
     function openProjectApp(projectId) {
         if (!projectId) {
             openBrowser(null);

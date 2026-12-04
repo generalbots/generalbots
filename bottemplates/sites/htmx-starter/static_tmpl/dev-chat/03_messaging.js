@@ -1,5 +1,3 @@
-/* Dev Chat Widget — module 3/4: event wiring, sending and WebSocket
-   Split from dev-chat.js for #1731. Loaded third by the dev-chat.js loader. */
 (function () {
     'use strict';
 
@@ -19,7 +17,6 @@
     btn.addEventListener('click', toggle);
     closeBtn.addEventListener('click', toggle);
 
-    // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey && e.shiftKey && e.key === 'D') {
             e.preventDefault();
@@ -30,7 +27,6 @@
         }
     });
 
-    // Input handling
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -40,7 +36,6 @@
 
     sendBtn.addEventListener('click', send);
 
-    // Quick actions
     actions.forEach(btn => {
         btn.addEventListener('click', () => {
             const cmd = btn.dataset.cmd;
@@ -53,7 +48,6 @@
         });
     });
 
-    // Send message
     async function send() {
         const text = input.value.trim();
         if (!text) return;
@@ -91,7 +85,6 @@
         }
     }
 
-    // Handle response
     function handleResponse(data) {
         hideTyping();
         if (data.message) addMsg(data.message, 'bot');
@@ -104,7 +97,6 @@
         }
     }
 
-    // WebSocket
     function connectWS() {
         if (state.ws && state.ws.readyState === WebSocket.OPEN) return;
 
@@ -141,7 +133,6 @@
         }
     }
 
-    // Clear chat
     function clearChat() {
         messages.innerHTML = '<div class="gb-dev-msg system">Chat cleared.</div>';
         GB.clearUserData();

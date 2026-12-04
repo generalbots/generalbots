@@ -1,9 +1,7 @@
-/* Banking app — module 4/5: PIX and statements (split from banking/banking.js for #1731) */
 
 (function (app) {
 'use strict';
 Object.assign(app, {
-    // ---------------- PIX ----------------
     async loadPix() {
         try { this.state.pix = await this.api('/api/banking/pix'); this.renderPix(); }
         catch (e) {
@@ -40,7 +38,6 @@ Object.assign(app, {
         this.state.transferDirection = 'in';
         const title = document.getElementById('bankingTransferTitle');
         if (title) title.textContent = 'Receive via PIX';
-        // In receive mode the description becomes optional memo and amount is what was received.
         this.openModal('bankingTransferModal');
     },
 
@@ -81,7 +78,6 @@ Object.assign(app, {
         } catch (e) { this.toast('Export failed: ' + e.message); }
     },
 
-    // ---------------- Statements ----------------
     async loadStatements() {
         try { this.state.statements = await this.api('/api/banking/statements'); this.renderStatements(); }
         catch (e) {
@@ -122,7 +118,6 @@ Object.assign(app, {
     },
 
     showNewStatement() {
-        // #2297 — themed modal input instead of the blocking native prompt.
         GBModal.prompt('Statement period (e.g. 2026-08):', (period) => {
         if (!period) return;
         const accountId = (this.state.accounts[0] || {}).id;

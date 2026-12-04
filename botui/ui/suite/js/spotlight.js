@@ -1,6 +1,4 @@
 "use strict";
-/* Spotlight (#1157): universal search overlay (Ctrl+Space) that searches
-   apps, actions, and drive files, and hands goals to the AgentExecutor. */
 
 const Spotlight = (() => {
   let index = 0;
@@ -75,21 +73,16 @@ const Spotlight = (() => {
     results = [];
     index = 0;
 
-    // #2097 — APPS_REGISTRY is already filtered by the registry launcher
-    // split: preview-only apps are present only while Preview mode is on.
     const apps = window.APPS_REGISTRY || [];
     apps.forEach((a) => {
       const title = window.gbAppTitle ? window.gbAppTitle(a) : a.title;
       const desc = window.gbAppDesc ? window.gbAppDesc(a) : a.description || "";
-      // Match on the localized label AND the authored English literal so a
-      // user typing either language finds the app (#2089).
       const haystack = title + " " + a.title + " " + a.category + " " + desc;
       if (!query || haystack.toLowerCase().indexOf(query) !== -1) {
         results.push({ kind: "app", id: a.id, title: title, subtitle: a.category, icon: a.icon, color: a.color, url: a.hxGet });
       }
     });
 
-    // Concierge goal entry: if the query looks like an intent, offer it.
     if (query.length > 2) {
       results.push({
         kind: "goal",

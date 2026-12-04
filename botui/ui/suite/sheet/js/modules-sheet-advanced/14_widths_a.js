@@ -1,18 +1,12 @@
 "use strict";
-/* Sheet advanced module: 14_widths — render imported column widths / row heights */
 
 (function () {
   const DEFAULT_COL = 96;
   const DEFAULT_ROW = 24;
-  const TOUCH_ROW = 44; // #2515 — >=44px hit target for tap-to-edit cells
-  // Browsers cap an element's CSS height near 2^25 px. 1,048,576 rows x 44px
-  // would exceed that and silently break scrolling, so the touch canvas is
-  // capped to a still-enormous 545k rows. Desktop keeps the full range.
+  const TOUCH_ROW = 44;  
   const MAX_TOUCH_CANVAS = 24000000;
   const HEADER_W = 48;
 
-  // Evaluated once at load so every geometry helper shares one row size and
-  // an orientation change cannot desync cells from the bodyInner height.
   const TOUCH_MODE = (function () {
     try {
       return !!(window.matchMedia && (window.matchMedia("(pointer: coarse)").matches ||
@@ -21,14 +15,10 @@
   })();
   function defaultRow() { return TOUCH_MODE ? TOUCH_ROW : DEFAULT_ROW; }
 
-  // The workbook stores geometry in its native units — OOXML column widths are
-  // character counts and row heights are points — while the grid lays out in
-  // pixels. Passing either unit verbatim to the renderer squeezed every
-  // generated workbook into 3–11 px columns (#2152).
-  const CHAR_WIDTH_PX = 7; // Calibri 11 average advance
-  const COL_PADDING_PX = 5; // cell padding Excel adds to a column
+  const CHAR_WIDTH_PX = 7;  
+  const COL_PADDING_PX = 5;  
   const MIN_COL_PX = 28;
-  const POINTS_TO_PX = 96 / 72; // 1 pt = 1.333 px at 96 dpi
+  const POINTS_TO_PX = 96 / 72;  
   const MIN_ROW_PX = 18;
 
   function charsToPx(chars) {
@@ -103,8 +93,6 @@
     return rowHeights && rowHeights[idx] ? rowHeights[idx] : defaultRow();
   }
 
-  // Total canvas height in O(override count) — a 1M-row loop on every render
-  // was unnecessary and desynced the grid when the touch base row changed.
   function totalBodyHeight(g) {
     const n = g ? g.totalRows : 1000;
     const base = defaultRow();
@@ -118,9 +106,6 @@
     return h;
   }
 
-  // Cumulative vertical offset of the TOP of row `idx` (sum of all row
-  // heights above it). Variable row heights shift every following row down,
-  // so positioning MUST use this, never `row * ROW_HEIGHT`.
   function rowTop(idx) {
     let t = 0;
     const n = Math.max(0, idx);
@@ -128,8 +113,6 @@
     return t;
   }
 
-  // Given a y offset relative to the body's top, return the row index whose
-  // vertical span contains y (binary search over cumulative row heights).
   function rowAt(y) {
     const g = grid();
     const n = g ? g.totalRows : 1000;
@@ -156,9 +139,6 @@
     return w;
   }
 
-  // Column virtualization (#786): computes the visible column window for a
-  // grid given its scrollLeft and viewportWidth. Kept here (and reused by the
-  // shell grid) so the math is unit-testable outside the DOM.
   function computeVisibleColRange(g) {
     const viewLeft = g.scrollLeft || 0;
     const viewRight = viewLeft + (g.viewportWidth || 0);
@@ -221,7 +201,6 @@
         const ref = (g.colName ? g.colName(c) : String.fromCharCode(65 + c)) + (row + 1);
         const key = row + "," + c;
         const cellData = g.cells.get(key);
-        // 0 is a real cell value; never paint it as an empty string.
         const value = cellData && cellData.value !== null && cellData.value !== undefined
           ? String(cellData.value) : "";
         const formula = cellData ? (cellData.formula || "") : "";
@@ -253,7 +232,6 @@
           node.style.outline = "none";
           node.style.zIndex = "1";
         }
-        // #2493 — this wrapper shadows 03_grid_render.js, so set ARIA coords here.
         if (g.updateCellA11y) g.updateCellA11y(node, row, c, cellData);
       }
     };
@@ -264,12 +242,10 @@
     }
   }
 
-  // Internals for split module (#2305).
   var _I = window.__SheetWidths = window.__SheetWidths || {};
   _I.grid = grid; _I.wsIndex = wsIndex; _I.apply = apply; _I.patchRender = patchRender;
   _I.colWidth = colWidth; _I.rowHeight = rowHeight; _I.colX = colX; _I.rowTop = rowTop; _I.rowAt = rowAt;
   _I.computeVisibleColRange = computeVisibleColRange;
-  // setColWidth/setRowHeight/persistResize are exported by 14_widths_b.js.
   _I.totalColWidth = totalColWidth; _I.charsToPx = charsToPx; _I.pointsToPx = pointsToPx;
   _I.colPxToChars = colPxToChars; _I.rowPxToPoints = rowPxToPoints;
   _I.getColWidths = function(){return colWidths;}; _I.getRowHeights = function(){return rowHeights;};

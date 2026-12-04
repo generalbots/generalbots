@@ -1,12 +1,3 @@
-/**
- * RUNTIME probes of REAL shipped suite JS (#2389).
- *
- * clock.js and settings-actions.js are loaded verbatim (no reimplementation)
- * into a Node vm. Intl is the real Node/ICU implementation, so IANA offsets and
- * DST transitions are whatever the shipped helpers actually compute. Wall time
- * is never read: every probe passes an explicit instant. Results are published
- * to METRICS so the report shows measured values, not assumed ones.
- */
 "use strict";
 
 var h = require("./00_harness");

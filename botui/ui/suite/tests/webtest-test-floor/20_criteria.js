@@ -1,11 +1,3 @@
-/**
- * [STATIC] characterizations for #2544, plus honest bug reporting.
- *
- * GAP assertions pass by confirming a gap still exists; they are observations,
- * not claims that a criterion is met. Real bugs are recorded with file:line
- * evidence and are NOT patched here. Criteria that need cargo, a live server or
- * CI are registered with defer() and are explicitly NOT counted as PASS.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -25,7 +17,6 @@ function has(text, needle, label) {
   assert(text.indexOf(needle) >= 0, label + ": missing marker " + needle);
 }
 
-// ── Shipped criteria, verified statically ────────────────────────────────
 
 test("[STATIC] CI invokes the binary-target test command and AGENTS.md documents it", function () {
   var ci = read(".github/workflows/ci.yml");
@@ -65,7 +56,6 @@ test("[STATIC] Campaign flow test encodes list -> preview -> publish -> suppress
   has(src, "suppressed_all, baseline_suppressed + 2", "final suppression assertion");
 });
 
-// ── Real bugs / gaps, asserted as still-present and reported with evidence ──
 
 test("[STATIC][GAP] botserver has no lib target, so `cargo test -p botserver` runs no tests", function () {
   var m = all();
@@ -122,7 +112,6 @@ test("[STATIC][GAP] test-floor acceptance criteria overstate the shipped floor",
   ]);
 });
 
-// ── Criteria that CANNOT be measured offline: deferred, never a fake PASS ──
 
 defer("cargo test -p botserver --bin botserver actual result",
   "needs a cargo toolchain and compiled binary; CI job at .github/workflows/ci.yml:1139");

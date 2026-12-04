@@ -1,5 +1,4 @@
 "use strict";
-/* Advanced charting — heatmap, treemap and sunburst (#2490). */
 
 (function () {
   const registry = window.SheetChartingTypes.renderers;

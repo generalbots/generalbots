@@ -1,7 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — rehearsal targets, a practice timer and an
- * over/under summary. Timings persist locally; applying them to a server-side
- * PPTX timing model is explicitly out of scope for this local layer. */
 (function (window) {
   var D = window.GBSlidesDelivery;
   var accumulated = 0;

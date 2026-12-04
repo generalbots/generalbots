@@ -1,5 +1,3 @@
-/* slides diagrams — editor dialog views + fallback strings (#2488).
- * Split from 35_diag_dialog.js to keep every module under the 350-line target. */
 
 "use strict";
 

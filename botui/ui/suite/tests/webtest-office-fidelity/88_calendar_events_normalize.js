@@ -1,23 +1,3 @@
-/**
- * #2941 — opening Calendar logged
- *   "Failed to load CS.events: TypeError: CS.events.forEach is not a function"
- *   at calendar/modules/calendar-draw.js:56 -> drawEvents -> drawEventsWeek.
- *
- * The events endpoint can answer with a non-array body (401/500 error object).
- * calendar.js used `CS.events = data || []`, which happily stored that object,
- * and the painters then called .filter/.forEach/.some/.find on it. This guard
- * pins two layers of the fix:
- *   1. the fetch boundary normalizes with Array.isArray and surfaces the
- *      Calendar app's existing localized error state (no new strings);
- *   2. the draw layer routes every iteration through an Array.isArray gate,
- *      so even a direct CS.events mutation cannot throw, and the successful
- *      render path is unchanged.
- *
- * GB_CAL2941_PROBE_ROOT points at a /tmp tree holding mutated copies of
- * calendar.js / calendar-draw.js (matched by basename). Removing either
- * Array.isArray gate must make this guard FAIL. No server, browser, cargo or
- * commit is involved; the driver owns the live UAT and issue closure.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -36,7 +16,6 @@ function read(rel) {
   if (candidate && fs.existsSync(candidate)) return fs.readFileSync(candidate, "utf8");
   return h.readRepo(rel);
 }
-/** Prose must never satisfy (or spoil) a code pin. */
 function codeOnly(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n").filter(function (line) { return line.trim().indexOf("//") !== 0; })
@@ -58,9 +37,6 @@ function span(src, startMarker, endMarker) {
 }
 function lines(src) { return src.split("\n").length; }
 
-// --------------------------------------------------------------------------
-// (a) The fetch boundary normalizes before drawing.
-// --------------------------------------------------------------------------
 h.staticTest("#2941 the events fetch normalizes non-array payloads before drawEvents", function () {
   var cal = codeOnly(read(CAL));
   h.assert(lines(cal) > 350, "non-vacuity: calendar.js is no longer a shipped module");
@@ -82,9 +58,6 @@ h.staticTest("#2941 the events fetch normalizes non-array payloads before drawEv
     " normalize=" + atAssign + " draw=" + atDraw + ")");
 });
 
-// --------------------------------------------------------------------------
-// (b) The error/empty state is the existing localized one — no new strings.
-// --------------------------------------------------------------------------
 h.staticTest("#2941 the error state reuses the shipped localized Calendar state", function () {
   var html = read(HTML);
   contains(html, 'class="gb-state gb-state-error"', "the shipped error state element remains");
@@ -98,9 +71,6 @@ h.staticTest("#2941 the error state reuses the shipped localized Calendar state"
   absent(cal, "gbT(", "no new user-facing string is introduced in the loader");
 });
 
-// --------------------------------------------------------------------------
-// (c) The draw layer gates every iteration.
-// --------------------------------------------------------------------------
 h.staticTest("#2941 every draw-layer iteration is behind one Array.isArray gate", function () {
   var draw = codeOnly(read(DRAW));
   h.assert(lines(draw) > 150, "non-vacuity: calendar-draw.js is no longer a shipped module");
@@ -121,9 +91,6 @@ h.staticTest("#2941 every draw-layer iteration is behind one Array.isArray gate"
   contains(draw, "showEventPopup: showEventPopup", "the popup wiring is preserved");
 });
 
-// --------------------------------------------------------------------------
-// (d) Shipped wiring, size ceilings and guard registration.
-// --------------------------------------------------------------------------
 h.staticTest("#2941 script order, size ceilings and guard 88 registration", function () {
   var html = read(HTML);
   var atCal = html.indexOf("/suite/calendar/calendar.js");
@@ -144,14 +111,9 @@ h.staticTest("#2941 script order, size ceilings and guard 88 registration", func
   h.assertEqual(hooks.length, 1, "the guard exposes exactly one probe-root hook");
 });
 
-// --------------------------------------------------------------------------
-// Runtime proof: both real modules in a stubbed vm, synchronous thenables.
-// --------------------------------------------------------------------------
 function resolved(value) {
   return {
     then: function (fn) {
-      // Flatten a thenable returned by fn so .then(r => r.json()) hands the
-      // actual body — not a nested thenable — to the next handler.
       if (value && typeof value.then === 'function') return value.then(fn);
       var next = fn(value);
       return next && typeof next.then === 'function' ? next : resolved(next);
@@ -177,10 +139,6 @@ function makeEl(id) {
     getAttribute: function () { return null; },
   };
 }
-/**
- * @param payloads queue of bodies for successive r.json() resolves
- * @param dayHost when true, expose a #day-events host so a valid event chips
- */
 function makeCalendar(payloads, dayHost) {
   var states = [];
   var errors = [];
@@ -220,7 +178,6 @@ h.test("#2941 a non-array events body renders empty and sets the error state wit
   h.assertEqual(t.sandbox.__calCS.events.length, 0, "the empty grid is rendered");
   h.assertEqual(t.states.length, 1, "exactly one app state transition");
   h.assertEqual(t.states[0], "error", "the existing localized error state is selected");
-  // Direct painter and helper calls must stay safe even if CS is mutated later.
   t.sandbox.__calCS.events = { error: "still bad" };
   t.sandbox.CalendarModule.__drawEvents();
   h.assertEqual(t.sandbox.__calCS.events.length, 0, "the draw gate re-normalizes a bad payload");
@@ -233,11 +190,11 @@ h.test("#2941 a valid events array still renders chips and clears a prior error"
   var payload = [{ id: "evt-ok", title: "Standup", start_time: day.toISOString(),
     end_time: new Date(day.getTime() + 45 * 60000).toISOString() }];
   var t = makeCalendar([{ error: "unauthorized" }, payload], true);
-  t.sandbox.CalendarModule.loadEvents(); // bad payload -> error state
+  t.sandbox.CalendarModule.loadEvents();  
   h.assertEqual(t.states[0], "error", "first load selected error");
   t.sandbox.__calCS.selectedDate = new Date(2026, 10, 26);
   t.sandbox.__calCS.currentView = "day";
-  t.sandbox.CalendarModule.loadEvents(); // queued valid body -> recovery
+  t.sandbox.CalendarModule.loadEvents();  
   h.assertEqual(t.sandbox.__calCS.events.length, 1, "valid payload is stored unchanged");
   h.assertEqual(t.sandbox.__dayHost.children.length, 1, "the successful event chip is still rendered");
   h.assert(/Standup/.test(t.sandbox.__dayHost.children[0].innerHTML), "chip keeps its title");

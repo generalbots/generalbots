@@ -1,18 +1,3 @@
-/**
- * Offline self-test for #2955 — KYC/Retail `TypeError: t is not a function`
- * and the Retail stock 404. Run with:
- *
- *   node botui/ui/suite/tests/webtest-kyc-retail-appkit.js
- *
- * [STATIC]   the i18n helper is never shadowed in the shared app kit, and every
- *            /api/kyc/* or /api/retail/* path the two apps call is registered
- *            in the router that is actually mounted by botserver;
- * [RUNTIME]  GBAppKit.apiCall is loaded in a VM and driven through a 404, a
- *            network rejection and malformed JSON — each must return null and
- *            use the i18n helper instead of throwing a TypeError;
- * [LIVE-GATE] a rebuilt binary + authenticated browser must still confirm no
- *            console exceptions. This test never claims that runtime PASS.
- */
 "use strict";
 
 var fs = require("fs");
@@ -66,7 +51,6 @@ function fakeElement() {
     addEventListener: function () {}
   };
 }
-/** Load the shipped kit in a VM with inert DOM and an i18n spy. */
 function loadKit(fetchImpl) {
   var calls = { i18n: [], feedback: [] };
   var element = fakeElement();
@@ -87,7 +71,6 @@ function loadKit(fetchImpl) {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(KIT, "utf8"), sandbox, { filename: KIT });
-  // Capture the feedback text without depending on DOM internals.
   Object.defineProperty(element, "textContent", {
     get: function () { return calls.feedback[calls.feedback.length - 1] || ""; },
     set: function (v) { calls.feedback.push(v); }
@@ -113,9 +96,6 @@ var retailMerge = read(RETAIL_MERGE);
 var kycRouter = read(KYC_ROUTER);
 var kycMerge = read(KYC_MERGE);
 
-// ---------------------------------------------------------------------------
-// [STATIC] 1. The i18n helper `t` is not shadowed in the shared skeleton.
-// ---------------------------------------------------------------------------
 test("gb-app-kit.js declares no local variable named t", function () {
   assert(!/\b(?:var|let|const)\s+t\b/.test(kitSource),
     "a local `t` still shadows the module-level i18n helper");
@@ -125,9 +105,6 @@ test("gb-app-kit.js declares no local variable named t", function () {
     "apiCall's error path no longer uses the i18n helper");
 });
 
-// ---------------------------------------------------------------------------
-// [STATIC] 2. Route contracts — every path the apps call is really mounted.
-// ---------------------------------------------------------------------------
 var mountedRetail = matchAll(retailRouter, /\.route\(\s*"(\/api\/retail\/[^"]+)"/g)
   .map(normalizeRoute);
 var calledRetail = matchAll(retailSource, /(\/api\/retail\/[a-z-]+)/g);
@@ -168,9 +145,6 @@ test("botkyc::configure() is actually merged by botserver", function () {
     "botkyc::configure() is not merged into the API router");
 });
 
-// ---------------------------------------------------------------------------
-// [RUNTIME] 3. apiCall's error paths return null and never throw a TypeError.
-// ---------------------------------------------------------------------------
 async function main() {
   await asyncTest("apiCall: 404 returns null and uses gbT (no TypeError)", async function () {
     var loaded = loadKit(function () { return response(false, 404, ""); });

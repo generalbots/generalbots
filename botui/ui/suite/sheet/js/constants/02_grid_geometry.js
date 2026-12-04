@@ -1,5 +1,4 @@
 "use strict";
-/* sheet grid state, geometry and virtualized ranges */
 
 (function () {
   var D = window.SheetDefaults;
@@ -13,9 +12,6 @@
 
   D.GridProto = D.GridProto || {};
 
-  // #2459 — emitted only once the server's recalculated cells have been applied
-  // and rendered by requestRange (not on scroll/reload range fetches). No value,
-  // formula or cell coordinate is carried; gbPerfSignal emits "sheet" only.
   function markSheetRecalc() {
     if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "recalc");
   }
@@ -49,8 +45,6 @@
       __totalColsWidth: 0,
       host: null,
       instance: null,
-      // Accessibility (#2493): virtualised ARIA row proxies, polite live region
-      // and the debounce timer for announcements. No full-cell DOM is created.
       a11yRowGroup: null,
       a11yRowPool: [],
       a11yLive: null,
@@ -63,8 +57,6 @@
   D.createVirtualGrid = function () {
     var g = freshGridState();
     var src = D.virtualGrid || {};
-    // Copy all currently-defined grid methods (including ones added later by
-    // render/editing modules on the default grid instance).
     for (var k in src) {
       if (typeof src[k] === "function") g[k] = src[k];
     }
@@ -86,13 +78,9 @@
     this.scrollTop = this.scrollArea.scrollTop;
     this.scrollLeft = this.scrollArea.scrollLeft;
     this.headerRow.style.transform = "translateX(" + (-this.scrollLeft) + "px)";
-    // #2461 — row numbers live in the scrolling body, so offset them by the
-    // horizontal scroll to keep a frozen left column without a second layer.
     (this.headerColPool || []).forEach(function (node) {
       if (node && node.style.display !== "none") node.style.left = this.scrollLeft + "px";
     }, this);
-    // Virtualized headers: the visible column window changes with the
-    // horizontal position, so the header row must re-render on every scroll.
     this.renderHeaders();
     this.requestRange();
   };
@@ -113,7 +101,6 @@
 
   VirtualGrid.visibleRowRange = function () {
     const start = Math.max(0, rowIdx(this.scrollTop) - OVERSCAN);
-    // Advance through cumulative row heights until the viewport is covered.
     let end = start;
     let h = 0;
     for (let r = start; r < this.totalRows && h < this.viewportHeight; r++, end = r + 1) {
@@ -123,9 +110,6 @@
     return { start: start, end: end };
   };
 
-  // Column virtualization (#786): only the columns intersecting the viewport
-  // are rendered and fetched, exactly like the row window above. colX/colWidth
-  // come from SheetCore (imported widths) or Defaults.
   VirtualGrid.colWidthOf = function (c) {
     if (window.SheetCore && window.SheetCore.colWidth) return window.SheetCore.colWidth(c);
     return COL_WIDTH;
@@ -148,9 +132,6 @@
     return this.__totalColsWidth;
   };
 
-  // Column virtualization (#786): only columns intersecting the viewport
-  // render. The math lives in the widths module (unit-testable); the shell
-  // delegates to it when loaded and falls back to a local implementation.
   VirtualGrid.visibleColRange = function () {
     if (window.SheetCore && window.SheetCore.computeVisibleColRange) {
       return window.SheetCore.computeVisibleColRange({
@@ -180,15 +161,8 @@
     return { start: start, end: Math.min(this.totalCols, end) };
   };
 
-  // #3052 — the id this grid is bound to, read from its own instance only:
-  // the globals (__LOADED_SHEET/__SHEET_INITIAL_ID) belong to whichever window
-  // was last active and must never decide another window's read.
   function boundSheetId(inst) {
     if (!inst) return "";
-    // Delegate to the shell's reader (`01_constants.js`) when it is a different
-    // function. Comparing identities is required: this module used to call
-    // `D.boundSheetId` unconditionally, i.e. itself, and every range read threw
-    // a RangeError (stack overflow) on the sheet window.
     var shellReader = D.boundSheetId;
     if (typeof shellReader === "function" && shellReader !== boundSheetId) {
       return shellReader(inst);
@@ -198,16 +172,11 @@
   D.boundSheetId = boundSheetId;
 
   VirtualGrid.requestRange = function (afterApply) {
-    // #3052 — the window may boot before it is bound to a workbook. Never read
-    // a range for the placeholder id: the deep-link load owns that first read,
-    // and a reply for "current" used to paint over the workbook it opened.
     if (this.skipFirstRange) {
       this.skipFirstRange = false;
       return;
     }
     if (!this.viewportHeight) return;
-    // #3052 — a window with an open in flight must not read anything: the reply
-    // would race the load that owns the window.
     if (D.isSheetOpenPending && D.isSheetOpenPending(this.instance)) return;
     const range = this.visibleRowRange();
     const cols = this.visibleColRange();
@@ -215,7 +184,6 @@
     if (this.lastRenderedRange === rangeKey) return;
     this.lastRenderedRange = rangeKey;
 
-    // Render row numbers IMMEDIATELY — don't wait for API
     this.renderRowHeaders(range);
 
     const inst = this.instance;
@@ -225,17 +193,11 @@
     D.SheetAPI.getRange(range.start, cols.start, range.end - 1, cols.end - 1, this.instance || this)
       .then(function (data) {
         if (seq !== self.requestSeq) return;
-        // #3052 — the window may have been rebound to another workbook while
-        // this read was in flight; those cells belong to the old id. A read
-        // issued for a placeholder must never paint over a real binding.
         if (inst && boundSheetId(inst) !== issuedId) return;
         if (!inst) {
           var active = D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
           if (active && boundSheetId(active) !== issuedId) return;
         }
-        // Apply the server's recalculated cells: dependents of an edited
-        // cell are already cached locally, so skipping existing keys kept
-        // stale values on screen until a reload.
         if (data.cells) {
           for (var k in data.cells) {
             self.cells.set(k, data.cells[k]);
@@ -247,7 +209,6 @@
         if (typeof afterApply === "function") afterApply();
       })
       .catch(function (err) {
-        /* Best-effort range fetch; grid can retry on next scroll/request. */
         console.debug("[gb-sheet] Range fetch failed:", err);
       });
   };
@@ -271,9 +232,7 @@
   };
 
   D.virtualGrid = VirtualGrid;
-  // keep proto in sync for future per-window instances (#2270)
   for (var _k in VirtualGrid) {
     if (typeof VirtualGrid[_k] === "function") D.GridProto[_k] = VirtualGrid[_k];
   }
-  // Do not force global active grid here; per-window init/activation controls it.
 })();

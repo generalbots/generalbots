@@ -1,13 +1,4 @@
 "use strict";
-/* Chat turn state machine (#2098) — zero-dependency unit test.
- * run: node tests/chat_turn_state.test.js
- *
- * The indicator used to be hidden by the first BOT_RESPONSE frame, so a slow
- * or tool-using turn looked dead. These assertions pin the new contract:
- * queued/thinking/tool keep the element, empty frames never hide it, visible
- * content replaces it with the streaming bubble, and a late/duplicate frame
- * from the previous turn cannot end the live one.
- */
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
@@ -22,7 +13,6 @@ function check(condition, label) {
   else { failed++; console.error("FAIL " + label); }
 }
 
-/* ── minimal DOM ─────────────────────────────────────────────────────────── */
 
 class ClassList {
   constructor(node) { this.node = node; }
@@ -107,7 +97,6 @@ const document = {
   },
 };
 
-/* ── load both chat modules in one sandbox ──────────────────────────────── */
 
 const sandbox = {
   console,
@@ -144,7 +133,6 @@ function indicator(messages) {
   return messages.querySelector("#thinking-indicator");
 }
 
-/* ── 1. start → queued, visible, turn-scoped ────────────────────────────── */
 
 let messages = mountMessages();
 GBTurn.start("hello", { sessionId: "session-1" });
@@ -154,7 +142,6 @@ check(indicator(messages).getAttribute("data-turn-state") === "queued",
   "indicator exposes data-turn-state=queued");
 check(messages.dataset.turnState === "queued", "container exposes data-turn-state");
 
-/* ── 2. thinking + empty frames keep it ─────────────────────────────────── */
 
 check(GBTurn.thinking() === true, "thinking frame accepted");
 check(GBTurn.state() === "thinking", "thinking state reached");
@@ -163,7 +150,6 @@ check(!!indicator(messages), "thinking frame does not hide the indicator");
 GBTurn.observe({ message_type: 2, content: "", is_complete: false, thinking: true });
 check(!!indicator(messages), "keepalive/empty bot frame keeps the indicator");
 
-/* ── 3. tool/progress frame relabels instead of hiding ──────────────────── */
 
 GBTurn.observe({ type: "TOOL_CALL_START", data: { name: "search" } });
 check(GBTurn.state() === "tool", "tool call enters tool state");
@@ -171,14 +157,12 @@ check(!!indicator(messages), "tool frame keeps the indicator");
 check(indicator(messages).querySelector(".thinking-label").textContent.indexOf("search") !== -1,
   "tool frame labels the running step");
 
-/* ── 4. first visible content → streaming, spinner steps aside ──────────── */
 
 check(GBTurn.visible() === true, "visible content accepted");
 check(GBTurn.state() === "streaming", "streaming state reached");
 check(!indicator(messages), "indicator yields to the streaming bubble");
 check(GBTurn.visible() === true, "a second chunk stays streaming");
 
-/* ── 5. completion ends the turn after the bubble ───────────────────────── */
 
 check(GBTurn.complete({ content: "answer", session_id: "session-1" },
   { content: "answer" }) === true, "completion ends the turn");
@@ -186,7 +170,6 @@ check(GBTurn.state() === "idle", "turn is gone after completion");
 check(GBTurn.complete({ content: "answer" }, { content: "answer" }) === false,
   "a second completion is refused");
 
-/* ── 6. late frame from the previous turn cannot clear the new one ──────── */
 
 GBTurn.start("next", { sessionId: "session-1" });
 check(GBTurn.stale({ content: "answer", session_id: "session-1" }) === true,
@@ -200,7 +183,6 @@ GBTurn.thinking();
 check(GBTurn.stale({ content: "answer", session_id: "session-1" }) === false,
   "a legitimate repeat of the same text still lands once frames arrive");
 
-/* ── 7. fail keeps an error element with retry ──────────────────────────── */
 
 GBTurn.fail("Provider error");
 check(GBTurn.state() === "error", "fail enters error state");
@@ -211,7 +193,6 @@ check(errEl.querySelector(".thinking-retry").style.display === "",
 check(errEl.querySelector(".thinking-stop").style.display === "none",
   "error hides the stop action");
 
-/* ── 8. cancel ends the turn and tells the server ───────────────────────── */
 
 const sent = [];
 sandbox.ChatState.ws = { readyState: 1, send: (payload) => sent.push(JSON.parse(payload)) };
@@ -220,7 +201,6 @@ check(GBTurn.cancel() === true, "cancel ends the active turn");
 check(sent.length === 1 && sent[0].type === "run_cancel", "cancel sends run_cancel");
 check(GBTurn.state() === "idle", "cancelled turn is not active");
 
-/* ── 9. per-tab scoping ─────────────────────────────────────────────────── */
 
 const stockPane = mountMessages();
 const tabPane = new DomNode("div");
@@ -234,7 +214,6 @@ check(!!indicator(tabMessages), "tab B indicator lives in its own pane");
 check(indicator(stockPane).getAttribute("data-turn-id") !==
   indicator(tabMessages).getAttribute("data-turn-id"), "turns carry distinct ids");
 
-/* ── 10. no resurrection after completion ───────────────────────────────── */
 
 GBTurn.complete({ content: "done" }, { tabId: "tab-a", content: "done" });
 check(GBTurn.thinking({ tabId: "tab-a" }) === false,

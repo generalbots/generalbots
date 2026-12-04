@@ -1,10 +1,6 @@
-/* Vibe Agents sidebar — split from vibe/vibe-agents.js for #1731 */
 
 "use strict";
 
-    // #2093 — translated text with an authored English fallback. When the
-    // catalogue has no entry the fallback is returned with its placeholders
-    // filled in, so a missing key never shows `{ name }` to the user.
     function t(key, fallback, params) {
         const value = window.gbT ? window.gbT(key, fallback, params) : fallback;
         if (value !== fallback || !params) return value;
@@ -39,8 +35,6 @@ function deleteProject(p, force) {
         t("vibe-project-delete-title", "Delete project")
     ).then(function (confirmed) {
         if (!confirmed) return;
-        // Freeze the UI until the deletion finishes AND the project combo is
-        // refreshed — the user must not interact mid-delete.
         var shell = window.VibeShell && window.VibeShell.toolbar;
         var setBusy = shell && typeof shell.setBusy === "function" ? shell.setBusy : null;
         var unfreeze = function () {
@@ -48,8 +42,6 @@ function deleteProject(p, force) {
         };
         if (setBusy) setBusy(true, t("vibe-project-deleting", "Deleting project…"));
 
-        // Reload the toolbar's project combo and resolve when it is refreshed,
-        // so the UI stays frozen until the dropdown reflects the deletion.
         var refreshCombo = function () {
             if (shell && typeof shell.loadProjects === "function") {
                 var done = shell.loadProjects();
@@ -72,9 +64,6 @@ function deleteProject(p, force) {
                         window.currentProjectId = null;
                         window.currentProject = "";
                     }
-                    // #1288 — a deleted project must not linger in the restored
-                    // selection (localStorage) nor keep stale windows (canvas,
-                    // run dock, terminal, dialogs) showing its content.
                     try {
                         localStorage.removeItem("gb-vibe-project-id");
                         sessionStorage.removeItem("gb-vibe-project-id");
@@ -84,15 +73,10 @@ function deleteProject(p, force) {
                     }
                     loadVibeProjects();
                     document.dispatchEvent(new CustomEvent("gb:vibe-project", { detail: {} }));
-                    // Keep frozen until the combo is updated; translations and
-                    // the gb:vibe-project listener also reload, so the awaited
-                    // call here is the authoritative "combo ready" signal.
                     return refreshCombo().then(unfreeze, unfreeze);
                 } else {
                     unfreeze();
                     var msg = (data && data.error) || "delete failed";
-                    // #1440 — the default-bot protection answers with an explicit
-                    // explanation; offer a one-click force instead of a dead end.
                     if (data && data.code === "default_bot_project_protected") {
                         vibeConfirm(t("vibe-project-delete-default-confirm", "Delete default bot project: {message}", { message: msg }), t("vibe-project-delete-title", "Delete project")).then(function (forceOk) {
                             if (forceOk) deleteProject(p, true);

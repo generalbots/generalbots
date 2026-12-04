@@ -1,7 +1,5 @@
-/* Admin modals — compliance dashboard and groups */
 (function (window) {
   "use strict";
-  // #2093 — translated admin message with an authored English fallback.
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value !== fallback || !params) return value;
@@ -14,11 +12,8 @@
   var hideModal = A.hideModal;
   var showNotification = A.showNotification;
 
-// COMPLIANCE-DASHBOARD.HTML FUNCTIONS
-// =============================================================================
 
 function updateFramework(framework) {
-  // The registered dashboard fragment is the real data source
   if (typeof htmx !== "undefined") {
     htmx.ajax(
       "GET",
@@ -132,9 +127,6 @@ function exportAuditLog() {
     );
 }
 
-// =============================================================================
-// GROUPS.HTML FUNCTIONS
-// =============================================================================
 
 function closeDetailPanel() {
   const panel =
@@ -206,7 +198,6 @@ function saveGroup() {
 }
 
 function deleteGroup(groupId) {
-  // #2297 — themed confirm instead of the blocking native dialog.
   GBModal.confirm(t("admin-notify-delete-group-confirm", "Delete this group? This action cannot be undone."), function () {
   fetch(`/api/directory/groups/${groupId}/delete`, { method: "DELETE" })
     .then((response) => response.json())
@@ -223,7 +214,6 @@ function deleteGroup(groupId) {
   });
 }
 
-// =============================================================================
 
   A.updateFramework = updateFramework;
   A.generateComplianceReport = generateComplianceReport;

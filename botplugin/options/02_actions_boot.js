@@ -1,4 +1,3 @@
-// Save settings
 document
     .getElementById("btn-save")
     .addEventListener("click", () => {
@@ -48,7 +47,6 @@ document
         });
     });
 
-// Reset settings
 document
     .getElementById("btn-reset")
     .addEventListener("click", () => {
@@ -64,7 +62,6 @@ document
         }
     });
 
-// Clear data
 document
     .getElementById("btn-clear")
     .addEventListener("click", () => {
@@ -79,7 +76,6 @@ document
         }
     });
 
-// Show notification
 function showNotification(message, type = "success") {
     const existing = document.querySelector(".notification");
     if (existing) existing.remove();
@@ -92,12 +88,10 @@ function showNotification(message, type = "success") {
     setTimeout(() => notification.remove(), 3000);
 }
 
-// Cancel button
 document
     .getElementById("btn-cancel")
     .addEventListener("click", () => {
         window.close();
     });
 
-// Initialize
 loadSettings();

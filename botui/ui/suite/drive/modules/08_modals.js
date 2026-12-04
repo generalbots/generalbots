@@ -1,15 +1,9 @@
-/* Drive Module v2.0 — 08 Modals: share links and sharing */
 "use strict";
 
-/**
- * Sanitize HTML to prevent XSS — keeps only safe tags and attributes.
- */
 function sanitizeHtml(html) {
-  // Allowed tags (lowercase)
   var SAFE_TAGS = ["p","h1","h2","h3","h4","h5","h6","ul","ol","li","a",
     "strong","em","b","i","code","pre","blockquote","table","tr","td","th",
     "thead","tbody","img","br","hr","div","span","sup","sub","dl","dt","dd"];
-  // Allowed attributes per tag (all lowercase)
   var SAFE_ATTRS = {
     a: ["href","title","target","rel"],
     img: ["src","alt","width","height"],
@@ -17,29 +11,22 @@ function sanitizeHtml(html) {
     th: ["colspan","rowspan"],
   };
 
-  // 1. Remove <script> tags and their content
   html = html.replace(/<script[\s\S]*?<\/script\s*>/gi, "");
-  // 2. Remove <style> tags and their content
   html = html.replace(/<style[\s\S]*?<\/style\s*>/gi, "");
-  // 3. Remove dangerous tags (keep content but strip the tags themselves)
   var dangerousTags = ["iframe","object","embed","form","input","textarea","link","meta","base"];
   dangerousTags.forEach(function (tag) {
     html = html.replace(new RegExp("<\\/?" + tag + "\\b[^>]*>", "gi"), "");
   });
 
-  // 4. Remove all on* event handler attributes
   html = html.replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-  // 5. Remove javascript: URLs in any attribute value
   html = html.replace(/(href|src|action)\s*=\s*(?:"javascript:[^"]*"|'javascript:[^']*')/gi, "$1=\"\"");
   html = html.replace(/(href|src|action)\s*=\s*javascript:[^\s>]*/gi, "$1=\"\"");
 
-  // 6. Strip tags not in the safe list (keep their content)
   html = html.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g, function (match, tagName) {
     var lower = tagName.toLowerCase();
     var isClosing = match.charAt(1) === "/";
     if (SAFE_TAGS.indexOf(lower) === -1) return "";
     if (isClosing) return "</" + lower + ">";
-    // Rebuild tag with only allowed attributes
     var allowed = SAFE_ATTRS[lower] || [];
     var attrs = "";
     var attrRe = /\s+([a-zA-Z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/g;
@@ -48,11 +35,9 @@ function sanitizeHtml(html) {
       var attrName = am[1].toLowerCase();
       var attrVal = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : am[4]);
       if (allowed.indexOf(attrName) === -1) continue;
-      // Block javascript: in href/src
       if ((attrName === "href" || attrName === "src") && /^\s*javascript\s*:/i.test(attrVal)) continue;
       attrs += " " + attrName + '="' + attrVal.replace(/"/g, "&quot;") + '"';
     }
-    // Self-closing tags
     if (["br","hr","img"].indexOf(lower) !== -1) return "<" + lower + attrs + " />";
     return "<" + lower + attrs + ">";
   });
@@ -60,9 +45,6 @@ function sanitizeHtml(html) {
   return html;
 }
 
-// ── Public share link (real, token-based, revocable) ────────────────────
-// Creates a link via POST /api/files/share-link (or reuses the existing one
-// from GET /api/files/share-links) and shows the real URL with Copy + Revoke.
 
 function shareFile(path) {
     var fileName = path.split("/").pop() || "file";
@@ -77,8 +59,6 @@ function shareFile(path) {
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">' +
         '<h3 style="margin:0; color:var(--id-muted); font-size:1.25rem;">Share "' + escapeHtml(fileName) + '"</h3>' +
         '<button onclick="document.getElementById(\'share-modal\').remove()" style="background:none; border:none; color:var(--id-muted); font-size: var(--id-text-3xl); cursor:pointer;">\u00D7</button></div>' +
-        // #1639 — the expiry is chosen here; the old modal never sent one, so
-        // the server default ("never") was the only behaviour.
         '<div style="display:flex; gap:10px; align-items:center; margin-bottom:12px;">' +
         '<label for="share-expiry" style="color:var(--id-muted); font-size: var(--id-text-xs);">Link expires</label>' +
         '<select id="share-expiry" style="background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:8px 10px; font-size: var(--id-text-xs);">' +
@@ -127,8 +107,6 @@ function shareFile(path) {
     modal.appendChild(container);
     document.body.appendChild(modal);
 
-    // #1863 — desktop-local is a single-user install: "share with a person"
-    // has no recipient directory to resolve, so the section is not offered.
     var product = window.productConfig || {};
     var desktopLocal = product.shell_mode === true ||
         product.desktop_local === true ||
@@ -192,8 +170,6 @@ function showShareLink(result) {
     var row = document.getElementById("share-link-row");
     var input = document.getElementById("share-link-input");
     if (!row || !input) return;
-    // The server returns an absolute URL when PUBLIC_BASE_URL is configured
-    // (#1863); a relative URL is kept working on the machine that minted it.
     var rawUrl = String(result.url || "");
     input.value = /^https?:\/\//i.test(rawUrl) ? rawUrl : window.location.origin + rawUrl;
     var reach = shareLinkReach(input.value);
@@ -279,11 +255,6 @@ async function shareWithRecipient(path, recipientId, email) {
             body: JSON.stringify({
                 bucket: getEffectiveBucket(),
                 path: path,
-                // #3030 — Drive's canonical identity is the verified UUID
-                // (see cached_quota::get_user_id), which is what /shared
-                // filters on. The picker's UUID is the recipient key; the
-                // email is only for display. /shared also accepts legacy
-                // email-keyed rows for shares created before this fix.
                 recipient_id: recipientId || email,
                 permissions: role ? role.value : "read",
                 scope: currentScope,

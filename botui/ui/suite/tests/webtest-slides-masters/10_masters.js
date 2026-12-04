@@ -1,8 +1,3 @@
-/**
- * Slides masters / layouts / theme tokens / brand kit — pure-helper invariants (#2429).
- * Runtime: real shipped helpers in a VM sandbox. DOM-bound dialog/panel helpers
- * are covered by labelled STATIC source checks at the bottom (never executed).
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -30,7 +25,6 @@ function hasChange(rows, key) {
     return row.changes.some(function (c) { return c.key === key; });
   });
 }
-// ── API surface ────────────────────────────────────────────────────────
 test("all five shipped modules bind one namespace and expose their helpers", function () {
   assert(M && typeof M.tr === "function", "master namespace missing");
   ["fresh", "load", "init", "save", "clone", "deckId", "storeKey", "defaultFlat",
@@ -63,14 +57,12 @@ test("fresh master state is deterministic and has one complete default theme", f
   assert(a.brand.locked === false && a.brand.mode === "warn", "brand defaults wrong");
   assert(Array.isArray(a.templates) && a.templates.length === 0, "template library not empty");
 });
-// ── Master create / update / delete (single local master record) ───────
 test("setMasterToken updates the theme and reports inheriting slides", function () {
   var s = freshState();
   var theme = M.theme("theme_default");
   var before = theme.flat["color.accent1"];
   var affected = M.setMasterToken("theme_default", "color.accent1", "#abcabc");
   assert(affected.length === 0, "unexpected affected slides on an empty deck");
-  // M.theme() returns a resolved view; re-read it after the write (#3169).
   assert(M.theme("theme_default").flat["color.accent1"] === "#abcabc",
     "master token was not written");
   assert(before !== M.theme("theme_default").flat["color.accent1"],
@@ -132,7 +124,6 @@ test("setPlaceholder stores a detached geometry on one layout only", function ()
   assert(has(M.layout("layout_body").placeholders, "custom"), "new placeholder missing");
   assert(!has(M.layout("layout_title").placeholders, "custom"), "placeholder leaked across layouts");
 });
-// ── Placeholder roles and per-layout resolution ───────────────────────
 test("all nine placeholder roles exist and bind to real theme tokens", function () {
   assert(M.ROLES.length === 9, "expected nine placeholder roles");
   M.ROLES.forEach(function (role) {
@@ -183,7 +174,6 @@ test("layout theme overrides resolve per layout, below slide overrides", functio
   M.clearOverride("0", "color.accent2");
   assert(M.resolve(s, "0", "color.accent2").source === "layout", "clear did not fall back");
 });
-// ── Cascade and deterministic merging ─────────────────────────────────
 test("resolve follows slide > layout > master > none and reports the source", function () {
   var s = freshState();
   addAltTheme(s, "#111111");
@@ -246,7 +236,6 @@ test("clone produces detached state and tr substitutes both parameter forms", fu
   assert(s.layouts[0].name !== "changed", "clone shared a live layout object");
   assert(M.tr("k", "A {n} B { $n }", { n: 7 }) === "A 7 B 7", "parameter substitution failed");
 });
-// ── Apply-to-selection/all with before/after diff ─────────────────────
 test("diffApply is pure and restricts the preview to selected slides", function () {
   var s = freshState();
   addAltTheme(s, "#111111");
@@ -303,7 +292,6 @@ test("applyLayout previews and applies a layout without dropping overrides", fun
   assert(M.resolve(s, "1", "color.accent4").value === "#333333", "override was dropped");
   assert(M.resolve(s, "0", "color.accent4").value === "#222222", "layout token not inherited");
 });
-// ── Brand kit ──────────────────────────────────────────────────────────
 test("font and colour checks are case-insensitive and allow empty values", function () {
   var s = freshState();
   var brand = s.brand;
@@ -372,14 +360,12 @@ test("template snapshots explicitly exclude slide overrides", function () {
   assert(M.deleteTemplate(entry.versionId) === undefined && s.templates.length === 0,
     "template deletion failed");
 });
-// ── History / persistence ──────────────────────────────────────────────
 test("[UAT:SLIDE-03] undo and redo restore master state and report availability honestly", function () {
   var s = freshState();
   var theme = M.theme("theme_default");
   var before = theme.flat["color.accent1"];
   M.setMasterToken("theme_default", "color.accent1", "#010203");
   assert(M.canUndo() === true && M.canRedo() === false, "history flags wrong after mutation");
-  // undo/redo replace M.state with a clone, so re-read through the accessor.
   assert(M.undo() === true && M.theme("theme_default").flat["color.accent1"] === before,
     "undo did not restore");
   assert(M.canRedo() === true && M.redo() === true &&
@@ -397,7 +383,6 @@ test("mutations persist to the deck-scoped localStorage stub", function () {
   assert(JSON.parse(raw).themes.theme_default.flat["color.accent1"] === "#0a0b0c",
     "persisted state is stale");
 });
-// ── STATIC source assertions (DOM-only helpers, never executed) ────────
 test("STATIC: dialog shell declares a11y roles and uses no native prompts", function () {
   var src = gb.source("slides/modules/62_masters_dialog.js");
   ['"role", "dialog"', '"aria-modal"', '"aria-labelledby"', '"role", "status"',

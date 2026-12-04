@@ -1,4 +1,3 @@
-/* Split from 01_sidebar.js for #2305 (450-line limit). */
 function saveSheet(arg) {
     var ctx = _sheetCtx(arg);
     if (ctx.inst && ctx.inst.loadError) {
@@ -42,7 +41,6 @@ function saveSheet(arg) {
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
     });
 }
-/* Named-range helpers split out of 01_sidebar_a.js for the 450-line limit. */
 function GBSheetRefreshNamedRanges(sheetId) {
     var ctx = _sheetCtx();
     var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
@@ -105,8 +103,6 @@ function GBSheetCreateNamedRange(sheetId) {
 }
 window.GBSheetCreateNamedRange = GBSheetCreateNamedRange;
 
-// #3052 — the app had no way to delete a workbook, although the API supports
-// it; the only delete affordance removed a worksheet.
 function deleteCurrentSheet(arg) {
     var ctx = _sheetCtx(arg);
     var id = getLiveSheetId(ctx);
@@ -131,8 +127,6 @@ function deleteCurrentSheet(arg) {
             });
         }).then(function () {
             sheetNotify((typeof gbT === 'function' ? gbT('sheet-delete-done', 'Workbook deleted') : 'Workbook deleted'), false);
-            // #3052 — the window must stop advertising the deleted workbook:
-            // the draft that replaces it kept #sheetName showing the old name.
             var Dd = window.SheetDefaults || {};
             if (Dd.clearSheetBinding) Dd.clearSheetBinding(ctx.inst);
             else if (ctx.inst) { ctx.inst.loadedSheet = null; ctx.inst.sheetId = ""; }
@@ -165,10 +159,6 @@ document.addEventListener('keydown', function(e) {
 });
 if (typeof htmx === 'undefined') {
     var s = document.createElement('script');
-    // Absolute path: a relative one resolved against /suite/sheet/sheet.html
-    // (/suite/sheet/js/vendor/htmx.min.js) and answered 404, so every toolbar
-    // hx-post stayed dead whenever the app was opened without the desktop
-    // shell's global htmx (isolated window / direct route).
     s.src = '/suite/js/vendor/htmx.min.js';
     document.body.appendChild(s);
 }

@@ -1,9 +1,4 @@
 
-/* #GHSA-pg7j-pqpj-87m3 — deck HTML snapshots are attacker-influenced: any
- * collaborator who can create a version supplies the content, and the restore
- * callback used to assign it to #slides-content wholesale. Every snapshot now
- * passes the shared Docs allowlist; if it is unavailable the markup is inserted
- * as inert text (fail closed) instead of being parsed. */
 function sanitizeSlidesHtml(html) {
     var source = String(html === null || html === undefined ? "" : html);
     if (typeof window.docsSanitizeHtml === "function") return window.docsSanitizeHtml(source);
@@ -15,7 +10,6 @@ function sanitizeSlidesHtml(html) {
     return inert.innerHTML;
 }
 
-/* Slides collab comments — open threaded comments for the active deck. */
 function openSlidesComments() {
     if (!window.GBCollabComments) return;
     var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
@@ -26,7 +20,6 @@ function openSlidesComments() {
         includeChildren: true,
     });
 }
-/* Slides activity log — audit timeline for the active deck. */
 function openSlidesActivity() {
     if (!window.GBCollabActivity) return;
     var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
@@ -36,7 +29,6 @@ function openSlidesActivity() {
         title: "Activity on " + title,
     });
 }
-/* Slides sharing — real access-control dialog (replaces the old stub). */
 function openSlidesShare() {
     if (!window.GBCollabShare) return;
     var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
@@ -46,7 +38,6 @@ function openSlidesShare() {
         title: "Share " + title,
     });
 }
-/* Slides version history — snapshot/restore the active deck. */
 function openSlidesVersions() {
     if (!window.GBCollabVersions) return;
     var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
@@ -66,10 +57,6 @@ function openSlidesVersions() {
                 }
                 if (window.recordSlidesEdit) window.recordSlidesEdit();
             };
-            // #3058 — a snapshot taken from the deck JSON is restored by writing
-            // it back through the save endpoint, so the server copy (and every
-            // other user) sees the restored deck. Older HTML snapshots keep the
-            // legacy DOM-only path.
             var deck = null;
             try { deck = JSON.parse(content); } catch (_) { deck = null; }
             if (!deck || (!deck.slides && !deck.theme) || !sid) { applyHtml(content); return; }
@@ -110,8 +97,6 @@ function recordSlidesSnapshot() {
                 if (window.GBOfflineDraft) window.GBOfflineDraft.save("slides:" + sid, content);
             });
         };
-        // #3058 — snapshot the authoritative deck JSON, not the rendered HTML,
-        // so the version can actually be restored into the stored deck.
         var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
             ? window.GBSidebarConvos.authHeaders()
             : {};
@@ -185,7 +170,6 @@ function bindSlidesBadge() {
         includeChildren: true,
     });
 }
-/* Slides conflict watch — poll the op-log for concurrent/LLM edits. */
 function startSlidesConflictWatch() {
     if (!window.GBCollabConflict) return;
     window.GBCollabConflict.start({

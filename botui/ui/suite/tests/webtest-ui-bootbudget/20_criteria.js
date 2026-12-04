@@ -1,14 +1,3 @@
-/**
- * [STATIC] characterizations for the #2495 criteria that are NOT shipped.
- *
- * GAP assertions pass by confirming the gap still exists; they are honest
- * observations, not claims that the criterion is met. When production ships
- * the criterion, flip the assertion in the same PR. Criteria that ARE shipped
- * (runtime defer loader, CSS media queries) are asserted positively.
- *
- * No browser, Lighthouse, trace or transfer-size measurement is attempted:
- * those remain open and are reported, not faked.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -59,7 +48,6 @@ test("[STATIC] partial form-factor split ships as CSS media queries only", funct
 test("[STATIC] no script-level form-factor gating in shipped HTML markup", function () {
   equal(measure(DESKTOP).mediaScript, 0, "desktop media-gated scripts");
   equal(measure(CHAT).mediaScript, 0, "chat media-gated scripts");
-  // Strip HTML comments first: documentation mentioning matchMedia is not gating.
   var hits = all().files.filter(function (rel) {
     var markup = readFile("suite/" + rel).replace(/<!--[\s\S]*?-->/g, "");
     return markup.indexOf("matchMedia") >= 0;

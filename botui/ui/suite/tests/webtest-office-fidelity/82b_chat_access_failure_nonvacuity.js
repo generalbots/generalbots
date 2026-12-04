@@ -1,5 +1,4 @@
 "use strict";
-/** Non-vacuity guard split from 82_chat_access_failure.js to stay under 450 lines. */
 var h = require("./00_harness");
 var fs = require("fs");
 var path = require("path");

@@ -1,6 +1,4 @@
 "use strict";
-/* #2449 — kiosk user-manager session status. Gated OS API; DOM event lets the
- * web shell simulate the session report without a systemd host. */
 (function (window, document) {
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -32,7 +30,7 @@
   function refresh() {
     fetch("/api/os/session", { headers: headers(), credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : {}; }).then(render)
-      .catch(function () { /* web mode */ });
+      .catch(function () {   });
   }
   function init() {
     document.addEventListener("gb:session-status", function (e) { render(e.detail || {}); });

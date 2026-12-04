@@ -1,14 +1,10 @@
 "use strict";
-/**
- * 02_api.js - REST and WebSocket communication.
- */
 
 (function () {
     var A = window.GBAssistant;
     var BASE_DELAY = 1000;
     var MAX_DELAY = 15000;
 
-    /* ---- REST helpers ---- */
 
     function authHeaders() {
         var h = { "Content-Type": "application/json" };
@@ -26,7 +22,6 @@
         });
     };
 
-    /* ---- Product config ---- */
 
     A.loadProduct = async function () {
         try {
@@ -42,9 +37,7 @@
         }
     };
 
-    /* ---- Auth + user profile ---- */
 
-    /** Authenticate and get a NEW session (no session_id param). */
     A.authenticate = async function () {
         try {
             var r = await A.apiFetch(
@@ -63,7 +56,6 @@
         }
     };
 
-    /** Load user profile (display name, email, roles). */
     A.loadUserProfile = async function () {
         try {
             var r = await A.apiFetch("/api/auth/me");
@@ -77,7 +69,6 @@
         }
     };
 
-    /* ---- Models ---- */
 
     A.loadModels = async function () {
         try {
@@ -89,20 +80,17 @@
             A.tiers = data.tiers || [];
             A.defaultModel = data.default_model || "";
             A.subscriptions = data.subscriptions || null;
-            if (Array.isArray(data.accounts)) { A.accounts = data.accounts; } // grouped provider models for the chat menu
+            if (Array.isArray(data.accounts)) { A.accounts = data.accounts; }  
             if (data.destination) { A.destination = data.destination; }
             try {
                 A.selectedModel = localStorage.getItem("gb-model-preference");
-            } catch (e) { /* ignore */ }
-            /* A remembered choice is kept only while it is still on offer:
-               after the model in use changes (Settings > Modelo), the old
-               name must not stay on the status line nor go out with a turn. */
+            } catch (e) {   }
             var offered = A.selectedModel === data.default_model || A.tiers.some(function (tier) { return tier.model === A.selectedModel; }) ||
                 (A.accounts || []).some(function (a) { return (a.models || []).some(function (m) { return m.value === A.selectedModel; }); }) ||
                 /^sub:/.test(A.selectedModel || "");
             if (A.selectedModel && !offered) {
                 A.selectedModel = null;
-                try { localStorage.removeItem("gb-model-preference"); } catch (e) { /* ignore */ }
+                try { localStorage.removeItem("gb-model-preference"); } catch (e) {   }
             }
             if (!A.selectedModel && data.default_model) {
                 A.selectedModel = data.default_model;
@@ -115,11 +103,8 @@
         }
     };
 
-    /* ---- Sessions ---- */
 
-    /* The conversation list and messages: 02b_requests.js. */
 
-    /** #2562 — Truncate history from a given message index (for regenerate/edit). */
     A.truncateHistory = async function (sessId, fromIndex) {
         try {
             var r = await A.apiFetch(
@@ -143,7 +128,6 @@
         }
     };
 
-    /** Start a new conversation (call /api/auth without session_id). */
     A.newSession = async function () {
         try {
             var r = await A.apiFetch(
@@ -182,7 +166,6 @@
         }
     };
 
-    /* ---- WebSocket ---- */
 
     function wsUrl() {
         var loc = window.location;
@@ -221,7 +204,6 @@
         A.ws.onclose = function () {
             A.wsConnected = false;
             updateStatus("disconnected");
-            /* If streaming was in progress, finalize with partial content. */
             if (A.isStreaming && typeof A.endStream === "function") {
                 A.endStream();
             }
@@ -232,14 +214,13 @@
             updateStatus("error");
         };
         A.ws.onmessage = function (evt) {
-            try { dispatch(JSON.parse(evt.data)); } catch (e) { /* non-JSON */ }
+            try { dispatch(JSON.parse(evt.data)); } catch (e) {   }
         };
     };
 
-    /** Reconnect WS with a new session id (after new-chat or load). */
     A.reconnectWs = function () {
         if (A.ws) {
-            try { A.ws.onclose = null; A.ws.close(); } catch (e) { /* */ }
+            try { A.ws.onclose = null; A.ws.close(); } catch (e) {   }
         }
         A.ws = null;
         A.wsConnected = false;
@@ -247,14 +228,12 @@
     };
 
     function scheduleReconnect() {
-        /* Never give up: exponential back-off 1 → 2 → 4 → 8 → 15 s cap. */
         var delay = Math.min(BASE_DELAY * Math.pow(2, Math.min(A.reconnectAttempts, 10)), MAX_DELAY);
         A.reconnectAttempts++;
         clearTimeout(A.reconnectTimer);
         A.reconnectTimer = setTimeout(function () { A.connectWs(); }, delay);
     }
 
-    /* Reconnect immediately when the window regains focus. */
     window.addEventListener("focus", function () {
         if (!A.wsConnected && (!A.ws || A.ws.readyState > 1)) {
             clearTimeout(A.reconnectTimer);
@@ -277,8 +256,6 @@
                 (state === "connected" ? " connected" : "") +
                 (state === "error" ? " error" : "");
         }
-        /* Reconnecting banner: shown above the composer when disconnected,
-           hides automatically when the socket reconnects. */
         showReconnectBanner(state !== "connected");
     }
 
@@ -302,16 +279,12 @@
         }
     }
 
-    /* ---- WS dispatch ---- */
 
-    /* The server names the socket's conversation. A frame that arrives
-       after another conversation was picked must not take the choice back. */
     function adoptSession(id) {
         if (id && (!A.currentSessionId || A.currentSessionId === A.wsSessionId)) { A.currentSessionId = id; }
     }
 
     function dispatch(data) {
-        /* Suggestions (can arrive on any frame) */
         if (data.suggestions && data.suggestions.length) {
             A.suggestions = data.suggestions;
             if (typeof A.onSuggestions === "function") {
@@ -336,8 +309,6 @@
             return;
         }
 
-        /* Run events (AG-UI protocol): gb_event frames.
-           Activity events are routed to block renderers. */
         if (data.gb_event) {
             if (typeof A.onActivityEvent === "function") {
                 A.onActivityEvent(data);
@@ -345,7 +316,6 @@
             return;
         }
 
-        /* Bot response (streaming or complete) */
         if (data.message_type === 2 || data.type === "bot_response") {
             if (typeof A.onBotMessage === "function") {
                 A.onBotMessage(data);
@@ -353,7 +323,6 @@
             return;
         }
 
-        /* Sources of a web search: one frame, sent after the answer. */
         if (data.type === "citations") {
             if (typeof A.onCitations === "function") { A.onCitations(data.citations || []); }
             return;
@@ -371,7 +340,6 @@
             return;
         }
 
-        /* Structured turn frames (agent switch, files, memory): 19_*.js. */
         if (data.type && A.frameHandlers && typeof A.frameHandlers[data.type] === "function") {
             A.frameHandlers[data.type](data);
             return;
@@ -386,7 +354,6 @@
         }
     }
 
-    /* ---- Send ---- */
 
     A.sendMessage = function (text, files, messageType) {
         if (!A.ws || A.ws.readyState !== 1) { return false; }
@@ -397,14 +364,9 @@
             channel: "web",
             content: text,
             message_type: messageType || 1,
-            /* Agent mode is off by default; the user enables it via the
-               composer toggle. The server checks the backend at startup
-               and disables agent mode gracefully when unavailable. */
             agent_enabled: A.agentEnabled || false,
             ui_automation: false,
             fast: typeof A.fastOn === "function" && A.fastOn(),
-            /* The person's switch in Settings > Modelo (05b), off until they
-               turn it on. Always sent: the server never decides to search. */
             web_search: typeof A.webSearchOn === "function" && A.webSearchOn(),
         };
         if (A.selectedModel) { payload.model_preference = A.selectedModel; }

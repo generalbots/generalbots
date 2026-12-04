@@ -1,6 +1,4 @@
-/* Vibe Shell toolbar — split from vibe-shell/10_toolbar.js for #1731 */
 
-    /* ── Inline SVG icons (custom, stroke style, no emoji) ─────────── */
     var ICONS = {
         Terminal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
         Browser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
@@ -11,7 +9,6 @@
         Metrics: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
         "Source Control": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="12" r="3"/><line x1="6" y1="8" x2="6" y2="16"/><line x1="8.59" y1="5.86" x2="15.42" y2="11.14"/><line x1="15.42" y1="12.86" x2="8.59" y2="18.14"/></svg>',
         Run: '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21"/></svg>',
-        // Rocket = publish to production (Run tests dev, Deploy ships prod).
         Deploy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>',
         Pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>',
         Stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14"/></svg>',
@@ -23,7 +20,6 @@
         Database: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
     };
 
-    /* VB4-style big toolbar button: SVG icon over a short label. */
     function buildButton(label, iconKey, handler, extraCls) {
         var btn = toolbarEl("button", "vibe-shell-tb-btn" + (extraCls ? " " + extraCls : ""));
         btn.type = "button";
@@ -35,7 +31,6 @@
         return btn;
     }
 
-    /* ── Transient hint pill (no status bar — VB feedback = lights/hints) ── */
     var hintTimer = null;
 
     function flashHint(text) {
@@ -55,10 +50,6 @@
         }, 3600);
     }
 
-    /* ── Frozen UI during destructive operations (project delete) ──
-       Sets a full-viewport overlay that blocks all pointer input and
-       disables every toolbar button until the operation finishes and the
-       project combo is refreshed (see deleteProject → setBusy(false)). */
     function setBusy(busy, label) {
         var existing = document.getElementById("vibeBusyOverlay");
         if (busy) {
@@ -96,7 +87,6 @@
         }
     }
 
-    /* ── Active-project dropdown ──────────────────────────────────── */
     var knownProjects = [];
 
     function projectSelect() {
@@ -127,11 +117,6 @@
                 if (!projects.length) {
                     sel.disabled = true;
                     sel.appendChild(toolbarEl("option", null, "No projects"));
-                    // Only wipe a persisted selection when the list is
-                    // GENUINELY empty. An anonymous/401 first paint returns
-                    // an error envelope here, and clearing would null a valid
-                    // stored project (which then made Properties/selected
-                    // buttons fall back to 'SELECT A PROJECT FIRST').
                     var listReallyEmpty = data && !data.error && data.success !== false;
                     if (listReallyEmpty) clearStaleSelection();
                     loadBranches();
@@ -147,9 +132,6 @@
                 });
                 if (!S.projectId()) {
                     var storedId = "";
-                    // Prefer the durable (localStorage) selection so the last
-                    // used project — not projects[0] — is restored across
-                    // sessions; fall back to the in-session value.
                     try { storedId = localStorage.getItem("gb-vibe-project-id") || 
                                      sessionStorage.getItem("gb-vibe-project-id") || ""; } catch (ignore) { window.gbLogError ? gbLogError(ignore, "loadProjects") : console.error("loadProjects", ignore); }
                     var preferred = projects.find(function (p) {
@@ -162,11 +144,6 @@
                         applyProjectSelection(preferred);
                     }
                 } else {
-                    // #1402 — the persisted selection can outlive its project
-                    // (deleted in another session, or removed by the branch
-                    // cap). Project-gated commands (Run, Deploy, ...) must
-                    // stay disabled when the id no longer resolves, instead of
-                    // firing "SELECT A PROJECT FIRST" onto a ghost project.
                     var stillExists = projects.some(function (p) {
                         var id = p.project_id || p.id;
                         return id != null && String(id) === String(S.projectId());
@@ -176,29 +153,22 @@
                 syncProjectSelect();
                 loadBranches();
             })
-            .catch(function () { /* dropdown stays with its previous content */ });
+            .catch(function () {   });
     }
 
-    /* Drop a persisted selection that no longer resolves to a real project so
-       the toolbar re-evaluates to the disabled state (New Project stays
-       enabled). Shared by the empty-list and the stale-id paths. */
     function clearStaleSelection() {
         try {
             sessionStorage.removeItem("gb-vibe-project-id");
             localStorage.removeItem("gb-vibe-project-id");
             sessionStorage.removeItem("gb-vibe-project-name");
             localStorage.removeItem("gb-vibe-project-name");
-        } catch (e) { /* storage unavailable */ }
+        } catch (e) {   }
         if (typeof window.currentProjectId !== "undefined") window.currentProjectId = null;
         if (typeof window.currentProject !== "undefined") window.currentProject = "";
         var bar = document.getElementById("vibeShellToolbar");
         if (bar && typeof bar.__refreshCommandState === "function") bar.__refreshCommandState();
     }
 
-    /* Dev-VM lifecycle (#1271): the dev VM is always on since project
-       creation; it stops when the vibe window closes or the user switches to
-       another project (the next Run restarts it). Production VMs are only
-       activated by Deploy and stay on forever. */
     function stopDevVm(projectId) {
         if (!projectId) return Promise.resolve();
         return vibeApi("/api/vibe/projects/" + encodeURIComponent(projectId) + "/vms")
@@ -216,9 +186,6 @@
     function onProjectChange() {
         var sel = projectSelect();
         if (!sel) return;
-        // Stop the PREVIOUS project's dev VM (the lifecycle is automatic:
-        // one project at a time in dev). The new selection's VM starts on
-        // Run / is already running if it was the same project.
         var previousId = S.projectId();
         var id = sel.value;
         if (previousId && String(previousId) !== String(id)) {
@@ -231,24 +198,16 @@
         if (match && typeof applyProjectSelection === "function") {
             applyProjectSelection(match);
         }
-        // Switching project invalidates every floating accessory (canvas
-        // project.draw, graph runs, metrics, run dock, dialogs): close them
-        // so stale project-scoped content cannot linger on screen.
         if (window.VibeWindows && typeof window.VibeWindows.closeVibeSubwindows === "function") {
             window.VibeWindows.closeVibeSubwindows();
         }
         loadBranches();
     }
 
-    /* ── Branch dropdown (toolbar) ────────────────────────────────── */
     function branchSelect() {
         return document.getElementById("vibeShellBranchSelect");
     }
 
-    /* Branch combo over the REAL project workspace repo (#1271). The old
-       /api/git/* endpoints resolve any non-/tmp repo to a fixed stub, so the
-       combo never showed the project's branches (and never listed the
-       release/prev-* rollback branches Deploy creates). */
     function loadBranches() {
         var sel = branchSelect();
         if (!sel) return;

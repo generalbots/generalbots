@@ -1,8 +1,4 @@
-/* Dashboards app — split from dashboards/dashboards.js for #1731 */
 
-  // =============================================================================
-  // DASHBOARD ACTIONS
-  // =============================================================================
 
   async function refreshDashboard() {
     if (!state.currentDashboard) return;
@@ -41,7 +37,6 @@
   function exportDashboard() {
     if (!state.currentDashboard) return;
 
-    // Export as JSON
     const data = JSON.stringify(state.currentDashboard, null, 2);
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -109,4 +104,3 @@
     }
   }
 
-  // =============================================================================

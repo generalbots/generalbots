@@ -1,15 +1,3 @@
-// #3189 — the Tasks "pending fill" form (`#pending-fill-form`) has no htmx verb
-// and no submit handler, so Enter in `#pending-fill-value` performed the
-// browser's default GET submission. That navigated the top frame to
-// `desktop.html?id=&value=`, replacing the whole desktop shell (windows,
-// taskbar and state all gone).
-//
-// Both the Enter key and the form submit are handled here in the capture phase:
-// the event is stopped before anything above the form sees it (no window-level
-// shell shortcut, no default submission) and the app's fill action runs
-// instead. The two `htmx:afterRequest` listeners that were written for this
-// form could never fire — the form was never htmx-managed — so the success and
-// failure paths live here now.
 (function () {
   "use strict";
 
@@ -25,8 +13,6 @@
 
   function requestHeaders(extra) {
     var base = Object.assign({ "Content-Type": "application/json" }, extra || {});
-    // `authHeaders` is defined by tasks-scoped-decisions.js; the shared suite
-    // helper is the fallback when that module is not loaded yet.
     if (typeof authHeaders === "function") return authHeaders(base);
     if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
       return window.GBShared.auth.headers(base);
@@ -42,7 +28,6 @@
   }
 
   function fillFailed(err) {
-    // Keep the typed value so the user can retry; never fabricate a success.
     var valueEl = document.getElementById(VALUE_ID);
     if (valueEl) valueEl.focus();
     if (typeof addAgentLog === "function") {
@@ -82,8 +67,6 @@
   document.addEventListener("keydown", function (evt) {
     if (!evt || evt.key !== "Enter" || evt.isComposing) return;
     if (!pendingForm(evt.target)) return;
-    // Any Enter in the single-line input performs the browser's implicit
-    // submission — with or without modifiers — so all of them are stopped.
     window.submitPendingFill(evt);
   }, true);
 

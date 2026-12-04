@@ -1,7 +1,3 @@
-/**
- * RUNTIME proofs for chat/messages/10_scroll.js (#2014) and its integration
- * with the shipped virtualizer. All functions are the real shipped globals.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -130,8 +126,6 @@ h.test("scrollbar markers cover detached virtualized turns and jump rematerializ
   h.equal(markers.length, users.length, "one marker per user turn, including detached ones");
   var detached = users.filter(function (it) { return !it.live; })[0];
   h.equal(detached.el.isConnected, false, "chosen target is a placeholder-backed node");
-  /* Markers are created in item order; the first detached user turn is the first
-   * matching marker with a placeholder sibling in the transcript. */
   var clicked = false;
   markers.forEach(function (marker) {
     if (clicked) return;

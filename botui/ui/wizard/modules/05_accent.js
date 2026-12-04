@@ -1,4 +1,3 @@
-/* First-run wizard — accent picker binding (loads after 00_core.js). */
 (function () {
   "use strict";
 

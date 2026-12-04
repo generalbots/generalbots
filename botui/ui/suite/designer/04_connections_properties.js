@@ -1,6 +1,4 @@
-/* Dialog Designer — split from suite/designer.js for #1731 */
 
-// Connections
 function startConnection(nodeId, portType) {
     state.isConnecting = true;
     state.connectionStart = { nodeId, portType };
@@ -14,7 +12,6 @@ function endConnection(nodeId, portType) {
         return;
     }
 
-    // Only allow output to input connections
     if (state.connectionStart.portType === 'input' || portType !== 'input') {
         state.isConnecting = false;
         state.connectionStart = null;
@@ -75,7 +72,6 @@ function updateConnections() {
     `;
 }
 
-// Properties Panel
 function updatePropertiesPanel() {
     const content = document.getElementById('properties-content');
     const empty = document.querySelector('.properties-empty');
@@ -131,14 +127,12 @@ function updatePropertiesPanel() {
     html += '</div>';
     if (content) content.innerHTML = html;
 
-    // Add change handlers
     if (content) {
         content.querySelectorAll('.property-input:not([readonly])').forEach(input => {
             input.addEventListener('change', (e) => {
                 const n = state.nodes.get(e.target.dataset.node);
                 if (n) {
                     n.fields[e.target.dataset.field] = e.target.value;
-                    // Update node view
                     const nodeInput = document.querySelector(`#${n.id} [data-field="${e.target.dataset.field}"]`);
                     if (nodeInput) nodeInput.value = e.target.value;
                     saveToHistory();

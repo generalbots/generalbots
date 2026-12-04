@@ -1,13 +1,5 @@
 "use strict";
 
-/**
- * Operational view controller for the Analytics app (#2116).
- *
- * The Operations tab is lazy: panels are only fetched when the tab is opened
- * (and then every 60 s while it stays open), so the product dashboard keeps
- * its original request pattern. `showOpsPanel` is used by the SLO table to
- * jump from an objective to the panel that explains it.
- */
 
 (function () {
     var OPS_REFRESH_MS = 60000;
@@ -96,8 +88,6 @@
         window.__analyticsOpsTimer = null;
     }
 
-    // The analytics app is an HTMX fragment: it may be injected more than once
-    // per session, so a timer left behind by a torn-down instance is cleared.
     if (window.__analyticsOpsTimer) {
         window.clearInterval(window.__analyticsOpsTimer);
         window.__analyticsOpsTimer = null;

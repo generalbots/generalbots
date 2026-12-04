@@ -1,10 +1,4 @@
 "use strict";
-/* Server-side undo/redo fallback (#1138).
- * The native editing stack (browser) is session-local; this module talks to
- * POST /api/docs/history so undo/redo survive reloads. Keyboard shortcuts
- * hook the editor and fall back to document.execCommand when the server
- * reports nothing to walk (204).
- */
 (function () {
   var busy = false;
 
@@ -16,7 +10,6 @@
   function applyRestored(doc) {
     var article = document.querySelector("article[contenteditable]");
     if (!article || !doc || typeof doc.content !== "string") return false;
-    // #2840: restored history content is untrusted — sanitize before render.
     article.innerHTML = typeof docsSanitizeHtml === "function" ? docsSanitizeHtml(doc.content) : "";
     article.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
@@ -39,11 +32,9 @@
       })
       .then(function (doc) {
         if (doc && applyRestored(doc)) return;
-        // Server has nothing: fall back to the native editor stack.
         gbFormat(action === "undo" ? "undo" : "redo");
       })
       .catch(function (err) {
-        /* Best-effort server history; native editor stack remains available. */
         console.debug("[gb-docs] Server history request failed:", err);
       })
       .finally(function () { busy = false; });

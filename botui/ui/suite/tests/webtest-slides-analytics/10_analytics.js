@@ -1,8 +1,3 @@
-/**
- * Slides presentation analytics — pure-helper invariant tests (#2489).
- * Exercises only the DOM-free helpers of the four shipped analytics modules;
- * no production logic is modified, duplicated or reimplemented here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -20,8 +15,6 @@ function event(type, viewerId, ts, slide, duration) {
   };
 }
 
-// Fixed synthetic stream: two distinct viewers, three opens (one revisit),
-// per-slide enter/dwell/leave, and no dependence on wall-clock randomness.
 function fixedStream() {
   var base = A.BASE_TS;
   return [
@@ -40,7 +33,6 @@ function seeded() {
   return A.seed(A.fresh(), 20);
 }
 
-// ── API surface and load-time purity ──────────────────────────────────
 test("[STATIC] analytics layers 66-69 are DOM-free and window-guarded", function () {
   h.ANALYTICS_MODULES.forEach(function (rel) {
     var src = h.readFile(rel);
@@ -60,7 +52,6 @@ test("all four shipped namespaces load into one real A object", function () {
     "qa/polls helpers not functions");
 });
 
-// ── fresh() shape ─────────────────────────────────────────────────────
 test("fresh() has a stable, empty, deck-scoped shape", function () {
   var state = A.fresh();
   assert(state.version === 1, "unexpected state version");
@@ -83,7 +74,6 @@ test("fresh() carries no personal fields", function () {
   });
 });
 
-// ── base helpers ──────────────────────────────────────────────────────
 test("num() coerces valid numbers and falls back for malformed ones", function () {
   assert(A.num("12", 0) === 12, "numeric string not coerced");
   assert(A.num("x", 7) === 7, "non-numeric string not defaulted");
@@ -107,7 +97,6 @@ test("device and geo buckets map fixed raw values deterministically", function (
   assert(A.bucketGeo("unknown-place") === "Africa", "fallback bucket wrong");
 });
 
-// ── view-count aggregation ────────────────────────────────────────────
 test("view counts are the number of open events", function () {
   var state = A.fresh();
   state.events = fixedStream();
@@ -174,7 +163,6 @@ test("first and last view labels are derived from the stream, not the clock", fu
   assert(report.firstView !== report.lastView, "last view did not advance");
 });
 
-// ── percentages and zero denominators ────────────────────────────────
 test("empty state produces finite zero percentages, never NaN", function () {
   var report = A.compute(A.fresh());
   assert(report.views === 0 && report.uniqueViewers === 0, "empty counts not zero");
@@ -197,7 +185,6 @@ test("dwell averages are rounded and finite for a fixed stream", function () {
     "slide 1 counters wrong");
 });
 
-// ── reproducibility and exports ──────────────────────────────────────
 test("a fixed synthetic event stream produces a byte-identical report", function () {
   var state = A.fresh();
   state.events = fixedStream();
@@ -212,9 +199,6 @@ test("summary CSV has one header and one row per slide", function () {
   var csv = A.csv.summary(A.compute(seeded()));
   var lines = csv.trim().split("\n");
   assert(lines.length === A.SLIDE_COUNT + 1, "unexpected summary CSV row count");
-  // csv.summary() quotes every cell via its cell() helper, so the header is
-  // `"slide","entered","dwell_ms","avg_dwell_ms","exits"` — assert content,
-  // not an unquoted prefix.
   assert(lines[0].indexOf("slide") >= 0 && lines[0].indexOf("entered") >= 0 &&
     lines[0].indexOf("dwell_ms") >= 0 && lines[0].indexOf("avg_dwell_ms") >= 0 &&
     lines[0].indexOf("exits") >= 0, "summary header missing");
@@ -240,7 +224,6 @@ test("prune() removes only events older than the retention cutoff", function () 
     "wrong event survived pruning");
 });
 
-// ── polls ─────────────────────────────────────────────────────────────
 function choicePoll() {
   var state = A.fresh();
   var poll = A.polls.create(state, {
@@ -354,7 +337,6 @@ test("poll CSV exports are anonymised by default and stable", function () {
     "responses CSV not reproducible");
 });
 
-// ── Q&A ───────────────────────────────────────────────────────────────
 function qaState() {
   var state = A.fresh();
   var first = A.qa.submit(state, {

@@ -1,11 +1,4 @@
 "use strict";
-/* GB7-22 (#1573) — local-folder sync guarantees. Zero-dependency test
- * (run: node tests/offline_sync.test.js)
- *
- * A headless run cannot pick a real folder, but the property that matters most
- * is pure and testable: when both sides changed, the local edit is preserved
- * under a distinct conflict name while Drive stays canonical. The module also
- * must report "no folder" instead of failing when no handle exists. */
 
 const fs = require("fs");
 const path = require("path");
@@ -35,8 +28,6 @@ const window = {
   addEventListener: function () {},
   indexedDB: {
     open: function () {
-      // Never resolves in the shim: the cache is irrelevant to the conflict
-      // naming and folder-state assertions below.
       return { onupgradeneeded: null, onsuccess: null, onerror: null };
     },
   },
@@ -68,7 +59,6 @@ const sandbox = {
   fetch: function () { return Promise.resolve({ ok: true, json: function () { return Promise.resolve({}); } }); },
   CustomEvent: function () {},
 };
-// The folder module extends the base sync API, so both load in one context.
 vm.createContext(sandbox);
 for (const file of ["12_offline_sync.js", "12_offline_sync_folder.js"]) {
   const full = path.join(MODULES_DIR, file);
@@ -76,7 +66,6 @@ for (const file of ["12_offline_sync.js", "12_offline_sync_folder.js"]) {
 }
 const sync = window.DriveOfflineSync;
 
-// 1. The conflict copy keeps the original name and extension and is distinct.
 const when = new Date("2026-11-01T12:34:56.000Z");
 const name = sync.conflictName("report.pdf", when);
 check(name.indexOf("report") === 0, "the base name is kept");
@@ -87,11 +76,9 @@ check(name !== "report.pdf", "the local copy does not overwrite the synced file"
 const later = sync.conflictName("report.pdf", new Date("2026-11-01T12:35:56.000Z"));
 check(name !== later, "each conflict gets a distinct name");
 
-// 2. Extension-less files are still preserved.
 const bare = sync.conflictName("README", when);
 check(bare.indexOf("README (conflict ") === 0, "an extension-less file keeps its name");
 
-// 3. Without the File System Access API the module must not promise folder sync.
 check(sync.supportsFolderSync() === false, "folder sync is unavailable without the File System Access API");
 check(typeof sync.syncNow === "function", "the two-way sync entry point exists");
 check(typeof sync.getStatus === "function", "a status reporter exists for the toolbar");

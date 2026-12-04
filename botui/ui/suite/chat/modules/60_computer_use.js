@@ -1,9 +1,6 @@
-/* Computer Use — consent-gated browser actions (GB7-19): open URL, read page
- * text, fill a field, click an element, scroll. */
 "use strict";
 
 (function () {
-  // #1644 — the fake canvas "screenshot" action was removed.
   var BROWSER_ACTIONS = {
     open_url: { label: "Open a web page", icon: "globe", needs_consent: true },
     extract_text: { label: "Read page content", icon: "file", needs_consent: true },
@@ -38,7 +35,6 @@
   }
 
   function sendResultToChat(actionId, result) {
-    // Persist the outcome for reconnect replay; the WS frame is the live path.
     if (typeof clearChatPending === "function") clearChatPending();
     if (typeof hideThinkingIndicator === "function") hideThinkingIndicator();
     if (actionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(actionId)) {
@@ -51,7 +47,7 @@
           ? { "Content-Type": "application/json", Authorization: "Bearer " + token }
           : { "Content-Type": "application/json" },
         body: JSON.stringify(result),
-      }).catch(function () { /* the chat frame remains the live path */ });
+      }).catch(function () {   });
     }
     if (ChatState && ChatState.ws && ChatState.ws.readyState === WebSocket.OPEN) {
       ChatState.ws.send(JSON.stringify({
@@ -64,7 +60,6 @@
         timestamp: new Date().toISOString(),
       }));
     }
-    // Show the outcome now, not on the next prompt.
     var summary;
     if (result && result.status === "ok") {
       summary = result.title
@@ -110,12 +105,11 @@
         escapeHtml((result.text || "").substring(0, 4000)) + "</pre></div>",
       );
       doc.close();
-    } catch (e) { /* the panel is progressive; the result still reaches chat */ }
+    } catch (e) {   }
   }
 
   async function executeAction(action) {
     var actionId = action.action_id;
-    // #1644 — approval is a server-side consent record.
     try {
       await postJson("/api/computer/actions/" + encodeURIComponent(actionId) + "/approve", {
         action_id: actionId,
@@ -209,7 +203,6 @@
       }
 
       var origResolve = window.GBRenderConsentCard;
-      // Waiting for a human decision is not waiting for the model.
       if (typeof clearChatPending === "function") clearChatPending();
       if (typeof hideThinkingIndicator === "function") hideThinkingIndicator();
       var pane = document.getElementById("messages");
@@ -250,8 +243,6 @@
     }
   });
 
-  // Replay the server-side action queue as ws frames. Hidden/in-flight polls
-  // skip; the slow cadence avoids forced layout per consent card.
   var POLL_MS = 10000, polling = false;
   function pollPendingBrowser() {
     if (document.hidden || polling) return;
@@ -259,10 +250,6 @@
     if (!pc || pc.agent_backend_unavailable) return;
     var sid = window.ChatState && ChatState.currentSessionId;
     if (!sid) return;
-    // #2945 — use the canonical admin accessor (SSO/localStorage token), not
-    // the chat-only one. The central fetch interceptor will not overwrite an
-    // Authorization header pre-set with a stale chat token, which 401s on the
-    // desktop shell even though the session gate passed.
     var token = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || "";
     polling = true;
     fetch("/api/computer/actions/pending?kind=browser&session_id=" + encodeURIComponent(sid), {
@@ -280,11 +267,9 @@
           }));
         });
       })
-      .catch(function () { /* offline: nothing to collect */ })
+      .catch(function () {   })
       .then(function () { polling = false; });
   }
-  // #2943 — arm through the shared session gate; it owns the one sign-in hint
-  // and arms nothing without a token. The helper loads lazily on chat tabs.
   var armed = false;
   function armPendingPoll() {
     var s = window.GBCollabPollScheduler;

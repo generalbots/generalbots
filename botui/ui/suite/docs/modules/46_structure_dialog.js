@@ -1,12 +1,4 @@
 "use strict";
-/* Docs long-document structure (#2426), Document Structure dialog shell.
- *
- * One focus-trapped dialog hosts numbering settings, caption insertion,
- * cross-reference insertion, field editing and the update-all action. Every
- * label comes from the docs-structure catalog via setAttribute (never a
- * double-quoted data-i18n expression), Esc closes, focus is restored, and a
- * polite status region announces each edit.
- */
 (function (window) {
   var NS = window.DocsStructure;
   if (!NS) return;

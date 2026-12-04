@@ -1,8 +1,3 @@
-/**
- * Sheets connectivity — connector registry and query facade RUNTIME cases
- * (#2492). addStep/move/remove are private to the shipped query IIFE, so they
- * are driven through the real DOM handlers that its renderer wires up.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -47,7 +42,6 @@ function renderQuery(container, c) {
   Q.render(container, c);
 }
 
-// ------------------------------------------------------------- connectors
 test("connectors expose the six gallery types and two Vault types", function () {
   deep(K.TYPES.map(function (t) { return t.value; }), C.CONNECTOR_TYPES);
   deep(K.VAULT_TYPES, ["postgres", "mysql"]);
@@ -167,7 +161,6 @@ test("connectors host approval is lowercased and idempotent", function () {
   equal(c.statuses[c.statuses.length - 1].isError, true);
 });
 
-// ------------------------------------------------------------------- query
 test("query exposes the six step types and their default configs", function () {
   deep(Q.TYPES.map(function (t) { return t.value; }), C.STEP_TYPES);
   deep(Q.DEFAULTS, {

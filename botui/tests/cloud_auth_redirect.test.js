@@ -1,7 +1,4 @@
 "use strict";
-/* #2809 — open-redirect guard for the login/signup token handoff.
- * run: node tests/cloud_auth_redirect.test.js
- */
 const { validateRedirect, runRedirectSelfTest } = require("../ui/login/js/cloud-auth.js");
 
 let failed = 0;
@@ -13,7 +10,6 @@ function check(condition, label) {
 const origin = "https://login.example";
 const cloud = "https://cloud.example";
 
-// Foreign origins and protocol-relative hosts must never be navigated to.
 check(validateRedirect("https://evil.example/dashboard?token=STOLEN", origin, cloud) === null,
   "absolute https://evil.example rejected");
 check(validateRedirect("//evil.example/dashboard", origin, cloud) === null,
@@ -23,7 +19,6 @@ check(validateRedirect("https://login.example@evil.example/x", origin, cloud) ==
 check(validateRedirect("javascript:alert(1)", origin, cloud) === null,
   "javascript: scheme rejected");
 
-// Legitimate in-app destinations still work.
 const local = validateRedirect("/drive", origin, cloud);
 check(!!local && local.origin === origin && local.pathname === "/drive", "relative /drive allowed");
 const cloudDest = validateRedirect(cloud + "/dashboard", origin, cloud);

@@ -1,12 +1,3 @@
-/**
- * Sheet functions engine — invariant tests (#2434).
- *
- * Every RUNTIME case calls a genuine export of the shipped IIFEs. STATIC cases
- * are labelled as such and only inspect source text; they never claim runtime
- * results for helpers that are not exported by these modules.
- *
- * Date serials below are independent Excel-1900 values: (date - 1899-12-30).days.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -48,7 +39,6 @@ function valueCase(label, fn, expected) {
   });
 }
 
-// ── Excel error semantics ─────────────────────────────────────────────
 test("error taxonomy exposes all seven Excel codes", function () {
   ["#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#N/A", "#NUM!", "#NULL!"].forEach(function (code) {
     assert(E.CODES.indexOf(code) >= 0, code + " missing from CODES");
@@ -96,7 +86,6 @@ errorCase("evaluator: IFNA does not swallow #DIV/0!", function () {
   return V.evaluate("=IFNA(1/0,9)");
 }, "#DIV/0!");
 
-// ── Financial family (deterministic Excel vectors) ────────────────────
 numeric("PMT standard 30-year mortgage", function () {
   return F.PMT([0.05 / 12, 360, 100000]);
 }, -536.8216230121398);
@@ -125,7 +114,6 @@ errorCase("financial helper propagates an error argument", function () {
 }, "#VALUE!");
 errorCase("NPV rejects a rate at or below -100%", function () { return F.NPV([-1, 100]); }, "#NUM!");
 
-// ── Date family: leap years, month overflow, serial systems ───────────
 numeric("1900 serial for 2024-01-01", function () {
   return D.serial(eng.makeDate(2024, 0, 1));
 }, 45292);
@@ -178,7 +166,6 @@ test("[STATIC] DATE/YEAR/MONTH/DAY/DAYS are absent from the preview modules", fu
     "the documented native/preview boundary is missing");
 });
 
-// ── Statistical and text helpers ──────────────────────────────────────
 numeric("SUM of three numbers", function () { return B.SUM([1, 2, 3]); }, 6);
 numeric("SUM of an empty list is zero", function () { return B.SUM([]); }, 0);
 numeric("AVERAGE of three numbers", function () { return B.AVERAGE([1, 2, 3]); }, 2);
@@ -214,7 +201,6 @@ test("[STATIC] LEFT/RIGHT/MID are absent from this preview layer", function () {
   });
 });
 
-// ── Parser, evaluator, catalog and locale ─────────────────────────────
 test("tokenizer emits function, operator and cell tokens", function () {
   var tokens = P.tokenize("=SUM(A1,B2*2)");
   assert(tokens && tokens.length >= 8, "too few tokens");
@@ -307,9 +293,6 @@ test("locale decimal/group separators affect NUMBERVALUE and format", function (
   assert(V.format(1234.5, {}) === "1,234.5", "en separators not restored");
 });
 
-// The shipped catalog examples carry `expected` metadata that has drifted from
-// the helpers for a documented set of functions. This is a KNOWN GAP reported
-// to the issue owner, not silently rewritten here. Any NEW drift fails the test.
 var KNOWN_DRIFT = [
   "IPMT", "PPMT", "FV", "RATE", "NPER", "NPV", "XIRR",
   "WORKDAY", "WORKDAY.INTL", "EOMONTH", "EDATE", "SLOPE", "FORECAST.LINEAR",

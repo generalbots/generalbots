@@ -1,7 +1,4 @@
 "use strict";
-/* Docs rich table structural operations (#2482). Row/column insert/delete,
- * merge/split and header-row conversion. Every operation edits the placement
- * model, re-lays-out the grid and commits through one undoable replacement. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var OPS = (NS.ops = NS.ops || {});

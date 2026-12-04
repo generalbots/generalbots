@@ -1,8 +1,4 @@
-    // #1304 — Integrations lives in its own app window; Settings just opens
-    // it (window manager when available, desktop route otherwise).
     window.openIntegrationsWindow = function () {
-        // #1884 — the Integrations app owns the MCP catalog; ask it for the
-        // Sources tab directly so the deep link lands where the work happens.
         var params = { tab: 'sources' };
         if (window.WindowManager && typeof window.WindowManager.openDeepLink === 'function') {
             window.WindowManager.openDeepLink('integrations', params);
@@ -14,9 +10,6 @@
         return false;
     };
 
-    // About opens in its own window — same surface as the desktop About app.
-    // The old raw hx-get hijacked #main-content (a target that does not exist
-    // inside the Settings dialog) and blanked the whole dialog.
     window.openAboutWindow = function () {
         if (window.WindowManager && typeof window.WindowManager.openDeepLink === 'function') {
             window.WindowManager.openDeepLink('about', {});
@@ -28,15 +21,8 @@
         return false;
     };
 
-    // #1546 — Profile/Security are directory-backed: link the user to the
-    // Zitadel directory (console) for their identity, password, 2FA and
-    // sessions. The issuer URL comes from the backend; without it the link
-    // falls back to the local directory API so the button never dead-ends.
     window.__gbDirectoryIssuer = null;
     (function () {
-        // #2133 — `/api/auth/directory-config` is no longer anonymous: it
-        // exposes the identity-provider URL, so the request must carry the
-        // suite token like every other authenticated read.
         var token = "";
         try {
             token = localStorage.getItem("gb-access-token") ||
@@ -50,13 +36,11 @@
             .then(function (cfg) {
                 if (cfg && cfg.issuer_url) {
             window.__gbDirectoryIssuer = String(cfg.issuer_url).replace(/\/$/, '');
-            // #1887 — directory-backed deployments own password/2FA. The local
-            // password form would mutate a credential the directory never sees.
             var passwordCard = document.getElementById('security-password-card');
             if (passwordCard) passwordCard.style.display = 'none';
         }
             })
-            .catch(function () { /* link falls back below */ });
+            .catch(function () {   });
     })();
     window.openZitadelConsole = function () {
         var target = window.__gbDirectoryIssuer
@@ -65,9 +49,6 @@
         if (target) {
             var w = window.open(target, '_blank', 'noopener,noreferrer'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openZitadelConsole") : console.error("openZitadelConsole", e); } }
         } else {
-            // #1887 — no issuer means the directory address is unavailable.
-            // Never deep-link personal security into Administration; say what
-            // happened and leave the button inert.
             if (typeof showToast === 'function') {
                 showToast('Directory address unavailable', 'error');
             }
@@ -77,21 +58,17 @@
     };
 
     function showSection(sectionId, element) {
-        // Hide all sections
         document.querySelectorAll('.settings-section').forEach(section => {
             section.classList.remove('active');
         });
 
-        // Show selected section
         document.getElementById(sectionId + '-section').classList.add('active');
 
-        // Update nav items
         document.querySelectorAll('.nav-item').forEach(item => {
             item.classList.remove('active');
         });
         element.classList.add('active');
 
-        // Close mobile sidebar
         if (window.innerWidth <= 768) {
             toggleSettingsSidebar();
         }
@@ -106,8 +83,6 @@
         overlay.classList.toggle('show');
     }
 
-    // #1887 — clearing the local cache: shell confirmation when available,
-    // otherwise the action runs with a toast. No window.confirm.
     window.clearLocalCache = function () {
         function clear() {
             try {
@@ -147,9 +122,6 @@
         }
     }
 
-    // Layout, locale and notification preferences. Every control persists to
-    // localStorage so the choice survives reloads; the desktop clock reads the
-    // date/time keys through the shared GBDateTime helper (#1339).
     function persistPref(key, value) {
         try {
             localStorage.setItem(key, String(value));
@@ -179,9 +151,6 @@
         document.body.classList.toggle('sidebar-hidden', localStorage.getItem('gb-show-sidebar') === 'false');
     }
 
-    // #1888 — Language & region owns the only timezone control. The select is
-    // populated from the runtime IANA list (with the shipped options as the
-    // fallback), and the profile form mirrors the same value in a hidden field.
     var TIMEZONE_FALLBACKS = [
         'America/Sao_Paulo', 'America/New_York', 'America/Chicago',
         'America/Denver', 'America/Los_Angeles', 'Europe/London',
@@ -195,7 +164,7 @@
                 var zones = Intl.supportedValuesOf('timeZone');
                 if (Array.isArray(zones) && zones.length) return zones;
             }
-        } catch (e) { /* older runtimes keep the fallback list */ }
+        } catch (e) {   }
         return TIMEZONE_FALLBACKS;
     }
 
@@ -252,8 +221,6 @@
 
     window.toggleShowSidebar = function (checkbox) {
         persistPref('gb-show-sidebar', checkbox.checked);
-        // #1433 — apply immediately to the desktop shell (the class is also
-        // re-applied from localStorage on boot by restoreChatSidebar).
         document.body.classList.toggle('sidebar-hidden', !checkbox.checked);
         showToast(checkbox.checked ? 'Sidebar shown' : 'Sidebar hidden');
         window.dispatchEvent(new CustomEvent('gb-sidebar-visibility-changed', {
@@ -286,8 +253,6 @@
     window.changeTimezone = function (tz) {
         if (!tz) return;
         persistPref('gb-timezone', tz);
-        // Keep the profile form's hidden field on the same value so the next
-        // profile save writes the regional choice to the server (#1888).
         syncProfileTimezone();
         showToast('Timezone updated');
     };
@@ -306,61 +271,48 @@
         showToast(checkbox.checked ? 'Push notifications enabled' : 'Push notifications disabled');
     };
 
-    // #1816 — Desktop notifications toggle: persists the preference and
-    // exposes a helper other modules can consult before firing a Notification.
     window.toggleDesktopNotifications = function (checkbox) {
         persistPref('gb-desktop-notifications', checkbox.checked);
         showToast(checkbox.checked ? 'Desktop notifications enabled' : 'Desktop notifications disabled');
     };
 
-    /** Returns true when desktop notifications are allowed by the user
-     *  preference.  Defaults to true when no preference has been saved. */
     window.gbDesktopNotificationsEnabled = function () {
         var stored = localStorage.getItem('gb-desktop-notifications');
         return stored === null || stored === 'true';
     };
 
-    // #1816 — Badge count toggle: persists preference and forwards to the
-    // Tauri set_badge_count API when running inside the desktop shell.
     window.toggleBadgeCount = function (checkbox) {
         persistPref('gb-badge-count', checkbox.checked);
-        // When disabling, clear the badge immediately via Tauri if available.
         if (!checkbox.checked) {
             try {
                 var tauri = window.GBTAURI || window.__TAURI_INTERNALS__;
                 if (tauri && tauri.invoke) {
                     tauri.invoke('set_badge_count', { count: 0 }).catch(function (err) {
-                        /* Best-effort native badge update in the desktop shell. */
                         console.debug("[gb-settings] Badge clear failed:", err);
                     });
                 }
-            } catch (e) { /* not in Tauri shell */ }
+            } catch (e) {   }
         }
         showToast(checkbox.checked ? 'Badge count enabled' : 'Badge count disabled');
     };
 
-    /** Returns true when badge count display is allowed by the user. */
     window.gbBadgeCountEnabled = function () {
         var stored = localStorage.getItem('gb-badge-count');
         return stored === null || stored === 'true';
     };
 
-    /** Set the app badge count, respecting the user preference. */
     window.gbSetBadgeCount = function (count) {
         if (!window.gbBadgeCountEnabled()) return;
         try {
             var tauri = window.GBTAURI || window.__TAURI_INTERNALS__;
             if (tauri && tauri.invoke) {
                 tauri.invoke('set_badge_count', { count: count || 0 }).catch(function (err) {
-                    /* Best-effort native badge update in the desktop shell. */
                     console.debug("[gb-settings] Badge update failed:", err);
                 });
             }
-        } catch (e) { /* not in Tauri shell */ }
+        } catch (e) {   }
     };
 
-    // Cloud portal deep-link for Billing (plans, subscription, invoices live
-    // on the cloud host, not in the suite) (#1339).
     window.openCloudBilling = function () {
         var base = window.GB_CLOUD_URL;
         if (!base) {
@@ -370,9 +322,6 @@
         return false;
     };
 
-    // Controls marked with `data-pref` persist themselves under that key: the
-    // Privacy page uses this so its selects and toggles stop resetting on every
-    // visit (#1339).
     function bindDataPrefs() {
         var controls = document.querySelectorAll('[data-pref]');
         Array.prototype.forEach.call(controls, function (control) {
@@ -399,9 +348,6 @@
         bindDataPrefs();
     }
 
-    // #1821 — a failed API-key/webhook request used to leave the panel looking
-    // empty (the 401 body has no list markup). Show the real status and an
-    // actionable message instead.
     window.gbSettingsRequestError = function (target, event) {
         if (!target || !event || !event.detail) return;
         var status = event.detail.xhr ? event.detail.xhr.status : 0;
@@ -430,8 +376,6 @@
     } else {
         initPreferences();
     }
-    // Settings sections arrive through HTMX; re-restore when the profile or
-    // regional partials are swapped in (#1888).
     document.addEventListener('htmx:afterSwap', function () {
         fillTimezoneSelect();
         syncProfileTimezone();

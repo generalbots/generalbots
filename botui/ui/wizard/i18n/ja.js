@@ -1,4 +1,3 @@
-/* Setup wizard dictionary — 日本語. */
 window.GBWizardLocales = window.GBWizardLocales || {};
 window.GBWizardLocales["ja"] = {
   "wizard.title": "General Bots のセットアップ",

@@ -62,12 +62,9 @@
             return out;
         }
 
-        // No sign-in writes the legacy `gb_token` key, so the calls went out
-        // unauthenticated and the server answered 401. The shared helper
-        // resolves the canonical token across every supported store.
         function authHeaders(extra) {
             const out = Object.assign({}, extra || {});
-            try { const token = (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) || localStorage.getItem("gb-access-token") || localStorage.getItem("management_token") || sessionStorage.getItem("gb-access-token"); if (token) out.Authorization = "Bearer " + token; } catch (error) { /* storage disabled */ }
+            try { const token = (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) || localStorage.getItem("gb-access-token") || localStorage.getItem("management_token") || sessionStorage.getItem("gb-access-token"); if (token) out.Authorization = "Bearer " + token; } catch (error) {   }
             if (!out.Authorization && window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") return window.GBShared.auth.headers(extra);
             return out;
         }
@@ -80,8 +77,6 @@
             };
             let resp = await fetch(url, opts);
             if (resp.status === 401) {
-                // The shell installs the bearer during boot; an app launched in
-                // that window must not render an outage for a recoverable call.
                 await new Promise((resolve) => setTimeout(resolve, 400));
                 resp = await fetch(url, { ...opts, headers: authHeaders({ "Content-Type": "application/json" }) });
             }
@@ -96,10 +91,6 @@
             return null;
         }
 
-        // Fetches a single contact by id and opens the detail panel directly.
-        // This works even when the contacts list is scoped to a different branch
-        // (the list endpoint uses the global default bot scope) — the id endpoint
-        // returns the record regardless.
         async function openDeepLinkedContact(contactId) {
             const panel = document.getElementById("contact-panel");
             const detail = document.getElementById("contact-detail");
@@ -124,8 +115,6 @@
             }
         }
 
-        // #3118 — the grid and both exports build their query string here, so a
-        // filter can never apply to one and not the other.
         function contactsQuery() {
             const params = new URLSearchParams();
             const f = state.filters || {};

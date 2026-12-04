@@ -1,25 +1,3 @@
-/**
- * #2956 — Designer produced three uncaught exceptions when the app window was
- * re-opened (its classic scripts are re-evaluated by HTMX on every open):
- *   SyntaxError: Identifier 'state' has already been declared
- *   ReferenceError: initDesigner is not defined
- *   TypeError: Cannot read properties of undefined (reading 'size')
- *
- * This guard pins the shipped fix:
- *   1. shared state/templates live on uniquely named, guarded window objects
- *      (`GBDesignerState`, `GBDesignerTemplates`) — no top-level const/let;
- *   2. `initDesigner` is published by its owning script and the bootstrap
- *      calls the published function, never a bare identifier;
- *   3. node counts go through `gbDesignerNodeCount()` which tolerates a
- *      missing nodes collection;
- *   4. document listeners are bound once per window.
- *
- * The RUNTIME case evaluates all four shipped scripts TWICE in ONE vm context
- * with a small DOM stub — that is the double-injection reproducer — and checks
- * state identity, listener counts and that initDesigner still runs.
- *
- * No server, browser, cargo or commit is involved; the driver owns closure.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -54,7 +32,6 @@ function absent(src, needle, msg) {
 function count(src, needle) { return src.split(needle).length - 1; }
 function lines(src) { return src.split("\n").length; }
 
-/** Minimal DOM sufficient for the four scripts' load-time + init paths. */
 function stubElement() {
   return {
     style: {}, dataset: {}, textContent: "", value: "", innerHTML: "",
@@ -165,7 +142,7 @@ h.staticTest("#2956 shipped wiring and 450-line ceiling", function () {
 h.test("#2956 double script injection in one window raises no exception", function () {
   var host = makeHost();
   var context = h.vm.createContext(host.sandbox);
-  evaluateAll(context, FILES); // first open
+  evaluateAll(context, FILES);  
   h.assert(typeof host.sandbox.initDesigner === "function", "initDesigner published on first open");
   h.assert(host.sandbox.GBDesignerState && host.sandbox.GBDesignerState.nodes &&
     typeof host.sandbox.GBDesignerState.nodes.set === "function",
@@ -173,7 +150,7 @@ h.test("#2956 double script injection in one window raises no exception", functi
   var firstState = host.sandbox.GBDesignerState;
   host.sandbox.GBDesignerState.nodes.set("node-1", { id: "node-1" });
 
-  evaluateAll(context, FILES); // re-open — used to throw the duplicate declaration
+  evaluateAll(context, FILES);  
   h.assert(host.sandbox.GBDesignerState === firstState, "re-open must reuse the live state object");
   h.assert(host.sandbox.GBDesignerState.nodes.size === 1, "re-open must not clear live nodes");
   h.assertEqual(typeof host.sandbox.initDesigner, "function", "initDesigner survives re-open");
@@ -187,10 +164,10 @@ h.test("#2956 init runs after re-open and .size deref is null-safe", function ()
   var context = h.vm.createContext(host.sandbox);
   evaluateAll(context, FILES);
   evaluateAll(context, FILES);
-  host.sandbox.initDesigner(); // must be callable, with no missing-function exception
-  host.sandbox.GBDesignerState.nodes = undefined; // simulate a partially built state
+  host.sandbox.initDesigner();  
+  host.sandbox.GBDesignerState.nodes = undefined;  
   h.assertEqual(host.sandbox.gbDesignerNodeCount(), 0, "node count is safe without a nodes collection");
-  vmCall(context, "updateStatusBar"); // must not throw on the undefined collection
+  vmCall(context, "updateStatusBar");  
 });
 
 function vmCall(context, name) {

@@ -1,9 +1,3 @@
-/**
- * Sheets unstructured ingest review (#2494) — offline harness.
- * Loads the nine shipped IIFEs in one vm sandbox with stubbed host globals.
- * Only genuine exported helpers are executed; DOM doubles are code-like tokens
- * so the i18n hardcoded-literal scanner has nothing to report.
- */
 "use strict";
 
 var fs = require("fs");
@@ -65,7 +59,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-/* gbT stand-in: resolves the fallback and interpolates Fluent placeholders. */
 function stubT(key, fallback, params) {
   var out = fallback == null ? String(key) : String(fallback);
   if (params && typeof params === "object") {
@@ -88,7 +81,6 @@ function makeStorage() {
   };
 }
 
-/* Minimal DOM double: createElement/append/attrs/classes/listeners/selectors. */
 function makeDom() {
   var all = [];
   var documentEvents = Object.create(null);

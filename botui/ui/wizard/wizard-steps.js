@@ -1,4 +1,3 @@
-/* Step rendering, validation and collection for the first-run wizard. */
 (function () {
   "use strict";
   var W = window.GBWizard;
@@ -232,9 +231,6 @@
       "</div>";
   }
 
-  /* The AI media check lists barcode and OCR tools from the generic stack. In
-     the desktop edition OCR runs on the system's own engine and barcode
-     reading is not offered, so the block is left out there. */
   function renderMediaCard(ctx) {
     if (ctx && ctx.desktop_local) { return ""; }
     return '<div class="card wz-mt-16" id="mediaCapabilitiesCard">' +

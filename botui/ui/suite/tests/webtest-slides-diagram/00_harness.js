@@ -1,10 +1,3 @@
-/**
- * Slides diagram/flowchart authoring — offline test harness (#2488).
- * Run with: node botui/ui/suite/tests/webtest-slides-diagram.js
- *
- * Shared harness: counters, assertions, VM module loading and report.
- * Mirrors webtest-sheet-a11y/00_harness.js but is self-contained for plain Node.
- */
 "use strict";
 
 var fs = require("fs");
@@ -13,10 +6,6 @@ var vm = require("vm");
 
 var SUITE_DIR = path.resolve(__dirname, "..", "..");
 
-// The four real shipped modules. They are plain scripts (not ES modules) whose
-// top-level `var` declarations bind SDPresets/SDIcons/SDFlow/SDOrg plus their
-// data arrays. Loading them into ONE context lets them resolve each other's
-// globals exactly as they do when slides.html includes them in order.
 var MODULE_RELS = [
   "slides/modules/31_diag_presets.js",
   "slides/modules/32_diag_icons.js",
@@ -47,12 +36,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-// Minimal ambient stubs. The pure helpers only need sdT (i18n lookup), sdUid
-// (id generator), GBSlidesDiagrams.slideIndex() and the slide dimensions.
-// sdUid is a deterministic counter rather than the production Date/random
-// generator so a whole diagram JSON is byte-reproducible; call resetUid()
-// between two builds to compare them. DOM helpers are never invoked at runtime
-// here — their coverage is explicitly labelled STATIC in 10_diagram.js.
 function loadModules() {
   var uid = 0;
   var sandbox = {

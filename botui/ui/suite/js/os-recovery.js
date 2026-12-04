@@ -1,7 +1,4 @@
 "use strict";
-/* #2468 — OS diagnostics export, time-boxed remote support and the branded
- * black-screen recovery surface. All paths are DOM-event driven so the web
- * shell can be UAT'd without the native host. */
 (function (window, document) {
   function t(key, fallback, params) {
     if (!window.gbT) return String(fallback).replace(/\{(\w+)\}/g, function (_, k) {
@@ -106,8 +103,6 @@
   }
   function safeMode() {
     document.body.classList.add("gb-safe-mode");
-    // #2468 — in safe mode the shell offers Diagnostics + Network only: no
-    // provisioning, bot/model or other app windows.
     if (window.WindowManager && Array.isArray(window.WindowManager.openWindows)) {
       window.WindowManager.openWindows.slice().forEach(function (w) {
         if (["os-diagnostics", "os-network"].indexOf(w.id) < 0) {

@@ -1,6 +1,4 @@
 "use strict";
-/* GB Snapshot (#1154): capture the screen via getDisplayMedia and provide
- * copy-to-clipboard / PNG download. Frames are held in memory only. */
 (function () {
   function root() { return document.getElementById("gb-snap-root"); }
 
@@ -54,7 +52,6 @@
         enable(true);
       } catch (e) {
         if (e && (e.name === "NotAllowedError" || e.name === "AbortError")) {
-          // user cancelled - silent
         } else {
           toast((e && e.message) ? e.message : "Capture failed", "error");
           console.error("Snapshot capture failed:", e);

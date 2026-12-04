@@ -1,17 +1,3 @@
-/**
- * #2499 — deterministic static coverage for the citation-surfacing directive.
- *
- * The model ignored bare JSON identity lines and answered "no document found
- * in Drive". A self-delimited CITATION_DIRECTIVE now precedes those lines in
- * the system message: it mandates citing file/version/section/page and forbids
- * claiming the document is absent. This module reads the shipped Rust source
- * as text; no server, browser, cargo or network is involved.
- *
- * NON-VACUITY: every case proves the artifact ships (the directive constant,
- * the five-field DTO whitelist, the four #[tokio::test] bodies). Removing the
- * directive, moving it after lines.join, emitting a content field or deleting
- * an ordering assertion makes the matching case FAIL.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -19,7 +5,6 @@ var h = require("./00_harness");
 var CITATION = "botserver/src/core/bot/pipeline/enriched_llm/citation_inject.rs";
 var PIPELINE = "botserver/src/core/bot/pipeline/enriched_llm/mod.rs";
 
-/** Literal substring assertion — no regex escaping needed for the needles. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -27,7 +12,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Exact source span between two literal markers (exclusive of end marker). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -39,7 +23,6 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** `before` must occur strictly earlier than `after` inside a source span. */
 function ordered(span, before, after, msg) {
   var first = span.indexOf(before);
   var second = span.indexOf(after);
@@ -47,15 +30,10 @@ function ordered(span, before, after, msg) {
     (msg || "ordering regressed") + " :: <" + before + "> before <" + after + ">");
 }
 
-/** The literal directive string body, without the surrounding Rust quotes. */
 function directiveBody() {
   return between(CITATION, 'const CITATION_DIRECTIVE: &str = "', '";');
 }
 
-// (a) The directive is its own self-delimited block: a distinct header, four
-//     bullet rules and a closing sentence. It mandates identity citations,
-//     forbids an "absent" claim, and is joined BEFORE the JSON lines both in
-//     append_lines and at the build_and_stream call site.
 h.staticTest("#2499 CITATION_DIRECTIVE is self-delimited, mandates citations and precedes the JSON lines", function () {
   var d = directiveBody();
   h.assert(d.length > 400, "non-vacuity: directive must be substantial, found " + d.length);
@@ -77,8 +55,6 @@ h.staticTest("#2499 CITATION_DIRECTIVE is self-delimited, mandates citations and
   });
 
   var appendBody = between(CITATION, "fn append_lines(", "/// Resolve the shared Docs state");
-  // Exact format string: directive placeholder, then newline, then the joined
-  // identity records. A swap to "{}\n{CITATION_DIRECTIVE}" must FAIL here.
   h.assert(appendBody.indexOf('format!("{CITATION_DIRECTIVE}\\n{}", lines.join("\\n"));') !== -1,
     "block must join directive first, then newline-separated JSON lines :: <" +
     appendBody.slice(0, 900) + ">");
@@ -95,9 +71,6 @@ h.staticTest("#2499 CITATION_DIRECTIVE is self-delimited, mandates citations and
     "citation injection is gated by the docs feature");
 });
 
-// (b) The DTO still carries only the five identity fields, and the directive
-//     deliberately spells out "text, clauses or body" instead of the word
-//     "content", keeping the no-document-content guarantee statically visible.
 h.staticTest("#2499 citation DTO is identity-only and the directive avoids the word content", function () {
   var lineBody = between(CITATION, "fn citation_line(", "fn append_lines(");
   var fields = [
@@ -125,9 +98,6 @@ h.staticTest("#2499 citation DTO is identity-only and the directive avoids the w
     "directive deliberately avoids the literal word 'content' :: <" + d + ">");
 });
 
-// (c) All four unit tests ship: the two originals plus the directive-first
-//     ordering test and the no-system-message branch test. The ordering and
-//     index-0 assertions must be present in the right test bodies.
 h.staticTest("#2499 four unit tests assert directive ordering and the no-system-message branch", function () {
   var src = h.readRepo(CITATION);
   var names = [

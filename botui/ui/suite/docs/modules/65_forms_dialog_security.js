@@ -1,7 +1,4 @@
 "use strict";
-/* Signature / redaction / protection dialogs (#2427). Everything rendered
- * here is explicitly a preview: no PAdES signing, no byte removal and no
- * server-side permission enforcement. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;

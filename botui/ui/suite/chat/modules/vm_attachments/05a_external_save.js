@@ -1,16 +1,5 @@
 "use strict";
 
-/* #2047 — VM output save with a target menu.
- *
- * The attachment cards and the output folder used to have a single "Save"
- * button (General Bots Drive). This adds the same menu the artifact panel
- * uses: internal Drive plus one entry per connected provider that reports
- * `can_write`. Saving to a provider streams the workspace file through the
- * signed VM endpoint, encodes it, and posts to the upload route; the returned
- * `web_view_link` is what the confirmation names.
- *
- * Split from 04_bind.js/05_folder.js so those stay small; globals only.
- */
 
 function vmSaveFilesToExternal(provider, conversationId, files) {
   var list = (files || []).filter(function (name) {
@@ -47,9 +36,6 @@ function vmSaveFilesToExternal(provider, conversationId, files) {
     });
 }
 
-/* Resolves the destination and performs the save. `files` are workspace paths
- * (`output/x.xlsx`) or bare names; an empty list means "the whole folder" and
- * is only valid with an explicit list from the caller. */
 function vmSaveWithMenu(anchor, conversationId, files) {
   var chooser =
     window.GBExternalSave && GBExternalSave.choose
@@ -64,7 +50,6 @@ function vmSaveWithMenu(anchor, conversationId, files) {
   });
 }
 
-/* Names behind the output folder, used by the folder-level Save control. */
 function vmFolderFileNames(folder) {
   var names = [];
   if (!folder) return names;

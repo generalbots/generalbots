@@ -1,35 +1,3 @@
-/**
- * [KNOWN BUG] #2463 — source-backed guards for the coexistence / interop gaps
- * confirmed by browser UAT. The book's "Office interoperability and coexistence
- * (status)" table is the disclosure of record; the code is the proof:
- *
- *   (a) no WOPI / Office-for-the-web route — only the generic `/api/docs/*`
- *       router ships (import, export, collab, ...);
- *   (b) no Google Workspace import connector — only a generic `/api/docs/import`
- *       and an Excel/Google-Sheets clipboard HTML-table paste;
- *   (c) no font substitution / metric-compatible fallback / font embedding —
- *       the PDF writer emits built-in Helvetica only;
- *   (d) no embedded-object/OLE round-trip and no PDF form fill — the import
- *       security pass explicitly never reads non-XML parts;
- *   (e) BLOCKED: no ODF 1.3 conformance claim and no LibreOffice round-trip
- *       validator — ODT is hand-built as an ODF 1.2 package.
- *
- * The only shipped PASSes in this slice are ODF import-route existence (used as
- * a non-vacuity anchor below) and the malware-scan fail-closed gate (checked as
- * one positive [STATIC] case at the end). Everything else is DEGRADED here.
- *
- * NON-VACUITY: every case first proves the shipped artifacts exist (the book
- * "Not implemented" row, the docs router, the PDF writer, the import security
- * pass, the ODF 1.2 markers), then runs a directory scan and asserts that it
- * actually covered many source files/bytes before asserting that the fix tokens
- * are absent. A missing, empty, truncated or garbled file therefore cannot
- * satisfy a case. Because the assertions are the ABSENCE of a fix, each case
- * flips to FAIL the moment a real implementation lands a matching route,
- * connector, substitution module, object/form handler or validator — at which
- * point this knownBug must be replaced by a runtime test of the real feature.
- *
- * No user-facing string, no server, no browser, no cargo, no network.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -60,13 +28,11 @@ var VALIDATOR_DIRS = OFFICE_CRATES.concat([".github/workflows"]);
 
 var SKIP_DIRS = ["vendor", "node_modules", "target", "tests", "webtest-office-fidelity"];
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(h.readRepo(relPath).indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function between(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -77,11 +43,6 @@ function between(src, startMarker, endMarker) {
   return span;
 }
 
-/**
- * Case-insensitive literal scan for fix tokens over the given repo-relative
- * directories. The harness/test dirs are skipped so this module's own literals
- * cannot make a scan non-empty. Returns coverage stats plus every hit.
- */
 function scanSources(relDirs, extensions, tokens) {
   var lowerTokens = tokens.map(function (token) { return token.toLowerCase(); });
   var stats = { files: 0, bytes: 0 };
@@ -113,7 +74,6 @@ function scanSources(relDirs, extensions, tokens) {
   return { stats: stats, hits: hits };
 }
 
-/** Non-vacuity first, then the documented absence of a fix. */
 function assertAbsent(scan, what) {
   h.assert(scan.stats.files > 20,
     "non-vacuity: " + what + " scan covered only " + scan.stats.files + " files");
@@ -123,7 +83,6 @@ function assertAbsent(scan, what) {
     what + " must still be absent; found: " + scan.hits.slice(0, 6).join(" | "));
 }
 
-// (a) The docs router is large and generic, but has no WOPI/Collabora route.
 h.knownBug("#2463 no WOPI / Office-for-the-web route: only the generic /api/docs/* router ships", function () {
   contains(BOOK, "| WOPI / Office for the web / Office Online | Not implemented |",
     "book discloses the WOPI gap");
@@ -140,7 +99,6 @@ h.knownBug("#2463 no WOPI / Office-for-the-web route: only the generic /api/docs
   assertAbsent(scan, "a WOPI / Office-for-the-web route");
 });
 
-// (b) Generic import + clipboard paste are shipped; no Google API connector.
 h.knownBug("#2463 no Google Workspace import connector or conversion report", function () {
   contains(BOOK,
     "| Google Workspace import/export connector with a conversion report | Not implemented |",
@@ -158,8 +116,6 @@ h.knownBug("#2463 no Google Workspace import connector or conversion report", fu
   assertAbsent(scan, "a Google Workspace import connector");
 });
 
-// (c) The PDF writer uses only the built-in Helvetica family (no embed), and
-//     no crate implements substitution or metric-compatible fallback.
 h.knownBug("#2463 no font substitution, metric-compatible fallback or embedded fonts on export", function () {
   contains(BOOK,
     "| Font substitution, metric-compatible fallback, font embedding on export | Not implemented |",
@@ -177,8 +133,6 @@ h.knownBug("#2463 no font substitution, metric-compatible fallback or embedded f
   assertAbsent(scan, "font substitution / embedding");
 });
 
-// (d) Non-XML parts are deliberately never read; no object/OLE or form-fill
-//     handling exists anywhere in the office crates.
 h.knownBug("#2463 no embedded-object/OLE round-trip and no PDF form fill", function () {
   contains(BOOK, "| Embedded objects / OLE round-trip | Not implemented |",
     "book discloses the embedded-object gap");
@@ -193,17 +147,12 @@ h.knownBug("#2463 no embedded-object/OLE round-trip and no PDF form fill", funct
   contains(PDF_WRITER, "fn font_object(", "PDF writer ships without a form path");
   contains(DOCS_LIB, '"/api/docs/export/pdf"', "PDF export route ships");
 
-  // `is_embedded_object_path` only DETECTS objects so they can be refused —
-  // that is not a round-trip handler. These tokens would only appear with a
-  // real OLE-preservation / form-fill implementation.
   var scan = scanSources(OFFICE_CRATES, [".rs"],
     ["ole_object", "object_roundtrip", "roundtrip_embedded", "preserve_embedded",
       "acroform", "form_fill", "fill_form", "formfield", "widget_annotation"]);
   assertAbsent(scan, "an embedded-object round-trip or PDF form-fill handler");
 });
 
-// (e) BLOCKED: ODT is hand-built as ODF 1.2; there is no conformance claim and
-//     no LibreOffice round-trip validator in code or CI.
 h.knownBug("#2463 BLOCKED: no ODF 1.3 conformance claim and no LibreOffice round-trip validator", function () {
   contains(BOOK,
     "There is no ODF 1.3 conformance claim and no LibreOffice round-trip validator in the repository.",
@@ -219,8 +168,6 @@ h.knownBug("#2463 BLOCKED: no ODF 1.3 conformance claim and no LibreOffice round
   assertAbsent(scan, "a LibreOffice round-trip validator");
 });
 
-// The malware gate is a shipped PASS: a missing scanner is a typed rejection,
-// never a fabricated Clean. This is a positive [STATIC] case, not a knownBug.
 h.staticTest("#2463 malware scan fails closed: NotConfigured is a typed rejection, never Clean", function () {
   contains(UPLOAD_HOSTILE, "pub fn inspect_hostile_upload_with_scanner(",
     "hostile-file gate ships");
@@ -234,8 +181,6 @@ h.staticTest("#2463 malware scan fails closed: NotConfigured is a typed rejectio
 
   var gate = between(h.readRepo(UPLOAD_HOSTILE),
     "pub fn malware_decision(", "/// Inspects a zip container with the default policy.");
-  // The guard now also honours the scanner-presence switch: when the
-  // deployment explicitly allows a missing scanner, NotConfigured is benign.
   h.assert(gate.indexOf(
       "MalwareScanDecision::NotConfigured if require_scanner && !missing_scanner_allowed =>") !== -1,
     "NotConfigured must be gated on require_scanner and the scanner-presence switch");

@@ -1,12 +1,3 @@
-/**
- * Dependency-free, store-only ZIP reader and OOXML text/count primitives.
- *
- * This is deliberately independent of the shipped makeZipStored() writer: the
- * corpus is packaged by the REAL helper, then read back here. A bug in either
- * side therefore shows up as a FAIL instead of being hidden by shared code.
- * All failures are short deterministic codes, so malformed input can be
- * fuzzed without exceptions escaping as process crashes.
- */
 "use strict";
 
 var LOCAL_SIG = 0x04034b50;
@@ -50,10 +41,6 @@ function normalizeText(text) {
   return decodeEntities(text).replace(/\s+/g, " ").trim();
 }
 
-/**
- * Parse a stored (uncompressed) ZIP into a name -> bytes map.
- * Hard caps make hostile input fail fast rather than exhaust memory.
- */
 function readStoredZip(bytes, options) {
   var opts = options || {};
   var maxEntries = opts.maxEntries || 512;
@@ -114,12 +101,6 @@ function readStoredZip(bytes, options) {
   return { files: files, names: names, entries: total, centralOffset: centralOffset };
 }
 
-/**
- * Read entries by walking local headers from byte 0. This ignores the central
- * directory entirely, so a corpus file with a malformed central directory is
- * still scorable — the defect is reported separately instead of hiding the
- * structural content. Stored method and CRC are still verified per entry.
- */
 function readStoredZipLocal(bytes, options) {
   var opts = options || {};
   var maxEntries = opts.maxEntries || 512;
@@ -162,14 +143,12 @@ function readXml(files, name) {
   return decode(files[name]);
 }
 
-/** Count opening tags by namespace-agnostic local name (prefix may vary). */
 function countTag(xml, local) {
   if (!xml) return 0;
   var pattern = new RegExp("<(?:[A-Za-z_][\\w.-]*:)?" + local + "(?=[\\s/>])", "g");
   return (xml.match(pattern) || []).length;
 }
 
-/** Count elements carrying an attribute (local name) with an exact value. */
 function countAttr(xml, attr, value) {
   if (!xml) return 0;
   var pattern = new RegExp("<[^>]*?\\b(?:[A-Za-z_][\\w.-]*:)?" +
@@ -177,7 +156,6 @@ function countAttr(xml, attr, value) {
   return (xml.match(pattern) || []).length;
 }
 
-/** Normalised signature of all <t> text nodes in a part set. */
 function textOf(parts) {
   var pattern = /<(?:[A-Za-z_][\w.-]*:)?t(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z_][\w.-]*:)?t>/g;
   var chunks = [];

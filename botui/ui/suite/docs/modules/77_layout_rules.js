@@ -1,9 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), keep rules and box normalisation.
- *
- * Every helper here is pure: it takes explicit inputs and returns plain data so
- * the keep-with-next, keep-lines-together, widow/orphan, table-row and image
- * anchor rules can be proven in an offline DOM-stub harness. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;
@@ -42,7 +37,6 @@
     return NS.used(page) + height <= NS.capacity(page && page.geometry) + 0.5;
   };
 
-  /* Decide whether a forced page break is required before placing `entry`. */
   NS.breakDecision = function (entry, nextEntry, page, groupHeights, settings) {
     var opts = settings || {};
     var need = (entry.metrics && entry.metrics.height) || 0;
@@ -62,8 +56,6 @@
     return { break: false, rule: null, need: need };
   };
 
-  /* Move lines across a page boundary so widows/orphans are controlled.
-   * Returns the keep-rule firings produced by the adjustment. */
   NS.applyWidowOrphan = function (pages, settings) {
     var opts = settings || {};
     var widows = Math.max(1, Number(opts.widows) || 2);
@@ -104,7 +96,6 @@
     return firings;
   };
 
-  /* Recompute stable line boxes (column + y) from a page's ordered lines. */
   NS.normalizeBoxes = function (page) {
     var geometry = page.geometry || {};
     var cols = geometry.cols && geometry.cols.length
@@ -120,9 +111,6 @@
         });
         return;
       }
-      /* Only spill to the next column once the current one has content;
-       * an empty column must still receive its first line even when that
-       * single line is taller than the column box. */
       if (y > cols[colIndex].top && y + metrics.height > cols[colIndex].bottom && colIndex + 1 < cols.length) {
         colIndex += 1;
         y = cols[colIndex].top;

@@ -1,16 +1,4 @@
 "use strict";
-/* Docs document outline / navigation panel (#2472, #2485).
- *
- * Self-contained, offline frontend addition to Docs. It derives a heading tree
- * from the live `article.docs-doc-view`, gives every heading a stable id,
- * renders an indented, clickable outline, scrolls the editor to the selected
- * heading and keeps the active row in sync with scrolling.
- *
- * It is inert when the Docs window/article is absent, uses pointer events for
- * activation (keyboard as an accessibility fallback), re-derives on
- * `gb:deep-link` / HTMX swaps so a re-targeted window never keeps a stale tree,
- * and adds no new i18n catalog keys (existing keys + English gbT fallbacks).
- * No backend, no build step, no CDN. */
 
 (function () {
   if (window.__docsOutlineLoaded) return;
@@ -22,9 +10,9 @@
   var ACTIVE_CLASS = "is-active";
 
   var refs = { article: null, scope: null, host: null, panel: null, list: null, empty: null };
-  var headings = [];        // [{ id, level, text, el }]
-  var rows = [];            // [{ id, el }]
-  var scrollHost = null;    // recomputed on every refresh
+  var headings = [];         
+  var rows = [];             
+  var scrollHost = null;     
   var activeId = null;
   var lastSignature = "";
   var observer = null;
@@ -33,8 +21,6 @@
   var suppressScrollUntil = 0;
   var bound = false;
 
-  /* English fallback always wins if no catalogue is installed, so no raw key
-   * can ever leak into the UI. */
   function tr(key, fallback) {
     if (typeof window.gbT === "function") return window.gbT(key, fallback);
     if (typeof docsT === "function") return docsT(key, fallback);
@@ -154,9 +140,6 @@
       .slice(0, 48);
   }
 
-  /* Reuse an authored id when possible; otherwise mint a deterministic
-   * `sec-<slug>` id (the same convention as 14_toc_anchors.js) so the outline,
-   * the TOC and the PDF export agree on destinations. */
   function stableId(el, text, used) {
     var id = (el.getAttribute("id") || "").trim();
     if (id && !used[id]) {
@@ -179,7 +162,7 @@
     var article = refs.article;
     if (!article) return [];
     if (typeof window.docsAssignHeadingIds === "function") {
-      try { window.docsAssignHeadingIds(article); } catch (error) { /* fall through */ }
+      try { window.docsAssignHeadingIds(article); } catch (error) {   }
     }
     var used = Object.create(null);
     Array.prototype.forEach.call(article.querySelectorAll("[id]"), function (node) {
@@ -329,7 +312,7 @@
 
   function disconnectObserver() {
     if (!observer) return;
-    try { observer.disconnect(); } catch (error) { /* best effort */ }
+    try { observer.disconnect(); } catch (error) {   }
     observer = null;
   }
 
@@ -342,7 +325,7 @@
     try {
       next.observe(article, { childList: true, subtree: true, characterData: true });
       observer = next;
-    } catch (error) { /* observation is best effort */ }
+    } catch (error) {   }
   }
 
   function scheduleRefresh() {
@@ -404,7 +387,6 @@
     refresh();
   }
 
-  /* Small read-only surface, also handy for offline vm stub tests. */
   window.DocsOutline = {
     refresh: refresh,
     items: function () {

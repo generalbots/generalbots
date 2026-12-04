@@ -1,4 +1,3 @@
-/* Automations app — part 1: state, helpers, cron preview, schedules API, modal */
 "use strict";
 
 const AutoState = {

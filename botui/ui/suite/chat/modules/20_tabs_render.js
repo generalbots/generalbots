@@ -1,23 +1,14 @@
 "use strict";
 
-/**
- * Workspace tabs (#1168-fe) — tab operations, strip overflow, persistence
- * and restore. Split from 20_tabs.js for #1731: same functions and globals,
- * loaded right after the core file. Shared helpers stay on window.GBTabs.
- */
 (function () {
-  // Closing a chat tab must also dispose its runtime record: the parallel
-  // conversation owns a WebSocket and a detached pane, and leaving them alive
-  // kept receiving frames (and unread badges) for a tab that no longer exists.
-  // App/history tabs have no MC record, so this is a no-op for them.
   function disposeChatRecord(id) {
     var MC = window.GBMultiChat;
     var rec = MC && MC.tabs ? MC.tabs[id] : null;
     if (!rec) return;
     if (rec.ws) {
-      try { rec.ws.close(); } catch (e) { /* already closed */ }
+      try { rec.ws.close(); } catch (e) {   }
     }
-    try { delete MC.tabs[id]; } catch (e) { /* frozen */ }
+    try { delete MC.tabs[id]; } catch (e) {   }
   }
 
   GBTabs.closeTab = function (id) {
@@ -155,30 +146,21 @@
       method: "PUT",
       headers: GBTabs.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ tabs: tabs }),
-    }).catch(function () { /* server mirror is best-effort */ });
+    }).catch(function () {   });
   }
 
   function recordUpdatedAt(rec) {
     return (rec && (rec.updated_at || rec.updatedAt)) || "";
   }
 
-  /**
-   * Restore on load. Merges the local store with the server copy,
-   * last-writer-wins by updated_at; the winner is written back both ways
-   * (heal) when they differ.
-   */
   var MAX_TABS = 10;
 
-  /** Keep the strip usable: the newest MAX_TABS tabs, default tab first.
-   *  A leaked/accumulated store (hundreds of "Chat 1" rows) made the strip
-   *  unusable and slowed every render. */
   function capTabs(tabs) {
     if (!Array.isArray(tabs) || tabs.length <= MAX_TABS) return tabs || [];
     var pinnedFirst = tabs.slice().sort(function (a, b) {
       return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
     });
     var kept = pinnedFirst.slice(0, MAX_TABS);
-    // Preserve original relative order of the survivors.
     return tabs.filter(function (t) { return kept.indexOf(t) !== -1; });
   }
 
@@ -203,9 +185,6 @@
         }
         var localStamp = local ? recordUpdatedAt(local) : "";
         var serverStamp = recordUpdatedAt(server);
-        // Preserve tabs created while the server merge was in flight. The
-        // "+" tab used to vanish from the strip (active id without a record)
-        // when restore() replaced state with the older server list.
         var fresh = GBTabs.state.tabs.filter(function (tab) {
           return tab.fresh && Date.now() - tab.fresh < 300000;
         });
@@ -239,10 +218,6 @@
       GBTabs.activate();
       return;
     }
-    // The flag-off default was a dead end: the "+" affordance that activates
-    // tabs only rendered AFTER activation, so single-tab users could never
-    // discover the feature. Render the strip (default tab + "+") always —
-    // one slim bar above the chat; closing tabs down to one keeps it usable.
     GBTabs.activate();
     if (stamp) GBTabs.writeLocal(GBTabs.state.tabs);
   }
@@ -252,10 +227,6 @@
   } else {
     GBTabs.restore();
   }
-  // The chat window body is injected AFTER DOMContentLoaded (lazy fetch in
-  // openDeepLink), so #chatContentWrapper does not exist when restore() first
-  // runs and renderStrip() early-returns. Retry once when the chat window
-  // actually opens so the tab strip mounts in single-chat mode too.
   document.addEventListener("gb-window-changed", function (e) {
     var d = (e && e.detail) || {};
     if (d.id !== "chat" || d.action !== "open") return;

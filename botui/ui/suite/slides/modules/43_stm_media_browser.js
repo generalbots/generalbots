@@ -1,6 +1,4 @@
 "use strict";
-/* Slides table & media authoring (#2487) — media browser: Drive, upload and
- * URL insertion with thumbnail and duration read-out. */
 (function () {
   var STM = window.SlidesTableMedia = window.SlidesTableMedia || {};
   var VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv)$/i;
@@ -48,7 +46,7 @@
         var result = data || {};
         result.duration = result.duration || (isFinite(media.duration) ? media.duration : 0);
         result.thumb = src;
-        try { media.removeAttribute("src"); media.load(); } catch (e) { /* best effort */ }
+        try { media.removeAttribute("src"); media.load(); } catch (e) {   }
         resolve(result);
       };
       media.preload = "metadata";
@@ -72,7 +70,7 @@
     try {
       var bucket = window.sessionStorage.getItem("drive-bucket") || "";
       if (bucket) query += "&bucket=" + encodeURIComponent(bucket);
-    } catch (e) { /* storage disabled */ }
+    } catch (e) {   }
     return STM.getJson("/api/files/list" + query).then(function (data) {
       return fileItems(data).filter(function (item) {
         var name = item.name || item.path || "";
@@ -96,7 +94,7 @@
       return window.SlidesInsertPlace.resolveDrive(path);
     }
     var scope = "user";
-    try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) { /* storage disabled */ }
+    try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) {   }
     return STM.postJson("/api/files/share-link", { bucket: "", path: path, scope: scope })
       .then(function (data) {
         var url = String((data && data.url) || "");
@@ -116,7 +114,7 @@
   STM.uploadMedia = function (file) {
     if (!file) return Promise.reject(new Error("no file"));
     var scope = "user";
-    try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) { /* storage disabled */ }
+    try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) {   }
     var path = "slides-media/" + Date.now() + "-" + String(file.name || "media").replace(/[^A-Za-z0-9._-]/g, "_");
     return readAsBase64(file).then(function (content) {
       return STM.postJson("/api/files/write", { bucket: "", path: path, content: content, scope: scope });
@@ -272,7 +270,7 @@
                 item.duration = info.duration;
                 card.querySelector(".stm-card-meta").textContent = info.duration ? STM.formatTime(info.duration) : "";
               });
-            }).catch(function () { /* skip unshareable file */ });
+            }).catch(function () {   });
           });
           api.setStatus("slides-stm-media-ready", "Choose a media item.");
         }).catch(function () {

@@ -1,6 +1,4 @@
 "use strict";
-/* Slides chart editor (#2486) — layer 6b: Sheet-link panel, accessibility
- * panel, live SVG preview, optional data table and the local round-trip check. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var E = C.editor;

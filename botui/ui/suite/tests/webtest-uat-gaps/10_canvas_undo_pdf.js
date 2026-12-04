@@ -1,10 +1,3 @@
-/**
- * [UAT:CANVAS-10] "Undo the last three changes and export the canvas as PDF"
- * Steps exercised: (1) three undos unwind three real edits in order;
- * (2) the exported PDF is rasterised from the SVG of what is on screen.
- * Drives the real canvas modules (01 drawing, 03 undo/saveHistory,
- * 04 composeSvg/exportPdf/writePdf) with Blob/rasteriser stubs.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -19,18 +12,16 @@ h.test("[UAT:CANVAS-10] undo three edits and export the resulting canvas as PDF"
   var ctx = canvasStub.makeCanvas();
   var app = ctx.app;
 
-  // One drawn circle is the baseline; the next three actions are real edits.
   app.setFillColor("#00ff00");
   canvasStub.draw(ctx, "ellipse", [10, 10], [50, 50]);
   h.assert(app.history.length === 1, "baseline was not saved in history");
   app.selectedElement = app.elements[0];
 
-  app.setFillColor("#ff0000");                 // edit 1: recolour
-  app.duplicateSelected();                     // edit 2: duplicate
-  app.setStrokeColor("#0000ff");               // edit 3: restroke
+  app.setFillColor("#ff0000");                  
+  app.duplicateSelected();                      
+  app.setStrokeColor("#0000ff");                
   h.assert(app.history.length === 4, "expected 4 history snapshots, got " + app.history.length);
 
-  // Step 1 — undo must walk back through the three edits, newest first.
   app.undo();
   h.assert(app.elements.length === 2, "first undo did not remove the restroke/duplicate snapshot");
   h.assert(app.elements[0].stroke === "#000000", "first undo did not restore the black stroke");
@@ -45,7 +36,6 @@ h.test("[UAT:CANVAS-10] undo three edits and export the resulting canvas as PDF"
   h.assert(app.historyIndex === 0, "undo did not return to the baseline snapshot");
   h.assert(app.selectedElement === null, "undo left a stale selection");
 
-  // Step 2 — the PDF is built from the current on-screen picture.
   app.exportPdf("undo-check", false);
   return flush().then(function () {
     h.assert(ctx.rasterCalls.length === 1, "PDF export did not rasterise the composed SVG");

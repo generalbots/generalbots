@@ -1,13 +1,7 @@
-/* Vibe Canvas — split from vibe/vibe-canvas.js for #1731 */
 (function () {
     "use strict";
     var V = window.VibeDesign;
 
-    // Draw-by-chat offline parser (#1191). Recognized grammar:
-    //   add rect[angle] <label> | rectangle <label> | box <label>
-    //   add text <text>          | text <text>
-    //   connect|link A -> B      | connect A to B
-    //   rename <from> to <to>    | delete|remove <label> | clear
     function chatFeedback(msg) {
         var bar = document.getElementById("vibeDesignChatLog");
         if (bar) {
@@ -112,7 +106,6 @@
         return false;
     }
 
-    // Pinned draw-by-chat input docked at the bottom of the drawing surface.
     function installChatBar(hostOverride) {
         var host = hostOverride || V.visEl("vibeCanvas");
         if (!host || host.dataset.chatReady === "1") return;
@@ -141,9 +134,6 @@
         });
     }
 
-    // LLM architecture generation: sends the project context through the
-    // Vibe assistant (bot LLM = tokenrouter) asking for a strict JSON zone
-    // map, then renders it as the generated diagram and persists project.draw.
     function llmGenerateArchitecture() {
         var pid = V.projectId();
         if (!pid) { chatFeedback("⚠ Select a project first."); return; }
@@ -159,8 +149,6 @@
                 var attempts = 0;
                 var timer = setInterval(function () {
                     attempts++;
-                    // Bot responses stream into the hidden #vibeChatMirror
-                    // (the Run Dock runner log is run-events only, no chat).
                     var messages = document.getElementById("vibeChatMirror");
                     if (!messages) { if (attempts > 24) clearInterval(timer); return; }
                     var nodes = messages.querySelectorAll(".vibe-bot-msg, .bot-message, .message.bot");
@@ -170,7 +158,7 @@
                     var m = text.match(/\{[\s\S]*\}/);
                     if (!m || attempts > 24) { if (attempts > 24) clearInterval(timer); return; }
                     var parsed = null;
-                    try { parsed = JSON.parse(m[0]); } catch (e) { /* not JSON yet */ }
+                    try { parsed = JSON.parse(m[0]); } catch (e) {   }
                     if (!parsed || !parsed.zones) return;
                     clearInterval(timer);
                     var design = { kind: "vibe-design", version: 3, generatedAt: new Date().toISOString(),

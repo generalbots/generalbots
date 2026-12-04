@@ -1,7 +1,3 @@
-/**
- * Runtime tests for the SHIPPED docs model (modules 68..74).
- * Every assertion below calls a real exported helper on the real IIFEs.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -20,7 +16,6 @@ function put(NS, type, payload, author) {
   return NS.dispatch(descriptor);
 }
 
-// ── versioned schema + constructors ────────────────────────────────────
 
 test("RUNTIME schema: versioned doc, typed blocks/marks, pure constructors", function () {
   var NS = loadModel().NS;
@@ -84,7 +79,6 @@ test("RUNTIME state: document-scoped localStorage key and persisted state", func
   deepEqual(NS.defaultState().undo, {}, "fresh undo stacks");
 });
 
-// ── operation log, inverses, undo/redo ─────────────────────────────────
 
 test("RUNTIME ops: dispatch records author/timestamp/seq/inverse; history is a copy", function () {
   var hCase = loadModel();
@@ -185,7 +179,6 @@ test("RUNTIME undo: interleaved authors never revert a peer's operations", funct
   equal(NS.undoDepth("Beta"), 0, "Beta stack untouched by Alpha redo");
 });
 
-// ── stable anchors and ids ─────────────────────────────────────────────
 
 test("RUNTIME ids: paste preserves block ids and undo/redo restores them", function () {
   var NS = loadModel().NS;
@@ -282,7 +275,6 @@ test("RUNTIME KNOWN DEFECT: validator misses span-id collisions across blocks", 
   note("CONFIRMED BUG #2423: 69_model_schema.js validate() scopes span-id uniqueness to each block, so the duplicate produced by merge undo is never reported.");
 });
 
-// ── one-way projections + paste/a11y helpers ───────────────────────────
 
 test("RUNTIME projections: HTML/Markdown/JSON are read-only views of the schema", function () {
   var NS = loadModel().NS;
@@ -327,7 +319,6 @@ test("RUNTIME projections: paste normalisation and a11y/selection summary", func
   assert(hCase.gbCalls.length > 0, "gbT stub consulted for localised strings");
 });
 
-// ── dialog/inspector/boot behaviour ────────────────────────────────────
 
 test("RUNTIME UI: focusMove trap contract is pure and wraps correctly", function () {
   var NS = loadModel().NS;

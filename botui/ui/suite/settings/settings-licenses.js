@@ -1,10 +1,4 @@
 "use strict";
-/* Settings > Licenses — port of the assistant shell's 09g_settings_licenses.js.
- *
- * Reads the byte-identical copies the suite serves from /suite/about/licenses/
- * (kept in step by scripts/check_third_party_licenses.py). No external fetch,
- * no CDN: the texts ship with the install.
- */
 (function () {
   var BASE = "/suite/about/licenses/";
   var texts = null;
@@ -99,7 +93,7 @@
   var previousHook = window.GBSettingsOnSection;
   window.GBSettingsOnSection = function (section) {
     if (typeof previousHook === "function") {
-      try { previousHook(section); } catch (error) { /* optional hook */ }
+      try { previousHook(section); } catch (error) {   }
     }
     if (section === "licenses") renderLicenses();
   };

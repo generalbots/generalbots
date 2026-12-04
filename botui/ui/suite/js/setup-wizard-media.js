@@ -1,11 +1,3 @@
-/* setup-wizard-media.js — optional media capability block for the setup wizard.
- *
- * The desktop shell exposes the authoritative probe through
- * `wizard_media_capabilities`; in a plain browser the platform-level
- * `media_capabilities` from /api/product is used instead. A missing command,
- * service or payload hides the block: setup never blocks on this optional
- * information (#1794).
- */
 "use strict";
 
 (function () {
@@ -69,8 +61,6 @@
   function ensureMediaFeatures() {
     var group = document.getElementById("setupMediaFeatures");
     if (group) return group;
-    // The desktop shell has its own inline copy of the wizard markup. Create
-    // the block there too instead of editing that file from this module.
     var step = document.getElementById("setupStep4");
     var host = step ? step.querySelector(".setup-form") : null;
     if (!host) return null;

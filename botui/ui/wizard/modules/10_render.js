@@ -1,4 +1,3 @@
-/* First-run wizard — render pipeline and per-step bindings. */
 (function () {
   "use strict";
 
@@ -6,7 +5,6 @@
   var W = App.W, S = App.S, B = App.B, esc = App.esc, t = App.t;
   var el = App.el, state = App.state, draft = App.draft;
 
-  /* Forwarders resolve the functions defined in sibling modules at call time. */
 
   function renderComponents() { return App.renderComponents.apply(App, arguments); }
   function bindInstall() { return App.bindInstall.apply(App, arguments); }

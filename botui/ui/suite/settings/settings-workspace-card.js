@@ -1,13 +1,3 @@
-/* #1881 — "This workspace" key-information card.
- *
- * Read-only status only. Every chip deep-links into the surface that owns the
- * value (Storage, Versions, Cloud billing, Preview); nothing is edited here.
- * When an endpoint fails the chip says "unavailable" — never a fake value.
- *
- * #2936: identity / version / plan reads are memoized per panel load and use
- * bounded backoff (honouring Retry-After). HTMX swaps reuse the cached promise
- * so /api/auth/me is never re-issued on every fragment swap.
- */
 (function (window) {
   "use strict";
 
@@ -54,9 +44,6 @@
     return "Cloud";
   }
 
-  /* A panel load is identified by the auth token plus the active edition.
-   * Changing either is the only reason to issue a fresh read; an HTMX swap
-   * keeps the same identity, so it reuses the memoized promise below. */
   function cacheId(key) {
     return key + "|" + token() + "|" + edition();
   }
@@ -74,7 +61,6 @@
         return Math.max(0, Math.min(at - Date.now(), RETRY_AFTER_CAP_S * 1000));
       }
     }
-    // No usable Retry-After: bounded exponential backoff, never an open loop.
     return Math.min(1000 * Math.pow(2, attempt), BACKOFF_CAP_MS);
   }
 
@@ -83,10 +69,6 @@
     return status === 429 || (status >= 500 && status < 600);
   }
 
-  /* Single memoized fetch path. The first caller stores the in-flight promise;
-   * every later render (including afterSwap) gets that exact promise back, so
-   * a failed terminal result is also cached: after MAX_RETRIES the module
-   * stops instead of restarting a 429 storm on the next fragment swap. */
   function memoFetch(key, url, options, parser) {
     var id = cacheId(key);
     var hit = fetchCache[id];
@@ -101,8 +83,6 @@
           return new Promise(function (resolve) { setTimeout(resolve, wait); }).then(run);
         }
         if (!response.ok) { throw new Error("HTTP " + response.status); }
-        // Cache the PARSED payload: a Response body can only be consumed once,
-        // so re-renders after htmx:afterSwap must not call .json() again.
         return parser(response);
       });
     }
@@ -118,8 +98,6 @@
   function setText(id, value) {
     var node = byId(id);
     if (!node) { return; }
-    // The HTML ships a data-i18n loading placeholder; once real data lands,
-    // drop it so a later locale re-apply cannot overwrite the rendered value.
     if (node.hasAttribute("data-i18n")) { node.removeAttribute("data-i18n"); }
     node.textContent = value;
   }
@@ -130,8 +108,6 @@
     var badge = byId("workspace-edition");
     if (!badge) { return; }
     badge.setAttribute("data-gb-edition", value);
-    // OS/desktop editions have no Cloud plan; the chip says so instead of
-    // leaving a Cloud-only surface looking broken.
     if (value !== "cloud") {
       var plan = byId("workspace-plan");
       if (plan) {
@@ -240,14 +216,11 @@
   }
 
   window.addEventListener("gb-preview-changed", renderPreviewChip);
-  // Only a genuine product-config change invalidates the panel-load cache.
   document.addEventListener("gb-product-config", function () {
     clearFetchCache();
     render();
   });
   document.addEventListener("htmx:load", render);
-  // #2936 — the ONE afterSwap listener. It is guarded: fragment swaps reuse
-  // the memoized fetches and must never clear the cache or start a new fetch.
   document.addEventListener("htmx:afterSwap", function () {
     if (!byId("workspace-card")) { return; }
     render();

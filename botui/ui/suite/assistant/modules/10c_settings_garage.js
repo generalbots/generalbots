@@ -1,12 +1,4 @@
 "use strict";
-/**
- * 10c_settings_garage.js - Settings > Modelo laid out as the assistant's
- * workshop: the engine in use on top, the four engines as cards with a
- * privacy meter, the details of the one being viewed in lettered panels, the
- * full comparison in a side panel, a two-question guide and the tooltips.
- * It also words where the local model in use runs (graphics card or not).
- * The cards are the mode buttons (data-mode) that 10_settings_model.js binds.
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
@@ -15,7 +7,6 @@ function pt() { return !!(A.locale && A.locale.startsWith("pt")); }
 function tr(p, e) { return pt() ? p : e; }
 
 var MODES = ["local", "own_key", "free", "acp"];
-/* name, sub, destination, tone, privacy level, icon path */
 var INFO = {
   local: [["Neste computador", "On this computer"], ["Privado e sem internet", "Private and offline"], ["Fica neste computador", "Stays on this computer"], "ok", 5, "M3 4h18v12H3zM8 20h8M12 16v4"],
   own_key: [["Servidor ou chave própria", "Own server or key"], ["O da sua organização ou de um provedor", "Your organization’s or a provider’s"], ["Vai ao servidor indicado", "Goes to the server you set"], "mid", 3, "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01"],
@@ -48,7 +39,6 @@ function localHardware(modes) { var m = (modes || []).find(function (x) { return
 function machineFits(hw) { return !!(hw.cuda_usable && hw.vram_gb >= 6); }
 function tone(level) { return level >= 4 ? "ok" : level === 3 ? "mid" : "out"; }
 
-/* ---- Header and the engine in use ---- */
 function dashboard(cfg, showTools) {
   var html = '<div class="gb-of-head"><div><span class="gb-of-k">' + sl() + tr("OFICINA DO ASSISTENTE", "ASSISTANT WORKSHOP") + '</span>' +
     '<h1>' + tr("Onde o seu assistente pensa.", "Where your assistant thinks.") + '</h1></div>';
@@ -58,7 +48,6 @@ function dashboard(cfg, showTools) {
   }
   return html + '</div>' + runCard(cfg);
 }
-/* The engine the chat uses now (10j_engine_now.js), not only the stored runtime. */
 function now(cfg) { return A._engineNow ? A._engineNow.describe(cfg) : { kind: cfg && cfg.mode, name: (cfg && cfg.model) || "—", dest: "", level: 1 }; }
 function inUseKind(cfg) { return now(cfg).kind || ""; }
 function runCard(cfg) {
@@ -78,7 +67,6 @@ function runCard(cfg) {
     '<div class="gb-of-caps"><span class="gb-of-lab">' + tr("RECURSOS", "FEATURES") + '</span>' +
     list.map(function (c) { return cap(c[0], c[1], c[2]); }).join("") + '</div></div></div></section>';
 }
-/* After a new pick: the "in use" chip moves to the card of the engine's kind. */
 function markInUse(panel, kind, cfg) {
   panel.querySelectorAll(".gb-of-mode .gb-of-inuse").forEach(function (c) { c.remove(); });
   var card = kind && panel.querySelector('.gb-of-mode[data-mode="' + kind + '"] .gb-of-sp');
@@ -87,7 +75,6 @@ function markInUse(panel, kind, cfg) {
   if (viewed && act) { setDetail(panel, viewed.getAttribute("data-mode"), cfg, act); }
 }
 
-/* ---- What each engine does in this version (the comparison) ---- */
 function cell(kind, text, note) { return { k: kind, t: text, n: note || "" }; }
 function facts(mode, cfg, hw) {
   var scope = cfg && cfg.mode === "own_key" ? cfg.endpoint_scope : "";
@@ -124,7 +111,6 @@ var ROWS = [
   ["needs", ["Você precisa de", "You need"], null]];
 var MK = { yes: "✓", part: "~", no: "–" };
 
-/* ---- The four engines, the detail frame ---- */
 var rec = null;
 function modeButtons(currentMode, modes) {
   return '<section class="gb-of-pick" id="gbOfModes"><div class="gb-of-pick-h"><span class="gb-of-k">' + sl() + tr("ESCOLHA O MOTOR", "CHOOSE THE ENGINE") + '</span>' +
@@ -132,9 +118,6 @@ function modeButtons(currentMode, modes) {
     '<div class="gb-of-card"><div class="gb-of-grid" id="gbGarModeGrid"' + (rec ? ' data-rec="' + rec + '"' : '') + '>' + MODES.map(function (mode, i) {
       var info = (modes || []).find(function (e) { return e.id === mode; });
       var off = !info || info.available === false;
-      // The server's mode list has no entry for subscription agents. Without
-      // the agent workspace the card still opens: its rows say Agent Mode is
-      // not installed and offer to install it (10g_settings_agents.js).
       var missing = false;
       if (mode === "acp" && !info) {
         var pc = A.productConfig || {};
@@ -156,7 +139,6 @@ function modeButtons(currentMode, modes) {
 }
 var ACT = { local: ["Usar neste computador", "Use on this computer"], own_key: ["Usar este servidor", "Use this server"],
   free: ["Usar modelo gratuito", "Use the free model"], acp: ["Usar agente por assinatura", "Use the subscription agent"] };
-/* The head of the detail frame: the engine viewed and either "in use now" or the button that turns it on. */
 function setDetail(panel, mode, cfg, onActivate) {
   var name = panel.querySelector("#gbOfDName"), st = panel.querySelector("#gbOfDState");
   ["#gbOfConfirm", "#gbOfActMsg"].forEach(function (s) { var n = panel.querySelector(s); if (n) { n.innerHTML = ""; } });
@@ -196,7 +178,6 @@ function dialogs() {
     '<div class="gb-of-cmpslot"></div></dialog>';
 }
 
-/* ---- Guide: two questions, then the engine it suggests ---- */
 function bindGuide(panel, modes, dialog) {
   var box = dialog.querySelector(".gb-of-gbody"), hw = localHardware(modes);
   function dots(n) { dialog.querySelectorAll(".gb-of-dots i").forEach(function (d, i) { d.classList.toggle("on", i < n); }); }
@@ -253,7 +234,6 @@ function bindGuide(panel, modes, dialog) {
   return start;
 }
 
-/* ---- Tooltips: any [data-tip] in the page or its dialogs ---- */
 var tipEl = null;
 function tipShow(t) {
   if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "gb-of-tip"; tipEl.setAttribute("role", "tooltip"); }
@@ -287,10 +267,6 @@ function bindDialog(panel, buttonId, dialog, onOpen) {
   bindTips(dialog);
 }
 
-/* ---- Where the model in use runs: "last_launch" of /api/llm/local/models ----
-   gpu: a quiet line in its row; split or cpu: a notice above the list. Nothing
-   when the field is absent, the placement is unknown, the engine is stopped
-   or the record is about another model. */
 function launchOf(rec, active, lr) {
   if (!rec || !active || !active.file || !rec.model_file || (lr && lr.running === false)) { return null; }
   var a = String(active.file), b = String(rec.model_file);
@@ -333,7 +309,6 @@ function placeNotice(rec) {
     '<div class="gb-of-placen-msg" id="gbPlaceMsg"></div>' +
     '<div class="gb-of-row">' + restart + smaller + '</div></div></div>';
 }
-/* Called by 10b when the server returns 404 (endpoint not available). */
 function placeFallbackAdvice(box) {
   var btn = box && box.querySelector("[data-restart-model]");
   if (btn) { btn.remove(); }

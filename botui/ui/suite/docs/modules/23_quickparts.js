@@ -1,17 +1,10 @@
 "use strict";
-/* Content library / quick parts / autotext (#2485): reusable blocks with
- * variables, insert-as-copy or insert-and-link (updates propagate), and
- * keyboard autotext shortcuts such as /liability. Org-scoped RBAC/versioning
- * beyond this per-document cache is a backend concern (see issue report). */
 
 (function () {
   var NS = window.DocsNav;
   if (!NS) return;
   var tr = NS.tr;
 
-  /* #GHSA-pg7j-pqpj-87m3 — quick-part bodies are stored content that can be
-   * shared between documents; they reach the editor only through the shared
-   * Docs allowlist (inert text if it is unavailable). */
   function sanitizeQuickPartHtml(html) {
     if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
     return String(html === null || html === undefined ? "" : html)
@@ -73,8 +66,6 @@
   }
   NS.fillQuickPartVariables = fillVariables;
 
-  /* Style reconciliation: a linked insert must adopt the current document's
-   * block styling instead of dragging the library's inline styles along. */
   function reconcile(html) {
     var holder = document.createElement("div");
     holder.innerHTML = String(html || "");
@@ -84,8 +75,6 @@
         if (attr.name.indexOf("on") === 0) node.removeAttribute(attr.name);
       });
     });
-    // Styles are gone; the remaining markup still has to pass the shared
-    // allowlist before any caller assigns it (script/iframe/srcdoc/urls).
     return sanitizeQuickPartHtml(holder.innerHTML);
   }
   NS.reconcileQuickPartStyles = reconcile;
@@ -171,9 +160,6 @@
     return count;
   };
 
-  /* Autotext: called from the editor keydown handler when Space/Enter is
-   * pressed. `text` is the text before the caret; a trailing /shortcut that
-   * matches the library is replaced with the expanded content. */
   NS.expandAutotext = function (text, node, offset) {
     var prefix = String(text || "");
     var match = /(\/[\w-]+)$/.exec(prefix);

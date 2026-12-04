@@ -1,8 +1,3 @@
-/**
- * Tier 1 surface renderer (#1669) — form, plan, diff and tabs components.
- * Split from 72_surface_renderer.js for #1731; helpers come from
- * window.SurfaceRenderer, created by the previous file.
- */
 (function () {
     "use strict";
 
@@ -115,8 +110,6 @@
             };
             window.dispatchEvent(new CustomEvent("gb-surface-submit", { detail: detail }));
             if (typeof onSubmit === "function") onSubmit(detail);
-            // #2027 — a card left on "Sending…" forever reads as a failure and
-            // invites a second submit of the same answer. Mark it answered.
             window.setTimeout(function () {
                 if (!form.isConnected) return;
                 submit.textContent = gbT("chat-sent", "Sent");

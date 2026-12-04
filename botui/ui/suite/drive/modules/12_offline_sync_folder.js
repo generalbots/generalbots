@@ -1,6 +1,3 @@
-/* Drive Module v2.0 — 12 Offline Sync (folder): optional local OS folder
- * mirror (File System Access API). Split from 12_offline_sync.js for #1731;
- * loaded right after the core file and extends window.DriveOfflineSync. */
 "use strict";
 
 (function () {
@@ -191,8 +188,6 @@
         if (!remote) {
           if (await uploadLocal(entry, remotePath)) syncState.uploaded++;
         } else if (localChanged && remoteChanged) {
-          // Both sides moved since the last sync: keep the local work under a
-          // conflict name, then take the Drive revision as the shared truth.
           var copy = await handle.getFileHandle(conflictName(entry.name, new Date()), { create: true });
           var writable = await copy.createWritable();
           await writable.write(await file.arrayBuffer());
@@ -309,7 +304,6 @@
   API.pickFolder = pickFolder;
   API.syncNow = syncNow;
   API.supportsFolderSync = supportsFolderSync;
-  // GB7-22 — exposed for its unit test.
   API.conflictName = conflictName;
 
   restoreFolderHandle();

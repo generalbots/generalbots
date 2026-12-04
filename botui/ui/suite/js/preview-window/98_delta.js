@@ -1,8 +1,4 @@
 "use strict";
-/* Preview app — gb-doc-delta/v1 finalize (#2216).
-   Generation used to end in chat prose because nothing forwarded the finished
-   artifact to a preview surface. `finalize` now opens the file in this window
-   (VM conversation output or a direct url/html). */
 (function (window, document) {
   function body() {
     return document.getElementById("gbPreviewBody");
@@ -31,7 +27,7 @@
         pre.textContent = text;
         host.innerHTML = "";
         host.appendChild(pre);
-      }).catch(function () { /* keep the window usable */ });
+      }).catch(function () {   });
       return;
     }
     var frame = document.createElement("iframe");
@@ -53,8 +49,6 @@
   function finalize(op) {
     var path = op.path || op.file || "";
     var conversation = op.conversation || op.conversation_id || "";
-    // Direct payloads render here; only a VM output path needs the poller,
-    // and that requires the conversation id.
     if (op.html) {
       showHtml(op.html);
       return;

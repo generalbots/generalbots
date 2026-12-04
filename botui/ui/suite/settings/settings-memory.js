@@ -1,7 +1,3 @@
-// #1551/#1642/#1836 GB7-16 — memory across conversations. The server copy
-// (chat_preferences via /api/user/memory) is the source of truth the prompt
-// reads; localStorage is only a cache for offline rendering.
-// Reformulated: search, edit, sync status, per-bot scope; no bare key/value inputs.
 (function () {
     function storageKey() {
         return "gb_user_memory_cache";
@@ -42,7 +38,7 @@
                 body: JSON.stringify({ key: key, value: value, bot_id: botId || null }),
             });
             if (!response.ok) throw new Error("save failed");
-        } catch (e) { /* offline: local cache still holds it */ throw e; }
+        } catch (e) {   throw e; }
     }
     async function serverDelete(key) {
         if (!token()) return;
@@ -51,7 +47,7 @@
                 method: "DELETE",
                 headers: headers(),
             });
-        } catch (e) { /* offline */ }
+        } catch (e) {   }
     }
     function esc(value) {
         return String(value == null ? "" : value)

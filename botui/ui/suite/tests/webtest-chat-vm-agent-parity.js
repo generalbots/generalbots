@@ -1,12 +1,3 @@
-/**
- * Static self-test for the chat VM-consent / subscription-agent parity port.
- * Run with: node botui/ui/suite/tests/webtest-chat-vm-agent-parity.js
- *
- * No browser, no server, no network: only the shipped sources and the eight
- * Fluent catalogues are read. The checks are non-vacuous — dropping a script
- * tag, a mount() registration, a key from any locale or crossing the 450-line
- * limit makes this file fail.
- */
 "use strict";
 
 var assert = require("assert");
@@ -32,7 +23,6 @@ var HTML = read("botui/ui/suite/partials/chat.html");
 var INIT = read(BASE + "99_init.js");
 var sources = {};
 
-// 1. Module wiring: every new script is loaded before the boot, and boot mounts it.
 MODULES.forEach(function (entry) {
   var file = entry[0], name = entry[1];
   sources[file] = read(BASE + file);
@@ -48,7 +38,6 @@ MODULES.forEach(function (entry) {
   assert(lines < 450, file + " is " + lines + " lines (limit 450)");
 });
 
-// 2. Reuse chat's transport and state; no second socket, no duplicate chat send.
 var VM = sources["06_consent_vm.js"];
 var WAIT = sources["06b_vm_wait.js"];
 var BAR = sources["06c_vm_all_bar.js"];
@@ -80,7 +69,6 @@ assert(WAIT.indexOf("window.sendMessage = guarded") !== -1 &&
   WAIT.indexOf("__gbVmSendGuard") !== -1,
   "send confirmation wraps the existing send function only once");
 
-// 3. Every key the new JS asks for is hyphenated and present in all 8 catalogs.
 var used = {};
 MODULES.forEach(function (entry) {
   var text = sources[entry[0]];

@@ -1,11 +1,3 @@
-/**
- * Slides canvas object model — offline test harness (#2430).
- *
- * Plain-Node vm sandbox. The seven shipped IIFEs are read from disk and run in
- * one shared context; window/document/storage/clock/uid are stubs only. No
- * production function is copied or reimplemented. Tests live in 10_om.js and
- * 11_om_ui.js; this file owns counters, the fake host and the report.
- */
 "use strict";
 
 var fs = require("fs");
@@ -78,7 +70,6 @@ function matches(node, selector) {
   });
 }
 
-/* Minimal DOM node: only operations the shipped canvas/dialog modules call. */
 function fakeNode(tag, attrs) {
   var node = {
     tagName: String(tag || "div").toUpperCase(),

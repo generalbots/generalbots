@@ -1,10 +1,4 @@
 "use strict";
-/* Settings > Agent runtime — all user-facing copy.
- *
- * Ported from the gbgov assistant shell (10j_settings_agent_text.js). Every
- * string is a literal hyphenated catalogue key through gbT with an English
- * fallback; no locale literal is authored here and no key is machine-made.
- */
 (function () {
   var T = (window.GBSettingsAgentRuntimeText = window.GBSettingsAgentRuntimeText || {});
 
@@ -24,7 +18,6 @@
       : Math.round(n / 1048576) + " MB";
   }
 
-  /* One-line chip labels. Default covers unknown/legacy server states. */
   function label(state) {
     switch (state) {
       case "ready": return t("settings-agent-runtime-state-ready", "Installed");
@@ -44,12 +37,11 @@
     }
   }
 
-  /* Plain-language body text, one paragraph per state group. */
   function desc(state) {
     switch (state) {
       case "ready": return t("settings-agent-runtime-desc-ready",
         "Agent Mode is installed and running. Subscription assistants are available in the model menu.");
-      case "installing": return ""; /* progress region replaces the description */
+      case "installing": return "";  
       case "paused": return t("settings-agent-runtime-desc-paused",
         "Installation was paused. Downloaded files are kept.");
       case "stalled": return t("settings-agent-runtime-desc-stalled",
@@ -82,8 +74,6 @@
     }
   }
 
-  /* Localized clause for a stopped install when the backend sent no detail.
-     Mirrors the wizard's STOPPED_KEYS; never a raw machine state. */
   function reason(state) {
     switch (state) {
       case "failed": return t("settings-agent-runtime-reason-failed",
@@ -96,7 +86,6 @@
     }
   }
 
-  /* Failure line for a stopped install; the caller escapes the whole string. */
   function failed(reasonText) {
     return t("settings-agent-runtime-status-failed", "Failed: {reason}")
       .replace("{reason}", function () {
@@ -104,7 +93,6 @@
       });
   }
 
-  /* role=status + aria-live=polite is set by the caller; text is always a key. */
   function progress(status) {
     var state = status || {};
     var percent = Number(state.progress_percent != null ? state.progress_percent : state.percent);

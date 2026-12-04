@@ -1,7 +1,4 @@
 "use strict";
-/* Slides analytics (#2489) — layer 6, accessible DOM helpers and modal shell.
- * Focus-trapped dialog with Esc close and focus restore, a polite status
- * region and no alert/confirm/prompt. Content is never built with innerHTML. */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
   var sequence = 0;

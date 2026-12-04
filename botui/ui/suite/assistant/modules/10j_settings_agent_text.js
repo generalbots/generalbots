@@ -1,11 +1,4 @@
 "use strict";
-/**
- * 10j_settings_agent_text.js -- Agent runtime text: short chip labels,
- * body descriptions, error messages with remediation, step names, policy
- * text, and formatting helpers.
- *
- * Loaded before 10k_settings_agent_runtime.js, which reads A._artText.
- */
 (function () {
 var A = window.GBAssistant;
 
@@ -16,14 +9,12 @@ function esc(s) {
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/* ---- formatting helpers ---- */
 
 function fmtBytes(bytes) {
     if (bytes == null || bytes <= 0) { return ""; }
     return A.fmtBytes(bytes);
 }
 
-/* ---- short chip labels (one line, no sentence) ---- */
 
 function chipLabel(state) {
     var map = {
@@ -41,7 +32,6 @@ function chipLabel(state) {
     return map[state] || state;
 }
 
-/* badge CSS class per state: neutral, gb-badge-warn, gb-badge-danger, gb-badge-active, gb-badge-ok */
 function chipClass(state) {
     var map = {
         unsupported: "gb-badge-danger", policy_blocked: "gb-badge-danger",
@@ -53,7 +43,6 @@ function chipClass(state) {
     return map[state] || "";
 }
 
-/* ---- body descriptions (plain language for a rookie) ---- */
 
 function stateDesc(state, status) {
     switch (state) {
@@ -78,7 +67,7 @@ function stateDesc(state, status) {
         return tr("A instalação foi pausada. O que já foi baixado está guardado.",
                   "Installation was paused. What has been downloaded is kept.");
     case "broken":
-        return ""; /* error text replaces this */
+        return "";  
     case "ready":
         return tr("O Modo Agente está instalado e funcionando. Você pode usar assistentes por assinatura no menu de modelos.",
                   "Agent Mode is installed and running. You can use subscription assistants in the model menu.");
@@ -105,7 +94,6 @@ function installDesc(status) {
     return text;
 }
 
-/* ---- error text with remediation per code ---- */
 
 function errorText(code, status) {
     var detail = (status && status.last_error && status.last_error.detail) || "";
@@ -139,7 +127,6 @@ function errorText(code, status) {
     return map[code] || map.unknown;
 }
 
-/* ---- step names and numbering ---- */
 
 var STEPS = ["wsl", "rootfs_download", "distro_import", "first_boot",
              "image_download", "image_import", "finish"];
@@ -166,7 +153,6 @@ function stepHasBytes(step) {
     return step === "rootfs_download" || step === "image_download";
 }
 
-/* ---- progress HTML ---- */
 
 function progressHtml(status) {
     var step = status.progress_step || status.step;
@@ -197,7 +183,6 @@ function progressHtml(status) {
     return html;
 }
 
-/* ---- IT policy text ---- */
 
 function policyText() {
     return tr(
@@ -206,7 +191,6 @@ function policyText() {
     );
 }
 
-/* ---- technical details for install ---- */
 
 function techDetails() {
     return tr(
@@ -214,7 +198,6 @@ function techDetails() {
         "Agent Mode installs WSL2 (Windows Subsystem for Linux), imports a lightweight Linux distribution (GeneralBotsLite) and sets up the agent workspace. Data is stored in %LOCALAPPDATA%\\generalbots\\stack\\agent-runtime.");
 }
 
-/* ---- expose ---- */
 
 function experimentalNote() {
     return tr(

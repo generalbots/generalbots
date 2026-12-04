@@ -1,4 +1,3 @@
-/* Chat messages module: Scroll helpers: pin the transcript to the live edge. */
 function scrollToBottom(animate) {
   var messages = document.getElementById("messages");
   if (messages) {
@@ -10,13 +9,11 @@ function scrollToBottom(animate) {
   }
 }
 
-// Instant snap used after layout-changing content (history replay, iframes).
 function snapToBottom() {
   var messages = document.getElementById("messages");
   if (messages) messages.scrollTop = messages.scrollHeight;
 }
 
-// #2014 — one timer: re-arming extends the pin window instead of stacking.
 var gbStickTimer = null;
 function stickToBottom(duration) {
   var messages = document.getElementById("messages");
@@ -36,7 +33,6 @@ function stickToBottom(duration) {
   }, 120);
 }
 
-/* #2014 — reader intent: wheel/key/drag. A scroll far from the bottom is theirs. */
 var gbPinCancelAt = 0;
 
 function gbMarkReaderIntent() {
@@ -50,7 +46,6 @@ function gbAttachReaderIntent(messages) {
     messages.addEventListener(name, gbMarkReaderIntent, { passive: true });
   });
   messages.addEventListener("scroll", function () {
-    // Do not treat scroll drift during an active turn as reader intent.
     var pending = !!(ChatState && (ChatState.pendingResponseAt || ChatState.isStreaming));
     if (!pending && ChatState.isUserAtBottom === false) gbMarkReaderIntent();
   }, { passive: true });
@@ -89,7 +84,6 @@ function followLiveEdge(maxMs) {
   requestAnimationFrame(step);
 }
 
-// #1797 / #2098 — thinking state is owned by the turn state machine.
 function showThinkingIndicator(opts) {
   if (window.GBTurn) window.GBTurn.start("", opts);
 }
@@ -98,11 +92,8 @@ function hideThinkingIndicator(opts) {
   if (window.GBTurn) window.GBTurn.forceHide(opts);
 }
 
-/* #2933 — #1797 conversation markers: one tick per user turn. */
 var gbMarkersRefreshQueued = false;
 var gbMarkerSyncQueued = false;
-// #2933 — the boot idle callback only arms this flag; every geometry read is
-// deferred to the first real scroll (one rAF) or mutation (coalesced idle pass).
 var gbMarkersBootPending = true;
 
 function gbMarkerOverlay(messages) {
@@ -116,7 +107,6 @@ function gbMarkerOverlay(messages) {
   return overlay;
 }
 
-// textContent (never innerText) — innerText forces a synchronous layout.
 function gbMarkerLabel(message) {
   var body = message.querySelector(".message-content") || message;
   var text = (body.textContent || "").replace(/\s+/g, " ").trim();
@@ -127,7 +117,6 @@ function gbMarkerLabel(message) {
   return text || when || "Message";
 }
 
-// Marker jumps are user-initiated; layout reads stay out of the boot path.
 function gbMarkerJump(messages, target, top, live) {
   if (live && target && window.GBChatVirtual && window.GBChatVirtual.ensureVisible) {
     window.GBChatVirtual.ensureVisible(target);
@@ -140,12 +129,9 @@ function gbMarkerJump(messages, target, top, live) {
   messages.scrollTo({ top: Math.max(0, top - 8), behavior: "smooth" });
 }
 
-/* #2933 — marker rebuild: every layout read is captured in the read phase,
- * then the overlay is cleared, sized and repopulated in a write-only phase. */
 function gbRefreshScrollbarMarkers() {
   var messages = document.getElementById("messages");
   if (!messages) return;
-  // READ PHASE — no writes until every geometry/label read is captured.
   var rawH = messages.scrollHeight;
   var total = Math.max(rawH, 1);
   var height = Math.max(messages.clientHeight, 1);
@@ -178,7 +164,6 @@ function gbRefreshScrollbarMarkers() {
     }
   }
   for (var s = 0; s < specs.length; s++) specs[s].label = gbMarkerLabel(specs[s].el);
-  // WRITE PHASE — no layout reads below this line.
   var overlay = gbMarkerOverlay(messages);
   var lastH = parseInt(overlay.getAttribute("data-gb-last-h") || "0", 10);
   if (lastH && lastH !== rawH && !virtual) {
@@ -194,7 +179,7 @@ function gbRefreshScrollbarMarkers() {
     var marker = document.createElement("button");
     marker.type = "button";
     marker.className = "scrollbar-marker user-marker";
-    marker.textContent = ""; // aria-label is the only accessible name
+    marker.textContent = "";  
     marker.style.top = sp.top + "px";
     marker.setAttribute("aria-label", gbT("chat-str-jump-to-message", "Jump to message: ") + sp.label);
     marker.title = gbT("chat-str-jump-to-message", "Jump to message: ") + sp.label;
@@ -209,14 +194,11 @@ function gbRefreshScrollbarMarkers() {
   }
 }
 
-// Scroll path: one coalesced geometry read/write per frame, never per event.
 function gbSyncMarkerOverlay() {
   var messages = document.getElementById("messages");
   if (!messages) return;
   var overlay = messages.querySelector(".scrollbar-markers");
   if (!overlay) {
-    // #2933 — boot skipped geometry. The first real scroll builds the markers
-    // in this one rAF pass, never on the boot idle callback.
     if (!gbMarkersBootPending) gbRefreshScrollbarMarkers();
     return;
   }
@@ -232,7 +214,6 @@ function scheduleMarkerSync() {
   requestAnimationFrame(function () { gbMarkerSyncQueued = false; gbSyncMarkerOverlay(); });
 }
 
-/* #2933 — idle scheduler for chat's non-critical paint; setTimeout fallback. */
 window.gbIdle = function (fn) {
   if (typeof requestIdleCallback === "function") return requestIdleCallback(fn, { timeout: 800 });
   return setTimeout(fn, 1);
@@ -241,9 +222,6 @@ function scheduleScrollbarMarkers() {
   if (gbMarkersRefreshQueued) return;
   gbMarkersRefreshQueued = true;
   if (gbMarkersBootPending) {
-    // #2933 — boot idle callback stays cheap: arm marker geometry with a data
-    // flag only. No style/box read runs here; the first scroll or mutation
-    // triggers the real rebuild off the boot path.
     window.gbIdle(function () {
       gbMarkersRefreshQueued = false;
       var box = document.getElementById("messages");
@@ -252,7 +230,6 @@ function scheduleScrollbarMarkers() {
     });
     return;
   }
-  // #2933 — marker rebuild was a 129-158 ms rAF handler; run it on idle.
   window.gbIdle(function () { gbMarkersRefreshQueued = false; gbRefreshScrollbarMarkers(); });
 }
 

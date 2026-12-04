@@ -1,7 +1,3 @@
-/**
- * Core harness for the #2505 office-search offline suite.
- * Counters, assertions, shipped-source readers, shared-vm loader and report.
- */
 "use strict";
 
 var fs = require("fs");
@@ -71,7 +67,6 @@ function repoSourceLacks(relPath, pattern, msg) {
   assert(!new RegExp(pattern).test(readRepo(relPath)), msg || relPath + " must not contain " + pattern);
 }
 
-/** Load several ordered shipped scripts into ONE fresh vm context. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {

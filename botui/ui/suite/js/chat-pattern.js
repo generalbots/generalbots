@@ -1,12 +1,4 @@
 "use strict";
-/**
- * Chat background pattern — shared by the chat app and Settings → Appearance.
- *
- * The choice lives in the single `gb-chat-pattern` key so both surfaces agree.
- * Nothing is drawn here: the module only publishes the choice as a data
- * attribute on <html>; chat-assistant-look.css owns the actual patterns, which
- * keeps the CSP free of inline styles.
- */
 
 (function () {
   var KEY = "gb-chat-pattern";
@@ -36,7 +28,6 @@
       var stored = localStorage.getItem(KEY);
       if (stored && IDS.indexOf(stored) !== -1) return stored;
     } catch (error) {
-      /* private mode */
     }
     return "image";
   }
@@ -54,7 +45,6 @@
     try {
       localStorage.setItem(KEY, chosen);
     } catch (error) {
-      /* the choice still applies to this page */
     }
     window.dispatchEvent(new CustomEvent("gb-chat-pattern-changed", { detail: { id: chosen } }));
     return chosen;

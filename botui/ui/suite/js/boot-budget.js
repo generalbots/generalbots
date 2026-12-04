@@ -1,64 +1,5 @@
 "use strict";
 
-/**
- * boot-budget.js — deterministic post-first-paint loader for the suite shell
- * (issue #2495). One public entry point: GBBootBudget.init(scope).
- *
- * BUDGET (target, not a measured claim): <= 350 KB compressed JavaScript and
- * <= 120 KB CSS before first interaction at 390px. This file does not assert
- * Lighthouse numbers — the driver records before/after measurements in the
- * verification issue. What this file guarantees structurally:
- *   - no new parser-blocking <script src> tags;
- *   - optional surfaces are skipped entirely when the measured viewport is
- *     compact, so they cost zero bytes and zero parse time there;
- *   - on desktop the exact same modules still load, in their original order,
- *     immediately after first paint and before any realistic first input.
- *
- * FORM FACTOR: exclusively matchMedia('(max-width: 767px)').matches — measured
- * width only. No user-agent / device sniffing, no vendor strings. Desktop
- * (>= 768px) loads every deferred module; compact skips all of them.
- *
- * CORE — stays synchronous, original order preserved, never deferred:
- *   desktop.html: 01_boot_flags.js (AUTH GATE — first script in <head>),
- *     01_auth_gate.css, app/base/theme/config/identity/save-menu CSS,
- *     desktop/*.css + screensaver.css, htmx.min.js, gb-shared_a/b, gb-icons,
- *     i18n.js, app-i18n.js, i18n-format.js, tour.js, security-bootstrap/*,
- *     marked.min.js, window-manager/01..99 (incl. 99_init.js), css-loader,
- *     vibe-bridge, theme-scheme/manager, command-palette, sidebar and launcher
- *     modules, app-lifecycle, pinned-launcher, desktop-shortcuts, sidebar-enhance,
- *     gb-toasts, gb-alerts, gb-modal, gb-datetime, agent-executor/control,
- *     proactivity, workspace-tabs, desktop-inline/02..07, setup-wizard*,
- *     ui-orchestrator/*, external-save, gb-search, simple-context-menu,
- *     widget-renderer.js + widget-registry.js (GBWidgets.init() is called by
- *     desktop-inline/04_auth_fullscreen_a.js at boot and the context menu
- *     offers "Add widget" — both would become dead on a phone).
- *   chat.html: marked.min.js, katex.min.js, chat-math.js, chat-state,
- *     chat-switchers, chat-mentions, external-save, artifact-download,
- *     chat-sanitize, chat-render, chat-turn-indicator/state, messages/10..70
- *     (transcript + composer), chat-output-polish, chat-suggestions,
- *     chat-export, conversation-header, edit-last, feedback, staged-files,
- *     chat-theme, chat-websocket_a/b, chat-session, chat-send_a/b,
- *     chat-init_a/b, chat-model-picker, chat-agent-mode, gb-search, tour,
- *     45_web_search_toggle / 46_chat_controls (composer payload defaults).
- *
- * DEFERRED — injected in ORIGINAL ORDER after first paint, skipped in compact:
- *   desktop: screensavers.js, snap-assist.js, virtual-desktops.js,
- *            control-center.js, lock-screen.js, spotlight.js.
- *   chat: chart.umd.min.js, chat-artifacts.js, chat-live-artifact-svg.js,
- *         chat-artifact-overlay.js, chat-live-artifact.js, 20_tabs*, 21_tabs*,
- *         multichat/01..07, vm_attachments/01..06_hydrate, 71_run_timeline*,
- *         72_surface_*, 74_viz, 73_app_frame, 74_subagents,
- *         76_voice*, 77_camera*, 78_voice_mode.
- *
- * DELIBERATELY NOT DEFERRED (regression risk, see report):
- *   - mission-control.js, alt-tab.js, taskbar-previews.js bind their keyboard
- *     handlers ONLY from a DOMContentLoaded listener registered when the file
- *     executes. A post-first-paint injector runs after that event, so the
- *     shortcuts would silently die. They stay inline on desktop and compact.
- *   - window-manager, security-bootstrap, i18n, auth gate: core boot path.
- *
- * No document.write, no eval, no CDN, no async attribute on inline tags.
- */
 (function (global) {
   var COMPACT_QUERY = "(max-width: 767px)";
   var doc = global.document;
@@ -70,9 +11,7 @@
       "/suite/js/virtual-desktops.js?v=1",
       "/suite/js/control-center.js?v=1",
       "/suite/js/lock-screen.js?v=5",
-      // #2444 — the power menu depends on the lock screen and on a Tauri event.
       "/suite/js/power-menu.js?v=3",
-      // #2450 — branded restart/recovery surface for kiosk webview restarts.
       "/suite/js/restarting-screen.js?v=1",
       "/suite/js/os-recovery.js?v=4",
       "/suite/js/screen-capture-guard.js?v=1",
@@ -124,15 +63,6 @@
     ]
   };
 
-  /*
-   * The desktop modules below are normalised by core code at DOMContentLoaded
-   * via guarded `if (window.X) X.init()` calls. When they load later, those
-   * guarded calls find no global; calling init() here re-establishes exactly
-   * the same state. Every one of these init() functions is idempotent, so the
-   * two orders (core first, helper second — or helper only) converge.
-   * Chat modules need no post-init: they self-bind via readyState checks and
-   * the `gb-chat-ready` event.
-   */
   var POST_INIT = {
     desktop: [
       function () {
@@ -152,7 +82,6 @@
         }
       },
       function () {
-        // #3061 — no simulated lock on the web build; use the auth gate.
         if (global.GBOSLock && !global.GBOSLock.isOsEdition()) return;
         if (global.LockScreen && typeof global.LockScreen.init === "function") {
           global.LockScreen.init();
@@ -167,10 +96,6 @@
     chat: []
   };
 
-  /* Gated controls. The elements keep their existing translated aria-label /
-   * data-i18n-aria-label, so a disabled affordance still has an accessible
-   * name. No new user-facing string is introduced (no new i18n key needed).
-   */
   var COMPACT_TARGETS = {
     desktop: ["#trayLock"],
     chat: ["#cameraBtn", "#voiceBtn", "#voiceDuplexBtn"]
@@ -221,7 +146,6 @@
         detail: { scope: scope, mode: mode }
       }));
     } catch (e) {
-      /* older hosts without CustomEvent still get the data attribute above */
     }
   }
 
@@ -279,8 +203,6 @@
     });
   }
 
-  /* #2522 — import security notices are not an optional surface: load them in
-   * every form factor (compact included), once, before an import can happen. */
   var SECURITY_NOTICES_SRC = "/suite/js/import-security-notices.js?v=1";
 
   function ensureImportSecurityNotices() {
@@ -291,10 +213,6 @@
     (doc.head || doc.body).appendChild(el);
   }
 
-  /** Single public entry point. Called by the shell for 'desktop' and by the
-   * chat fragment (and the htmx:afterSwap hook below) for 'chat'. Safe to call
-   * repeatedly: injection happens once per scope, gating is re-applied so a
-   * freshly swapped chat window is gated too. */
   function init(scope) {
     if (!state[scope] || !doc) return;
     ensureImportSecurityNotices();
@@ -307,9 +225,6 @@
     }
   }
 
-  /* htmx swaps chat.html in after the shell has booted. Registering the hook
-   * here (rather than relying on the fragment's inline script being executed
-   * by htmx) makes chat deferral deterministic. */
   function hookChatSwap() {
     if (!doc.body || !global.htmx) {
       if (doc.readyState !== "loading") return;

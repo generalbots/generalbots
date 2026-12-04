@@ -1,8 +1,3 @@
-/**
- * Sheet reporting — core and print/page-setup invariants (#2438).
- * Production modules are loaded unchanged (see 00_harness.js). Every test in
- * this file is a RUNTIME test against the real shipped namespaces.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -12,7 +7,6 @@ var assert = h.assert;
 var equal = h.equal;
 var deep = h.deep;
 
-// ── exported API surface ─────────────────────────────────────────────────
 test("core module exports the shared helpers", function () {
   ["t", "sheetId", "storageKey", "defaultSetup", "normalizeSetup", "emptyState",
     "state", "save", "mutate", "element", "escapeHtml", "colToNumber",
@@ -48,7 +42,6 @@ test("shipped paper table keeps its declared page capacities", function () {
   });
 });
 
-// ── column conversions ───────────────────────────────────────────────────
 test("colToNumber is zero-based and case-insensitive", function () {
   equal(g.core.colToNumber("A"), 0);
   equal(g.core.colToNumber("z"), 25);
@@ -74,7 +67,6 @@ test("numberToCol is the inverse of colToNumber", function () {
   });
 });
 
-// ── parseRange ───────────────────────────────────────────────────────────
 test("parseRange normalises A1:C2 into zero-based bounds", function () {
   deep(g.core.parseRange("A1:C2"), {
     sheet: "", startCol: 0, endCol: 2, startRow: 0, endRow: 1,
@@ -114,7 +106,6 @@ test("parseRange rejects single cells, zero rows and malformed refs", function (
   assert(g.core.parseRange(42) === null);
 });
 
-// ── page setup normalisation ─────────────────────────────────────────────
 test("defaultSetup is a stable workbook-scoped shape", function () {
   var setup = g.core.defaultSetup();
   equal(setup.orientation, "portrait");
@@ -195,7 +186,6 @@ test("[KNOWN QUIRK] numberIn coerces null to 0 via Number(null)", function () {
   equal(g.core.normalizeSetup({ percent: "nope" }).percent, 100);
 });
 
-// ── workbook-scoped state ────────────────────────────────────────────────
 test("storageKey is scoped to the active sheet id", function () {
   equal(g.core.storageKey(), "gb-sheet-reporting:sheet-A");
   equal(g.core.sheetId(), "sheet-A");
@@ -247,7 +237,6 @@ test("escapeHtml covers the five HTML-sensitive characters", function () {
   equal(g.core.escapeHtml(undefined), "");
 });
 
-// ── print areas ──────────────────────────────────────────────────────────
 test("validateArea rejects missing fields and invalid ranges", function () {
   var missing = g.print.validateArea({ name: "<n>", range: "" });
   equal(missing.ok, false);
@@ -279,7 +268,6 @@ test("addArea/clearArea/clearAreas maintain the local print-area list", function
   g.resetState();
 });
 
-// ── pagination math ──────────────────────────────────────────────────────
 test("paginate reports no-area deterministically for invalid input", function () {
   var plan = g.print.paginate("nope", g.core.defaultSetup());
   equal(plan.pages, 0);
@@ -309,7 +297,6 @@ test("paginate landscape widens columns and shortens rows", function () {
   var setup = g.core.defaultSetup();
   setup.orientation = "landscape";
   var plan = g.print.paginate("A1:H60", setup);
-  // 45 * 0.7 is 31.499999999999996 in JS, so Math.round yields 31 before margins.
   equal(plan.colsPerPage, 10);
   equal(plan.rowsPerPage, 29);
   equal(plan.colPages, 1);

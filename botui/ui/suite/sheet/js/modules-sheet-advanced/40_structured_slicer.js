@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets structured data (#2436) — local slicer bound to a column of a range.
- * Filters only the rows shown in this panel; the grid itself is not mutated. */
 
 (function () {
   const S = window.SheetStructured;

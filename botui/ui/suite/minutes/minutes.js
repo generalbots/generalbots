@@ -12,9 +12,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         if (t) activateTab(t);
     });
 
-    // #3042 — the page's fetches carried no Authorization, so the server
-    // resolved the nil branch for writes while htmx fragments (which do send
-    // the JWT) read the real branch; rows then disappeared for the peer.
     function isJwt(value) {
         return typeof value === "string" && value.split(".").length === 3;
     }
@@ -24,13 +21,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             if (typeof window.getGBAccessToken === "function") {
                 candidates.push(window.getGBAccessToken());
             }
-        } catch (_) { /* accessor may throw before boot */ }
+        } catch (_) {   }
         try {
             candidates.push(localStorage.getItem("gb-ws-token"));
             candidates.push(localStorage.getItem("gb-access-token"));
-        } catch (_) { /* storage may be unavailable */ }
-        // The opaque `gb_<uuid>_<ts>` login token cannot be verified for a
-        // branch; prefer a JWT-shaped token whenever one is stored (#3042).
+        } catch (_) {   }
         for (var i = 0; i < candidates.length; i += 1) {
             if (isJwt(candidates[i])) return candidates[i];
         }
@@ -50,8 +45,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         var m = document.getElementById(id);
         if (m) m.hidden = false;
     };
-    // An htmx fragment swapped into a modal does not open it by itself, so
-    // Presença/Editar/+Agendar appeared to do nothing.
     document.body.addEventListener("htmx:afterSwap", function(e) {
         var target = e.detail && e.detail.target;
         if (!target || !target.closest) return;
@@ -82,8 +75,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         return data;
     }
 
-    // #3042 — htmx.trigger("#min-content","load") never refetched, so a new
-    // row appeared only after Atualizar. Reload the fragment the save affects.
     function refreshAfterSave(endpoint, id) {
         if (!window.htmx) return;
         if (endpoint.indexOf("/attendance/") !== -1 && id) {

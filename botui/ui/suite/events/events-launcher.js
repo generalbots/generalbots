@@ -1,9 +1,4 @@
 "use strict";
-/* Issue #2503 — register the Events app with the suite window manager.
- * The authoritative registry lives in js/window-manager/01_registry.js, which
- * is owned by another workstream. This launcher adds one entry at runtime from
- * desktop.html so no shared registry file needs to be edited. All rebuilds of
- * window.APPS_REGISTRY are followed by a re-add. */
 (function (window) {
   "use strict";
   var APP = {
@@ -34,6 +29,5 @@
   } else {
     ensure();
   }
-  // One deferred pass catches a registry rebuild that lands after boot.
   window.setTimeout(ensure, 50);
 })(window);

@@ -16,9 +16,6 @@
     var securityInfo = document.getElementById('browser-security-info');
     var protocolIcon = document.getElementById('protocol-icon');
 
-    // #1849 — the in-app footer stays for standalone use, but every state
-    // change also publishes to the shared window status bar. Apps never touch
-    // the window footer DOM directly.
     function browserMetrics() {
         var page = pages[activePage] || {};
         var metrics = [
@@ -51,9 +48,6 @@
     }
 
     function isUrl(str) {
-        // Also accept same-origin absolute paths (leading "/") such as the
-        // Vibe dev-VM preview route (/api/vibe/projects/<id>/vm-preview?port=…).
-        // They are real navigation targets, never an internet search query.
         return /^(https?:\/\/|\/|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i.test(str);
     }
 
@@ -137,10 +131,6 @@
         return iframe;
     }
 
-    // Resolve the caller's access token for same-origin iframe auth. The
-    // canonical accessor is window.getGBAccessToken() (GBSecurity closure ->
-    // gb-access-token -> management_token); older sessions stored the JWT
-    // under plain `token` / `gb_token` keys, so fall back to those too.
     function resolveAccessToken() {
         if (window.getGBAccessToken) {
             var t = window.getGBAccessToken();
@@ -155,12 +145,6 @@
     }
 
     function navigateSameOrigin(url) {
-        // Embedded iframes cannot send an Authorization header — the
-        // vm-preview/serve routes accept `?token=` instead. Match against the
-        // PATHNAME (strip origin/query), because `url` is absolute here
-        // (http://host/api/vibe/projects/<id>/vm-preview?port=…) and the
-        // `^\/api\/` anchor would never match an absolute http URL — leaving
-        // the app in an unauthenticated iframe (403 blank browser).
         var pathname = (url.split('?')[0] || '').replace(/^https?:\/\/[^\/]+/, '');
         var isVmPreview = /^\/api\/vibe\/projects\/[^\/]+\/vm-preview/.test(pathname);
         var isWorkspaceServe = /^\/api\/vibe\/projects\/[^\/]+\/serve\//.test(pathname);
@@ -181,7 +165,6 @@
         setBrowserStatus('Done', 'ready');
     }
 
-    // Kept local: token comes from resolveAccessToken() in this page.
     function authHeaders() {
         var token = resolveAccessToken();
         return token ? { 'Authorization': 'Bearer ' + token } : {};
@@ -224,9 +207,6 @@
             setBrowserStatus('Done', 'ready');
         } catch (e) {
             setBrowserStatus('Failed: ' + e.message, 'error');
-            // Always render the failure inside the page — the initial page has
-            // no iframe yet, so a querySelector would find nothing and the
-            // error would vanish (blank "New Tab" with a "Ready" status).
             var pageEl = viewport.querySelector('.browser-page[data-page="' + activePage + '"]');
             var iframe = ensureIframe(pageEl);
             if (iframe) {
@@ -237,8 +217,6 @@
                     + '</div>';
             }
         } finally {
-            // Hide only the spinner — never reset the status text, or a
-            // "Failed: ..." message would be clobbered back to "Ready".
             loadingIndicator.style.display = 'none';
         }
     }
@@ -398,7 +376,6 @@
     statusText.dataset.state = 'ready';
     publishStatus('ready', 'Ready');
 
-    // Hover help for the browser chrome through the shared contract.
     if (window.GBStatus && typeof window.GBStatus.registerHelp === 'function') {
         [
             ['btn-back', 'Go back (browser history)'],
@@ -416,8 +393,6 @@
         });
     }
 
-    // Deep-link: the Vibe shell's Play button opens this window with the
-    // project preview URL (window.__gbAppParams__.url or ?url=...).
     function deepLinkUrl() {
         var p = window.__gbAppParams__ || {};
         if (p.url) return String(p.url);

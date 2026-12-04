@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets structured data & what-if (#2436) — local-only shared core.
- * Namespace: window.SheetStructured. This slice never writes server schema:
- * authoring state is workbook-scoped in localStorage and clearly labelled.
- * It reuses existing read-only cell helpers (31_charting_data) when present. */
 
 (function () {
   let dialogSeq = 0;
@@ -24,7 +20,7 @@
         const id = window.SheetCore.currentSheetId();
         if (id) return String(id);
       }
-    } catch (_) { /* fall through */ }
+    } catch (_) {   }
     if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) return String(window.__LOADED_SHEET.id);
     return "current";
   }
@@ -125,7 +121,7 @@
     try {
       const parsed = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
       if (!isNaN(parsed) && parsed >= 0) wsIndex = parsed;
-    } catch (_) { /* default */ }
+    } catch (_) {   }
     const ws = sheet && sheet.worksheets && sheet.worksheets[wsIndex];
     if (ws && ws.cells) {
       return ws.cells instanceof Map ? ws.cells.get(key) : ws.cells[key];
@@ -170,7 +166,7 @@
         grid.cells.set(pos.row + "," + pos.col, { value: value });
         if (window.SheetAPI && window.SheetAPI.updateCell) {
           const done = window.SheetAPI.updateCell(entry.ref, value);
-          if (done && typeof done.catch === "function") done.catch(function () { /* local slice keeps its value */ });
+          if (done && typeof done.catch === "function") done.catch(function () {   });
         }
       });
       if (undo && undo.recordBulk) undo.recordBulk();

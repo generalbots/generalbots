@@ -1,18 +1,3 @@
-/**
- * Offline harness for #2425 docs enterprise review workflow verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-review.js
- *
- * The suite lives in ordered modules under ./webtest-docs-review/:
- *   00_harness.js   counters, assertions, FakeNode/DOM/vm loader, report
- *   10_review.js    runtime tests of the real shipped review IIFEs (49..57)
- *   11_review_deferred.js  more runtime + labelled STATIC source assertions
- *
- * Every production module is loaded as its real, unmodified IIFE into ONE
- * shared Node vm sandbox with stubbed window/document/gbT/storage/clock/uid.
- * No production logic is reimplemented here: the fixtures only feed the real
- * helpers and observe what they return. DOM sentinels are code-like tokens
- * (angle brackets), never user-facing English literals (i18n gate #2096).
- */
 "use strict";
 
 var fs = require("fs");
@@ -53,7 +38,6 @@ function deepEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Load several ordered scripts into ONE shared vm context. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {
@@ -62,10 +46,6 @@ function loadModules(relPaths, sandbox) {
   return context;
 }
 
-// ── Minimal but faithful DOM stub ─────────────────────────────────────
-// Supports exactly the surface the shipped review modules touch: creation,
-// attributes, dataset, classList, textContent, append/remove, contains,
-// querySelector(All), closest, focus and listener dispatch.
 
 function walk(root, fn) {
   fn(root);
@@ -104,8 +84,6 @@ function FakeNode(tag, ownerDoc) {
   this._attrs = {};
   this._classes = [];
   var self = this;
-  // Mirror dataset writes into data-* attributes, as a real DOM element does,
-  // so shipped code using querySelector('[data-review-anchor="..."]') works.
   this.dataset = new Proxy({}, {
     set: function (target, prop, value) {
       target[prop] = value;
@@ -278,7 +256,6 @@ var MODULES = [
   "docs/modules/57_review_init.js",
 ];
 
-/** Fresh sandbox with deterministic storage, clock and uid generator. */
 function fixture() {
   var store = {};
   var doc = makeDocument();
@@ -321,7 +298,6 @@ function fixture() {
   };
 }
 
-/** Register an empty contenteditable article with a stable doc id. */
 function article(fx, docId) {
   var node = fx.doc.createElement("article");
   node.setAttribute("contenteditable", "true");
@@ -330,7 +306,6 @@ function article(fx, docId) {
   return node;
 }
 
-/** Collect descendants whose class list contains <cls>. */
 function byClass(node, cls) {
   return node.querySelectorAll("*").filter(function (n) {
     return n._classes.indexOf(cls) >= 0;

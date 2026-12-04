@@ -1,6 +1,4 @@
 "use strict";
-/* #2443 — OS A/B slot update UI: channel, size, release notes, rollback
- * indicator and offline USB install. Gated API + DOM events for simulation. */
 (function (window, document) {
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -31,7 +29,7 @@
   function refresh() {
     fetch("/api/os/update/status", { headers: headers(), credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : {}; }).then(render)
-      .catch(function () { /* web mode */ });
+      .catch(function () {   });
   }
   function setChannel(channel) {
     document.dispatchEvent(new CustomEvent("gb:update-channel", { detail: { channel: channel } }));

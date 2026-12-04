@@ -1,20 +1,3 @@
-/**
- * #2457 — deterministic static coverage for the shipped Docs collaboration
- * doc-id fix:
- *   (a) initCollab derives the WebSocket doc id from the editable article's
- *       data-doc-id BEFORE the human-readable #docTitle input, still falls back
- *       to the literal "current", and carries the explanatory comment for why
- *       the title input must not be used;
- *   (b) a shipped Docs template really puts data-doc-id on the editable
- *       article — both the server-rendered view fragment and the docs/ local
- *       fallback — so the preference can actually fire (non-vacuity).
- *
- * All assertions are literal substrings of production source. Nothing is
- * executed: no server, no browser, no cargo, no network. NON-VACUITY: each case
- * first proves the real initCollab / template artifacts ship and that the
- * extracted span is non-empty, then asserts exact substrings and strict
- * ordering, so reverting the preference or deleting the attribute FAILs.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -26,18 +9,15 @@ var FRAGMENT = "botserver/crates/botdocs/src/ui_fragments/sidebars.rs";
 var INIT_START = "function initCollab() {";
 var INIT_END = "var opts = {";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(h.readRepo(relPath).indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Count exact, literal occurrences of a needle in a source string. */
 function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function between(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -48,13 +28,11 @@ function between(src, startMarker, endMarker) {
   return span;
 }
 
-/** Literal substring assertion on an already-read source span. */
 function spanHas(span, needle, msg) {
   h.assert(span.indexOf(needle) !== -1,
     (msg || "span must contain") + " <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Every marker must be present, in strict order. */
 function sequence(span, markers, msg) {
   var last = -1;
   markers.forEach(function (marker) {
@@ -65,9 +43,6 @@ function sequence(span, markers, msg) {
   });
 }
 
-// (a) The shipped lifecycle uses the article's real doc id on the wire and
-// documents why a title must never be used. The full connect/reconnect
-// lifecycle is covered by 51_docs_collab_lifecycle.js.
 h.staticTest("#2457 collab uses only the article data-doc-id and documents why", function () {
   var src = h.readRepo(COLLAB);
 
@@ -90,11 +65,7 @@ h.staticTest("#2457 collab uses only the article data-doc-id and documents why",
     "the title input must never be used as a doc id");
 });
 
-// (b) The shipped Docs template actually sets data-doc-id on the editable
-// article, so the preference above can fire. Both the server-rendered fragment
-// (primary) and the docs/ local fallback are asserted (non-vacuity).
 h.staticTest("#2457 shipped Docs templates set data-doc-id on the editable article so the collab fix can fire", function () {
-  // docs/ fallback template: localViewHtml builds the editable article.
   contains(BOOT, "function localViewHtml(doc) {", "local Docs view template is shipped");
   contains(BOOT, "host.innerHTML = localViewHtml(doc);", "local template is actually used by renderView");
 
@@ -111,7 +82,6 @@ h.staticTest("#2457 shipped Docs templates set data-doc-id on the editable artic
     "escapeHtml(doc.id)"
   ], "local template sets data-doc-id on the contenteditable article");
 
-  // Primary server-rendered view fragment used by /suite/docs/fragments/view.
   contains(FRAGMENT, '<article class="dc-content docs-doc-view"', "server view-article fragment is shipped");
   contains(FRAGMENT, 'data-doc-id="{id}" contenteditable="true"',
     "server fragment sets data-doc-id on the editable article");

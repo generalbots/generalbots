@@ -1,24 +1,3 @@
-/**
- * [STATIC] deterministic coverage for the Sheet toolbar theming fix: the first
- * toolbar row must follow the office skin, not the light product theme's
- * near-white surface (Docs already did).
- *
- * Every case reads real shipped CSS as text and FAILS if any part of the guard
- * disappears: no runtime claim, no server, no browser, no cargo. Each case
- * first proves the surrounding rule exists (non-vacuity), then asserts literal
- * substrings and their ordering, so a truncated, empty or garbled file can
- * never satisfy a case by accident.
- *
- * Covered:
- *   (a) suite.css paints every office toolbar with a `--surface-raised`
- *       `!important` declaration; `.sheet-app.sheet-app` re-scopes that token
- *       (and `--surface`) to the dark office palette so the declaration
- *       resolves to the office skin rather than near-white.
- *   (b) both `.sheet-toolbar-row-main` and `.sheet-toolbar-row-format` read
- *       their background from `--surface-raised`.
- *   (c) the themed row override has no hardcoded near-white fill, and the
- *       base first-row rule contributes no light background of its own.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -32,20 +11,17 @@ var TOOLBAR_SELECTORS =
 var ROW_OVERRIDE_START = ".sheet-app.sheet-app .sheet-toolbar-row-main,";
 var ROW_OVERRIDE_END = ".sheet-app.sheet-app .sheet-name-input {";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   var src = h.readRepo(relPath);
   h.assert(src.indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Literal substring assertion on an already-read source span. */
 function spanHas(span, needle, msg) {
   h.assert(span.indexOf(needle) !== -1,
     (msg || "span must contain") + " <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Exact source span between two markers (exclusive of the end marker). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -57,7 +33,6 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** Every marker must be present, in this strict order. */
 function ordered(span, markers, what) {
   var last = -1;
   markers.forEach(function (marker) {
@@ -68,7 +43,6 @@ function ordered(span, markers, what) {
   });
 }
 
-/** Assert every token is absent from a span. */
 function absent(span, tokens, what) {
   tokens.forEach(function (token) {
     h.assert(span.indexOf(token) === -1,
@@ -76,10 +50,6 @@ function absent(span, tokens, what) {
   });
 }
 
-// (a) + (b) suite.css wins the toolbar background with !important, so only the
-//     token *values* can change its resolved colour. 99_theme.css scopes those
-//     tokens on the doubled .sheet-app selector, and applies the same
-//     --surface-raised source to both toolbar rows.
 h.staticTest("Sheet toolbar and both rows resolve the suite.css !important surface to the office skin", function () {
   var suite = between(SUITE_CSS, TOOLBAR_SELECTORS,
     ".docs-toolbar .btn-icon, .sheet-toolbar .btn-icon, .slides-toolbar .btn-icon,");
@@ -96,7 +66,6 @@ h.staticTest("Sheet toolbar and both rows resolve the suite.css !important surfa
     "--surface-hover: var(--id-fill);"
   ], "scoped office surface tokens");
 
-  // Non-vacuity: both row classes ship in the base toolbar stylesheet.
   contains(TOOLBAR_CSS, ".sheet-toolbar-row {", "shared row base is shipped");
   contains(TOOLBAR_CSS, ".sheet-toolbar-row-main", "first row class is shipped");
   contains(TOOLBAR_CSS, ".sheet-toolbar-row-format", "format row class is shipped");
@@ -109,8 +78,6 @@ h.staticTest("Sheet toolbar and both rows resolve the suite.css !important surfa
   ], "themed row override");
 });
 
-// (c) The override is token-driven, not a literal light fill, and the base
-//     first-row rule has no background of its own to reintroduce near-white.
 h.staticTest("No hardcoded near-white background remains on the sheet's first toolbar row", function () {
   var rows = between(THEME_CSS, ROW_OVERRIDE_START, ROW_OVERRIDE_END);
   spanHas(rows, "background: var(--surface-raised, var(--id-surface-solid));",

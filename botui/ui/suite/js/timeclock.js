@@ -1,17 +1,4 @@
 "use strict";
-/* TimeClock — time tracking, attendance, hours calculation.
- *
- * Features:
- *   - Clock in/out with timestamps
- *   - Daily, weekly, monthly hours calculation
- *   - Overtime, night-shift, holiday multipliers
- *   - Break time deduction
- *   - Project/task tracking
- *   - Timesheet generation
- *   - Approval workflow
- *
- * Public: window.TimeClock
- */
 (function (window) {
   const STORAGE_KEY = "gb-timeclock-entries";
   const PROJECT_KEY = "gb-timeclock-projects";

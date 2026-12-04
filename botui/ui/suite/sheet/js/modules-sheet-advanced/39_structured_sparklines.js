@@ -1,5 +1,4 @@
 "use strict";
-/* Sheets structured data (#2436) — local sparklines: inline SVG in a cell. */
 
 (function () {
   const S = window.SheetStructured;

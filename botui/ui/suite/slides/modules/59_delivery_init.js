@@ -1,7 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — toolbar wiring. Two buttons are added next to
- * the existing Presenter View control: a local presenter console and a menu of
- * local delivery tools. The existing HTMX presenter button is left untouched. */
 (function (window) {
   var D = window.GBSlidesDelivery;
   var bound = false;

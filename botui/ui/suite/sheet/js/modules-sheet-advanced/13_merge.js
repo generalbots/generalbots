@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 13_merge — merge/unmerge the real selection and render merged regions */
 
 (function () {
   function showToast(msg, ok) {
@@ -199,9 +198,6 @@
     toast.__timer = setTimeout(function () { toast.style.display = "none"; }, 2600);
   }
 
-  // Span of a merged region in pixels, using the real (imported) geometry of
-  // every covered column/row — a fixed 96 px per column shrank merged headers
-  // and indicator boxes on any workbook with custom widths (#2152).
   function spanWidth(g, first, last) {
     let width = 0;
     for (let c = first; c <= last; c++) {

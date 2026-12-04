@@ -3,15 +3,11 @@
 
   const DEFAULT_LOCALE = "en";
 
-  // Languages rendered right-to-left; the document dir attribute follows.
   const RTL_LANGUAGES = ["ar", "he", "fa", "ur"];
   const STORAGE_KEY = "gb-locale";
-  // #2087 — key carries the server build version; catalogue-only edits keep it.
-  // #2923/#2935-smoke — explicit revision discards stale version-keyed entries exactly once.
   let cacheBuild = "dev";
   const CATALOG_REVISION = "r3";
   const CACHE_TTL_MS = 3600000;
-  // Server list wins; the bundled one is only a first-paint fallback.
   let supportedLocales = ["en", "pt-BR", "es", "zh-CN", "fr", "de", "it", "ru", "ja", "ko"];
 
   const MINIMAL_FALLBACK = {
@@ -23,11 +19,9 @@
   let currentLocale = DEFAULT_LOCALE;
   let translations = {};
   let isInitialized = false;
-  // #2542 — English is the last resort before the raw key; gaps logged once.
   let englishFallback = {};
   let fallbackLocale = DEFAULT_LOCALE;
   const missingKeysReported = new Set();
-  // #2921 — early gbT() misses are held until the catalogue arrives.
   const earlyKeys = new Set();
 
   function detectBrowserLocale() {
@@ -135,7 +129,6 @@
     return false;
   }
 
-  // Loads (and caches) the English catalogue underneath the active locale.
   async function loadFallbackTranslations() {
     const cached = getCachedTranslations(DEFAULT_LOCALE);
     if (cached) {
@@ -149,7 +142,6 @@
     }
   }
 
-  // #2921 — re-resolve early misses; only still-absent keys really warn.
   function reportMissing(key) {
     if (missingKeysReported.has(key)) return;
     missingKeysReported.add(key);
@@ -192,22 +184,13 @@
     return text;
   }
 
-  // Shared with i18n-elements.js (element/page translation).
   window.__gbI18nShared = { t: t };
 
-  // Authored fallback: t() returns the key on a miss, so DOM-building callers
-  // use this helper to avoid leaking identifiers.
   function tOr(key, fallback, params) {
     const value = t(key, params);
     if (value !== key) return value;
-    // Catalogue miss: substitute params into the authored fallback ourselves
-    // so literal {param} tokens never leak (#2503,#2548). Null/undefined must
-    // not render as words; other fallbacks stringify as before.
     if (fallback === null || fallback === undefined) return fallback;
     if (!params || typeof params !== "object") return String(fallback);
-    // One function-replacer pass: {p}/{ $p } share a pattern, $&/$'/$$ in
-    // values stay literal, inserted text is not rescanned (no double
-    // substitution), and unmatched tokens are left as-is.
     return String(fallback).replace(
       /\{\s*\$?([^{}]+?)\s*\}/g,
       (token, name) =>
@@ -223,24 +206,20 @@
     }
 
     localStorage.setItem(STORAGE_KEY, locale);
-    // #2087 — best-effort server persistence; local switch still applies.
     try {
       fetch("/api/i18n/preference", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ locale: locale }),
       }).catch(function (err) {
-        /* Best-effort locale persistence; local preference is already applied. */
         console.debug("[gb-i18n] Locale persistence failed:", err);
       });
     } catch (e) {
-      /* persistence is optional */
     }
     await loadTranslations(locale);
     window.__gbI18nShared.translatePage();
 
     const lang = locale.split("-")[0];
-    // Keep the full BCP-47 tag on <html>; `dir` needs only the primary tag.
     document.documentElement.setAttribute("lang", locale);
     document.documentElement.setAttribute("dir", RTL_LANGUAGES.includes(lang) ? "rtl" : "ltr");
 
@@ -306,11 +285,8 @@
       return;
     }
 
-    // #2933 — capture the language the shell was rendered with, before the
-    // overwrite below: the boot announce re-renders ~20 imperative surfaces.
     var renderedLang = document.documentElement.getAttribute("lang");
 
-    // #2087 — build version keys the cache; both fetches are best-effort.
     let productVersion = null;
     try {
       const product = window.productConfig || (await (await fetch("/api/product")).json());
@@ -318,13 +294,10 @@
         productVersion = String(product.version);
       }
     } catch (e) {
-      /* offline: no build version is available */
     }
     if (productVersion) {
       cacheBuild = productVersion;
     } else {
-      // #2921 — discard stale unversioned "dev" entries once; a versioned
-      // boot keeps its cache untouched.
       cacheBuild = "dev";
       clearCache();
     }
@@ -337,10 +310,8 @@
         }
       }
     } catch (e) {
-      /* offline: keep the bundled list */
     }
 
-    // #2087 — without a local choice, prefer the server-persisted locale.
     let locale = null;
     try {
       if (!localStorage.getItem(STORAGE_KEY)) {
@@ -355,7 +326,6 @@
         }
       }
     } catch (e) {
-      /* unauthenticated or offline — the browser language wins */
     }
     if (!locale) {
       locale = detectBrowserLocale();
@@ -371,17 +341,13 @@
     resolveEarlyKeys();
     gbLog.debug(`i18n: Initialization complete, current locale: ${currentLocale}`);
 
-    // Late-binding consumers (chips, rail) render their own DOM; announce
-    // readiness after translatePage so DOMContentLoaded listeners are set.
     function announceLocale() {
-      // No user action happened: every listener would render the same copy it
-      // already did at boot. setLocale() still announces real switches.
       if (sameRenderedLocale(currentLocale, renderedLang)) return;
       try {
         window.dispatchEvent(new CustomEvent("localeChanged", {
           detail: { locale: currentLocale },
         }));
-      } catch (e) { /* CustomEvent unavailable */ }
+      } catch (e) {   }
     }
 
     if (document.readyState === "loading") {
@@ -414,7 +380,6 @@
     return currentLocale;
   }
 
-  // #2933 — compare primary tags only (pt-BR vs pt changes no copy).
   function sameRenderedLocale(locale, renderedLang) {
     if (!renderedLang) return false;
     return locale.split("-")[0].toLowerCase() === renderedLang.split("-")[0].toLowerCase();
@@ -442,7 +407,6 @@
     clearCache,
   };
 
-  // Short alias for call sites that build their own DOM strings.
   window.gbT = tOr;
 
   init().catch((e) => console.error("i18n: Initialization failed", e));

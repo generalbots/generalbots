@@ -6,8 +6,6 @@
   var GBSecurity = N.GBSecurity;
   var AUTH_KEYS = N.AUTH_KEYS;
 
-  /* #2943 — one silent session gate for all suite fetches; the collab
-   * scheduler owns the tab's single sign-in hint. */
   var NO_SESSION_PUBLIC = [
     "/api/product",
     "/api/i18n/",
@@ -15,14 +13,8 @@
     "/api/client-errors",
   ];
 
-  /* #2943 — the i18n prefix stays public for the catalogue endpoints, but the
-   * caller-scoped preference route is denied anonymously by the server
-   * (`public_routes.rs`), so it must never bypass the session gate. */
   var NO_SESSION_PRIVATE = ["/api/i18n/preference"];
 
-  // #3042 — the shell keeps the live suite JWT in `gb-ws-token` and the
-  // accessor can be empty after a refresh; ignoring it made this gate answer a
-  // synthetic 401 for every private fetch (Minutes forms never left the page).
   function sessionToken() {
     try {
       if (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) {
@@ -43,9 +35,6 @@
     return !!sessionToken();
   }
 
-  /* #2943 — only API calls can be guaranteed-401. Static suite assets and
-   * HTMX fragments must load without a session (Settings fetches its index
-   * through window.fetch; gating it blanked the whole window). */
   function isApiPath(url) {
     try {
       return new URL(url, window.location.href).pathname.indexOf("/api/") === 0;
@@ -60,7 +49,6 @@
     try {
       path = new URL(url, window.location.href).pathname;
     } catch (e) {
-      // Opaque URLs still match the literal prefixes.
     }
     for (var p = 0; p < NO_SESSION_PRIVATE.length; p++) {
       var priv = NO_SESSION_PRIVATE[p];
@@ -70,7 +58,6 @@
     }
     for (var i = 0; i < NO_SESSION_PUBLIC.length; i++) {
       var prefix = NO_SESSION_PUBLIC[i];
-      // Match on a path boundary (no /api/autotask false hit).
       var suffix = prefix.charAt(prefix.length - 1) === "/" ? "" : "/";
       if (
         path === prefix ||
@@ -83,7 +70,6 @@
     return false;
   }
 
-  // Minimal Response-shaped sentinel: no network, all callers keep working.
   function noSessionResponse(url) {
     return {
       ok: false,
@@ -106,8 +92,6 @@
 
       var self = this;
 
-      // Restore tokens from session/local storage into the memory closure
-      // (Issue #575); localStorage wins over a stale sessionStorage token.
       var storedAccess =
         localStorage.getItem(AUTH_KEYS.ACCESS_TOKEN) ||
         sessionStorage.getItem(AUTH_KEYS.ACCESS_TOKEN) ||
@@ -120,19 +104,16 @@
       if (storedRefresh) {
         S._refreshToken = storedRefresh;
       }
-      // Promote a newer localStorage token into the closure (suite-sso hop).
       var localToken = localStorage.getItem(AUTH_KEYS.ACCESS_TOKEN);
       if (localToken && localToken !== storedAccess) {
         S._accessToken = localToken;
         gbLog.debug("[GBSecurity] Promoted localStorage token over stale sessionStorage copy");
       }
-      // Check stored token expiry.
       var storedExpires = sessionStorage.getItem(AUTH_KEYS.TOKEN_EXPIRES);
       if (storedExpires) {
         var expires = parseInt(storedExpires, 10);
         if (!isNaN(expires)) {
           S._tokenExpires = expires;
-          // Expired: refresh now.
           if (Date.now() > expires) {
             S._accessToken = null;
             gbLog.debug("[GBSecurity] Stored token expired, will refresh");
@@ -154,14 +135,12 @@
 
       window.dispatchEvent(new CustomEvent("gb:security:ready"));
 
-      // Refresh in background when possible so the access token stays fresh.
       if (S._refreshToken && !S._accessToken) {
         gbLog.debug("[GBSecurity] No access token, attempting refresh...");
         setTimeout(function () {
           self.refreshTokenFromStorage();
         }, 100);
       } else if (S._refreshToken && S._accessToken) {
-        // Refresh in background even with a token.
         setTimeout(function () {
           self.refreshTokenFromStorage();
         }, 1000);
@@ -177,9 +156,6 @@
       }
 
       document.addEventListener("htmx:configRequest", function (event) {
-        // #2943 — HTMX uses XHR, so the fetch gate cannot see it. Drop
-        // guaranteed-401 private API requests before they are sent; static
-        // /suite fragments stay untouched.
         if (
           !hasSession() &&
           isApiPath(event.detail.path) &&
@@ -199,8 +175,6 @@
           token ? token.substring(0, 20) + "..." : "NONE",
         );
 
-        // Never overwrite an Authorization header: a second Bearer breaks
-        // server-side parsing and silently degrades the request to anonymous.
         var sameOrigin = self.isSameOrigin(event.detail.path);
         if (!token) {
           console.warn(
@@ -212,7 +186,6 @@
           event.detail.headers["Authorization"] = "Bearer " + token;
           gbLog.debug("[GBSecurity] Authorization header added");
         } else {
-          // Header already attached: request is authenticated.
           gbLog.debug("[GBSecurity] Authorization header already present");
         }
         if (sessionId && sameOrigin) {
@@ -238,7 +211,6 @@
         init = init || {};
         init.headers = init.headers || {};
 
-        // #2943: drop guaranteed-401 private fetches; public routes pass.
         if (
           isApiPath(url) &&
           self.isSameOrigin(url) &&
@@ -272,13 +244,8 @@
           init.headers = headerObj;
         }
 
-        // Public endpoints must never carry a stale Bearer token from a
-        // previous login.  A mismatched/expired JWT causes a spurious 401
-        // that kills the bot-public check and cascades into a freeze.
         var resolvedUrl = typeof input === "string" ? input : input.url;
         if (!self.isSameOrigin(resolvedUrl)) {
-          // Strip credentials a caller may have pre-attached: they must never
-          // reach a third-party origin.
           ["Authorization", "authorization", "X-Session-ID", "x-session-id",
             "X-CSRF-Token", "x-csrf-token"].forEach(function (name) {
             delete init.headers[name];

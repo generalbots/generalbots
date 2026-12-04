@@ -18,11 +18,6 @@
         const name = (document.getElementById("canvas-name") || {}).value || "canvas";
 
         if (format === "png") {
-            // #2144 — the PNG is rasterised from the composed SVG (background
-            // layer + elements) instead of the bitmap, which never contained
-            // the layer. It also drops the grid and honours "Include
-            // Background" literally (unchecked = transparent), matching the
-            // SVG export. The bitmap path stays as the fallback.
             const exporter = window.GBArtifactExport;
             if (exporter && typeof exporter.rasterise === "function") {
                 exporter.rasterise(C.composeSvg(bg), { scale: scale })
@@ -48,8 +43,6 @@
         C.closeExportModal();
     }
 
-    // The bitmap export: what C.canvas holds (fill + grid + elements). It does
-    // not contain the DOM background layer, so it is only the fallback path.
     C.pngFromBitmap = function pngFromBitmap(name, scale, bg) {
         const out = document.createElement("canvas");
         out.width = C.canvas.width * scale;
@@ -76,11 +69,6 @@
         });
     }
 
-    // #2144 — the background layer (#canvas-bg-svg) is a DOM layer *under* the
-    // bitmap, not part of C.canvas: an export built from C.elements alone
-    // silently dropped a drawing imported from chat ("Open in Canvas"). The
-    // layer is serialised into the composed document, stretched to the canvas
-    // box exactly like the CSS layer (width/height 100%).
     C.backgroundLayerSvg = function backgroundLayerSvg() {
         const host = document.getElementById("canvas-bg-svg");
         if (!host) return "";
@@ -118,8 +106,6 @@
                     '" rx="' + (el.width / 2) + '" ry="' + (el.height / 2) +
                     '" stroke="' + stroke + '" fill="' + fill + '" stroke-width="' + sw + '"/>';
             } else if (el.type === "line" || el.type === "arrow") {
-                // Tool-drawn lines carry a bounding box (x/y/width/height),
-                // SVG-imported ones carry x1..y2 — support both (#1708).
                 const lx1 = el.x1 !== undefined ? el.x1 : el.x;
                 const ly1 = el.y1 !== undefined ? el.y1 : el.y;
                 const lx2 = el.x2 !== undefined ? el.x2 : el.x + el.width;
@@ -149,9 +135,6 @@
         link.click();
     }
 
-    // #2144 — the PDF embeds the same composed picture as SVG/PNG. Before this
-    // it embedded the bitmap, which never held the background layer, so a
-    // drawing imported from chat produced a blank PDF page.
     C.exportPdf = function exportPdf(name, bg) {
         const exporter = window.GBArtifactExport;
         if (exporter && typeof exporter.rasterise === "function") {
@@ -221,7 +204,6 @@
         C.doExport();
     }
 
-    // #2282 — resolve file context per window (page globals clobbered by next open)
     var __canvasCtxRoot = (function () {
         var s = document.currentScript;
         return s && s.closest ? s.closest('[id^="window-body-canvas"]') : null;
@@ -241,12 +223,6 @@
         };
     }
 
-    // The drawing a teammate has to open. Sharing used to copy
-    // `?tool=canvas`, which the canvas app ignores, so the second browser got
-    // an empty board — "Share" reported a link but never the same drawing
-    // (UAT CANVAS-05). The identity the app already understands is the Drive
-    // path (or the project it was opened from); without one there is nothing
-    // to share yet.
     function canvasShareLink() {
         var fc = __canvasCtx();
         if (!fc.path && !fc.project) return "";
@@ -257,9 +233,6 @@
         return window.location.origin + window.location.pathname + "?" + params.toString();
     }
 
-    // People who already have access to a canvas in this workspace. The route
-    // answers a bare JSON array; reading `data.collaborators` always reported
-    // zero, which made every share look like a fresh, empty canvas.
     function shareAudience(callback) {
         var headers = { Accept: "application/json" };
         var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
@@ -304,9 +277,6 @@
     }
 
     C.toggleCollaborate = function toggleCollaborate() {
-        // Report the real state of this canvas instead of a static hint: who
-        // can reach it, and whether the drawing is stored somewhere another
-        // browser can load it from.
         var url = canvasShareLink();
         shareAudience(function (people) {
             var lines = [];
@@ -322,8 +292,6 @@
         });
     }
 
-    // Expose the API to the toolbar/properties/export partials, which the
-    // desktop window manager injects as plain HTML with inline on* handlers.
     window._canvasApp = {
         selectTool: C.selectTool,
         setStrokeColor: C.setStrokeColor,

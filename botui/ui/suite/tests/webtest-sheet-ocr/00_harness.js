@@ -1,19 +1,3 @@
-/**
- * Issue #2509 — OCR / scan-to-document pipeline: durable OFFLINE harness.
- *
- * Loads the shipped confidence-review chain (59 core, 59a simulated parse,
- * 59b cells, 62 review) VERBATIM into one Node vm sandbox with stubbed host
- * globals. No server, no browser, no network, no boteval, no production edits.
- *
- * Every result is labelled:
- *   [RUNTIME]           shipped code executed; a real behavioural assertion
- *   [BUG]               defect proved by execution; report only, never patched
- *   [BASELINE-OBSERVE]  current absent/limited state measured from shipped code
- *   [STATIC]            source-text characterization only; no runtime claim
- *
- * A [BASELINE-OBSERVE]/[STATIC] PASS means "the characterization still holds",
- * NOT that an OCR feature is implemented or working.
- */
 "use strict";
 
 var fs = require("fs");
@@ -88,7 +72,6 @@ function bug(name, fn) { record("BUG", name, fn); }
 function observe(name, fn) { record("BASELINE-OBSERVE", name, fn); }
 function statik(name, fn) { record("STATIC", name, fn); }
 
-/* gbT stand-in: interpolate Fluent placeholders from the shipped fallback. */
 function stubT(key, fallback, params) {
   var out = fallback == null ? String(key) : String(fallback);
   if (params && typeof params === "object") {
@@ -111,7 +94,6 @@ function makeStorage() {
   };
 }
 
-/* Lean DOM double: only the slots the two review IIFEs actually touch. */
 function makeDom() {
   var all = [];
 
@@ -248,7 +230,6 @@ function FixedDate() {
 }
 FixedDate.now = function () { return FIXED_MS; };
 
-/* One sandbox for the whole run; storage is cleared between cases. */
 function loadModules() {
   var dom = makeDom();
   var storage = makeStorage();

@@ -1,4 +1,3 @@
-/* Plan app — module 3/4: task editor, toolbar actions and collab (split from plan/plan.js for #1731) */
 
 (function (app) {
   "use strict";
@@ -102,8 +101,6 @@
     if (window.GBAuthGuard) GBAuthGuard.injectLoginButton($("#gb-auth-button"));
   }
 
-  /* The server mints plan ids (#2136), so a fresh browser has only a local
-     draft. Create the server plan once and keep its id in the local store. */
   let planCreation = null;
   async function createServerPlan() {
     try {
@@ -126,7 +123,6 @@
 
   function ensureServerPlan() {
     if (isServerPlanId(Store.data.id)) return Promise.resolve(Store.data.id);
-    // A burst of syncs (import, bulk add) must not mint several plans.
     if (!planCreation) {
       planCreation = createServerPlan().then(function (id) {
         planCreation = null;
@@ -221,8 +217,6 @@
       const text = await file.text();
       const parsed = JSON.parse(text);
       if (parsed && parsed.tasks) {
-        // An exported file may carry somebody else's plan id: never reuse it,
-        // the import starts a fresh plan owned by the current user (#2136).
         Store.data = parsed;
         Store.data.id = DEFAULT_PLAN_ID;
         Store.notify();

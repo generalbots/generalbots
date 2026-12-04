@@ -1,4 +1,3 @@
-/* Skills Marketplace — part 1: state, catalog fetch, tag chips, grid rendering */
 "use strict";
 
 const MktState = {

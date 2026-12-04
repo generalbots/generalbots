@@ -1,7 +1,3 @@
-/**
- * Completeness gate: every (app x capability) pair must be registered exactly
- * once, so an unprobed cell can never masquerade as a silent pass.
- */
 "use strict";
 
 var H = require("./00_harness");

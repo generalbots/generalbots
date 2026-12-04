@@ -1,27 +1,5 @@
 "use strict";
-/* GBCollabConflict — shared conflict-resolution client for collaboration apps.
- *
- * Backed by the server-authoritative op-log at /api/collab/ops. It polls the
- * unresolved-conflict endpoint and surfaces a banner when two editors (or a
- * person and a concurrent AI agent) diverged. Each conflict shows who edited
- * (👤 human / 🤖 llm) and offers accept-server (keep the newer state) or
- * accept-client (rebase your change on top).
- *
- * Public API (window.GBCollabConflict):
- *   start({ resourceType, resourceId, pollMs }) — begin polling + banner
- *   stop()                                      — stop polling
- *   refresh()                                   — one-shot check
- *   submitOp(opType, baseVersion, payload, actorType) — append an op
- *      (returns a promise resolving to { op_id, lamport, current_version,
- *        conflict })
- *   resolve(id, resolution)                     — resolve a conflict
- *   getState()                                  — { current_version, vector }
- *
- * Auth: Bearer JWT from localStorage/sessionStorage (gb-access-token).
- */
 (function (window) {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -213,7 +191,6 @@
       });
   }
 
-  // Delegate resolve clicks from the banner.
   document.addEventListener("click", function (e) {
     var btn = e.target;
     if (!btn || !btn.getAttribute || !btn.hasAttribute("data-res")) return;

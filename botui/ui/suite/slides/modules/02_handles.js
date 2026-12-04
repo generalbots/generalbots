@@ -1,5 +1,4 @@
 "use strict";
-/* slides handles — add/remove 8-point resize handles and rotation handle */
 
 SlideCanvas.addHandles = function (el) {
   this.removeHandles(el);

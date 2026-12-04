@@ -1,11 +1,3 @@
-/**
- * [UAT:CANVAS-04] "Open the canvas and draw a red circle with a blue label below it"
- * Steps exercised: (1) a red ellipse and a blue text label are drawn through
- * the real pointer handlers and the ellipse is selected with its fill shown;
- * (2) changing the fill recolours only the selected ellipse.
- * Drives the real canvas modules (01 pointer tools, 02 properties/selection,
- * 03 setFillColor/saveHistory).
- */
 "use strict";
 
 var env = require("./00_env");
@@ -18,7 +10,6 @@ h.test("[UAT:CANVAS-04] draw a red circle and label, then recolour only the circ
   });
   var app = ctx.app;
 
-  // Step 1 — draw the circle, then a text label below it, using real tools.
   app.setFillColor("#ff0000");
   canvasStub.draw(ctx, "ellipse", [20, 20], [40, 50]);
   app.setStrokeColor("#0000ff");
@@ -38,7 +29,6 @@ h.test("[UAT:CANVAS-04] draw a red circle and label, then recolour only the circ
     "selected circle's red fill is not shown in the properties panel",
   );
 
-  // Step 2 — changing the fill affects only the selected circle.
   var labelFill = app.elements[1].fill;
   var historyBefore = app.history.length;
   app.setFillColor("#0000ff");

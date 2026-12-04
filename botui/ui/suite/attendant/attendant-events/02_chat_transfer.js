@@ -3,12 +3,10 @@
                 container.innerHTML = '<div class="loading-spinner"></div>';
 
                 try {
-                    // For now, show the last message from queue data
                     const conv = conversations.find(
                         (c) => c.session_id === sessionId,
                     );
 
-                    // In real implementation, fetch from /api/sessions/{id}/messages
                     container.innerHTML = "";
 
                     if (conv && conv.last_message) {
@@ -19,7 +17,6 @@
                         );
                     }
 
-                    // Add system message for transfer
                     if (conv && conv.assigned_to_name) {
                         addSystemMessage(
                             `Assigned to ${conv.assigned_to_name}`,
@@ -83,10 +80,8 @@
                 input.value = "";
                 input.style.height = "auto";
 
-                // Add to UI immediately
                 addMessage("attendant", message);
 
-                // Add to conversation history
                 conversationHistory.push({
                     role: "attendant",
                     content: message,
@@ -94,7 +89,6 @@
                 });
 
                 try {
-                    // Send to attendance respond API
                     const response = await fetch(
                         `${API_BASE}/api/attendance/respond`,
                         {
@@ -117,7 +111,6 @@
 
                     showToast(result.message, "success");
 
-                    // Refresh smart replies after sending
                     if (llmAssistConfig.smart_replies_enabled) {
                         loadSmartReplies(currentSessionId);
                     }
@@ -143,9 +136,6 @@
                 document.getElementById("chatInput").focus();
             }
 
-            // =====================================================================
-            // Transfer & Assignment
-            // =====================================================================
             async function assignConversation(sessionId, attendantId) {
                 try {
                     const response = await fetch(

@@ -1,21 +1,7 @@
-/* Compatibility shim (#2087).
- *
- * Settings used to load this file, which kept its own dictionary cache
- * (`gb-translations`) and its own locale read while the shell loaded
- * `/suite/js/i18n.js` with a different cache (`gb-i18n-cache-*`). Two loaders
- * meant two caches, two locale sources and pages that disagreed about the
- * active language.
- *
- * The canonical loader is `i18n.js` (window.i18n / window.gbT). This file now
- * only exists for callers that still load it: it delegates to the canonical
- * loader, injecting it when the page did not already.
- */
 (function () {
   "use strict";
 
   var CANONICAL_SRC = "/suite/js/i18n.js";
-  // i18n.js delegates element/page translation to this sibling module, so the
-  // canonical loader is only "ready" once both scripts have loaded.
   var ELEMENTS_SRC = "/suite/js/i18n-elements.js";
   var pending = [];
   var loading = false;

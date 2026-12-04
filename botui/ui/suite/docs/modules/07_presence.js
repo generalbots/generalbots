@@ -1,27 +1,9 @@
 "use strict";
-/* docs advanced module: 07_presence — remote collaborator cursors + selections.
- *
- * The docs WebSocket already broadcasts cursor/selection messages with real
- * user id/name/color, but the frontend never rendered them. This module draws
- * Google-Docs-style remote carets (colored bar + name tag) at each collaborator's
- * text position and translucent highlights over their selected ranges.
- *
- * Positions are *global character offsets* into the article's plain text
- * (matching getCaretCharacterOffsetWithin). Markers are fixed-positioned from
- * Range.getBoundingClientRect() and re-rendered on scroll/resize so they track
- * the document as it moves.
- *
- * Public API (window.DocsPresence):
- *   cursor(msg)      — place a caret at msg.position
- *   selection(msg)   — highlight the [start,end) range from msg.content
- *   sync(users)      — drop overlays for users no longer present
- *   clearAll()       — remove every overlay
- */
 (function () {
-  const cursors = new Map();     // userId -> { name, color, position }
-  const selections = new Map();  // userId -> { name, color, start, end }
-  let onlineUsers = [];          // most recent presence snapshot
-  let announcedOnce = false;     // skip the initial snapshot (includes self)
+  const cursors = new Map();      
+  const selections = new Map();   
+  let onlineUsers = [];           
+  let announcedOnce = false;      
   let overlay = null;
   let rafId = null;
 
@@ -39,7 +21,6 @@
     return overlay;
   }
 
-  // Resolve a [start,end) global character offset into a DOM Range within root.
   function resolveRange(root, start, end) {
     var doc = root.ownerDocument || document;
     var walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);

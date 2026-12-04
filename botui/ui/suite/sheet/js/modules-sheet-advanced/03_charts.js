@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 03_charts — chart insertion helpers */
 
 (function () {
   function sheetId() {
@@ -76,8 +75,6 @@
   }
 
   window.SheetCharts = {
-    // #2026 — the toolbar chart dialog is server-rendered; this is what it
-    // tells the empty "Data range" box.
     currentRange: function () { return rangeRef(currentSelection()); },
     insertChart: insertChart,
     insertBar: insertBar,

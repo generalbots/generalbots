@@ -1,17 +1,10 @@
 "use strict";
-/* docs UI — styles, page break, header/footer modal */
 
 function injectEditorStyles() {
   if (document.getElementById("docs-editor-styles")) return;
   var style = document.createElement("style");
   style.id = "docs-editor-styles";
   style.textContent = [
-    // UAT DOC-01 — the article is a flex item of `.docs-content` (a fixed-height
-    // column scroller). With the default `flex-shrink:1` the browser clamped it
-    // to `min-height` (1056px = one A4 page) instead of its content height, so
-    // everything after page 1 was painted outside the white page: dark text
-    // (#1e293b) on the dark app background (#0f172a), i.e. invisible. The page
-    // must grow with its content and let the scroller scroll.
     "article.docs-doc-view{flex-shrink:0;background:var(--id-surface-solid);color:var(--id-ink);padding:96px;width:816px;margin:32px auto;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);font-family:Georgia,serif;font-size: var(--id-text-base);line-height:1.7;min-height:1056px;outline:none;box-shadow:0 10px 30px color-mix(in srgb, var(--id-overlay) 25%, transparent);box-sizing:border-box;}",
     "article.docs-doc-view h1{font-size: var(--id-text-4xl);font-weight:700;margin:0.8em 0 0.4em;color:var(--id-ink);}",
     "article.docs-doc-view h2{font-size: var(--id-text-3xl);font-weight:600;margin:0.7em 0 0.35em;color:var(--id-ink);}",
@@ -29,12 +22,6 @@ function injectEditorStyles() {
     "article.docs-doc-view .docs-footer-zone{min-height:32px;padding:6px 0;border-top:1px dotted var(--id-line);margin-top:18px;color:var(--id-muted);font-size: var(--id-text-xs);font-style:italic;}",
     "@media print{article.docs-doc-view{box-shadow:none;border:none;margin:0;}.docs-page-break{break-after:page;page-break-after:always;}}",
     ".docs-content{background:repeating-linear-gradient(to bottom,var(--id-paper) 0px,var(--id-paper) 32px,var(--id-paper) 32px,var(--id-paper) 48px);}",
-    // Appearance pass: the header and status bar used the light default while
-    // the app body is dark, so Docs looked like two apps stacked together, and
-    // the save status was a flex item that wrapped one word per line.
-    // #2184 — classic two-row, document-oriented toolbar (title/menus on the
-    // first row, character and paragraph formatting on the second), the layout
-    // people know from 90s word processors.
     ".docs-toolbar{background:var(--id-surface-solid);border-bottom:1px solid var(--id-line);color:var(--id-ink);display:flex;flex-direction:column;padding:0;min-height:0;overflow:hidden;}",
     ".docs-toolbar-row{display:flex;align-items:center;gap:8px;padding:5px 10px;min-height:34px;width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--id-scrollbar-thumb) transparent;position:relative;}",
     ".docs-toolbar-row::-webkit-scrollbar{height:4px;}.docs-toolbar-row::-webkit-scrollbar-thumb{background:var(--id-scrollbar-thumb);border-radius:2px;}",
@@ -58,8 +45,6 @@ function injectEditorStyles() {
     ".docs-toolbar .btn-fmt{min-width:26px;height:24px;font:600 13px/1 system-ui,sans-serif;}",
     ".docs-toolbar .docs-select{background:var(--id-paper);color:var(--id-ink);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);padding:3px 6px;font-size: var(--id-text-xs);height:26px;}",
     ".docs-toolbar .docs-select-size{width:82px;}",
-    // The formatting row packs every character/paragraph control, so its
-    // buttons are one step tighter than the command row (#2184).
     ".docs-toolbar-row-format .btn-icon{padding:1px;width:22px;min-width:22px;height:22px;}",
     ".docs-toolbar-row-format .btn-icon svg{width:13px;height:13px;}",
     ".docs-toolbar-row-format .toolbar-group{gap:0;}",
@@ -74,9 +59,6 @@ function injectEditorStyles() {
     ".docs-status-bar{background:var(--id-surface-solid);border-top:1px solid var(--id-line);color:var(--id-muted);}",
     ".docs-pages{display:flex;flex-direction:column;align-items:center;padding:24px 0;}",
     ".dc-file-row:hover{background:var(--id-fill);}",
-    // The suite theme exposes light surface tokens, and a later rule painted the
-    // header from --sentient-bg-secondary (rgb(252,251,248)) on top of the dark
-    // app body. Re-pin the tokens inside the app so every part agrees.
     "#docs-app{--sentient-bg-secondary:var(--id-surface-solid);--sentient-bg-primary:var(--id-paper);--sentient-bg:var(--id-paper);--sentient-bg-elevated:var(--id-surface-solid);--sentient-text-primary:var(--id-ink);--sentient-text-secondary:var(--id-muted);--sentient-border:var(--id-line);background:var(--id-paper);color:var(--id-ink);}",
     "#docs-app .docs-toolbar{background:var(--id-surface-solid);border-bottom:1px solid var(--id-line);color:var(--id-ink);}",
     "#docs-app .docs-status-bar{background:var(--id-surface-solid);border-top:1px solid var(--id-line);color:var(--id-muted);}",
@@ -108,9 +90,6 @@ function openPageLayoutModal() {
     "</div></div>"
   ].join("");
 }
-/* Visible page separation: a continuous white sheet gives no clue where a
- * printed page ends, so dashed guides plus a page number are drawn at every
- * page height while the document grows (#2159). */
 function renderPageGuides(article) {
   if (!article) return;
   var host = article.parentElement;
@@ -131,10 +110,6 @@ function renderPageGuides(article) {
   var rect = article.getBoundingClientRect();
   var left = rect.left - hostRect.left + (host.scrollLeft || 0);
   var top = rect.top - hostRect.top + (host.scrollTop || 0);
-  // #2031 — fitPageToWidth() zooms the article (e.g. 0.85). getBoundingClientRect
-  // is in host (visual) pixels, but pageH/scrollHeight are in unscaled layout
-  // pixels. Spacing guides by raw pageH makes them drift further on every page
-  // (observed ~840px by page 6). Scale the step into host coordinates.
   var zoom = parseFloat(article.style.zoom);
   if (!isFinite(zoom) || zoom <= 0) zoom = 1;
   var guideStep = pageH * zoom;
@@ -143,8 +118,6 @@ function renderPageGuides(article) {
   var html = "";
   for (var i = 1; i < pages; i++) {
     var y = Math.round(top + i * guideStep);
-    // A dashed rule alone was easy to miss on a dark shell; the band plus the
-    // zebra gap makes the boundary read as a real page edge (#2184).
     html += '<div class="docs-page-gap" style="position:absolute;left:' + Math.round(left) + 'px;width:' + width + 'px;top:' + y + 'px;height:0;border-top:2px dashed var(--id-line);box-shadow:0 6px 12px -8px color-mix(in srgb, var(--id-overlay) 45%, transparent);"></div>';
     html += '<span class="docs-page-num" style="position:absolute;left:' + Math.round(left + width / 2 - 34) + 'px;top:' + (y - 9) + 'px;font:11px/1.5 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--id-text);background:var(--id-surface-solid);padding:0 8px;border-radius: var(--id-radius-sm);border:1px solid var(--id-line);box-shadow:0 1px 2px color-mix(in srgb, var(--id-overlay) 8%, transparent);">Page ' + (i + 1) + " of " + pages + "</span>";
   }
@@ -152,9 +125,6 @@ function renderPageGuides(article) {
 }
 window.renderPageGuides = renderPageGuides;
 
-/* The page keeps its real A4 width, so a narrow window used to clip it and the
- * reader had to scroll sideways. Scale the whole page down (never up) until it
- * fits the content area, the way a word processor's "fit to width" does. */
 function fitPageToWidth(article) {
   if (!article) return;
   var host = article.parentElement;
@@ -189,15 +159,8 @@ function watchPageGuides() {
   window.addEventListener("resize", schedule);
 }
 
-/* #2184 — content loaded programmatically (VM file, Drive file, ui-hint fill)
-   never fires `input`, so the page separators were never drawn: an opened
-   .docx looked like a single endless sheet. Re-fit the sheet and repaint the
-   guides after every load, and again when its lazy images finish loading
-   (their height changes the page count). */
 function docsAfterContentLoad(article) {
   if (!article) return;
-  // #2252 — every heading needs a stable id before the TOC (and the PDF
-  // export destinations) can point at it.
   if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(article);
   if (!article.dataset.pageH) article.dataset.pageH = "1123";
   var refresh = function () {
@@ -222,8 +185,6 @@ function applyPageLayout() {
   var margins = document.getElementById("pl-margins");
   var article = getActiveArticle();
   if (!article) return;
-  // A4 is 210x297mm = 794x1123 px at 96dpi; Letter is 8.5x11in = 816x1056 px.
-  // Both used to resolve to 816x1056, so "A4" drew a Letter page.
   var w = 794, h = 1123;
   if (size && size.value === "letter") { w = 816; h = 1056; }
   if (orient && orient.value === "landscape") { var t = w; w = h; h = t; }
@@ -231,8 +192,6 @@ function applyPageLayout() {
   article.style.width = w + "px";
   article.style.minHeight = h + "px";
   article.style.padding = m + "px";
-  // Inline styles survive the innerHTML save, so size/orientation/margins are
-  // persisted with the document; the page height drives the visible guides.
   article.dataset.pageH = String(h);
   renderPageGuides(article);
   var host = document.getElementById("docs-modal-container");
@@ -240,9 +199,6 @@ function applyPageLayout() {
   scheduleSave(article.dataset.docId, article.innerHTML);
 }
 window.applyPageLayout = applyPageLayout;
-/* Caret position measured from the top of the article. Both rects are
-   viewport-relative, so the difference is unaffected by the scroll pane or
-   the window position. */
 function caretOffsetInArticle(article, range) {
   if (!range) return article.scrollHeight;
   try {
@@ -266,15 +222,10 @@ function insertPageBreak() {
   var br = document.createElement("div");
   br.className = "docs-page-break";
   br.contentEditable = "false";
-  // Inline styles survive the innerHTML save, and the spacer height pushes the
-  // following content onto the next page guide instead of leaving an invisible
-  // zero-height div (the button appeared to do nothing). #2184
   var remaining = pageH - (caretOffsetInArticle(article, range) % pageH);
   br.style.cssText =
     "display:block;height:" + Math.max(32, Math.round(remaining)) + "px;" +
     "border-top:1px dashed var(--id-line);margin:0 0 8px;";
-  // Typing after a break needs an editable line: a non-editable spacer alone
-  // leaves the caret with nowhere to go.
   var next = document.createElement("p");
   next.innerHTML = "<br>";
   if (range) {
@@ -296,8 +247,6 @@ function insertPageBreak() {
 }
 window.insertPageBreak = insertPageBreak;
 
-/* #2184 — Ctrl+Enter (Cmd+Enter on macOS) starts a new page at the caret.
-   Scoped to the Docs window so the chat composer keeps its own Enter keys. */
 function bindPageBreakShortcut(host) {
   var scope = host || document;
   if (scope.__gbPageBreakBound) return;
@@ -319,6 +268,3 @@ function bindPageBreakShortcut(host) {
 }
 window.bindPageBreakShortcut = bindPageBreakShortcut;
 
-/* #2184 — classic two-row toolbar. Every button in the formatting row carries
-   `data-cmd` and drives the editor through execCommand, so the controls act on
-   the document exactly like a 90s word processor's toolbar. */

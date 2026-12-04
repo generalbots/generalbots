@@ -9,8 +9,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         });
     });
 
-    // Deep-link support: open the app contextualized to a ticket when the
-    // desktop shell opened us via app://tickets?ticket_id=...
     const __dl = window.__gbAppParams__ || {};
     if (__dl.ticket_id) {
         const __target = __dl.ticket_id;
@@ -26,10 +24,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         openTicketsModal();
     });
 
-    // #2954 — the Escape listener below is a document-level listener that
-    // outlives this window. Once the app is closed #tickets-modal is gone, so
-    // the lookup returns null; dereferencing .classList there threw an uncaught
-    // TypeError. Fail closed when the modal is absent (already closed).
     window.openTicketsModal = function () {
         var modal = document.getElementById("tickets-modal");
         if (!modal) return;
@@ -67,7 +61,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.assignTicket = function (ticketId) {
-        // #2297 — themed modal input instead of the blocking native prompt.
         GBModal.prompt("Assign to (email or name):", function (assignee) {
             if (!assignee) return;
             fetch("/api/tickets/" + ticketId + "/assign", {

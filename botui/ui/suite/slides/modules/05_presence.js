@@ -1,28 +1,10 @@
 "use strict";
-/* Slides advanced module: 05_presence — remote collaborator cursors + typing.
- *
- * The slides WebSocket already broadcasts cursor/selection/typing messages with
- * the real user id/name/color, but the frontend never rendered them. This
- * module draws a colored outline + name tag on the element each remote user is
- * focused on, and a small "is typing…" pill while they edit a text element.
- *
- * Public API (window.SlidesPresence):
- *   cursor(msg)      — outline + name tag on a remote user's focused element
- *   selection(msg)   — same, from a selection message (first element)
- *   typing(msg)      — show a "typing" pill on the element
- *   clearTyping(id)  — hide the typing pill for a user
- *   sync(users)      — drop overlays for users no longer present
- *   clearAll()       — remove every overlay
- */
 (function () {
-  const cursors = new Map(); // userId -> { overlay, elementId }
-  const typings = new Map(); // userId -> { pill, elementId }
-  let onlineUsers = [];      // most recent presence snapshot
-  let announcedOnce = false; // skip the initial snapshot (includes self)
+  const cursors = new Map();  
+  const typings = new Map();  
+  let onlineUsers = [];       
+  let announcedOnce = false;  
 
-  // #3055 — the canvas and the thumbnail rail both carry [data-id], and the
-  // rail sits earlier in the DOM: querying document-wide put every remote
-  // outline on the thumbnail instead of the live slide.
   function elById(id) {
     if (!id) return null;
     const inCanvas = document.querySelector('#slide-canvas [data-id="' + id + '"]');
@@ -38,8 +20,6 @@
 
   function showCursor(userId, name, color, elementId, slide) {
     removeCursor(userId);
-    // Remember the peer's target even when it lives on another slide: follow
-    // needs it, and the overlay is drawn on the next visit to that slide.
     const entry = { overlay: null, elementId: elementId, slide: slide };
     cursors.set(userId, entry);
     const el = elById(elementId);
@@ -81,7 +61,6 @@
     typings.set(userId, { pill: pill, elementId: elementId });
   }
 
-  /* Fallback cursor colour: the active identity accent, never a fixed blue. */
   function presenceColor() {
     const T = window.GBIdentityTokens;
     return T && typeof T.color === "function" ? T.color("accent") || "currentColor" : "currentColor";
@@ -97,7 +76,6 @@
       if (!msg || !msg.data) return;
       const ids = Array.isArray(msg.data.element_ids) ? msg.data.element_ids : [];
       if (!ids.length) { removeCursor(msg.user_id); return; }
-      // Single-select canvas: anchor on the first selected element.
       showCursor(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), ids[0], msg.slide_index);
     },
 
@@ -128,14 +106,9 @@
       return onlineUsers.slice();
     },
 
-    // #3055 — follow used to scroll only the thumbnail rail. It now opens the
-    // peer's slide first (thumbnails are the slide-navigation control) and then
-    // brings the peer's element into view on the canvas.
     follow: function (userId) {
       const c = cursors.get(userId);
       if (!c) return;
-      // The slide fragment is fetched over htmx, so the element can take a few
-      // seconds to appear; poll a bounded number of times instead of guessing.
       const reveal = function (remaining) {
         const el = elById(c.elementId);
         if (el && el.scrollIntoView) {

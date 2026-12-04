@@ -1,11 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), incremental save queue (simulation).
- *
- * Changed-block ops are queued (last write wins per block) and sent instead of
- * the full body. The full body is the first-save fallback. Stale ETag/If-Match
- * and the 2 MB ceiling produce clear, stable statuses; a failed save NEVER
- * clears the queue (no silent data loss). All numbers are byte estimates from
- * the local fixture, not measured network traffic. */
 (function (window) {
   var NS = window.DocsLarge;
   if (!NS) return;
@@ -39,7 +32,6 @@
   function toggleMode(state) { return setMode(state, state.mode === "manual" ? "automatic" : "manual"); }
   S.toggleMode = toggleMode;
 
-  /* Build the request plan without mutating state. */
   function plan(state) {
     var queued = Array.isArray(state.queue) ? state.queue.length : 0;
     var kind = queued > 0 ? "incremental" : "full";
@@ -77,7 +69,6 @@
   }
   S.plan = plan;
 
-  /* Commit only a successful plan. Failures leave the queue intact. */
   function commit(state, result) {
     if (!result || !result.ok) {
       return { ok: false, lostData: false, queueDepth: (state.queue || []).length, etag: state.etag };

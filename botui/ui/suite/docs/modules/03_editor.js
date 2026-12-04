@@ -1,16 +1,9 @@
 "use strict";
-/* docs editor — attach handlers, page count, article access */
 
 function getActiveArticle() {
   return document.querySelector("article[contenteditable]");
 }
 
-/* #2184 — Live generation draws the document through UI hints: the plan opens
-   Docs with no file and then fills one semantic target, the document body:
-     {"op":"fill","field":"document body","value":"# Title\n\nparagraph"}
-   The value is markdown-lite (headings, bullets, numbered items, blank-line
-   paragraphs, **bold**), rendered here into blocks so a plan produces a real
-   document instead of one wall of text. */
 function docsEscapeHtml(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;")
@@ -70,10 +63,6 @@ function docsRenderBlocks(text) {
   return html.join("");
 }
 
-/* Creates the editable body of a blank Docs window and gives it the semantic
-   identity the UI-hint executor looks up (`data-gb-field="body"`), plus a
-   structured `__gbFill` hook so a fill step renders blocks instead of
-   replacing the text with one blob. Idempotent: safe on every window open. */
 function ensureDocArticle() {
   var host = document.getElementById("docs-content");
   if (!host) return null;
@@ -87,10 +76,6 @@ function ensureDocArticle() {
     if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
   }
   article.setAttribute("data-gb-field", "body");
-  // Live generation addresses this target as "document body" (the English
-  // automation hint). aria-label is localized ("corpo do documento" in pt-BR),
-  // so expose a locale-independent alias the UI-hint executor can match in
-  // every language (#empty-letter).
   article.setAttribute("data-gb-field-alias", "document body");
   if (!article.getAttribute("aria-label")) article.setAttribute("aria-label", (typeof window.gbT === "function" ? window.gbT("docs-article-aria-label", "document body") : "document body"));
   if (typeof docsEnsureArticleDocId === "function") {
@@ -103,8 +88,6 @@ function ensureDocArticle() {
   if (!article.__gbFill) {
     article.__gbFill = function (value) {
       article.innerHTML = docsRenderBlocks(value);
-      // A drafted document carries its own title: promote the leading heading
-      // instead of leaving the window on "Untitled Document".
       var titleEl = document.getElementById("docTitle");
       var heading = /^\s*#\s+(.+)$/m.exec(String(value || ""));
       if (titleEl && heading && /^untitled/i.test(titleEl.value || "")) {

@@ -1,7 +1,4 @@
 "use strict";
-/* Bookmarks (#2485): create/name/delete/go-to plus cross-reference insertion.
- * Bookmarks are stored per document in localStorage; the in-document marker is
- * a real anchor so TOC/export and cross-reference links resolve to it. */
 
 (function () {
   var NS = window.DocsNav;
@@ -10,7 +7,7 @@
 
   function mintId() {
     if (typeof crypto !== "undefined" && crypto && typeof crypto.randomUUID === "function") {
-      try { return "bm-" + crypto.randomUUID(); } catch (error) { /* fall through */ }
+      try { return "bm-" + crypto.randomUUID(); } catch (error) {   }
     }
     return "bm-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
   }

@@ -1,6 +1,3 @@
-/* #1455 — pipeline stage administration (add / rename / probability /
-   delete). Split out of crm-p2.js; the list is re-read from the API so the
-   kanban stays the single source of truth. */
 "use strict";
 (function() {
     function showStageResult(text) {
@@ -64,8 +61,6 @@
         });
     }
 
-    // Delegated: the kanban re-renders on every stage change, so the toolbar
-    // button is bound by delegation as well.
     document.addEventListener('click', function(e) {
         if (e.target.closest('#stage-add-btn')) {
             openAddStage();

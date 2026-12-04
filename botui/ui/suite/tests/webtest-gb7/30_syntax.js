@@ -1,7 +1,3 @@
-/**
- * webtest_gb7 — syntax validation of shipped feature scripts
- * Split from webtest_gb7.js for #1731; keeps the original test order.
- */
 "use strict";
 
 const {
@@ -10,9 +6,6 @@ const {
   allJsFiles,
 } = require("./00_harness");
 
-// ═══════════════════════════════════════════════════════════════════
-// JS SYNTAX VALIDATION
-// ═══════════════════════════════════════════════════════════════════
 
 allJsFiles.forEach(function (f) {
   test("SYNTAX: " + f, function () {

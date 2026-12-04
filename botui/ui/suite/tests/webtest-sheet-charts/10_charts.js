@@ -1,9 +1,3 @@
-/**
- * Sheet charting — pure-helper invariant tests (#2490).
- * Production modules are loaded unchanged (see 00_harness.js). Tests marked
- * [STATIC] assert source structure only, for helpers that are private to an
- * IIFE or need a DOM; they never claim a fabricated runtime result.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -75,7 +69,6 @@ function assertNonNegativeRects(parts, label) {
   });
 }
 
-// ── API surface ────────────────────────────────────────────────────────
 test("data module exports its pure helpers", function () {
   ["parseRef", "parseRange", "clamp", "bindRange", "model", "stats", "fiveNumber",
     "regression", "exponential", "movingAverage", "cellValue"].forEach(function (name) {
@@ -95,7 +88,6 @@ test("variant and hierarchy renderers are registered", function () {
   });
 });
 
-// ── parseRef ───────────────────────────────────────────────────────────
 test("parseRef('B3') is zero-based (col 1, row 2)", function () {
   deep(g.data.parseRef("B3"), { col: 1, row: 2 });
 });
@@ -114,7 +106,6 @@ test("parseRef rejects malformed and non-string input", function () {
   assert(g.data.parseRef(42) === null, "number accepted");
 });
 
-// ── parseRange ─────────────────────────────────────────────────────────
 test("parseRange('A1:C2') returns normalised bounds", function () {
   deep(g.data.parseRange("A1:C2"), {
     sheet: null, start: { row: 0, col: 0 }, end: { row: 1, col: 2 },
@@ -131,7 +122,6 @@ test("parseRange rejects non-range input", function () {
   assert(g.data.parseRange(null) === null, "null accepted");
 });
 
-// ── clamp / boundsOf ───────────────────────────────────────────────────
 test("clamp enforces low and high bounds", function () {
   equal(g.data.clamp(5, 0, 3), 3);
   equal(g.data.clamp(-1, 0, 3), 0);
@@ -148,7 +138,6 @@ test("[STATIC] boundsOf treats empty/null min-max as NaN", function () {
   assert(/src\.max === "" \|\| src\.max == null \? NaN : Number\(src\.max\)/.test(src), "max handling changed");
 });
 
-// ── isNumeric / numbers / stats / quantile ─────────────────────────────
 test("stats computes count/mean/sd/min/max on a fixed array", function () {
   deep(g.data.stats([2, 4, 4, 4, 5, 5, 7, 9]), {
     count: 8, mean: 5, sd: 2, min: 2, max: 9,
@@ -196,7 +185,6 @@ test("[STATIC] quantile clamps probability and interpolates floor/ceil", functio
   assert(/sorted\[lower\] \+ \(sorted\[upper\] - sorted\[lower\]\) \* \(position - lower\)/.test(src), "interpolation changed");
 });
 
-// ── regression helpers (exported, DOM-free) ───────────────────────────
 test("regression fits a linear series", function () {
   var fit = g.data.regression([1, 3, 5, 7]);
   equal(fit.slope, 2);
@@ -210,7 +198,6 @@ test("movingAverage smooths with the requested period", function () {
   deep(g.data.movingAverage([1, 2, 3, 4], 2), [1, 1.5, 2.5, 3.5]);
 });
 
-// ── cellValue / bindRange / model ──────────────────────────────────────
 test("cellValue reads object-form grid cells", function () {
   useGrid(labelledGrid());
   equal(g.data.cellValue(1, 1), 10);
@@ -281,7 +268,6 @@ test("model delegates data_range to bindRange", function () {
   deep(m.series[0].data, [10, 20]);
 });
 
-// ── SVG escaping, rounding, formatting ─────────────────────────────────
 test("esc escapes all five XML/attribute characters", function () {
   equal(g.svg.esc('&<>"\''), "&amp;&lt;&gt;&quot;&apos;");
 });
@@ -312,7 +298,6 @@ test("fmt falls back to the escaped rounded number", function () {
   });
 });
 
-// ── SVG primitives and geometry ────────────────────────────────────────
 test("rect clamps negative width and height to zero", function () {
   var out = g.svg.rect(1, 2, -5, -9, { fill: "#0072B2" });
   assert(out.indexOf('width="0"') !== -1 && out.indexOf('height="0"') !== -1, out);
@@ -345,7 +330,6 @@ test("frame wraps parts and closes the SVG", function () {
   assert(out.indexOf("<circle ") !== -1 && out.slice(-6) === "</svg>", out.slice(-40));
 });
 
-// ── combo and stacked/clustered variants ───────────────────────────────
 function variantCtx(stacked) {
   return makeCtx(seriesDef([
     { label: "A", color: "#0072B2", data: [10, 20] },
@@ -416,7 +400,6 @@ test("bar extents handle mixed-sign input without negative dimensions", function
   });
 });
 
-// ── hierarchy layout helpers ───────────────────────────────────────────
 function hierarchyCtx() {
   return makeCtx(seriesDef([
     { label: "S1", color: "#0072B2", data: [25, 75] },

@@ -1,11 +1,3 @@
-/**
- * #2743 — mXSS corpus and sanitizer provenance checks.
- *
- * The payload corpus lives in ../sanitizer-mxss-corpus.json and is executed
- * against a real DOM by agent1 during browser UAT. This offline module proves
- * the corpus is shipped, the sanitizer is versioned with a matching SHA-256,
- * and the hardenings the corpus depends on are present in the source.
- */
 "use strict";
 
 const fs = require("fs");

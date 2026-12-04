@@ -1,9 +1,3 @@
-/**
- * GBUniversalSearch — one search bar for all ~80 suite apps.
- *
- * Debounced GET /api/ui/search returns grouped results; clicking a result
- * opens the target app window and focuses the record via GBUiOrchestrator.
- */
 (function () {
   "use strict";
 
@@ -122,9 +116,6 @@
         item.onclick = function () {
           closePanel();
           if (input) input.value = "";
-          // #1437 — person/contact results deep-link straight to the record
-          // (r.id is the person_id): open the app window contextualized on it
-          // instead of fuzzy-matching text later.
           if (
             (r.type === "person" || r.type === "contact") &&
             r.id &&
@@ -212,7 +203,6 @@
     });
   }
 
-  /* Expose for any host page to bind its search box. */
   window.GBUniversalSearch = {
     mount: mount,
     close: closePanel,

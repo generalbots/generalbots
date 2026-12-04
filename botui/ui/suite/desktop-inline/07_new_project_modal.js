@@ -1,4 +1,3 @@
-            // Carregar o modal New Project dinamicamente (Issue #524)
             fetch('/suite/partials/new-project.html')
                 .then(response => response.text())
                 .then(html => {
@@ -6,7 +5,6 @@
                     div.innerHTML = html;
                     document.body.appendChild(div);
                     
-                    // Executar scripts embutidos no modal carregado
                     const scripts = div.querySelectorAll('script');
                     scripts.forEach(script => {
                         const newScript = document.createElement('script');

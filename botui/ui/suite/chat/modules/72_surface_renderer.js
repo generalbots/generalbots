@@ -1,11 +1,3 @@
-/**
- * Tier 1 surface renderer (#1669).
- *
- * One renderer for questions, forms, plans, tables, metrics and visuals. The
- * model sends data against the trusted catalog `gb.basic.v1`; this module is
- * the only code that turns it into DOM. Unknown components degrade to their
- * fallback, never to raw HTML.
- */
 (function () {
     "use strict";
 
@@ -14,8 +6,6 @@
         "flow", "timeline", "form", "plan", "diff", "tabs",
     ];
 
-    // Mounted surfaces by id, so a STATE_DELTA / gb.surface_update can patch
-    // the data model and re-render only the affected card.
     var mounted = Object.create(null);
 
     function isObject(value) {
@@ -165,7 +155,7 @@
         if (window.Viz) {
             try {
                 return kind === "bars" ? window.Viz.renderBars(component) : window.Viz.renderLines(component);
-            } catch (e) { /* fall through to the table */ }
+            } catch (e) {   }
         }
         var title = component.title || kind;
         var wrapper = element("div", "surface-viz");
@@ -188,7 +178,7 @@
 
     function renderFlow(component) {
         if (window.Viz && typeof window.Viz.renderFlow === "function") {
-            try { return window.Viz.renderFlow(component); } catch (e) { /* fall through */ }
+            try { return window.Viz.renderFlow(component); } catch (e) {   }
         }
         var wrapper = element("div", "surface-flow");
         wrapper.appendChild(element("h4", "", component.title || "Flow"));
@@ -204,7 +194,7 @@
 
     function renderTimeline(component) {
         if (window.Viz && typeof window.Viz.renderTimeline === "function") {
-            try { return window.Viz.renderTimeline(component); } catch (e) { /* fall through */ }
+            try { return window.Viz.renderTimeline(component); } catch (e) {   }
         }
         var wrapper = element("div", "surface-timeline");
         wrapper.appendChild(element("h4", "", component.title || "Timeline"));
@@ -218,7 +208,6 @@
         return wrapper;
     }
 
-    // Internals shared with the sibling files (same split for #1731).
     var SR = (window.SurfaceRenderer = window.SurfaceRenderer || {});
     SR._isObject = isObject;
     SR._escapeText = escapeText;

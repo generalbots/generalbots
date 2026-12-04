@@ -1,6 +1,4 @@
 "use strict";
-/* #2455 — sound controls for the OS appliance. Gated OS API calls plus local
- * WebAudio test tone; DOM events mirror hardware volume/mute keys for UAT. */
 (function (window, document) {
   function t(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
   function id(x) { return document.getElementById(x); }
@@ -22,7 +20,7 @@
       document.dispatchEvent(new CustomEvent("gb:sound-change", {
         detail: { setting: setting, value: value, ok: !!body.ok }
       }));
-    }).catch(function () { /* web mode */ });
+    }).catch(function () {   });
   }
   function testTone() {
     try {

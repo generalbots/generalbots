@@ -1,7 +1,3 @@
-/* Engine step — an overview of the app's four engines (Settings > Modelo),
- * same order, words, icons, consequence lines and meters. Nothing is chosen
- * here: setup always starts on the free engine, whose card is shown chosen
- * and locked; the other three are dimmed and inert until Settings > Modelo. */
 (function () {
   "use strict";
   var W = window.GBWizard;

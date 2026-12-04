@@ -1,10 +1,4 @@
 "use strict";
-/**
- * 06c_drive_meta.js - Drive figures shown around the listing: space used in
- * the breadcrumb, item counts beside the two tabs and the top-level folders
- * in the sidebar; the file badge and the empty state of the listing. Every
- * figure comes from the server; nothing is shown until it has been read.
- */
 (function () {
     var A = window.GBAssistant;
     var D = window.GBDrive;
@@ -16,7 +10,6 @@
 
     function portuguese() { return document.documentElement.lang.toLowerCase().startsWith("pt"); }
 
-    /* Storage keys carry the account folder ("users/<id>/"); crumbs start below it. */
     D.pathPrefix = function (path) {
         path = path || "";
         var prefix = rootPrefix != null ? rootPrefix : ((/^users\/[^/]+\//.exec(path) || [""])[0]);
@@ -29,7 +22,6 @@
         rootPrefix = key.slice(0, key.lastIndexOf("/") + 1);
     }
 
-    /* Short type label in the row badge; a folder shows a square. */
     var BADGE = { docx: "DOC", xlsx: "XLS", pptx: "PPT", jpeg: "JPG", markdown: "MD" };
     var TONE = { pdf: "danger", jpg: "image", png: "image", gif: "image", webp: "image", svg: "image",
         doc: "ink", odt: "ink", txt: "ink", md: "ink", xls: "ok", ods: "ok", csv: "ok" };
@@ -63,7 +55,6 @@
         };
     };
 
-    /* Attachments are gathered from the conversations, so their search runs on the gathered list. */
     var search = D.searchFiles;
     D.searchFiles = function (query) {
         if (!D.inboxMode) { search.apply(D, arguments); return; }
@@ -87,8 +78,6 @@
         return node;
     }
 
-    /* The sidebar count is drawn from data-count so the shell's breadcrumb, which reads the
-       active sidebar entry's text, shows the tab name alone. */
     function setCount(tab, value) {
         document.querySelectorAll('#gbDrvTabs [data-tab="' + tab + '"] .gb-drv-count').forEach(function (node) {
             node.textContent = String(value);

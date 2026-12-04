@@ -1,5 +1,3 @@
-/* Dev Chat Widget — module 2/4: configuration, DOM and message rendering
-   Split from dev-chat.js for #1731. Loaded second by the dev-chat.js loader. */
 (function () {
     'use strict';
 
@@ -22,12 +20,10 @@
     GB.CONFIG = CONFIG;
     GB.state = state;
 
-    // Inject stylesheet
     const styleEl = document.createElement('style');
     styleEl.textContent = GB.STYLES;
     document.head.appendChild(styleEl);
 
-    // Create HTML
     const html = `
         <button id="gb-dev-chat-btn" title="Dev Chat (Ctrl+Shift+D)">
             <svg viewBox="0 0 24 24">
@@ -72,13 +68,11 @@
         </div>
     `;
 
-    // Insert into DOM
     const container = document.createElement('div');
     container.id = 'gb-dev-chat-container';
     container.innerHTML = html;
     document.body.appendChild(container);
 
-    // Elements
     const btn = document.getElementById('gb-dev-chat-btn');
     const panel = document.getElementById('gb-dev-panel');
     const closeBtn = document.getElementById('gb-dev-close');
@@ -90,7 +84,6 @@
     const els = { btn, panel, closeBtn, messages, input, sendBtn, actions };
     GB.els = els;
 
-    // Toggle panel
     function toggle() {
         state.isOpen = !state.isOpen;
         panel.classList.toggle('open', state.isOpen);
@@ -100,7 +93,6 @@
         }
     }
 
-    // Get app context
     function getContext() {
         const match = location.pathname.match(/\/apps\/([^\/]+)/);
         return {
@@ -110,7 +102,6 @@
         };
     }
 
-    // Add message
     function addMsg(text, type = 'bot') {
         const msg = document.createElement('div');
         msg.className = `gb-dev-msg ${type}`;
@@ -134,7 +125,6 @@
         return div.innerHTML;
     }
 
-    // File change indicator
     function showFileChange(path, type = 'modified') {
         const el = document.createElement('div');
         el.className = `gb-dev-file ${type}`;
@@ -144,7 +134,6 @@
         messages.scrollTop = messages.scrollHeight;
     }
 
-    // Typing indicator
     function showTyping() {
         if (state.isTyping) return;
         state.isTyping = true;

@@ -1,11 +1,3 @@
-/* General Bots — shared list+detail pane behaviour (#2415).
- *
- * Loaded by each opted-in app after gb-panes.css. It is intentionally
- * generic: apps declare their surfaces with data-gb-panes-* attributes and
- * this module supplies the Back control, the labelled resize handle, the
- * polite status region and the compact-mode state restore. No app-specific
- * selectors or user-facing strings live here.
- */
 (function () {
   "use strict";
 
@@ -50,7 +42,6 @@
     return panes[0] || null;
   }
 
-  /* --- control creation ------------------------------------------------- */
 
   function addBack(detail) {
     var back = one(".gb-pane-back", detail);
@@ -109,7 +100,6 @@
     if (status) status.textContent = t(key, fallback);
   }
 
-  /* --- state capture / restore ----------------------------------------- */
 
   function scrollContainer(primary) {
     if (primary.scrollHeight > primary.clientHeight) return primary;
@@ -180,7 +170,6 @@
     });
   }
 
-  /* --- pane transitions ------------------------------------------------- */
 
   function openDetail(root) {
     if (!compact() || root.classList.contains("is-detail-open")) return;
@@ -210,7 +199,6 @@
     if (primary) primary.focus && primary.focus();
   }
 
-  /* --- resize handle ---------------------------------------------------- */
 
   function setSize(root, handle, percent) {
     var clamped = Math.max(30, Math.min(70, percent));
@@ -248,7 +236,6 @@
     });
   }
 
-  /* --- wiring ----------------------------------------------------------- */
 
   function init(root) {
     if (initialized.has(root)) return;

@@ -1,6 +1,4 @@
 "use strict";
-/* Slides masters (#2429) — layer 3b: theme-token editor, inheritance
- * inspector and apply-to-selection/all with a before/after diff list. */
 (function (window) {
   var M = (window.GBSlidesMasters = window.GBSlidesMasters || {});
   var t = M.tr;

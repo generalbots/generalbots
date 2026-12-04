@@ -1,5 +1,4 @@
 "use strict";
-/* GB Notepad (#1154): multi-file plain-text scratchpad, localStorage-backed. */
 window.GBNotepad = window.GBNotepad || {};
 (function (app) {
   var IDX = "gb-notepad-index";
@@ -14,9 +13,6 @@ window.GBNotepad = window.GBNotepad || {};
   app.init = function () {
     var root = document.getElementById("gb-notepad-root") ||
       (document.currentScript ? document.currentScript.closest(".gb-notepad") : null);
-    // #2962 — a deferred boot or a late delta callback can run after the
-    // notepad window was closed. Fail closed before touching the DOM: the
-    // uncaught "classList" TypeError came from a detached/missing app root.
     if (!root || !root.classList || root.dataset.npInit === "1") return;
 
     var sel = root.querySelector("#gb-notepad-files");
@@ -24,8 +20,6 @@ window.GBNotepad = window.GBNotepad || {};
     var status = root.querySelector("#gb-notepad-status");
     var newBtn = root.querySelector("#gb-notepad-new");
     var delBtn = root.querySelector("#gb-notepad-del");
-    // A partial HTMX swap can leave the shell without its controls. Never
-    // bind a listener to a missing node (uncaught TypeError on app open).
     if (!sel || !ta || !status || !newBtn || !delBtn) return;
     root.dataset.npInit = "1";
 
@@ -39,12 +33,9 @@ window.GBNotepad = window.GBNotepad || {};
         sel.appendChild(o);
       });
       if (keep && names().indexOf(keep) !== -1) sel.value = keep;
-      // A gb-doc-delta may have filled the editor before this boot pass ran;
-      // seeding the stored note here would silently discard it.
       if (ta.dataset.gbDelta !== "1") {
         ta.value = loadIndex()[sel.value] || "";
       } else {
-        // Delta content is visible but was never written to the note store.
         persist();
       }
     }
@@ -76,7 +67,6 @@ window.GBNotepad = window.GBNotepad || {};
     ta.addEventListener("change", persist);
     sel.addEventListener("change", function () { ta.value = loadIndex()[current()] || ""; });
     newBtn.addEventListener("click", function () {
-      // #2297 — themed modal input; native prompt() blocks the whole desktop.
       GBModal.prompt(
         t("notepad-new-name", "Note name:"),
         "note-" + new Date().toISOString().slice(0, 10),
@@ -102,7 +92,6 @@ window.GBNotepad = window.GBNotepad || {};
     if (!names().length) {
       var i = loadIndex(); i["welcome"] = t("notepad-welcome", "Welcome to Notepad.\nEverything is stored locally per user."); saveIndex(i);
     }
-    // #2394: a deleted note must not stay the remembered selection.
     var last = localStorage.getItem("gb-notepad-last");
     if (last && names().indexOf(last) === -1) {
       last = names()[0];

@@ -1,6 +1,3 @@
-/* #1441 — record CRUD for the CRM app: the New-record menu, create/edit
-   modals, the row action delegation (View / Edit / Delete) and the detail
-   drawer with its activity timeline. */
 "use strict";
 (function() {
     var FORM_PARTIALS = {
@@ -11,7 +8,6 @@
         opportunity: '/suite/crm/partials/deal-form.html'
     };
 
-    // REST base per entity (campaigns are owned by botmarketing).
     var ENDPOINTS = {
         lead: '/api/crm/leads',
         deal: '/api/crm/deals',
@@ -21,7 +17,6 @@
         campaign: '/api/crm/campaigns'
     };
 
-    // Which grid refreshes after a mutation.
     var REFRESH = {
         lead: 'deals',
         deal: 'deals',
@@ -54,7 +49,6 @@
         setTimeout(function() { box.textContent = ''; }, 8000);
     }
 
-    // ── Grid refresh + sorting (#1441 C2) ──────────────────────────────────
     var gridState = {};
 
     function gridBody(grid) {
@@ -124,7 +118,6 @@
         window.reloadCrmGrid(grid);
     });
 
-    // ── Create / edit modals ───────────────────────────────────────────────
     function fillStageOptions(current) {
         var select = document.getElementById('crm-stage');
         if (!select || select.dataset.filled === '1') return;
@@ -139,7 +132,7 @@
                 select.dataset.filled = '1';
                 if (current) select.value = current;
             })
-            .catch(function() { /* the static list stays */ });
+            .catch(function() {   });
     }
 
     function setField(id, value) {
@@ -208,7 +201,6 @@
         openForm(entity, record);
     };
 
-    // New-record menu + the "New …" buttons on each view header.
     document.addEventListener('click', function(e) {
         var trigger = e.target.closest('[data-create]');
         if (!trigger) return;
@@ -216,7 +208,6 @@
         openForm(trigger.dataset.create, null);
     });
 
-    // ── Form submit ────────────────────────────────────────────────────────
     function formPayload(form) {
         var data = {};
         var numeric = ['value', 'employees_count', 'annual_revenue'];
@@ -235,9 +226,6 @@
 
     document.addEventListener('submit', function(e) {
         var form = e.target;
-        // The desktop shell wraps DOM elements, so the `id` *property* is not
-        // reliable here (it can read back as a node reference). The attribute
-        // is, and `getElementById` matches on it.
         if (!form || form.getAttribute('id') !== 'crm-record-form') return;
         e.preventDefault();
         var entity = form.dataset.entity;
@@ -248,13 +236,10 @@
         var payload = formPayload(form);
 
         if (entity === 'opportunity') {
-            // The opportunity endpoint names the record `name`, the shared
-            // deal form labels it `title`.
             payload.name = payload.title;
             delete payload.title;
         }
         if (entity === 'lead') {
-            // The lead form keeps its own field names (title/first_name/…).
             var title = (document.getElementById('leadTitle') || {}).value || '';
             var first = (document.getElementById('leadFirstName') || {}).value || '';
             var last = (document.getElementById('leadLastName') || {}).value || '';
@@ -284,7 +269,6 @@
           });
     });
 
-    // ── Detail drawer (#1441 C1) ───────────────────────────────────────────
     function openRecordDetail(entity, id) {
         var panel = document.getElementById('record-detail-panel');
         if (!panel) return;
@@ -298,8 +282,6 @@
                 panel.setAttribute('aria-live', 'polite');
                 panel.innerHTML = html;
                 if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
-                // #3080 — modules that decorate the drawer (the KYC pack) react
-                // to this event instead of being fetched server-side.
                 document.dispatchEvent(new CustomEvent('crm:record-opened', {
                     detail: { entity: entity, id: id }
                 }));
@@ -320,7 +302,6 @@
         }
     });
 
-    // Activity timeline composer → POST /api/crm/activities.
     document.addEventListener('submit', function(e) {
         var form = e.target;
         if (!form.classList || !form.classList.contains('activity-form')) return;
@@ -331,7 +312,6 @@
             activity_type: form.activity_type.value,
             subject: form.subject.value
         };
-        // crm_activities links by record type; lead/opportunity share the column.
         if (entity === 'contact') payload.contact_id = id;
         else if (entity === 'account') payload.account_id = id;
         else if (entity === 'opportunity') payload.opportunity_id = id;
@@ -350,13 +330,7 @@
           });
     });
 
-    // #2313 — the lost reason lives on the record form (input#crm-lost-reason,
-    // name="lost_reason"), which the shared submit below persists with the rest
-    // of the record. The former click handler here targeted #record-lost-reason
-    // and a [data-action="save-lost-reason"] button that no HTML ever shipped,
-    // so it could only ever throw.
 
-    // ── Row actions (View / Edit / Delete) ─────────────────────────────────
     function fetchRecord(entity, id) {
         var base = ENDPOINTS[entity];
         if (!base) return Promise.resolve(null);
@@ -378,7 +352,6 @@
             openRecordDetail(entity, id);
         } else if (action === 'edit') {
             e.preventDefault();
-            // Campaigns have their own editor (crm-bulk.js).
             if (!FORM_PARTIALS[entity]) return;
             fetchRecord(entity, id).then(function(record) {
                 if (record) openForm(entity === 'lead' ? 'deal' : entity, record);

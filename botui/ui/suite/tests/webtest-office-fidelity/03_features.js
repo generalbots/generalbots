@@ -1,11 +1,3 @@
-/**
- * Structural feature extraction and scoring for OOXML packages (#2457).
- *
- * Mirrors the fixed feature schema of bottest/tools/fidelity/fx_extract.py so
- * this offline browser-side harness and the Python CI comparator reason about
- * the same features. Elements are matched by local name, never by namespace
- * prefix, exactly as the Python extractor does.
- */
 "use strict";
 
 var zip = require("./02_zip");
@@ -112,7 +104,6 @@ function scoreText(before, after) {
   return union ? (hits / union) : 0;
 }
 
-/** Deterministic per-feature score; 'dropped' is never silently ignored. */
 function scoreVectors(before, after, kind) {
   var features = FEATURES[kind] || [];
   var rows = [];

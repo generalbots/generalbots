@@ -1,22 +1,3 @@
-/**
- * #2452 — deterministic static coverage for the SHIPPED role-based export ACL
- * gate (botserver/crates/botdocs/src/handlers_api/export_acl.rs + export.rs):
- *   (a) the shared loader authorizes BEFORE any document bytes are read,
- *       rendered or audited, and all six export formats go through it;
- *   (b) a denial is the typed `docs_acl_denied` 403 with a stable, non-sensitive
- *       reason and never the document body/id/identity, and every unresolved
- *       store/role path fails closed;
- *   (c) three deterministic unit tests ship (editor success, viewer denial,
- *       unresolved role) and the IP-aware access audit stays on all success
- *       paths.
- *
- * All assertions are literal substrings of production source. Nothing is
- * executed, no server, no browser, no cargo, no network. NON-VACUITY: each case
- * first proves the real gate/handler/test artifacts ship and that the extracted
- * source span is non-empty; formating checks use strict ordering, so removing
- * `export_decision` or moving it after `load_document_from_drive` makes the
- * case FAIL.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -36,13 +17,11 @@ var RENDER = {
 var LOAD_CALL = "let doc = load_export_document(&state, &user, &query).await?;";
 var GATE_CALL = "let decision = export_decision(state, user, &query.id);";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(h.readRepo(relPath).indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function between(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -53,19 +32,16 @@ function between(src, startMarker, endMarker) {
   return span;
 }
 
-/** Literal substring assertion on an already-read source span. */
 function spanHas(span, needle, msg) {
   h.assert(span.indexOf(needle) !== -1,
     (msg || "span must contain") + " <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Assert a token is absent from a span (the non-disclosure assertion). */
 function spanLacks(span, needle, msg) {
   h.assert(span.indexOf(needle) === -1,
     (msg || "span must lack") + " found <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(span, before, after, msg) {
   var b = span.indexOf(before);
   var a = span.indexOf(after);
@@ -74,7 +50,6 @@ function ordered(span, before, after, msg) {
     "> in <" + span.slice(0, 160) + ">");
 }
 
-/** Start offsets of the seven top-level handlers/loader, in shipped order. */
 function handlerBoundaries(src) {
   var names = [
     "pub async fn handle_export_pdf(",
@@ -97,17 +72,13 @@ function handlerBoundaries(src) {
   return positions.concat([src.length]);
 }
 
-// (a) The shared loader authorizes before any load/render/audit, and every one
-//     of the six export handlers funnels through that single gated loader.
 h.staticTest("#2452 export ACL gate precedes load/render/audit in the shared loader and covers all six formats", function () {
   var src = h.readRepo(EXPORT);
 
-  // Non-vacuity: the shared loader and its gate call really ship.
   contains(EXPORT, "async fn load_export_document(", "shared export loader is shipped");
   contains(EXPORT, GATE_CALL, "export ACL gate call is shipped");
   contains(ACL, "pub(super) fn export_decision(", "export decision primitive is shipped");
 
-  // All six handlers call the one gated loader (no format bypasses the gate).
   var loadCalls = src.split(LOAD_CALL).length - 1;
   h.assertEqual(loadCalls, 6, "all six export handlers must call the shared gated loader");
 
@@ -124,8 +95,6 @@ h.staticTest("#2452 export ACL gate precedes load/render/audit in the shared loa
       fmt + " gate must precede the access audit");
   });
 
-  // Strict ordering inside the shared loader: the decision happens before any
-  // document bytes (or the DLP redaction of those bytes) are read.
   var loader = between(src, "async fn load_export_document(", "pub async fn handle_export_md(");
   spanHas(loader, GATE_CALL, "loader calls the export decision");
   spanHas(loader, "if !decision.is_allowed() {", "loader short-circuits on denial");
@@ -135,12 +104,9 @@ h.staticTest("#2452 export ACL gate precedes load/render/audit in the shared loa
     "denial must be returned from the gate, not after the load");
 });
 
-// (b) A refusal is typed 403 / docs_acl_denied with a stable reason token and
-//     no object payload or identity, and unresolved store/role paths deny.
 h.staticTest("#2452 export denial is a typed docs_acl_denied 403 with a stable reason, no document data, and fails closed", function () {
   var aclSrc = h.readRepo(ACL);
 
-  // Non-vacuity: the decision and denial primitives really ship.
   contains(ACL, "pub(super) fn export_decision(", "export decision is shipped");
   contains(ACL, "fn decide_export(", "pure export decision is shipped");
   contains(ACL, "decide(&principal, Action::Export, acl, now)",
@@ -155,19 +121,15 @@ h.staticTest("#2452 export denial is a typed docs_acl_denied 403 with a stable r
   spanHas(denial, '"error": "Document not found or access denied"',
     "denial error text is generic, never the object body");
 
-  // No document id, body, owner or caller identity can appear in the refusal.
   ["doc.id", ".id", "content", "body", "grantee", "display_name", "owner", "email"].forEach(function (token) {
     spanLacks(denial, token, "denial must not leak <" + token + ">");
   });
 
-  // The reason vocabulary is a closed, stable set in reason_code.
   var reasons = between(aclSrc, "fn reason_code(", "/// Non-sensitive reason token for logging");
   ["insufficient-role", "no-grant", "no-identity", "cross-tenant"].forEach(function (token) {
     spanHas(reasons, '"' + token + '"', "stable reason <" + token + "> is defined");
   });
 
-  // Fail closed: unknown persisted roles, store errors and a missing grant all
-  // deny without any document access.
   contains(ACL, "fn policy_role(role: &str) -> Option<Role> {", "role parser is shipped");
   contains(ACL, "let role = policy_role(&row.role)?;", "unknown role aborts projection");
   contains(ACL, "fn load_acl(", "ACL loader is shipped");
@@ -178,8 +140,6 @@ h.staticTest("#2452 export denial is a typed docs_acl_denied 403 with a stable r
     "unresolved role fails closed with NoGrant");
 });
 
-// (c) Three deterministic tests cover editor success, viewer denial and an
-//     unresolved role; the IP-aware success-path audit is preserved.
 h.staticTest("#2452 three deterministic export-ACL tests ship (viewer denial + unresolved role) and IP threading stays on all success paths", function () {
   var aclSrc = h.readRepo(ACL);
   var tests = aclSrc.slice(aclSrc.indexOf("#[cfg(test)]"));
@@ -209,8 +169,6 @@ h.staticTest("#2452 three deterministic export-ACL tests ship (viewer denial + u
   spanHas(unresolved, 'denial_code(decision.reason()), "no-grant"',
     "a foreign caller with no grant is denied");
 
-  // The #2448 IP-aware access audit still runs on every success path; a denial
-  // returns from the gate before any of this code is reached.
   var src = h.readRepo(EXPORT);
   var ips = src.split("let client_ip = addr.ip().to_string();").length - 1;
   h.assertEqual(ips, 6, "all six success paths must thread the client IP");

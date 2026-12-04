@@ -1,4 +1,3 @@
-/* First-run wizard — install row names and states, and the failure notice. */
 (function () {
   "use strict";
 
@@ -6,21 +5,15 @@
   var B = App.B, esc = App.esc, t = App.t, state = App.state;
   var INSTALL_STEP = 7;
 
-  /* The provisioner announces internal ids (vault, tables, llm-config,
-     components, botserver…); the row shows the translated name. */
   function componentName(component) {
     var id = component && component.id ? component.id : "";
     var key = "install.comp." + id;
     var translated = t(key);
     if (translated !== key) { return translated; }
     if (component && component.label) { return component.label; }
-    /* Never show a raw internal id to the user; fall back to a neutral label. */
     return t("install.comp.unknown");
   }
 
-  /* What the row says, read from the provisioner's progress messages. It
-     installs from the bundled files and never reports a download, so
-     "downloading" shows only when a message really says so. */
   function rowState(entry) {
     if (!entry) { return t("install.row.pending"); }
     var message = String(entry.message || "");
@@ -51,8 +44,6 @@
     return id;
   }
 
-  /* The row a failure belongs to: the id it names, else a row already
-     marked failed, else the row that was in progress when it arrived. */
   function failureRowId(componentId) {
     if (componentId) { return componentId; }
     var id = failedComponentId(state.provisioning.components);
@@ -63,8 +54,6 @@
     return id;
   }
 
-  /* The shell reports start failures in English; the recognisable ones are
-     told in the page's language with their details filled in. */
   var REASONS = [
     [/port (\d+) is already in use by (\S+?)\.?(?=\s|$)/i, function (m) { return t("install.reason.port", { port: m[1], process: m[2].trim() }); }],
     [/exit(?:ed)?(?: with)?(?: exit)? (?:code|status)[ :]*(-?\d+)/i, function (m) { return t("install.reason.exit", { code: m[1] }); }],
@@ -88,9 +77,6 @@
     if (box) { box.innerHTML = ""; box.className = "note err"; }
   }
 
-  /* A failure ends the run at whatever step it arrives: the install step
-     comes back with the message, the step that stopped, the log folder and
-     the actions to retry or open the logs. */
   function showProvisionError(message, componentId) {
     var reason = String(message || t("nav.unknown"));
     var rowId = failureRowId(componentId || state.provisioning.failedId);
@@ -106,8 +92,6 @@
     App.say(t("install.failed-title") + ". " + (explainReason(reason) || reason));
   }
 
-  /* Paints the failure kept in state; the install step calls it again
-     after a re-render (language change, coming back to the step). */
   function paintFailure() {
     var reason = state.provisioning.failed;
     var componentId = state.provisioning.failedId;

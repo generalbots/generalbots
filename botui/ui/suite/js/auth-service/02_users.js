@@ -151,8 +151,6 @@
     },
 
     handleTokenExpired() {
-      // Already on a login page? Redirecting would nest
-      // login?expired=1&redirect=<itself> into an infinite loop.
       if (
         window.location.pathname === "/login" ||
         window.location.pathname.startsWith("/auth/")
@@ -162,8 +160,6 @@
       this.clearAuth();
       this.emit("tokenExpired");
 
-      // Full URL, not pathname: a relative redirect would resolve against
-      // the login host after auth and bounce back to login (login loop).
       if (!window.location.pathname.startsWith("/auth/")) {
         window.location.href =
           (window.GB_LOGIN_URL || "/login") + "?expired=1&redirect=" +

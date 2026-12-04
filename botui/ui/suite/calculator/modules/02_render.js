@@ -1,7 +1,5 @@
 "use strict";
 
-// Calculator app rendering (suite/calculator). Reads window.GBCalc state,
-// draws keypad grids, screen, history and the unit converter.
 
 (function (app) {
   var engine = window.GBCalcEngine;
@@ -55,7 +53,6 @@
     }
   };
 
-  // Preview-only refresh: keeps the input caret untouched while typing.
   app.updatePreview = function () {
     var box = root();
     if (!box) return;
@@ -68,7 +65,7 @@
       var value = engine.evaluate(app.state.expr, { angle: app.state.angle });
       preview.textContent = "= " + engine.format(value);
       app.state.lastResult = value;
-    } catch (e) { /* incomplete expression: no preview */ }
+    } catch (e) {   }
   };
 
   app.renderPads = function () {
@@ -150,7 +147,6 @@
     });
   };
 
-  // ── Converter ────────────────────────────────────────────────
 
   function convertTemperature(value, from, to) {
     var celsius;

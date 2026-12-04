@@ -1,6 +1,4 @@
 "use strict";
-/* #2537 - accessible segment dialog: role=dialog, focus trap, Esc, focus
-   restore, inline validation, no native alert/confirm/prompt. */
 (function (global) {
   var ns = global.GBSegments;
   if (!ns) return;
@@ -236,7 +234,6 @@
     if (typeof global.GBListsRefresh === "function") {
       ns.attachListsApp({ refresh: global.GBListsRefresh });
     }
-    // HTMX can re-swap the fragment; rewire only when the nodes changed.
     if (listening && ns.dialogNodes && ns.dialogNodes.backdrop === backdrop() && ns.dialogNodes.dialog === dialog()) return;
     listening = false;
     ns.dialogNodes = { backdrop: backdrop(), dialog: dialog() };

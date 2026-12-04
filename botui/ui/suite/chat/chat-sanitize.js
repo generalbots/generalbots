@@ -1,23 +1,3 @@
-/* #2354 / #2743 — the single, versioned sanitizer for model-authored HTML.
- *
- * Bot output is untrusted: a KB document, a web-search result, an inbound
- * email, a tool OUTPUT or a prompt injection can make the model emit markup.
- * It used to be handed to `innerHTML` (and `<script>` re-executed with
- * `new Function`) in the suite origin, where a persisted live bearer token
- * could be exfiltrated — a stored-XSS to account-takeover chain.
- *
- * Every inline render path runs the parsed markdown through
- * `GBSanitize.html()` first. Interactive code belongs in the artifact iframe
- * (`messages/40_artifact.js`, sandbox without allow-same-origin), never in the
- * chat document.
- *
- * #2743 — the policy is now an ALLOWLIST with an explicit version (mirrored in
- * chat/sanitize-manifest.json). Parse -> clean -> serialize -> re-parse is the
- * mutation-XSS exposure class, so html() re-sanitizes until the serialized
- * string is a fixed point of the parser; a payload that never converges fails
- * closed to escaped text. `GBSanitize.selfTest()` runs the mXSS corpus in a
- * real DOM; the Node corpus test checks the same policy decisions offline.
- */
 var GBSanitize = window.GBSanitize || (function () {
   "use strict";
 
@@ -32,8 +12,6 @@ var GBSanitize = window.GBSanitize || (function () {
     return out;
   }
 
-  // Tags kept in the HTML namespace. Anything not listed here is either
-  // unwrapped (unknown inline chrome) or removed with its subtree (DROP_TREE).
   var ALLOWED_TAGS = setOf([
     "a", "abbr", "b", "blockquote", "br", "caption", "cite", "code", "col",
     "colgroup", "dd", "del", "details", "div", "dl", "dt", "em", "figcaption",
@@ -43,16 +21,12 @@ var GBSanitize = window.GBSanitize || (function () {
     "td", "tfoot", "th", "thead", "time", "tr", "u", "ul", "var", "wbr",
   ]);
 
-  // MathML is a separate namespace, not HTML: checking namespaceURI as well as
-  // localName is what closes namespace-confusion payloads (<svg><p>, mglyph).
   var ALLOWED_MATH_TAGS = setOf([
     "math", "semantics", "annotation", "mrow", "mi", "mn", "mo", "mtext",
     "mspace", "mfrac", "msqrt", "msup", "msub", "msubsup", "munder", "mover",
     "munderover", "mpadded", "mstyle", "menclose", "mtable", "mtr", "mtd",
   ]);
 
-  // Removed WITH their content: raw-text parsers and foreign-content gadgets
-  // that mutate once the serialized string is re-parsed into the live bubble.
   var DROP_TREE = setOf([
     "script", "style", "iframe", "frame", "frameset", "object", "embed",
     "applet", "link", "meta", "base", "form", "input", "button", "select",
@@ -66,8 +40,6 @@ var GBSanitize = window.GBSanitize || (function () {
     "data", "srcset", "srcdoc", "xlink:href",
   ]);
 
-  // Attributes kept on allowed elements. `id`/`name` are deliberately absent:
-  // they are DOM-clobbering gadgets against globals such as window.GBLiveArtifact.
   var ALLOWED_ATTRS = setOf([
     "class", "title", "role", "dir", "lang", "alt", "width", "height",
     "loading", "colspan", "rowspan", "align", "start", "reversed", "href",
@@ -98,8 +70,6 @@ var GBSanitize = window.GBSanitize || (function () {
     var val = stripControls(value);
     if (!val) return true;
     if (/^(javascript|vbscript|livescript|data):/.test(val)) {
-      // Inert raster images only: data:text/html and data:image/svg+xml can
-      // carry script when opened as a document.
       return /^data:image\/(png|jpe?g|gif|webp|bmp)[;,]/.test(val);
     }
     if (/^(blob|filesystem|about|chrome|resource|view-source):/.test(val)) return false;
@@ -169,8 +139,6 @@ var GBSanitize = window.GBSanitize || (function () {
     return tpl.innerHTML;
   }
 
-  // A fixed point means the string the caller assigns to innerHTML re-parses
-  // to exactly the DOM we sanitized. Non-convergent input fails closed.
   function html(input) {
     var raw = String(input == null ? "" : input);
     var current = raw;
@@ -183,7 +151,6 @@ var GBSanitize = window.GBSanitize || (function () {
     return escapeText(raw);
   }
 
-  // An inert DOM has no element or attribute that the policy would reject.
   function inertIssues(output) {
     var issues = [];
     var tpl = document.createElement("template");
@@ -205,8 +172,6 @@ var GBSanitize = window.GBSanitize || (function () {
     return issues;
   }
 
-  // XSS / mXSS corpus. `nodes`, `attrs` and `urls` are the offline policy
-  // expectations; `html` is the browser payload exercised by selfTest().
   var XSS_CORPUS = [
     { id: "script", category: "element", html: "<script>alert(1)</script>", nodes: ["script"] },
     { id: "img-handler", category: "event-handler", html: '<img src=x onerror="alert(1)">', attrs: ["onerror"] },

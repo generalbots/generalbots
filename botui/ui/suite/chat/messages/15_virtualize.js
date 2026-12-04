@@ -1,22 +1,16 @@
-/* Chat transcript virtualization/windowing (#2229).
- * Keeps long sessions in memory but renders only a window of message nodes
- * around the viewport so the transcript stays fast. Messages outside the
- * window are replaced by height-preserving placeholders and restored on scroll.
- * Minimal/safe: does not change message creation, streaming, or persistence —
- * only DOM presence of offscreen .message nodes is windowed. */
 "use strict";
 
 (function () {
   var V = (window.GBChatVirtual = window.GBChatVirtual || {});
-  var ENABLE_AT = 120;      // start windowing above this many messages
-  var WINDOW = 80;          // nominal messages to keep around viewport
-  var BUFFER = 20;          // extra messages above/below viewport window
-  var MAX_LIVE = 140;       // hard cap to keep DOM bounded
+  var ENABLE_AT = 120;       
+  var WINDOW = 80;           
+  var BUFFER = 20;           
+  var MAX_LIVE = 140;        
 
   var state = {
     container: null,
     enabled: false,
-    items: [],              // { el, h, placeholder, live }
+    items: [],               
     raf: 0,
     ro: null,
     scrollBound: false,
@@ -55,14 +49,12 @@
       if (typeof ChatState !== "undefined" && ChatState.streamingMessageId &&
           it.el.id === ChatState.streamingMessageId) return true;
       if (it.el.getAttribute && it.el.getAttribute("data-gb-vpin") === "1") return true;
-      // Keep actively streaming/updating node live to avoid breaking getElementById consumers.
       if (it.el.id && /^streaming-/.test(it.el.id)) return true;
     } catch (e) { window.gbLogError ? gbLogError(e, "isPinned") : console.error("isPinned", e); }
     return false;
   }
 
   function compactItems() {
-    // Drop tracked nodes that were removed from the transcript externally.
     if (!state.container) return;
     var c = state.container;
     var changed = false;
@@ -106,16 +98,11 @@
     if (!el || !isMessageNode(el)) return;
     if (!state.container) V.init(document.getElementById("messages"));
     if (!state.container) return;
-    // During batched history replay, messages are appended to a DocumentFragment
-    // (ChatState.appendTarget) and the caller performs a full registerAll/rebuild
-    // once attached — skip incremental registration to avoid stale/off-container
-    // entries and redundant scheduling.
     try {
       if (typeof ChatState !== "undefined" && ChatState.appendTarget && el.parentNode === ChatState.appendTarget) {
         return;
       }
     } catch (e) { window.gbLogError ? gbLogError(e, "register") : console.error("register", e); }
-    // Dedup by identity (cheap tail check covers append-heavy path).
     for (var i = state.items.length - 1; i >= 0 && i >= state.items.length - 8; i--) {
       if (state.items[i].el === el) return;
     }
@@ -141,7 +128,6 @@
   };
 
   V.clear = function () {
-    // Materialize tracked items before external clears/rebuilds when possible.
     try {
       if (state.enabled && state.container) V.materializeRange(0, state.items.length);
     } catch (e) { window.gbLogError ? gbLogError(e, "clear") : console.error("clear", e); }
@@ -153,7 +139,6 @@
     if (state.items.length < ENABLE_AT) return;
     if (!state.container) V.init(document.getElementById("messages"));
     if (!state.container) return;
-    // Avoid enabling mid-batch during history replay; afterHistoryRender finalizes.
     if (typeof ChatState !== "undefined" && ChatState.suppressPersist) return;
     state.enabled = true;
     V.schedule();
@@ -188,15 +173,12 @@
     start = Math.max(0, start - BUFFER);
     end = Math.min(n, end + BUFFER);
 
-    // Keep live set bounded.
     if (end - start > MAX_LIVE) {
       var distBottom = c.scrollHeight - c.scrollTop - c.clientHeight;
       if (distBottom < 300) start = Math.max(0, end - MAX_LIVE);
       else end = Math.min(n, start + MAX_LIVE);
     }
 
-    // When near bottom (common live-chat case), bias window to tail so latest
-    // messages, streaming updates, and auto-follow behavior remain intact.
     var dist = c.scrollHeight - c.scrollTop - c.clientHeight;
     if (dist < 300) {
       start = Math.max(0, n - Math.min(WINDOW + BUFFER, MAX_LIVE));
@@ -229,7 +211,6 @@
           it.placeholder = null;
           if (state.ro) try { state.ro.observe(it.el); } catch (e3) { window.gbLogError ? gbLogError(e3, "materializeRange") : console.error("materializeRange", e3); }
         } else if (!it.el.isConnected || !c.contains(it.el)) {
-          // Unexpected DOM loss; drop logical liveness so range logic can recover.
           it.live = false;
         }
       } else {
@@ -251,7 +232,6 @@
             it.live = false;
           }
         } else if (it.placeholder && it.placeholder.parentNode === c) {
-          // Keep placeholder height in sync with best-known height.
           var hh = (it.h || 48);
           if (parseInt(it.placeholder.style.height, 10) !== hh) it.placeholder.style.height = hh + "px";
         }
@@ -264,7 +244,6 @@
     var c = state.container;
     compactItems();
     if (state.items.length < ENABLE_AT) {
-      // Fell below threshold (e.g. clear/rebuild races) — keep everything live.
       V.materializeRange(0, state.items.length);
       c.dataset.gbVirtual = "0";
       c.dataset.gbVirtualTotal = String(state.items.length);
@@ -273,7 +252,6 @@
       return;
     }
 
-    // Refresh cached heights from live items.
     for (var j = 0; j < state.items.length; j++) {
       var it = state.items[j];
       if (it && it.live && it.el && it.el.isConnected) {
@@ -284,8 +262,6 @@
 
     var r = findRange();
 
-    // Anchor-based scroll compensation: keep the viewport's first visible live
-    // message stable across detach/attach so reading position does not jump.
     var anchor = null, anchorTop = 0;
     var crect = c.getBoundingClientRect();
     for (var a = 0; a < state.items.length; a++) {
@@ -327,7 +303,6 @@
     if (state.items.length >= ENABLE_AT) {
       state.enabled = true;
       V.schedule();
-      // Re-run after layout settles (fonts/media/heights) to stabilize anchors.
       setTimeout(function () { V.schedule(); }, 120);
       setTimeout(function () { V.schedule(); }, 500);
     } else {
@@ -353,7 +328,6 @@
     if (!id) return null;
     var el = document.getElementById(id);
     if (el) return el;
-    // Search tracked items (including detached ones).
     for (var i = 0; i < state.items.length; i++) {
       var it = state.items[i];
       if (it && it.el && it.el.id === id) {

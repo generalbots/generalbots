@@ -1,15 +1,4 @@
 "use strict";
-/* Window fullscreen (#2104) — zero-dependency unit test.
- * run: node tests/window_fullscreen.test.js
- *
- * Desktop windows only offered minimize/maximize/close, so a user had to
- * resize by hand to read a large app. These assertions pin the new contract:
- * the button and F11 toggle a real fullscreen (Fullscreen API in the browser,
- * the Tauri window API in the desktop shell), the CSS fallback covers the
- * taskbar when the API is missing, Escape leaves first, the icon/tooltip
- * follow the platform (fullscreenchange), keys are ignored while typing, and
- * fixed popups keep no fullscreen at all.
- */
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
@@ -24,7 +13,6 @@ function check(condition, label) {
   else { failed++; console.error("FAIL " + label); }
 }
 
-/* ── minimal DOM ─────────────────────────────────────────────────────────── */
 
 function makeDot() {
   const attrs = {};
@@ -78,7 +66,6 @@ function keyEvent(key, target, extra) {
   }, extra || {});
 }
 
-/* ── sandbox ─────────────────────────────────────────────────────────────── */
 
 const sandbox = { console, Date, Promise, JSON };
 sandbox.window = {
@@ -109,10 +96,9 @@ sandbox.window.__GBWindowManager = WM;
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(SRC, "utf8"), sandbox, { filename: "08_fullscreen.js" });
 
-/* ── fixtures ────────────────────────────────────────────────────────────── */
 
 const wm = new WM.WindowManager();
-sandbox.window.WindowManager = wm; // 99_init.js publishes the singleton
+sandbox.window.WindowManager = wm;  
 const chatEl = makeWindowEl("chat", { fullscreenApi: true });
 const notesEl = makeWindowEl("notes");
 wm.openWindows = [
@@ -128,7 +114,6 @@ function apiPath() {
   delete sandbox.window.__TAURI__;
 }
 
-/* ── 1. Fullscreen API path (browser) ───────────────────────────────────── */
 
 apiPath();
 wm.toggleFullscreen("chat");
@@ -149,7 +134,6 @@ wm.toggleFullscreen("chat");
 check(wm.isFullscreen("chat") === false, "api: the button toggles back out");
 check(chatEl.dot.getAttribute("title") === "Fullscreen", "api: tooltip restored on exit");
 
-/* ── 2. CSS fallback (no Fullscreen API) ────────────────────────────────── */
 
 wm.toggleFullscreen("notes");
 check(notesEl.classes.has("window-fullscreen-fallback"),
@@ -158,7 +142,6 @@ check(wm.isFullscreen("notes") === true, "fallback: the window reports fullscree
 check(notesEl.dot.getAttribute("data-i18n-title") === "window-exit-fullscreen",
   "fallback: the control shows the exit state");
 
-/* ── 3. one fullscreen window at a time ─────────────────────────────────── */
 
 apiPath();
 wm.toggleFullscreen("chat");
@@ -167,7 +150,6 @@ check(wm.isFullscreen("chat") === true && wm.isFullscreen("notes") === false,
 check(notesEl.dot.getAttribute("title") === "Fullscreen", "single: the released control resets");
 wm.toggleFullscreen("chat");
 
-/* ── 4. Tauri desktop path (OS window) ──────────────────────────────────── */
 
 const osCalls = [];
 sandbox.window.__TAURI__ = {
@@ -188,7 +170,6 @@ check(osCalls[1] === false, "desktop: the OS window is released on exit");
 check(!notesEl.classes.has("window-fullscreen-fallback"), "desktop: the desktop chrome returns");
 apiPath();
 
-/* ── 5. keys ─────────────────────────────────────────────────────────────── */
 
 wm.toggleFullscreen("notes");
 const f11 = keyEvent("F11");
@@ -218,17 +199,15 @@ fire("keydown", escape);
 check(wm.isFullscreen("notes") === false, "keys: Escape leaves fullscreen");
 check(escape.defaultPrevented === true, "keys: Escape is consumed so modals do not also close");
 
-/* ── 6. platform-side exit (fullscreenchange) ───────────────────────────── */
 
 apiPath();
 wm.toggleFullscreen("chat");
-sandbox.document.fullscreenElement = null; // the UA dropped it (Esc/gesture)
+sandbox.document.fullscreenElement = null;  
 fire("fullscreenchange", {});
 check(wm.openWindows[0].isFullscreen === false, "sync: a platform exit clears the flag");
 check(chatEl.dot.getAttribute("title") === "Fullscreen", "sync: the control follows the exit");
 check(!chatEl.classes.has("window-fullscreen-active"), "sync: the active class is removed");
 
-/* ── 7. fixed popups keep no fullscreen ─────────────────────────────────── */
 
 wm.toggleFullscreen("vibe-newproject");
 check(wm.openWindows[3].isFullscreen === false, "popup: noMaximize windows refuse fullscreen");

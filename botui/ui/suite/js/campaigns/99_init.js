@@ -53,10 +53,6 @@ function initCampStudio() {
   window.CampStudio.monitor.load();
 }
 
-// #3186 — the desktop shell injects these modules asynchronously (htmx
-// re-creates every <script>), so this file can be evaluated before the modules
-// it binds to. Wait for the CampStudio contract (up to ~5 s) instead of
-// throwing "Cannot read properties of undefined" and leaving the studio inert.
 function campStudioReady() {
   var cs = window.CampStudio;
   return !!cs && !!cs.state && !!cs.events && !!cs.api && !!cs.preview && !!cs.actions && !!cs.monitor;

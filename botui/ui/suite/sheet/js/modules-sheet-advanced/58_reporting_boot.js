@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets print, reporting and scheduled delivery (#2438) — tab shell, toolbar
- * wiring and public facade. Every tab is local-only; boot never contacts the
- * server and never claims a real PDF, schedule, delivery or workbook save. */
 
 (function () {
   var C = window.SheetReportingCore;

@@ -1,7 +1,5 @@
-/* Drive Module v2.0 — 98 File Actions (extended operations) */
 "use strict";
 
-// ── Extended file operations (enterprise drive) ─────────────────────────
 
 function driveT(key, fallback, params) {
   return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -127,12 +125,6 @@ function uploadClipboardFiles(fileList) {
     });
 }
 
-// #3033 / #3031 — Shared folder grant.
-// `POST /api/files/share` already persists a `drive_shares` row keyed by
-// (owner, recipient, bucket, path) with permission `read` or `write`; the
-// modal used to be a "coming soon" placeholder, so no recipient could ever be
-// added from the UI. The form below records the real grant and reports the
-// permission the recipient will see in their Shared tab.
 function shareFolder(path, bucket) {
     var folderName = path.split("/").pop() || "folder";
     var modal = document.getElementById("share-folder-modal");

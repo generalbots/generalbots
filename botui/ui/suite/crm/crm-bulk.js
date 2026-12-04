@@ -1,5 +1,3 @@
-/* #1441 P2/#1450/#1456 — bulk selection, CSV import/export and the audit
-   drawer across the Leads/Opportunities, Deals and Contacts grids. */
 "use strict";
 (function() {
     function headers(json) {
@@ -66,9 +64,6 @@
 
     function gridForCheckbox(el) {
         if (!el || el.type !== 'checkbox') return null;
-        // The "select all" control lives in the header, outside any tbody.
-        // Compare the `id` attribute: element wrappers in the desktop shell
-        // make the `id` property unreliable.
         var elId = el.getAttribute ? el.getAttribute('id') : null;
         var headerMatch = Object.keys(GRIDS).filter(function(g) { return GRIDS[g].all === elId; });
         if (headerMatch[0]) return headerMatch[0];
@@ -99,10 +94,6 @@
           });
     }
 
-    // #2313 — the loss reason is CRM gold: churn analysis, win-back campaigns
-    // and pricing decisions all read it. It is recorded only when a human picks
-    // it explicitly; the old flow pre-filled a native dialog with "price", so
-    // every user who pressed Enter wrote a reason nobody chose.
     var LOST_REASONS = [
         { value: 'price', label: 'Price / budget' },
         { value: 'competitor', label: 'Lost to a competitor' },
@@ -119,8 +110,6 @@
         return value;
     }
 
-    // Reuses the app's own #crm-modal, so this works in the desktop shell where
-    // native dialogs are blocked.
     function askLostReason(onPick) {
         var modal = document.getElementById('crm-modal');
         var content = document.getElementById('crm-modal-content');
@@ -171,7 +160,7 @@
         if (!ids.length) { notice('opportunities', 'Select rows first'); return; }
         if (won === false && !lostReason) {
             askLostReason(function (reason) {
-                if (!reason) return; // cancelled — nothing is written
+                if (!reason) return;  
                 closeOpportunities(false, reason);
             });
             return;
@@ -213,7 +202,6 @@
         }
     }
 
-    // Opportunities grid
     onClick('opps-bulk-stage-btn', function() {
         var stage = document.getElementById('opps-bulk-stage').value;
         bulk('opportunities', 'stage', { stage: stage });
@@ -226,7 +214,6 @@
         });
     });
 
-    // Deals grid
     onClick('deals-bulk-stage-btn', function() { bulk('deals', 'stage', { stage: 'won' }); });
     onClick('deals-bulk-delete-btn', function() {
         gbConfirm('Delete the selected deals? This is recorded in the audit trail.', function() {
@@ -234,7 +221,6 @@
         });
     });
 
-    // Contacts grid
     onClick('contacts-bulk-delete-btn', function() {
         var ids = selectedIds('contacts');
         if (!ids.length) { notice('contacts', 'Select rows first'); return; }
@@ -258,7 +244,6 @@
         });
     });
 
-    // ── CSV export / import (dry-run first, #1456) ─────────────────────────
     function exportCsv(grid, endpoint, filename) {
         fetch(endpoint, { headers: headers() })
             .then(function(resp) {

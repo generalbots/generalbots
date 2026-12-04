@@ -7,11 +7,9 @@
         return p.project || qs.get("project") || "";
     }
 
-    // JSON POST helper consistent with the rest of the suite.
     function api(url, opts) {
         opts = opts || {};
         var headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
-        // Bearer token so the project-files endpoints accept the read/write.
         var token = "";
         if (window.getGBAccessToken) { token = window.getGBAccessToken() || ""; }
         if (!token) token = window.localStorage.getItem("gb-access-token") || "";
@@ -25,7 +23,6 @@
         }).then(function (r) { return r.json(); });
     }
 
-    // Map a project.draw design element to the canvas-app element shape.
     function loadProjectDraw() {
         var pid = currentProjectId();
         if (!pid || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) return;
@@ -35,9 +32,6 @@
                 if (!d || !d.content) return;
                 var parsed;
                 try { parsed = JSON.parse(d.content); } catch (e) { return; }
-                // Render the LLM-generated architecture SVG as a non-interactive
-                // background so the user sees the diagram and can draw on top of
-                // it; the interactive canvas sits transparent above it.
                 var bg = document.getElementById("canvas-bg-svg");
                 if (parsed.generated && parsed.generated.svg) {
                     if (bg) bg.innerHTML = parsed.generated.svg;
@@ -51,33 +45,25 @@
 
                 var items = Array.isArray(parsed.elements) ? parsed.elements : [];
                 if (!items.length) return;
-                // Push saved design elements into the live canvas via the app API.
                 var app = window._canvasApp;
                 if (app && typeof app.appendCanvasElements === "function") {
                     app.appendCanvasElements(items.map(toCanvasElement).filter(Boolean));
                 }
             })
-            .catch(function () { /* no project.draw yet — blank canvas */ });
+            .catch(function () {   });
     }
 
-    // #1408 — a finished Vibe agent run may have rewritten project.draw;
-    // reset the canvas and reload it so the open Canvas reflects the change.
     document.addEventListener('gb:vibe-app-refresh', function () {
         var app = window._canvasApp;
         if (app && typeof app.clearCanvas === 'function') app.clearCanvas();
         loadProjectDraw();
     });
 
-    // Persist current elements back to project.draw at the project root.
     function saveProjectDraw() {
         var pid = currentProjectId();
         if (!pid || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) return;
         var app = window._canvasApp;
         var els = app && typeof app.getCanvasElements === "function" ? app.getCanvasElements() : [];
-        // Keep the full canvas geometry (#1713): the old mapping collapsed
-        // every element to text|rectangle, so ellipses/lines/polylines/images
-        // came back as boxes on the next open. `w`/`h` stay for the Vibe
-        // design tools that read the legacy shape.
         var designElements = els.map(function (el) {
             var design = {
                 id: el.id,
@@ -116,8 +102,6 @@
             });
     }
 
-    // Bridge into the native canvas app: after boot + load, sync the drawn
-    // elements to project.draw on every save/undo/redo/clear.
     var origSave = window._canvasApp && window._canvasApp.saveCanvas;
     var origClear = window._canvasApp && window._canvasApp.clearCanvas;
     var origUndo = window._canvasApp && window._canvasApp.undo;
@@ -153,7 +137,6 @@
         window.saveProjectDraw = saveProjectDraw;
     }
 
-    // Boot once the canvas is mounted.
     (function waitBoot() {
         if (document.getElementById("main-canvas")) {
             loadProjectDraw();

@@ -1,18 +1,12 @@
 "use strict";
-/**
- * 99_init.js - Bootstrap the assistant shell.
- */
 
 (function () {
     var A = window.GBAssistant;
 
-    /* The desktop shell closes its splash when this fragment appears. It is
-       stamped a few seconds after load as well, so a boot that stops early
-       never leaves the splash in front of the window. */
     function signalBootReady() {
         if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
             try { window.history.replaceState(null, "", "#gb-boot-ready"); }
-            catch (e) { /* history unavailable */ }
+            catch (e) {   }
         }
     }
     window.addEventListener("load", function () {
@@ -32,24 +26,20 @@
                 if (A.loadModels) { await A.loadModels().then(function () { if (A.renderModelPickers) { A.renderModelPickers(); } }); }
                 if (A.loadSessions) { await A.loadSessions().then(function () { if (A.refreshSidebar) { A.refreshSidebar(); } }); }
                 if (A.renderUser) { A.renderUser(); }
-            } catch (e) { /* next interval */ }
+            } catch (e) {   }
         }, 8000);
     }
 
     document.addEventListener("DOMContentLoaded", async function () {
-        /* 1. Locale (before any label is rendered) */
         A.initLocale();
 
-        /* 2. Translate static data-i18n elements */
         translatePage();
         A.initMantisShell();
 
-        /* 3. Product config + accent + pattern */
         await A.loadProduct();
         if (typeof A.restoreAccent === "function") { A.restoreAccent(); }
         if (typeof A.bootPattern === "function") { A.bootPattern(); }
 
-        /* 4. Bot name from URL */
         var pathParts = window.location.pathname.split("/");
         var pathBot = pathParts[1] || "";
         if (pathBot === "suite" || pathBot === "auth" || pathBot === "") {
@@ -57,7 +47,6 @@
         }
         A.botName = window.__INITIAL_BOT_NAME__ || pathBot;
 
-        /* 5. Auth gate (after the desktop shell's session, if any, is stored) */
         if (window.__GB_SHELL_SESSION__) { await window.__GB_SHELL_SESSION__; }
         var noSecurity = A.productConfig && A.productConfig.no_security === true;
         if (!noSecurity) {
@@ -65,7 +54,6 @@
             if (!token) { A.goToLogin(window.location.href); return; }
         }
 
-        /* 6. Authenticate (new session -- no session_id), with retry. */
         var authData = await A.authenticate();
         if (!authData) {
             var delays = [1000, 2000, 4000, 8000, 8000, 8000, 8000, 8000, 8000, 8000];
@@ -80,14 +68,11 @@
             backgroundAuthRetry();
         }
 
-        /* 7. User profile */
         await A.loadUserProfile();
         if (A.loadChatProfile) { await A.loadChatProfile(); }
 
-        /* 8. Models */
         await A.loadModels();
 
-        /* 9. Render static UI */
         A.renderEdition();
         A.refreshMachineStatus();
         A.renderUser();
@@ -96,7 +81,6 @@
         A.renderStatus();
         A.filterFeatures();
 
-        /* 10. Bind events */
         A.initComposer();
         if (typeof A.initAgentToggle === "function") { A.initAgentToggle(); }
         A.initSidebarToggle();
@@ -106,37 +90,26 @@
         if (typeof A.initScroll === "function") { A.initScroll(); }
         if (typeof A.initExportActions === "function") { A.initExportActions(); }
 
-        /* 11. Connect WebSocket (uses the new session).
-           The gate opens only when auth returned a session and user id;
-           focus/reconnect listeners in 02_api.js check the same flag. */
         A._authReady = Boolean(A.sessionId && A.userId);
         A.connectWs();
 
-        /* 12. Load conversation list (sidebar) */
         await A.loadSessions();
         if (typeof A.refreshSidebar === "function") { A.refreshSidebar(); }
 
-        /* 13. Show suggestions from the WS (start.bas sends them on connect) */
-        /* They arrive via WS frame and are rendered by onSuggestions */
 
-        /* 14. Show empty state (new conversation) */
         A.showEmptyState();
         A.renderGreeting();
         A.onSuggestions(A.suggestions);
 
-        /* 15. Focus the input */
         var input = document.getElementById("gbInputDock");
         if (input) { input.focus(); }
 
-        /* 16. Tauri boot-ready signal */
         if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
             try { window.history.replaceState(null, "", "#gb-boot-ready"); }
-            catch (e) { /* */ }
+            catch (e) {   }
         }
     });
 
-    /** Translate data-i18n-* attributes on the page.
-     *  Exposed as A.translatePage so the language switch can re-translate live. */
     A.translatePage = translatePage;
     function translatePage() {
         var els = document.querySelectorAll("[data-i18n]");
@@ -151,7 +124,6 @@
             var pv = A.t(pk, null);
             if (pv && pv !== pk) { phs[j].placeholder = pv; }
         }
-        /* aria-label and title from data-i18n-aria / data-i18n-title */
         var arias = document.querySelectorAll("[data-i18n-aria]");
         for (var a = 0; a < arias.length; a++) {
             var ak = arias[a].getAttribute("data-i18n-aria");

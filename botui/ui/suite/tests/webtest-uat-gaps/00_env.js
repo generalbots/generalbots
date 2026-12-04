@@ -1,12 +1,7 @@
-/**
- * Shared sandbox helpers for the UAT-gap step-level tests.
- * Reuses the webtest-apps runner so results print in the same format.
- */
 "use strict";
 
 var h = require("../webtest-apps/00_harness");
 
-/** A string-valued localStorage stand-in backed by a plain object. */
 function makeStore(seed) {
   var data = Object.assign({}, seed || {});
   return {
@@ -21,7 +16,6 @@ function makeStore(seed) {
   };
 }
 
-/** Common browser globals for the module-style suite apps under test. */
 function baseSandbox(doc, store, extra) {
   var sandbox = {
     window: null,
@@ -58,7 +52,6 @@ function baseSandbox(doc, store, extra) {
   return sandbox;
 }
 
-/** Load scripts in order into one vm context (they share window.* state). */
 function loadAll(sandbox, paths) {
   paths.forEach(function (relativePath) { h.loadScript(relativePath, sandbox); });
   return sandbox;

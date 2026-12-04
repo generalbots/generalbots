@@ -1,5 +1,3 @@
-/* Chat messages module: Text-to-speech toggle, copy/speak buttons and speech synthesis. */
-// ── TTS state + auto-read toggle (issue #708) ──
 var TTSState = {
   autoSpeak: localStorage.getItem("gb_tts_auto") === "1"
 };
@@ -25,15 +23,12 @@ function initTtsToggle() {
   refresh();
 }
 
-// The chat partial is injected by htmx after DOMContentLoaded, so the
-// listener alone would never bind the toggle (#1693 follow-up).
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initTtsToggle);
 } else {
   initTtsToggle();
 }
 
-// ── TTS (issue #708) — speak a bot message aloud ──
 function createCopyButton(text) {
   var copyLabel = (typeof gbT === "function") ? gbT("chat-copy-message", "Copy message") : "Copy message";
   var copiedLabel = (typeof gbT === "function") ? gbT("chat-copied", "Copied") : "Copied";

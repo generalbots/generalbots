@@ -1,21 +1,3 @@
-/**
- * #2933 final lane — deterministic static coverage for the last two >100 ms
- * Chrome violations that survived chunking: the 141 ms boot requestIdleCallback
- * in messages/10_scroll.js (geometry reads + overlay rebuild) and the 127 ms
- * forced reflow in the theme switch (a computed-style read after the owner's
- * token writes).
- *
- * The fix keeps guard 68/74/75 literals intact: the full marker rebuild is
- * still idle-delegated, but a boot-pending branch makes that first callback a
- * flag-only arm; real geometry work moves to the scroll rAF pass and the
- * mutation coalesced pass. The scheme helper caches the value derived from its
- * single pre-write read so the owner's pinned post-write sync call stays
- * write-only, with the cold read deferred.
- *
- * Every case is a literal source assertion: reverting any fix — or disturbing
- * a pinned guard literal — flips a case to FAIL. No server, browser, cargo or
- * network. The driver owns issue closure and the live Chrome UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -59,8 +41,6 @@ function noLayout(text, label) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-// (a) The boot idle callback is a cheap arm, not the marker rebuild. The full
-// rebuild stays pinned on the non-boot branch for guards 68/75.
 h.staticTest("#2933 boot marker idle callback only flips an arming flag", function () {
   var src = h.readRepo(SCROLL);
   var sched = span(src, "function scheduleScrollbarMarkers() {", "function initScrollbarMarkers() {");
@@ -77,8 +57,6 @@ h.staticTest("#2933 boot marker idle callback only flips an arming flag", functi
     "the full rebuild stays pinned on the non-boot branch");
 });
 
-// (b) Marker geometry reads live only in the scroll rAF pass and the mutation
-// coalesced pass; the boot pending flag keeps them out of the boot task.
 h.staticTest("#2933 marker geometry reads move to the single rAF scroll pass", function () {
   var src = h.readRepo(SCROLL);
   var sync = span(src, "function gbSyncMarkerOverlay() {", "function scheduleMarkerSync() {");
@@ -97,9 +75,6 @@ h.staticTest("#2933 marker geometry reads move to the single rAF scroll pass", f
     "mutation triggers the coalesced rebuild");
 });
 
-// (c) The theme switch never reads computed style after the owner's writes:
-// the bridge captures the scheme from pre-write tokens and caches it, so the
-// pinned post-write syncColorScheme() call is write-only.
 h.staticTest("#2933 theme switch has no read-after-write style snapshot", function () {
   var scheme = h.readRepo(SCHEME);
   var cached = span(scheme, "var gbSchemeSnapshot = null;", "function watchColorScheme() {");
@@ -123,8 +98,6 @@ h.staticTest("#2933 theme switch has no read-after-write style snapshot", functi
   });
 });
 
-// (d) Non-vacuity: small shipped modules, preserved APIs, pinned literals, no
-// new i18n key. Restoring a removed read or dropping a branch fails a case.
 h.staticTest("#2933 non-vacuity: small modules, APIs and pinned literals survive", function () {
   OWNED.forEach(function (path) {
     var src = h.readRepo(path);

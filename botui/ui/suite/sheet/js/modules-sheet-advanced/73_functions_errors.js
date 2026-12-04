@@ -1,8 +1,4 @@
 "use strict";
-/* Issue #2434 - Excel error taxonomy used by the local Sheets preview.
- * Errors are values, not exceptions: they travel through nested calls and are
- * only consumed by IFERROR / IFNA / ISERROR / ISNA. Text is never coerced to
- * zero by the numeric helpers. */
 (function () {
   var CODES = ["#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#N/A", "#NUM!", "#NULL!"];
 
@@ -34,8 +30,6 @@
     return null;
   }
 
-  /* Strict numeric conversion. Blank cells (undefined/null) are zero because
-   * Excel treats an empty cell as zero; strings are NEVER parsed here. */
   function num(value) {
     if (isError(value)) return value;
     if (value === undefined || value === null) return 0;

@@ -1,9 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), boot wiring.
- *
- * Delegated toolbar clicks open the local-only panel. Edits to a mounted block
- * enqueue a changed-block op so the incremental save display reflects real
- * interactions. No server calls, no native dialogs, no innerHTML. */
 (function (window) {
   var NS = window.DocsLarge;
   if (!NS) return;

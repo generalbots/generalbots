@@ -1,9 +1,5 @@
-/* Drive Module — 05 Upload: recursive folder/file-tree upload */
 "use strict";
 
-// A drop can carry directories, which DataTransfer.files flattens to nothing.
-// Read every entry synchronously — DataTransferItem handles are only valid
-// while the drop handler runs.
 function webkitEntriesFromTransfer(transfer) {
     var entries = [];
     if (!transfer || !transfer.items) return entries;
@@ -16,8 +12,6 @@ function webkitEntriesFromTransfer(transfer) {
     return entries;
 }
 
-// A directory reader returns entries in batches (usually 100 at a time) and
-// an empty batch means the directory is exhausted — keep reading until then.
 function readDirectoryBatch(dirEntry) {
     return new Promise(function (resolve, reject) {
         var reader = dirEntry.createReader();
@@ -33,8 +27,6 @@ function readDirectoryBatch(dirEntry) {
     });
 }
 
-// Flatten an entry tree into folders-first upload plan. Paths stay relative to
-// the drop/pick root, so writing under currentPath preserves the folder shape.
 async function collectUploadPlan(entries, base, plan) {
     for (var i = 0; i < entries.length; i++) {
         var entry = entries[i];
@@ -46,8 +38,6 @@ async function collectUploadPlan(entries, base, plan) {
                 var children = await readDirectoryBatch(entry);
                 await collectUploadPlan(children, rel, plan);
             } catch (err) {
-                // Keep walking siblings: one unreadable directory must not
-                // abort the rest of the drop, but it is reported at the end.
                 if (!plan.errors) plan.errors = [];
                 plan.errors.push(rel);
                 console.error("Folder read failed for " + rel + ":", err);
@@ -58,8 +48,6 @@ async function collectUploadPlan(entries, base, plan) {
     }
 }
 
-// Fallback for browsers without input.webkitEntries: webkitRelativePath still
-// carries the picked folder tree, so derive the directory list from it.
 function planFromFileList(fileList) {
     var plan = { dirs: [], files: [] };
     var seenDirs = {};
@@ -86,8 +74,6 @@ function entryToFile(planItem) {
     });
 }
 
-// Create every directory before writing files: an empty directory is a
-// zero-byte marker object server-side, so it survives in the listing.
 async function createPlanDirectories(plan, basePath, bucket) {
     var failures = [];
     for (var i = 0; i < plan.dirs.length; i++) {
@@ -132,13 +118,9 @@ async function uploadPlan(plan) {
         var item = plan.files[i];
         updateUploadProgress(progressEl, i, total, item.relPath);
         try {
-            // #2510 — a phone photo is 4-12 MB; downscale it before the
-            // base64 round-trip that an upload over cellular cannot afford.
             var file = await gbcPrepareUploadFile(await entryToFile(item));
             var content = await readFileAsBase64(file);
             var targetPath = basePath ? basePath + "/" + item.relPath : item.relPath;
-            // #2510 — remember the bytes before the network call, so a tab that
-            // dies mid-upload leaves a recoverable record instead of nothing.
             var queueId = bucket + ":" + targetPath;
             await gbcQueueRemember({
                 id: queueId,
@@ -176,8 +158,6 @@ async function uploadPlan(plan) {
             showNotification("Created " + plan.dirs.length + " folder(s)", "success");
         }
     } else {
-        // #1751 — per-file failures must be visible, never swallowed. Keep the
-        // progress panel showing the count and surface a warning/error toast.
         var names = failed.concat(dirFailures);
         var preview = names.slice(0, 3).join(", ") + (names.length > 3 ? " +" + (names.length - 3) + " more" : "");
         var failLabel = document.getElementById("gb-upload-label");
@@ -221,8 +201,6 @@ function hasDirectoryEntry(entries) {
 
 function handleDroppedTransfer(transfer) {
     var entries = webkitEntriesFromTransfer(transfer);
-    // Only take the tree path when a directory is involved; a plain file drop
-    // keeps the existing flat upload (and its retry panel).
     if (hasDirectoryEntry(entries)) {
         uploadEntries(entries);
         return;
@@ -236,8 +214,6 @@ function handleDroppedTransfer(transfer) {
         uploadEntries(entries);
         return;
     }
-    // File items without webkitGetAsEntry (unsupported browser): say so
-    // instead of silently doing nothing on a folder drop.
     var hasFileItem = false;
     if (transfer && transfer.items) {
         for (var i = 0; i < transfer.items.length; i++) {
@@ -254,8 +230,6 @@ function handleFolderInputChange(e) {
     var entries = input.webkitEntries ? Array.prototype.slice.call(input.webkitEntries) : [];
     var files = input.files;
     input.value = "";
-    // Browser without directory entries: rebuild the tree from
-    // webkitRelativePath instead of writing every file at the root.
     if (entries.length > 0 && hasDirectoryEntry(entries)) {
         uploadEntries(entries);
     } else if (files && files.length > 0) {

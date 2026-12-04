@@ -136,7 +136,6 @@
         }
       })
       .catch(() => {
-        /* the About and Settings surfaces read /api/product themselves */
       });
   }
 
@@ -157,8 +156,6 @@
 
   window.BotApp = {
     isApp: true,
-    // #2103 — no literal version here: `readProductVersion` fills it from
-    // /api/product so the desktop shell reports the same release tag.
     version: null,
     guides: APP_GUIDES,
 

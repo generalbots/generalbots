@@ -1,4 +1,3 @@
-/* Vibe Knowledge Graph — split from vibe/vibe-graph.js for #1731 */
 
 Object.assign(window.VibeGraph, {
     render: function () {
@@ -57,7 +56,6 @@ Object.assign(window.VibeGraph, {
         return String(node.label).substring(0, 26);
     },
 
-    /* ------------------------- interaction ------------------------- */
 
     toWorld: function (mx, my) {
         return { x: (mx - this.view.x) / this.view.k, y: (my - this.view.y) / this.view.k };
@@ -79,7 +77,6 @@ Object.assign(window.VibeGraph, {
             this.isDragging = true;
             this.selectNode(node);
         } else {
-            // Background: start panning (and clear selection like any IDE).
             this.panning = { sx: mx, sy: my, ox: this.view.x, oy: this.view.y };
             this.selectNode(null);
         }
@@ -112,7 +109,6 @@ Object.assign(window.VibeGraph, {
         this.render();
     },
 
-    // Click-a-node details card docked inside the graph panel.
     renderDetails: function (node) {
         let box = document.getElementById('vibeGraphDetails');
         if (!node) { if (box) box.remove(); return; }

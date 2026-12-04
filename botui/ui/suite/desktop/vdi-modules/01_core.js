@@ -105,8 +105,6 @@ var VDI = window.VDI = window.VDI || {};
         }).join("");
     }
 
-    /* Canvas 2D cannot consume var(), so resolve the palette token to its
-       computed colour before painting the placeholder status screen. */
     function canvasColor(name) {
         var style = getComputedStyle(document.documentElement);
         return style.getPropertyValue(name).trim()
@@ -135,7 +133,6 @@ var VDI = window.VDI = window.VDI || {};
         ctx.fillText("Place noVNC files in /suite/desktop/vendor/novnc/", w / 2, h / 2 + 80);
     }
 
-    // Shared surface for the ordered vdi scripts (#1731).
     VDI.toast = toast;
     VDI.showModal = showModal;
     VDI.hideModal = hideModal;

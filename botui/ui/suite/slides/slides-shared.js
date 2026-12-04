@@ -1,11 +1,4 @@
 "use strict";
-/* #3059 — read-only viewer for a Slides share link.
- *
- * `/suite/slides/shared.html?link=<token>` is what the Share dialog copies for
- * a deck. The page is standalone: a reader on a share link has no session, so
- * it must not boot the desktop shell or the editor. The server resolves the
- * deck from the token alone (`GET /api/slides/shared/:token`).
- */
 (function (window) {
     var ENDPOINT = "/api/slides/shared/";
 
@@ -38,7 +31,6 @@
         return match ? decodeURIComponent(match[1]) : "";
     }
 
-    /* Text elements in reading order: top-to-bottom, then left-to-right. */
     function textsOf(slide) {
         var elements = (slide && slide.elements) || [];
         return elements

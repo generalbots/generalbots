@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 12_export — export sheet as CSV/XLSX/Markdown download */
 
 (function () {
   let menu = null;
@@ -41,8 +40,6 @@
     a.rel = "noopener";
     document.body.appendChild(a);
     a.click();
-    // Keep the anchor attached briefly so the browser can process the click
-    // before we remove it and revoke the blob URL.
     setTimeout(function () {
       if (a.parentNode) a.parentNode.removeChild(a);
       URL.revokeObjectURL(url);
@@ -109,8 +106,6 @@
         const filename = slug(currentName()) + "." + ext;
         download(blob, filename);
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "export", format);
-        // The anchor is removed shortly after the click, so this toast is the
-        // persistent confirmation the user (and the UI automation) can observe.
         showToast((typeof window.gbT === "function" ? window.gbT("sheet-exported", "Exported") : "Exported") + " " + filename, true);
       })
       .catch(function (err) {
@@ -146,8 +141,6 @@
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = label;
-      // Screen readers and the UI orchestrator both need a label that says what
-      // the item exports (the plain "CSV" is ambiguous once the menu closes).
       b.setAttribute("aria-label", "Export " + label);
       b.style.cssText =
         "display:block;width:100%;padding:8px 14px;background:none;border:none;color:var(--sheet-fg, var(--id-gray-100));" +
@@ -160,8 +153,6 @@
     menu.appendChild(item("CSV", function () { exportFormat("csv", "csv"); }));
     menu.appendChild(item("XLSX", function () { exportFormat("xlsx", "xlsx"); }));
     menu.appendChild(item("Markdown", function () { exportFormat("markdown", "md"); }));
-    // The API already streams real ODF and PDF bytes; the menu offered only
-    // CSV/XLSX/Markdown, so those two formats were unreachable from the UI.
     menu.appendChild(item("ODS", function () { exportFormat("ods", "ods"); }));
     menu.appendChild(item("PDF", function () { exportFormat("pdf", "pdf"); }));
     menu.appendChild(item("HTML", function () { exportFormat("html", "html"); }));
@@ -200,9 +191,6 @@
     btn.setAttribute("data-i18n-title", "table-export");
     btn.setAttribute("data-i18n-aria-label", "table-export");
     btn.style.cssText = "display:inline-flex;align-items:center;gap:4px;";
-    // A trailing `+` used to concatenate this call's `undefined` return into
-    // the markup, so the toolbar button rendered the word "undefined" and the
-    // label lookup in the UI orchestrator could never match "Export".
     btn.innerHTML =
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
 

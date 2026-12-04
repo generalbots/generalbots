@@ -1,11 +1,3 @@
-/**
- * Slides review tools (#2433) — offline test harness.
- *
- * Loads the eight SHIPPED production IIFEs into ONE shared Node vm sandbox with
- * a deterministic stub for window/document/gbT/localStorage/clock/uid. The real
- * modules are never copied or reimplemented: every RUNTIME assertion drives the
- * exported namespaces (or their real DOM handlers) from this sandbox.
- */
 "use strict";
 
 var fs = require("fs");
@@ -58,7 +50,6 @@ function readFile(rel) {
 
 function noop() {}
 
-// ── shared sandbox ──────────────────────────────────────────────────────
 var CLOCK = 1700000000000;
 var TIMERS = [];
 var STORAGE = new Map();
@@ -102,7 +93,6 @@ MODULES.forEach(function (rel) {
   vm.runInContext(readFile(rel), CONTEXT, { filename: rel });
 });
 
-// ── fixture / state helpers ─────────────────────────────────────────────
 function fixture() {
   DOC.body.textContent = "";
   WIN.__jumps.length = 0;
@@ -130,8 +120,6 @@ function stackState() {
 }
 
 function resetUndo() {
-  // Draining redo would push actions straight back onto the undo stack; the
-  // next O.pushUndo clears redo on its own, so only the undo stack is drained.
   var guard = 0;
   while (!stackState().undo && guard++ < 200) WIN.GBSlidesOutline.undo();
 }

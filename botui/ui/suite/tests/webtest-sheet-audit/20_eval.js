@@ -1,8 +1,3 @@
-/**
- * Bounded local formula evaluator and step trace (#2491).
- * Acceptance target: intermediate values for a nested IF(SUMIF(...)) formula.
- * Every assertion executes the shipped 26_audit_eval.js / 26a_audit_engine.js.
- */
 "use strict";
 
 var h = require("./00_harness");

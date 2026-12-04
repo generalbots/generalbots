@@ -1,5 +1,4 @@
 "use strict";
-/* SheetAdvanced module 01: bootstrap + init + sparklines + pivot + slicers */
 (function (window) {
   const SPARK_KEY = "gb-sheet-sparks";
 

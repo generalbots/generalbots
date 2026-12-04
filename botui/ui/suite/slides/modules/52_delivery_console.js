@@ -1,8 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — local presenter console. Current/next slide
- * previews, elapsed timer with pause/reset, speaker notes and an honest
- * audience-view indicator. It is a local preview window: no second display,
- * no audience connection and no server state are created. */
 (function (window) {
   var D = window.GBSlidesDelivery;
   var elapsedMs = 0;

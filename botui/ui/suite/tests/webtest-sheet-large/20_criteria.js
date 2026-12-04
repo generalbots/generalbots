@@ -1,11 +1,3 @@
-/**
- * [STATIC] characterizations of the #2528 criteria against shipped source.
- *
- * A [GAP] test PASSES by confirming the gap still exists — it is an honest
- * observation, never a claim the criterion is met. A [PARTIAL] test records
- * what is shipped and what is not. A [DEFERRED] test names a criterion this
- * offline audit cannot measure. Nothing here fabricates runtime evidence.
- */
 "use strict";
 
 var h = require("./00_harness");

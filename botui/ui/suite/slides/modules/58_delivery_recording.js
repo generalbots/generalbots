@@ -1,7 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — recording indicator. A local state with an
- * elapsed clock and an unmistakable "Recording preview — no media is captured"
- * label. No screen, audio, annotation or Drive capture is performed. */
 (function (window) {
   var D = window.GBSlidesDelivery;
   var startedAt = 0;

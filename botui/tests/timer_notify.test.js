@@ -1,9 +1,4 @@
 "use strict";
-/* Timer bot-notify (#2261 TIMER-01) — zero-dependency unit test.
- * Run: node tests/timer_notify.test.js
- * Loads ui/suite/timer/timer.js in a minimal window/document shim and asserts
- * that a completed session reaches the chat send path (window.sendMessage),
- * and that a closed chat surface is opened and then retried. */
 
 const fs = require("fs");
 const path = require("path");
@@ -88,7 +83,6 @@ function load(hasComposer) {
   return { timer: sandbox.GBTimer, sent: sent, events: events, intervals: intervals, box: sandbox };
 }
 
-// 1. Chat surface mounted: the completion is handed straight to the bot.
 const open = load(true);
 assertTrue(typeof open.timer.notify === "function", "notify is exposed on GBTimer");
 assertEqual(open.timer.notify("[Timer] Focus finished (25 min)."), true,
@@ -100,7 +94,6 @@ assertEqual(open.events[0].type, "gb-timer-complete", "event name");
 assertEqual(open.events[0].detail.delivered, true, "event reports delivery");
 assertEqual(open.box.openDeepLinkCalls.length, 0, "no chat window is opened when chat is up");
 
-// 2. Chat surface closed: open it, then send as soon as the composer appears.
 const closed = load(false);
 assertEqual(closed.timer.notify("[Timer] Short Break finished (5 min)."), false,
   "notify reports no delivery while chat is closed");
@@ -109,11 +102,9 @@ assertEqual(closed.box.openDeepLinkCalls[0], "chat", "the chat app is the one op
 assertEqual(closed.intervals.length, 1, "one bounded retry is scheduled");
 assertEqual(closed.sent.length, 0, "nothing is sent before the composer exists");
 
-// Composer still missing -> retry keeps waiting (bounded).
 closed.intervals[0].fn();
 assertEqual(closed.sent.length, 0, "a missing composer does not send");
 
-// The composer appears -> the pending notification is delivered.
 const send = closed.box.sendMessage;
 closed.box.document.getElementById = (function (original) {
   return function (id) {
@@ -125,7 +116,6 @@ closed.intervals[0].fn();
 assertEqual(closed.sent.length, 1, "the retry delivers once the composer exists");
 assertTrue(send === closed.box.sendMessage, "the send path is stable across retries");
 
-// 3. A completed session (tick -> stop(true)) goes through the same path.
 const run = load(true);
 run.timer.setMode(0, "Focus");
 run.timer.start();

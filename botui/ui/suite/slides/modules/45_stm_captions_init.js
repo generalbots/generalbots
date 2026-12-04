@@ -1,6 +1,4 @@
 "use strict";
-/* Slides table & media authoring (#2487) — WebVTT captions, transcript panel,
- * accessible-export check and module bootstrap. */
 (function () {
   var STM = window.SlidesTableMedia = window.SlidesTableMedia || {};
 
@@ -51,9 +49,6 @@
     return cues;
   };
 
-  /* Caption defaults come from the identity ink/surface pair (#3169); the
-   * stored per-media CSS still wins. Resolved here because the result is a
-   * stylesheet string, never a CSS declaration that could carry var(). */
   STM.captionTokens = function () {
     var T = window.GBIdentityTokens;
     var ink = T && typeof T.color === "function" ? T.color("ink") : "";
@@ -282,9 +277,6 @@
     return isSlidesNode(document.getElementById("slides-app"));
   }
 
-  // #2947 — the body-level htmx:afterSwap listener outlives the Slides
-  // window. Never issue GET /api/slides/media/list unless the Slides app
-  // is actually mounted, so other apps do not log a 404 on open.
   function refreshAll() {
     if (!slidesMounted()) return;
     STM.tableElements().forEach(function (table) { STM.restoreTable(table); });
@@ -297,9 +289,6 @@
       event.preventDefault();
       STM.openHub();
     });
-    // #2947 — also gate on the swapped element: a lingering Slides window
-    // must not fetch media for swaps that belong to another app, and the
-    // global body listener must be installed only once across reopens.
     if (!STM.captionsSwapBound) {
       STM.captionsSwapBound = true;
       document.body.addEventListener("htmx:afterSwap", function (event) {

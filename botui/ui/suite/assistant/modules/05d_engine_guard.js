@@ -1,15 +1,4 @@
 "use strict";
-/**
- * 05d_engine_guard.js - The engine the chat names, and the first send out.
- *
- * 1. /api/chat/models names the bot's stored model, while a turn runs on the
- *    model the runtime is set to (the one Settings > Modelo shows, from
- *    /api/llm/config). After every model load the shell takes the runtime's
- *    model, so the menu, the status line and the answer tag name the engine
- *    that really answers.
- * 2. The first time the person picks an engine outside this computer, a
- *    `.gb-confirm` card above the composer says where the text goes.
- */
 (function () {
 var A = window.GBAssistant;
 var KEY = "gb-external-ok";
@@ -17,8 +6,6 @@ var KEY = "gb-external-ok";
 function tr(ptT, enT) { return (A.locale || "").startsWith("pt") ? ptT : enT; }
 function gt(key, en) { return window.gbT ? window.gbT(key, en) : en; }
 
-/* The empty state and the conversation each have a composer; only one
-   shows. Cards that belong above the composer go above the visible one. */
 A.visibleComposer = function () {
     var all = document.querySelectorAll(".gb-composer-inner, .gb-composer-card");
     for (var i = 0; i < all.length; i++) {
@@ -34,12 +21,9 @@ if (typeof load === "function") {
     };
 }
 
-/* Reads the runtime's engine; `A._engineSync` is the read in flight, so an
-   answer that ends meanwhile is named again once it lands (03e). */
 A.syncEngine = function () {
     var run = reconcile().then(function () {
         if (A._engineSync === run) { A._engineSync = null; }
-        /* The engine decides the status line and the free-model reminder. */
         if (typeof A.renderStatus === "function") { A.renderStatus(); }
     });
     A._engineSync = run;
@@ -51,8 +35,6 @@ function reconcile() {
         A.engineMode = cfg && cfg.mode ? cfg.mode : "";
         var live = cfg && typeof cfg.model === "string" ? cfg.model.trim() : "";
         A.engineModel = live;
-        /* Where the engine answers from, for surfaces that name it when the
-           bot's model list (and its destination) could not be read. */
         A.engineEndpoint = cfg && cfg.endpoint_scope ? { scope: cfg.endpoint_scope, host: cfg.endpoint_host || "" } : null;
         var stale = A.defaultModel || "";
         if (!live || live === stale) { return; }
@@ -60,7 +42,7 @@ function reconcile() {
         A.defaultModel = live;
         (A.tiers || []).forEach(function (tier) { if (!tier.model || tier.model === stale) { tier.model = live; } });
         if (!A.selectedModel || A.selectedModel === stale) { A.selectedModel = live; }
-    }).catch(function () { /* the stored names stay */ });
+    }).catch(function () {   });
 }
 
 function accepted() {
@@ -69,10 +51,9 @@ function accepted() {
 function accept(host) {
     var list = accepted();
     if (list.indexOf(host) < 0) { list.push(host); }
-    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* storage blocked: ask again next time */ }
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {   }
 }
 
-/** Where a picked value sends the conversation, or null when it stays here. */
 A.externalTarget = function (value) {
     var v = String(value || "");
     var name = A.shortModelName ? A.shortModelName(v) : v;
@@ -93,11 +74,6 @@ A.externalTarget = function (value) {
 
 function closeCards() { document.querySelectorAll(".gb-confirm").forEach(function (c) { c.remove(); }); }
 
-/**
- * Asks once per destination. `target` is {name, host} or null (stays here);
- * `anchor` is any element inside the composer. `kind` is "pick" (an engine
- * chosen in the menu, the default) or "send" (a message waiting to leave).
- */
 A.confirmExternal = function (target, anchor, onYes, kind) {
     if (!target || !target.host || accepted().indexOf(target.host) >= 0) { onYes(); return; }
     closeCards();
@@ -152,7 +128,6 @@ A.confirmExternal = function (target, anchor, onYes, kind) {
     go.addEventListener("click", function () { card.remove(); accept(target.host); onYes(); });
     card.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); card.remove(); } });
     var composer = anchor && anchor.closest(".gb-composer-inner, .gb-composer-card");
-    /* Asked from a Settings page: the card stays on the page, under the row. */
     if (!composer && anchor && anchor.offsetParent !== null && anchor.closest("#gbSettingsView")) {
         var flow = anchor.closest(".gb-of-ag");
         flow = flow && flow.querySelector(".gb-prov-flow");

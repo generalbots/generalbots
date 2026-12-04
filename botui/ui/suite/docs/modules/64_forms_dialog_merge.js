@@ -1,6 +1,4 @@
 "use strict";
-/* Mail merge dialog (#2427): paste/upload CSV, map columns to local fields,
- * browse records and run a combined local preview. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;

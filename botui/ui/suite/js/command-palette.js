@@ -1,12 +1,5 @@
 "use strict";
 
-// Unified command palette (Ctrl+K) for the desktop shell.
-// Supersedes the app-only Start Menu: lists every app from the backend
-// catalog together with its declarative `commands[]`, so a user can open an
-// app, jump straight into a deep link, or send a chat `__api_call__`.
-//
-// Loaded AFTER window-manager.js so it can read `window.APPS_REGISTRY` and
-// reuse `window.WindowManager.launchFromMenu` / `openDeepLink`.
 
 (function () {
   if (window.GBCommandPalette) return;
@@ -21,9 +14,6 @@
 
   function tr(key, fallback, params) {
     var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
-    // A key missing from the catalogue makes gbT return the authored fallback
-    // verbatim, without substituting its {placeholders}. Do it here so a new
-    // command never renders a brace in the list.
     if (params && typeof params === "object") {
       Object.keys(params).forEach(function (name) {
         text = String(text).split("{" + name + "}").join(params[name]);
@@ -52,7 +42,6 @@
   function appsForQuery() {
     var q = state.query.toLowerCase().trim();
     var apps = (window.APPS_REGISTRY || []).filter(function (a) {
-      // #1312 — Vibe toolwindows launch from the Vibe toolbar, not the palette.
       return a.enabled !== false && a.compiled !== false && !a.toolwindow && String(a.id).indexOf("vibe-") !== 0;
     });
     if (!apps.length) {
@@ -61,7 +50,6 @@
     return apps;
   }
 
-  // Build a unified result list: matching apps and their commands.
   function computeResults(q) {
     var needle = q.toLowerCase().trim();
     var apps = appsForQuery();
@@ -110,8 +98,6 @@
       });
     });
 
-    // #1861 — replay surface: "Show tour: <App>" for every app that ships a
-    // guided tour. Tours are local only (no network, no telemetry).
     var tourIds = (window.GBTour && typeof window.GBTour.definitionIds === "function")
       ? window.GBTour.definitionIds()
       : [];
@@ -130,7 +116,6 @@
       });
     });
 
-    // Sort: apps first (by title), then commands (by title).
     results.sort(function (a, b) {
       if (a.type !== b.type) return a.type === "app" ? -1 : 1;
       return (a.title || "").localeCompare(b.title || "");
@@ -160,7 +145,6 @@
           html += '<span class="gb-palette-label">' + escapeHtml(r.title) + '</span>';
           html += '<span class="gb-palette-kind">' + tr("palette-kind-app", "App") + "</span>";
         } else if (r.type === "tour") {
-          // The title already names the app ("Show tour: Drive").
           html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + '</b></span>';
           html += '<span class="gb-palette-kind">' + tr("palette-kind-tour", "Tour") + '</span>';
         } else {
@@ -211,20 +195,12 @@
       return;
     }
     if (r.type === "tour") {
-      // #1861 — replay. The engine honours `force`, so a completed tour runs
-      // again instead of being skipped by the persistence guard.
       if (window.GBTour && typeof window.GBTour.start === "function") {
         window.GBTour.start(r.appId, { force: true });
       }
       return;
     }
-    // command: if it declares a deep link template, collect placeholders and open
-    // the app contextualized; if it is a harvested endpoint (derived), send it to
-    // the assistant as an api.exec command (works on web + other channels); else
-    // ask the assistant in chat.
     if (r.deepLink) {
-      // `{key}` needs a value from the user; `{key?}` is an optional record
-      // reference the backend fills from the command result (#2143 gap C).
       var placeholders = (r.deepLink.match(/\{([^}]+)\}/g) || [])
         .map(function (p) { return p.slice(1, -1).trim(); })
         .filter(function (p) { return p.charAt(p.length - 1) !== "?"; });
@@ -233,8 +209,6 @@
         return;
       }
       var params = {};
-      // #2297 — one themed input per placeholder, asked in sequence; the
-      // chain stops if the user cancels any of them.
       (function askNext(index) {
         if (index >= placeholders.length) { window.openDeepLink(r.appId, params); return; }
         var key = placeholders[index];
@@ -261,8 +235,6 @@
   function sendToChat(cmd) {
     var input = document.getElementById("messageInput");
     if (!input) return;
-    // Derived endpoint commands run through api.exec (cross-channel);
-    // curated commands are asked to the assistant by name.
     var text;
     if (cmd.method && cmd.path) {
       text = tr("palette-execute", "Execute {method} {path} and summarize the result.", {
@@ -280,7 +252,7 @@
   }
 
   function openPalette() {
-    if (window.GBCommandPalette.overlay) return; // already open
+    if (window.GBCommandPalette.overlay) return;  
     var overlay = document.createElement("div");
     overlay.id = "gb-palette";
     overlay.className = "gb-palette";
@@ -321,7 +293,6 @@
     overlay.querySelectorAll(".gb-palette-item-active")[0]?.scrollIntoView({ block: "nearest" });
   }
 
-  // Guard: reuse the active palette state from the shell (window-manager) if present.
 
   document.addEventListener("keydown", function (e) {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {

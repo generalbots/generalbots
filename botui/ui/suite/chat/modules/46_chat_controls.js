@@ -1,8 +1,5 @@
 "use strict";
 
-// #2238 — unified chat controls: Web, Media type, Agent (VM), App automation.
-// Compact popover in the composer; state is sent with every message and
-// persisted per conversation (session-scoped key).
 (function () {
   var DEFAULTS = {
     web: true,
@@ -49,7 +46,6 @@
     try {
       var raw = localStorage.getItem(storageKey());
       if (!raw) {
-        // default: follow existing web search toggle state if available
         var webDefault = DEFAULTS.web;
         try {
           if (window.ChatWebSearch && typeof window.ChatWebSearch.isEnabled === "function") {
@@ -67,7 +63,6 @@
         web: typeof parsed.web === "boolean" ? parsed.web : DEFAULTS.web,
         mediaType: typeof parsed.mediaType === "string" ? parsed.mediaType : DEFAULTS.mediaType,
         agent: agent,
-        // Live generation (UI hints into apps) needs the VM/agent loop.
         appAutomationWanted: wanted,
         appAutomation: agent && wanted,
       };
@@ -83,7 +78,6 @@
   var state = read();
 
   function syncWebToggle() {
-    // keep legacy web search toggle in sync if present
     try {
       if (window.ChatWebSearch && typeof window.ChatWebSearch.setEnabled === "function") {
         if (window.ChatWebSearch.isEnabled() !== state.web) {
@@ -94,7 +88,6 @@
   }
 
   function getState() {
-    // reflect latest web toggle if user used the standalone button
     try {
       if (window.ChatWebSearch && typeof window.ChatWebSearch.isEnabled === "function") {
         state.web = !!window.ChatWebSearch.isEnabled();
@@ -108,7 +101,6 @@
       web: !!state.web,
       mediaType: state.mediaType || "auto",
       agent: agent,
-      // Hard rule: no live generation without the VM/agent.
       appAutomation: agent && wanted,
     };
   }
@@ -122,8 +114,6 @@
     if (typeof state.appAutomationWanted !== "boolean") {
       state.appAutomationWanted = !!state.appAutomation;
     }
-    // Unchecking Agent (VM) disables live generation in the same action; the
-    // preference is remembered so re-enabling the VM restores it.
     state.appAutomation = !!state.agent && !!state.appAutomationWanted;
     write(state);
     syncWebToggle();
@@ -138,9 +128,6 @@
       btn.title = (typeof window.gbT === "function" ? window.gbT("chat-controls-web", "Chat controls: Web") : "Chat controls: Web") + " " + (s.web?"on":"off") + ", Agent " + (s.agent?"on":"off") + ", Live generation " + (s.appAutomation?"on":"off") + ", Media " + s.mediaType;
       var badge = btn.querySelector(".chat-controls-badge");
       if (badge) badge.textContent = String(onCount);
-      // The badge number is visible text, so WCAG 2.5.3 ("Label in Name") needs
-      // it in the accessible name as a bare token — axe strips parentheticals
-      // from both sides before comparing, so "(2)" would not match.
       btn.setAttribute("aria-label", btn.title + ", " + onCount);
     }
     var panel = document.getElementById("chatControlsPanel");
@@ -185,7 +172,6 @@
     if (!form || !btn || btn.dataset.ccBound) return;
     btn.dataset.ccBound = "1";
 
-    // create panel
     var panel = document.createElement("div");
     panel.id = "chatControlsPanel";
     panel.className = "chat-controls-panel";
@@ -197,7 +183,6 @@
       '<label class="chat-controls-row"><input type="checkbox" id="cc-app"> <span>Live generation</span><small>Generate in apps (docs/canvas) via UI hints</small></label>' +
       '<label class="chat-controls-row chat-controls-col"><span>Media type</span><small>Desired output/artifact</small>' +
       '<select id="cc-media"></select></label>';
-    // insert near form
     var host = form.parentElement || form;
     host.style.position = host.style.position || "relative";
     host.appendChild(panel);
@@ -230,7 +215,6 @@
     if (app) app.addEventListener("change", function () {
       var current = getState();
       if (!current.agent) {
-        // Defensive: a stale DOM could still dispatch a change event.
         app.checked = false;
         return;
       }
@@ -238,7 +222,6 @@
     });
     if (media) media.addEventListener("change", function () { setState({ mediaType: media.value || "auto" }); });
 
-    // sync when web toggle button changes externally
     window.addEventListener("gb-web-search-changed", function () {
       if (window.ChatWebSearch) {
         state.web = !!window.ChatWebSearch.isEnabled();

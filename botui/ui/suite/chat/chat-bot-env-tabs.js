@@ -1,18 +1,3 @@
-/**
- * Vibe bot two-environment chat tabs (#1504).
- *
- * When the Chat window is deep-linked from a Vibe bot project the params
- * carry: bot (initial identity), botTest ({bot}-test), botProd ({bot}),
- * botEnv ("test"|"production") and botLabel (display name). This module
- * renders a slim TEST/PROD tab strip above the conversation and switches the
- * live session via ChatSwitchBot — one window, two environments:
- *
- *   Run (vibe)   → botEnv=test        → TEST tab active
- *   Deploy       → botEnv=production  → PROD tab active
- *
- * The strip only appears for bot deep-links with both identities present;
- * every other chat use keeps the plain window (no tabs).
- */
 (function () {
     "use strict";
 

@@ -1,4 +1,3 @@
-// Pure HTML-escape helper for untrusted progress messages (#2841).
 function escapeProgressText(value) {
   return String(value == null ? "" : value)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -69,7 +68,6 @@ function updateProgressUI(data) {
 function setupEventListeners() {
   var tasksWindow = getTasksWindow();
   if (!tasksWindow) return;
-  // Filter pills
   tasksWindow.querySelectorAll(".status-pill").forEach((pill) => {
     if (!tasksBindOnce(pill, "filter-click")) return;
     pill.addEventListener("click", function (e) {
@@ -79,7 +77,6 @@ function setupEventListeners() {
     }, 100);
   }, 100);
 
-  // Search input
   const searchInput = tasksWindow.querySelector(".topbar-search-input");
   if (searchInput && tasksBindOnce(searchInput, "search-input")) {
     searchInput.addEventListener(
@@ -90,7 +87,6 @@ function setupEventListeners() {
     );
   }
 
-  // Nav items
   tasksWindow.querySelectorAll(".topbar-nav-item").forEach((item) => {
     if (!tasksBindOnce(item, "nav-click")) return;
     item.addEventListener("click", function () {
@@ -101,15 +97,12 @@ function setupEventListeners() {
     }, 100);
   }, 100);
 
-  // Progress log toggle
   const logToggle = tasksWindow.querySelector(".progress-log-toggle");
   if (logToggle && tasksBindOnce(logToggle, "log-toggle")) {
     logToggle.addEventListener("click", toggleProgressLog);
   }
 }
 
-// #2940 — publish the listener setup to the guarded runtime so the initializer
-// can call it only after this module has been evaluated (no cross-scope race).
 if (!window.TasksRuntime) window.TasksRuntime = { windowEl: null, setupListeners: null, initRetries: 0, bound: new WeakMap() };
 window.TasksRuntime.setupListeners = setupEventListeners;
 
@@ -117,24 +110,20 @@ function setupKeyboardShortcuts() {
 var tasksWindow = getTasksWindow();
 if (tasksWindow && tasksBindOnce(tasksWindow, "keydown")) {
   tasksWindow.addEventListener("keydown", function (e) {
-    // Escape: Deselect task
     if (e.key === "Escape") {
       deselectTask();
     }
 
-    // Cmd/Ctrl + K: Focus search
     if ((e.metaKey || e.ctrlKey) && e.key === "k") {
       e.preventDefault();
       document.getElementById("window-tasks").querySelector(".topbar-search-input")?.focus();
     }
 
-    // Arrow keys: Navigate tasks
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       navigateTasks(e.key === "ArrowDown" ? 1 : -1);
     }
 
-    // Enter: Submit decision if in decision mode
     if (
       e.key === "Enter" &&
       document.getElementById("window-tasks").querySelector(".decision-option.selected")
@@ -142,7 +131,6 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "keydown")) {
       submitDecision();
     }
 
-    // 1-5: Quick filter
     if (e.key >= "1" && e.key <= "5" && !e.target.matches("input, textarea")) {
       const pills = document.getElementById("window-tasks").querySelectorAll(".status-pill");
       const index = parseInt(e.key) - 1;
@@ -154,22 +142,16 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "keydown")) {
   }
 }
 
-// =============================================================================
-// TASK SELECTION & FILTERING
-// =============================================================================
 
 function selectTask(taskId) {
   TasksState.selectedTaskId = taskId;
 
-  // Update selected state in list
   document.getElementById("window-tasks").querySelectorAll(".task-card").forEach((card) => {
     card.classList.toggle("selected", card.dataset.taskId == taskId);
   }, 100);
 
-  // Load task details (in real app, this would fetch from API)
   loadTaskDetails(taskId);
 
-  // Check if we have a pending manifest update for this task
   const pending = findPendingManifest(taskId);
   if (pending) {
     gbLog.debug(
@@ -178,7 +160,6 @@ function selectTask(taskId) {
       "from key:",
       pending.key,
     );
-    // Wait for detail content to load, then render manifest
     setTimeout(() => {
       renderManifestProgress(taskId, pending.manifest, 0, false);
     }, 300);
@@ -215,13 +196,11 @@ function navigateTasks(direction) {
 function setActiveFilter(filter, button) {
   TasksState.currentFilter = filter;
 
-  // Update active pill
   document.getElementById("window-tasks").querySelectorAll(".status-pill").forEach((pill) => {
     pill.classList.remove("active");
   }, 100);
   button.classList.add("active");
 
-  // Filter will be handled by HTMX, but we track state
   addAgentLog("info", `[FILTER] Showing ${filter} tasks`);
 }
 
@@ -230,8 +209,6 @@ function searchTasks(query) {
     addAgentLog("info", `[SEARCH] Searching: "${query}"`);
   }
 
-  // In real app, this would filter via API
-  // For demo, we'll do client-side filtering
   const cards = document.getElementById("window-tasks").querySelectorAll(".task-card");
   cards.forEach((card) => {
     const title =
@@ -246,9 +223,6 @@ function searchTasks(query) {
   }, 100);
 }
 
-// =============================================================================
-// TASK DETAILS
-// =============================================================================
 
 function loadTaskDetails(taskId) {
   if (!taskId) {
@@ -256,7 +230,6 @@ function loadTaskDetails(taskId) {
     return;
   }
 
-  // Prevent multiple simultaneous loads of the same task
   if (TasksState.loadingTaskId === taskId) {
     gbLog.debug("[LOAD] Already loading task:", taskId);
     return;
@@ -265,7 +238,6 @@ function loadTaskDetails(taskId) {
   addAgentLog("info", `[LOAD] Loading task #${taskId} details`);
   TasksState.loadingTaskId = taskId;
 
-  // Show detail panel and hide empty state
   const emptyState = document.getElementById("detail-empty");
   const detailContent = document.getElementById("task-detail-content");
 
@@ -278,7 +250,6 @@ function loadTaskDetails(taskId) {
   if (emptyState) emptyState.style.display = "none";
   detailContent.style.display = "block";
 
-  // Fetch task details from API - use requestAnimationFrame to ensure DOM is ready
   requestAnimationFrame(() => {
     if (typeof htmx !== "undefined" && htmx.ajax) {
       htmx
@@ -303,7 +274,6 @@ function updateTaskCard(task) {
   const card = document.getElementById("window-tasks").querySelector(`[data-task-id="${task.id}"]`);
   if (!card) return;
 
-  // Update progress
   const progressFill = card.querySelector(".task-progress-fill");
   const progressPercent = card.querySelector(".task-progress-percent");
   const progressSteps = card.querySelector(".task-progress-steps");
@@ -313,7 +283,6 @@ function updateTaskCard(task) {
   if (progressSteps)
     progressSteps.textContent = `${task.currentStep}/${task.totalSteps} steps`;
 
-  // Update status badge
   const statusBadge = card.querySelector(".task-card-status");
   if (statusBadge) {
     statusBadge.className = `task-card-status ${task.status}`;
@@ -322,17 +291,14 @@ function updateTaskCard(task) {
 }
 
 function updateTaskDetail(task) {
-  // Update detail panel with task data
   const detailTitle = document.getElementById("window-tasks").querySelector(".task-detail-title");
   if (detailTitle) detailTitle.textContent = task.title;
 }
 
-// Update task card from polling without full list refresh
 function updateTaskCardFromPoll(taskId, task) {
   const card = document.getElementById("window-tasks").querySelector(`[data-task-id="${taskId}"]`);
   if (!card) return;
 
-  // Don't update if the list is being swapped by HTMX
   const taskList = document.getElementById("task-list");
   if (
     taskList &&
@@ -342,7 +308,6 @@ function updateTaskCardFromPoll(taskId, task) {
     return;
   }
 
-  // Update progress bar
   const progressFill = card.querySelector(".task-progress-fill");
   const progressPercent = card.querySelector(".task-progress-percent");
   if (progressFill && task.progress !== undefined) {
@@ -352,7 +317,6 @@ function updateTaskCardFromPoll(taskId, task) {
     progressPercent.textContent = `${Math.round(task.progress)}%`;
   }
 
-  // Update status badge
   const statusBadge = card.querySelector(".task-card-status");
   if (statusBadge && task.status) {
     const oldStatus = statusBadge.className
@@ -364,17 +328,14 @@ function updateTaskCardFromPoll(taskId, task) {
   }
 }
 
-// Add a new task card to the list without full refresh
 function addTaskCardToList(taskId, title, status) {
   const taskList = document.getElementById("task-list");
   if (!taskList) return;
 
-  // Check if card already exists
   if (taskList.querySelector(`[data-task-id="${taskId}"]`)) {
     return;
   }
 
-  // Don't insert if task list is currently being swapped by HTMX
   if (
     taskList.classList.contains("htmx-swapping") ||
     taskList.classList.contains("htmx-settling")
@@ -412,16 +373,13 @@ function addTaskCardToList(taskId, title, status) {
     </div>
   `;
 
-  // Insert at the top of the list
   taskList.insertAdjacentHTML("afterbegin", cardHtml);
 }
 
-// Update just the status of a task card
 function updateTaskCardStatus(taskId, status) {
   const card = document.getElementById("window-tasks").querySelector(`[data-task-id="${taskId}"]`);
   if (!card) return;
 
-  // Don't update if the list is being swapped by HTMX
   const taskList = document.getElementById("task-list");
   if (
     taskList &&
@@ -437,7 +395,6 @@ function updateTaskCardStatus(taskId, status) {
     statusBadge.textContent = formatStatus(status);
   }
 
-  // Update progress to 100% for completed
   if (status === "completed") {
     const progressFill = card.querySelector(".task-progress-fill");
     const progressPercent = card.querySelector(".task-progress-percent");

@@ -1,24 +1,15 @@
 const API_BASE = '/api/cloud';
 
-// #2812 — one-time, expiring handoff loaded before this script. Tokens travel
-// in the URL fragment (never sent to a server), never in a query string.
 var SSO = (typeof window !== 'undefined' && window.GB_SSO_HANDOFF) || null;
 if (!SSO && typeof module !== 'undefined' && module.exports) {
   SSO = require('./sso-handoff.js');
 }
 
-// ── #2809 — post-auth destination guard ──────────────────────────────────────
-// The login host mints the bearer token and hands it to the cloud/suite host.
-// `redirect` / `return_to` are attacker-controllable, so they are resolved and
-// checked against a strict allowlist BEFORE any navigation happens. A foreign
-// destination must never receive the freshly minted token.
 
 function isAuthTarget(u) {
   return /\/(login|signup)\/?$/.test(u.pathname);
 }
 
-// Returns true only for http(s) URLs on the login origin or the configured
-// cloud origin. No credentials, no other schemes, no foreign hosts.
 function isAllowedOrigin(u, origin, baseUrlOverride) {
   if (!u || (u.protocol !== 'http:' && u.protocol !== 'https:')) return false;
   if (u.username || u.password) return false;
@@ -27,29 +18,21 @@ function isAllowedOrigin(u, origin, baseUrlOverride) {
     var configured = baseUrlOverride;
     if (!configured && window.CLOUD_CONFIG) configured = window.CLOUD_CONFIG.baseUrl;
     if (configured) allowed.push(new URL(configured, origin).origin);
-  } catch (_) { /* malformed config: keep the login origin only */ }
+  } catch (_) {   }
   return allowed.indexOf(u.origin) !== -1;
 }
 
-// Pure validator — safe to call with hostile input, and usable from the
-// self-test at the bottom of this file. Returns a URL object or null.
-// `originOverride` / `baseUrlOverride` exist only for the self-test so the
-// assertions do not depend on the host the page happens to be served from.
 function validateRedirect(raw, originOverride, baseUrlOverride) {
   if (!raw || typeof raw !== 'string') return null;
-  // Protocol-relative ("//host") is a foreign host by construction — reject
-  // before the URL parser can resolve it against a different authority.
   if (/^\s*\/\//.test(raw)) return null;
   var origin = originOverride || window.location.origin;
   var u;
   try { u = new URL(raw, origin); } catch (_) { return null; }
   if (!isAllowedOrigin(u, origin, baseUrlOverride)) return null;
-  // #1324 — never bounce back to an auth page (nesting ?redirect= forever).
   if (isAuthTarget(u)) return null;
   return u;
 }
 
-// Fallback destination: the cloud origin when configured, otherwise login.
 function defaultDestination(path, originOverride) {
   var origin = originOverride || window.location.origin;
   var base = origin;
@@ -57,23 +40,18 @@ function defaultDestination(path, originOverride) {
     if (window.CLOUD_CONFIG && window.CLOUD_CONFIG.baseUrl) {
       base = new URL(window.CLOUD_CONFIG.baseUrl, origin).origin;
     }
-  } catch (_) { /* keep login origin */ }
+  } catch (_) {   }
   var u;
   try { u = new URL(path || '/dashboard', base); } catch (_) { u = new URL('/', origin); }
   return isAllowedOrigin(u, origin) ? u : new URL('/', origin);
 }
 
-// `redirect` is used by the server-side suite gate; `return_to` by the
-// desktop shell (auth-guard.js). Both go through the same allowlist.
 function resolveRedirect(fallbackPath) {
   var params = new URLSearchParams(window.location.search);
   var raw = params.get('redirect') || params.get('return_to');
   return validateRedirect(raw) || defaultDestination(fallbackPath);
 }
 
-// #2812 — the bearer token travels in the URL fragment, which browsers never
-// send to a server, and is paired with a one-time, expiring state cookie. The
-// query is cleared, so a token injected into `redirect` cannot survive.
 function buildAuthDestination(dest, identity, handoff, originOverride) {
   var origin = originOverride || window.location.origin;
   var target = isAllowedOrigin(dest, origin) ? dest : defaultDestination('/dashboard', origin);
@@ -82,12 +60,6 @@ function buildAuthDestination(dest, identity, handoff, originOverride) {
   return SSO.destination(target, identity, state, origin);
 }
 
-// ── Login ──
-// When the login/signup form is embedded in another page (iframe, e.g. the
-// cloud store), notify the parent frame so it can close the modal and finish
-// the flow without a full-page redirect inside the iframe.
-// The parent frame only ever lives on the configured cloud origin. A wildcard
-// target would leak the freshly minted token to any frame in the page (#2812).
 function cloudTargetOrigin() {
   var configured = (window.CLOUD_CONFIG && window.CLOUD_CONFIG.baseUrl) ||
     window.GB_CLOUD_URL || window.location.origin;
@@ -106,11 +78,9 @@ function notifyParentSuccess(token, email, name, handoff) {
         ts: handoff ? handoff.ts : 0,
       }, cloudTargetOrigin());
     }
-  } catch (_) { /* parent may be cross-origin and unreachable */ }
+  } catch (_) {   }
 }
 
-// #2090 — login/signup errors and busy labels come from the catalogue; the
-// authored English stays as the fallback.
 function currentLocale() {
   try {
     return localStorage.getItem('gb-locale') || navigator.language || 'en';
@@ -123,9 +93,6 @@ function _t(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
 
-// #2595 — progress helpers. The spinner is a CSS ::before on the button, so
-// replacing the label via textContent never removes the animation. aria-busy
-// and the polite live region make the state visible to assistive technology.
 function showBusy(btn, label) {
   if (!btn) return;
   btn.classList.add('is-busy');
@@ -156,9 +123,6 @@ async function handleLogin(e) {
   const liveEl = document.getElementById('login-live');
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
-  // OIDC relying parties land here with Zitadel's auth request ID. It is an
-  // opaque request identifier, never a token, and is sent only in the POST
-  // body — never in a URL or fragment.
   var authParams = new URLSearchParams(window.location.search);
   var authRequest = authParams.get('authRequestID') || authParams.get('authRequest') || '';
   const signingIn = _t('login-signing-in', 'Signing in…');
@@ -173,16 +137,9 @@ async function handleLogin(e) {
 
   var succeeded = false;
   try {
-    // Cloud installs expose the management login under /api/cloud. The
-    // desktop edition ships without the cloud router: when that endpoint is
-    // absent (404) sign in through the directory route (/api/auth/login),
-    // which verifies the wizard's administrator credentials. The busy state
-    // above spans both attempts, including the 404 fallback hop.
     const attempt = (base) => fetch(base + '/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      // #2090 — carry the chosen locale so the first dashboard render can
-      // already be localized (the server ignores unknown fields today).
       body: JSON.stringify({
         email,
         password,
@@ -191,7 +148,6 @@ async function handleLogin(e) {
       }),
     });
     let res = await attempt(API_BASE);
-    // The desktop fallback does not speak OIDC; never downgrade an OIDC flow.
     if (res.status === 404 && !authRequest) {
       res = await attempt('/api');
     }
@@ -202,9 +158,6 @@ async function handleLogin(e) {
       showFormError(errEl, liveEl, data.detail || data.error || _t('login-error-failed', 'Login failed. Check your credentials.'));
       return;
     }
-    // OIDC completion: the backend used the verified Zitadel session to
-    // finalize the auth request and returned only the callback URL. No
-    // session token or bearer token is ever placed in a URL.
     if (data.redirect) {
       if (!/^https:\/\//i.test(data.redirect)) {
         showFormError(errEl, liveEl, _t('login-error-failed', 'Login failed. Check your credentials.'));
@@ -219,7 +172,6 @@ async function handleLogin(e) {
       showFormError(errEl, liveEl, _t('login-error-no-token', 'Login succeeded but no session token was returned.'));
       return;
     }
-    // Persist session
     var handoff = SSO.create({ _host: window.location.hostname,
       _secure: window.location.protocol === 'https:' });
     localStorage.setItem('management_token', token);
@@ -228,8 +180,6 @@ async function handleLogin(e) {
     localStorage.setItem('management_name',  data.name  || '');
     var embedded = window.self !== window.top;
     notifyParentSuccess(token, data.email || email, data.name || '', handoff);
-    // The embedded iframe must not also navigate: that would race the parent
-    // for the single-use state cookie. The parent owns the handoff there.
     if (!embedded) {
       var dest = buildAuthDestination(
         resolveRedirect('/dashboard'),
@@ -243,9 +193,6 @@ async function handleLogin(e) {
   } catch (err) {
     showFormError(errEl, liveEl, _t('login-error-network', 'Network error: {error}', { error: err.message }));
   } finally {
-    // #2595 — always release the disabled state so the button can never get
-    // stuck. On success keep the spinner + status label until navigation
-    // begins; on failure stop the animation, restore the label and focus.
     btn.disabled = false;
     if (!succeeded) {
       clearBusy(btn, submitLabel);
@@ -254,12 +201,8 @@ async function handleLogin(e) {
   }
 }
 
-// Legacy alias kept for signup.html compatibility
 async function doLogin(e) { return handleLogin(e); }
 
-// ── Signup ──
-// The submit label follows the selected plan (#2090); reuse it when restoring
-// the button after a failed request.
 function signupSubmitLabel() {
   const checked = document.querySelector('input[name="plan"]:checked');
   const plan = checked ? checked.value : 'free';
@@ -306,8 +249,6 @@ async function handleSignup(e) {
       showFormError(errEl, liveEl, data.detail || _t('signup-error-failed', 'Signup failed.'));
       return;
     }
-    // Handler returns: { status, account: { email, name }, org_id, branch_id, bot_id,
-    //                    bucket, subscription_id, plan, trial_days, token }
     const token = data.token;
     const emailOut = data.account?.email || email;
     var handoff = SSO.create({ _host: window.location.hostname,
@@ -321,8 +262,6 @@ async function handleSignup(e) {
     localStorage.setItem('management_plan', data.plan || 'free');
     var embedded = window.self !== window.top;
     notifyParentSuccess(token, emailOut, data.account?.name || name, handoff);
-    // Private Server: redirect to Store VPS calculator instead of Dashboard.
-    // An embedded iframe leaves navigation to the trusted parent (#2812).
     if (!embedded) {
       var dest = buildAuthDestination(
         resolveRedirect(plan === 'private-cloud' ? '/store' : '/dashboard'),
@@ -346,9 +285,7 @@ async function handleSignup(e) {
 
 async function doSignup(e) { return handleSignup(e); }
 
-// ── Plan selector visual highlight + private server toggle ──
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', function() {
-  // Use ?plan= query param to pre-select a plan
   var params = new URLSearchParams(window.location.search);
   var presetPlan = params.get('plan');
   if (presetPlan) {
@@ -369,13 +306,11 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
       el.classList.add('selected');
       var isPrivate = el.querySelector('input[name="plan"]')?.value === 'private-cloud';
       if (infoEl) infoEl.style.display = isPrivate ? 'block' : 'none';
-      // Keep the label in sync with the selected plan (free/trial/quote).
       if (btn && !btn.classList.contains('is-busy')) btn.textContent = signupSubmitLabel();
     });
   });
 });
 
-// ── Token helpers ──
 function getToken() {
   return localStorage.getItem('management_token');
 }
@@ -394,9 +329,6 @@ function doLogout() {
   window.location.href = '/';
 }
 
-// ── #2809 self-test ───────────────────────────────────────────────────────────
-// Browser console: __gbCloudAuthSelfTest(). Node: tests/cloud_auth_redirect.test.js.
-// Pure: overrides remove any dependency on the host serving the page.
 function runRedirectSelfTest() {
   var origin = 'https://login.example';
   var cloud = 'https://cloud.example';
@@ -414,8 +346,6 @@ function runRedirectSelfTest() {
     var actual = u ? u.href : null;
     return { input: c[0], expected: c[1], actual: actual, pass: actual === c[1] };
   });
-  // #2812 — a token smuggled into `redirect`'s query must be dropped; the
-  // real token belongs in the fragment, paired with one-time state.
   var injected = validateRedirect('/dashboard?token=INJECTED', origin, cloud);
   var built = new URL(buildAuthDestination(injected,
     { token: 'REAL', email: 'e@x', name: 'n' },
@@ -427,7 +357,6 @@ function runRedirectSelfTest() {
     pass: built.search === '' && built.hash.indexOf('gb_token=REAL') !== -1 &&
       built.hash.indexOf('gb_state=s') !== -1 && built.hash.indexOf('INJECTED') === -1
   });
-  // Fold in the dedicated one-time/hostile-input suite.
   var handoff = SSO.selfTest();
   handoff.results.forEach(function (r) {
     results.push({ input: r.input, expected: true, actual: r.pass, pass: r.pass });

@@ -1,5 +1,3 @@
-/* Meet — shared internal namespace and meeting state.
- * Split out of meet.js; load order is fixed by meet.html. */
 (function () {
     "use strict";
     if (window.GBAppLifecycle) GBAppLifecycle.begin("meet");

@@ -1,6 +1,4 @@
-/* Vibe Run Dock — split from vibe/vibe-run.js for #1731 */
 
-    /* ------------------------------------------------- runFocus */
 
     function runFocus(runId) {
         if (!runId) return;
@@ -24,13 +22,10 @@
         loadSessions();
     }
 
-    /* ------------------------------------------------- run create */
 
     function start(intent, opts) {
         opts = opts || {};
         uiMsg("🔄 Starting Vibe run: " + intent.substring(0, 80) + "…");
-        // Attach the currently selected project (if any) so the agent edits
-        // the right workspace and the deploy pipeline targets the right VM.
         var pid = null;
         if (typeof currentProjectId !== "undefined" && currentProjectId) pid = currentProjectId;
         var pname = null;
@@ -41,19 +36,11 @@
             "default";
         var body = {
             intent: intent,
-            // The default bot is resolved server-side from the authenticated
-            // session. Sending its UUID as an explicit target incorrectly
-            // triggers cross-bot RBAC and blocks legitimate project edits.
             bot_id: activeBotName !== "default" && typeof vibeBotId !== "undefined" && vibeBotId
                 ? vibeBotId
                 : null,
             use_case: state.useCase,
-            // Approval gates removed — everything runs automatically; kept
-            // for wire compatibility with the server's run config schema.
             auto_approve: true,
-            // "deploy" routes the run through the deploy pipeline (publish to
-            // production); omitted/other values test in development. Run =
-            // dev, Deploy = prod — the only two paths.
             pipeline_mode: opts.pipeline_mode || null,
             project_id: pid,
             project_name: pname,
@@ -64,10 +51,6 @@
             body: JSON.stringify(body),
         }).then(function (data) {
             if (data.success && data.run_id) {
-                // The dock state chip may not exist yet (the Run Dock window
-                // is only opened after the run is created). Guard it — an
-                // unguarded null deref here rejected the promise and turned
-                // a successful run creation into "START FAILED".
                 var dockState = q("vibeRunDockState");
                 if (dockState) {
                     dockState.textContent = "ACTIVE";
@@ -93,11 +76,7 @@
     }
     retry.count = {};
 
-    /* ------------------------------------------------- preview */
 
-    /* #1192 — run the project's OWN custom app from its workspace instead of a
-       bundled template. Falls back to the deployed preview URL when the
-       workspace has no source. */
     function runWorkspaceServeUrl(projectId) {
         if (!projectId) return Promise.resolve(null);
         return api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/files")
@@ -112,28 +91,22 @@
             .catch(function () { return null; });
     }
 
-    // #2541 — a sandbox resource can only carry its reason in the response
-    // header of an iframe document, which the popup cannot read. Query the
-    // JSON status endpoint before declaring such a preview live.
     function probeSandboxStatus(url) {
         var path = sandboxStatusPath(url);
         if (!path) return Promise.resolve(null);
         return api(path).then(function (data) {
             return vibeStaleReason(data);
         }).catch(function (error) {
-            // Best-effort: a reachable preview URL is still worth opening.
             window.gbLogError ? gbLogError(error, "probeSandboxStatus") : console.error("probeSandboxStatus", error);
             return null;
         });
     }
 
-    // Handle of the popup tab currently showing the live project preview.
-    // Stop must close it back (pressing ■ tears down what ▶ launched).
     var previewWindowRef = null;
 
     function runClosePreview() {
         if (previewWindowRef && !previewWindowRef.closed) {
-            try { previewWindowRef.close(); } catch (e) { /* cross-origin: ignore */ }
+            try { previewWindowRef.close(); } catch (e) {   }
             uiMsg("⛔ Preview closed.");
         }
         previewWindowRef = null;
@@ -145,8 +118,6 @@
             uiMsg("⚠️ Select a project before opening Preview App.");
             return;
         }
-        // Open synchronously so browser popup blockers do not swallow the
-        // preview tab while the authenticated API request is in flight.
         previewWindowRef = window.open("about:blank", "_blank");
         var previewWindow = previewWindowRef;
         if (previewWindow) { try { previewWindow.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "previewProject") : console.error("previewProject", e); } }
@@ -166,8 +137,6 @@
                 var payload = data && data.data ? data.data : data;
                 var url = payload && payload.preview_url;
                 if (!url || (String(url).indexOf("http://") !== 0 && String(url).indexOf("https://") !== 0)) {
-                    // #2541 — a restart/expiry is an honest status, not a
-                    // generic "no preview" (and not a silent 404).
                     var stale = vibeStaleLabel(vibeStaleReason(payload || data));
                     throw new Error(stale || "No live preview is available yet. Deploy the project first.");
                 }
@@ -188,12 +157,6 @@
         });
     }
 
-    // #run-done — a completed run posts a system line in the Runner Log
-    // with a CLICKABLE deeplink: clicking reopens the app in the Browser
-    // window (non-deploy) or the production tab (deploy) without re-running
-    // anything. The handler lives in wire() as a delegated listener.
-    // Guarded by sessionStorage per run: the WS onProgress path and the
-    // pollRun path can both observe the completion — only the first posts.
     function showDoneDeeplink(data, isDeploy, runId) {
         if (typeof vibeSafeMsg !== "function") return;
         var guardKey = "vibeDoneLink:" + (runId || state.runId || "anon");
@@ -202,7 +165,6 @@
         var pid = String(data.project_id || "");
         var name = String(data.project_name || "");
         var label = name ? "@" + name : "the app";
-        // vibeRunEsc() escapes < > & but not quotes — attribute values need "" safe too.
         var attr = vibeRunEsc(pid).replace(/"/g, "&quot;");
         var nameAttr = vibeRunEsc(name).replace(/"/g, "&quot;");
         var msg;
@@ -219,10 +181,6 @@
         vibeSafeMsg("system", msg);
     }
 
-    // Opens the deployed app (https://{app}.{platform-domain}) in a fresh
-    // tab. Falls back to the backend preview URL (env=production) when the
-    // project name is unknown. Guarded by sessionStorage per run so the
-    // Deploy dialog poller and this WS handler never open two tabs.
     function openProdTab(projectName, projectId, runId) {
         var guardKey = "vibeDeployTabOpened:" + (runId || "anon");
         if (window.sessionStorage && sessionStorage.getItem(guardKey)) return;

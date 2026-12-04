@@ -1,13 +1,11 @@
 const ProgressPanel = {
   manifest: null,
-  wsConnection: null, // Deprecated - now uses singleton from tasks.js
+  wsConnection: null,  
   startTime: null,
   runtimeInterval: null,
-  _boundHandler: null, // Store bound handler for cleanup
+  _boundHandler: null,  
 
   init(taskId) {
-    // Clean up any existing handler before registering a new one
-    // This prevents duplicate handlers if init is called multiple times
     if (
       this._boundHandler &&
       typeof unregisterTaskProgressHandler === "function"
@@ -23,27 +21,20 @@ const ProgressPanel = {
   },
 
   connectWebSocket(taskId) {
-    // Instead of creating our own WebSocket, register with the singleton from tasks.js
-    // This prevents the "2 receivers" problem where manifest_update goes to one connection
-    // while the browser UI is listening on another
 
     gbLog.debug("[ProgressPanel] Using singleton WebSocket for task:", taskId);
 
-    // Create bound handler that filters for our task
     this._boundHandler = (data) => {
-      // Only process messages for our task
       if (data.task_id && String(data.task_id) !== String(taskId)) {
         return;
       }
       this.handleProgressUpdate(data);
     };
 
-    // Register with the global singleton WebSocket
     if (typeof registerTaskProgressHandler === "function") {
       registerTaskProgressHandler(this._boundHandler);
       gbLog.debug("[ProgressPanel] Registered with singleton WebSocket");
     } else {
-      // Fallback: wait for tasks.js to load and retry
       gbLog.debug(
         "[ProgressPanel] Waiting for tasks.js singleton to be available...",
       );
@@ -52,14 +43,10 @@ const ProgressPanel = {
   },
 
   handleProgressUpdate(data) {
-    // Skip manifest_update - already handled by tasks.js renderManifestProgress()
-    // Processing it here would cause duplicate updates and race conditions
     if (
       data.type === "manifest_update" ||
       data.event_type === "manifest_update"
     ) {
-      // Don't process here - tasks.js handles this via handleWebSocketMessage()
-      // which calls renderManifestProgress() with proper normalized ID handling
       return;
     }
 
@@ -82,13 +69,11 @@ const ProgressPanel = {
   },
 
   handleTaskProgress(data) {
-    // Check for manifest in activity
     if (data.activity && data.activity.manifest) {
       this.manifest = data.activity.manifest;
       this.render();
     }
 
-    // Also check for manifest in details (manifest_update events)
     if (
       data.details &&
       (data.step === "manifest_update" || data.event_type === "manifest_update")
@@ -103,7 +88,6 @@ const ProgressPanel = {
           this.render();
         }
       } catch (e) {
-        // Not a manifest JSON, might be terminal output
         console.debug("Details is not manifest JSON:", e.message);
       }
     }
@@ -112,7 +96,6 @@ const ProgressPanel = {
       this.updateCurrentAction(data.message || data.step);
     }
 
-    // Only add non-manifest details as terminal lines
     if (
       data.details &&
       data.step !== "manifest_update" &&
@@ -244,7 +227,6 @@ const ProgressPanel = {
     }
 
     const statusClass = section.status.toLowerCase();
-    // Support both direct fields and nested progress object
     const stepCurrent = section.current_step ?? section.progress?.current ?? 0;
     const stepTotal = section.total_steps ?? section.progress?.total ?? 0;
 
@@ -293,7 +275,6 @@ const ProgressPanel = {
     }
 
     const statusClass = child.status.toLowerCase();
-    // Support both direct fields and nested progress object
     const stepCurrent = child.current_step ?? child.progress?.current ?? 0;
     const stepTotal = child.total_steps ?? child.progress?.total ?? 0;
     const duration = child.duration_seconds

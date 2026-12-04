@@ -1,7 +1,5 @@
-/* Admin modals — admin/billing dashboards and billing page */
 (function (window) {
   "use strict";
-  // #2093 — translated admin message with an authored English fallback.
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value !== fallback || !params) return value;
@@ -14,8 +12,6 @@
   var hideModal = A.hideModal;
   var showNotification = A.showNotification;
 
-// ADMIN-DASHBOARD.HTML FUNCTIONS
-// =============================================================================
 
 function showInviteMemberModal() {
   showModal("invite-member-modal");
@@ -155,12 +151,8 @@ function cancelInvitation(invitationId) {
   showNotification("Confirmation dialog unavailable", "error");
 }
 
-// =============================================================================
-// BILLING-DASHBOARD.HTML FUNCTIONS
-// =============================================================================
 
 function updateBillingPeriod(period) {
-  // The metrics fragment is the real data source; re-request it on period change
   if (typeof htmx !== "undefined") {
     htmx.ajax(
       "GET",
@@ -267,9 +259,6 @@ function saveAlertSettings() {
     .catch((err) => showNotification(t("admin-notify-error-reason", "Error: {reason}", { reason: err.message }), "error"));
 }
 
-// =============================================================================
-// BILLING.HTML FUNCTIONS
-// =============================================================================
 
 function showUpgradeModal() {
   showModal("upgrade-modal");
@@ -325,7 +314,6 @@ function exportInvoices() {
     );
 }
 
-// E-mail surface removed (#1546): no mailto actions in the UI.
 function contactSales() {
   if (typeof showUpgradeModal === "function") {
     showUpgradeModal();
@@ -337,7 +325,6 @@ function contactSales() {
 function showDowngradeOptions() {
   closeCancelModal();
   showUpgradeModal();
-  // Focus on lower-tier plans
   const planSelector = document.querySelector(".plan-options");
   if (planSelector) {
     planSelector.scrollIntoView({ behavior: "smooth" });
@@ -398,7 +385,6 @@ function confirmCancellation() {
     .catch((err) => showNotification(t("admin-notify-error-reason", "Error: {reason}", { reason: err.message }), "error"));
 }
 
-// =============================================================================
 
   A.showInviteMemberModal = showInviteMemberModal;
   A.closeInviteMemberModal = closeInviteMemberModal;

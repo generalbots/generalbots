@@ -64,7 +64,6 @@
         return `${mins}:${secs.toString().padStart(2, '0')}`;
     }
 
-    // Slide/Page Controls
     function prevSlide() {
         if (projectorState.currentSlide > 1) {
             projectorState.currentSlide--;
@@ -101,7 +100,6 @@
         document.getElementById('slide-input').value = projectorState.currentSlide;
     }
 
-    // Image Controls
     function prevImage() {
         if (projectorState.currentImage > 0) {
             projectorState.currentImage--;
@@ -117,7 +115,6 @@
     }
 
     function updateImage() {
-        // Implementation for image galleries
         updateImageInfo();
     }
 
@@ -144,7 +141,6 @@
         document.getElementById('zoom-level').textContent = '100%';
     }
 
-    // Zoom Controls
     function zoomIn() {
         projectorState.zoom = Math.min(300, projectorState.zoom + 25);
         applyZoom();
@@ -169,7 +165,6 @@
         document.getElementById('zoom-level').textContent = `${projectorState.zoom}%`;
     }
 
-    // Code Controls
     function toggleLineNumbers() {
         projectorState.lineNumbers = !projectorState.lineNumbers;
         const container = document.getElementById('code-container');
@@ -197,7 +192,6 @@
         const code = document.querySelector('.projector-code code');
         if (code) {
             navigator.clipboard.writeText(code.textContent).then(() => {
-                // Show feedback
                 const btn = document.querySelector('.code-controls .control-btn:last-child');
                 const original = btn.innerHTML;
                 btn.innerHTML = projectorIcon('check', 16);
@@ -206,7 +200,6 @@
         }
     }
 
-    // Fullscreen
     function toggleFullscreen() {
         const container = document.querySelector('.projector-container');
         const icon = document.getElementById('fullscreen-icon');
@@ -216,7 +209,6 @@
                 container.classList.add('fullscreen');
                 icon.innerHTML = projectorIcon('fullscreen', 16);
             }).catch(function (err) {
-                // Best-effort: browser may deny fullscreen (gesture/policy); projector stays usable.
                 console.debug("[projector] requestFullscreen denied", err);
             });
         } else {
@@ -224,13 +216,11 @@
                 container.classList.remove('fullscreen');
                 icon.innerHTML = projectorIcon('fullscreen', 16);
             }).catch(function (err) {
-                // Best-effort: exit may fail if not in fullscreen; state is non-critical.
                 console.debug("[projector] exitFullscreen failed", err);
             });
         }
     }
 
-    // Download
     function downloadContent() {
         const link = document.createElement('a');
         link.href = projectorState.source;
@@ -238,8 +228,6 @@
         link.click();
     }
 
-    // #1879 — feedback is an in-app banner; a blocking flashStatus() froze the
-    // projector window until the user dismissed it.
     function flashStatus(message) {
         const host = document.querySelector('.projector-container') || document.body;
         let node = document.getElementById('projector-status');
@@ -261,14 +249,12 @@
         flashStatus.timer = setTimeout(() => { node.style.opacity = '0'; }, 2000);
     }
 
-    // Share
     function shareContent() {
         if (navigator.share) {
             navigator.share({
                 title: document.getElementById('projector-title').textContent,
                 url: projectorState.source
             }).catch(function (err) {
-                // Best-effort: user cancel/unsupported share target is expected.
                 console.debug("[projector] share dismissed", err);
             });
         } else {
@@ -280,7 +266,6 @@
         }
     }
 
-    // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
         if (!projectorState.isOpen) return;
 
@@ -322,7 +307,6 @@
         }
     });
 
-    // Helper Functions
     function escapeHtml(value) {
       if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
       return String(value == null ? "" : value)
@@ -334,7 +318,6 @@
     }
 
     function parseMarkdown(text) {
-        // Simple markdown parsing - use marked.js for full support
         return text
             .replace(/^### (.*$)/gim, '<h3>$1</h3>')
             .replace(/^## (.*$)/gim, '<h2>$1</h2>')
@@ -345,7 +328,6 @@
             .replace(/\n/gim, '<br>');
     }
 
-    // Listen for play messages from WebSocket
     if (window.htmx) {
         htmx.on('htmx:wsMessage', function (event) {
             try {
@@ -368,7 +350,6 @@
                     }
                 }
             } catch (e) {
-                // Not a projector message
             }
         });
     }

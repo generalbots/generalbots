@@ -1,9 +1,4 @@
 "use strict";
-/* #2515 — Sheet touch editing contract.
-   Loaded last so every existing grid/sidebar module is already registered.
-   Desktop behaviour is untouched: every listener below is gated on either a
-   coarse pointer or a phone-sized viewport, and all layout lives in the
-   mobile-only blocks of css/04_context_menus.css. */
 
 (function () {
   var app = document.getElementById("sheet-app");
@@ -42,10 +37,6 @@
     return (inst && inst.grid) || window.SheetVirtualGrid || null;
   }
 
-  // Tap to select and edit. The old grid only listened for mousedown/dblclick,
-  // so a finger tap either did nothing or selected a neighbouring 24px cell.
-  // A short timer lets the synthetic click land before editing begins, which
-  // keeps blur-commit of the previously edited cell intact.
   var tapTimer = null;
   var longPressTimer = null;
   var downPoint = null;
@@ -97,9 +88,6 @@
     downPoint = null;
   }, true);
 
-  // Two fingers pan/pinch the grid canvas: they must never select a cell.
-  // CSS `zoom` keeps the virtual geometry, hit-testing and scrollbars in the
-  // same coordinate space, unlike a transform which would desync them.
   var pointers = {};
   var pinchStart = 0;
   var zoomStart = 1;
@@ -142,8 +130,6 @@
   content.addEventListener("pointerup", clearPointer, true);
   content.addEventListener("pointercancel", clearPointer, true);
 
-  // Double-tap the sheet name area resets zoom — discoverable without adding
-  // a new English label or a new locale key.
   var nameInput = document.getElementById("sheetName");
   if (nameInput) nameInput.addEventListener("dblclick", function () {
     content.style.setProperty("--sheet-touch-zoom", "1");

@@ -15,9 +15,6 @@
             const host = document.getElementById("contacts-list");
             if (host && window.gbStates) window.gbStates.skeleton(host, "list");
             try {
-                // #3118 — every filter goes to the server: the old call sent only
-                // `search`, so the other advanced-search fields never left the
-                // browser and the page stopped at the first 50 rows.
                 const params = scope.contactsQuery();
                 params.set("limit", "200");
                 const data = await apiFetch(`/api/people/directory?${params.toString()}`);
@@ -31,8 +28,6 @@
             }
         }
 
-        /* #2328 — a failed request must not look like "no contacts yet":
-         * that hides the outage and offers the wrong action. */
         function renderContactsError() {
             const container = document.getElementById("contacts-list");
             if (!container) return;
@@ -259,7 +254,6 @@
             window.location.href = `/#chat?contact=${contactId}`;
         }
 
-        // E-mail surface removed (#1546): no mailto actions in the UI.
         function sendEmail(email) {
             if (!email) return;
             showToast ? showToast('E-mail actions are disabled', 'info') : console.info('E-mail actions are disabled');

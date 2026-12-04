@@ -1,7 +1,4 @@
 "use strict";
-/* #2537 - builder rendering. One delegated listener per surface so re-renders
-   never leak handlers; focus is restored by data-path/data-part after each
-   re-render to keep the dialog keyboard-first. */
 (function (global) {
   var ns = global.GBSegments;
   if (!ns) return;

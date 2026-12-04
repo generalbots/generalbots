@@ -1,22 +1,3 @@
-/**
- * [STATIC] deterministic guards for #2499 "in-chat citation-only injection".
- * Every case reads the real shipped Rust source as text and FAILS if a contract
- * is removed: no runtime claim, no server, no browser, no cargo.
- *
- * Covered contracts:
- *   (a) the Docs feature block builds `Arc<DocState>` and publishes it into
- *       `AppState.extensions` with `insert_blocking` (the producer seam)
- *   (b) `inject_saved_doc_citations` is called in `build_and_stream` after
- *       `inject_kb`, and fails closed on a nil principal or unresolved Docs
- *       state (no system-message mutation in either case)
- *   (c) each injected line is built ONLY from document_id/file/version/section/
- *       page (no content/text/body fields), capped at MAX_CITATIONS = 3, and
- *       both unit tests are compiled into the crate
- *
- * All assertions are literal source substrings. Deleting the injection call,
- * either fail-closed guard, the extensions publication or the field whitelist
- * makes the matching case FAIL. No user-facing string is introduced here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -25,7 +6,6 @@ var SUB_ROUTES = "botserver/src/main_module/routes/feature_merge_office/sub_rout
 var PIPELINE = "botserver/src/core/bot/pipeline/enriched_llm/mod.rs";
 var CITATION = "botserver/src/core/bot/pipeline/enriched_llm/citation_inject.rs";
 
-/** Literal substring assertion — no regex escaping needed for the needles. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -33,7 +13,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Exact source span between two markers (exclusive of the end marker). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -45,7 +24,6 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** `before` must occur strictly earlier than `after` inside a source span. */
 function ordered(span, before, after, msg) {
   var first = span.indexOf(before);
   var second = span.indexOf(after);
@@ -54,8 +32,6 @@ function ordered(span, before, after, msg) {
     "> in <" + span.slice(0, 140) + ">");
 }
 
-// (a) Producer: the docs feature block is the only place that inserts the
-//     shared DocState into AppState.extensions for the chat pipeline to find.
 h.staticTest("Docs feature block publishes Arc<DocState> into AppState.extensions", function () {
   var docsBlock = between(SUB_ROUTES, '#[cfg(feature = "docs")]', '#[cfg(feature = "paper")]');
 
@@ -71,15 +47,11 @@ h.staticTest("Docs feature block publishes Arc<DocState> into AppState.extension
   h.assert(docsBlock.indexOf(".with_state(docs_state)") !== -1,
     "the same state also drives the docs routes :: <" + docsBlock.slice(-300) + ">");
 
-  // The publication carries an Arc<DocState>, not document bytes: no content
-  // payload is ever inserted into the shared extensions map.
   h.assert(docsBlock.indexOf("insert_blocking(HTML") === -1 &&
     docsBlock.indexOf("insert_blocking(content") === -1,
     "extensions must never receive document content :: <" + docsBlock.slice(0, 400) + ">");
 });
 
-// (b) Consumer wiring: the injection seam runs inside the same turn, after
-//     inject_kb, and both fail-closed guards return before append_lines.
 h.staticTest("Citation injection runs after inject_kb and fails closed", function () {
   var turn = between(PIPELINE, "pub(super) async fn build_and_stream(", '#[cfg(feature = "docs")]\nmod citation_inject;');
   var call = "citation_inject::inject_saved_doc_citations(";
@@ -90,8 +62,6 @@ h.staticTest("Citation injection runs after inject_kb and fails closed", functio
     "build_and_stream must invoke the citation injection seam :: <" + turn.slice(0, 400) + ">");
   ordered(turn, injectKb, call, "citation injection must run after inject_kb");
 
-  // The call forwards the same extensions, bucket, principal, query and prompt
-  // array so the seam can resolve the published state and append in place.
   var from = turn.indexOf(call);
   var args = turn.slice(from, from + 320);
   ["&state.extensions,", "&state.bucket_name,", "user_id,", "&user_query,", "&mut messages_val,"]
@@ -134,8 +104,6 @@ h.staticTest("Citation injection runs after inject_kb and fails closed", functio
     "both fail-closed guards must precede the prompt append :: <" + guarded + ">");
 });
 
-// (c)+(d) Shape and tests: the line carries identity metadata only, at most
-//         three lines are added, and both regression tests are compiled in.
 h.staticTest("Citation lines are identity-only, capped at three, and unit-tested", function () {
   var src = h.readRepo(CITATION);
   var lineBody = between(CITATION, "fn citation_line(", "fn append_lines(");
@@ -177,7 +145,6 @@ h.staticTest("Citation lines are identity-only, capped at three, and unit-tested
   contains(CITATION, "assert_eq!(system_content(&messages), \"base prompt\");",
     "nil-principal test asserts the system message is untouched");
 
-  // Non-vacuity: the capped count assertion must really be inside the test.
   var testSpan = src.slice(src.indexOf("async fn authenticated_turn_gets_citation_only_lines() {"));
   h.assert(testSpan.indexOf("citations >= 1 && citations <= MAX_CITATIONS") !== -1,
     "test asserts the injected line count stays within the cap :: <" + testSpan.slice(0, 160) + ">");

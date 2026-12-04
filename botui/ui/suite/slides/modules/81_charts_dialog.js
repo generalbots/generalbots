@@ -1,7 +1,4 @@
 "use strict";
-/* Slides chart editor shell (#2486) — layer 5: accessible DOM helpers and a
- * focus-trapped modal (Esc close, focus restore, polite status region). Content
- * is built with createElement only; no innerHTML, no alert/confirm/prompt. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var U = (C.ui = C.ui || {});

@@ -1,8 +1,4 @@
 "use strict";
-/* Proactivity notifications (#1185): polls the backend suggestion-card
-   feed and surfaces unseen cards through the desktop notification tray.
-   Consented cards only — the server never emits cards for triggers the
-   user has denied. */
 
 const Proactivity = (() => {
   const CARDS_API = "/api/vibe/proactivity/cards?include_seen=false";
@@ -24,12 +20,10 @@ const Proactivity = (() => {
       set.add(id);
       localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(set).slice(-200)));
     } catch (e) {
-      /* non-fatal */
     }
   }
 
   function poll() {
-    // No vibe route in this build: do not poll (and do not log a 404) (#1693).
     if (featureCompiled("vibe") === false) return;
     const tok =
       (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
@@ -42,8 +36,6 @@ const Proactivity = (() => {
     if (tok) h["Authorization"] = "Bearer " + tok;
     fetch(CARDS_API, { headers: h })
       .then((r) => {
-        // The Vibe feature is optional. When this build has no proactivity
-        // route, stop polling instead of logging a 404 every minute.
         if (r.status === 404) {
           stop();
           return null;
@@ -66,18 +58,15 @@ const Proactivity = (() => {
             );
           }
           markSeen(card.card_id);
-          // Acknowledge server-side so the feed does not grow unbounded.
           const ah = {};
           const at = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || "";
           if (at) ah["Authorization"] = "Bearer " + at;
           fetch("/api/vibe/proactivity/cards/" + card.card_id + "/seen", { method: "POST", headers: ah }).catch(function (err) {
-            /* Best-effort seen beacon; card dismissal is already reflected locally. */
             console.debug("[gb-proactivity] Card seen beacon failed:", err);
           });
         }
       })
       .catch(() => {
-        /* API unavailable — try again next tick */
       });
   }
 
@@ -90,7 +79,6 @@ const Proactivity = (() => {
   function init() {
     if (window.__gbProactivityStarted) return;
     window.__gbProactivityStarted = true;
-    // First poll after a short delay so auth/bootstrap has settled.
     timer = setTimeout(function tick() {
       poll();
       timer = setTimeout(tick, POLL_MS);

@@ -1,14 +1,3 @@
-/* Drive Module — 05c Interrupted upload queue (#2510)
- *
- * A phone switches from Wi-Fi to cellular, or the user backgrounds the tab, and
- * an in-flight upload dies. Before this queue the bytes existed only in the
- * page, so the write was lost without a trace: the file never appeared in the
- * folder and nothing said why.
- *
- * Every upload is written to IndexedDB first. Success deletes the record; a
- * reload that still finds records offers them back with Retry, so the user can
- * finish the transfer instead of hunting for the photo again.
- */
 "use strict";
 
 var GBC_QUEUE_DB = "gb-drive-uploads";
@@ -50,7 +39,6 @@ function gbcQueueTx(mode, run) {
     });
 }
 
-// Persisting is best-effort: a browser with storage disabled must still upload.
 async function gbcQueueRemember(record) {
     try {
         await gbcQueueTx("readwrite", function (store) { return store.put(record); });
@@ -157,7 +145,6 @@ function gbcQueuePanel(rows) {
     document.body.appendChild(panel);
 }
 
-// Called once after Drive boots: offer back whatever a killed tab left behind.
 async function gbcQueueOfferRecovery() {
     var rows = await gbcQueuePending();
     if (rows.length) gbcQueuePanel(rows);

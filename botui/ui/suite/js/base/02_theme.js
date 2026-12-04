@@ -1,4 +1,3 @@
-// Load product config on page load
 loadProductConfig();
 
 if (appsBtn) {
@@ -94,13 +93,10 @@ document.body.addEventListener("htmx:afterSwap", (e) => {
 });
 
 const themeOptions = document.querySelectorAll(".theme-option");
-// #2930: ThemeManager is the single data-theme owner; mirror only meta + highlight.
 function activeThemeId() {
   return document.documentElement.getAttribute("data-theme") || "sentient";
 }
 
-// The browser chrome colour comes from the active theme's own accent token,
-// not from a second, hardcoded palette that drifts from the theme catalogue.
 function themeMetaColor() {
   const style = getComputedStyle(document.documentElement);
   const primary = style.getPropertyValue("--primary").trim()
@@ -131,7 +127,6 @@ themeOptions.forEach((option) => {
   });
 });
 
-// Subscribe instead of writing: the owner announces every change.
 ["gb:themechange", "gb-theme-changed"].forEach((eventName) => {
   window.addEventListener(eventName, (e) => {
     const id = e && e.detail && (e.detail.themeId || e.detail.theme) || activeThemeId();

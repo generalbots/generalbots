@@ -1,4 +1,3 @@
-/* Chat messages module: Inline sandboxed artifacts and user attachment previews. */
 function renderInlineArtifact(html, titleOverride) {
   var box = document.createElement("div");
   box.className = "gb-inline-artifact";
@@ -17,8 +16,6 @@ function renderInlineArtifact(html, titleOverride) {
   expand.textContent = expandLabel;
   expand.setAttribute("aria-expanded", "false");
   expand.addEventListener("click", function () {
-    // #2099 — expand opens the artifact over the whole pane; the bubble's 80%
-    // cap no longer applies because the box leaves `.message`.
     if (window.GBArtifactOverlay) {
       window.GBArtifactOverlay.toggle(box, expand, {
         label: title.textContent || previewLabel,
@@ -33,8 +30,6 @@ function renderInlineArtifact(html, titleOverride) {
   head.appendChild(expand);
   var frame = document.createElement("iframe");
   frame.className = "gb-inline-artifact-frame";
-  // allow-scripts enables the interactive chart; no allow-same-origin keeps it
-  // away from the suite DOM, cookies and storage.
   frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
   frame.setAttribute("referrerpolicy", "no-referrer");
   frame.setAttribute("loading", "lazy");
@@ -48,10 +43,6 @@ function renderInlineArtifact(html, titleOverride) {
   return box;
 }
 
-// User-uploaded attachments (#1673): the chip under a user turn offers a
-// Preview button that streams the staged Drive inbox copy through the
-// sanitized preview endpoint. Nothing is fetched until the button is pressed.
-// Auth is sent via Authorization header/cookies (never in the URL).
 function userAttachmentPreviewUrl(name) {
   var bot =
     (window.ChatState && ChatState.currentBotName) ||
@@ -94,7 +85,6 @@ function toggleUserAttachmentPreview(chip, name) {
   expand.textContent = expandLabel;
   expand.setAttribute("aria-expanded", "false");
   expand.addEventListener("click", function () {
-    // #2099 — same modal layer as the other inline previews.
     if (window.GBArtifactOverlay) {
       window.GBArtifactOverlay.toggle(box, expand, { label: name });
       return;
@@ -125,8 +115,6 @@ function toggleUserAttachmentPreview(chip, name) {
   body.className = "gb-attachment-inline-body";
   var frame = document.createElement("iframe");
   frame.title = gbT("chat-str-preview-of", "Preview of ") + name;
-  // Chrome refuses to run its PDF viewer inside a sandboxed frame; the
-  // server already sends application/pdf + nosniff, so a PDF is safe.
   if (!/\.pdf$/i.test(name)) frame.setAttribute("sandbox", "");
   frame.setAttribute("referrerpolicy", "no-referrer");
   frame.setAttribute("loading", "lazy");
@@ -144,7 +132,7 @@ function toggleUserAttachmentPreview(chip, name) {
       (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
       sessionStorage.getItem("gb-access-token") ||
       "";
-  } catch (e) { /* storage unavailable */ }
+  } catch (e) {   }
   var headers = token ? { Authorization: "Bearer " + token } : {};
   fetch(userAttachmentPreviewUrl(name), { headers: headers, credentials: "same-origin" })
     .then(function (res) {

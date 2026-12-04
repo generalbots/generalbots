@@ -1,15 +1,3 @@
-/**
- * Offline verification for #2547 UAT follow-up: plain-text bot replies must
- * never be passed to JSON.parse in the WebSocket onmessage handler.
- *
- * The handler used to call JSON.parse(data.content) on every string looking
- * for an embedded `change_theme` event. Normal answers put plain text in
- * data.content (frames::chunk / frames::final_frame), so every reply threw a
- * SyntaxError that was reported as a CLIENT error on the server.
- *
- * Loads the REAL shipped botui/ui/suite/chat/chat-websocket_b.js verbatim in a
- * Node vm. No production logic is reimplemented here.
- */
 "use strict";
 
 var fs = require("fs");

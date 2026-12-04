@@ -1,9 +1,3 @@
-/**
- * Slides delivery mode — pure-helper invariant tests (#2432).
- * Runtime: the eight real shipped delivery modules in a VM sandbox. DOM-only
- * render helpers and unimplemented capabilities are covered by explicitly
- * labelled STATIC source checks at the bottom (never executed as runtime).
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -32,7 +26,6 @@ function sectionDeck() {
   return D.sections.ordered();
 }
 
-// ── API surface ───────────────────────────────────────────────────────
 test("all eight shipped modules bind one shared delivery namespace", function () {
   ["tr", "escapeHtml", "formatTime", "blank", "load", "save", "patch",
     "customShows", "sections", "captions", "rehearsal", "handouts", "recording"
@@ -65,7 +58,6 @@ test("pure helper entry points are functions", function () {
   });
 });
 
-// ── Delivery state helpers ────────────────────────────────────────────
 test("blank() has the documented empty shape and deck storage key is stable", function () {
   g.reset();
   var fresh = D.blank();
@@ -120,7 +112,6 @@ test("load() falls back on corrupt JSON and merges partial persisted fields", fu
   assert(merged.shows.length === 0, "absent arrays stay empty");
 });
 
-// ── Navigation bounds ─────────────────────────────────────────────────
 test("[UAT:SLIDE-09] console next/previous indices clamp at both deck bounds", function () {
   g.reset();
   state.slideCount = 5;
@@ -150,7 +141,6 @@ test("[UAT:SLIDE-09] console timer accumulates only running time across pause an
   D.console.pause();
 });
 
-// ── Custom shows ──────────────────────────────────────────────────────
 test("parseOrder preserves an explicit slide subset order", function () {
   g.reset();
   var result = D.customShows.parseOrder("3, 1; 5", 6);
@@ -211,7 +201,6 @@ test("advance() on the last show slide finishes and returns to the original slid
   assert(lastKey() === "slides-delivery-shows-finished", "finish status missing");
 });
 
-// ── Sections ──────────────────────────────────────────────────────────
 test("ordered() sorts sections deterministically by start", function () {
   var all = sectionDeck();
   assert(all.map(function (s) { return s.start; }).join(",") === "0,3,7", "start order");
@@ -252,13 +241,9 @@ test("section neighbours drive navigation and the default section is protected",
   assert(D.sections.remove("default") === false, "default section was removable");
 });
 
-// ── Captions ──────────────────────────────────────────────────────────
 test("caption style sanitizes colours and clamps size to the supported range", function () {
   g.reset();
   var style = D.captions.style();
-  // #3169 — the default is the identity ink/surface pair, resolved at read time.
-  // Without a DOM there is no identity, so an empty string is the honest default;
-  // a literal hex is accepted too when the host provides an identity.
   assert(/^#[0-9a-f]{3,8}$/i.test(style.color) || style.color === "", "default text colour");
   assert(/^#[0-9a-f]{3,8}$/i.test(style.background) || style.background === "",
     "default background");
@@ -286,7 +271,6 @@ test("toggle() switches captions on/off and reports each state", function () {
   assert(D.load().captions.on === false, "toggle not persisted");
 });
 
-// ── Rehearsal ─────────────────────────────────────────────────────────
 test("setTarget() stores floored non-negative seconds per slide", function () {
   g.reset();
   assert(D.rehearsal.setTarget(2, "45.9") === 45, "fractional target");
@@ -298,8 +282,6 @@ test("setTarget() stores floored non-negative seconds per slide", function () {
 test("lap() records per-slide durations and cumulative totals", function () {
   g.reset();
   state.slideCount = 10;
-  // The shipped lap() only records when the previous lap timestamp is > 0,
-  // so arm the stopwatch at a realistic positive clock before advancing it.
   g.setClock(1000);
   D.rehearsal.reset();
   g.advanceClock(7000);
@@ -337,7 +319,6 @@ test("apply() records a local appliedAt timestamp and reports status", function 
   assert(lastKey() === "slides-delivery-rehearsal-applied", "apply status missing");
 });
 
-// ── Handouts ──────────────────────────────────────────────────────────
 test("[UAT:SLIDE-06] pageCount() computes pages for 1/2/4/6-up layouts", function () {
   assert(D.handouts.ALLOWED.join(",") === "1,2,4,6", "allowed layout set");
   assert(D.handouts.pageCount(10, 1) === 10, "1-up");
@@ -359,7 +340,6 @@ test("setPerPage() persists allowed values and rejects unsupported ones", functi
   assert(D.handouts.perPage() === 4, "corrupt stored layout not fallback");
 });
 
-// ── Recording ─────────────────────────────────────────────────────────
 test("start/stop toggle recording state and account for duration", function () {
   g.reset();
   g.setClock(1000);
@@ -391,7 +371,6 @@ test("resume() restores an active recording from persisted state", function () {
   D.recording.stop();
 });
 
-// ── STATIC source assertions (DOM-only render paths / absent features) ─
 test("STATIC: jump() clamps the target before navigating", function () {
   var src = g.source("slides/modules/51_delivery_state.js");
   assert(/D\.jump = function/.test(src), "jump definition missing");

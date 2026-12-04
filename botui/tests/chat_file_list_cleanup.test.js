@@ -1,13 +1,4 @@
 "use strict";
-/* Chat attachment cleanup — zero-dependency unit test
- * (run: node tests/chat_file_list_cleanup.test.js)
- *
- * #2008 — the raw `vm_exec` result bubble carries a `**Files**` heading plus a
- * bullet list of vmfile links. renderVmFileLinks turns each link into a card,
- * vmGroupAttachments moves the cards into the output folder, and the leftover
- * `<ul><li></li></ul>` + heading were rendered as empty bullets. This test
- * loads `vmDropOrphanFileList` from 05_folder.js against a minimal DOM shim
- * and asserts the post-move cleanup. */
 
 const fs = require("fs");
 const path = require("path");
@@ -38,7 +29,6 @@ function assertEqual(actual, expected, label) {
   }
 }
 
-/* ── minimal DOM ─────────────────────────────────────────────────────────── */
 
 class DomNode {
   constructor(tagName, className) {
@@ -119,11 +109,9 @@ class DomText extends DomNode {
 }
 
 function text(value) {
-  // marked wraps a bare line in a paragraph, so the shim does the same.
   return new DomNode("p").append(new DomText(value));
 }
 
-/* ── load the module ─────────────────────────────────────────────────────── */
 
 function loadFolderModule() {
   const sandbox = {
@@ -147,14 +135,11 @@ function messageWithFiles(heading) {
   const content = new DomNode("div", "message-content bot-message");
   content.append(text(heading));
   const list = new DomNode("ul");
-  // Cards have already moved into the folder grid by the time cleanup runs,
-  // so every list item is empty.
   list.append(new DomNode("li"), new DomNode("li"));
   content.append(list);
   return { content, list };
 }
 
-/* ── cases ───────────────────────────────────────────────────────────────── */
 
 const sandbox = loadFolderModule();
 if (typeof sandbox.vmDropOrphanFileList !== "function") {
@@ -162,7 +147,6 @@ if (typeof sandbox.vmDropOrphanFileList !== "function") {
   process.exit(1);
 }
 
-// 1. English "Files" heading + emptied bullets disappear.
 {
   const fixture = messageWithFiles("Files");
   sandbox.vmDropOrphanFileList(fixture.content);
@@ -171,7 +155,6 @@ if (typeof sandbox.vmDropOrphanFileList !== "function") {
   assertEqual(fixture.content.querySelectorAll("p").length, 0, "Files heading removed");
 }
 
-// 2. Portuguese heading is removed too.
 {
   const fixture = messageWithFiles("Arquivos");
   sandbox.vmDropOrphanFileList(fixture.content);
@@ -179,7 +162,6 @@ if (typeof sandbox.vmDropOrphanFileList !== "function") {
   assertEqual(fixture.content.querySelectorAll("p").length, 0, "Arquivos heading removed");
 }
 
-// 3. A bullet list with real text is not touched.
 {
   const content = new DomNode("div", "message-content bot-message");
   content.append(text("Files"));
@@ -198,7 +180,6 @@ if (typeof sandbox.vmDropOrphanFileList !== "function") {
   );
 }
 
-// 4. A `li` that still holds an ungrouped card is left for hydration.
 {
   const content = new DomNode("div", "message-content bot-message");
   const list = new DomNode("ul");
@@ -210,7 +191,6 @@ if (typeof sandbox.vmDropOrphanFileList !== "function") {
   assertEqual(content.querySelectorAll("li").length, 1, "card item kept");
 }
 
-// 5. Cleanup is a no-op on content without a list.
 {
   const content = new DomNode("div", "message-content bot-message");
   content.append(text("All good."));

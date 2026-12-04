@@ -1,9 +1,3 @@
-/**
- * Minimal faithful DOM stub for the #2485 NAV offline harness. Implements the
- * surface the shipped nav IIFEs touch: attributes, dataset, classList, text,
- * innerHTML (with a small parser), sibling/getElementById lookups, listeners,
- * selection-friendly text nodes and a live NamedNodeMap-like attributes view.
- */
 "use strict";
 
 function walk(root, fn) {
@@ -165,8 +159,6 @@ Object.defineProperty(FakeNode.prototype, "nextElementSibling", {
     return next && next.tagName !== "#TEXT" ? next : null;
   },
 });
-// Live NamedNodeMap-like view: removing an attribute shifts later indices,
-// mirroring the browser collection that production code iterates.
 Object.defineProperty(FakeNode.prototype, "attributes", {
   get: function () {
     var self = this;

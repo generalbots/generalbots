@@ -1,8 +1,4 @@
 "use strict";
-/* #2477 — opt-in LAN exposure switch for the appliance. Off by default,
- * time-boxed, with a visible warning while active. The browser-side state is
- * driven by the gated /api/os/network/lan-exposure endpoint; a DOM event lets
- * the web shell reflect the same indicator for UAT. */
 (function (window, document) {
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -12,8 +8,6 @@
     });
   }
   function id(x) { return document.getElementById(x); }
-  // LAN exposure is an admin-only OS setting. A normal user opening any app
-  // must not request it: the RBAC 403 becomes a browser-console error.
   function adminSurface() {
     return document.body.classList.contains("is-admin");
   }
@@ -43,7 +37,7 @@
     fetch("/api/os/network/lan-exposure", { headers: headers(), credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (d) { reflect(!!d.enabled, d.remaining_seconds); })
-      .catch(function () { /* keep the last known state */ });
+      .catch(function () {   });
   }
   function setLanExposure(enabled) {
     if (!adminSurface()) return;
@@ -59,8 +53,6 @@
     document.addEventListener("gb:lan-exposure-set", function (e) {
       reflect(!!(e.detail && e.detail.enabled), e.detail && e.detail.remaining_seconds);
     });
-    // auth-service sets is-admin after the shell boots; re-read the flag when
-    // an admin session resolves so the indicator is not left stale.
     window.addEventListener("gb:auth:login", function () {
       if (adminSurface()) refresh();
     });

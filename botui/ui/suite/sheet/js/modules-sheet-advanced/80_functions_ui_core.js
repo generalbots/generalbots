@@ -1,6 +1,4 @@
 "use strict";
-/* Issue #2434 - shared dialog shell for the function wizard, calculation
- * settings and self-test. Focus-trapped, Esc closes, focus is restored. */
 (function () {
   var TABS = [
     { id: "functions", key: "sheet-fn-tab-functions", fallback: "Functions", module: "SheetFunctionsWizard" },

@@ -1,13 +1,11 @@
 "use strict";
-/** login-page.js — bilingual sign-in page; auth/token/redirect unchanged. */
 (function () {
-    /* ---- language ---- */
     var lang = "pt";
     try {
         var stored = localStorage.getItem("gb-locale");
         if (stored) { lang = stored.toLowerCase().startsWith("pt") ? "pt" : "en"; }
         else { lang = (navigator.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en"; }
-    } catch (e) { /* fallback pt */ }
+    } catch (e) {   }
 
     function gt(key, en) { return window.gbT ? window.gbT(key, en) : en; }
 
@@ -47,7 +45,6 @@
     };
     var t = L[lang] || L.pt;
 
-    /* ---- apply labels ---- */
     document.title = t.title;
     var subtitle = document.getElementById("loginSubtitle");
     if (subtitle) { subtitle.textContent = t.subtitle; }
@@ -60,7 +57,6 @@
     var toggle = document.getElementById("pwToggle");
     if (toggle) { toggle.setAttribute("aria-label", t.showPw); }
 
-    /* ---- session-expired notice from the assistant ---- */
     try {
         if (sessionStorage.getItem("gb-session-expired") === "1") {
             sessionStorage.removeItem("gb-session-expired");
@@ -72,18 +68,16 @@
                 subtitle.style.color = "var(--id-warn)";
             }
         }
-    } catch (e) { /* storage disabled */ }
+    } catch (e) {   }
 
-    /* ---- redirect target ---- */
     var params = new URLSearchParams(window.location.search);
     var explicitTarget = params.get("return_to") || params.get("redirect") || "";
     if (/\/(login|signup)(\?|$)/.test(explicitTarget)) { explicitTarget = ""; }
     var target = explicitTarget || "/suite/desktop.html";
 
-    /* accent: local choice or server */
     (function loadAccent() {
         var stored = null;
-        try { stored = localStorage.getItem("gb-accent"); } catch (e) { /* */ }
+        try { stored = localStorage.getItem("gb-accent"); } catch (e) {   }
         if (stored && window.GBIdentity) {
             window.GBIdentity.apply(stored);
         }
@@ -94,19 +88,15 @@
             if (p && p.accent && window.GBIdentity && !stored) {
                 window.GBIdentity.apply(p.accent);
             }
-            /* Editions on the assistant shell go straight to it after the
-               sign-in: the legacy desktop page would paint first and only
-               then hand over. A per-browser shell choice from Settings wins
-               over the product default so the preview survives re-login. */
             var shellChoice = "";
-            try { shellChoice = localStorage.getItem("gb-shell-override") || ""; } catch (e) { /* storage disabled */ }
+            try { shellChoice = localStorage.getItem("gb-shell-override") || ""; } catch (e) {   }
             if (!explicitTarget && (shellChoice === "assistant" || shellChoice === "desktop")) {
                 target = shellChoice === "assistant"
                     ? "/suite/assistant/assistant.html" : "/suite/desktop.html";
             } else if (p && p.shell === "assistant" && !explicitTarget) {
                 target = "/suite/assistant/assistant.html";
             }
-        }).catch(function () { /* keep defaults */ });
+        }).catch(function () {   });
     })();
 
     function redirect(token, email, wsToken) {
@@ -121,24 +111,22 @@
                 email: email || ""
             }));
             sessionStorage.removeItem("gb-signed-out");
-        } catch (e) { /* storage disabled */ }
+        } catch (e) {   }
         var sep = target.indexOf("?") === -1 ? "?" : "&";
         window.location.replace(target + sep + "token=" + encodeURIComponent(token));
     }
 
-    /* ---- auto-login with existing token ---- */
     var existing = "";
-    try { existing = localStorage.getItem("gb-access-token") || ""; } catch (e) { /* */ }
+    try { existing = localStorage.getItem("gb-access-token") || ""; } catch (e) {   }
     if (existing) {
         fetch("/api/auth/me", { headers: { Authorization: "Bearer " + existing } })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (me) {
                 if (me && !me.is_anonymous) { redirect(existing, me.email || ""); }
             })
-            .catch(function () { /* show the form */ });
+            .catch(function () {   });
     }
 
-    /* ---- show/hide password ---- */
     var pwInput = document.getElementById("login-password");
     var iconShow = document.getElementById("pwIconShow");
     var iconHide = document.getElementById("pwIconHide");
@@ -153,7 +141,6 @@
         });
     }
 
-    /* ---- error display ---- */
     var errEl = document.getElementById("login-error");
     function showError(html) {
         if (!errEl) { return; }
@@ -170,7 +157,6 @@
             .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    /* ---- form submit ---- */
     var form = document.getElementById("login-form");
     var btn = document.getElementById("login-btn");
     var emailInput = document.getElementById("login-email");
@@ -183,11 +169,9 @@
             var email = emailInput ? emailInput.value.trim() : "";
             var password = pwInput ? pwInput.value : "";
 
-            /* Clear field-level error marks */
             if (emailInput) { emailInput.classList.remove("gb-login-input-error"); }
             if (pwInput) { pwInput.classList.remove("gb-login-input-error"); }
 
-            /* Client-side validation */
             if (!email) {
                 if (emailInput) { emailInput.classList.add("gb-login-input-error"); emailInput.focus(); }
                 return;
@@ -197,7 +181,6 @@
                 return;
             }
 
-            /* Busy state */
             if (btn) { btn.disabled = true; }
             if (btnText) { btnText.textContent = t.busy; }
 
@@ -258,10 +241,8 @@
         if (btnText) { btnText.textContent = t.submit; }
     }
 
-    /* ---- focus: email first ---- */
     if (emailInput) { emailInput.focus(); }
 
-    /* forgot password: desktop only */
     var tauri = window.__TAURI__ && window.__TAURI__.core;
     if (!form || !tauri || typeof tauri.invoke !== "function") { return; }
     var R = {

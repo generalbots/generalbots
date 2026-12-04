@@ -1,6 +1,4 @@
 "use strict";
-/* Issue #2434 - calculation settings panel. All values are local-preview
- * settings in workbook-scoped localStorage; no workbook or server write. */
 (function () {
   var S = window.SheetFunctionsSettings;
   var UI = window.SheetFunctionsUI;

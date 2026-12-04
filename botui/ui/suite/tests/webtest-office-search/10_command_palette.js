@@ -1,7 +1,3 @@
-/**
- * RUNTIME tests executing the REAL shipped js/command-palette.js.
- * Every assertion below observes production code running in the vm sandbox.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -56,9 +52,6 @@ test("#2505: toolwindow apps are excluded when the registry has normal apps", fu
 });
 
 knownBug("#2505 KNOWN BUG: catalog fallback re-admits vibe- apps when no normal app remains", function () {
-  /* appsForQuery() filters toolwindow and vibe- entries from APPS_REGISTRY, but
-     its `if (!apps.length)` fallback re-reads state.catalog without that filter.
-     With a registry containing only Vibe apps the excluded entries come back. */
   var vibed = fx.create({ catalog: [{ id: "vibe-project", title: "Vibe Project", commands: [] }] });
   vibed.ctrlK();
   equal(vibed.items().length, 1, "OBSERVED: excluded app reappeared through the fallback");

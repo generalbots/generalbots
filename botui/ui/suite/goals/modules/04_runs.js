@@ -1,13 +1,9 @@
-/* Goals app — module 4/6: goal runs (#1706) (split from goals/goals.js for #1731) */
 
 (function (app) {
   "use strict";
 
   const { state, escapeHtml, humanizeText, showNotification } = app;
 
-  // =============================================================================
-  // GOAL RUNS (#1706)
-  // =============================================================================
 
   const RUNS_POLL_MS = 10000;
   let runsPollTimer = null;
@@ -29,8 +25,6 @@
     const container = document.getElementById("goal-runs-list");
     if (!container) return;
 
-    // Runs are listed per objective, so fan out over the objectives currently
-    // loaded in the sidebar and merge the results.
     const seq = ++runsRequestSeq;
     try {
       const objectives = state.objectives.length
@@ -51,7 +45,7 @@
             .catch(() => []),
         ),
       );
-      if (seq !== runsRequestSeq) return; // a newer refresh won the race
+      if (seq !== runsRequestSeq) return;  
       const runs = batches.flat().sort((a, b) => {
         if (a.status === b.status) return b.checkpoints - a.checkpoints;
         const rank = { running: 0, paused: 1, completed: 2, stopped: 3, failed: 4 };
@@ -77,8 +71,6 @@
 
     container.innerHTML = runs
       .map((run) => {
-        // #1979 — values are authored by API callers/agents and can arrive as
-        // objects or JSON strings; the card shows them as words, not JSON.
         const last = humanizeText(run.last_value) || "—";
         const target = humanizeText(run.target_value) || "—";
         const progress = Number(run.progress_percent || 0);

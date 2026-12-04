@@ -1,6 +1,3 @@
-/* First-run wizard — Agent Mode section in the install step.
- * One bordered section: header with status chip, one description line,
- * facts row, experimental notice, switch row, real status. */
 (function () {
   "use strict";
 
@@ -37,7 +34,6 @@
     return map[step] || step;
   }
 
-  /* -- state -- */
 
   var agentState = {
     status: null,
@@ -60,7 +56,6 @@
     return s && s.managed === false;
   }
 
-  /* -- status chip (in the section header row) -- */
 
   function chipKind() {
     if (isManual()) { return "ok"; }
@@ -89,7 +84,6 @@
     el.textContent = chipText();
   }
 
-  /* -- rendering -- */
 
   function renderAgentSection() {
     var el = document.getElementById("agentRuntimeSection");
@@ -98,10 +92,8 @@
     var s = agentState.status;
     var html = "";
 
-    /* Description (one line) */
     html += '<p class="agent-desc">' + esc(t("agent.section-what")) + "</p>";
 
-    /* Switch row (always visible) */
     var managedReady = isManual() && s && s.state === "ready";
     var canToggle = !isBlocked() && !isManual() && !agentState.installed && !agentState.installing;
     var checked = managedReady || agentState.enabled || agentState.installing || agentState.installed || (s && s.state === "ready");
@@ -114,7 +106,6 @@
     html += '<span class="card-title">' + esc(t("agent.switch-label")) + "</span>";
     html += "</label></div>";
 
-    /* Details disclosure (compact by default; opens on switch-on or click) */
     var detailsOpen = agentState.enabled || agentState.installing || agentState.installed || managedReady;
     html += '<details class="agent-details"' + (detailsOpen ? " open" : "") + '>';
     html += '<summary class="agent-details-summary">' + esc(t("agent.section-optional")) + "</summary>";
@@ -129,7 +120,6 @@
     html += '<p class="agent-notice note">' + esc(t("agent.experimental")) + "</p>";
     html += "</details>";
 
-    /* Progress (only while installing) */
     if (agentState.installing) {
       var prog = agentState.progress;
       var pct = prog ? Math.round(prog.percent || 0) : 0;
@@ -146,7 +136,6 @@
       html += "</div>";
     }
 
-    /* Failure with retry */
     if (agentState.failed) {
       html += '<div class="agent-failure">';
       html += '<p class="note err">' + esc(t("agent.status-failed", { reason: agentState.failed })) + "</p>";
@@ -172,7 +161,6 @@
     if (retry) { retry.addEventListener("click", startAgentInstall); }
   }
 
-  /* -- install lifecycle -- */
 
   function startAgentInstall() {
     if (agentState.installing || agentState.installed) { return; }
@@ -206,8 +194,6 @@
     });
   }
 
-  /* Why an install stopped, from a status whose state is neither
-     "installing" nor "ready": the backend's detail, else the state's name. */
   var STOPPED_KEYS = {
     failed: "agent.state-failed",
     paused: "agent.state-paused",

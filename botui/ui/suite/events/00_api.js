@@ -1,10 +1,4 @@
 "use strict";
-/* Issue #2503 — real event API client.
- *
- * Talks to the botserver Office event surface: JSON endpoints for the DLQ /
- * replay / publish and a WebSocket for the native stream. Every helper settles
- * to a rejected promise when the server is offline, which lets 99_init.js fall
- * back to the in-page simulation. No polling timer exists anywhere here. */
 (function (window) {
   "use strict";
   var NS = (window.GBEvents = window.GBEvents || {});
@@ -57,10 +51,6 @@
     return request("/api/events/publish", { method: "POST", body: body });
   }
 
-  /* The botui proxy (dev :3000) rewrites arbitrary /ws paths, so the native
-   * socket is opened directly against botserver on :8080 in that one dev
-   * configuration. Every other host (embedded UI on :8080, Caddy in prod)
-   * uses the same origin. CORS does not apply to WebSocket handshakes. */
   function streamUrl(types) {
     var scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     var host = window.location.port === "3000" ? "localhost:8080" : window.location.host;
@@ -81,8 +71,6 @@
     var intentionalClose = false;
     var fallback = "An unexpected error occurred. Please try again.";
     function reportStreamFailure() {
-      // onerror and onclose usually both fire for a rejected handshake; report
-      // once and never for a deliberate shutdown from the unsubscribe below.
       if (streamFailed || intentionalClose) return;
       streamFailed = true;
       var app = document.getElementById("events-app");
@@ -104,7 +92,6 @@
       if (envelope && envelope.event_type) onEnvelope(envelope);
     };
     socket.onerror = function () {
-      // Privacy: never echo the error event or a payload — generic status only.
       reportStreamFailure();
     };
     socket.onclose = function () {
@@ -118,8 +105,6 @@
     };
   }
 
-  /* Live adapter with the same small surface the local simulation exposes,
-   * so 02_admin.js and 03_automation.js do not branch on the transport. */
   function ApiDelivery() {
     this.cache = [];
     this.counts = {};

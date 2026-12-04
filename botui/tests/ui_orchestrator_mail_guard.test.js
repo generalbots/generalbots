@@ -1,10 +1,4 @@
 "use strict";
-/* #3083 — the Mail send guard, unit-tested without a browser.
- * Run: node tests/ui_orchestrator_mail_guard.test.js
- *
- * The guard lives in the orchestrator IIFE, so the module is loaded in a
- * minimal window/document shim and asserted through the exported function.
- */
 
 const fs = require("fs");
 const path = require("path");

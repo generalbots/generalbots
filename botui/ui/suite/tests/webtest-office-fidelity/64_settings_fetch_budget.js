@@ -1,40 +1,18 @@
-/**
- * #2936 — deterministic static coverage for the settings "This workspace"
- * card fetch budget. The card used to call renderIdentity/renderVersions/
- * renderPlan on every htmx:afterSwap, each issuing a fresh fetch — including
- * /api/auth/me — which produced a 429 storm under rapid fragment swaps.
- *
- * Cases (all literal source assertions, no execution, no browser):
- *   (a) one memoized fetch path, keyed by panel load (token + edition); all
- *       three chips route through it and never call fetch() directly;
- *   (b) exactly ONE guarded htmx:afterSwap listener that never clears the
- *       cache, with cache invalidation confined to gb-product-config;
- *   (c) Retry-After parsing (seconds + HTTP-date), bounded exponential
- *       backoff and a hard retry cap of 2 with a stop-on-exhaustion path;
- *   (d) non-vacuity: the original chip strings and endpoints survive, no new
- *       i18n keys are introduced, and the module stays under 450 lines.
- *
- * Reverting the memoization, the afterSwap guard, Retry-After handling or the
- * retry cap flips the matching case to FAIL. The driver owns issue closure.
- */
 "use strict";
 
 var h = require("./00_harness");
 
 var CARD = "botui/ui/suite/settings/settings-workspace-card.js";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(src, needle, msg) {
   h.assert(src.indexOf(needle) !== -1, (msg || "source must contain") + " <" + needle + ">");
 }
 
-/** Absence assertion — a forbidden token must not appear in the given span. */
 function absent(src, needle, msg) {
   h.assert(src.indexOf(needle) === -1,
     (msg || "source must not contain") + " <" + needle + "> :: " + src.slice(0, 200));
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function span(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -44,7 +22,6 @@ function span(src, startMarker, endMarker) {
   return src.slice(start, end);
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(src, before, after, msg) {
   var b = src.indexOf(before);
   var a = src.indexOf(after);
@@ -52,14 +29,10 @@ function ordered(src, before, after, msg) {
     (msg || "ordering regressed") + " :: <" + before + "> before <" + after + ">");
 }
 
-/** Count exact, literal occurrences of a needle in a source string. */
 function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
 
-// (a) A single memoized fetch path keyed by the panel load. The cache hit is
-// returned BEFORE any fetch() call, and all three chips use memoFetch rather
-// than calling fetch() themselves.
 h.staticTest("#2936 one memoized panel-load fetch path serves identity, versions and plan; no direct fetch() in the chips", function () {
   var src = h.readRepo(CARD);
   h.assert(src.length > 4000, "workspace-card source must be non-trivial");
@@ -84,8 +57,6 @@ h.staticTest("#2936 one memoized panel-load fetch path serves identity, versions
   ordered(memo, "return fetch(url, options).then(function (response) {",
     "fetchCache[id] = pending;", "the fetch must be stored into the cache");
 
-  // Non-vacuity: exactly one raw fetch() site, exactly three memoFetch call
-  // sites, and each chip passes the documented key/URL pair.
   h.assert(countIn(src, "return fetch(url, options)") === 1,
     "there must be exactly one raw fetch() call, inside memoFetch");
   h.assert(countIn(src, 'memoFetch("') === 3,
@@ -99,8 +70,6 @@ h.staticTest("#2936 one memoized panel-load fetch path serves identity, versions
   absent(src, 'fetch("/api/auth/me"', "the old per-render /api/auth/me fetch must be gone");
 });
 
-// (b) One afterSwap listener, guarded, that never invalidates the cache. Cache
-// invalidation belongs only to the product-config event (a real panel reload).
 h.staticTest("#2936 exactly one guarded htmx:afterSwap listener reuses the cache; invalidation is confined to gb-product-config", function () {
   var src = h.readRepo(CARD);
 
@@ -131,8 +100,6 @@ h.staticTest("#2936 exactly one guarded htmx:afterSwap listener reuses the cache
       countIn(src, "clearFetchCache()"));
 });
 
-// (c) Retry-After (numeric seconds and HTTP-date), bounded exponential
-// backoff, a hard cap of two retries and a terminal stop path.
 h.staticTest("#2936 Retry-After seconds/date parsing with bounded backoff and a hard two-retry cap", function () {
   var src = h.readRepo(CARD);
 
@@ -177,8 +144,6 @@ h.staticTest("#2936 Retry-After seconds/date parsing with bounded backoff and a 
   absent(memo, "while (", "no unbounded retry loop");
 });
 
-// (d) Non-vacuity: chip labels/endpoints are unchanged and no new user-facing
-// string or i18n key was smuggled in with the caching fix.
 h.staticTest("#2936 non-vacuity: original chip strings and endpoints survive, no new i18n keys, module under 450 lines", function () {
   var src = h.readRepo(CARD);
   var lines = src.split("\n").length;
@@ -201,7 +166,6 @@ h.staticTest("#2936 non-vacuity: original chip strings and endpoints survive, no
     contains(src, needle, "preserved chip string/endpoint must remain: " + needle);
   });
 
-  // The shipped card has no catalogue keys: the fix must not add any.
   absent(src, "gbT(", "no new gbT key/user-facing literal was introduced");
   absent(src, 'setAttribute("data-i18n"', "no new data-i18n key was introduced");
   contains(src, 'return parser(response);', "memo caches the parsed payload, not a single-use Response");

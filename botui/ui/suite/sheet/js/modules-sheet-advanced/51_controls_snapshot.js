@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — signed-snapshot indicator preview.
- * The badge shows a non-cryptographic local hash only: no real signing,
- * certificate handling, Vault credential use or server storage is claimed. */
 
 (function () {
   var C = window.SheetControls;

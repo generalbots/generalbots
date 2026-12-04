@@ -1,7 +1,4 @@
-/* Chat messages module: Local transcript persistence and the live chat status line. */
 
-// #1797 — hover timestamps. Messages carry an epoch in `data-ts`; the visible
-// label is recomputed when the pointer enters so it stays relative ("3m ago").
 function formatRelativeTime(ts) {
   var then = typeof ts === "number" ? ts : Date.parse(ts);
   if (!then || isNaN(then)) return "";
@@ -31,7 +28,7 @@ function attachMessageTimestamp(message, ts) {
       hour: "2-digit",
       minute: "2-digit",
     });
-  } catch (e) { /* Intl unavailable — relative label still works */ }
+  } catch (e) {   }
   var stamp = message.querySelector(":scope > .gb-message-time");
   if (!stamp) {
     stamp = document.createElement("span");
@@ -82,8 +79,6 @@ function listLocalSessions() {
   return sessions;
 }
 
-// #1547 — live status line while the assistant works (search decision,
-// lookup, sources). Cleared as soon as the answer starts.
 function setChatStatus(text) {
   var messages = document.getElementById("messages");
   if (!messages) return;

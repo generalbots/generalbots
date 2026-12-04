@@ -1,20 +1,3 @@
-/**
- * #2954 — offline regression guard for the uncaught
- * "Cannot read properties of null (reading 'classList')" seen when a suite app
- * window is opened/closed and a stale listener or late callback runs after the
- * app's DOM was removed.
- *
- * #2939 guarded the Attendant outside-click listener only. The same pattern
- * remained in three app-owned paths that are reachable after close:
- *   - tickets.js      — document Escape listener -> closeTicketsModal()
- *   - project-state_a.js — toggleDetailsPanel / loadProjectData / render detail
- *   - integrations/02_render.js — renderCatalogHealth()
- * Each must null-check the lookup before touching .classList, and must fail
- * closed (no exception, no state change) when the element is absent.
- *
- * No server, browser, cargo or i18n change is involved; the driver owns live
- * UAT, issue closure and deployment.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -67,8 +50,6 @@ h.staticTest("#2954 integrations catalog health null-checks before classList", f
     "the guard runs before any classList access");
 });
 
-// Runtime proof: the real tickets.js in a stubbed vm, with #tickets-modal
-// absent (the post-close state). The stale Escape listener must not throw.
 h.test("post-close Escape with no tickets modal throws no classList TypeError", function () {
   var docListeners = {};
   var modalCalls = 0;
@@ -89,8 +70,6 @@ h.test("post-close Escape with no tickets modal throws no classList TypeError", 
       readyState: "loading",
       addEventListener: function (type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
       getElementById: function (id) {
-        // #tickets-modal is gone (window closed); the "new" button still has
-        // to exist so the module's boot-time binding can complete.
         return id === "tickets-new-btn" ? { addEventListener: function () {} } : null;
       },
       querySelector: function () { return null; },
@@ -103,14 +82,12 @@ h.test("post-close Escape with no tickets modal throws no classList TypeError", 
 
   var keys = docListeners.keydown || [];
   h.assert(keys.length === 1, "the tickets Escape listener is installed");
-  // This call threw with the pre-fix direct dereference on a missing element.
   keys.forEach(function (fn) { fn({ key: "Escape" }); });
   h.assertEqual(modalCalls, 0, "no classList call while the modal is absent");
   sandbox.closeTicketsModal();
   sandbox.openTicketsModal();
   h.assertEqual(modalCalls, 0, "both helpers fail closed after close");
 
-  // With the element present the original behaviour is unchanged.
   present = true;
   sandbox.document.getElementById = function (id) { return present && id === "tickets-modal" ? modal : null; };
   sandbox.closeTicketsModal();

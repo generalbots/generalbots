@@ -1,7 +1,4 @@
 "use strict";
-/* Slides masters (#2429) — layer 3a: accessible dialog shell and DOM helpers.
- * Focus-trapped dialog with Esc close and focus restore, a polite status
- * region, no native alert/confirm/prompt, every label resolved via gbT. */
 (function (window) {
   var M = (window.GBSlidesMasters = window.GBSlidesMasters || {});
   var seq = 0;

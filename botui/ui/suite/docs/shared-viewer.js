@@ -1,14 +1,4 @@
 "use strict";
-/* Shared document viewer (#2253).
- *
- * Opened by the URL the Share dialog copies:
- *   /suite/docs/shared.html?link=<token>
- *
- * The page is standalone on purpose: a reader on a share link has no session,
- * so it must not boot the desktop shell (login redirect) nor the editor (writes
- * that the server rejects). The document is resolved by the server from the
- * token alone — the URL never carries a document id a reader could swap.
- */
 (function (window) {
   var TOKEN_PARAM = "link";
   var ENDPOINT = "/api/docs/shared/";
@@ -29,8 +19,6 @@
     if (pages) pages.hidden = true;
     if (badge) {
       badge.hidden = true;
-      // A revoked link must leave no "Read-only" chrome behind: clear the
-      // text as well so nothing renders even if a later pass reveals the node.
       badge.textContent = "";
       badge.style.display = "none";
     }
@@ -42,12 +30,6 @@
     text("sharedNotice", "This link grants no access.");
   }
 
-  /**
-   * Renders authored document HTML with the tags an anonymous reader must
-   * never execute removed. The implementation lives in docs-sanitize.js so
-   * the viewer and the editor use one vetted sanitizer (#2840). Fail closed
-   * (empty body) if that shared script did not load.
-   */
   function sanitize(html) {
     if (typeof window.docsSanitizeHtml === "function") return window.docsSanitizeHtml(html);
     return "";

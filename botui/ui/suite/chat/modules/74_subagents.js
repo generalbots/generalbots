@@ -1,7 +1,3 @@
-/* chat/modules/74_subagents.js — per-agent progress for parallel fan-out
- * (#1694). The server publishes `gb.subagent` frames with id/title/status and
- * an excerpt; this module keeps one card in the conversation and updates the
- * matching row in place, so finished parts stay reviewable. */
 "use strict";
 
 (function () {

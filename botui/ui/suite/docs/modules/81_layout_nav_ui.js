@@ -1,9 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), page navigation driven by computed layout.
- *
- * Page count comes from `paginate()`, never from a stored counter. Thumbnails,
- * go-to-page, the current-page indicator and the print-preview overlay all read
- * the same computed page boxes. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;

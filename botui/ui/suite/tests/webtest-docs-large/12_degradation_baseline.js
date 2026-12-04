@@ -1,7 +1,3 @@
-/**
- * RUNTIME #2533: slow-device gating + baseline table display.
- * Executes shipped modules 88..89; the numbers are explicitly local estimates.
- */
 "use strict";
 
 var h = require("./00_harness");

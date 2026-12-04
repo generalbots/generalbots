@@ -1,18 +1,3 @@
-/**
- * #2435 — deterministic static coverage for the two SHIPPED Sheet scale fixes:
- *   (1) the bounded windowed-read cache (46_window_cache.js), installed from
- *       VirtualGrid.init and loaded by an absolute-path script tag;
- *   (2) guardrail error surfacing on every client edit path: updateCell turns a
- *       non-2xx reply into {ok:false,error}, each edit path rolls back and
- *       announces through the role=status/aria-live region, undo refuses to
- *       record a persisted-nothing edit, and the message is i18n-backed.
- *
- * All assertions are literal substrings of production source / locale catalogs.
- * Nothing is executed, no server, no browser, no cargo, no network, no new
- * user-facing string. NON-VACUITY: each case first proves the real shipped
- * module/function/markers exist and that the extracted source span is non-empty;
- * reverting any one of the two fixes makes the matching case FAIL.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -28,7 +13,6 @@ var VALIDATION_EDITOR = "botui/ui/suite/sheet/js/modules-sheet-advanced/09_valid
 var UNDO = "botui/ui/suite/sheet/js/modules-sheet-advanced/04_undo.js";
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -36,7 +20,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function betweenIn(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -51,7 +34,6 @@ function between(relPath, startMarker, endMarker) {
   return betweenIn(h.readRepo(relPath), startMarker, endMarker);
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(span, before, after, msg) {
   var first = span.indexOf(before);
   var second = span.indexOf(after);
@@ -60,19 +42,14 @@ function ordered(span, before, after, msg) {
     "> in <" + span.slice(0, 120) + ">");
 }
 
-// (a) The window cache negotiates with If-None-Match, recycles a 304's prior
-// body, evicts LRU at a cap no higher than the server's 40 window entries,
-// ships as an absolute-path script and is installed before the first read.
 h.staticTest("#2435 window cache negotiates If-None-Match, reuses 304 bodies, caps LRU at <=40 and is installed by VirtualGrid.init", function () {
   var cacheSrc = h.readRepo(WIN_CACHE);
 
-  // Non-vacuity: the real cache module and its three public pieces ship.
   contains(WIN_CACHE, "function getWindow(range, ctx) {", "windowed reader is shipped");
   contains(WIN_CACHE, "function touch(key, entry) {", "LRU touch helper is shipped");
   contains(WIN_CACHE, "function installPrefetch() {", "getRange wrapper installer is shipped");
   contains(WIN_CACHE, "window.SheetWindowCache = {", "public window-cache hook is shipped");
 
-  // Hard cap is present and no larger than the server window budget.
   var cap = cacheSrc.match(/var MAX_ENTRIES = (\d+);/);
   h.assert(cap !== null, "MAX_ENTRIES must be a fixed integer cap");
   h.assert(Number(cap[1]) <= 40,
@@ -117,8 +94,6 @@ h.staticTest("#2435 window cache negotiates If-None-Match, reuses 304 bodies, ca
   contains(WIN_CACHE, "ensureInstalled: installPrefetch,", "defensive installer hook is exported");
   contains(WIN_CACHE, "installPrefetch();", "module self-installs when loaded last");
 
-  // Absolute path matters: this script is injected into a desktop shell and a
-  // relative src would 404 when the page is reached through a launcher route.
   contains(SHEET_HTML,
     '<script src="/suite/sheet/js/modules-sheet-advanced/46_window_cache.js"></script>',
     "window cache is loaded from an absolute /suite path");
@@ -135,9 +110,6 @@ h.staticTest("#2435 window cache negotiates If-None-Match, reuses 304 bodies, ca
     "installation must precede the first viewport read");
 });
 
-// (b) updateCell must keep the success payload verbatim but discriminate a
-// guardrail 400 into {ok:false,error}, and all three user edit entry points
-// must restore the pre-edit value and announce through the live region.
 h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while keeping success, and every edit path rolls back + announces", function () {
   var up = between(SHEET_API, "    updateCell: function (ref, value, ctx) {", "    evaluateFormula: function (formula, ctx) {");
   h.assert(up.indexOf("if (r.ok) return r.json();") !== -1,
@@ -153,7 +125,6 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
   ordered(up, "if (r.ok) return r.json();", "const out = { ok: false };",
     "success must be checked before the failure branch");
 
-  // (1) In-cell editing (dblclick / blur).
   var blur = between(GRID_EDITING, "  VirtualGrid.onCellBlur = function (e) {", "  VirtualGrid.onCellKeyDown = function (e) {");
   h.assert(blur.indexOf("D.SheetAPI.updateCell(ref, val, self.instance || self).then(function (res) {") !== -1,
     "cell blur must go through updateCell");
@@ -164,7 +135,6 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
   h.assert(blur.indexOf('const message = (res && res.error) || tr("status-error", "Error");') !== -1,
     "cell blur must surface the server message via the i18n fallback");
 
-  // (2) Formula bar commit.
   var commit = between(BOOT, "      var commitFormula = function () {", '      formulaInput.addEventListener("keydown", function (e) {');
   h.assert(commit.indexOf("SheetAPI.updateCell(ref, val, inst || g).then(function (res) {") !== -1,
     "formula bar must go through updateCell");
@@ -175,7 +145,6 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
   h.assert(commit.indexOf('var message = res.error || tr("status-error", "Error");') !== -1,
     "formula bar must surface the server message via the i18n fallback");
 
-  // (3) List-validation dropdown commit.
   var dropdown = between(VALIDATION_EDITOR, "    function commit() {", '    sel.addEventListener("change", commit);');
   h.assert(dropdown.indexOf("const req = a.updateCell(ref, val);") !== -1,
     "dropdown must go through updateCell");
@@ -189,7 +158,6 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
   h.assert(dropdown.indexOf('const message = res.error || tr("status-error", "Error");') !== -1,
     "dropdown must surface the server message via the i18n fallback");
 
-  // Every refusal is announced into the real role=status/aria-live region.
   [GRID_EDITING, BOOT, VALIDATION_EDITOR].forEach(function (rel) {
     var src = h.readRepo(rel);
     h.assert(src.indexOf("if (window.sheetNotify) window.sheetNotify(message, true);") !== -1,
@@ -213,9 +181,6 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
   announces.forEach(function (entry) { contains(entry.rel, entry.needle, "refusal must be announced"); });
 });
 
-// (c) Nothing was persisted on a guardrail refusal, so undo must not record it,
-// and the client must not duplicate the server's error text as a hardcoded
-// literal: every path reuses the translated status-error key.
 h.staticTest("#2435 undo never records a refused edit and no hardcoded error literal was introduced (status-error key reused)", function () {
   var wrap = between(UNDO, "    a.updateCell = function (ref, value) {", "  function showToast(msg) {");
   h.assert(wrap.indexOf("const res = orig(ref, value);") !== -1,
@@ -230,7 +195,6 @@ h.staticTest("#2435 undo never records a refused edit and no hardcoded error lit
   ordered(wrap, "if (result && result.ok === false) return;", 'pushEntry("Edit", oldSnap, newSnap);',
     "the refusal guard must precede pushEntry");
 
-  // The server owns the wording; the client only falls back to the shared key.
   var serverLiterals = [
     "Recalculation refused",
     "recalculation memory budget exceeded",

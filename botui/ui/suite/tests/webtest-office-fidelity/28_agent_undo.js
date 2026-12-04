@@ -1,17 +1,3 @@
-/**
- * [STATIC] #2448 criterion 4 — "One command undoes the last agent batch".
- *
- * The browser UAT ("Undo the last agent batch" -> "There is nothing to undo")
- * found no *undo* verb in the chat/agent catalog. These guards characterise
- * the exact blocker against shipped source and FAIL when the documented gap
- * changes, so a real implementation must replace them with runtime tests:
- *   (a) no batch            -> explicit not-found/error
- *   (b) recorded batch      -> undo invoked once with the right batch id
- *   (c) foreign user's batch -> denied
- *
- * This is a gap marker, not a simulated implementation: no user-facing string,
- * no server, no browser, no cargo.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -30,7 +16,6 @@ var SHEET_UNDO = "botserver/crates/botsheet/src/collaboration/undo.rs";
 var SLIDES_UNDO = "botui/ui/suite/slides/modules/09_undo.js";
 var CORE_BOT_DIR = "botserver/src/core/bot";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -38,7 +23,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Repo-relative .rs files under a directory, in deterministic order. */
 function rustSources(relDir) {
   var root = path.join(h.REPO_DIR, relDir);
   var found = [];
@@ -56,7 +40,6 @@ function rustSources(relDir) {
   return found;
 }
 
-/** Verb names extracted from `cmd(app, name, ...)` / `bind(name, ...)` calls. */
 function catalogNames(relDir, kind) {
   var re = kind === "cmd"
     ? /\bcmd\(\s*"[^"]+",\s*"([^"]+)"/g
@@ -77,28 +60,20 @@ function hasUndo(name) {
   return /undo/i.test(name);
 }
 
-// 1. The catalog really has zero undo verbs — neither a declared command nor
-//    a bound endpoint. This is the UAT's "no *undo* catalog verb at all".
 h.staticTest("#2448 chat-native undo verb is declared, zero-param and dispatched in-process", function () {
   var commands = catalogNames(COMMANDS_DIR, "cmd");
   var bindings = catalogNames(VERB_TABLE_DIR, "bind");
   h.assert(commands.length > 0 && bindings.length > 0, "catalog scan is not vacuous");
   h.assert(commands.filter(hasUndo).length > 0, "no undo command is declared any more");
   h.assert(commands.indexOf("docs.undo") !== -1, "docs.undo is not in the command catalog");
-  // Zero params: no prompt-supplied id can select a scope or a batch.
   contains("botserver/src/apps/commands/app_commands_extra/table/undo_ops.rs", "&[]", "undo verb takes no params");
-  // Scope comes only from the verified chat identity and a single-use consume.
   contains("botserver/src/core/bot/undo/lookup.rs", "consume_latest", "latest batch is consumed");
   contains("botserver/src/main_module/routes/collab_routes/undo.rs", "verified_scope", "scope is server-derived");
   contains("botserver/src/core/bot/api_catalog/execute_command.rs", '"docs.undo" =>', "verb has a dispatch arm");
-  // In-process dispatch: no REST binding to an inventory-absent route.
   h.assertEqual(bindings.filter(hasUndo).length, 0, "undo must not be a REST-bound verb");
 });
 
 
-// 2. The only undo route the LLM can even see is the editor's: it is in the
-//    endpoint inventory, but no verb binds to it, its handler answers with an
-//    HTML blob instead of typed JSON, and its stack is rebuilt on every call.
 h.knownBug("the only registered undo endpoint is a non-typed, per-request editor handler", function () {
   contains(EDITOR_INVENTORY, 'path: "/api/editor/undo"', "editor undo is registered in the inventory");
   contains(
@@ -138,8 +113,6 @@ h.knownBug("the only registered undo endpoint is a non-typed, per-request editor
   );
 });
 
-// 3. The other three undo paths carry no batch identity either: Docs is keyed
-//    by document id, Sheets is keyed by actor and cell, Slides is browser-only.
 h.knownBug("Docs, Sheets and Slides undo carry no batch identity", function () {
   contains(DOCS_HISTORY, "pub id: String,", "Docs history is keyed by a document id");
   contains(DOCS_HISTORY, '"undo" => entry.undo(),', "Docs undo walks a per-document stack");

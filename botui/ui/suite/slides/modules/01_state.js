@@ -1,5 +1,4 @@
 "use strict";
-/* slides state — constants, helpers, shared SlideCanvas shell */
 
 var SIDEBAR_TAB_KEY = "slides_sidebar_tab";
 var SLIDE_W = 960;

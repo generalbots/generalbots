@@ -1,4 +1,3 @@
-/* Load sidebar dynamically from JSON API and render as HTML */
 function _t(key, fallback, params) {
     if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback, params);
     var text = fallback || key;
@@ -24,8 +23,6 @@ function _sheetCtx(arg) {
     return { body: body, inst: inst, winId: winId || (inst && inst.windowId) || null };
 }
 function _q(ctx, sel) { return ctx && ctx.body ? ctx.body.querySelector(sel) : null; }
-/* A1 reference ("B7", "$B$7") → zero-based {row, col}. Deep links carry the
-   cell the bot is talking about, while the grid API addresses cells by index. */
 function gbSheetParseA1(ref) {
     var m = /^\$?([A-Za-z]+)\$?(\d+)$/.exec(String(ref || '').trim());
     if (!m) return null;
@@ -38,7 +35,6 @@ function gbSheetParseA1(ref) {
     if (!row || col < 1) return null;
     return { row: row - 1, col: col - 1 };
 }
-/* Select and scroll to a zero-based grid position. */
 function gbSheetApplyCell(pos, ctx) {
     var inst = ctx && (ctx.inst || ctx.grid ? ctx : null);
     if (ctx && ctx.instance) inst = ctx.instance;
@@ -47,7 +43,6 @@ function gbSheetApplyCell(pos, ctx) {
     grid.selectCell(pos.row, pos.col);
     return true;
 }
-/* Select and scroll to an A1 reference after a workbook load (#2271). */
 function gbSheetGotoCell(ref, ctx) {
     var pos = gbSheetParseA1(ref);
     if (!pos) {
@@ -63,8 +58,6 @@ function gbSheetGotoCell(ref, ctx) {
     window.__SHEET_PENDING_CELL = ref;
     return gbSheetApplyCell(pos, ctx);
 }
-/* Runs when the grid's deferred default selection fires: a requested cell wins
-   over the default A1, and the request is cleared either way. */
 function gbSheetConsumePendingCell() {
     var ref = window.__SHEET_PENDING_CELL;
     if (!ref) return false;
@@ -74,14 +67,9 @@ function gbSheetConsumePendingCell() {
 }
 function newSheet(arg) {
     var ctx = _sheetCtx(arg);
-    // #3052 — the previous workbook must not answer currentSheetId while the
-    // new one is being created.
     if (ctx.inst) ctx.inst.loadedSheet = null;
     fetch('/api/sheet/new').then(function(r){ return r.json(); }).then(function(s){
         if (ctx.inst) {
-            // #3052 — one write path, and the title must follow the new id: the
-            // deleted/previous workbook's name used to stay in #sheetName over
-            // a fresh blank draft.
             if (window.SheetDefaults && window.SheetDefaults.bindSheet) window.SheetDefaults.bindSheet(ctx.inst, s.id, s);
             else { ctx.inst.loadedSheet = s; ctx.inst.sheetId = s.id; }
             if (window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
@@ -99,9 +87,6 @@ function newSheet(arg) {
             VG.cells = new Map();
             VG.pool = [];
             VG.usedCount = 0;
-            // #3052 — keep the sequence monotonic: a range read issued for the
-            // previous workbook must never be applied to this one, and resetting
-            // the counter to 0 let both use the same seq.
             VG.requestSeq = (VG.requestSeq || 0) + 1;
             VG.lastRenderedRange = null;
             VG.selectedRow = 0;
@@ -167,24 +152,15 @@ function openSheetPanel(panel) {
 function loadSheet(id, cell) {
     var ctx = _sheetCtx();
     var D = window.SheetDefaults || {};
-    // #3052 — "current"/"loading" are boot placeholders, not documents. A late
-    // caller that resolved one (the post-HTMLX reload path did) reset a window
-    // that already showed a workbook, and every later read then targeted
-    // /api/sheet/current/window. Never load a placeholder into a window.
     if (typeof D.isRealSheetId === "function" && !D.isRealSheetId(id)) return;
     var openToken = (typeof D.beginSheetOpen === "function") ? D.beginSheetOpen(ctx.inst, id) : null;
     if (ctx.inst) {
-        // #3052 — keep the id monotonic and drop the previous snapshot:
-        // currentSheetId() prefers loadedSheet.id, so keeping it made every read
-        // during the load target the workbook that was being replaced.
         if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, id, null);
         else { ctx.inst.sheetId = id; ctx.inst.loadedSheet = null; }
         ctx.inst.worksheetIndex = 0;
         if (window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
     }
     window.__SHEET_INITIAL_ID = id;
-    // #3052 — invalidate any in-flight read for the workbook being replaced
-    // before the fetch, not only once the new one has rendered.
     var liveGrid = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
     if (liveGrid) liveGrid.requestSeq = (liveGrid.requestSeq || 0) + 1;
     try { sessionStorage.setItem("sheet_active_index", "0"); } catch (_) { window.gbLogError ? gbLogError(_, "loadSheet") : console.error("loadSheet", _); }
@@ -197,7 +173,6 @@ function loadSheet(id, cell) {
             return j;
         });
     }).then(function(sheet){
-        // #3052 — a newer open owns the window now; this reply is stale.
         if (typeof D.isSheetOpenCurrent === "function" && !D.isSheetOpenCurrent(ctx.inst, openToken)) return;
         if (ctx.inst) {
             if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, (sheet && sheet.id) || id, sheet);
@@ -215,9 +190,6 @@ function loadSheet(id, cell) {
             VG.cells = new Map();
             VG.pool = [];
             VG.usedCount = 0;
-            // #3052 — keep the sequence monotonic: a range read issued for the
-            // previous workbook must never be applied to this one, and resetting
-            // the counter to 0 let both use the same seq.
             VG.requestSeq = (VG.requestSeq || 0) + 1;
             VG.lastRenderedRange = null;
             VG.selectedRow = 0;
@@ -240,8 +212,6 @@ function loadSheet(id, cell) {
                 if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
                 document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
             }
-            // #3052 — the context menu binds to the grid body, so it must run
-            // after VG.init/render replaced the old one.
             if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
             if (cell) gbSheetGotoCell(cell, ctx.inst || VG);
         }
@@ -258,8 +228,6 @@ function getLiveSheetId(arg) {
     }
     return (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || window.__SHEET_INITIAL_ID || null;
 }
-// Toolbar modals hardcode id="current"; rewrite it to the live sheet id once
-// per HTMX request so the modal/form targets the open workbook (#2270).
 document.addEventListener("htmx:configRequest", function (event) {
     var parameters = (event.detail && event.detail.parameters) || {};
     var ctx = _sheetCtx(event.detail && event.detail.elt);
@@ -280,7 +248,6 @@ document.addEventListener("htmx:configRequest", function (event) {
         }
     }
 });
-// Sheet AI answers are JSON; render the text in #ai-response in that window.
 document.addEventListener("htmx:afterRequest", function (event) {
     var detail = event.detail || {};
     var path = (detail.pathInfo && detail.pathInfo.requestPath) || "";
@@ -306,15 +273,10 @@ document.addEventListener("htmx:afterRequest", function (event) {
     var ctx = _sheetCtx(detail.elt);
     var live = getLiveSheetId(ctx);
     if (live && typeof loadSheet === "function") {
-        // preserve context by setting active before reloading this window
         if (ctx.inst && window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
         loadSheet(live);
     }
 });
-/* #3052 — "current" is the boot placeholder, not a workbook. Asking the server
-   to resolve it picked the caller's newest workbook, so a panel opened from a
-   freshly opened shared workbook acted on the wrong document. Resolve from the
-   live instance only and refuse while the window is still unbound. */
 function withResolvedSheetId(id, cb) {
     if (id && id !== 'current' && id !== 'loading') { cb(id); return; }
     var ctx = _sheetCtx();

@@ -1,10 +1,3 @@
-/**
- * Issue #2509 criteria that are NOT shipped. These are honest CURRENT-STATE
- * characterizations: [BASELINE-OBSERVE] executes shipped code to show what it
- * really does; [STATIC] reads shipped sources. A PASS here means the gap is
- * still recorded accurately — it is never a claim that OCR, scanning, image
- * cleanup or table extraction work.
- */
 "use strict";
 
 var h = require("./00_harness");

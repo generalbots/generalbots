@@ -1,8 +1,5 @@
 "use strict";
 
-// AI accounts (#1654/#1655/#1656): per-user Claude Code and ChatGPT plan
-// subscriptions. The API only returns status metadata; credentials stay in
-// the agent VM (Claude) or Vault (ChatGPT).
 (function () {
   var AGENTS = ["reasoning", "agentic", "fast"];
   var pollTimer = null;
@@ -142,7 +139,6 @@
     if (disconnect) disconnect.hidden = nextStatus !== "linked";
     var row = document.querySelector('[data-ai-code-row="' + provider + '"]');
     if (row) row.hidden = !(nextStatus === "connecting" || nextStatus === "waiting");
-    // Show device/auth code if provided
     if (data && (data.device_code || data.auth_code)) {
       var code = data.device_code || data.auth_code;
       var codeMsg = "Code: " + code + " — open the URL and enter this code in your browser.";
@@ -150,11 +146,8 @@
     } else if (message) {
       status(message);
     }
-    // Open URL if provided
     if (data && data.url) {
       var w = window.open(data.url, "_blank", "noopener,noreferrer");
-      // Best-effort: clearing opener on a cross-origin popup may throw; the
-      // window is already opened with noopener, so there is nothing to recover.
       if (w) { try { w.opener = null; } catch (e) {} }
     }
   }
@@ -265,9 +258,6 @@
     });
   }
 
-  // The settings page is injected into a desktop window after the document has
-  // already loaded, so DOMContentLoaded never fires here. Run immediately in
-  // that case instead of leaving the card on its loading placeholder.
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {

@@ -1,4 +1,3 @@
-/* Meet — modals, side panels, device tests and the more-options menu. */
 (function () {
     "use strict";
 

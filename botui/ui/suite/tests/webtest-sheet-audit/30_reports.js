@@ -1,7 +1,3 @@
-/**
- * Cycle detection, error classification, formula text and dependency maps
- * (#2491). Every assertion executes the shipped 25a_audit_reports.js code.
- */
 "use strict";
 
 var h = require("./00_harness");

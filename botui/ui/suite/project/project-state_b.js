@@ -1,4 +1,3 @@
-/* Split from project-state.js for #2305 (450-line limit). */
 async function addDependency(taskId) {
     const predecessorId = document.getElementById('dep-predecessor').value;
     const dependencyType = document.getElementById('dep-type').value;

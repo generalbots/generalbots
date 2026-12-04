@@ -1,16 +1,3 @@
-/*
- * gb-shared.js — single implementation of the frontend primitives every app
- * used to duplicate (issue #1740).
- *
- * Loaded before app scripts (`/suite/js/gb-shared.js` from the suite shell,
- * `/cloud/js/gb-shared.js` from the cloud pages). Pages that do not load this
- * file keep a local delegate whose fallback keeps them working standalone.
- *
- * Storage keys are intentionally unchanged: `gb-access-token` (canonical,
- * localStorage then sessionStorage) plus the documented legacy fallbacks
- * `token`, `id_token` and `management_token`. Token precedence matches the
- * implementations this kit replaces; do not reorder without checking callers.
- */
 (function () {
   "use strict";
 
@@ -24,18 +11,12 @@
     "'": "&#39;"
   };
 
-  // Escapes & < > " ' and preserves 0 / false (the `if (!value)` guards that
-  // used to swallow them are gone on purpose).
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
       return HTML_ESCAPES[ch];
     });
   }
 
-  // Reads a JSON value stored by the suite (#2310). localStorage outlives a
-  // deploy, so a truncated or hand-edited key used to throw at boot and brick
-  // the desktop. A value that cannot be parsed is dropped once, logged, and
-  // replaced by the caller's fallback, so the app always starts.
   function storeGet(key, fallback) {
     var raw;
     try {
@@ -51,7 +32,6 @@
       try {
         window.localStorage.removeItem(key);
       } catch (dropError) {
-        // Nothing else to do: the fallback keeps this boot alive.
       }
       if (window.console && window.console.warn) {
         window.console.warn("[gb-shared] dropped unreadable localStorage key:", key);
@@ -60,15 +40,9 @@
     }
   }
 
-  // Copies text with the async Clipboard API and keeps the deprecated
-  // `execCommand("copy")` path in exactly one place as a fallback (#2340).
-  // Resolves to true only when the text really reached the clipboard.
   function copyText(text) {
     var value = String(text == null ? "" : text);
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      // The async path can stay pending forever when the document is not
-      // focused or the permission prompt is ignored (headless, background tab),
-      // which used to leave a copy button spinning with no feedback.
       var write = navigator.clipboard.writeText(value).then(
         function () {
           return true;
@@ -107,9 +81,6 @@
     return copied;
   }
 
-  // Prints a standalone HTML document without `document.write` (#2340): the
-  // markup goes into an off-screen iframe's `srcdoc`, which parses it in an
-  // isolated document, and the iframe is removed once the print dialog closes.
   function printHtml(html) {
     var frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true");
@@ -137,11 +108,6 @@
     return frame;
   }
 
-  // Single entry point for `document.execCommand` (#2340). Everything the
-  // Paper/Docs/Docs-spellcheck toolbars do goes through here, so the eventual
-  // move to Input Events Level 2 (or the shared collab engine, #2336) is one
-  // implementation change instead of a rewrite of every toolbar handler.
-  // The command vocabulary below is frozen: no new command may be added.
   function format(command, value) {
     if (typeof document.execCommand !== "function") return false;
     try {
@@ -174,9 +140,6 @@
     }
   }
 
-  // options.legacy     -> token, id_token before gb-access-token (vibe apps)
-  // options.management -> management_token between local and session storage
-  //                       (tasks autotask API)
   function token(options) {
     var opts = options || {};
     var found = runtimeToken();
@@ -210,12 +173,6 @@
     return out;
   }
 
-  // #1834 — the suite runs inside a Tauri WebView in the desktop edition,
-  // where `<a download>` and blob URLs are ignored by WebKitGTK. Route those
-  // downloads through the native Save dialog; the web build keeps the plain
-  // anchor fallback.
-  // js/tauri-api.js always defines `window.GBTAURI` (with `available: false`
-  // in a plain browser), so its presence alone does not mean the desktop app.
   function tauriBridge() {
     var tauri = window.GBTAURI;
     if (tauri && tauri.core && typeof tauri.core.invoke === "function") {
@@ -275,7 +232,6 @@
     return saved;
   }
 
-  // `url` may be relative; `fileName` is the suggested Save-dialog name.
   function download(url, fileName) {
     var name = fileName || "";
     if (!isDesktop()) {
@@ -300,7 +256,6 @@
       });
   }
 
-  // A Blob (POST download endpoints, object URLs) uses the same Save dialog.
   function saveBlob(blob, fileName) {
     var name = fileName || "";
     if (!isDesktop()) {
@@ -334,10 +289,7 @@
   }
 
 
-  // #2304 — debug logger gated by GB_DEBUG (localStorage "gb-debug"/"GB_DEBUG").
-  // console.log is debug-only in suite UI; console.warn/error remain always-on.
 
-  // Export utilities for gb-shared_b.js (split module).
   var _I = window.__GBSharedInternal = window.__GBSharedInternal || {};
   [
     "escapeHtml", "storeGet", "copyText", "legacyCopy", "printHtml", "format", "read",

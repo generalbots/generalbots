@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 17_filter — client-side row filtering + column filter menu */
 
 (function () {
   let menu = null;
@@ -314,8 +313,6 @@
       ? window.SheetCore.filterColumns()
       : new Set();
     for (let c = cols.start; c < cols.end; c++) {
-      // Excel shows the funnel only on autofilter/table columns; drawing it on
-      // every column covered the data with "▾" glyphs (#2152).
       if (!tableCols.has(c)) continue;
       const baseX = window.SheetCore && window.SheetCore.colX ? window.SheetCore.colX(c) : HEADER_WIDTH + c * COL_WIDTH;
       const w = window.SheetCore && window.SheetCore.colWidth ? window.SheetCore.colWidth(c) : COL_WIDTH;

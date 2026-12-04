@@ -1,7 +1,4 @@
 "use strict";
-/* #2537 - structured segment model: creation, normalization, validation and
-   immutable-by-convention path mutation. No free-text parsing is performed
-   here: the only accepted input is the documented JSON shape. */
 (function (global) {
   var ns = global.GBSegments;
   if (!ns) return;
@@ -18,8 +15,6 @@
     return !!node && Array.isArray(node.groups);
   };
 
-  // Defensive clone: unknown properties and malformed children are dropped so
-  // a hand-edited payload can never inject DOM attributes or oversized trees.
   ns.normalize = function (value, depth) {
     var level = depth || 0;
     if (!ns.isGroup(value) || level > ns.MAX_DEPTH + 1) return ns.emptyModel();

@@ -1,8 +1,3 @@
-/**
- * Slides diagram/flowchart — pure-helper invariant tests (#2488).
- * Runtime: real shipped helpers in a VM sandbox. DOM-only render helpers are
- * covered by labelled STATIC source checks at the bottom (never executed).
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -27,7 +22,6 @@ function nodes(count) {
   return out;
 }
 function pointEquals(actual, expected, label) {
-  // SDFlow.pathD/paths use [x, y] tuples; portPoint uses { x, y } objects.
   var point = Array.isArray(actual) ? { x: actual[0], y: actual[1] } : actual;
   assert(point && point.x === expected.x && point.y === expected.y,
     label + ": expected (" + expected.x + "," + expected.y + ") got " +
@@ -60,7 +54,6 @@ var ORG_CSV = "Name,Title,Reports To\nAda,CEO,\nBob,CTO,Ada\nCara,CFO,Ada\n" +
   "Dan,VP Eng,Bob\nEve,VP Ops,Bob\nFinn,Controller,Cara\nGia,Manager,Dan\n" +
   "Hal,Engineer,Gia\nIvy,Engineer,Gia\nJay,Analyst,Eve\nKim,Analyst,Eve\n" +
   "Lou,Assistant,Cara";
-// ── API surface ───────────────────────────────────────────────────────
 test("all four shipped modules bind their expected namespaces", function () {
   assert(presets && typeof presets.layout === "function", "SDPresets missing");
   assert(gb.presetDefs && Array.isArray(gb.presetDefs), "SD_PRESETS missing");
@@ -81,7 +74,6 @@ test("pure helper entry points are functions", function () {
     assert(typeof org[name] === "function", "SDOrg." + name + " missing");
   });
 });
-// ── Preset catalogue ──────────────────────────────────────────────────
 test("preset list is non-empty and every preset has an id and label key", function () {
   assert(gb.presetDefs.length > 0, "preset catalogue is empty");
   gb.presetDefs.forEach(function (def) {
@@ -108,7 +100,6 @@ test("name() returns a non-empty label for every preset", function () {
       "empty label for " + def.id);
   });
 });
-// ── Linear process flow ───────────────────────────────────────────────
 test("linear flow of three nodes yields increasing x at a constant y", function () {
   var ns = nodes(3);
   var connectors = presets.layout("process", ns);
@@ -144,7 +135,6 @@ test("process connector endpoints attach to box edges, not centres", function ()
   pointEquals(last[0], { x: ns[1].x + ns[1].w, y: ns[1].y + ns[1].h / 2 }, "second source endpoint");
   pointEquals(last[last.length - 1], { x: ns[2].x, y: ns[2].y + ns[2].h / 2 }, "second target endpoint");
 });
-// ── Branching / hierarchy ─────────────────────────────────────────────
 test("branching layout places siblings without overlap, parent above", function () {
   var ns = [node("r"), node("c1", { parentId: "r" }), node("c2", { parentId: "r" })];
   var connectors = presets.layout("org", ns);
@@ -169,7 +159,6 @@ test("12-node org layout yields one box per node with finite positions", functio
   assert(d.connectors.length === 11, "expected one connector per non-root node");
   allParentsAbove(d);
 });
-// ── Data-driven org chart ─────────────────────────────────────────────
 test("parseRows skips the header and blank lines", function () {
   var parsed = org.parseRows(ORG_CSV + "\n\n");
   assert(parsed.errors.length === 0, "unexpected parse errors");
@@ -217,7 +206,6 @@ test("build() from 12 rows produces one box per row and a valid hierarchy", func
   assert(result.diagram.connectors.length === 11, "wrong connector count");
   allParentsAbove(result.diagram);
 });
-// ── Connector geometry ────────────────────────────────────────────────
 test("portPoint attaches exactly to each of the four box edges", function () {
   var n = node("n", { x: 100, y: 200, w: 150, h: 68 });
   pointEquals(flow.portPoint(n, "n"), { x: 175, y: 200 }, "north port");
@@ -290,7 +278,6 @@ test("recompute clears dangling connectors and pathD serialises points", functio
     "pathD output wrong");
   flow.recompute({ nodes: [], connectors: [] });
 });
-// ── Determinism ───────────────────────────────────────────────────────
 test("layout() produces identical geometry for identical input", function () {
   var first = nodes(4);
   var second = JSON.parse(JSON.stringify(first));
@@ -317,7 +304,6 @@ test("build() produces identical JSON with a fresh id sequence", function () {
   var second = JSON.stringify(org.build(ORG_CSV));
   assert(first === second, "build() was not reproducible");
 });
-// ── Empty / defensive input ───────────────────────────────────────────
 test("empty node list lays out to an empty connector list for every preset", function () {
   gb.presetDefs.forEach(function (def) {
     var empty = [];
@@ -341,7 +327,6 @@ test("empty org input yields zero rows without throwing", function () {
   var built = org.build("");
   assert(built.count === 0 && built.diagram.nodes.length === 0, "empty build not empty");
 });
-// ── Icon catalogue (pure catalogue helpers only) ──────────────────────
 test("icon catalogue is populated with unique, well-formed entries", function () {
   var all = icons.all();
   assert(all.length >= 16, "icon catalogue is too small: " + all.length);
@@ -376,7 +361,6 @@ test("all() returns a defensive copy of the catalogue", function () {
   first.pop();
   assert(icons.all().length === first.length + 1, "all() exposed the live array");
 });
-// ── Editable reflow ───────────────────────────────────────────────────
 test("addNode/removeNode reflow connectors and report success honestly", function () {
   gb.resetUid();
   var d = presets.create("process", 3);
@@ -397,8 +381,6 @@ test("promote/demote reflow both ordered and hierarchical presets", function () 
   assert(flat.nodes[1].id === before, "demote did not restore the node order");
   gb.resetUid();
   var tree = presets.create("org", 3);
-  // demote() requires a following sibling to become the new parent, so use the
-  // middle node (the trailing node is intentionally a no-op).
   var child = tree.nodes[1];
   var oldLevel = child.level;
   assert(presets.demote(tree, child.id) === true, "tree demote failed");
@@ -406,7 +388,6 @@ test("promote/demote reflow both ordered and hierarchical presets", function () 
   assert(presets.promote(tree, child.id) === true, "tree promote failed");
   assert(child.level <= oldLevel, "tree promote did not raise the level");
 });
-// ── STATIC source assertions (DOM-only render helpers, not executed) ──
 test("STATIC: SDIcons.svg is vendored SVG with currentColor and a <title>", function () {
   var src = gb.source("slides/modules/32_diag_icons.js");
   assert(src.indexOf("createElementNS") >= 0, "no SVG namespace creation");

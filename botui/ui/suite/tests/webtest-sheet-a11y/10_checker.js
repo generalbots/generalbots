@@ -1,8 +1,3 @@
-/**
- * Sheet accessibility checker — pure-helper invariant tests (#2493).
- * Exercises the DOM-free collectFindings() helper loaded from the shipped
- * production module; no production logic is modified or duplicated here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -48,7 +43,6 @@ var COLOUR_KEY = "sheet-a11y-finding-color-only";
 var NOALT_KEY = "sheet-a11y-finding-no-alt";
 var HEADER_KEY = "sheet-a11y-finding-no-header";
 
-// ── API surface ──────────────────────────────────────────────────────
 test("checker exposes collectFindings as a function", function () {
   assert(typeof checker.collectFindings === "function", "collectFindings missing");
 });
@@ -59,7 +53,6 @@ test("checker exposes the panel/format entry points", function () {
   });
 });
 
-// ── Merged cells ─────────────────────────────────────────────────────
 test("[UAT:SHEET-09] merged range is listed with sheet name and A1 address", function () {
   var results = collect(book([sheet("Merged", {
     merged_cells: [merge(0, 0, 2, 3)],
@@ -96,7 +89,6 @@ test("merged range beyond column Z uses multi-letter A1 columns", function () {
   assert(rangesOf(ofType(results, "merged"))[0] === "AA1:AB1", "expected AA1:AB1");
 });
 
-// ── Colour-only conditional formats ──────────────────────────────────
 test("colour-only conditional format is flagged with its range", function () {
   var results = collect(book([sheet("Formats", {
     conditional_formats: [colourRule(1, 0, 4, 0, { background: "#f00" })],
@@ -128,7 +120,6 @@ test("non-colour style change is not flagged as colour-only", function () {
   assert(ofType(results, "color-only").length === 0, "non-colour style flagged");
 });
 
-// ── Images without alternative text ──────────────────────────────────
 test("image without alt text is flagged with its name", function () {
   var results = collect(book([sheet("Pictures", {
     images: [{ name: "chart1", alt: "" }],
@@ -168,7 +159,6 @@ test("unnamed image still produces a non-empty name parameter", function () {
     "name parameter must not be empty");
 });
 
-// ── Missing header rows ──────────────────────────────────────────────
 test("data below row zero without a header is flagged", function () {
   var results = collect(book([sheet("Data", {
     data: { "1,0": { value: "x" }, "2,0": { formula: "=1+1" } },
@@ -191,7 +181,6 @@ test("empty worksheet is not flagged for a missing header", function () {
   assert(ofType(results, "no-header").length === 0, "empty data flagged");
 });
 
-// ── Clean workbook ───────────────────────────────────────────────────
 test("clean workbook reports zero issues", function () {
   var results = collect(book([sheet("Clean", {
     data: { "0,0": { value: "Name" }, "1,0": { value: "Ada" } },
@@ -205,7 +194,6 @@ test("empty workbook reports zero issues", function () {
   assert(collect({}).length === 0, "empty workbook produced findings");
 });
 
-// ── Determinism and robustness ───────────────────────────────────────
 var mixed = book([sheet("Mixed", {
   merged_cells: [merge(0, 0, 0, 1)],
   conditional_formats: [colourRule(1, 0, 1, 0, { background: "#f00" })],

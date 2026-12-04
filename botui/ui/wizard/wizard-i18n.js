@@ -1,10 +1,3 @@
-/* Setup wizard i18n.
- *
- * The wizard must render with no server and no network, so it cannot call
- * /api/i18n. Each supported locale is a small dictionary under
- * wizard/i18n/<locale>.js loaded before this file. English is the fallback for
- * any key a dictionary does not define.
- */
 (function () {
   "use strict";
 
@@ -58,7 +51,7 @@
 
   function setLocale(locale) {
     current = normalize(locale);
-    try { localStorage.setItem(STORAGE_KEY, current); } catch (e) { /* storage may be unavailable */ }
+    try { localStorage.setItem(STORAGE_KEY, current); } catch (e) {   }
     document.documentElement.setAttribute("lang", current);
     document.documentElement.setAttribute("dir", current === "ar" || current === "he" ? "rtl" : "ltr");
     window.dispatchEvent(new CustomEvent("wizard:localeChanged", {

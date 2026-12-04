@@ -1,24 +1,3 @@
-/**
- * [STATIC] deterministic guards for the #2452 read-side access audit.
- * Every case reads real shipped Rust source as text and FAILS if a contract is
- * removed: no runtime claim, no server, no browser, no cargo.
- *
- * Covered contracts:
- *   (a) a successful shared-link read appends an `anonymous-guest` `view` event
- *       with resource_type = docs and a content-free payload (no token/body),
- *       and its IP comes only from the accepted socket (never a header/body)
- *   (b) every mounted export format handler appends an `export` event carrying
- *       only the verified owner identity, the format and a caller-supplied IP —
- *       nothing content-bearing; the event, SQL row and read DTO carry `ip`,
- *       `with_ip` attaches it and INSERT_WITH_IP persists it
- *   (c) both hooks are placed AFTER a successful load/render (fail-closed), the
- *       socket IP is captured before the view hook, the module is compiled into
- *       the crate, and the unit tests exist
- *
- * All assertions are literal source substrings. Removing a hook, its identity
- * fields, the fail-closed ordering, the socket-only IP source or a regression
- * test makes the matching case FAIL. No user-facing string is introduced here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -34,7 +13,6 @@ var SHARED_IP_ASSIGN = "let ip = client_ip(Some(&addr));";
 var EXPORT_FN = "pub fn export(actor_id: &str, actor_name: &str, resource_id: &str, format: &str) -> Self {";
 var VIEW_FN = "pub fn shared_view(resource_id: &str) -> Self {";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -42,7 +20,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Return the exact source span between two markers (exclusive of the end). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -54,10 +31,8 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** The six mounted export format handlers, in source order. */
 var FORMATS = ["pdf", "docx", "odt", "md", "html", "txt"];
 
-/** Slice of export.rs owned by one handler (up to the next handler, or EOF). */
 function handlerSpan(src, index) {
   var startMarkers = FORMATS.map(function (fmt) {
     return "pub async fn handle_export_" + fmt + "(";
@@ -73,9 +48,6 @@ function handlerSpan(src, index) {
   return src.slice(start, end);
 }
 
-// (a) The view constructor is content-free: a fixed docs resource type, the
-//     explicit anonymous-guest actor, action "view", and a single-key payload
-//     whose only entry is the "shared-link" provenance marker.
 h.staticTest("Shared-link read emits an anonymous content-free view event", function () {
   var view = between(ACCESS_AUDIT, VIEW_FN, "/// An export performed by a verified Docs user");
 
@@ -95,8 +67,6 @@ h.staticTest("Shared-link read emits an anonymous content-free view event", func
       "view event must carry <" + field + "> :: <" + view + ">");
   });
 
-  // Non-vacuity: exactly one payload literal, and neither token nor body text
-  // appears anywhere in the constructor.
   var payloads = view.split("serde_json::json!(").length - 1;
   h.assertEqual(payloads, 1, "view event must build exactly one payload literal, found " + payloads);
   h.assert(view.indexOf("token") === -1 && view.indexOf("content") === -1,
@@ -104,9 +74,6 @@ h.staticTest("Shared-link read emits an anonymous content-free view event", func
 
   contains(SHARED_LINK, SHARED_HOOK, "shared-link read route records the IP-aware view");
 
-  // #2452 — the view IP is resolved from the socket the listener accepted.
-  // The route takes ConnectInfo, client_ip accepts only a SocketAddr and keeps
-  // the IP (never the port). No request header or body value can reach it.
   contains(SHARED_LINK, "ConnectInfo(addr): ConnectInfo<SocketAddr>,",
     "shared-link route takes the peer address from ConnectInfo");
   contains(SHARED_LINK, SHARED_IP_ASSIGN,
@@ -127,14 +94,10 @@ h.staticTest("Shared-link read emits an anonymous content-free view event", func
   });
 });
 
-// (b) Every mounted export handler appends the same audit hook with the
-//     verified Docs user (not a link guest) and only the format token. The
-//     constructor keeps exactly one payload key and never carries body bytes.
 h.staticTest("Every export handler appends an owner/format/client-IP event", function () {
   var exportFn = between(ACCESS_AUDIT, EXPORT_FN,
     "/// Mirror of `collab_routes::helpers::record_activity`'s INSERT");
 
-  // The payload stays content-free: only the format token, never body bytes.
   [
     "resource_type: RESOURCE_DOCS,",
     "actor_id: actor_id.to_string(),",
@@ -151,8 +114,6 @@ h.staticTest("Every export handler appends an owner/format/client-IP event", fun
   h.assert(exportFn.indexOf("content") === -1 && exportFn.indexOf("bytes") === -1,
     "export payload must not carry document content :: <" + exportFn + ">");
 
-  // #2452 — the event, its SQL row and its read DTO carry the optional client
-  // address. `with_ip` is the only attach point; INSERT_WITH_IP persists it.
   var auditSrc = h.readRepo(ACCESS_AUDIT);
   var ipFields = auditSrc.split("pub ip: Option<String>,").length - 1;
   h.assert(ipFields >= 3,
@@ -173,8 +134,6 @@ h.staticTest("Every export handler appends an owner/format/client-IP event", fun
   contains(ACCESS_AUDIT, "const INSERT_WITHOUT_IP: &str",
     "legacy deployments keep a no-IP fallback");
 
-  // The verified owner, not a guest marker, is forwarded into the event and
-  // the request layer's resolved address is attached via with_ip.
   contains(ACCESS_AUDIT,
     "AccessAuditEvent::export(user.id(), user.display_name(), resource_id, format).with_ip(ip),",
     "export hook forwards the verified Docs user, format and caller IP");
@@ -184,8 +143,6 @@ h.staticTest("Every export handler appends an owner/format/client-IP event", fun
     "record_export_access_with_ip(state, user, resource_id, format, None);",
     "no-IP wrapper stays additive for existing callers");
 
-  // One hook per mounted format; its format token and client IP must match the
-  // route. The address comes from ConnectInfo, never from request input.
   var src = h.readRepo(EXPORT_HANDLERS);
   FORMATS.forEach(function (fmt, index) {
     var span = handlerSpan(src, index);
@@ -201,14 +158,9 @@ h.staticTest("Every export handler appends an owner/format/client-IP event", fun
   });
 });
 
-// (c) Fail-closed placement: a view is recorded only after the document is
-//     actually loaded, and an export only after the bytes/render were produced.
-//     The module is compiled into the crate and both regression tests exist.
 h.staticTest("Audit hooks are fail-closed and the IP/unit tests exist", function () {
   contains(LIB, "pub mod access_audit;", "access_audit is compiled into botdocs");
 
-  // Shared link: load -> audit -> response, so a rejected request cannot emit
-  // a success event.
   var shared = between(SHARED_LINK, "pub async fn handle_shared_document(", "async fn load_link(");
   var load = shared.indexOf("let document = load_document_from_drive(");
   var ipAssign = shared.indexOf(SHARED_IP_ASSIGN);
@@ -218,8 +170,6 @@ h.staticTest("Audit hooks are fail-closed and the IP/unit tests exist", function
     load < ipAssign && ipAssign < viewHook && viewHook < response,
     "view hook must run only after a successful load and socket-IP capture :: <" + shared.slice(0, 420) + ">");
 
-  // Exports: the analytics call follows the renderer for each format, and the
-  // IP-aware audit hook follows that call — never a pre-render or failure path.
   var src = h.readRepo(EXPORT_HANDLERS);
   FORMATS.forEach(function (fmt, index) {
     var span = handlerSpan(src, index);
@@ -233,7 +183,6 @@ h.staticTest("Audit hooks are fail-closed and the IP/unit tests exist", function
       "export handler must take the connected peer address :: <" + span.slice(0, 200) + ">");
   });
 
-  // The two regression tests pin down the contracts above.
   var auditSrc = h.readRepo(ACCESS_AUDIT);
   var tests = auditSrc.slice(auditSrc.indexOf("#[cfg(test)]"));
   h.assert(tests.indexOf("fn shared_view_is_anonymous_and_content_free()") !== -1,

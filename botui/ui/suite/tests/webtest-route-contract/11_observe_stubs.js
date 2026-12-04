@@ -1,11 +1,3 @@
-/**
- * [BASELINE-OBSERVE] stub / 501 / tombstone facts in shipped Rust.
- *
- * Counts come from raw source text: a `StatusCode::NOT_IMPLEMENTED` token inside
- * a function body, a `todo!`/`unimplemented!` macro, or a `gone_handler!` macro.
- * Static scanning cannot prove what any of them answers at runtime; [FINDING]
- * entries name file:line evidence and are never patched by this harness.
- */
 "use strict";
 
 var h = require("./00_harness");

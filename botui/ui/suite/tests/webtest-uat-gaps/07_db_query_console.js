@@ -1,10 +1,3 @@
-/**
- * [UAT:DB-03] "Quais foram os 10 produtos mais vendidos no último mês?"
- * Steps exercised: (1) running the query renders a product/quantity result table;
- * (2) re-opening the SQL console shows the exact query that produced it.
- * Drives the real database modules (04_actions executeQuery/showQueryBuilder,
- * 02_render sanitise-based table rendering) with a fetch/DOM stub.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -68,7 +61,6 @@ h.test("[UAT:DB-03] run the sales query and show the SQL that produced it", func
 
   ctx.doc.getElementById("db-sql-input").value = ctx.sql;
   return ctx.sandbox.DBApp.executeQuery().then(function () {
-    // Step 1 — the answer is a table with product and quantity, not prose.
     var queryCall = ctx.calls.filter(function (c) { return /\/query$/.test(c.url); })[0];
     h.assert(!!queryCall, "no query request was issued");
     h.assert(JSON.parse(queryCall.opts.body).query === ctx.sql, "SQL was not sent verbatim");
@@ -82,7 +74,6 @@ h.test("[UAT:DB-03] run the sales query and show the SQL that produced it", func
 
     return flush();
   }).then(function () {
-    // Step 2 — the SQL console reopens with the same query visible.
     ctx.sandbox.DBApp.showQueryBuilder();
     h.assert(
       ctx.doc.getElementById("db-sql-console").style.display === "flex",

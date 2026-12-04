@@ -1,7 +1,3 @@
-/**
- * OS app requirement guard — issue #2479.
- * Run with: node botui/ui/suite/tests/webtest-os-app-requires.js
- */
 "use strict";
 var fs = require("fs");
 var path = require("path");
@@ -21,7 +17,6 @@ var shell = path.join(root, "botui", "ui", "suite", "js", "sidebar-apps.js");
 var start = path.join(root, "botui", "ui", "suite", "js", "window-manager", "05_start_menu.js");
 check("sidebar renders unavailable reason", fs.readFileSync(shell, "utf8").indexOf("unavailable_reason") >= 0);
 check("start menu renders unavailable reason", fs.readFileSync(start, "utf8").indexOf("unavailable_reason") >= 0);
-// Audit every app in .product.desktop-local apps= against the registry.
 var product = fs.readFileSync(path.join(root, "botserver", ".product.desktop-local"), "utf8");
 var appsLine = (product.match(/^apps=([^\n]*)/m) || [])[1] || "";
 var apps = appsLine.split(",").map(function (s) { return s.trim(); }).filter(Boolean);

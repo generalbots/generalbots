@@ -1,11 +1,3 @@
-/**
- * #2515 RUNTIME check for the phone toolbar overflow contract.
- *
- * Executes the REAL shipped sheet-inline/04_toolbar_overflow.js inside the
- * existing stubbed DOM. On a phone the format row is out of the layout, so the
- * main row's overflow menu must still expose its commands (hit-test proof of
- * "format row moved into the overflow sheet"). No production logic is copied.
- */
 "use strict";
 
 var h = require("./00_harness");

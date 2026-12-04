@@ -1,15 +1,7 @@
 "use strict";
 
-/* =============================================================================
-   PROJECT APP — Gantt renderer (zoom-aware, date-positioned).
-   Loaded before project.js; project.js calls window.renderGantt(tasks, zoom).
-   All functions are global (classic scripts, not ES modules) so the injected
-   HTML's inline onclick handlers can reach them.
-   ============================================================================= */
 
-// Pixels per day at each zoom level.
 var GANTT_PX_PER_DAY = { day: 40, week: 18, month: 6, quarter: 2 };
-// Fixed row height shared by the table and the chart so bars line up.
 var GANTT_ROW_HEIGHT = 36;
 
 function ganttDayNum(dateStr) {
@@ -28,8 +20,6 @@ function ganttTaskEnd(task) {
   return task.end_date || task.endDate;
 }
 
-/* Compute the inclusive [start, end] date range over all tasks, padded by one
-   day so the first/last bar never touches the edge. */
 function ganttDateRange(tasks) {
   var min = Infinity;
   var max = -Infinity;
@@ -47,7 +37,6 @@ function ganttDateRange(tasks) {
   return { start: min - 1, end: max + 1, days: (max + 1) - (min - 1) + 1 };
 }
 
-/* Timeline header: day/week/month/quarter columns anchored to the range start. */
 function ganttRenderHeader(range, pxPerDay, zoom) {
   var html = "";
   var cursor = range.start;
@@ -86,8 +75,6 @@ function ganttRenderHeader(range, pxPerDay, zoom) {
   return html;
 }
 
-/* One task row: an absolutely-positioned bar (+ progress fill) or a milestone
-   diamond. */
 function ganttRenderRow(task, range, pxPerDay, totalWidth) {
   var s = ganttDayNum(ganttTaskStart(task));
   var e = ganttDayNum(ganttTaskEnd(task));
@@ -123,7 +110,6 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth) {
   );
 }
 
-/* SVG arrows from each dependency's predecessor end to the successor start. */
 function ganttRenderArrows(tasks, range, pxPerDay, rowIndexById) {
   var links = [];
   tasks.forEach(function (succ) {
@@ -171,7 +157,6 @@ function ganttRenderArrows(tasks, range, pxPerDay, rowIndexById) {
   );
 }
 
-/* Master entry point: render header + bars + arrows for the current zoom. */
 function renderGantt(tasks, zoom) {
   var headerEl = document.getElementById("gantt-timeline-header");
   var bodyEl = document.getElementById("gantt-chart-body");
@@ -206,13 +191,11 @@ function renderGantt(tasks, zoom) {
   syncGanttScroll();
 }
 
-/* Keep the left table and right chart vertically aligned. */
 function syncGanttScroll() {
   var table = document.querySelector(".gantt-table");
   var chart = document.querySelector(".gantt-chart");
   if (!table || !chart) return;
 
-  // Guard against feedback loops by flagging the active scroller.
   var syncing = false;
   table.addEventListener("scroll", function () {
     if (syncing) return;

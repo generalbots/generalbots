@@ -1,19 +1,4 @@
 "use strict";
-/* Drawing downloads — zero-dependency test (#2144)
- * (run: node tests/chat_artifact_download.test.js)
- *
- * The epic review found that a drawing produced in chat could only leave the
- * app through Save-to-Drive. `js/artifact-download.js` now prepares the markup
- * (xmlns, intrinsic size, animation leftovers, background), rasterises PNG
- * through a canvas at a sane scale and hands the blob to the shared save
- * dialog. The live preview wires that helper to SVG/PNG buttons.
- *
- * The assertions pin the contract:
- *   1. prepare() makes a drawing self-contained and safe to rasterise, even
- *      when the model has not finished streaming it.
- *   2. downloadSvg/downloadPng produce the right file name, mime and pixels.
- *   3. the live preview exposes both buttons and downloads the *current* state.
- */
 
 const fs = require("fs");
 const path = require("path");
@@ -38,7 +23,6 @@ function check(condition, label) {
   }
 }
 
-/* ── fake DOM / browser ─────────────────────────────────────────────────── */
 
 function fakeCanvas() {
   const canvas = {
@@ -116,7 +100,6 @@ function loadExportModule() {
   return { exporter: window.GBArtifactExport, saved: saved };
 }
 
-/* ── tiny DOM for the live-preview wiring ───────────────────────────────── */
 
 class FakeElement {
   constructor(tag) {
@@ -194,8 +177,6 @@ function loadLiveModule() {
     },
   };
   window.GBToasts = { show: function () {} };
-  // The real exporter runs inside the same sandbox: the wiring test exercises
-  // the actual serialisation, not a stub.
   window.GBLiveSvg = {
     render: function (state, block) {
       state.root = {
@@ -259,14 +240,12 @@ function flush() {
   return new Promise(function (resolve) { setTimeout(resolve, 25); });
 }
 
-/* ── assertions ─────────────────────────────────────────────────────────── */
 
 async function main() {
   const loaded = loadExportModule();
   const exporter = loaded.exporter;
   check(!!exporter, "the export module registers window.GBArtifactExport");
 
-  // 1. A bare drawing becomes a self-contained document.
   const bare = exporter.prepare('<svg viewBox="0 0 512 512"><circle r="10"/></svg>', {
     background: null,
   });
@@ -275,7 +254,6 @@ async function main() {
   check(bare.indexOf('width="512"') !== -1 && bare.indexOf('height="512"') !== -1,
     "prepare() derives width/height from the viewBox");
 
-  // 2. A drawing with pixels gets a viewBox-friendly size, not a stretch.
   const sized = exporter.prepare('<svg width="320" height="200"></svg>', { background: null });
   check(sized.indexOf('width="320"') !== -1 && sized.indexOf('height="200"') !== -1,
     "prepare() keeps explicit pixel sizes");
@@ -285,14 +263,12 @@ async function main() {
   check(percent.indexOf('width="240"') !== -1 && percent.indexOf('height="120"') !== -1,
     "prepare() replaces percentage sizes with the viewBox extent");
 
-  // 3. Background is painted by default and can be suppressed.
   const withBg = exporter.prepare('<svg viewBox="0 0 10 10"></svg>');
   check(/<rect x="0" y="0" width="100%" height="100%" fill="#ffffff"\/>/.test(withBg),
     "prepare() paints the preview background by default");
   const transparent = exporter.prepare('<svg viewBox="0 0 10 10"></svg>', { background: null });
   check(transparent.indexOf("<rect") === -1, "background: null keeps the drawing transparent");
 
-  // 4. The draw-on animation must not leak into the file.
   const animated = exporter.prepare(
     '<svg viewBox="0 0 10 10"><path style="stroke-dasharray: 42 42; stroke-dashoffset: 42; transform-box: fill-box; fill: red"/></svg>',
     { background: null }
@@ -302,25 +278,21 @@ async function main() {
   check(animated.indexOf("fill: red") !== -1, "prepare() keeps authored styles");
   check(animated.indexOf("transform-box") === -1, "prepare() drops the animation transform box");
 
-  // 5. Streaming: an unclosed drawing still exports what has arrived.
   const streaming = exporter.prepare(
     '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="20"/>', { background: null }
   );
   check(streaming.indexOf("<circle") !== -1, "an unfinished drawing keeps the shapes drawn so far");
   check(streaming.indexOf('width="100"') !== -1, "an unfinished drawing still carries a size");
 
-  // 6. Sizing helper reads pixels before the viewBox.
   const dims = exporter.dimensions('<svg width="200" height="100" viewBox="0 0 10 10"></svg>');
   check(dims.width === 200 && dims.height === 100, "dimensions() prefers explicit pixels");
   const boxed = exporter.dimensions('<svg viewBox="0 0 640 480"></svg>');
   check(boxed.width === 640 && boxed.height === 480, "dimensions() falls back to the viewBox");
 
-  // 7. File names are slugs with the right extension.
   check(exporter.fileName("Meu Relatório de Vendas", "svg") === "meu-relatorio-de-vendas.svg",
     "fileName() transliterates and slugifies");
   check(exporter.fileName("", "png") === "drawing.png", "fileName() falls back to 'drawing'");
 
-  // 8. downloadSvg writes the prepared markup.
   await exporter.downloadSvg("robot", '<svg viewBox="0 0 10 10"><rect/></svg>');
   const svgSave = loaded.saved[loaded.saved.length - 1];
   check(svgSave.name === "robot.svg", "downloadSvg() names the file .svg");
@@ -328,7 +300,6 @@ async function main() {
   check(svgText.indexOf('xmlns="http://www.w3.org/2000/svg"') !== -1,
     "downloadSvg() writes a self-contained SVG");
 
-  // 9. downloadPng rasterises at 2x through a canvas element.
   const before = loaded.saved.length;
   await exporter.downloadPng("robot", '<svg viewBox="0 0 512 512"><circle r="10"/></svg>');
   const pngSave = loaded.saved[loaded.saved.length - 1];
@@ -338,8 +309,6 @@ async function main() {
   const drawn = pngSave.blob && pngSave.blob.size > 0;
   check(drawn, "downloadPng() produced bytes");
 
-  // The raster canvas is not exposed by downloadPng(), so pin the scale and
-  // the safety cap through rasterise() directly.
   const capture = loadExportModule();
   const capped = await capture.exporter.rasterise('<svg viewBox="0 0 4000 4000"></svg>', { scale: 2 });
   check(capped.width === 4096 && capped.height === 4096,
@@ -353,12 +322,10 @@ async function main() {
   check(scaled.ops.length === 1 && scaled.ops[0].op === "draw",
     "rasterise() draws the image once");
 
-  // 10. A non-drawing is rejected instead of producing an empty file.
   let rejected = false;
   await exporter.downloadSvg("nope", "just prose").catch(function () { rejected = true; });
   check(rejected, "downloadSvg() refuses markup that is not a drawing");
 
-  // 11. Live preview wiring: both buttons exist and download the current state.
   const live = loadLiveModule();
   check(!!live.live, "the live artifact module loads");
   check(!!live.exporter, "the live preview runs against the real exporter");
@@ -385,14 +352,12 @@ async function main() {
   check(liveSvgText.indexOf('xmlns="http://www.w3.org/2000/svg"') !== -1,
     "the live download is a self-contained SVG");
 
-  // 12. An HTML artifact has no SVG to export: the buttons hide.
   const htmlContainer = new FakeElement("div");
   live.live.render(htmlContainer, "```html\n<!doctype html><html><body>hi</body></html>\n```");
   const htmlButtons = findAllByClass(htmlContainer, "gb-live-artifact-download");
   check(htmlButtons.length === 2 && htmlButtons.every(function (b) { return b.hidden; }),
     "download buttons are hidden for a generated HTML app");
 
-  // 13. The final artifact panel and the canvas export offer the same actions.
   const artifacts = fs.readFileSync(ARTIFACTS_MODULE, "utf8");
   check(artifacts.indexOf("gb-artifact-download-svg") !== -1 &&
     artifacts.indexOf("gb-artifact-download-png") !== -1,

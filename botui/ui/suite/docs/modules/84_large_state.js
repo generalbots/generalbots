@@ -1,12 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), core namespace + document-scoped state.
- *
- * Bounded FRONTEND slice only. All state lives in ONE document-scoped key
- * `docs-large:<docId>` and is explicitly labelled "Local only — preview, not
- * the server load path". Nothing here claims a real streaming DOCX import,
- * real server body limits, gzip/brotli transport, server-side ETag/If-Match
- * enforcement, async export or measured browser/server numbers — those need a
- * compiler/backend and are DEFERRED. */
 (function (window) {
   var NS = (window.DocsLarge = window.DocsLarge || {});
   NS.PREFIX = "docs-large:";
@@ -141,14 +133,12 @@
   }
   NS.bumpEtag = bumpEtag;
 
-  /* Writes always target a role="status" aria-live="polite" region. */
   NS.status = function (message) {
     var host = document.getElementById ? document.getElementById("docs-large-status") : null;
     if (host) host.textContent = message;
   };
   NS.statusKey = function (key, fallback, params) { NS.status(tr(key, fallback, params)); };
 
-  /* Pure focus-trap contract (harness-testable). */
   function focusMove(keys, current, event) {
     var ev = event || {};
     if (ev.key === "Escape") return { action: "close" };

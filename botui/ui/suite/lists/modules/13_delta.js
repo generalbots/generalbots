@@ -1,9 +1,4 @@
 "use strict";
-/* gb-doc-delta/v1 for the lists app (#2189).
-   The app's main surface is the CRM Marketing Lists CRUD, which has no
-   checklist container, so chat checklist ops used to land in a bare <ul> (or
-   be dropped). This renderer owns a dedicated `#lists-items` checklist that is
-   created on demand and is the target for add/check/reorder/patch ops. */
 (function () {
   function ensureContainer() {
     var ul = document.getElementById("lists-items");

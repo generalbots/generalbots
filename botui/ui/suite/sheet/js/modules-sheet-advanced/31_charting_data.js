@@ -1,8 +1,4 @@
 "use strict";
-/* Advanced charting — range binding and local statistics (#2490).
- * Plain script, loaded after 18_charts.js. Never writes back to the server:
- * it only reads the in-memory grid and produces chart-model compatible data.
- */
 
 (function () {
   function cellValue(row, col) {

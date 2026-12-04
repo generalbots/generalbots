@@ -1,12 +1,4 @@
 "use strict";
-/* Docs structured document model (#2423), operation log + inverse engine.
- *
- * dispatch() is the ONLY write path: it captures an inverse from the live
- * document, applies the op through the single reducer apply(), appends an
- * audited entry (author/timestamp/seq/inverse) and records it on the author's
- * undo stack. Undo/redo apply inverses through the SAME reducer, never by
- * restoring a document snapshot, so one author's undo cannot revert a peer's
- * interleaved operations. */
 (function (window) {
   var NS = window.DocsModel;
   if (!NS) return;
@@ -39,7 +31,6 @@
   }
   function clone(value) { return NS.clone(value); }
 
-  /* ---- the single reducer ------------------------------------------------ */
   function apply(op) {
     var root = doc();
     var p = op.payload || {};
@@ -150,7 +141,6 @@
     reanchor(root, anchorsFor(root, p.withId, p.id));
   }
 
-  /* ---- inverse capture (before the forward mutation) -------------------- */
   function previewInverse(root, descriptor) {
     var d = descriptor;
     var block, comment, moves;
@@ -200,14 +190,11 @@
   }
   NS.previewInverse = previewInverse;
 
-  /* ---- public write path ------------------------------------------------ */
   function dispatch(descriptor) {
     var root = doc();
     var type = descriptor.type;
     var payload = clone(descriptor);
     delete payload.type;
-    /* Replacements and merges move comment anchors on the forward path too;
-     * capture them here so the reducer is the only place that rewrites them. */
     if (type === "replace") payload.reanchors = anchorsFor(root, descriptor.id, descriptor.block.id);
     if (type === "merge") payload.reanchors = anchorsFor(root, descriptor.withId, descriptor.id);
     var inverse = previewInverse(root, descriptor);

@@ -1,9 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), focus-trapped dialog + inspector.
- *
- * Escape closes, Tab is trapped, focus is restored. Content is built with
- * createElement + textContent only (no innerHTML, no native dialogs). All
- * user-facing text resolves through the docs-large FTL catalog. */
 (function (window) {
   var NS = window.DocsLarge;
   if (!NS) return;

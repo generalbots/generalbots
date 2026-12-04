@@ -1,4 +1,3 @@
-            // Check for fullscreen mode and auth token (from cloud dashboard)
             (function() {
                 var urlParams = new URLSearchParams(window.location.search);
                 if (urlParams.get('fullscreen') === 'true') {
@@ -10,8 +9,6 @@
                     var u = new URL(window.location.href);
                     ['token', 'email', 'name', 'gb_token', 'gb_state', 'gb_ts'].forEach(function (k) { u.searchParams.delete(k); });
                     u.hash = '';
-                    // suite-sso is a GET endpoint (#2812 needs a POST/cookie hop);
-                    // pair it with the one-time state 01_boot_flags.js consumes.
                     if (cloudToken.split('.').length === 3) {
                         var st = window.GB_SSO_STATE ? window.GB_SSO_STATE.create() : null;
                         if (st) { u.searchParams.set('state', st.state); u.searchParams.set('ts', String(st.ts)); }
@@ -27,7 +24,6 @@
 
 
             document.addEventListener("DOMContentLoaded", async () => {
-                // Initialize WindowManager
                 if (typeof window.WindowManager !== "undefined") {
                     window.wm = window.WindowManager;
                 } else {
@@ -36,20 +32,17 @@
                     );
                 }
 
-                // AUTO-OPEN ?app=vibe (legacy ?vibe=1) after the catalog merge.
                 var autoApp =
                     new URLSearchParams(window.location.search).get("app") ||
                     (new URLSearchParams(window.location.search).get("vibe")
                         ? "vibe"
                         : "");
-                // gb.vibe.closed=1 prevents auto-reopen; clearing it reopens.
                 if (autoApp === "vibe") {
                     try {
                         if (localStorage.getItem("gb.vibe.closed") === "1") {
                             autoApp = "";
                         }
                     } catch (e) {
-                        /* storage unavailable — keep the default auto-open */
                     }
                 }
                 if (autoApp && typeof window.openDeepLink === "function") {
@@ -74,25 +67,17 @@
                     }
                 }
 
-                // Initialize ThemeManager
                 if (typeof window.ThemeManager !== "undefined") {
                     window.ThemeManager.init();
                 }
 
-                // Load product config for app filtering (sidebar visibility
-                // is controlled by bot public status, not product config).
                 try {
                     const resp = await fetch("/api/product");
                     if (resp.ok) {
                         window.productConfig = await resp.json();
-                        // Shell hand-off. The product still decides the default
-                        // (shell=assistant), but a per-browser choice stored by
-                        // Settings or an explicit ?shell= parameter can open the
-                        // classic window manager instead. This keeps one product
-                        // file for both modes.
                         var shellQuery = new URLSearchParams(location.search).get("shell");
                         var storedShell = "";
-                        try { storedShell = localStorage.getItem("gb-shell-override") || ""; } catch (e) { /* storage disabled */ }
+                        try { storedShell = localStorage.getItem("gb-shell-override") || ""; } catch (e) {   }
                         var requestedShell = (shellQuery === "desktop" || shellQuery === "assistant") ? shellQuery : storedShell;
                         var productShell = (window.productConfig && window.productConfig.shell === "assistant") ? "assistant" : "desktop";
                         var activeShell = (requestedShell === "desktop" || requestedShell === "assistant") ? requestedShell : productShell;
@@ -100,15 +85,9 @@
                             location.replace("/suite/assistant/assistant.html" + location.search);
                             return;
                         }
-                        // #1433 — honor the .product sidebar switch: sidebar=false
-                        // must actually hide the rail on boot (the Settings
-                        // toggle shares the same body.sidebar-hidden class).
                         if (window.productConfig && window.productConfig.sidebar === false) {
                             document.body.classList.add("sidebar-hidden");
                         }
-                        // Desktop editions disable the omnibox: the taskbar
-                        // search must disappear with it, otherwise it reaches
-                        // domains this product does not ship.
                         if (window.productConfig && window.productConfig.search_enabled === false) {
                             var searchWrap = document.getElementById("taskbarSearchWrap");
                             if (searchWrap) { searchWrap.remove(); }
@@ -118,24 +97,16 @@
                     console.warn("Failed to load product config:", e);
                 }
 
-                // No-security mode: skip the entire auth gate when the
-                // product is configured without authentication (desktop-local).
                 var noSecurity = window.productConfig && window.productConfig.no_security === true;
                 if (noSecurity) {
                     window.__BOT_IS_PUBLIC__ = true;
                     document.documentElement.classList.remove('gb-auth-gate');
                 }
 
-                // Get bot name from URL path
                 const pathParts = window.location.pathname.split('/');
                 const pathName = pathParts[1] || '';
                 const routeName = pathName === 'sources' ? 'integrations' : pathName;
                 const SUITE_APP_ROUTES = new Set(['chat', 'browser', 'terminal', 'drive', 'docs', 'sheet', 'slides', 'paper', 'notepad', 'notes', 'minutes', 'tasks', 'admin', 'mail', 'calendar', 'meet', 'research', 'learn', 'analytics', 'dashboards', 'monitoring', 'governance', 'people', 'crm', 'tickets', 'billing', 'products', 'video', 'player', 'canvas', 'social', 'project', 'goals', 'workspace', 'designer', 'vibe', 'integrations', 'erp', 'fraud', 'attendant', 'banking', 'biometry', 'brazil', 'campaigns', 'compliance', 'database', 'desktop', 'email', 'handoff', 'hr', 'itsm', 'kyc', 'lists', 'o365', 'plan', 'plugins', 'pos', 'retail', 'sales', 'tax', 'templates', 'templates-app', 'timeclock', 'tools', 'vision', 'sources', 'settings', 'about', 'assistant', 'audit', 'automations', 'calculator', 'clock', 'concierge', 'editor', 'jukebox', 'memory', 'photos', 'recycle', 'snapshot', 'store', 'timer', 'weather', 'widgets']);
-                // The filtered launcher registry withholds preview apps (e.g.
-                // Sheets), so a direct /sheet deep link used to fall back to
-                // `{ id }` with no hxGet -> fetch(undefined) -> the app never
-                // opened. Look in the unfiltered catalog too, then build the
-                // conventional URL for known suite routes.
                 var allApps = (window.__GBWindowManager && window.__GBWindowManager.APPS_REGISTRY) || [];
                 let routeApp = (window.APPS_REGISTRY || []).find(
                     (app) => app.id === routeName,
@@ -147,21 +118,12 @@
                           hxGet: "/suite/" + routeName + "/" + routeName + ".html",
                         }
                       : null);
-                // The packaged desktop serves the shell at /suite/desktop.html;
-                // "suite" is a static segment, not a bot. Without this guard the
-                // Drive app took it as the bot name and probed suite.gborg / suite.gbai
-                // (#1709). Assign the result so every app reads the same identity.
                 const staticShell = pathName === 'suite' || pathName === 'auth';
                 const botName = window.__INITIAL_BOT_NAME__ ||
                     (routeApp || staticShell ? 'default' : routeName) || 'default';
                 window.__INITIAL_BOT_NAME__ = botName;
 
-                // AUTH GATE: a private bot (public=false) must NEVER render
-                // the desktop for unauthenticated visitors — not even an empty
-                // shell. The shell stays hidden until this gate resolves; on
-                // private+unauthenticated we redirect to login immediately.
                 var authDenied = false;
-                // #2085 — the splash never runs the auth gate (flag set in 01_boot_flags.js).
                 if (noSecurity || window.__GB_IS_SPLASH__) { } else try {
 
                     if (botName && botName !== 'default') {
@@ -171,8 +133,6 @@
                             const isPub = config.is_public === 'true' || config.is_public === true;
                             if (isPub) {
                                 window.__BOT_IS_PUBLIC__ = true;
-                                // Hide the management sidebar only for anonymous
-                                // visitors; authenticated owners keep it (thin/large).
                                 var isAuth = false;
                                 try {
                                     isAuth = !!(window.getGBAccessToken && window.getGBAccessToken());
@@ -184,8 +144,6 @@
                                             localStorage.getItem("management_token"));
                                     } catch (e) { window.gbLogError ? gbLogError(e, "launch") : console.error("launch", e); }
                                 }
-                                // Login redirects back with ?token=... before any
-                                // storage exists yet — that counts as authenticated.
                                 if (!isAuth) {
                                     try {
                                         isAuth = new URLSearchParams(window.location.search).has("token");
@@ -193,10 +151,6 @@
                                 }
                                 const sidebar = document.getElementById('chatSidebar');
                                 if (sidebar && !isAuth) {
-                                    // Public bot + anonymous visitor: KEEP the sidebar
-                                    // visible (it hosts the Sign in affordance, theme and
-                                    // new-chat entry point) and hide only management
-                                    // sections via the .anon-limited CSS rules.
                                     sidebar.classList.add('anon-limited');
                                 }
                             } else {
@@ -216,8 +170,6 @@
                                 }
                             }
                         } else {
-                            // Cannot verify public status → fail closed: the
-                            // desktop must not render for unverified bots.
                             console.warn('Bot public-status check failed (HTTP ' + resp.status + ') — requiring authentication');
                             authDenied = true;
                             window.location.href = (window.GB_LOGIN_URL || '/login') + '?redirect=' + encodeURIComponent(window.location.href);
@@ -225,35 +177,24 @@
                     }
                 } catch (e) {
                     console.warn('Failed to check bot public status:', e);
-                    // Fail closed on network errors too — never expose the
-                    // desktop of an unverifiable bot address.
                     authDenied = true;
                     window.location.href = (window.GB_LOGIN_URL || '/login') + '?redirect=' + encodeURIComponent(window.location.href);
                 }
                 if (authDenied) {
-                    return; // keep shell hidden; browser navigates to login
+                    return;  
                 }
                 document.documentElement.classList.remove('gb-auth-gate');
                 
-                // Open a routed suite app inside the desktop shell; bot routes
-                // continue to open Chat as before.
-                // Remembered close: if the routed app is the Vibe bar and the
-                // user closed it earlier (gb.vibe.closed=1), do NOT auto-open
-                // it here either — the URL-path route must respect the same
-                // memory as the ?app= / ?vibe= query route (window-manager.js
-                // records the close, opening the bar again clears it).
                 if (routeApp && routeApp.id === "vibe") {
                     try {
                         if (localStorage.getItem("gb.vibe.closed") === "1") {
                             routeApp = null;
                         }
                     } catch (e) {
-                        /* storage unavailable — keep the default auto-open */
                     }
                 }
                 if (window.wm) {
                     try {
-                        // Use suite_default_app from product config, falling back to Chat.
                         var defaultAppId = (window.productConfig && window.productConfig.suite_default_app) || "chat";
                         var defaultEntry = (window.APPS_REGISTRY || []).find(function(a) { return a.id === defaultAppId; });
                         if (!defaultEntry) {
@@ -273,16 +214,10 @@
                                 htmlContent,
                             );
                         }
-                        // #1830 — boot is complete: the shell is mounted and
-                        // the default app is open. Tell the native splash
-                        // (it polls the suite URL for this fragment — no Tauri
-                        // IPC exists for the suite origin) so it closes only
-                        // once nothing is left to load, then drop the in-page
-                        // boot splash too.
                         if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
                             try {
                                 window.history.replaceState(null, "", "#gb-boot-ready");
-                            } catch (hashError) { /* keep the current URL */ }
+                            } catch (hashError) {   }
                         }
                         if (typeof window.gbHideBootSplash === "function") {
                             window.gbHideBootSplash();
@@ -293,17 +228,13 @@
                 }
             });
 
-            // #2933 — module-scope idle scheduler for the boot-chrome initializer.
             var deferIdle = function (fn) {
                 if (typeof window.requestIdleCallback === "function") return window.requestIdleCallback(fn, { timeout: 800 });
                 return window.setTimeout(fn, 1);
             };
             window.gbDeferIdle = deferIdle;
 
-            // #2968 — HTMX swaps never change identity; auth is re-evaluated
-            // on gb:auth:* events instead (identity read is single-flight).
             document.body.addEventListener("htmx:afterRequest", function () {
-                // Ensure Theme dropdown is re-injected if wiped
                 if (window.ThemeManager) {
                     const container = document.getElementById(
                         "themeSelectorContainer",
@@ -314,8 +245,6 @@
                 }
             });
 
-            // Auth UI lives in js/sidebar.js. Desktop wallpaper: restore the
-            // saved choice and offer a right-click Settings command.
             (function () {
                 var savedWall = localStorage.getItem("gb-wallpaper") || "default";
                 document.body.setAttribute("data-wallpaper", savedWall);
@@ -360,8 +289,6 @@
                 }
 
                 workspace.addEventListener("contextmenu", function (e) {
-                    // The desktop (wallpaper) menu is only for the wallpaper
-                    // background itself, not for windows, icons or widgets.
                     if (e.target !== workspace) return;
                     e.preventDefault();
                     openDesktopMenu(e.clientX, e.clientY);
@@ -373,8 +300,6 @@
                     }
                 });
 
-                // React to same-tab theme/wallpaper changes from the Settings
-                // window (the `storage` event only fires across tabs).
                 window.addEventListener("gb-theme-changed", function (e) {
                     if (e.detail && e.detail.theme) {
                         document.documentElement.setAttribute(
@@ -393,7 +318,6 @@
                 });
             })();
 
-            // Widget pane + pinned launcher (#1160) — non-critical chrome (#2933).
             deferIdle(function () {
                 if (window.GBWidgets) {
                     window.GBWidgets.init(document.getElementById("desktop-content"));
@@ -401,15 +325,12 @@
                 if (window.GBPinnedLauncher) {
                     window.GBPinnedLauncher.init();
                 }
-                // Per-user desktop shortcuts: drop Drive files here (#1188)
                 if (window.GBDesktopShortcuts) {
                     window.GBDesktopShortcuts.init(document.getElementById("desktop-content"));
                 }
-                // Multitasking (#1155): virtual desktops, chrome (#1158), concierge (#1157)
                 if (window.VirtualDesktops) {
                     window.VirtualDesktops.init(document.getElementById("desktop-content"));
                 }
-                // #3061 — OS-only surfaces stay inert on the web build.
                 if (window.GBOSLock && window.GBOSLock.isOsEdition()) {
                     if (window.ControlCenter) window.ControlCenter.init();
                     if (window.LockScreen) window.LockScreen.init();
@@ -425,7 +346,6 @@
                 }
             });
 
-            // Listen for auth state changes
             function initAuthUI() {
                 if (typeof updateLoginButton === "function") updateLoginButton();
                 window.addEventListener("gb:auth:login", function () {

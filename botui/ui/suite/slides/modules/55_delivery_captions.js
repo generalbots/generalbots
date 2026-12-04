@@ -1,7 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — caption show/hide toggle and a styling
- * preview. The overlay reuses the existing transcript-caption look. This is a
- * local preview only: no speech engine, no WebVTT upload and no server write. */
 (function (window) {
   var D = window.GBSlidesDelivery;
   var OVERLAY_ID = "sd-caption-overlay";
@@ -12,8 +9,6 @@
   function safeColor(value, fallback) {
     return /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\))$/i.test(String(value || "")) ? value : fallback;
   }
-  /* A caption defaults to the identity ink/surface pair, resolved now because
-   * the overlay writes CSS text into a style attribute. */
   function tokenPair() {
     var T = window.GBIdentityTokens;
     var ink = T && T.color ? T.color("ink") : "";

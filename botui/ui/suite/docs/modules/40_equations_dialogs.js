@@ -1,10 +1,4 @@
 "use strict";
-/* Docs equation editor (#2483) — accessible dialogs.
- *
- * One focus-trapped modal primitive serves the editor, the cross-reference
- * picker and the equation list. Every visible label comes from the
- * docs-equations catalogue through DocsEquations.tr(); dynamic data-i18n
- * attributes are set with setAttribute (never double-quoted literals). */
 (function (window) {
   var NS = (window.DocsEquations = window.DocsEquations || {});
   function tr(key, fallback) { return NS.tr(key, fallback); }
@@ -117,7 +111,7 @@
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(range);
-    } catch (error) { /* stale range */ }
+    } catch (error) {   }
   }
 
   function addPalette(body, source) {

@@ -28,9 +28,6 @@
             S.commentAuthors.push({ author_id: c.author_id, author_name: c.author_name });
           }
         });
-        // #3052 — the API returns a thread as its root plus `replies[]`, but
-        // the list also carried each reply as a flat row, so a reply rendered
-        // twice (nested and as a second root). Render only roots here.
         var ids = {};
         all.forEach(function (c) { ids[c.id] = true; });
         var nested = {};
@@ -79,7 +76,6 @@
         S.presenceEl.style.display = "inline-block";
       })
       .catch(function (err) {
-        /* Best-effort presence refresh. */
         console.debug("[gb-collab-comments] Presence fetch failed:", err);
       });
   }
@@ -89,7 +85,7 @@
     req("/presence", {
       method: "POST",
       body: JSON.stringify({ resource_type: state.resourceType, resource_id: state.resourceId, typing: !!typing })
-    }).catch(function () { /* presence is best-effort */ });
+    }).catch(function () {   });
   }
 
   function heartbeat() {
@@ -159,10 +155,6 @@
     }
   }
 
-  // #3052 — replying used to raise a floating prompt from inside a click that
-  // immediately dismissed it, so a reply could never be typed. The reply target
-  // is now a state of the panel's own composer: the input focuses and its
-  // placeholder names the target until the reply is posted or cancelled.
   function setReplyTarget(commentId) {
     state.replyTo = commentId || null;
     if (!S.inputEl) return;
@@ -197,14 +189,12 @@
       method: "POST",
       body: JSON.stringify({ resource_type: state.resourceType, resource_id: state.resourceId })
     }).then(function () { if (S.badgeRefreshFn) S.badgeRefreshFn(); }).catch(function (err) {
-      /* Best-effort read marker; unread state can refresh later. */
       console.debug("[gb-collab-comments] Mark-read failed:", err);
     });
   }
 
   function notify(msg, type) {
     if (typeof state.notify === "function") { state.notify(msg, type); return; }
-    // Minimal fallback toast.
     var t = document.createElement("div");
     t.style.cssText = "position:fixed;bottom:24px;right:24px;z-index:var(--z-blocker);padding:10px 16px;border-radius:8px;color:#fff;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.3);background:" + (type === "error" ? "#ef4444" : "#3b82f6");
     t.textContent = msg;
@@ -212,8 +202,6 @@
     setTimeout(function () { t.remove(); }, 4000);
   }
 
-  // Merge active presence users with the thread's authors into the
-  // autocomplete candidate list (deduplicated by display name).
   function refreshMentionCandidates() {
     var seen = {};
     var out = [];
@@ -227,7 +215,6 @@
     S.mentionCandidates = out;
   }
 
-  // The partial @token being typed at the caret, or null when not mentioning.
   function currentMentionToken() {
     if (!S.inputEl) return null;
     var value = S.inputEl.value;
@@ -296,7 +283,7 @@
     var pos = S.inputEl.selectionStart == null ? value.length : S.inputEl.selectionStart;
     var newValue = value.slice(0, at) + "@" + name + " " + value.slice(pos);
     S.inputEl.value = newValue;
-    var caret = at + name.length + 2; // after "@name "
+    var caret = at + name.length + 2;  
     S.inputEl.focus();
     try { S.inputEl.setSelectionRange(caret, caret); } catch (_) { window.gbLogError ? gbLogError(_, "applyMention") : console.error("applyMention", _); }
     hideMentions();

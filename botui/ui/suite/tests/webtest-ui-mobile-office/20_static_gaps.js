@@ -1,12 +1,3 @@
-/**
- * #2515 labelled [STATIC] source assertions and a late-swap REGRESSION.
- *
- * STATIC checks read shipped source only: CSS media queries, touch targets and
- * deliberately absent features cannot be executed in a Node vm, so they never
- * produce a runtime PASS. The REGRESSION executes the shipped Slides IIFE with
- * no canvas host at load time, renders the real fragment shape afterwards and
- * asserts fit-to-width and two-finger pan install against the late host.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -84,9 +75,6 @@ staticTest("#2515 REGRESSION: phone grid is hit-testable — toolbar is one row,
   var menus = read("sheet/css/04_context_menus.css");
   var phone = menus.slice(menus.indexOf("@media (max-width: 760px)"),
     menus.indexOf("@media (max-width: 480px)"));
-  /* Root cause of the CDP FAIL: a 305px main row + 56px format row left
-     .sheet-content 0px tall, so the first cell's centre was covered by the
-     toolbar and pointerdown landed on the Bold button. */
   has("sheet/css/08_a11y.css", "\\.sheet-app \\.sheet-toolbar-row \\{\\s*flex-wrap: wrap",
     "the late a11y rule that wrapped both rows still exists");
   assert(/#sheet-app \.sheet-toolbar-row-main \{ flex-wrap: nowrap; \}/.test(phone),
@@ -178,10 +166,6 @@ staticTest("#2515: mobile control keys exist in all eight locale catalogs", func
 });
 
 test("#2515 REGRESSION: Slides fit and gestures install after the late canvas-host swap", function () {
-  /* Root cause: 99_mobile.js used to capture `.sl-canvas-scroll` once at load
-     time. slides.html ships an empty #slides-content and the server swaps in
-     `.sl-canvas-container > .sl-canvas`, so the capture stayed null, fit()
-     returned at its first guard and the gesture block never installed. */
   has(SLIDES_MOBILE, "scroll = main\\.querySelector\\(\"\\.sl-canvas-scroll\"\\) \\|\\| main\\.querySelector\\(\"\\.sl-canvas-container\"\\)",
     "the host is re-queried for both shipped shapes");
   has(SLIDES_MOBILE, "if \\(!scroll\\) \\{ setTimeout\\(fit, 200\\); return; \\}",
@@ -197,8 +181,6 @@ test("#2515 REGRESSION: Slides fit and gestures install after the late canvas-ho
   assert(fragment.indexOf("sl-canvas-scroll") < 0,
     "no shipped server fragment ever renders the old queried host");
 
-  /* Execute the real IIFE at the real moment (no host), then render the real
-     server fragment shape and prove fit + pan work against the late host. */
   var fx = f.create({ apps: ["slides"], scroll: false, readyState: "complete" });
   var r = fx.refs.slides;
   var container = fx.doc.createElement("div");
@@ -224,8 +206,6 @@ test("#2515 REGRESSION: Slides fit and gestures install after the late canvas-ho
   equal(container.scrollLeft, -30, "late host scrolled by the midpoint delta");
   var userZoomApplied = canvas.style.zoom;
 
-  /* A slide change swaps #slides-content innerHTML again; pan must follow the
-     current host, not the container captured on the first render. */
   [1, 2].forEach(function (id) {
     r.main.dispatchEvent(fx.event({ type: "pointerup", pointerType: "touch", pointerId: id, target: canvas }));
   });

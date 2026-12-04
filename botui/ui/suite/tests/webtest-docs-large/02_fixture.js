@@ -1,11 +1,3 @@
-/**
- * Deterministic sandbox factory for #2533 shipped docs-large IIFEs.
- *
- * Modules 84..91 are loaded UNMODIFIED into one shared vm context. Stubs cover
- * window/document/gbT/localStorage plus a fixed clock and deterministic uid.
- * No production logic is reimplemented: fixtures only feed the real helpers and
- * observe the values they return.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -39,7 +31,6 @@ function pad8(n) {
   return text;
 }
 
-/** Fresh sandbox: state, storage, clock and uid are deterministic per fixture. */
 function fixture() {
   var store = {};
   var doc = dom.makeDocument();
@@ -79,7 +70,6 @@ function fixture() {
   };
 }
 
-/** Register an empty contenteditable article with a stable document id. */
 function article(fx, docId) {
   var node = fx.doc.createElement("article");
   node.setAttribute("contenteditable", "true");
@@ -93,7 +83,6 @@ function registerNode(fx, id, node) {
   return node;
 }
 
-/** Register a #docTitle input (used by the shipped docId resolver). */
 function titleInput(fx, value) {
   var node = fx.doc.createElement("input");
   node.setAttribute("id", "docTitle");
@@ -101,7 +90,6 @@ function titleInput(fx, value) {
   return registerNode(fx, "docTitle", node);
 }
 
-/** Fire the deferred boot hook so module 91 wires its delegated listeners. */
 function boot(fx) {
   fx.doc.dispatch("DOMContentLoaded", {});
 }

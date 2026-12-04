@@ -1,12 +1,5 @@
 "use strict";
 
-/* #3075 D4 — attachment download for a stored message.
- *
- * The part is not kept in the database: the route streams it from the mailbox
- * by UID, authenticated with the same bearer token every other mail call uses.
- * A plain <a href> cannot carry that header, so the click becomes a fetch and
- * the bytes are saved through a local blob URL.
- */
 (function () {
   if (window.__gbMailAttachmentsBound) return;
   window.__gbMailAttachmentsBound = true;

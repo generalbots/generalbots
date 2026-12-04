@@ -1,8 +1,5 @@
 "use strict";
 
-    // #2093 — translated text with an authored English fallback. When the
-    // catalogue has no entry the fallback is returned with its placeholders
-    // filled in, so a missing key never shows `{ name }` to the user.
     function t(key, fallback, params) {
         const value = window.gbT ? window.gbT(key, fallback, params) : fallback;
         if (value !== fallback || !params) return value;
@@ -14,8 +11,8 @@
 
 (function () {
     var currentProjectId = null;
-    var selectedMemberId = null;   // resolved UUID from the typeahead
-    var selectedTransferId = null; // resolved UUID from the transfer typeahead
+    var selectedMemberId = null;    
+    var selectedTransferId = null;  
 
     function projectId() {
         if (currentProjectId) return currentProjectId;
@@ -99,7 +96,6 @@
         renderMembers(data.members || []);
     }
 
-    // ---- typeahead ----------------------------------------------------------
 
     function suggestionsFor(inputId, boxId, onPick) {
         var input = document.getElementById(inputId);
@@ -160,7 +156,6 @@
         });
     }
 
-    // ---- actions ------------------------------------------------------------
 
     function notifyMembers(message, kind) {
         if (window.GBToasts && typeof window.GBToasts.show === "function") {
@@ -259,8 +254,6 @@
     function open() {
         var modal = document.getElementById("vibeMembersModal");
         if (!modal) return;
-        // Floating tool window (VB6-style); falls back to in-window display
-        // when the desktop shell is absent (isolated run).
         if (window.VibeWindows) window.VibeWindows.openMembers();
         modal.style.display = "flex";
         var wm = window.WindowManager;

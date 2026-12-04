@@ -1,4 +1,3 @@
-/* Vibe Schema dialog — split from vibe/vibe-dialog-db.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__db;
@@ -23,8 +22,6 @@
         M.state.rows.forEach(function (row, i) {
             html += "<tr><td>" + ((M.state.page - 1) * M.state.pageSize + i + 1) + "</td>";
             M.state.cols.forEach(function (c) {
-                // Rows arrive keyed by real column names (#906) — reading the
-                // old aliased `c1..cN` keys rendered every cell empty.
                 var v = row[c];
                 if (v === undefined && row["c" + (M.state.cols.indexOf(c) + 1)] !== undefined) {
                     v = row["c" + (M.state.cols.indexOf(c) + 1)];
@@ -42,7 +39,6 @@
         html += "</tbody></table>";
         grid.innerHTML = html;
 
-        // Wire cell save (Enter / blur) and row delete.
         grid.querySelectorAll(".vibe-cell").forEach(function (input) {
             input.addEventListener("keydown", function (e) {
                 if (e.key === "Enter") { e.preventDefault(); M.saveCell(input); }
@@ -58,9 +54,6 @@
     }
 
     function loadSchema(quiet) {
-        // #1386b — no selection, no misleading data: without a project the
-        // pane refuses to guess a database (it used to fall back to the
-        // global default bot's, which is exactly the confusion this fixes).
         if (!M.projectId()) {
             M.state.tables = [];
             M.state.table = null;
@@ -125,8 +118,6 @@
         if (!sql || !sql.value.trim()) return;
         var grid = document.getElementById("vibeDbGrid");
         if (grid) grid.innerHTML = '<div class="vibe-empty" role="status" aria-live="polite">Running query...</div>';
-        // Backend QueryRequest field is `query` (not `sql`) — sending the
-        // wrong key returned 422 and the SQL runner never worked.
         M.apiEnv("/api/database/query", {
             method: "POST",
             body: { query: sql.value.trim() },

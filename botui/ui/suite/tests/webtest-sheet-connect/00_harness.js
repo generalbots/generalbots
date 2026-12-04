@@ -1,13 +1,3 @@
-/**
- * Sheets data connectivity and refresh — offline test harness (#2492).
- * Run with: node botui/ui/suite/tests/webtest-sheet-connect.js
- *
- * The ten shipped connectivity IIFEs are loaded UNCHANGED into one shared
- * Node `vm` sandbox with stubbed window/document/localStorage/gbT/clock/uid.
- * No production logic is reimplemented here. Genuine exported helpers run as
- * RUNTIME tests; private/DOM-only or backend-deferred behaviour is covered by
- * clearly-labelled STATIC source assertions in the case files.
- */
 "use strict";
 
 var fs = require("fs");
@@ -73,8 +63,6 @@ function makeStorage() {
   };
 }
 
-// A controllable Date: zero-argument construction is pinned to `fixedNow`,
-// every other form delegates to the real Date so Date.UTC / parsing still work.
 function makeDate(fixedNow) {
   var RealDate = Date;
   function FakeDate() {
@@ -89,9 +77,6 @@ function makeDate(fixedNow) {
   return FakeDate;
 }
 
-// A compact DOM double: enough of the element API for the shipped element /
-// dialog / table / tab helpers to execute as RUNTIME code, with attribute,
-// dataset, listener and descendant-query support.
 function makeDom() {
   function Node(tag) {
     this.tagName = String(tag || "").toUpperCase();
@@ -321,8 +306,6 @@ function finish() {
   process.exitCode = FAIL > 0 ? 1 : 0;
 }
 
-// One sandbox per test run: every case file shares this exact set of shipped
-// module instances, so a mutation made through one facade is visible to all.
 var env = loadModules();
 
 module.exports = {

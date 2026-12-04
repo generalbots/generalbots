@@ -1,15 +1,4 @@
 "use strict";
-/* App zoom: scales the whole interface, like the browser's own zoom.
- * 80 % to 150 % in steps of 10, stored per device, applied before first paint.
- * Inside the desktop app the webview's own zoom is used (Tauri command
- * plugin:webview|set_webview_zoom, granted by core:webview:allow-set-webview-zoom);
- * when the app refuses it, and in a browser, CSS zoom on the root element.
- * CSS zoom also scales viewport units and the pixel values scripts write, so
- * the factor is published as --gb-zoom (stylesheets divide vh/vw by it) and as
- * GBZoom.factor() (scripts divide client coordinates by it before placing a
- * fixed element). Both are 1 when the webview zooms natively.
- * Emits "gb-zoom-change" on window. Exposes window.GBZoom.
- */
 (function () {
     var KEY = "gb-app-zoom", MIN = 80, MAX = 150, STEP = 10, DEF = 100;
     var root = document.documentElement;
@@ -25,7 +14,7 @@
         try {
             var v = localStorage.getItem(KEY);
             if (v !== null) { return clamp(parseInt(v, 10)); }
-        } catch (e) { /* storage unavailable */ }
+        } catch (e) {   }
         return DEF;
     }
 
@@ -36,7 +25,6 @@
 
     function factor() { return native ? 1 : stored() / 100; }
 
-    /* The desktop app's IPC, or null in a browser. */
     function ipc() {
         var internals = window.__TAURI_INTERNALS__;
         return internals && typeof internals.invoke === "function" ? internals : null;
@@ -49,8 +37,6 @@
         return internals.invoke("plugin:webview|set_webview_zoom", args);
     }
 
-    /* In the desktop app the webview zooms natively; if the app refuses the
-       command the CSS zoom takes over and listeners hear the new factor. */
     function apply(pct) {
         var internals = ipc();
         if (!internals) { cssZoom(pct); return; }
@@ -65,7 +51,7 @@
 
     function set(value) {
         var pct = clamp(value);
-        try { localStorage.setItem(KEY, String(pct)); } catch (e) { /* storage unavailable */ }
+        try { localStorage.setItem(KEY, String(pct)); } catch (e) {   }
         apply(pct);
         window.dispatchEvent(new CustomEvent("gb-zoom-change", { detail: { value: pct } }));
         return pct;

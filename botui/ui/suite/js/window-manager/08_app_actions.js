@@ -1,16 +1,4 @@
 "use strict";
-/* #2341 — universal per-app sanity affordances.
- *
- * Every app window carries the same "App actions" button in its title bar
- * (built by 03_window_chrome.js). This module fills that button with:
- *   Refresh   — asks the app to reload its data (gb:app-refresh event)
- *   Copy ID   — copies the app identifier to the clipboard
- *   Copy link — copies a deep link that opens/apply focuses the app
- *   Diagnose  — a non-secret status panel with a "Copy diagnostics" action
- *
- * The surface is keyboard reachable, labelled and i18n-backed. It exposes no
- * secrets: only the app id, title, GBStatus payload, online flag and version.
- */
 (function (window, document) {
   function t(key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -37,9 +25,6 @@
   var currentId = null;
   var collabLoading = null;
 
-  // #2336 — load the shared GBCollab scripts on first use so every app can
-  // expose the same comments/activity panels without per-app forks. Apps that
-  // already ship them are untouched (the globals are identical singletons).
   function ensureCollab() {
     if (window.GBCollabComments && window.GBCollabActivity) return Promise.resolve();
     if (collabLoading) return collabLoading;
@@ -114,7 +99,7 @@
     var body = document.getElementById("window-body-" + id);
     var frame = body && body.querySelector("iframe");
     if (frame && frame.contentWindow) {
-      try { frame.contentWindow.location.reload(); } catch (e) { /* cross origin — event only */ }
+      try { frame.contentWindow.location.reload(); } catch (e) {   }
     }
     toastText(t("app-actions-refreshed", "Refreshed"), "success");
   }

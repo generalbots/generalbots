@@ -1,11 +1,4 @@
 "use strict";
-/**
- * 10a_settings_model_disclosure.js - Free-model disclosure text.
- *
- * The notice that tells people exactly where their data goes when the free
- * hosted model is active, and the short reminder shown near the composer.
- * Extracted so that 10_settings_model.js stays under 450 lines.
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -32,8 +25,6 @@ var PRIVACY_LABEL = { "pt-BR": "Privacidade", en: "Privacy" };
 function gt(key, en) { return typeof window.gbT === "function" ? window.gbT(key, en) : en; }
 var CUDA_RELEASE_URL = "https://github.com/ggml-org/llama.cpp/releases";
 
-/* Acceptance notice before a CUDA runtime download: archives, size, origin
-   and NVIDIA licence. Kept here so 10b stays under the 450-line limit. */
 function cudaNoticeHtml(size, host) {
   var sz = size ? " " + gt("assistant-cuda-notice-size", "Download of about %s.").replace("%s", size) : "";
   var origin = gt("assistant-cuda-notice-origin", "Source: %h — %u")
@@ -55,20 +46,17 @@ function linksHtml() {
     esc(tr(PRIVACY_LABEL["pt-BR"], PRIVACY_LABEL.en)) + '</a>';
 }
 
-/** Full disclosure block (HTML): the notice paragraph plus the two links. */
 function noticeHtml() {
   return '<p class="gb-free-disclosure">' + esc(notice()) + '</p>' +
     '<p class="gb-free-disclosure-links">' + linksHtml() + '</p>';
 }
 
-/** One-line reminder (HTML) with a "Learn more" link to Settings > Modelo. */
 function shortHtml() {
   return '<span class="gb-free-reminder">' + esc(short()) +
     ' <a href="#" class="gb-free-reminder-link" data-open-model-settings>' +
     esc(tr(LEARN_MORE["pt-BR"], LEARN_MORE.en)) + '</a></span>';
 }
 
-/** Is the free hosted model currently the active engine? */
 function isFreeActive() {
   if (A.engineMode === "free") { return true; }
   var dest = A.destination || {};

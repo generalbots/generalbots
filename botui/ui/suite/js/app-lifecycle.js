@@ -23,10 +23,6 @@
     registry[appId] = { intervals: [], timeouts: [], sockets: [], cleanups: [] };
   }
 
-  // #2404 — a closed window must tear its timers down. The window manager
-  // dispatches `gb-window-close` with the window id, which is the app id for
-  // the normal (deduplicated) window and `appId-<suffix>` for a forced-new
-  // instance, so match both shapes against the registered buckets.
   if (!window.__gbLifecycleCloseBound) {
     window.__gbLifecycleCloseBound = true;
     document.addEventListener("gb-window-close", function (event) {
@@ -76,8 +72,6 @@
         el.setAttribute("aria-atomic", "true");
         document.body.appendChild(el);
       }
-      // #2155 UI-REG-01c: clear before setting so polite live regions pick up
-      // repeated/transition text and stale "Connecting…" cannot linger in DOM.
       if (el.textContent !== message) {
         el.textContent = "";
       }
@@ -93,8 +87,6 @@
         }
         var msgEl = roots[i].querySelector(".gb-state.is-active .gb-state-msg");
         if (msgEl && message !== undefined) msgEl.textContent = message;
-        // Clear/refresh static loading placeholders when leaving loading state
-        // so stale "Connecting…" text does not persist in app state regions.
         if (!stateName && message !== undefined) {
           var loadingMsgs = roots[i].querySelectorAll(
             ".gb-state-loading .gb-state-msg, .gb-state.is-loading .gb-state-msg"

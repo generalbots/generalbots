@@ -1,7 +1,3 @@
-/* Dialog Designer — per-window Drive file context (#2282).
- * Drive stamps the window body with data-gb-file-* and registers the context in
- * __GB_WINDOW_FILE_CTX[winId]. Page globals are read ONLY as a fallback for
- * direct app opens; opening a second designer/editor never overwrites them. */
 (function () {
     "use strict";
 
@@ -38,7 +34,6 @@
         };
     }
 
-    // "Edit Text" hands the SAME per-window context to a new editor window.
     function openDesignerInTextEditor(el) {
         var ctx = designerFileCtx(el);
         if (!ctx.path || !ctx.bucket) return;

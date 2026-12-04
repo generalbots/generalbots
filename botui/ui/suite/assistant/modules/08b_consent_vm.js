@@ -1,15 +1,4 @@
 "use strict";
-/**
- * 08b_consent_vm.js - Card for an agent action in the Virtual Machine.
- *
- * The server raises a blocking request (detail.vm): the tool call waits for
- * the decision, so no continuation message is sent. detail: { agent, kind,
- * text, cwd?, language?, packages?, background?, repair?, from?, folder?,
- * provider?, outside_vm, protected, offers[] }. The card sits in the answer
- * that waits for it (08_consent.js places it). Keyboard: focus moves to the
- * card when it appears, unless the person is typing (then it is announced
- * and Alt+P reaches it); Esc never denies.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -28,7 +17,6 @@
             .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    /* A subscription agent by its display name; "chat" is the assistant. */
     function agentMeta(agent) {
         return agent && agent !== "chat" && A._agentMeta ? A._agentMeta(agent) : null;
     }
@@ -39,7 +27,6 @@
     }
     A.vmAgentName = agentName;
 
-    /* The title names who asks: "O assistente", "O Claude Code". */
     function subject(agent) {
         var meta = agentMeta(agent);
         if (!meta) { return A.t("assistant.vm-agent-chat-subject", "O assistente"); }
@@ -65,7 +52,6 @@
         return t.replace("{agent}", subject(d.agent)).replace("{provider}", d.provider || "");
     }
 
-    /* Where the action runs or lands. */
     function where(d) {
         if (d.kind === "drive_save") {
             return fact("assistant.vm-dest", "Destino:", A.t("assistant.vm-where-drive", "seu Drive") + (d.folder ? " · " + d.folder : ""));
@@ -89,7 +75,6 @@
         return "";
     }
 
-    /* Builds the card; `resolve(card, requestId, decision)` posts the choice. */
     A.buildVmConsentCard = function (req, resolve, thread) {
         var d = req.detail || {};
         var offers = Array.isArray(d.offers) && d.offers.length ? d.offers : ["allow_once", "deny"];
@@ -152,9 +137,6 @@
         if (input && input.offsetParent !== null) { input.focus(); }
     }
 
-    /* ---- Focus and announcements ---- */
-    /* Typing: text waiting in a field, or a key pressed in the last moment.
-       Sending a message (Enter) is not typing. */
     var lastTyping = 0;
     document.addEventListener("input", function (e) {
         var tag = e.target && e.target.tagName;
@@ -170,7 +152,6 @@
         return busy || Date.now() - lastTyping < 2000;
     }
 
-    /* The buttons come into view: the card's last line, nearest edge. */
     function reveal(card) {
         var last = card.lastElementChild || card;
         last.scrollIntoView({ block: "nearest" });
@@ -189,8 +170,6 @@
         A.announce(label);
     };
 
-    /* Alt+P reaches the open card; Esc while a card waits does not stop the
-       turn (stopping it would refuse the action without a word). */
     var escapeNow = false;
     window.addEventListener("keydown", function (e) {
         escapeNow = e.key === "Escape";

@@ -1,5 +1,4 @@
 "use strict";
-/* docs state — constants, helpers, delta edit functions */
 
 var SIDEBAR_TAB_KEY = "docs_sidebar_tab";
 var SAVE_DEBOUNCE_MS = 1500;
@@ -30,9 +29,6 @@ function getPlainTextLength(root) {
   return (root.textContent || "").length;
 }
 
-// Global [start,end) character offsets of the current selection within element
-// (mirrors getCaretCharacterOffsetWithin, which returns only the collapsed
-// start). Used to broadcast selection ranges to remote collaborators.
 function getSelectionCharacterOffsets(element) {
   var doc = element.ownerDocument || document;
   var win = doc.defaultView || doc.parentWindow;
@@ -169,12 +165,6 @@ function docsMintDocId() {
   return "doc-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 }
 
-/* A blank document's id is minted here, before the document exists in Drive.
- * botdocs refuses /ws/docs/{id} for a document it cannot resolve, and GBCollab
- * reopens a refused socket on every close — the blank-doc reconnect storm. The
- * article therefore carries a transient flag from the moment its id is minted
- * until a successful save persists it; the collab watcher reads that flag and
- * stays offline in the meantime. */
 function docsMarkBlankDocUnsaved(article) {
   if (!article || !article.dataset) return;
   article.dataset.docsUnsaved = "1";

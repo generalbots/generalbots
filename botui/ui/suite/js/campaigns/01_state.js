@@ -2,8 +2,6 @@
 
 window.CampStudio = window.CampStudio || {};
 
-// Suite auth token resolution: window.getGBAccessToken() first, then the
-// storage keys the suite login/SSO flows write, legacy gb_token last.
 window.CampStudio.accessToken = function () {
   try {
     if (typeof window.getGBAccessToken === "function") {
@@ -24,9 +22,6 @@ window.CampStudio.accessToken = function () {
   return "";
 };
 
-// Headers for the /api/crm/* and /api/instagram/* calls — an explicit
-// Authorization header is never overwritten (the shared fetch interceptor
-// only fills it in when it is missing).
 window.CampStudio.authHeaders = function (extra) {
   var headers = extra || {};
   var token = window.CampStudio.accessToken();
@@ -88,7 +83,6 @@ window.CampStudio.api = {
     if (!resp.ok) throw new Error("Failed to delete campaign: " + resp.status);
   },
 
-  // #3073 — approval workflow and the exact pre-send recipient count.
   async approval(id, action) {
     const resp = await fetch(this.baseUrl + "/" + id + "/approval", {
       method: "POST",

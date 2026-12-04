@@ -1,16 +1,4 @@
 "use strict";
-/* Slides — outline / sorter panel (issue #2473, workstream #2433).
- *
- * Self-contained, plain-script enhancement layered on the rendered thumbnail
- * rail. It lists the deck's slides with stable ids, reorders them with pointer
- * drag (mouse or touch) or with up/down buttons (the reliable fallback), mirrors
- * the resulting order back into the real .sl-thumb DOM and keeps the currently
- * selected slide selected across rebuilds and HTMX window re-targeting.
- *
- * It is a strict no-op when the Slides app is not in the document. No server
- * writes and no new i18n catalog keys: visible labels reuse existing keys via
- * data-i18n / gbT with English fallbacks.
- */
 (function () {
   var PANEL_ID = "sl-outline-sorter-panel";
   var TOGGLE_ID = "sl-outline-sorter-toggle";
@@ -28,8 +16,6 @@
     return fallback;
   }
 
-  /* The Slides app lives inside a desktop window titled window-body-slides-<n>.
-   * HTMX may swap that window at any time, so always re-resolve the live root. */
   function scope() {
     var app = document.getElementById("slides-app");
     if (app && document.body && document.body.contains(app)) return app;
@@ -52,9 +38,6 @@
     return host;
   }
 
-  /* A stable id is derived from the slide's server index (data-slide /
-   * data-index). If the fragment supplies neither, we stamp a persistent one
-   * on the node so it survives later panel rebuilds and reordering. */
   function stableId(node, position) {
     var id = node.getAttribute("data-outline-id");
     if (!id) {
@@ -215,8 +198,6 @@
     else openPanel();
   }
 
-  /* Mirror the panel's order into the thumbnail rail. Appending each node in
-   * sequence moves it to the end, so the rail ends up in exactly panel order. */
   function commit(root) {
     var panel = root.querySelector("#" + PANEL_ID);
     var host = thumbsHost(root);
@@ -225,9 +206,6 @@
     var byId = {};
     var thumbs = host.querySelectorAll(".sl-thumb");
     for (var i = 0; i < thumbs.length; i += 1) byId[stableId(thumbs[i], i)] = thumbs[i];
-    // The server fragment wraps the thumbnails in an inner flex <div>, so a
-    // thumb's parentNode is usually NOT #sidebar-thumbs. Reorder inside the
-    // actual container instead of requiring a direct child (#2473 UAT).
     var container = thumbs.length ? thumbs[0].parentNode : null;
     if (!container || typeof container.appendChild !== "function") return;
     order.forEach(function (id) {
@@ -237,8 +215,6 @@
       var n = String(index + 1);
       node.setAttribute("data-index", String(index));
       node.setAttribute("data-slide", String(index));
-      // Legacy local markup used .sl-thumb-num; the server fragment emits a
-      // plain "Slide N" label div. Update whichever is present.
       var num = node.querySelector(".sl-thumb-num");
       if (num) {
         num.textContent = /slide/i.test(num.textContent || "")

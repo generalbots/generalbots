@@ -1,4 +1,3 @@
-/* Vibe Code dialog — split from vibe/vibe-dialog-code.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__code;
@@ -88,8 +87,6 @@
             });
         };
         if (!M.state.current) {
-            // #1395 — in-dialog input instead of native prompt() (blocked in
-            // desktop-shell contexts).
             if (window.WindowManager && window.WindowManager.promptFloating) {
                 window.WindowManager.promptFloating("Save file", "File name to save (workspace root ok):", "", function (name) {
                     if (!name || !name.trim()) return;
@@ -137,7 +134,6 @@
         }
     }
 
-    // #1395 — ask before discarding unsaved edits; floating confirm, no native modals.
     function confirmDiscard(then) {
         if (window.WindowManager && window.WindowManager.confirmFloating) {
             window.WindowManager.confirmFloating("Unsaved changes", "Discard unsaved edits to " + M.displayName(M.state.current || "") + "?", function () {

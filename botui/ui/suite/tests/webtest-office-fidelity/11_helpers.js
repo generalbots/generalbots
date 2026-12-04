@@ -1,8 +1,3 @@
-/**
- * Runtime checks on the shipped office preview/render helpers themselves:
- * store-only ZIP writer, XML escaping, XLSX grid build, DOCX/PPTX/Markdown
- * export and the shipped Drive preview + Docs sanitizer helpers.
- */
 "use strict";
 
 var h = require("./00_harness");

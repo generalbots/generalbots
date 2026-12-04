@@ -1,5 +1,4 @@
 "use strict";
-/* Assistant shell dictionary -- Russian (fallback). */
 window.GBAssistantLocales = window.GBAssistantLocales || {};
 window.GBAssistantLocales["ru"] = {
     "assistant.new-chat":         "Новый разговор",
@@ -267,7 +266,6 @@ window.GBAssistantLocales["ru"] = {
     "settings.preview.windowed-open": "Открытая люкс"
 
     ,
-    // Keys added for the parity shell (#2440 sweep)
     "assistant-loading": "Загрузка...",
     "cancel": "отменить",
     "download-failed": "Ошибка загрузки",

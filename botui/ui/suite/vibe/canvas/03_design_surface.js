@@ -1,4 +1,3 @@
-/* Vibe Canvas — split from vibe/vibe-canvas.js for #1731 */
 (function () {
     "use strict";
     var V = window.VibeDesign = window.VibeDesign || {};
@@ -161,9 +160,6 @@
         });
     }
 
-    // project.draw lives at the ROOT of the project workspace (#1191): one
-    // portable artifact holding the whole architecture drawing. Preference
-    // order when loading: project.draw file → canvases API store → baseline.
     var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
     function projectId() {
@@ -171,10 +167,6 @@
         return UUID_RE.test(project) ? project : null;
     }
 
-    // The inline canvas in the Vibe main window and the standalone Vibe
-    // Canvas app window both carry the same element ids. Prefer the copy in
-    // the standalone app window when that window is open and visible (that
-    // is where the user draws), otherwise the visible inline one.
     function visEl(id) {
         var all = document.querySelectorAll("#" + id);
         if (all.length <= 1) return all[0] || null;

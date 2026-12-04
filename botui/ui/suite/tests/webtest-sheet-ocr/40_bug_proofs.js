@@ -1,9 +1,3 @@
-/**
- * Former defects (#2509), now fixed and kept as RUNTIME regressions.
- * Each case EXECUTES shipped code and asserts the corrected behaviour, so a
- * future regression in the confidence gate, the missing-cell accessor or the
- * correction preview fails this harness instead of silently returning.
- */
 "use strict";
 
 var h = require("./00_harness");

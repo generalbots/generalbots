@@ -1,8 +1,4 @@
 "use strict";
-/**
- * 10_settings_model.js - Settings > Modelo: full model configuration.
- * Called from 09_settings.js renderModel(panel).
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
@@ -109,26 +105,23 @@ function t(key) {
   return (T[lang] && T[lang][key]) || (T.en[key]) || key;
 }
 
-/* ---- In-page confirm + error text (split to 10l_settings_confirm.js) ---- */
 function inlineConfirm(text, onYes) {
   if (typeof A._inlineConfirm === "function") { A._inlineConfirm(text, onYes); }
 }
 function errText(code) {
   return typeof A._errText === "function" ? A._errText(code) : t("errGeneric");
 }
-/* One switch at a time: every mode and action button waits while it runs. */
 function setBusy(on, msgEl, text) {
   var panel = document.querySelector('#gbSetPanel[data-section="model"]');
   if (panel) { if (on) panel.setAttribute("aria-busy", "true"); else panel.removeAttribute("aria-busy"); }
   if (on && msgEl) { msgEl.innerHTML = '<p class="gb-set-busy" role="status">' + esc(text || t("switching")) + '</p>'; }
 }
 
-/* state — exposed through A._modelShared for the split local-models module */
 var cfg = null, modes = null, localModels = null, readOnly = false;
 var cfgError = null;
-var pendingStatus = null; /* {html, isOk} shown after the next re-render */
+var pendingStatus = null;  
 var modelRender = 0;
-var viewMode = null;      /* the mode card being viewed; kept when a list refreshes */
+var viewMode = null;       
 A._modelShared = {
   get cfg() { return cfg; },
   get localModels() { return localModels; },
@@ -141,12 +134,10 @@ A._modelShared = {
   doSwitchMode: function (body, msgEl, btn) { return doSwitchMode(body, msgEl, btn); },
   activate: function (mode, btn) { return activate(mode, btn); },
   refreshAfterChange: function (picked) { return refreshAfterChange(picked); },
-  /* Lists changed (download, removal, engine install) but the model in use did not. */
   refreshKeepingView: function () {
     var panel = document.querySelector('#gbSetPanel[data-section="model"]');
     return panel ? A.renderModelFull(panel, true) : null;
   },
-  /* A switch asked from the chat's model menu failed: Modelo opens with the reason. */
   showFailure: function (code) {
     pendingStatus = { html: '<p class="gb-set-warn">' + esc(errText(code)) + '</p>' };
     if (typeof A.openSettings === "function") { A.openSettings("model"); }
@@ -161,8 +152,6 @@ A.renderModelFull = function (panel, keepView) {
   cfg = null;
   modes = [];
 
-  /* The three reads run together: each waits on the local engine probe, so
-     one after the other they took about seven seconds when it is stopped. */
   function getJson(path) {
     return A.apiFetch(path).then(function (r) {
       return r.ok ? r.json().then(function (d) { return { data: d }; }) : { status: r.status };
@@ -183,7 +172,6 @@ A.renderModelFull = function (panel, keepView) {
 };
 
 function renderFull(panel) {
-  /* Current model summary card */
   var modelName = cfg ? cfg.model : (A.defaultModel || A.selectedModel || "");
   var scope = cfg ? cfg.endpoint_scope : (A.destination && A.destination.scope || "");
   var host = cfg ? cfg.endpoint_host : (A.destination && A.destination.host || "");
@@ -203,8 +191,6 @@ function renderFull(panel) {
     html += '<p class="gb-set-hint gb-set-warn">' + esc(t("errAdmin")) + '</p>';
   }
   if (cfgError) {
-    /* A network error (the server is not answering) says so in words; an HTTP
-       status keeps its code for support. */
     var down = !/^HTTP /.test(cfgError);
     html += '<div class="gb-gar-down" role="alert"><p class="gb-set-warn">' +
       esc(down ? t("serverDown") : t("errGeneric") + " (" + cfgError + ")") + '</p>' +
@@ -212,7 +198,6 @@ function renderFull(panel) {
   }
   html += '</div>';
 
-  /* Inconsistent state banner */
   if (cfg && cfg.inconsistent) {
     html += '<div class="gb-set-card gb-set-warn-card">' +
       '<p class="gb-set-warn">' + esc(t("inconsistent")) + '</p>' +
@@ -221,7 +206,6 @@ function renderFull(panel) {
       '<div id="gbRestoreMsg"></div></div>';
   }
 
-  /* The stored local model did not start: say why, offer the way out */
   var lf = cfg && cfg.local_runtime && cfg.local_runtime.last_failure;
   if (lf && !cfg.inconsistent) {
     html += '<div class="gb-set-card gb-set-warn-card">' +
@@ -230,7 +214,6 @@ function renderFull(panel) {
       esc(t("useFree")) + '</button><div id="gbRestoreMsg"></div>' : '') + '</div>';
   }
 
-  /* Guide and the three ways compared — always shown unless read-only (admin restriction) */
   if (!readOnly && G && !cfgError) {
     html += G.modeButtons(G.inUseKind(cfg), modes, cfg) + G.dialogs(modes, cfg);
   }
@@ -265,7 +248,6 @@ function bindRestoreButton() {
   });
 }
 
-/** Shared PUT /api/llm/config handler for free, own_key and restore. */
 function doSwitchMode(body, msgEl, disableBtn) {
   if (disableBtn) { disableBtn.disabled = true; }
   setBusy(true, msgEl, body.mode === "local" ? t("loadingLocal") : t("switching"));
@@ -322,9 +304,6 @@ function renderModeDetail(panel, mode) {
   else if (mode === "acp" && A._modelProviders && A._modelProviders.renderAcp) A._modelProviders.renderAcp(content);
 }
 
-/* The head button of the detail frame turns the viewed engine on with the
-   action its own panel offers: a local model, the provider form, the free
-   model or a connected agent. */
 function activate(mode, btn) {
   var msg = document.getElementById("gbOfActMsg");
   function say(text) { if (msg) { msg.innerHTML = '<p class="gb-set-warn">' + esc(text) + '</p>'; } }
@@ -358,10 +337,8 @@ function renderLocalDetail(el) {
   }
 }
 
-/* ---- Own Key detail: the provider catalog lives in 10e_settings_providers.js ---- */
 function renderOwnKeyDetail(el) {
   if (A._modelProviders && A._modelProviders.render) { A._modelProviders.render(el); return; }
-  /* Fallback for a build that does not ship the provider module. */
   var ep = (cfg && cfg.mode === "own_key" && cfg.endpoint_host) ? cfg.endpoint_host : "";
   var md = (cfg && cfg.mode === "own_key") ? cfg.model : "";
   var hasKey = cfg && cfg.has_key;
@@ -413,7 +390,6 @@ function doSaveOwnKey() {
   });
 }
 
-/* ---- Free detail ---- */
 function renderFreeDetail(el) {
   var G = A._modelGarage;
   var D = A._freeDisclosure;
@@ -425,13 +401,11 @@ function renderFreeDetail(el) {
     '</div></div></div></div>';
 }
 
-/* `picked`: the person turned an engine on here, so the chat leaves the agent
-   or key model it had chosen in the menu and uses this one. */
 async function refreshAfterChange(picked) {
   if (A._engineNow) { A._engineNow.refreshHosts(); }
   if (picked && /^(sub|acct):/.test(A.selectedModel || "")) {
     A.selectedModel = "";
-    try { localStorage.removeItem("gb-model-preference"); } catch (e) { /* private window */ }
+    try { localStorage.removeItem("gb-model-preference"); } catch (e) {   }
   }
   if (typeof A.loadModels === "function") { await A.loadModels(); }
   if (picked && typeof A.syncAgentToggle === "function") { A.syncAgentToggle(); }

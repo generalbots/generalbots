@@ -1,10 +1,3 @@
-/**
- * Sheets connectivity — parameters, refresh, lineage and dialog-shell RUNTIME
- * cases plus labelled STATIC source assertions (#2492). Static checks are used
- * only for private/DOM-only/backend-deferred behaviour; they never fabricate a
- * runtime result. Split from 11_sheets_connect.js to stay under the 450-line
- * file limit.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -51,7 +44,6 @@ function findByI18n(root, key) {
   })[0];
 }
 
-// ------------------------------------------------------------------ params
 test("params render binds current values into workbook state", function () {
   env.reset();
   var c = ctx();
@@ -87,7 +79,6 @@ test("params reset restores every default through its shipped button", function 
   assert(c.renders > 0);
 });
 
-// ----------------------------------------------------------------- refresh
 test("[UAT:CODE-10] refresh time and status formatting are deterministic (partial: schedule frequency and next-run time only)", function () {
   deep(R.FREQUENCIES.map(function (f) { return f.value; }), ["daily", "weekly", "monthly"]);
   equal(R.shortTime("2026-03-01T06:00:00.000Z"), "2026-03-01 06:00");
@@ -144,7 +135,6 @@ test("refresh render marks a cached snapshot as stale when offline", function ()
   assert(container.querySelector(".ss-connect-stale"));
 });
 
-// ----------------------------------------------------------------- lineage
 test("lineage stepLabel resolves source, known and unknown step ids", function () {
   var state = feedState();
   state.steps = [{ id: "s1", type: "filter" }];
@@ -155,8 +145,6 @@ test("lineage stepLabel resolves source, known and unknown step ids", function (
 });
 
 test("lineage cell-click handler records the snapshot cell provenance", function () {
-  // selectCell is private to 71_connect_lineage.js; drive it through the real
-  // cell click callback that the shipped table renderer attaches.
   env.reset();
   var state = feedState();
   F.refreshNow(state);
@@ -166,7 +154,7 @@ test("lineage cell-click handler records the snapshot cell provenance", function
   L.render(container, c);
   var cells = container.querySelector(".ss-connect-table").querySelectorAll("td");
   equal(cells.length, 24);
-  cells[6].dispatch("click"); // row 1, col 2
+  cells[6].dispatch("click");  
   deep(C.state().selectedCell, {
     row: 1, col: 2, stepId: "source", sourceField: "amount",
   });
@@ -203,7 +191,6 @@ test("lineage render draws the snapshot grid and selected-cell panel", function 
   assert(container.querySelector(".ss-connect-lineage-panel"));
 });
 
-// -------------------------------------------------------------------- boot
 test("boot facade opens, switches and closes the shared dialog", function () {
   B.switchTab("connectors");
   var root = B.open();
@@ -240,7 +227,6 @@ test("boot relocalize rewrites data-i18n nodes from the catalog stub", function 
   B.switchTab("connectors");
 });
 
-// ------------------------------------------------- STATIC source assertions
 test("STATIC: all ten shipped modules carry the #2492 provenance marker", function () {
   h.MODULES.forEach(function (name) {
     assert(h.readSource(name).indexOf("#2492") >= 0, name + " lacks the issue marker");

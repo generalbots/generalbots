@@ -26,7 +26,6 @@ h.test("[UAT:TIMER-01] TIMER: mounts after load (readyState complete)", function
   sandbox.window = sandbox;
   h.loadScript("timer/timer.js", sandbox);
   h.assert(doc.getElementById("timerDisplay"), "timer display marker present");
-  // GBTimer export or display text set indicates boot ran
   h.assert(sandbox.GBTimer || sandbox.window.GBTimer || doc.getElementById("timerDisplay").textContent !== undefined,
     "timer did not initialize marker");
 });
@@ -50,7 +49,6 @@ h.test("TIMER: one listener per control (Start click)", function () {
 });
 
 h.test("TIMER: hostile input as text (label rendering path)", function () {
-  // Timer uses textContent for dynamic labels; ensure no raw HTML injection helper exists in script.
   var src = h.readFile("timer/timer.js");
   h.assert(src.indexOf("innerHTML") === -1 || src.indexOf("escape") !== -1,
     "timer should avoid unescaped innerHTML for hostile values");

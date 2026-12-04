@@ -1,17 +1,5 @@
 "use strict";
 
-/* #2047 — one save-target menu for every surface that can store a file.
- *
- * The external drives were read-only, so "Save" always meant General Bots
- * Drive. This module turns it into a menu: the internal drive stays the
- * default, and one entry appears per connected provider whose recorded
- * consent includes a write scope (`can_write`). Capability is read from the
- * server payload, never guessed from a provider id.
- *
- * Surfaces that use it: chat artifact panel, VM output folder and the Drive
- * app's External tab. The last chosen target is remembered per browser; when
- * it disappears the menu falls back to internal Drive and says so.
- */
 
 window.GBExternalSave = (function () {
   var CONNECTIONS_URL = "/api/external-drives/connections";
@@ -47,7 +35,6 @@ window.GBExternalSave = (function () {
   }
 
   function icon(name) {
-    // Inline local marks (no CDN, no icon-font dependency).
     if (name === "gdrive") {
       return (
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
@@ -112,7 +99,7 @@ window.GBExternalSave = (function () {
   function remember(id) {
     try {
       localStorage.setItem(STORAGE_KEY, id);
-    } catch (e) { /* storage unavailable: the menu still works, without memory */ }
+    } catch (e) {   }
   }
 
   function closeMenu() {
@@ -120,8 +107,6 @@ window.GBExternalSave = (function () {
     if (open && open.parentNode) open.parentNode.removeChild(open);
   }
 
-  /* Builds the menu next to the control. Resolves with the chosen target id
-   * (`internal` or a provider slug), or `null` when dismissed. */
   function menu(anchor, targets) {
     closeMenu();
     return new Promise(function (resolve) {
@@ -172,9 +157,6 @@ window.GBExternalSave = (function () {
     });
   }
 
-  /* Resolves the target for a control: internal immediately when no external
-   * provider can be written to, otherwise the menu. A remembered provider that
-   * no longer can write falls back to internal and says so. */
   function choose(anchor) {
     return writeTargets().then(function (targets) {
       if (!targets.length) {
@@ -232,7 +214,6 @@ window.GBExternalSave = (function () {
     return types[ext] || "application/octet-stream";
   }
 
-  /* Uploads one already-encoded file. Returns { web_view_link, name, ... }. */
   function upload(provider, options) {
     var body = {
       provider: provider,
@@ -259,7 +240,6 @@ window.GBExternalSave = (function () {
     });
   }
 
-  /* Reads a workspace file as bytes through the signed VM endpoint. */
   function fetchWorkspaceFile(conversationId, path) {
     var url =
       "/api/agent/vm/file?conversation_id=" +

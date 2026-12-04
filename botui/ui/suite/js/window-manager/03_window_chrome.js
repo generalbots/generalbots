@@ -1,4 +1,3 @@
-/* WindowManager — window chrome, taskbar docking and recents (3/9). */
 (function (window) {
   "use strict";
   var WM = window.__GBWindowManager;
@@ -6,9 +5,7 @@
   var WindowManager = WM.WindowManager;
   var APPS_REGISTRY = WM.APPS_REGISTRY;
 
-  // #2933 — all non-critical chrome load work joins ONE coalesced idle/rAF pass.
   var chromeWork = [], chromeWorkQueued = false;
-  // Boot used to drain every job in one ~160 ms task: flag first, then bounded slices; geometry stays in the clamp callback.
   var chromeBootFlipped = false, chromeCursor = 0, CHROME_CHUNK = 8;
   function scheduleChromeWork() {
     if (chromeWorkQueued) return;
@@ -19,14 +16,12 @@
   function drainChromeWork() {
     chromeWorkQueued = false;
     if (!chromeBootFlipped) {
-      // Cheap boot task: flag/class flip only.
       chromeBootFlipped = true;
       document.documentElement.classList.add("gb-chrome-idle-ready");
       if (chromeWork.length) scheduleChromeWork();
       return;
     }
     var jobs = chromeWork;
-    // Bounded write-only slice; reclamps keep their own idle task below.
     var end = Math.min(jobs.length, chromeCursor + CHROME_CHUNK);
     for (; chromeCursor < end; chromeCursor += 1) jobs[chromeCursor]();
     if (chromeCursor >= jobs.length) {
@@ -43,7 +38,6 @@
 
   WM.defineMethods(WindowManager.prototype, {
 
-  // #2410 — one geometry source; visualViewport.height survives the iOS keyboard (innerHeight does not).
   _viewportBounds() {
     const margin = 8;
     const vv = window.visualViewport;
@@ -51,7 +45,6 @@
     const vh = (vv && vv.height) ? vv.height : window.innerHeight;
     const offsetTop = (vv && vv.offsetTop) ? vv.offsetTop : 0;
     let bottom = vh + offsetTop - margin;
-    // Keep windows above the taskbar (also honoured by --gb-chrome-bottom).
     const taskbar = document.getElementById("taskbar") || document.querySelector(".toolbar-v15");
     if (taskbar) {
       const tb = taskbar.getBoundingClientRect();
@@ -68,7 +61,6 @@
     };
   },
 
-  // Pointer device, not width alone, decides the mode: coarse phone = pinned sheet; coarse tablet keeps drag.
   _isCoarsePointer() {
     return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
   },
@@ -77,19 +69,14 @@
     return this._isCoarsePointer() && window.innerWidth < 768;
   },
 
-  // Keep an open window inside the viewport with pure rect math; layout can
-  // shift between cascade and append (auto-opened apps on load).
   _clampWindowIntoView(id) {
     const win = document.getElementById(`window-${id}`);
     if (!win) return;
     if (typeof this._syncResizeGrip === "function") this._syncResizeGrip(win);
-    // A maximized window fills the workspace by design; never clamp it.
     if (document.body.classList.contains("window-maximized")) return;
     const b = this._viewportBounds();
 
     if (this._isSheetMode()) {
-      // Reduced phone mode: the window is a full-height sheet pinned above
-      // the taskbar. No free drag/resize; the app inside still scrolls.
       win.classList.add("gb-window-sheet");
       const sheetWidth = Math.max(160, b.width - b.margin * 2);
       win.style.left = `${b.margin}px`;
@@ -101,11 +88,9 @@
       return;
     }
     win.classList.remove("gb-window-sheet");
-    // Leaving sheet mode (e.g. on rotate) must not keep the phone caps.
     win.style.maxWidth = "";
     win.style.maxHeight = "";
 
-    // READ PHASE — one box read; the resized rect is derived, not re-read.
     const rect = win.getBoundingClientRect();
     const curTop = parseInt(win.style.top || "0", 10) || 0;
     const curLeft = parseInt(win.style.left || "0", 10) || 0;
@@ -121,7 +106,6 @@
     if (rect.left + finalW > b.width - b.margin) left = curLeft - (rect.left + finalW - (b.width - b.margin));
     if (rect.top + finalH > b.bottom) top = curTop - (rect.top + finalH - b.bottom);
 
-    // WRITE PHASE
     if (clampH !== null) {
       win.style.height = `${clampH}px`;
       win.style.maxHeight = `${clampH}px`;
@@ -134,8 +118,6 @@
     win.style.left = `${Math.max(b.margin, left)}px`;
   },
 
-  // #2341 — universal per-app sanity affordance.
-  // Menu and diagnostics are built on demand by 08_app_actions.js.
   _sanityButton(id) {
     const label = window.gbT ? window.gbT("app-actions", "App actions") : "App actions";
     return `<button type="button" class="window-sanity-btn" data-app-id="${id}" ` +
@@ -148,7 +130,6 @@
   },
 
   _glassHeader(id, title, opts) {
-    // #2223 — Maximize removed; Fullscreen is the single "fill the screen" action.
     const fullscreen = opts && opts.noMaximize !== true
       ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
       : "";
@@ -168,7 +149,6 @@
   },
 
   _legacyHeader(id, title, opts) {
-    // #2223 — Maximize removed; Fullscreen is the single "fill the screen" action.
     const fullscreen = opts && opts.noMaximize !== true
       ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
       : "";
@@ -179,7 +159,6 @@
     return `<div id="window-body-${id}" class="window-body relative flex-1 overflow-y-auto"></div>`;
   },
 
-  // #725/#1849 — status-bar sink for GBStatus (see 07_status.js); apps never write these nodes.
   _statusBar(id) {
     const title = ((this.openWindows.find((w) => w.id === id)) || {}).title || "";
     const statusText = window.gbT ? window.gbT("status-ready", "Ready") : "Ready";
@@ -204,7 +183,6 @@
     const body = document.getElementById(`window-body-${id}`);
     if (!body) return;
     body.dataset.windowId = id;
-    // #2356 — never let a missing fragment render the word "undefined".
     const html = (htmlContent == null) ? "" : String(htmlContent);
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = html;
@@ -212,17 +190,10 @@
       const clone = document.createElement("script");
       Array.from(s.attributes).forEach((a) => clone.setAttribute(a.name, a.value));
       clone.textContent = s.textContent;
-      // Dynamic scripts are async by default and execute in arbitrary
-      // order, which breaks modules that depend on earlier ones (e.g.
-      // vibe-dialog-*.js registering into vibe-dialogs.js). Force
-      // insertion-order execution so the fragment's script order holds.
       if (clone.hasAttribute("src")) clone.async = false;
       s.remove();
       return clone;
     });
-    // Vendor globals break on re-injection; dedup src scripts once. App
-    // modules must re-run per window. A spinner hides the fragment until its
-    // stylesheets apply (no FOUC).
     body.classList.remove("gb-window-ready");
     body.innerHTML =
       '<div class="gb-window-loading" role="status" aria-label="Loading app" data-i18n-aria-label="window-loading">' +
@@ -241,21 +212,17 @@
       content.appendChild(s);
     });
     if (window.htmx) htmx.process(content);
-    // Localize late: the boot i18n pass ran before this window existed.
     if (window.i18n && typeof window.i18n.translatePage === "function") {
       window.i18n.translatePage(content);
     }
     this._revealWhenReady(body);
   },
 
-  // Reveal the body once its stylesheets settle; timeout guards missing CSS.
   _revealWhenReady(body) {
     const links = Array.from(body.querySelectorAll('link[rel="stylesheet"]'));
     const reclampAfterReveal = () => {
-      // #1278 — clamp again after reveal; content can grow under the taskbar.
       const wid = body.dataset && body.dataset.windowId;
       if (!wid || !this._clampWindowIntoView) return;
-      // #2933 — clamp reads getBoundingClientRect; reveal first, clamp on idle.
       if (typeof window.requestIdleCallback === "function") {
         window.requestIdleCallback(() => this._clampWindowIntoView(wid), { timeout: 800 });
       } else {
@@ -273,7 +240,7 @@
       try {
         return !!(link.sheet && link.sheet.cssRules && link.sheet.cssRules.length);
       } catch (e) {
-        return false; // cross-origin sheet: fall through to load event
+        return false;  
       }
     };
     let remaining = links.length;
@@ -307,7 +274,6 @@
       const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === id);
       const title = app ? (window.gbAppTitle ? window.gbAppTitle(app) : app.title) : id;
       const icon = this.getIconSvg(id);
-      // READ PHASE done
       const dockItem = document.createElement("div");
       dockItem.id = `dock-item-${id}`;
       dockItem.className = "taskbar-dock-item";
@@ -319,7 +285,6 @@
   },
 
   _trackRecent(id, title) {
-    // #1632 — Vibe has its own entry; never put it in Recent.
     if (id === "vibe" || String(id).indexOf("vibe-") === 0) return;
     try {
       let recent = gbStoreGet("gb-recent-apps", []);
@@ -334,7 +299,6 @@
     try {
       const recent = gbStoreGet("gb-recent-apps", []);
       const registry = window.APPS_REGISTRY || APPS_REGISTRY;
-      // #2015 — drop stale Recent ids the registry no longer resolves.
       const resolved = recent
         .filter((r) => r && r.id !== "vibe" && String(r.id).indexOf("vibe-") !== 0)
         .map((r) => registry.find((a) => a.id === r.id))

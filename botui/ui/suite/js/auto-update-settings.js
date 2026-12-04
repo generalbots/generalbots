@@ -1,13 +1,7 @@
-/* Settings surface for the desktop update check (#1862).
- *
- * Kept separate from `auto-update.js` so both modules stay under the file-size
- * limit. Loaded by the suite shell and by the standalone Settings page. */
 "use strict";
 
 (function () {
   if (!window.GBUpdate || window.GBUpdateSettings) return;
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -55,8 +49,6 @@
     status.textContent = text || "";
   }
 
-  // #2103 — the version comes from /api/product (window.GBUpdate.version).
-  // A build without a resolvable version shows "Unknown", never a literal.
   function formatVersion(value) {
     var text = value ? String(value).trim().replace(/^v/i, "") : "";
     return text ? "v" + text : "Unknown";
@@ -108,7 +100,6 @@
   }
 
   function renderSettings() {
-    // #2933 — read phase: capture nodes and values before the first write.
     var checkbox = document.getElementById("update-check-startup");
     var startup = GB.startupCheckEnabled();
     var install = document.getElementById("update-install-automatic");
@@ -119,7 +110,6 @@
     var timestamp = lastCheckAt();
     var checkedText = timestamp ? formatDate(timestamp) : "Never";
     var info = GB.lastInfo;
-    // Write phase — no DOM reads below this line.
     if (checkbox) checkbox.checked = startup;
     if (install) install.checked = automatic;
     if (current) current.textContent = version;
@@ -192,7 +182,6 @@
       });
     }
 
-    // Browser/server fallback: the historical release-notes surface.
     return fetch("/api/product", { cache: "no-store" })
       .then(function (response) {
         return response.ok ? response.json() : null;
@@ -225,8 +214,6 @@
   } else {
     start();
   }
-  // Settings partials arrive through HTMX after this script runs. Both events
-  // fire for one swap — coalesce them into a single frame of DOM work.
   document.addEventListener("htmx:afterSwap", scheduleRenderSettings);
   document.addEventListener("htmx:load", scheduleRenderSettings);
 })();

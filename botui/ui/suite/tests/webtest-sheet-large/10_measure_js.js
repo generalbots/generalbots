@@ -1,10 +1,3 @@
-/**
- * [BASELINE-OBSERVE] characterizations of the SHIPPED Sheet UI sources.
- *
- * These numbers are observations of the tree today, not a ratchet: no baseline
- * file is read or written. When production legitimately changes the load path,
- * update these exact numbers in the same change so the drift is reviewed.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -43,7 +36,6 @@ test("[BASELINE-OBSERVE] sheet JS tree is 23,911 source lines", function () {
   var lines = sheetJsFiles().reduce(function (total, rel) {
     return total + h.readRepo(rel).split("\n").length;
   }, 0);
-  // Re-locked after #2491 added 4 lines to 28a_audit_sections2.js (watch refresh).
   equal(lines, 23946, "shipped sheet JS line count");
 });
 

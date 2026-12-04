@@ -1,8 +1,5 @@
 "use strict";
 
-// Settings → Appearance → Chat background. The picker writes the same
-// `gb-chat-pattern` key the chat app reads (suite/js/chat-pattern.js), so the
-// choice previews live and carries over to every conversation window.
 (function () {
   function api() {
     return window.GBChatPattern || null;
@@ -40,8 +37,6 @@
     render();
   }
 
-  // The Appearance panel arrives through HTMX (01 → 02 → 03) after first
-  // paint, so the row is created later than this script runs.
   document.body.addEventListener("htmx:afterSwap", render);
   window.loadChatBgPanel = render;
 

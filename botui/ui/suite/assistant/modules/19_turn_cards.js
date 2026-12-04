@@ -1,21 +1,4 @@
 "use strict";
-/**
- * 19_turn_cards.js - What the server reports about a turn as structured
- * frames, shown inside the answer:
- * - {type:"agent_enable_request", reason, request}: the request needs the
- *   Virtual Machine and the conversation's Agent switch is off. A permission
- *   card in the look of the VM cards (08b) offers "Ativar e continuar" (the
- *   switch goes on and the same request is sent again through the composer)
- *   and "Agora não" (the text answer stays).
- * - {type:"memory_saved", key, value}, {type:"memory_forgot", count},
- *   {type:"memory_off"}: a "Memória" context card in the style of the
- *   reasoning card, with "Ver em Configurações › Memória" and, for a saved
- *   memory, "Desfazer"
- *   (DELETE /api/user/memory/:key).
- * On reload the answer's message meta carries the same objects under
- * `agent_enable_request` (shown answered, without buttons) and
- * `memory_event` (one object or a list).
- */
 (function () {
 var A = window.GBAssistant;
 var B = A._blk;
@@ -27,7 +10,6 @@ var seq = 0;
 
 A.frameHandlers = A.frameHandlers || {};
 
-/* The last answer after the last message the person sent, if any. */
 function turnAnswer() {
     var msgs = document.getElementById("gbMessages");
     if (!msgs) { return null; }
@@ -39,8 +21,6 @@ function turnAnswer() {
     return null;
 }
 
-/* A finished answer takes the card above its action row; a turn still
-   running takes it among its steps (12b), above the text to come. */
 A.placeTurnCard = function (el) {
     var answer = turnAnswer();
     var done = answer && answer.querySelector(".gb-msg-toolbar");
@@ -52,14 +32,12 @@ A.placeTurnCard = function (el) {
     return true;
 };
 
-/* Meta of a stored answer: flat on the message, or under `meta`. */
 A.turnMeta = function (m, key) {
     if (!m) { return null; }
     if (m[key] != null) { return m[key]; }
     return m.meta && m.meta[key] != null ? m.meta[key] : null;
 };
 
-/* ---- Agent switch ---- */
 function resolveAgentCard(card, text, granted) {
     card.classList.add("gb-consent-resolved");
     card.innerHTML =
@@ -122,9 +100,6 @@ A.frameHandlers.agent_enable_request = function (d) {
     A.announce(t("Pedido de permissão: ativar o Agente nesta conversa.", "Permission request: turn on the Agent in this conversation."));
 };
 
-/* ---- Memory ----
-   A context card like "Raciocínio": closed by default, the header says what
-   happened, the body holds the text and the actions. */
 function memoryBlock(ev) {
     var kind = ev.type;
     var count = Number(ev.count) || 0;
@@ -165,8 +140,6 @@ function memoryBlock(ev) {
     return el;
 }
 
-/* A finished answer takes the card in its own steps, beside its reasoning
-   card; a turn still running takes it among its steps. */
 function placeMemory(el) {
     var answer = turnAnswer();
     if (!answer || !answer.querySelector(".gb-msg-toolbar")) { return A.placeTurnCard(el); }
@@ -191,7 +164,6 @@ A.frameHandlers.memory_saved = onMemory;
 A.frameHandlers.memory_forgot = onMemory;
 A.frameHandlers.memory_off = onMemory;
 
-/* ---- Reload: the cards stored with an answer ---- */
 var extras = A.renderTurnExtras;
 A.renderTurnExtras = function (el, m) {
     if (extras) { extras(el, m); }

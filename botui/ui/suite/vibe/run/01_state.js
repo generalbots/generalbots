@@ -1,12 +1,4 @@
-/* Vibe Run Dock — split from vibe/vibe-run.js for #1731 */
 
-/**
- * Vibe Run Dock (#806, #807) — live run card, progress narration,
- * multi-agent TODO board, pipeline strip, grounding sources, sessions
- * resume/fork and team-run chips. Polling-based: /api/vibe/run|metrics|
- * events|pipeline|sessions|teams (backend channels confirmed live; the
- * WS vibe_progress broadcast has no subscriber, so events are optional).
- */
 "use strict";
 
 
@@ -28,18 +20,10 @@
         paused: false,
     };
 
-    // Runs already announced as finished, so pollRun + the runs-list watcher
-    // never double-fire (chat-originated runs show up only in the list).
     var announcedFinished = {};
 
-    // Last seen state per run id, so the runs-list watcher only announces
-    // runs that TRANSITION to completed during this page session — never
-    // long-finished history (which would re-target the Browser pointlessly).
     var seenRunStates = {};
 
-    // #1408 — announce a terminal run so the shell can refresh the open
-    // integrated apps (Browser preview, Editor tree, Canvas project.draw,
-    // Database schema) once, per run.
     function announceRunFinished(run) {
         if (!run || !run.run_id) return;
         if (announcedFinished[String(run.run_id)]) return;
@@ -53,7 +37,6 @@
         }));
     }
 
-    // Ribbon status lives in the Vibe main window (commands + project list).
     function updateRibbonStatus(text, kind) {
         var el = q("vibeRibbonStatus");
         if (!el) return;
@@ -77,14 +60,7 @@
         return d.innerHTML;
     }
 
-    // #2541 — honest stale-state contract. Boot reconciliation in the backend
-    // folds a live Vibe run into `failed` and stamps this exact error. A silent
-    // "failed" chip is truthful about the state but hides WHY; these helpers
-    // translate the reason into existing catalogue keys (no new i18n keys).
     var VIBE_RESTART_MARKER = "interrupted by server restart";
-    // #2541 — the sandbox API emits these canonical codes in the JSON
-    // `status`/`reason` fields and the `x-gb-preview-status` header. Accept
-    // both spellings so a stale preview never falls through to a dormant chip.
     var VIBE_RESTART_CODE = "interrupted_by_restart";
     var VIBE_EXPIRED_CODE = "expired";
 
@@ -92,10 +68,6 @@
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
 
-    // Returns "interrupted_by_restart" | "expired" | null for a run/preview.
-    // All candidate fields are concatenated: a run may carry a generic `error`
-    // alongside the real `reason`, and reading only the first field used to
-    // hide the code the backend now exposes.
     function vibeStaleReason(record) {
         if (!record) return null;
         var raw = [record.error, record.status, record.reason, record.preview_status]
@@ -111,15 +83,11 @@
         return null;
     }
 
-    // #2541 — extract the resource hash from a signed sandbox URL so its JSON
-    // status endpoint can be queried. Returns null for deployed/other URLs.
     function sandboxStatusPath(url) {
         var match = String(url || "").match(/\/sandbox\/ui\/([0-9a-fA-F]{64})/);
         return match ? "/api/sandbox/status/" + match[1] : null;
     }
 
-    // Localized, human-readable version of a stale reason. Returns null when
-    // there is no special reason, so callers keep their normal rendering.
     function vibeStaleLabel(reason) {
         if (reason === "interrupted_by_restart") {
             return vibeT("chat-status-stopped", "Stopped") + " \u2014 " +
@@ -131,8 +99,6 @@
         return null;
     }
 
-    // Short chip form for the run dock / status bar (the full reason lives in
-    // the outcome line, so a chip stays a single localized word).
     function vibeStaleChip(reason) {
         if (reason === "interrupted_by_restart") {
             return vibeT("chat-status-stopped", "Stopped").toUpperCase();
@@ -230,9 +196,6 @@
         }
     }
 
-    // #1396 — remember the last chat milestone per run in sessionStorage so a
-    // botserver restart (which resets the server-side poller state) does not
-    // re-send a milestone the user already saw.
     function rememberMilestone(runId, label) {
         try { sessionStorage.setItem("vibe-milestone-" + runId, label); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "rememberMilestone") : console.error("rememberMilestone", ignore); }
     }

@@ -1,21 +1,8 @@
 "use strict";
-/**
- * 07_protocol.js - Strip leaked protocol text so nothing raw ever shows.
- *
- * When agent mode is off (or when the model hallucinates a tool call for a
- * surface that this build does not compile, such as terminal, research or
- * office), the raw JSON or XML tag leaks into the answer text. This module
- * catches every known marker and replaces it with a quiet notice card --
- * never with the raw text.
- *
- * It also strips the consent-request base64 marker (handled separately by
- * 08_consent.js) so no path prints it.
- */
 
 (function () {
     var A = window.GBAssistant;
 
-    /* ---- Tool-call JSON in text ---- */
     var TOOL_NAMES = "propose_plan|show_app|ask_user|show_surface|classify_media|vm_exec|execute_code|run_terminal|web_search|web_fetch|research";
     var TOOL_RE = new RegExp('"tool_call"\\s*:\\s*true|"__tool_call__"\\s*:|"name"\\s*:\\s*"(' + TOOL_NAMES + ')"');
 
@@ -45,7 +32,6 @@
         return raw.trim();
     }
 
-    /* ---- UI-plan JSON ---- */
     function stripClientPlan(text) {
         var raw = String(text || "");
         var marker = raw.search(/"_{0,2}ui_plan_{0,2}"\s*:/);
@@ -69,10 +55,7 @@
         return (raw.slice(0, start) + raw.slice(end)).replace(/\n{3,}/g, "\n\n").trim();
     }
 
-    /* ---- XML-like tags the server did not consume ---- */
-    /* <vm_exec">, <execute_code>, <terminal>, etc. */
     var TAG_RE = /<\/?(vm_exec|execute_code|terminal|run_terminal|web_search|research|tool_call|function_call|mcp_call)\b[^>]*>/gi;
-    /* Also catch an unclosed tag that streams in */
     var PARTIAL_TAG_RE = /<(vm_exec|execute_code|terminal|run_terminal|web_search|research|tool_call|function_call|mcp_call)\b[^>]*$/i;
 
     function stripLeakedTags(text) {
@@ -82,18 +65,14 @@
         return raw;
     }
 
-    /* ---- __api_call__ marker ---- */
     var API_CALL_RE = /"?__api_call__"?\s*:\s*\{[^}]*\}/g;
 
-    /* ---- Consent marker (handled by 08_consent.js, strip here) ---- */
     var CONSENT_RE = /GB-CONSENT-REQUEST:[A-Za-z0-9+/=_-]+/g;
 
-    /* ---- <think> tags from reasoning models ---- */
     function stripThinkTags(text) {
         return String(text || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "");
     }
 
-    /* ---- Public: clean one chunk or final text ---- */
     A.cleanProtocol = function (text) {
         if (!text) { return ""; }
         var cleaned = text;
@@ -103,16 +82,10 @@
         cleaned = stripLeakedTags(cleaned);
         cleaned = cleaned.replace(API_CALL_RE, "");
         cleaned = cleaned.replace(CONSENT_RE, "");
-        /* Remove "Copiar" that some models inject as a copy-button hallucination */
         cleaned = cleaned.replace(/^\s*Copiar\s*$/gm, "");
         return cleaned.replace(/\n{3,}/g, "\n\n").trim();
     };
 
-    /**
-     * Detect whether the raw text contained leaked protocol markup.
-     * Returns an object { leaked: true, kind: "tool"|"tag"|"api"|... }
-     * or null if the text is clean.
-     */
     A.detectLeakedProtocol = function (raw) {
         if (!raw) { return null; }
         if (TOOL_RE.test(raw)) { TOOL_RE.lastIndex = 0; return { leaked: true, kind: "tool" }; }

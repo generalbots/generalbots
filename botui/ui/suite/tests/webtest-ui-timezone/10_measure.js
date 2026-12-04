@@ -1,11 +1,3 @@
-/**
- * [BASELINE-OBSERVE] measurements of the CURRENT tree for #2389.
- *
- * These lock what is actually shipped today so a future change surfaces for
- * review. They are observations, not a ratchet: no baseline file is read or
- * written, and no target state is asserted. The issue-era figures (8-zone
- * table, 98 date_naive sites) are recorded in the test names as history only.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -36,7 +28,6 @@ var clockJs = suiteFile(CLOCK_JS);
 var autoJs = suiteFile(AUTO_JS);
 var languageHtml = suiteFile(LANGUAGE_HTML);
 
-// Fixed-offset arms of the shape `"Zone/Name" => -180,` (the #2389 table).
 var FIXED_ARM_RE = /"[^"]+"\s*=>\s*-?\d+/g;
 var DATE_NAIVE_RE = /date_naive\(\)/g;
 var UTC_NOW_DATE_RE = /Utc::now\(\)\.date_naive/g;

@@ -1,27 +1,8 @@
 "use strict";
-/**
- * Vibe Shell — floating specialist palettes (issue #1177).
- * Each palette is a desktop window (window.WindowManager) whose body hosts
- * the EXISTING panel root element, moved with appendChild so every id,
- * listener and render function keeps working:
- *
- *   KnowledgeGraph → #vibeGraphPanel   (+ VibeGraph.togglePanel(true))
- *   DB / Deploy    → #vibeDialogMask   (+ VibeDialogs.open('db'|'deploy'))
- *   Metrics        → #vibeMetricsPanel (+ VibeMetrics.open())
- *   Members        → #vibeMembersModal (+ VibeMembers.open())
- *
- * WindowManager.close removes DOM permanently, so on window close the
- * roots are parked into a hidden stash element and re-mounted on reopen.
- * Dragging/z-order come from the window manager itself; positions persist
- * per palette id in localStorage.
- */
 (function () {
     "use strict";
 
     var S = window.VibeShell;
-    // #1396 — inline SVG icons (shared set from the shell toolbar) replace
-    // emoji in palette window titles; the icon key resolves at open time via
-    // paletteIcon() so the toolbar module does not need to be loaded first.
     var PALETTES = [
         { id: "vibe-palette-graph", root: "vibeGraphPanel", title: "Knowledge Graph", icon: "", svg: "Knowledge Graph", kind: "panel", activate: function () { if (window.VibeGraph) window.VibeGraph.togglePanel(true); } },
         { id: "vibe-palette-db", root: "vibeDialogMask", title: "Database", icon: "", svg: "Database", kind: "dialog", dialog: ["db", "Database Schema"], activate: function () { if (window.VibeDialogs) window.VibeDialogs.open("db", "Database Schema"); } },
@@ -59,8 +40,6 @@
         return host;
     }
 
-    /* The db and deploy palettes share the single #vibeDialogMask root; only
-       one of them can be mounted at a time. */
     function findDef(id) {
         for (var i = 0; i < PALETTES.length; i++) {
             if (PALETTES[i].id === id) return PALETTES[i];
@@ -108,8 +87,6 @@
 
     function mount(def) {
         if (def.kind === "dialog") {
-            /* Shared mask: if another dialog palette owns it, reuse its
-               window and simply switch the dialog content. */
             var other = document.getElementById("window-vibe-palette-db") ||
                 document.getElementById("window-vibe-palette-deploy");
             if (other && isMounted(findDef(other.id.replace("window-", "")))) {
@@ -124,7 +101,6 @@
             return;
         }
         mgr.open(def.id, def.title, "");
-        // Title icon: inject the SVG after the window title text exists.
         var titleEl = document.querySelector("#window-" + def.id + " .window-title");
         if (titleEl && S && S.toolbar && S.toolbar.icons && S.toolbar.icons[def.svg]) {
             titleEl.innerHTML = paletteIcon(def) + escTitle(def.title);
@@ -163,7 +139,6 @@
         } catch (ignore) { window.gbLogError ? gbLogError(ignore, "deactivate") : console.error("deactivate", ignore); }
     }
 
-    /* Park palette roots back into the stash before the WM destroys them. */
     function handleWindowClosed(winId) {
         PALETTES.forEach(function (def) {
             if (def.id !== winId) return;

@@ -1,5 +1,4 @@
 "use strict";
-/* Settings > Conta (chat profile, saved as it changes) and Settings > Sobre. */
 
 (function () {
     var A = window.GBAssistant;
@@ -55,8 +54,6 @@
         return roles.some(function (r) { return /admin/i.test(r); }) ? tr("Administrador", "Administrator") : tr("Usuário", "User");
     }
 
-    /* Change password: the server checks the current one and writes the local
-       record and the directory together; other sessions are signed out. */
     function passwordProblem(code) {
         var messages = {
             password_too_short: ["A nova senha precisa ter pelo menos 8 caracteres.", "The new password needs at least 8 characters."],
@@ -211,10 +208,6 @@
         return '<div class="gb-sp-k">' + esc(key) + '</div><div class="gb-sp-v' + (missing ? " gb-sp-none" : "") + '">' + esc(value) + '</div>';
     }
 
-    /* Collaborators of github.com/GeneralBots/generalbots with their commits
-     * on the default branch (GitHub, 2026-11-25), most first. Kept in the
-     * page: the app works offline, so nothing is fetched and no avatar is
-     * loaded from GitHub. Maintainers are the repository admins. */
     var collaborators = [
         ["rodrigorodriguez", 4257, true], ["thipatriota", 242, true], ["jramos-br", 22],
         ["ChristopherCastilho", 11], ["danielolima96", 5], ["ZuilhoSe", 2],
@@ -223,8 +216,6 @@
         ["marcosvelasco", 0], ["oerlabshenrique", 0], ["operations-pragmatismo", 0, true],
         ["othonlima", 0], ["RobsonDantasE", 0]
     ];
-    /* How many the card shows before "Mostrar todos"; the stylesheet hides
-     * the rest (`.gb-sp-people:not(.is-all) > li:nth-child(n + 7)`). */
     var collaboratorsShown = 6;
     var collaboratorsOpen = false;
 

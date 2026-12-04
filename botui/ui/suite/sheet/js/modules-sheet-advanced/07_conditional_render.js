@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 07_conditional_render — render conditional formatting rules on the grid */
 
 (function () {
   let wrapped = false;
@@ -186,9 +185,6 @@
           const dot = document.createElement("span");
           dot.className = "ss-validation-dot";
           dot.style.cssText = "position:absolute;right:2px;top:2px;width:6px;height:6px;border-radius:50%;background:var(--id-danger-icon);";
-          // The cell is already position:absolute (its natural containing
-          // block), so the marker anchors to it without flipping the cell to
-          // relative — which previously displaced the cell in the grid.
           node.appendChild(dot);
         }
         if (hasComment && !node.querySelector(".ss-comment-marker")) {

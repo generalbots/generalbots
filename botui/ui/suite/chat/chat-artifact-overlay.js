@@ -1,18 +1,3 @@
-/* #2099 — "Expand" on an inline chat preview must escape the message bubble.
- *
- * The transcript caps a bot turn at 80% of the pane (chat-layout.css), so an
- * "expanded" preview that only grew its height stayed narrow and clipped. The
- * preview node is never cloned or re-rendered here: it is portaled into a modal
- * layer mounted on the chat root, so the artifact renderer keeps writing into
- * the very same element and the bubble's max-width can no longer clamp it.
- * Collapsing puts the node back at its exact spot in the transcript.
- *
- * Contract:
- *   GBArtifactOverlay.toggle(box, button, { label })  // Expand ⇄ Collapse
- *   GBArtifactOverlay.open(box, { label, focusEl, onClose })
- *   GBArtifactOverlay.close(box)                      // omit box: close any
- *   GBArtifactOverlay.isOpen(box)
- */
 "use strict";
 
 window.GBArtifactOverlay = window.GBArtifactOverlay || (function () {
@@ -20,8 +5,6 @@ window.GBArtifactOverlay = window.GBArtifactOverlay || (function () {
     " select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
   var state = null;
 
-  // Mounted on the chat root (not document.body) so the artifact keeps every
-  // `#chat-app …` style; it is still outside `.message`, which owns the cap.
   function host() {
     return document.getElementById("chat-app") || document.body;
   }
@@ -40,10 +23,6 @@ window.GBArtifactOverlay = window.GBArtifactOverlay || (function () {
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
   }
 
-  // Escape closes; Tab cycles inside the overlay instead of walking the
-  // transcript behind it. Key presses typed into a sandboxed (opaque origin)
-  // artifact iframe belong to that document, so they never reach us — the
-  // always-visible Collapse button and the backdrop click cover that case.
   function onKeyDown(event) {
     if (!state) return;
     if (event.key === "Escape" || event.key === "Esc") {
@@ -125,8 +104,6 @@ window.GBArtifactOverlay = window.GBArtifactOverlay || (function () {
     document.removeEventListener("keydown", onKeyDown, true);
     document.body.style.overflow = done.bodyOverflow;
     done.box.classList.remove("gb-artifact-expanded");
-    // The transcript may have been re-rendered while the overlay was open;
-    // then the anchor is detached and the preview goes with it.
     if (done.placeholder.parentNode) {
       done.placeholder.parentNode.replaceChild(done.box, done.placeholder);
     } else {
@@ -153,9 +130,6 @@ window.GBArtifactOverlay = window.GBArtifactOverlay || (function () {
     }
   }
 
-  // One toggle for every inline preview: the label, the `.expanded` class
-  // (which still drives the height rules) and the overlay stay in sync, and
-  // Escape ends exactly like a second click.
   function toggle(box, button, options) {
     if (!box) return;
     if (box.classList.contains("expanded")) {

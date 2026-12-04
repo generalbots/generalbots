@@ -1,5 +1,3 @@
-/* Dev Chat Widget — module 1/4: injected stylesheet
-   Split from dev-chat.js for #1731. Loaded first by the dev-chat.js loader. */
 (function () {
     'use strict';
 

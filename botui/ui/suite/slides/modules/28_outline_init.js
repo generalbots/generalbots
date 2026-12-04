@@ -1,6 +1,4 @@
 "use strict";
-/* Slides review tools bootstrap (#2433): injects one accessible Review menu
- * into the existing toolbar and re-applies local-only markers after a refresh. */
 (function () {
   var O = window.GBSlidesOutline;
   var MENU_ID = "slides-review-menu";

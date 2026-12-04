@@ -1,9 +1,3 @@
-/**
- * Minimal DOM doubles for the shipped audit modules (#2491).
- * Only the element API the nine production IIFEs actually call is provided.
- * Sentinels are code-like tokens so the i18n literal scanner has no source
- * string to report. No dynamic i18n-key concatenation is used anywhere.
- */
 "use strict";
 
 function makeDataset() {
@@ -24,8 +18,6 @@ function attrValue(node, name) {
   return node.attributes[name];
 }
 
-/* Minimal selector support for the exact selectors the shipped modules use:
- * .class, #id, tag, [attr], [attr="v"] and :not(...) — comma-separated. */
 function matches(node, selector) {
   return String(selector || "").split(",").some(function (group) {
     var rest = group.trim();

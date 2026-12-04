@@ -1,11 +1,6 @@
 "use strict";
-/* GB Suite Modal (#1844): in-app replacement for legacy alert/confirm/prompt.
-   Uses the desktop WindowManager floating tool windows when available, falling
-   back to native dialogs in isolated runs. */
 var GBModal = window.GBModal || (() => {
 
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -43,7 +38,6 @@ var GBModal = window.GBModal || (() => {
   }
 
   function confirm(message, title, onYes, onNo) {
-    // Allow confirm(message, onYes) shorthand.
     if (typeof title === "function") {
       onNo = onYes;
       onYes = title;
@@ -63,7 +57,6 @@ var GBModal = window.GBModal || (() => {
   }
 
   function prompt(message, defaultValue, title, onOk) {
-    // Allow prompt(message, onOk) and prompt(message, defaultValue, onOk).
     if (typeof defaultValue === "function") {
       onOk = defaultValue;
       defaultValue = "";

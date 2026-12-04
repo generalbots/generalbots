@@ -1,10 +1,4 @@
 "use strict";
-/* Navigation / find-replace / reusable-content core (#2485).
- *
- * Shared, dependency-free helpers used by the nav pane, the find/replace
- * dialog, bookmarks and the content library. Everything is scoped to the
- * active document article and localStorage so the feature is self-contained
- * in the frontend (no backend/compile gate required). */
 
 (function () {
   var NS = (window.DocsNav = window.DocsNav || {});
@@ -63,9 +57,6 @@
 
   var BLOCKED_TAGS = ["script", "iframe", "object", "embed", "link", "meta", "style", "form"];
 
-  /* Schema validation before a bulk replace is applied. A replace built from
-   * user regex input must never be able to inject active content or leave a
-   * fragment of unbalanced markup in the document. Returns {ok, error}. */
   function validateHtml(html, original) {
     var source = String(html == null ? "" : html);
     var doc = null;
@@ -118,8 +109,6 @@
     embedded: "img[alt],svg[aria-label],[data-gb-embedded]"
   };
 
-  /* A flat index of searchable scopes, covering comments, footnotes, headers,
-   * footers and embedded text in addition to the body (#2485 criterion 7). */
   function searchScopes(article) {
     if (!article) return [];
     var scopes = [];
@@ -177,8 +166,6 @@
   }
   NS.status = status;
 
-  /* Collect a heading plus its following blocks up to the next heading of the
-   * same or a higher level. Used by drag-to-reorder in the headings tree. */
   function collectSection(heading) {
     var article = getArticle();
     if (!article || !heading) return [];
@@ -202,9 +189,6 @@
   }
   NS.headings = headings;
 
-  /* Accessible in-app prompt/confirm. Native window.prompt/confirm block the
-   * UI, cannot be themed and break the surrounding dialog's focus contract.
-   * Each call renders one focus-trapped dialog and resolves on submit/cancel. */
   function ask(kind, message, value) {
     var host = document.getElementById("docs-modal-container");
     if (!host || typeof Promise === "undefined") return Promise.resolve(null);

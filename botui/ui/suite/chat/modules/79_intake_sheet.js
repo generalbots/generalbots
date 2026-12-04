@@ -1,16 +1,4 @@
 "use strict";
-/* chat/modules/79_intake_sheet.js — one phone intake sheet (#2516).
- *
- * The composer keeps its desktop buttons. On a phone a single "+" opens a
- * bottom sheet with Camera / Photos / File / Voice, each row >= 44px tall.
- * Camera uses the native capture input, Photos an image-only picker, File the
- * existing multi-file input and Voice either GBVoice (when the deferred voice
- * module is present) or a small local MediaRecorder fallback (compact mode
- * skips that module entirely).
- *
- * First camera/mic use goes through a consent card, mirroring the bot-frame
- * consent-card pattern, and the decision is remembered so we ask only once.
- * Every user-facing string comes from gbT(); no auto-* keys. */
 (function () {
   if (window.GBIntakeSheet) return;
 
@@ -65,7 +53,6 @@
     try {
       window.localStorage.setItem(consentKey(kind), "allowed");
     } catch (e) {
-      /* private mode: the card simply asks again next time */
     }
   }
 
@@ -74,8 +61,6 @@
     if (els.consent) els.consent.hidden = true;
   }
 
-  /* Ask once, then run the action. The card reuses the consent-card shape:
-   * heading, detail and an explicit allow/deny action pair. */
   function withConsent(kind, action) {
     nodes();
     if (consentStored(kind)) {
@@ -286,8 +271,6 @@
   document.addEventListener("click", onDocumentClick, false);
   document.addEventListener("keydown", onKeydown, false);
   window.addEventListener("gb-chat-ready", function () {
-    // WindowManager re-injects the chat fragment on every open; drop cached
-    // nodes so the sheet binds the fresh DOM instead of a detached window.
     els = {};
     nodes();
     bindPicker(els.camera);

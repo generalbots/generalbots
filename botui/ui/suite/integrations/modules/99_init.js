@@ -12,8 +12,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("integrations");
             roots = roots.concat(Array.from(scope.querySelectorAll(".integrations-app[data-integrations-app]")));
         }
         roots.forEach(function (root) {
-            // #2346 — the catalog-source tab owns its own delegated events so it
-            // keeps working even when the main initializer hits a bad payload.
             if (typeof namespace.installProviderSourceEvents === "function") {
                 namespace.installProviderSourceEvents(root);
             }

@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 15_freeze — freeze/unfreeze panes via /api/sheet/freeze */
 
 (function () {
   let menu = null;

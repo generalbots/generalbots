@@ -1,8 +1,3 @@
-/**
- * Generate the feature-coverage matrix from recorded harness results.
- * Status is derived from evidence (PASS / DEGRADED / FAIL), never hand-written
- * as a product claim. Untested features are reported as such, not as supported.
- */
 "use strict";
 
 var h = require("./00_harness");

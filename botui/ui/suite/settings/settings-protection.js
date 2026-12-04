@@ -1,6 +1,3 @@
-/* #2604 — Protection tab. Every state comes from the real Protection API;
- * nothing is derived from a hardcoded "protection enabled" flag.
- * One action per request; HTMX-style partial refresh, no CDN assets. */
 (function (window) {
   "use strict";
 
@@ -28,8 +25,6 @@
     return value === null || value === undefined || value === "" ? fallback : String(value);
   }
 
-  // The API serialises the tool enum in lowercase; show a localized label while
-  // keeping the raw value for the action endpoints.
   function toolName(tool) {
     var name = String(tool || "").toLowerCase();
     if (name === "clamav") return t("protection-clamav", "ClamAV");
@@ -169,13 +164,10 @@
 
   window.GBProtection = { refresh: refresh, scan: scan, loadQuarantine: loadQuarantine, restore: restore };
 
-  // The panel is injected by HTMX, so DOMContentLoaded can fire before its
-  // container exists. Refresh on section activation (sidebar/deep link/UI plan)
-  // and again once the partial is actually swapped in.
   var previousHook = window.GBSettingsOnSection;
   window.GBSettingsOnSection = function (section) {
     if (typeof previousHook === "function") {
-      try { previousHook(section); } catch (e) { /* an earlier hook is optional */ }
+      try { previousHook(section); } catch (e) {   }
     }
     if (section === "protection") refresh();
   };

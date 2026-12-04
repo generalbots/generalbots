@@ -1,7 +1,5 @@
-/* Admin modals — onboarding and accounts list */
 (function (window) {
   "use strict";
-  // #2093 — translated admin message with an authored English fallback.
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value !== fallback || !params) return value;
@@ -13,8 +11,6 @@
   var showModal = A.showModal;
   var showNotification = A.showNotification;
 
-// ONBOARDING FUNCTIONS
-// =============================================================================
 
 let currentStep = 1;
 
@@ -92,9 +88,6 @@ function previewLogo(input) {
   }
 }
 
-// =============================================================================
-// ACCOUNTS LIST FUNCTIONS (sources/accounts-list.html)
-// =============================================================================
 
 function editAccount(accountId) {
   showNotification(`Loading account ${accountId}...`, "info");
@@ -103,7 +96,6 @@ function editAccount(accountId) {
     .then((response) => response.json())
     .then((data) => {
       showModal("edit-account-modal");
-      // Populate form fields
       const form = document.getElementById("edit-account-form");
       if (form) {
         form
@@ -135,8 +127,6 @@ function syncAccount(accountId) {
     .catch((err) => showNotification(t("admin-notify-sync-error-reason", "Sync error: {reason}", { reason: err.message }), "error"));
 }
 
-// =============================================================================
-// =============================================================================
 
   A.nextStep = nextStep;
   A.prevStep = prevStep;

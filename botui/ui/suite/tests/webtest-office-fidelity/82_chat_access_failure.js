@@ -1,22 +1,3 @@
-/**
- * Anonymous chat send regression guard (offline, no browser/server/cargo).
- * A private bot never dials a socket: a send must fail fast with no stuck
- * turn, no false delivery promise and no lost composer draft.
- *
- * #2936 — a probe can settle while the outgoing payload is assembled, after
- * the first fail-fast. The paint boundary re-checks both latch signals before
- * addMessage(): no `.message.user` bubble may claim delivery for a message
- * refused at the queue/socket boundary.
- *
- * Probes: (a) reset helper; (b) block branch precedes turn/bubble/queue;
- * (c) late probe handlers reset; (d) one existing i18n key in 8 locales;
- * (e) probe_failed cleared at source; (f) no delivery promise when blocked;
- * (g) runtime auth/probe/allowed paths; (h) non-vacuity + guard-75 focus pin;
- * (i) no unsent bubble (static + DOM query in every blocked path).
- *
- * GB_CHAT_ACCESS_PROBE_ROOT points at a /tmp tree for mutation probes.
- * The driver owns UAT and issue closure.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -188,7 +169,6 @@ h.staticTest("the reused auth-failure key is catalogued in all eight locales", f
   });
 });
 
-/** Deterministic composer sandbox: real shipped send modules, stubbed globals. */
 function makeChat(access, authed) {
   var calls = { turnStart: [], forceHide: 0, sent: [], notify: [], status: [], queued: 0, bubbles: 0 };
   function el(id) {
@@ -206,8 +186,6 @@ function makeChat(access, authed) {
     };
   }
   var input = el("messageInput");
-  // Minimal DOM for the transcript: addMessage() appends a `.message user`
-  // node here, so blocked paths can be checked against real DOM queries.
   var messages = {
     id: "messages", children: [], appendChild: function (node) { this.children.push(node); },
     querySelector: function () { return null; },
@@ -307,8 +285,6 @@ h.test("a latch settling during payload assembly suppresses the user bubble", fu
   var t = makeChat(null, true);
   t.state.pendingResponseAt = 789;
   t.input.value = "late latch";
-  // getState() runs while the payload is assembled, after the first blocked
-  // branch but before addMessage(). The probe settles auth_required there.
   t.sandbox.window.GBChatControls = { getState: function () {
     t.sandbox.chatAccessTerminal = "auth";
     return { web: true, mediaType: "auto", agent: true, appAutomation: true };
@@ -342,7 +318,6 @@ h.test("allowed access keeps the authenticated send path unchanged", function ()
     "exactly one .message.user bubble is rendered for a real send");
 });
 
-/** Probe sandbox: real shipped WS module, failing /api/bot/public fetch. */
 function makeProbe(composerRestored) {
   var calls = { reset: 0, restored: 0, notify: [] };
   var state = { botAccess: null, currentBotName: "default", offlineQueue: [] };
@@ -365,9 +340,7 @@ function makeProbe(composerRestored) {
 
 h.test("probe_failed clears the stuck turn even when a later dial drops the callback", function () {
   var t = makeProbe(true);
-  // Simulate connectWebSocket_b's seq guard: the done() result is ignored, so
-  // showProbeError()/showAuthRequired() never get a chance to reset anything.
-  t.sandbox.probeBotAccess(function () { /* stale callback */ });
+  t.sandbox.probeBotAccess(function () {   });
   h.assertEqual(t.calls.reset, 1, "reset ran at the probe source, not in a stale UI handler");
   h.assertEqual(t.calls.restored, 1, "composer recovery was attempted at the source");
   h.assertEqual(t.state.botAccess, "probe_error", "the terminal state is still recorded");
@@ -401,7 +374,6 @@ h.test("composer recovery is idempotent and drops the stranded payload", functio
   h.assertEqual(t.sandbox.gbRestoreBlockedComposer(), false, "a second call is a no-op");
 });
 
-/** Boot-failure sandbox: failed probe first, then a retry reset, then a send. */
 function makeBootFailureChat() {
   var t = makeChat(null, false);
   t.sandbox.fetch = function () { return { then: function () { return this; }, catch: function (fn) { fn(new Error("probe_failed")); return this; } }; };
@@ -414,9 +386,8 @@ function makeBootFailureChat() {
 
 h.test("boot probe failure stays terminal after the retry resets botAccess to null", function () {
   var t = makeBootFailureChat();
-  t.sandbox.probeBotAccess(function () { /* stale boot callback: no UI handler runs */ });
+  t.sandbox.probeBotAccess(function () {   });
   h.assertEqual(t.sandbox.chatAccessTerminal, "probe", "the terminal reason is latched at boot");
-  // Drive the SHIPPED retry handler: showProbeError installs statusEl.onclick.
   t.sandbox.showProbeError("default");
   t.elements["connectionStatus"].onclick();
   h.assertEqual(t.state.botAccess, null, "the shipped retry reset botAccess to null");

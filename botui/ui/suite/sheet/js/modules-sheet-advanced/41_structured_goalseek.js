@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets structured data (#2436) — bounded local Goal Seek (single variable).
- * Uses the existing local formula evaluator when present, otherwise an honest
- * simple-dependency model. Never writes server schema. */
 
 (function () {
   const S = window.SheetStructured;
@@ -36,8 +33,6 @@
     return result;
   }
 
-  // Parses a single-variable linear expression into slope * x + intercept.
-  // Supports compound forms such as =B1*2+10, =2*B1-5 and =-B1/2+8.
   function linearModel(clean, variable) {
     const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const varOnly = new RegExp("^" + escaped + "$");

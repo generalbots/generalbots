@@ -1,15 +1,5 @@
 "use strict";
 
-/**
- * Workspace tabs (#1168-fe) — event wiring.
- * Pointer-drag reorder, inline dblclick rename, pin context menu, the "+"
- * right-click picker (recent conversations only) and the zero-edit
- * history integration: a document-level contextmenu listener on
- * .chat-sidebar-conv-item items dispatches "gb-open-history-tab".
- *
- * The tab strip is for CONVERSATIONS only — apps never appear here; they
- * open as desktop windows via the launcher/openDeepLink.
- */
 
 (function () {
   function stripEl() { return document.getElementById("gbTabStrip"); }
@@ -19,10 +9,6 @@
     return el ? el.getAttribute("data-tab-id") : null;
   }
 
-  // Every close path (×, middle-click, Ctrl+W, context menu, overflow menu)
-  // called this function, but it was never defined: the click threw a
-  // ReferenceError and the tab stayed open. Refuse only the cases the strip
-  // must protect: a pinned tab and the last remaining tab.
   function closeTabGuarded(id) {
     if (!id || !window.GBTabs || !GBTabs.state) return;
     var tabs = GBTabs.state.tabs || [];
@@ -42,7 +28,6 @@
     GBTabs.closeTab(id);
   }
 
-  // ── Pointer-drag reorder ──
 
   var drag = null;
 
@@ -91,13 +76,10 @@
     if (s) s.addEventListener("click", swallow, true);
   }
 
-  // ── Click / close / dblclick rename ──
 
   function onClick(e) {
     if (drag && drag.moved) return;
     if (e.target.closest("#gbTabNew")) {
-      // Handled by 22_multichat's capture listener: every plain click on
-      // "+" opens a NEW CHAT tab. History picker lives on right-click.
       return;
     }
     var id = tabIdFromEvent(e);
@@ -107,8 +89,6 @@
       closeTabGuarded(id);
       return;
     }
-    // Multi-chat: focus switches the visible conversation (its own pane +
-    // session); without multi-chat the stock history-tab path applies.
     if (window.GBMultiChat && GBMultiChat.tabs[id]) {
       GBMultiChat.switchTo(id);
       return;
@@ -157,7 +137,6 @@
     }
   }
 
-  // ── Tab context menu (pin / rename / close) ──
 
   function closeMenus() {
     document.querySelectorAll(".gb-context-menu").forEach(function (m) { m.remove(); });
@@ -194,7 +173,6 @@
     menu.style.top = Math.min(y, window.innerHeight - r.height - 8) + "px";
   }
 
-  // ── "+" right-click history picker (recent sessions only) ──
 
   function resolveBotName() {
     return (window.GBResolveActiveBot && GBResolveActiveBot()) ||
@@ -265,7 +243,6 @@
     });
   }
 
-  // ── History integration (zero edit to sidebar-convos.js) ──
 
   function bindHistoryContextMenu() {
     document.addEventListener("contextmenu", function (e) {
@@ -305,10 +282,6 @@
     window.addEventListener("gb-open-history-tab", function (e) {
       var d = e.detail || {};
       if (!d.sessionId) return;
-      // Opening a conversation that already has a tab must activate that tab.
-      // Creating a second tab for the same session made pruneTabs drop it as a
-      // duplicate, leaving activeTabId pointing at a tile that no longer
-      // existed and replaying the history into the wrong pane (#1693).
       var existing = (GBTabs.state.tabs || []).find(function (tab) {
         return String(tab.sessionId || "") === String(d.sessionId);
       });
@@ -326,9 +299,6 @@
     });
   }
 
-  // Helpers shared with 21_tabs_events_boot.js (same split for #1731).
-  // A namespaced object avoids new globals; load order keeps it populated
-  // before the boot file binds the document listeners.
   var E = (GBTabs.events = GBTabs.events || {});
   E.tabIdFromEvent = tabIdFromEvent;
   E.closeTabGuarded = closeTabGuarded;

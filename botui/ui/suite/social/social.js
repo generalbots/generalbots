@@ -83,7 +83,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 }
                 content.innerHTML = d.posts.map(function(p) {
                     var authorName = p.author ? (p.author.name || p.author.display_name || 'User') : (p.author_name || 'User');
-                    // #2836 — escape all API-derived values at the sink (as showAnnouncements already does).
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
                 }).join('');
             }).catch(function(){ content.innerHTML = '<div class="empty-feed"><p>Could not load feed.</p></div>'; });
@@ -98,7 +97,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     return;
                 }
                 content.innerHTML = d.map(function(c) {
-                    // #2836 — escape community name/description at the sink.
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(c.name || 'Community') + '</strong></div><div class="post-body">' + escapeHtml(c.description || '') + '</div></div>';
                 }).join('');
             }).catch(function(){ content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>'; });
@@ -127,18 +125,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             return div.innerHTML;
         }
 
-        // #2837 — textContent->innerHTML does not escape quotes, which is safe
-        // for text nodes but NOT for attribute values. Use this for any value
-        // interpolated into a quoted HTML attribute.
         function escapeAttr(text) {
             return escapeHtml(text)
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
 
-        // #2836 — self-test: an <img onerror> payload must be rendered as inert
-        // text, never as markup. Invoke from DevTools: window.__socialXssSelfTest().
-        // Returns true only when escapeHtml() fully neutralizes the payload.
         window.__socialXssSelfTest = function () {
             var payload = '<img src=x onerror="alert(1)">';
             var escaped = escapeHtml(payload);
@@ -176,9 +168,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             if (!el) return;
             fetch('/api/social/trending').then(function(r){return r.json()}).then(function(list){
                 if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No trending topics</p>'; return; }
-                // #2837 — `encodeURIComponent` does not escape `'`, so a tag
-                // containing one broke out of the inline onclick handler. Use
-                // an escaped data attribute plus a delegated listener instead.
                 el.innerHTML = list.map(function(t){
                     return '<div class="trending-item" data-tag="' + escapeAttr(t.tag) + '">#' + escapeHtml(t.tag) + ' <span class="trending-count">' + escapeHtml(t.count) + '</span></div>';
                 }).join('');
@@ -305,8 +294,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 var chart = document.getElementById('engagement-chart');
                 if (d.engagement_history && chart) {
                     chart.innerHTML = d.engagement_history.map(function(v) {
-                        // #2837 — label/value come from the API; a quote in
-                        // either used to break out of the title attribute.
                         var pct = Number(v.value) || 10;
                         return '<div style="flex:1;background:var(--id-accent);height:' + pct + '%;border-radius:2px 2px 0 0" title="' + escapeAttr(v.label) + ': ' + escapeAttr(v.value) + '"></div>';
                     }).join('');
@@ -314,7 +301,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 var bt = document.getElementById('best-times');
                 if (d.best_times && bt) bt.textContent = d.best_times;
             }).catch(function(err){
-                /* Best-effort analytics load; dashboard remains usable without it. */
                 console.debug("[gb-social] Analytics fetch failed:", err);
             });
         };
@@ -388,7 +374,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
     })();
 
 
-// Auto-load the feed once the app is injected into a window.
 (function () {
   "use strict";
   var tries = 0;

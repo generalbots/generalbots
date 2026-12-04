@@ -1,29 +1,6 @@
-/*
- * Setup Wizard - Issue #465
- *
- * Backend API Contract:
- *
- * GET /api/setup/status
- * Response: { setup_complete: true|false }
- *
- * POST /api/setup/configure
- * Request: {
- *   step: 1,  // or 2, 3, 4
- *   data: {
- *     llm_provider: "openai"|"nvidia"|"anthropic"|"local",
- *     user_profile: "developer"|"business"|"support",
- *     bot_name: "string",
- *     bot_purpose: "string",
- *     training_files: ["filename1.pdf", ...]
- *   }
- * }
- * Response: { success: true, setup_complete: true|false }
- */
 
 var _isDesktopLocal = !!(window.productConfig && window.productConfig.no_security === true);
 
-// #2089 — every wizard label goes through the catalogue; the literal stays the
-// authored fallback so a missing key never leaks an identifier.
 function _t(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
@@ -91,9 +68,6 @@ function showSetupWizard() {
     if (step4) step4.style.display = "none";
   }
   overlay.style.display = "flex";
-  // A blocking first-run dialog must own keyboard focus, not the shell behind
-  // it; the shared trap re-reads the focusable list on every Tab so it follows
-  // the wizard's step changes.
   if (window.GBAccessibility && typeof window.GBAccessibility.trapFocus === "function") {
     window.GBAccessibility.trapFocus(overlay);
   }
@@ -115,8 +89,6 @@ function updateProgressBar() {
   if (fill) {
     var pct = (SetupWizardState.currentStep / SetupWizardState.totalSteps) * 100;
     fill.style.width = pct + "%";
-    // #3007 — the track carries role="progressbar"; keep its value in sync with
-    // the visible fill so assistive tech reports the same progress.
     if (bar) bar.setAttribute("aria-valuenow", String(Math.round(pct)));
   }
   steps.forEach(function(s) {
@@ -351,7 +323,6 @@ function setupWizardFinish() {
     SetupWizardState.selections.bot_name = botName;
   }
 
-  // Gather step 3 data if not already saved
   if (!SetupWizardState.selections.bot_purpose) {
     var botPurposeEl = document.getElementById("setupBotPurpose");
     SetupWizardState.selections.bot_purpose = botPurposeEl ? botPurposeEl.value.trim() : "";
@@ -363,10 +334,8 @@ function setupWizardFinish() {
     finishBtn.textContent = _t("setup-saving", "Saving...");
   }
 
-  // Upload training files first, then save final config
   uploadTrainingFiles(botName)
     .catch(function() {
-      // Continue even if some uploads fail
     })
     .finally(function() {
       var finalData = {
@@ -423,7 +392,6 @@ function setupWizardSkip() {
   notify("You can complete setup later from Settings.", "info");
 }
 
-// Expose globals for inline onclick handlers
 window.selectSetupOption = selectSetupOption;
 window.setupWizardNext = setupWizardNext;
 window.setupWizardBack = setupWizardBack;
@@ -432,7 +400,6 @@ window.setupWizardSkip = setupWizardSkip;
 window.handleSetupFileDrop = handleSetupFileDrop;
 window.handleSetupFileSelect = handleSetupFileSelect;
 
-// Auto-check setup status on load
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
     (function(){ var __cb = checkSetupStatus; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

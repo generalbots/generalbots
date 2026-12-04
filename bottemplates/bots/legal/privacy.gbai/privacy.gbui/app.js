@@ -8,7 +8,6 @@ function closeModal(modalId) {
     document.body.style.overflow = 'auto';
 }
 
-// Close modal on overlay click
 document.querySelectorAll('.modal-overlay').forEach(overlay => {
     overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
@@ -18,7 +17,6 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => {
     });
 });
 
-// Close modal on Escape key
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         document.querySelectorAll('.modal-overlay.active').forEach(modal => {
@@ -90,5 +88,4 @@ function updateStatusList(requests) {
     `).join('');
 }
 
-// Load status on page load
 document.addEventListener('DOMContentLoaded', refreshStatus);

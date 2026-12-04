@@ -1,11 +1,3 @@
-/**
- * #2482 offline verification of the DOM-free docs table helpers that ship in
- * docs/modules/33_tables_model.js and 33b_tables_commit.js.
- *
- * Every RUNTIME case loads the REAL modules into a vm sandbox with fake
- * table/cell objects (rows, spans, attributes, outerHTML). STATIC cases are
- * used only where a source-order contract cannot be observed from outside.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -16,7 +8,6 @@ var readFile = h.readFile;
 var SOURCE_MODEL = "docs/modules/33_tables_model.js";
 var SOURCE_COMMIT = "docs/modules/33b_tables_commit.js";
 
-/* ---- tiny fake-table builders ---------------------------------------- */
 
 function cell(text, opts) {
   var o = opts || {};
@@ -83,7 +74,6 @@ function mergedTable() {
   ]);
 }
 
-/* ---- load / export surface ------------------------------------------- */
 
 test("RUNTIME #2482: both real table modules load with stubbed DOM and export their API", function () {
   var env = h.tableEnvironment();
@@ -94,7 +84,6 @@ test("RUNTIME #2482: both real table modules load with stubbed DOM and export th
   });
 });
 
-/* ---- grid model + cellAt ---------------------------------------------- */
 
 test("RUNTIME #2482: buildModel/layout produce a rectangular placement grid", function () {
   var env = h.tableEnvironment();
@@ -132,7 +121,6 @@ test("RUNTIME #2482: cellAt is safe for null tables and out-of-range coordinates
   assert(env.NS.cellAt(t, 0, 2) === null, "column past the end must yield null");
 });
 
-/* ---- merges ------------------------------------------------------------ */
 
 test("RUNTIME #2482: rowSpan/colSpan cells are returned for every covered coordinate", function () {
   var env = h.tableEnvironment();
@@ -149,7 +137,6 @@ test("RUNTIME #2482: rowSpan/colSpan cells are returned for every covered coordi
   assert(env.NS.cellAt(t, 2, 1) === env.NS.ownCells(t)[3], "last row neighbour must stay addressable");
 });
 
-/* ---- selection scoping ------------------------------------------------- */
 
 test("RUNTIME #2482: activeTable resolves the innermost table from an element anchor", function () {
   var env = h.tableEnvironment();
@@ -230,7 +217,6 @@ test("RUNTIME #2482: empty selection yields no cells and a null rectangle", func
   assert(env.NS.cellFromSelection() === null, "empty selection must have no placement");
 });
 
-/* ---- selectionRect ----------------------------------------------------- */
 
 test("RUNTIME #2482: selectionRect computes min/max over a disjoint selection", function () {
   var env = h.tableEnvironment();
@@ -266,7 +252,6 @@ test("RUNTIME #2482: selectionRect expands to merged cells' covered positions", 
   assert(rect.minR === 0 && rect.maxR === 1, "row bounds must cover header and merged row");
 });
 
-/* ---- focus ------------------------------------------------------------- */
 
 test("RUNTIME #2482: focusCell places a collapsed caret in the requested cell", function () {
   var env = h.tableEnvironment();
@@ -291,7 +276,6 @@ test("RUNTIME #2482: focusCell is a no-op for out-of-range coordinates", functio
     "an invalid focus must leave the selection untouched");
 });
 
-/* ---- serialization and commit ------------------------------------------ */
 
 test("RUNTIME #2482: modelToTable preserves head semantics, attributes and spans", function () {
   var env = h.tableEnvironment();
@@ -386,7 +370,6 @@ test("RUNTIME #2482: cellText normalizes non-breaking spaces", function () {
   assert(env.NS.cellText(c) === "a b", "nbsp must become a regular space");
 });
 
-/* ---- source contracts -------------------------------------------------- */
 
 test("STATIC #2482: replaceTable has one write boundary and one save", function () {
   var src = readFile(SOURCE_COMMIT);

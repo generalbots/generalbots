@@ -1,16 +1,5 @@
 "use strict";
 
-/**
- * #2480 — Settings → About → Licenses, with no terminal needed.
- *
- * The appliance ships the authoritative record, the NOTICE and the MIT text
- * under `/usr/share/doc/general-bots/licenses/`. The same record is committed
- * under `/suite/about/licenses/` so the Suite can read it over HTTP in every
- * deployment (desktop, cloud image and dev). `check_third_party_licenses.py`
- * fails CI if the two copies drift, so there is one source of truth.
- *
- * Plain script, loaded after `about-inline.js`; no modules, no CDN.
- */
 (function () {
     const BASE = "/suite/about/licenses/";
     const NOTICE_URL = BASE + "NOTICE";
@@ -63,7 +52,6 @@
         }
     }
 
-    /** Open the Licenses panel and load the record once. Safe to call twice. */
     window.gbOpenLicenses = function openLicenses() {
         const view = panel();
         if (!view) return Promise.resolve(false);

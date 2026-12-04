@@ -125,14 +125,13 @@
       powerBtn.title = pstatus;
       powerBtn.setAttribute("aria-label", t("taskbar-power", "Power") + ": " + pstatus);
     }
-    // keep overflow menu labels fresh on next rebuild
   }
 
   function triggerCriticalAction() {
     var action = "none";
-    try { action = localStorage.getItem("gb-os-critical-action") || "none"; } catch (e) { /* ignore */ }
+    try { action = localStorage.getItem("gb-os-critical-action") || "none"; } catch (e) {   }
     if (!action || action === "none") return;
-    if (action === "hibernate") action = "suspend"; // API exposes suspend; hibernate is logind-owned
+    if (action === "hibernate") action = "suspend";  
     if (["suspend", "shutdown"].indexOf(action) < 0) return;
     var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
     var headers = { "Content-Type": "application/json" };
@@ -140,14 +139,13 @@
     fetch("/api/system/power", {
       method: "POST", headers: headers, credentials: "same-origin",
       body: JSON.stringify({ action: action })
-    }).catch(function () { /* the notification already fired */ });
+    }).catch(function () {   });
   }
 
   function maybeNotifyThresholds(data) {
     if (!data || !data.present || typeof data.percent !== "number") return;
     var state = String(data.state || "").toLowerCase();
     if (state === "charging" || state === "full") {
-      // reset lower thresholds so they can fire again on next discharge
       if (data.percent > 20) powerState.notified = {};
       return;
     }
@@ -158,10 +156,8 @@
         if (threshold <= 5) msg = t("taskbar-battery-critical-notify", "Battery critical: {percent}%", { percent: data.percent });
         announce(msg);
         if (typeof window.Notification === "function" && window.Notification.permission === "granted") {
-          try { new window.Notification(t("taskbar-battery", "Battery"), { body: msg }); } catch (e) { /* ignore */ }
+          try { new window.Notification(t("taskbar-battery", "Battery"), { body: msg }); } catch (e) {   }
         }
-        // #2445 — at the critical level, run the user's configured action once
-        // per discharge cycle through the audited power API.
         if (threshold === 5) triggerCriticalAction();
       }
     });
@@ -191,9 +187,6 @@
     if (settings) {
       settings.onclick = function () { closePopover(); openSettings(btn.getAttribute("data-settings-target") || "os"); };
     }
-    // #2465 — the primary click also offers a real quick action where the
-    // image has one (power controls, update check). Others keep the settings
-    // link as the one-click action; the secondary click opens settings too.
     var action = byId("osTrayPopoverAction");
     if (action) {
       action.hidden = true;
@@ -218,8 +211,6 @@
         action.hidden = false;
         action.onclick = function () { closePopover(); window.GBUpdate.checkNow(); };
       } else {
-        // No OS-level toggle exists for network/volume/brightness on this
-        // image; the one-click action is the matching settings section.
         action.textContent = t("taskbar-open-settings", "Open settings");
         action.hidden = false;
         action.onclick = function () { closePopover(); openSettings(btn.getAttribute("data-settings-target") || "os"); };
@@ -330,9 +321,8 @@
                 powerState.removable = (d.devices && d.devices.blockdevices) || [];
                 rebuildOverflow();
               })
-              .catch(function () { /* removable list is optional */ });
+              .catch(function () {   });
             rebuildOverflow();
-            // refresh open popover if showing battery/power
             var pop = byId("osTrayPopover");
             if (pop && !pop.hidden) {
               var expanded = document.querySelector(".os-tray-btn[aria-expanded='true']");
@@ -435,9 +425,6 @@
     startPolling();
   }
 
-  // The media indicator is installed by 08b_os_tray_media.js, which defines
-  // installMediaIndicator() and loads after this file. Calling it here threw
-  // a ReferenceError that aborted the rest of this IIFE (overflow/polling).
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", wire);

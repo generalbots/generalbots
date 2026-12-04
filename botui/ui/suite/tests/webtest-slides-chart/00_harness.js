@@ -1,13 +1,3 @@
-/**
- * Slides chart helpers — offline test harness (#2486).
- * Run with: node botui/ui/suite/tests/webtest-slides-chart.js
- *
- * Shared harness: counters, assertions, VM module loading and report. Mirrors
- * webtest-sheet-a11y/00_harness.js (added for #2493). The three shipped chart
- * modules are IIFEs that only touch `window` at load time (they bind
- * window.GBSlidesCharts and its style/link sub-namespaces); `document` and gbT
- * are referenced lazily by render paths these DOM-free tests never call.
- */
 "use strict";
 
 var fs = require("fs");
@@ -44,9 +34,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-// One sandbox, three modules: they cooperate through window.GBSlidesCharts.
-// localStorage is an in-memory stub so save/load/reset behave deterministically
-// without touching the host filesystem.
 function loadCharts() {
   var memory = {};
   var sandbox = {
@@ -73,7 +60,6 @@ function loadCharts() {
 var loaded = loadCharts();
 var C = loaded.C;
 
-// Start each stateful case from a clean deck-local chart state.
 function reset() {
   C.reset();
   return C;

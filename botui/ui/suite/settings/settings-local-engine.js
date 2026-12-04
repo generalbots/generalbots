@@ -1,24 +1,7 @@
 "use strict";
 
-// Settings → On-device AI: the local engine card (#3087).
-//
-// The gblite assistant shell installs and verifies the engine that runs local
-// models (SHA-256 manifest, CUDA-then-CPU builds, reinstall after a failed
-// verification). This module brings the same honest states to the classic
-// Settings shell: not installed, installing, stalled, ready, update available,
-// files changed (integrity) and failed, each with the server code and an
-// install/reinstall action.
-//
-// Routes (botsettings::model_config::local_runtime):
-//   GET  /api/llm/runtime/status
-//   POST /api/llm/runtime/verify
-//   POST /api/llm/runtime/install
-//   GET  /api/llm/runtime/jobs/{id}
 (function () {
   var POLL_MS = 2000;
-  // A job that has been "running" for this long with no stage change is shown
-  // as stalled. The engine job reports a stage, not bytes, so this is a hint:
-  // the copy says it may still be running rather than claiming it stopped.
   var STALLED_MS = 20 * 60 * 1000;
 
   var state = {
@@ -28,8 +11,6 @@
     pollId: "",
     busy: false,
     loading: null,
-    // Job whose terminal failure was already put in the live region, so a
-    // later render (Verify files, a re-read of the status) does not repeat it.
     announced: ""
   };
 
@@ -80,8 +61,6 @@
     });
   }
 
-  // Text and formatting live in settings-local-engine-text.js (loaded first),
-  // so this file only drives the card.
   var TXT = window.GBLocalEngineText;
   if (!TXT) return;
   var fmtBytes = TXT.fmtBytes;
@@ -100,8 +79,6 @@
     node.textContent = message || "";
   }
 
-  // Put a terminal failure in the live region too, once per job, so the
-  // region stops saying "The install started…" when the job is over.
   function announceFailure(job) {
     var id = job && job.job_id ? String(job.job_id) : "";
     if (id && state.announced === id) return;
@@ -209,7 +186,6 @@
           { reason: job.attempt_reason }
         )) + "</p>";
       }
-      // Replaces "The install started…" — the live region must not lie.
       announceFailure(job);
     }
     if (blocked && !installing) {
@@ -285,15 +261,12 @@
       render(state.status || {});
       if (job.state !== "running") {
         stopPoll();
-        // The job ended: the live region must stop saying it is running. A
-        // failure is announced with its reason; anything else clears it.
         if (job.state === "failed") announceFailure(job);
         else say("");
         state.job = null;
         load();
       }
     }).catch(function () {
-      // A newer job replaced this one, or the server restarted: read the status.
       stopPoll();
       load();
     });

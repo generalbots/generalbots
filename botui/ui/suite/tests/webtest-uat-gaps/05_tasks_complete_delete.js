@@ -1,11 +1,3 @@
-/**
- * [UAT:TASK-01] "Create a task list for launching the site: content, design, QA, deploy"
- * Steps exercised: (2) checking a task posts the completion and refreshes the list;
- * (3) deleting a task asks for confirmation before issuing a DELETE.
- * Step 1 (four tasks created from chat) is LLM-driven and is not covered here.
- * Exercises the real top-level completeTask/deleteTask functions in
- * tasks/tasks-scoped-decisions.js.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -60,7 +52,6 @@ h.test("[UAT:TASK-01] complete a task and require confirmation before delete", f
   h.assert(typeof ctx.sandbox.completeTask === "function", "completeTask not loaded");
   h.assert(typeof ctx.sandbox.deleteTask === "function", "deleteTask not loaded");
 
-  // Step 2 — checking a task marks it done through the real API call.
   ctx.sandbox.completeTask("task-1");
   return flush().then(function () {
     var completion = ctx.calls.filter(function (c) {
@@ -76,7 +67,6 @@ h.test("[UAT:TASK-01] complete a task and require confirmation before delete", f
       "task list was not refreshed after completion",
     );
 
-    // Step 3 — declining the confirmation must not delete anything.
     ctx.state.confirmAnswer = false;
     return ctx.sandbox.deleteTask("task-2").then(function () {
       h.assert(
@@ -88,7 +78,6 @@ h.test("[UAT:TASK-01] complete a task and require confirmation before delete", f
         "task deleted without confirmation",
       );
 
-      // Confirming then issues exactly one DELETE for that task.
       ctx.state.confirmAnswer = true;
       return ctx.sandbox.deleteTask("task-2").then(function () {
         var deletions = ctx.calls.filter(function (c) {

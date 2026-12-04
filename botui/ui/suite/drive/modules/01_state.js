@@ -1,7 +1,5 @@
-/* Drive Module v2.0 — 01 State */
 "use strict";
 
-// ── Tab Constants ──────────────────────────────────────────────
 const TAB_BRANCHDRIVE = "branchdrive";
 const TAB_SHARED      = "shared";
 const TAB_PUBLIC      = "public";
@@ -12,16 +10,12 @@ const TAB_ROOT        = "root";
 const TAB_DESKTOP     = "desktop";
 const TAB_EXTERNAL    = "external";
 
-// ── State Variables ─────────────────────────────────────────────
 const API_BASE = "/api/files";
 
 let currentBucket = "";
 let currentPath = "";
 let currentScope = sessionStorage.getItem("drive-scope") || "user";
 
-// #1801 — local filesystem backend. `currentBackend` selects the storage the
-// current listing came from; `local:<root>` buckets carry the root alias so
-// folders, previews and downloads keep addressing the same place.
 let currentBackend = "otterio";
 let currentLocalRoot = "home";
 let availableBuckets = [];
@@ -37,10 +31,7 @@ let userInfo = { is_anonymous: true, roles: [] };
 let isAdmin = false;
 let currentGborgBucket = null;
 let currentGborgBranch = null;
-// Set once the org-vs-standalone layout has been probed (see discoverBuckets),
-// so the bucket resolution is not re-run on every loadFiles() call.
 let bucketLayoutResolved = false;
 
-// Tab state
 let currentTab = "myfiles";
 let sharedCache = [];

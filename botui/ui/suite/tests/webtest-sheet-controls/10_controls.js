@@ -1,9 +1,3 @@
-/**
- * Sheets enterprise controls — pure-helper invariant tests (#2437).
- * Runtime checks call the exported helpers of the shipped IIFE modules loaded
- * into the sandbox. Source-bound behaviour is labelled STATIC and never
- * presented as a runtime result. Production logic is not modified here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -24,7 +18,6 @@ var SNAP_MISSING = "sheet-ctrl-snap-missing";
 var SNAP_MATCH = "sheet-ctrl-snap-match";
 var SNAP_TAMPERED = "sheet-ctrl-snap-tampered";
 
-// ── API surface ───────────────────────────────────────────────────────
 test("all eight shipped control namespaces are exported", function () {
   [
     ["core", c.core], ["protection", c.protection], ["inputs", c.inputs],
@@ -52,7 +45,6 @@ test("each feature module exposes its documented pure helpers", function () {
   });
 });
 
-// ── Core state + hash ─────────────────────────────────────────────────
 test("empty state carries version, local-only marker and one-year audit default", function () {
   reset();
   var s = c.core.emptyState();
@@ -75,7 +67,6 @@ test("storage key is workbook-scoped under the controls prefix", function () {
   assert(c.core.storageKey().indexOf("gb-sheet-controls:") === 0, "wrong storage key prefix");
 });
 
-// ── Protection semantics ──────────────────────────────────────────────
 test("default protection allows selection but blocks editing allowances", function () {
   reset();
   var a = c.core.emptyState().protection.allowances;
@@ -139,7 +130,6 @@ test("unknown allowance keys are rejected and status text reflects lock state", 
   assert(typeof locked === "string" && locked.length > 0, "status text empty");
 });
 
-// ── Unlocked input ranges ─────────────────────────────────────────────
 test("validRef accepts absolute and bounded ranges only", function () {
   assert(c.inputs.validRef("A1") === true, "A1 rejected");
   assert(c.inputs.validRef("$A$1") === true, "absolute ref rejected");
@@ -209,7 +199,6 @@ test("highlight toggles the marker class on DOM cells and remove undoes it", fun
   }
 });
 
-// ── Range-level ACL ───────────────────────────────────────────────────
 test("roles splits and trims comma/semicolon lists", function () {
   var parsed = c.acl.roles(" admin , finance; auditor ");
   assert(parsed.join(",") === "admin,finance,auditor", "roles parsed incorrectly");
@@ -241,7 +230,6 @@ test("ACL remove normalizes ranges like add/preview (#2437 regression)", functio
     "trimmed/lowercase remove must drop the uppercase rule");
 });
 
-// ── Classification / export policy ────────────────────────────────────
 test("classification set validates level and export policy", function () {
   reset();
   assert(c.classification.set("bogus", "allow") === false, "invalid level accepted");
@@ -275,7 +263,6 @@ test("banner and watermark react to the active classification level", function (
   assert(c.classification.levelLabel() !== publicLabel, "level label did not change");
 });
 
-// ── External-link governance ──────────────────────────────────────────
 test("normalizeHost strips scheme, port, path and case", function () {
   assert(c.links.normalizeHost(" HTTPS://Data.Example.COM:8443/path?q=1 ") === "data.example.com",
     "host normalization wrong");
@@ -312,7 +299,6 @@ test("removing a host revokes previously approved links (fail closed)", function
   assert(c.links.isApproved("data.example.com") === false, "host remained on allowlist");
 });
 
-// ── Audit trail ───────────────────────────────────────────────────────
 test("recordEdit captures who, when, before/after and formula flag", function () {
   reset();
   assert(c.audit.recordEdit("A1", "old", "new", true, "alice") === true, "recordEdit failed");
@@ -357,7 +343,6 @@ test("clear empties the local trail", function () {
   assert(c.audit.clear() === true && c.audit.visible().length === 0, "clear did not empty the trail");
 });
 
-// ── Snapshot preview ──────────────────────────────────────────────────
 test("snapshot create produces a verifiable, deterministic local hash", function () {
   reset();
   assert(c.snapshot.has() === false, "snapshot present before create");
@@ -392,7 +377,6 @@ test("snapshot is stable for identical state and rebuilds on demand", function (
   assert(c.snapshot.verify() === true, "rebuilt snapshot did not verify");
 });
 
-// ── STATIC source checks (source inspection, not runtime results) ─────
 test("STATIC: all eight modules register a window.SheetControls namespace", function () {
   h.CONTROL_MODULES.forEach(function (fileName) {
     assert(h.moduleSource(fileName).indexOf("window.SheetControls") !== -1,

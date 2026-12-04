@@ -1,9 +1,3 @@
-/**
- * Slides animation/transition timeline — pure-helper invariant tests, part 1 (#2431).
- * Runtime checks exercise the REAL exported helpers in a vm sandbox; private or
- * DOM-bound helpers are reached only through observable exported effects.
- * Part 2 (engine, transitions, STATIC assertions) lives in 11_anim_more.js.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -22,7 +16,6 @@ function effect(id, elementId, extra) {
   return result;
 }
 
-/* Canvas stub: elementFor() resolves effects through canvas.querySelector. */
 function stage(env, ids) {
   var elements = {};
   ids.forEach(function (id) {
@@ -50,7 +43,6 @@ function paragraphsOn(node, count) {
   return kids;
 }
 
-// ── API surface ───────────────────────────────────────────────────────
 test("all six shipped modules bind their expected namespaces", function () {
   assert(A && typeof A.addEffect === "function", "SlidesAnimation missing");
   assert(E && typeof E.timeline === "function", "SlidesAnimationEngine missing");
@@ -73,7 +65,6 @@ test("exported pure helpers are genuine functions on the real namespaces", funct
   });
 });
 
-// ── Catalogs and i18n ─────────────────────────────────────────────────
 test("effect catalog covers entrance, emphasis, exit, motion and build", function () {
   assert(A.EFFECTS.length > 0, "effect catalog is empty");
   var cats = {};
@@ -123,7 +114,6 @@ test("freshEffect applies deterministic catalog defaults and a stable id", funct
   assert(A.freshEffect("__unknown__").category === "entrance", "unknown effect category wrong");
 });
 
-// ── Effect list: add, patch, remove, reorder ──────────────────────────
 test("addEffect appends a catalog-backed effect and effects() reflects it", function () {
   var env = h.loadModules();
   var api = env.A;
@@ -176,7 +166,6 @@ test("setEffects replaces the list and rejects non-arrays", function () {
   assert(api.effects(1).length === 1 && api.effects(1)[0].id === "kept", "replacement failed");
 });
 
-// ── Trigger resolution (the pure timeline) ────────────────────────────
 test("on-click effects open a group at their own start plus delay", function () {
   var list = [
     effect("a", "a", { duration: 300, delay: 50, start: "click" }),

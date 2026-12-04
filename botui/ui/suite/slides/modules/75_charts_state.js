@@ -1,9 +1,4 @@
 "use strict";
-/* Slides native-style chart authoring (#2486) — layer 1: deck-scoped local state.
- * Pure model + CRUD. DOM-free so an offline harness can exercise every
- * acceptance criterion. Nothing here touches the server. The genuine native
- * PPTX chart part, embedded workbook, vector PDF, PowerPoint round-trip and
- * real Sheet fetch are out of scope for this local layer. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var STORE = "gb-slides-charts:";
@@ -102,8 +97,6 @@
     return value.map(function (item) { return item === null || item === undefined ? "" : String(item); });
   }
 
-  /* The single normalization boundary. Every read, write and round-trip goes
-   * through here so a re-opened definition compares equal to the original. */
   C.normalize = function (input) {
     var raw = input && typeof input === "object" ? input : {};
     var categories = strArray(raw.categories);
@@ -233,14 +226,11 @@
     }, explicit);
   };
 
-  /* Explicit definition round-trip: the same normalization used by load/save. */
   C.serialize = function (def) { return JSON.stringify(C.normalize(def)); };
   C.deserialize = function (json) {
     try { return C.normalize(JSON.parse(json)); } catch (error) { return null; }
   };
 
-  /* Self-check requested by the issue: a combo chart with a secondary axis
-   * must preserve its type and per-series axis mapping after a local re-open. */
   C.selfCheck = function () {
     var source = C.normalize({
       type: "combo",

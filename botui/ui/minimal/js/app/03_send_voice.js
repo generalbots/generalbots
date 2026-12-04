@@ -247,7 +247,6 @@
         window.addEventListener("load", () => {
             console.log("Page loaded, initializing...");
 
-            // Re-get elements after DOM is ready
             messagesDiv = document.getElementById("messages");
             input = document.getElementById("messageInput");
             sendBtn = document.getElementById("sendBtn");
@@ -256,7 +255,6 @@
             console.log("After load - input:", !!input);
             console.log("After load - sendBtn:", !!sendBtn);
 
-            // Attach event listeners after DOM is ready
             if (sendBtn) {
                 sendBtn.onclick = () => {
                     console.log("Send button clicked!");

@@ -1,4 +1,3 @@
-// ── Auth: delegates to cloud.js -- anonymous browsing allowed ──
 function doLogout() {
   localStorage.removeItem('management_token');
   localStorage.removeItem('management_email');
@@ -11,7 +10,6 @@ function esc(s) {
   return d.innerHTML;
 }
 
-// ── State ──
 let currentProduct = 'vps-small';
 let selectedPlan = null;
 
@@ -22,7 +20,6 @@ function catalogPriceBadge(sku) {
   return `<span style="font-size:.55rem;color:var(--accent2);margin-left:.3rem;opacity:.7" title="CRM verified">✓ ${p.currency || '$'}${price}</span>`;
 }
 
-// ── Product catalogue (all prices in USD, doubled) ──
 
 function renderRight(productKey) {
   let data = CATALOGUE[productKey];
@@ -101,7 +98,6 @@ function renderRight(productKey) {
     return;
   }
 
-  // Default: plan cards
   right.innerHTML = `
     ${heroHtml(data)}
     <div class="store-content">
@@ -135,7 +131,6 @@ function heroHtml(data) {
     </div>`;
 }
 
-// ── Order modal ──
 function openOrder(plan) {
   selectedPlan = plan || null;
   const name = selectedPlan && selectedPlan.name ? String(selectedPlan.name) : gbT('cloud-store-order-service', 'Order Service');
@@ -146,7 +141,6 @@ function openOrder(plan) {
 }
 
 async function confirmOrder() {
-  // No automatic purchase/provisioning is available in this environment.
   openSalesContact(
     gbT('cloud-store-purchase-request', 'Purchase request'),
     selectedPlan && selectedPlan.name ? String(selectedPlan.name) : ''
@@ -158,7 +152,6 @@ function hideModal() {
   resetConfirmButton();
 }
 
-// ── Domain helpers ──
 let domainTimer;
 function domainSearchDebounce() { clearTimeout(domainTimer); domainTimer = setTimeout(searchDomain, 600); }
 
@@ -177,12 +170,6 @@ function searchDomain() {
       </div>
       <button class="btn btn-secondary btn-sm" onclick="openSalesContact(gbT('cloud-store-domain-sales-subject', 'Domain registration request'), '${esc(domain)}')">${gbT('cloud-store-contact-sales', 'Contact sales')}</button>
     </div>`;
-  // #2539 — there is no automated availability service behind this page: the
-  // old request went to `/api/store/domain/check`, which no route serves (the
-  // API lives under `/api/cloud/…`), so it only produced a 404 in the console.
-  // The panel above already tells the truth (contact sales) and opens the
-  // request form with the domain pre-filled, which is the only path that can
-  // actually register it.
 }
 
 function openSalesContact(subject, detail) {
@@ -221,7 +208,6 @@ function orderDomainName(domain) {
   openSalesContact(gbT('cloud-store-domain-sales-subject', 'Domain registration request'), String(domain || ''));
 }
 
-// ── Number search ──
 function searchNumbers() {
   const tbody = document.getElementById('number-tbody');
   if (!tbody) return;

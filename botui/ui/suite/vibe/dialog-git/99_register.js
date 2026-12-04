@@ -1,4 +1,3 @@
-/* Vibe Source Control dialog — split from vibe/vibe-dialog-git.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__git;

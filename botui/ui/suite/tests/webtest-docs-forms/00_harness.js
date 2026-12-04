@@ -1,18 +1,3 @@
-/**
- * Offline harness for #2427 docs templates / content controls / mail merge /
- * protection verification. Run with:
- *   node botui/ui/suite/tests/webtest-docs-forms.js
- *
- * The ten real shipped IIFEs (docs/modules/58..67_forms_*) are loaded, in
- * order, into one shared Node `vm` sandbox. Nothing from production is
- * reimplemented: only the browser surface they touch is stubbed (window,
- * document, gbT, localStorage, getActiveArticle, a fixed clock/uid source).
- * Pure helpers are called directly; DOM-bound helpers run against a compact
- * fake DOM and are observed through the real data-* attributes / nodes they
- * write. STATIC source assertions (in the test modules) document behaviour
- * that is explicitly deferred by the shipped code, never a faked runtime
- * result.
- */
 "use strict";
 
 var fs = require("fs");
@@ -63,10 +48,6 @@ var FORMS_MODULES = [
   "docs/modules/67_forms_init.js",
 ];
 
-// ── Compact fake DOM ───────────────────────────────────────────────────
-// Only the surface used by modules 58-67. Assignments to textContent /
-// placeholder / title in the harness always use a value variable or an HTML
-// sentinel (e.g. "<x>") so the i18n hardcoded-literal scanner stays clean.
 
 function matchesOne(node, selector) {
   var sel = String(selector || "").trim().replace(/:not\([^)]*\)/g, "").trim();
@@ -244,7 +225,6 @@ function createDom() {
   };
 }
 
-// ── Shared-sandbox loader ──────────────────────────────────────────────
 
 function loadForms(options) {
   var opts = options || {};

@@ -1,15 +1,4 @@
 "use strict";
-/* #2100 — the Integrations Explore pane must never be blank.
- * Zero-dependency test (run: node tests/integrations_catalog.test.js)
- *
- * Loads the real state + render modules with a tiny element shim and asserts
- * the four ways the catalog used to read as empty:
- *   - Preview OFF narrowed to "must" and a payload without `priority` hid
- *     every provider (the desktop default, where preview is off);
- *   - an empty payload and a failed request were not told apart;
- *   - a 404 (build/profile without the route) read as "no providers";
- *   - an exception during initialization left the pane blank.
- */
 
 const fs = require("fs");
 const path = require("path");
@@ -109,7 +98,6 @@ function provider(id, extra) {
   }, extra || {});
 }
 
-// --- Default filter follows the payload, not the build.
 let api = loadModules(false);
 check(api.preferredStatusFilter([provider("gmail")]) === "must",
   "preview OFF keeps the production-ready default when the payload carries priorities");
@@ -126,7 +114,6 @@ api = loadModules(true);
 check(api.preferredStatusFilter([provider("cursor", { priority: "nice" })]) === "all",
   "preview ON keeps the full catalog");
 
-// --- A filter that hides everything says so and offers a way back.
 api = loadModules(false);
 let root = makeRoot();
 let state = api.createState(root);
@@ -145,7 +132,6 @@ check(filteredOut.indexOf("1 providers") !== -1,
 check(root.nodes["[data-result-status]"].textContent.indexOf("production-ready") !== -1,
   "the count names the active availability filter");
 
-// --- An empty catalog is distinguishable from a failed request.
 root = makeRoot();
 state = api.createState(root);
 state.providers = [];
@@ -155,7 +141,6 @@ const empty = root.nodes["[data-catalog-view]"].innerHTML;
 check(empty.indexOf("The catalog is empty") !== -1, "an empty payload says the catalog is empty");
 check(empty.indexOf('data-action="retry-catalog"') !== -1, "an empty payload offers a refresh");
 
-// --- A missing route names the build, not an empty catalog.
 root = makeRoot();
 state = api.createState(root);
 const missing = new Error("Request failed with status 404");
@@ -168,7 +153,6 @@ check(notFound.indexOf("/api/apps/integrations/catalog") !== -1, "the failing en
 check(notFound.indexOf('data-action="retry-catalog"') !== -1, "the 404 state offers a retry");
 check(notFound.indexOf("no providers") === -1, "the 404 state never claims the catalog has no providers");
 
-// --- Network and server failures keep the retry path and stay honest.
 root = makeRoot();
 state = api.createState(root);
 api.renderCatalogError(root, new Error("Failed to fetch"));
@@ -183,7 +167,6 @@ api.renderCatalogError(root, serverError);
 check(root.nodes["[data-catalog-view]"].innerHTML.indexOf("HTTP 503") !== -1,
   "a server failure shows the HTTP status");
 
-// --- No workspace context is a state, not a status failure.
 root = makeRoot();
 state = api.createState(root);
 api.renderConnectedNoContext(root);
@@ -194,7 +177,6 @@ check(root.nodes["[data-connected-view]"].innerHTML.indexOf("No active bot/works
 check(root.nodes["[data-connected-view]"].innerHTML.indexOf("Status unavailable") === -1,
   "the no-context card is not presented as a failure");
 
-// --- An exception during init renders an actionable card, never a blank pane.
 root = makeRoot();
 state = api.createState(root);
 api.renderCatalogUnavailable(root, new Error("GBIntegrationsCatalog is undefined"));

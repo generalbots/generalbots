@@ -1,21 +1,8 @@
-/**
- * Mobile native-intake static audit — characterization locks + criteria (#2510).
- *
- * [BASELINE-OBSERVE] locks the state measured on the current tree. It is a
- * regression detector, not a ratchet: no baseline/guard file is read or written.
- * A deliberate production change must update these constants in review.
- *
- * [STATIC] assertions describe source facts only. The three runtime criteria
- * named in the issue (native camera capture, iOS folder support, OS share
- * sheet) are registered as [STATIC][GAP] and are never counted as PASS.
- * Known bugs are reported with file:line evidence and never patched here.
- */
 "use strict";
 
 var h = require("./00_harness");
 var m = require("./10_scan").metrics;
 
-/* ------------------------------------------- [BASELINE-OBSERVE] locks: inputs */
 h.baseline("drive.html exposes three file inputs at 287/288/289", function () {
   h.equal(m.drive.fileInputs, 3, "file input count");
   h.equal(m.drive.ids.join(","), "file-input,camera-input,folder-input", "input ids");
@@ -45,7 +32,6 @@ h.baseline("intake is reachable from two affordances per kind plus a note", func
   h.equal(m.buttons.folderNote, true, "folder-unsupported-note present");
 });
 
-/* ------------------------------------------ [BASELINE-OBSERVE] locks: events */
 h.baseline("07_events.js feature-detects webkitdirectory once at bind time", function () {
   h.equal(m.events.supportsFolderProbe, true, "capability probe");
   h.equal(m.events.folderBlockHideCount, 3, "affordances hidden in unsupported branch");
@@ -62,7 +48,6 @@ h.baseline("first camera use is explained once through GBModal", function () {
   h.equal(m.events.getUserMedia, false, "no getUserMedia in the Drive event module");
 });
 
-/* -------------------------------------- [BASELINE-OBSERVE] locks: share target */
 h.baseline("manifest.webmanifest exists and declares share_target at line 7", function () {
   h.equal(m.manifest.exists, true, "manifest present");
   h.equal(m.manifest.hasShareTarget, true, "share_target declared");
@@ -110,7 +95,6 @@ h.baseline("no Rust route serves /share-intake (worker-only handler)", function 
   h.equal(m.serverRoutes.shareIntakeMentions, 0, "Rust mentions of share-intake");
 });
 
-/* ---------------------------------------- [BASELINE-OBSERVE] locks: i18n walk */
 h.baseline("six intake keys resolve in all eight catalogs", function () {
   h.equal(m.i18n.keys.length, 6, "intake key count");
   h.equal(m.i18n.locales.length, 8, "locale count");
@@ -119,7 +103,6 @@ h.baseline("six intake keys resolve in all eight catalogs", function () {
   });
 });
 
-/* ---------------------------------------------- [STATIC] source-only criteria */
 h.staticTest("native camera capture is a picker attribute, not an in-app camera", function () {
   h.equal(m.drive.cameraCapture, "environment", "capture attribute declared in Drive markup");
   h.equal(m.events.getUserMedia, false, "no getUserMedia preview in Drive events");
@@ -149,7 +132,6 @@ h.staticTest("intake strings are catalog keys, not hardcoded literals", function
   h.equal(m.i18n.byKey["drive-folder-unsupported"].length, 8, "folder note key in all catalogs");
 });
 
-/* ----------------------- regression lock (fixed bug) + KNOWN BUGs (report only) */
 h.test("SW activation preserves pending shared files across version bumps (regression #2510)", function () {
   var source = h.uiFile(h.SERVICE_WORKER);
   var filterLine = h.lineOf(source, source.indexOf("k !== CACHE"));
@@ -173,7 +155,6 @@ h.knownBug("share POST has no server-side fallback when the worker is not contro
     "the POST has no route (silent share failure).");
 });
 
-/* ------------------------------------------------------------- [STATIC][GAP] */
 h.gap("CAMERA-RUNTIME",
   "a photo taken from Drive's camera input appears in the current folder at 390x844",
   "markup carries accept/capture but no source can prove a real capture; needs device + CDP screenshot");

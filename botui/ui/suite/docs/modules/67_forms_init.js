@@ -1,5 +1,4 @@
 "use strict";
-/* Forms/protection boot wiring (#2427): hydration and click delegation only. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS || !NS.dialogs || !NS.protection) return;

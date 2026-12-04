@@ -1,11 +1,3 @@
-/**
- * Shared harness for the offline boot-budget static audit (#2495).
- *
- * The scanner is deliberately lexical and mirrors scripts/check_boot_budget.py
- * so the numbers it prints are comparable with the shipped count-only guard.
- * It reads files only: it never imports or executes production JS, and it
- * never writes a baseline/ratchet file (that guard is owned by another change).
- */
 "use strict";
 
 var fs = require("fs");
@@ -59,7 +51,6 @@ function statBytes(relPath) {
   }
 }
 
-// ── Lexical HTML scanner ────────────────────────────────────────────────
 
 var SCRIPT_TAG_RE = /<script\b([^>]*)>/gi;
 var LINK_TAG_RE = /<link\b([^>]*)>/gi;
@@ -160,7 +151,7 @@ function listHtmlFiles(dir, relPrefix) {
   entries.forEach(function (entry) {
     var rel = relPrefix ? relPrefix + "/" + entry.name : entry.name;
     if (entry.isDirectory()) {
-      if (entry.name === "tests") return; // out of scope per the issue
+      if (entry.name === "tests") return;  
       out = out.concat(listHtmlFiles(path.join(dir, entry.name), rel));
     } else if (entry.isFile() && /\.html$/i.test(entry.name)) {
       out.push(rel);

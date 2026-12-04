@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 16_frozen_render — sticky frozen top rows and left columns */
 
 (function () {
   const HEADER_W = 48;

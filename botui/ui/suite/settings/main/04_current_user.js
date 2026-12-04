@@ -1,4 +1,3 @@
-/* Settings module 04: current user, role and admin visibility. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;

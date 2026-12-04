@@ -1,6 +1,4 @@
 "use strict";
-/* Sheet advanced module: 27_audit_panel — dialog shell for local-only formula
-   auditing (#2491). The panel is created on demand and never mutates cells. */
 
 (function () {
   function t(key, fallback, params) {

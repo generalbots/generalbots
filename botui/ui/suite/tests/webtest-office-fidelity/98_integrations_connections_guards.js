@@ -1,14 +1,3 @@
-/**
- * #2960 — offline regression guard for the Integrations app's two reported
- * console errors on an authenticated open:
- *   - GET /api/bots/{id}/integration-connections must be advertised by a
- *     roleless authenticated RBAC entry (tenant binding stays in the handler);
- *   - the catalog-health renderer must not dereference a removed DOM node's
- *     classList after the window closes.
- *
- * No server, browser, cargo or i18n change is involved; the driver owns live
- * UAT, issue closure and deployment.
- */
 "use strict";
 
 var h = require("./00_harness");

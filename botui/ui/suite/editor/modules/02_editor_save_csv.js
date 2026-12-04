@@ -1,12 +1,8 @@
-/* Editor app — module 2/3: auth fetch, save and CSV mode (split from editor-inline-panels.js for #1731) */
 
-    // #2093 — translated text with an authored English fallback so a missing
-    // catalogue entry never leaks a raw key into the editor UI.
     function t(key, fallback, params) {
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
 
-        // Add auth token to HTMX requests
         var gbToken = localStorage.getItem('gb-access-token') || '';
         if (gbToken && window.htmx) {
             document.body.addEventListener('htmx:configRequest', function(e) {
@@ -14,7 +10,6 @@
             });
         }
 
-        // Helper to make authenticated fetch
         function authFetch(url, options) {
             options = options || {};
             options.headers = options.headers || {};
@@ -22,10 +17,6 @@
             return fetch(url, options);
         }
 
-        // #2282 — resolve the editor window root and its Drive file context so
-        // two editor windows keep independent file contexts.
-        // Each window re-runs this module, so currentScript is that window's
-        // own body; it is the last fallback when no event element is passed.
         var __editorModuleRoot = (function () {
             var s = document.currentScript;
             return s && s.closest ? s.closest('[id^="window-body-"]') : null;
@@ -74,7 +65,6 @@
             else window.location.href = '/suite/drive/drive.html';
         }
 
-        // Save file content back to Drive (scoped to the invoking window)
         function saveEditorFile(el) {
             var root = gbEditorResolveRoot(el);
             var ctx = gbEditorFileCtx(root);

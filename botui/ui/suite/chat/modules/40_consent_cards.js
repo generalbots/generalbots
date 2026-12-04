@@ -1,9 +1,5 @@
 "use strict";
 
-/**
- * Consent card renderer (#1176-fe). Cards POST {request_id,decision} to
- * /api/consent/resolve; GET /api/consent/pending revives them on reload.
- */
 (function () {
   function escapeHtml(value) {
     if (typeof window.escapeHtml === "function") return window.escapeHtml(value);
@@ -31,7 +27,6 @@
   }
 
   var lastConsentRequest = null;
-  // #2448: explicit batch id only; never a request id.
   function batchIdFrom(req) {
     if (!req || !isConfirmGate(req)) return "";
     var d = req.detail || {}, id = req.batch_id || (d.params || d).batch_id;
@@ -45,7 +40,6 @@
       lastConsentRequest = d.consent_request;
     }
   });
-  // #2347 — bearer tokens must not be read from localStorage.
   function authHeaders(extra) {
     var h = extra || {};
     try {
@@ -54,7 +48,7 @@
         || sessionStorage.getItem("gb-access-token")
         || "";
       if (t) h["Authorization"] = "Bearer " + t;
-    } catch (e) { /* anonymous */ }
+    } catch (e) {   }
     return h;
   }
   function describeDetail(detail) {
@@ -177,8 +171,6 @@
       '<span class="gb-consent-outcome-time">' +
       gbFormatTime(new Date()) +
       "</span></div>";
-    // #2448 criterion 4 — one-click undo of the batch carried by this card;
-    // user/bot/session are derived from the verified session, not from the UI.
     if (ok && decision === "confirm") appendUndoButton(card);
   }
   function appendUndoButton(card) {
@@ -207,7 +199,7 @@
     setTimeout(function () {
       try {
         window.sendMessage("Approved. Continue and run the previously requested command now with the same parameters.");
-      } catch (e) { /* the grant still applies to the next message the user sends */ }
+      } catch (e) {   }
     }, 200);
   }
   function resolve(card, requestId, decision) {
@@ -236,7 +228,6 @@
         swapToOutcome(card, decision, false);
       });
   }
-  // Renders one request into a message; idempotent per request id.
   window.GBRenderConsentCard = function (msgEl, req) {
     if (!msgEl || !req || !req.request_id) return;
     var pane = document.getElementById("messages");
@@ -265,14 +256,12 @@
     return cfg.compiled_features.indexOf(name) !== -1;
   }
   function revivePending() {
-    // A missing consent route answers 404 (#1693); check the manifest first.
     if (featureCompiled("consent") === false) {
       window.__gbConsentApiAvailable = false;
       return;
     }
     fetch("/api/consent/pending", { headers: authHeaders() })
       .then(function (r) {
-        // No route in builds without `consent`; do not retry the 404.
         if (r.status === 404) {
           window.__gbConsentApiAvailable = false;
           return null;
@@ -286,7 +275,7 @@
           if (req && req.request_id) appendStandaloneCard(req);
         });
       })
-      .catch(function () { /* revival is best-effort */ });
+      .catch(function () {   });
   }
   var MARKER = "GB-CONSENT-REQUEST:";
 
@@ -311,8 +300,6 @@
     }
   }
 
-  // Every render path uses GBConsentStrip so the raw marker never reaches
-  // the user, even when no card can be built (truncated chunk, legacy pane).
   var MARKER_RE = /GB-CONSENT-REQUEST:[A-Za-z0-9+/=_-]+/g;
 
   window.GBConsentExtract = decodeMarker;
@@ -338,19 +325,15 @@
           req = decodeMarker(arguments[1]);
         }
         if (sender === "bot" && !req && typeof arguments[1] === "string") {
-          // No decodable request (truncated chunk): still hide the payload.
           var cleaned = window.GBConsentStrip(arguments[1]);
           if (cleaned !== arguments[1]) arguments[1] = cleaned;
         }
         if (sender === "bot" && req) {
-          // #2229 — history replay appends into ChatState.appendTarget, not
-          // #messages; use that container or the card lands on the wrong bubble.
           var pane = (window.ChatState && ChatState.appendTarget) || document.getElementById("messages");
           var lastMsgEl = pane ? pane.lastElementChild : null;
           if (lastMsgEl && lastMsgEl.classList && lastMsgEl.classList.contains("bot")) {
             var body = lastMsgEl.querySelector(".message-content");
             if (body) {
-              // Keep the leading sentence for screen readers / copy-out.
               var lead = typeof arguments[1] === "string"
                 ? window.GBConsentStrip(arguments[1])
                 : "";
@@ -364,14 +347,13 @@
           }
           lastConsentRequest = null;
         }
-      } catch (e) { /* rendering must never break message flow */ }
+      } catch (e) {   }
       return result;
     };
     wrapped.__gbConsentHooked = true;
     window.addMessage = wrapped;
   }
 
-  // chat-send.js defines addMessage later (#2194); retry the install.
   function installHookWhenReady(attempt) {
     var tries = attempt || 0;
     if (typeof window.addMessage === "function") {
@@ -390,8 +372,6 @@
     document.addEventListener("DOMContentLoaded", function () { installHookWhenReady(0); });
   }
 
-  // Sweep the transcript itself: addMessage is reassigned by other modules and
-  // history replay batches via a DocumentFragment (#2194).
   function renderMessageMarker(msgEl) {
     if (!msgEl || msgEl.dataset.gbConsentDone === "1") return;
     var body = msgEl.querySelector(".message-content") || msgEl;
@@ -423,7 +403,6 @@
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  // Revive unresolved cards once the messages pane exists.
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
       observeConsentMarkers();

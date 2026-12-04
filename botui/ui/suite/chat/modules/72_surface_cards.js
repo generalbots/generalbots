@@ -1,8 +1,3 @@
-/**
- * Tier 1 surface renderer (#1669) — component dispatch, card assembly,
- * frame entry points and state patches. Split from 72_surface_renderer.js
- * for #1731; publishes the public window.SurfaceRenderer API.
- */
 (function () {
     "use strict";
 
@@ -105,8 +100,6 @@
             var component = resolve(raw, dataModel);
             body.appendChild(renderComponent(component, context, onSubmit));
         });
-        // A form whose heading repeats the card title printed it twice
-        // ("Before we start" over "Before we start").
         var surfaceTitle = String(surface.title || "").trim();
         body.querySelectorAll(".surface-form > h4").forEach(function (heading) {
             if (heading.textContent.trim() === surfaceTitle) heading.hidden = true;
@@ -147,17 +140,11 @@
         }
     }
 
-    // #2027 — a surface is a single card per `surface_id`. Live re-delivery and
-    // replayed frames (`gb_event: true` from `run_resume`) used to append a
-    // second, identical form next to the first, inviting a duplicate answer.
     function mountSurface(root, card, surfaceId) {
         if (!surfaceId) {
             root.appendChild(card);
             return card;
         }
-        // Look the card up by attribute, not by `mounted[]`: `render()` records
-        // the new wrapper in `mounted` before this runs, so the registry entry
-        // is already the detached card we are about to insert.
         card.setAttribute("data-surface-id", surfaceId);
         var scopes = [root, document];
         for (var s = 0; s < scopes.length; s++) {

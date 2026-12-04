@@ -1,8 +1,5 @@
 "use strict";
 
-/* #2339 — shared, localized copy affordance. Copy targets never contain
-   secrets: callers pass connection ids, provider slugs, redirect URIs or a
-   diagnostics summary assembled from sanitized metadata. */
 (function (namespace) {
     function t(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;

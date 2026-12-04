@@ -1,11 +1,3 @@
-/**
- * Slides masters / layouts / theme tokens / brand kit — offline test harness (#2429).
- * Run with: node botui/ui/suite/tests/webtest-slides-masters.js
- *
- * Shared harness: counters, assertions, deterministic VM loading of the five
- * real shipped modules (60-64) and a report. Mirrors the style of
- * webtest-slides-diagram/00_harness.js without editing that suite.
- */
 "use strict";
 
 var fs = require("fs");
@@ -14,10 +6,6 @@ var vm = require("vm");
 
 var SUITE_DIR = path.resolve(__dirname, "..", "..");
 
-// Plain scripts (not ES modules): each IIFE attaches its helpers to the single
-// window.GBSlidesMasters namespace. Load order matters — 62/63/64 capture
-// M.tr from module 60 at load time. Module 65 (DOM wiring) is deliberately not
-// loaded; its assembly needs a real document and is a browser/CI concern.
 var MODULE_RELS = [
   "slides/modules/60_masters_state.js",
   "slides/modules/61_masters_cascade.js",
@@ -49,9 +37,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-// Deterministic stand-ins. These replace only time, id generation, storage and
-// i18n lookup — never a shipped helper's result. uuids are a counter (like the
-// diagram suite's sdUid stub) so layout/theme/template ids are reproducible.
 function loadModules() {
   var uidSeq = 0;
   var store = {};

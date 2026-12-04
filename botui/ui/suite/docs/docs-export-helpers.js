@@ -1,4 +1,3 @@
-/* #GHSA-pg7j-pqpj-87m3 — shared Docs allowlist; inert text when absent. */
 function sanitizeDocsExportHtml(html) {
     if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
     return String(html === null || html === undefined ? "" : html)
@@ -6,9 +5,6 @@ function sanitizeDocsExportHtml(html) {
         .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/* #3010 — the desktop can host several Docs windows. Resolve the article in
-   the focused (or first visible) window so Share/Comments bind to the document
-   the user can actually see, not an unrelated editor earlier in the DOM. */
 function docsActiveArticle() {
     var active = document.activeElement;
     var scope = active && active.closest ? active.closest("[id^=window-body-docs]") : null;
@@ -24,7 +20,6 @@ function docsActiveArticle() {
         document.querySelector("#doc-content") ||
         document.querySelector("article[contenteditable]");
 }
-/* Docs collab comments — open threaded comments for the active document. */
 function openDocComments() {
     if (!window.GBCollabComments) return;
     var article = docsActiveArticle();
@@ -49,7 +44,6 @@ function bindDocsBadge() {
         includeChildren: true,
     });
 }
-/* Docs version history — snapshot/restore the active document. */
 function openDocVersions() {
     if (!window.GBCollabVersions) return;
     var article = docsActiveArticle();
@@ -62,19 +56,12 @@ function openDocVersions() {
         onRestore: function (content) {
             var a = docsActiveArticle();
             if (!a) return;
-            // A version snapshot is collaborator-supplied: allowlist it once and
-            // persist exactly what is displayed.
             var safe = sanitizeDocsExportHtml(content);
             a.innerHTML = safe;
             scheduleSave(a.dataset.docId, safe);
         }
     });
 }
-/* Docs sharing — real access-control dialog (replaces the old stub). */
-/* #3011 — the save-first notice used to ride window.GBSuite.toast, but no
-   script in the suite ever defines window.GBSuite (three files only read it
-   guarded), so the click was a silent no-op. The desktop shell does load
-   gb-toasts.js — the same notifier this file already uses for exports. */
 function docsShareNotice(message) {
     if (window.GBSuite && window.GBSuite.toast) {
         window.GBSuite.toast(message, "warn");
@@ -88,12 +75,6 @@ function openDocShare() {
     if (!window.GBCollabShare) return;
     var article = docsActiveArticle();
     var docId = (article && article.dataset && article.dataset.docId) || "current";
-    // #2253 — a share link addresses a stored document. Sharing the
-    // placeholder id would mint a link that can never resolve, so ask for a
-    // saved document first (the editor assigns the real id on first save).
-    // A blank window already carries a minted id before its first save
-    // (docsEnsureArticleDocId); its transient unsaved flag marks it, so the
-    // dialog never mints a link for a document Drive does not have yet.
     var blank = typeof docsIsBlankDocUnsaved === "function" && docsIsBlankDocUnsaved(article);
     if (String(docId) === "current" || String(docId).indexOf("vm-") === 0 || blank) {
         docsShareNotice(
@@ -108,7 +89,6 @@ function openDocShare() {
         title: "Share " + title,
     });
 }
-/* Docs activity log — audit timeline for the active document. */
 function openDocActivity() {
     if (!window.GBCollabActivity) return;
     var article = docsActiveArticle();
@@ -120,7 +100,6 @@ function openDocActivity() {
         title: "Activity on " + title,
     });
 }
-/* Docs conflict watch — poll the op-log for concurrent/LLM edits. */
 function startDocConflictWatch() {
     if (!window.GBCollabConflict) return;
     var article = docsActiveArticle();
@@ -137,8 +116,6 @@ document.addEventListener("htmx:afterSwap", function (e) {
         setTimeout(startDocConflictWatch, 0);
     }
     if (e.target.id === "docs-panel-body") {
-        // Toolbar buttons (TOC, track changes) render into the sidebar panel
-        // host; reveal the Painéis tab so the result is visible.
         var panelsTab = document.querySelector('[data-sidebar-tab="panels"]');
         if (panelsTab) panelsTab.click();
     }
@@ -146,10 +123,6 @@ document.addEventListener("htmx:afterSwap", function (e) {
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(bindDocsBadge, 50); setTimeout(startDocConflictWatch, 50); });
 else setTimeout(bindDocsBadge, 50);
 
-/* #1711 — the print modal is injected HTML; a plain <a href> cannot carry the
-   bearer token the export API requires (401), and a Drive-opened document has
-   no stored doc to export (404). Fetch with the suite token and save a blob;
-   fall back to the live editor content: print for PDF, download HTML else. */
 function gbDocsSaveBlob(blob, name) {
     var link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -159,8 +132,6 @@ function gbDocsSaveBlob(blob, name) {
     link.remove();
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
 }
-/* #2459 — optional third argument wires an AbortSignal and onStart/onSettle
-   hooks for the export menu; two arguments keep the old fast path unchanged. */
 function GBDocsExport(format, id, opts) {
     var options = opts || {};
     function settle(outcome) { if (typeof options.onSettle === "function") options.onSettle(outcome); }
@@ -173,10 +144,6 @@ function GBDocsExport(format, id, opts) {
     if (typeof options.onStart === "function") options.onStart();
     fetch("/api/docs/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), fetchOptions)
         .then(function (response) {
-            // #3018 — a role denial is not an offline document: refuse it
-            // visibly instead of falling back to printing or saving the live
-            // editor HTML (which showed a viewer a print preview and a file
-            // the server had just refused).
             if (response.status === 401 || response.status === 403) {
                 var denial = new Error("denied");
                 denial.denied = true;
@@ -214,13 +181,11 @@ function GBDocsExport(format, id, opts) {
                 return;
             }
             if (format === "pdf") {
-                // #2251/#2340: A4 page CSS in an off-screen srcdoc frame.
                 var printHtml = "<!doctype html><html><head><meta charset='utf-8'><title>Print</title><style>@page{size:A4;margin:20mm;}body{font:11pt/1.45 Helvetica,Arial,sans-serif;color:var(--id-ink);}h1{font-size:18pt;}h2{font-size:14pt;}h3{font-size:12.5pt;}h1,h2,h3,h4,h5,h6{break-after:avoid;page-break-after:avoid;}ol,ul{margin:0 0 6pt 18pt;padding:0;}li{margin:0 0 2pt;}p{margin:0 0 5pt;}.gb-doc-page-break,hr.gb-page-break{break-after:page;page-break-after:always;border:0;height:0;margin:0;padding:0;}.gb-doc-page-break::after{content:none;}</style></head><body>" + html + "</body></html>";
                 gbPrintHtml(printHtml);
                 settle("fallback");
                 return;
             }
-            // A Drive-opened document has no stored copy: save live HTML.
             var fallbackTitle = (document.getElementById("docTitle") && document.getElementById("docTitle").value) ||
                 "document";
             var fallbackSlug = fallbackTitle.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "document";
@@ -231,8 +196,6 @@ function GBDocsExport(format, id, opts) {
 }
 window.GBDocsExport = GBDocsExport;
 
-/* The template endpoints return a Document JSON; persist it as a real doc and
-   load it into the editor instead of navigating to the JSON response. */
 function GBDocsApplyTemplateByName(name) {
     var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
         window.localStorage.getItem("gb-access-token") ||
@@ -282,9 +245,6 @@ function GBDocsApplyTemplate(event) {
 }
 window.GBDocsApplyTemplateByName = GBDocsApplyTemplateByName;
 window.GBDocsApplyTemplate = GBDocsApplyTemplate;
-/* Find & replace in the live document. The old form posted to the GET-only
-   /api/docs/load (405); replacing text nodes keeps markup and attributes
-   intact, and the autosave persists the result. */
 function GBDocsFindReplace(event) {
     event.preventDefault();
     var form = event.target;
@@ -320,7 +280,6 @@ function GBDocsFindReplace(event) {
     return false;
 }
 window.GBDocsFindReplace = GBDocsFindReplace;
-/* The print form is injected into #docs-modal-container, not a .dc-modal. */
 function GBDocsCloseModal(element) {
     var modal = element.closest ? element.closest(".dc-modal") : null;
     if (modal) {
@@ -332,8 +291,6 @@ function GBDocsCloseModal(element) {
 }
 window.GBDocsCloseModal = GBDocsCloseModal;
 
-/* Compare returns a DocumentComparison JSON; render a readable diff instead
-   of swapping the object into the dialog. */
 function gbDocsEscape(value) {
     return String(value == null ? "" : value)
         .replace(/&/g, "&amp;")
@@ -410,7 +367,6 @@ function GBDocsCompare(event) {
 }
 window.GBDocsCompare = GBDocsCompare;
 
-/* Re-fetch a sidebar panel after a mutation whose API returns JSON. */
 function GBDocsRefreshTrackChanges() {
     var view = document.querySelector("#doc-view[data-id]");
     var article = document.querySelector("article[data-doc-id]");
@@ -433,13 +389,9 @@ function GBDocsRefreshTrackChanges() {
             if (panel) panel.innerHTML = html;
         })
         .catch(function (err) {
-            /* Best-effort panel refresh after mutation; failure is non-actionable here. */
             console.debug("[gb-docs] Track-changes panel refresh failed:", err);
         });
 }
 window.GBDocsRefreshTrackChanges = GBDocsRefreshTrackChanges;
 
-/* #2252 — TOC/outline entries are no longer resolved from their `#pos-N`
-   character offset: modules/14_toc_anchors.js gives every heading a stable id,
-   rewrites those entries to real `#sec-*` anchors and scrolls the docs pane. */
 

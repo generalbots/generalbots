@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - parameters that feed the local query
- * definition. window.SheetConnectParams. Prompts and defaults are stored with
- * the workbook-scoped local state; no value is transmitted anywhere. */
 
 (function () {
   var C = window.SheetConnectCore;

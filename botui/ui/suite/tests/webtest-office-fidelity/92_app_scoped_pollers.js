@@ -1,30 +1,3 @@
-/**
- * #2945 — deterministic static guard for the authenticated app-sweep fix.
- *
- * A signed-in admin sweep of the Suite desktop saw guaranteed-403 requests
- * from two shell pollers on every app open:
- *
- *   GET /api/automations/schedules     -> 403 (default-deny, no catalogue row)
- *   GET /api/conversation-autotasks    -> 403 (only POST was catalogued)
- *
- * The flood itself came from automations-render.js arming raw setIntervals:
- * closing the Automations window removed its DOM but left the timers running,
- * so the two fetches kept firing from inside every subsequently opened app.
- * The fix has two halves:
- *
- *   (1) frontend — the automations timers are registered with GBAppLifecycle
- *       (which clears them on `gb-window-close`) and each poll is additionally
- *       gated on the owning app root still being connected;
- *   (2) backend — the authenticated RBAC catalogue gains the missing rows, so
- *       an authenticated admin gets a real response instead of a 403.
- *
- * A third request, GET /api/computer/actions/pending, answered 401 because the
- * chat pollers pre-attached a chat-only token that the central interceptor
- * deliberately will not overwrite. They now use the canonical admin accessor.
- *
- * No server, browser, cargo or i18n change is involved; the driver owns live
- * UAT, issue closure and CI deployment.
- */
 "use strict";
 
 var h = require("./00_harness");

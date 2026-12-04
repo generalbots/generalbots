@@ -1,10 +1,3 @@
-/**
- * Docs (#2533 large .docx path) capability probes.
- * The shipped 84-91_large_* modules are a bounded FRONTEND PREVIEW; where a
- * capability really exists in that preview it is a PASS, with the local-only
- * limitation stated in the note. Where it is absent, a GAP is recorded with a
- * concrete file:line anchor that documents the deferral or the missing guard.
- */
 "use strict";
 
 var H = require("./00_harness");
@@ -16,7 +9,6 @@ var EXPORT = "botui/ui/suite/docs/modules/02b_export.js";
 
 function anchor(rel, pattern) { return H.findLine(rel, pattern); }
 
-// Windowed / paged reads — PRESENT as a local preview (visibleRange/mountPlan).
 H.matrixCell("Docs", "windowed_reads", "PASS", function () {
   var e = anchor(WINDOW, "function visibleRange");
   H.assert(e.line > 0);
@@ -25,9 +17,6 @@ H.matrixCell("Docs", "windowed_reads", "PASS", function () {
 }, anchor(WINDOW, "function visibleRange"),
   "visibleRange()+mountPlan() bound mounted blocks to viewport+overscan; LOCAL preview only (#2533), not the server load path");
 
-// Progress + cancel on export — PRESENT after the merged export-control work.
-// Streaming IMPORT is still deferred in the local preview, but the export
-// path now wires an AbortController, a progress timer and a cancel affordance.
 H.matrixCell("Docs", "progress_cancel", "PASS", function () {
   H.assert(M.scanAppJs(H, "Docs", M.PATTERNS.progressCancel) > 0,
     "Docs export must carry an AbortController/progress/cancel marker");
@@ -38,15 +27,12 @@ H.matrixCell("Docs", "progress_cancel", "PASS", function () {
 }, anchor(EXPORT, "new AbortCtor()"),
   "export wires AbortController + progress timer + cancel affordance (#2534); LOCAL preview only, streaming import remains deferred");
 
-// Virtualized rendering — PRESENT for the preview (bounded window mount).
 H.matrixCell("Docs", "virtualized_render", "PASS", function () {
   H.assert(anchor(WINDOW, "OVERSCAN =").line > 0);
   H.assert(anchor(WINDOW, "function mountPlan").line > 0);
 }, anchor(WINDOW, "OVERSCAN ="),
   "only the visible block range is mounted contenteditable; container is never editable — preview scope only");
 
-// Memory caps / byte budgets — PRESENT server-side (#2530 landed after the
-// 2026-11-14 issue table). The UI preview's own 2 MB ceiling remains simulated.
 H.matrixCell("Docs", "memory_caps", "PASS", function () {
   H.assert(anchor(STATE, "CEILING_BYTES = 2").line > 0, "UI preview keeps its simulated ceiling");
   H.assert(anchor("botserver/crates/botdocs/src/handlers_api/admission.rs",
@@ -57,7 +43,6 @@ H.matrixCell("Docs", "memory_caps", "PASS", function () {
   "per-request memory admission"),
   "server has cgroup-derived per-request admission + import budget (#2530); UI large preview cap is still a local simulation");
 
-// Documented OOM path — PRESENT server-side (typed 413/507/429 contract).
 H.matrixCell("Docs", "documented_oom", "PASS", function () {
   H.assert(anchor("botserver/crates/botdocs/src/handlers_api/admission.rs",
     "413/507/429").line > 0);

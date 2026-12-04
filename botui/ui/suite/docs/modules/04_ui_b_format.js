@@ -1,5 +1,4 @@
 "use strict";
-/* docs UI — formatting, toolbar, font/size and header-footer (split from 04_ui.js for #2305). */
 
 function docsFormat(command, value) {
   var article = getActiveArticle();
@@ -29,7 +28,6 @@ function docsNormalizeLegacyFontSize(article, ptValue) {
     var sz = f.getAttribute('size');
     if (sz !== '7' && !markerSizes[sz]) continue;
     var span = document.createElement('span');
-    // preserve existing inline styles if font was oddly wrapped
     if (f.getAttribute('style')) span.setAttribute('style', f.getAttribute('style'));
     span.style.fontSize = ptValue + "pt";
     if (f.color && !span.style.color) span.style.color = f.color;
@@ -37,7 +35,6 @@ function docsNormalizeLegacyFontSize(article, ptValue) {
     while (f.firstChild) span.appendChild(f.firstChild);
     if (f.parentNode) f.parentNode.replaceChild(span, f);
   }
-  // some browsers with styleWithCSS may create spans with very-large font-size for size 7
   var spans = article.querySelectorAll('span[style*="font-size"]');
   for (var j = 0; j < spans.length; j++) {
     var sp = spans[j];
@@ -65,7 +62,6 @@ function docsApplyFontSize(value) {
     if (sizeInput0) sizeInput0.value = String(n);
     return;
   }
-  // If selection is fully inside a single element, style it directly to avoid nesting churn.
   try {
     var anc = range.commonAncestorContainer;
     var el = anc && anc.nodeType === 1 ? anc : (anc ? anc.parentNode : null);
@@ -96,7 +92,6 @@ function docsApplyFontSize(value) {
       return;
     }
   }
-  // Remove legacy <font size> wrappers that may still exist inside selection.
   try {
     var fonts = span.querySelectorAll('font[size]');
     for (var i = 0; i < fonts.length; i++) {
@@ -126,13 +121,11 @@ function docsApplyFontFamily(value) {
   var article = getActiveArticle();
   if (!article) return;
   article.focus();
-  // Apply via CSS span wrapper for consistent, non-legacy behavior.
   try {
     var sel = window.getSelection ? window.getSelection() : null;
     if (!sel || sel.rangeCount === 0) return;
     var range = sel.getRangeAt(0);
     if (range.collapsed) return;
-    // If selection is fully inside a single element, style it directly.
     try {
       var anc = range.commonAncestorContainer;
       var el = anc && anc.nodeType === 1 ? anc : (anc ? anc.parentNode : null);
@@ -158,7 +151,6 @@ function docsApplyFontFamily(value) {
       span.appendChild(contents);
       range.insertNode(span);
     }
-    // Clean nested legacy font tags if any
     try {
       var fonts = span.querySelectorAll('font[face]');
       for (var i = 0; i < fonts.length; i++) {
@@ -182,8 +174,6 @@ function docsApplyFontFamily(value) {
   docsSyncFormatState();
 }
 
-/* Highlights the controls that match the current selection (bold button lit
-   while the caret is inside bold text, and so on). */
 function docsSyncFormatState() {
   var host = document.getElementById("window-body-docs") || document;
   var buttons = host.querySelectorAll("[data-cmd]");
@@ -292,8 +282,6 @@ function openHeaderFooterModal() {
   };
 }
 
-// AI endpoints answer JSON ({response}); htmx used to swap the object into
-// the panel/modal as text. Render the answer field instead.
 if (!window.__gbDocsAiHook) {
   window.__gbDocsAiHook = true;
   document.addEventListener("htmx:afterRequest", function (event) {

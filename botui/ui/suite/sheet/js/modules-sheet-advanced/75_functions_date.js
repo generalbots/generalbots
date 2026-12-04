@@ -1,7 +1,4 @@
 "use strict";
-/* Issue #2434 - date/time family for the local Sheets preview. Supports both
- * the 1900 and 1904 serial systems (including Excel's 1900 leap-year bug) and
- * NETWORKDAYS/WORKDAY weekend masks. */
 (function () {
   var E = window.SheetFormulaErrors;
   var DAY = 86400000;

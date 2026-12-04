@@ -1,7 +1,4 @@
 "use strict";
-/* Slides animation — selected-effect parameter editor (#2431).
- * Split out of the timeline panel to keep modules focused. Loaded after
- * 16b_anim_motion.js, before 16_anim_timeline.js. */
 
 (function (window) {
   var A = window.SlidesAnimation;

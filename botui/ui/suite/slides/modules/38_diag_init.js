@@ -1,4 +1,3 @@
-/* slides diagrams — toolbar hook and lifecycle (#2488). Local only. */
 "use strict";
 
 (function () {

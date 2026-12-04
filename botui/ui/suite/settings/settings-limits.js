@@ -1,13 +1,4 @@
 "use strict";
-/**
- * settings-limits.js — Usage & limits in classic Settings. Ported from the
- * gbgov assistant's 10i_settings_limits.js and 10k_limits_refresh.js.
- *
- * Four engine types share one vocabulary (settings-engine-names.js); each
- * shows the tightest quota /api/llm/limits reports, with a Refresh control that
- * says when the numbers were last read. The endpoint is best-effort: a server
- * that does not ship it shows an honest notice instead of a broken panel.
- */
 (function () {
   var NAMES = window.GBSettingsEngineNames;
   var KIND = { acp: "subscription", own_key: "api_key", free: "free", local: "local" };
@@ -61,7 +52,6 @@
     });
   }
 
-  /* ---- pure helpers (published for the offline self-test) ---- */
   function pctOf(windowData) {
     if (typeof windowData.used_percent === "number") {
       return Math.max(0, Math.min(100, Math.round(windowData.used_percent)));
@@ -132,7 +122,6 @@
     return NAMES && typeof NAMES.engineName === "function" ? NAMES.engineName(type, tier) : type;
   }
 
-  /* ---- rendering ---- */
   function ofKind(type) {
     return reported.filter(function (e) { return e.kind === KIND[type]; });
   }
@@ -275,7 +264,7 @@
   var previousHook = window.GBSettingsOnSection;
   window.GBSettingsOnSection = function (section) {
     if (typeof previousHook === "function") {
-      try { previousHook(section); } catch (e) { /* an earlier hook is optional */ }
+      try { previousHook(section); } catch (e) {   }
     }
     if (section === "limits") { window.loadLimitsPanel(); }
   };

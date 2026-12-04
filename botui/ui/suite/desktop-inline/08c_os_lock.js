@@ -1,8 +1,5 @@
 "use strict";
 
-// The lock screen is a desktop/ISO-only OS semantic. The web build must rely
-// on the server-side auth gate instead: a client-side overlay backed by
-// sessionStorage is trivially editable in DevTools and offers no protection.
 (function () {
   function isOsEdition() {
     var cfg = window.productConfig || {};
@@ -11,9 +8,6 @@
       return declared !== "cloud";
     }
     if (cfg.shell_mode === true || cfg.no_security === true) return true;
-    // A Tauri shim is also present in the web shell, so it is NOT a valid
-    // desktop signal. Fail closed: without an explicit OS product config the
-    // page is a browser build and must use the server-side auth gate.
     return false;
   }
 

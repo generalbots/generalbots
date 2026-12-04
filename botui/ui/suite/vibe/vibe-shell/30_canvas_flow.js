@@ -1,15 +1,4 @@
 "use strict";
-/**
- * Vibe Shell — canvas task-card flow (issue #1177).
- * An ADDITIVE layer on the draw surface: canonical stage cards
- * plan → build → verify → merge → deploy wired to the live run data the
- * existing modules already consume (GET /api/vibe/runs, /api/vibe/run/:id,
- * /api/vibe/pipeline/:use_case). The manual design layer
- * (#vibeDesignSurface / #vibeSteps) is never modified.
- *
- * Card click emits CustomEvent "gb-vibe-card-click" with detail {step,
- * run_id, state} for a trace panel to consume later.
- */
 (function () {
     "use strict";
 
@@ -46,7 +35,6 @@
         return host;
     }
 
-    /* Deterministic status derivation from the authoritative run state. */
     function deriveStatuses(runState) {
         var s = String(runState || "").toLowerCase();
         var statuses = {};
@@ -64,7 +52,7 @@
             statuses.plan = "done";
             statuses.build = "done";
             statuses.verify = "active";
-        } else { /* pending | running */
+        } else {  
             statuses.plan = s === "pending" ? "active" : "done";
             if (s !== "pending") statuses.build = "active";
         }
@@ -72,9 +60,6 @@
         return statuses;
     }
 
-    /* When the backend pipeline definition is available and a run is in
-       flight, advance the markers along the real stage order instead of
-       assuming only plan→build progress. */
     function refineFromPipeline(statuses) {
         if (!state.pipelineStages || !state.pipelineStages.length) return;
         var matched = [];
@@ -197,7 +182,6 @@
                 }
             });
         }).catch(function (err) {
-            /* Best-effort template loading for the canvas. */
             console.debug("[gb-vibe] Canvas template fetch failed:", err);
         });
         if (!state.pipelineStages) {
@@ -207,7 +191,6 @@
                     render();
                 }
             }).catch(function (err) {
-                /* Best-effort pipeline stages load for the canvas. */
                 console.debug("[gb-vibe] Pipeline stages fetch failed:", err);
             });
         }

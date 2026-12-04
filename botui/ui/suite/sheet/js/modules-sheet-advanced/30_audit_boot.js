@@ -1,6 +1,4 @@
 "use strict";
-/* Sheet advanced module: 30_audit_boot — registers the local-only formula
-   auditor toolbar entry and keeps overlays/watch in sync with sheet events. */
 
 (function () {
   var wired = false;

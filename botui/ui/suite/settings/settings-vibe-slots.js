@@ -1,5 +1,3 @@
-    // Vibe agent LLM slots: three combos (Reasoning / Agentic / Fast), each
-    // selecting a connected LLM provider for this branch.
     (function () {
         "use strict";
         var AGENTS = [
@@ -67,7 +65,6 @@
                     }).join("");
                     root.innerHTML = html;
 
-                    // Load current assignments from per-bot config.
                     var cfgUrl = "/api/bot/config?bot_name=" + encodeURIComponent(window.__INITIAL_BOT_NAME__ || "default");
                     apiFetch(cfgUrl)
                         .then(function (r) { return r.json().catch(function () { return {}; }); })
@@ -77,7 +74,6 @@
                                 var model = cfg["vibe-llm-" + a.id + "-model"] || "";
                                 var sel = root.querySelector('[data-agent="' + a.id + '"]');
                                 if (!sel) return;
-                                // Match by connection whose provider_slug equals the stored provider.
                                 var match = conns.find(function (c) { return c.provider_slug === provider; });
                                 if (match) sel.value = match.id;
                                 var status = root.querySelector('[data-status="' + a.id + '"]');

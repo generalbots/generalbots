@@ -1,4 +1,3 @@
-/* HR app — module 5/6: attendance and performance views (split from hr/hr.js for #1731) */
 
 (function (app) {
 'use strict';

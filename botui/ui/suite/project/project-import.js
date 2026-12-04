@@ -42,7 +42,6 @@ async function updateTaskProgress(taskId, pct) {
     }
 }
 
-/* ---- Import (open MPP/XML/CSV/JSON) + Export ---- */
 
 function triggerImportPicker() {
     const input = document.getElementById('project-import-input');
@@ -193,9 +192,6 @@ async function createTask() {
     }
 
     try {
-        // CreateTaskRequest expects { name, start_date, duration_days } —
-        // end_date is derived server-side (start_date + duration_days) and
-        // resource assignment is a separate endpoint.
         const resp = await fetch(`/api/projects/${currentProjectId}/tasks`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -250,7 +246,6 @@ async function loadProjectList(query) {
 (function(){ var __cb = function() {
     renderGantt(currentTasks, currentZoom);
     loadProjectList();
-    // Deep-link support: open contextualized via app://project?project_id=...
     const params = window.__gbAppParams__ || {};
     if (params.project_id) {
         const target = params.project_id;

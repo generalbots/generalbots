@@ -1,5 +1,4 @@
 "use strict";
-/* Issue #2434 - boot and public facade for the local function layer. */
 (function () {
   function wire(id, tab) {
     var button = document.getElementById(id);

@@ -1,15 +1,4 @@
 "use strict";
-/**
- * 00_engine_names.js - Single source of truth for engine type names.
- *
- * Every surface that names an engine type reads from A.ENGINE_NAMES.
- * The map has three tiers per type:
- *   short  — engine panel, status bar, one-word tags
- *   group  — model menu group headings, Limites, usage drawer
- *   detail — Settings cards, guide, detail titles
- *
- * Sentence case everywhere ("Modelos locais", not "Modelos Locais").
- */
 (function () {
     window.GBAssistant = window.GBAssistant || {};
     var A = window.GBAssistant;
@@ -37,7 +26,6 @@
         }
     };
 
-    /* Canonical keys used by /api/llm/limits and the usage drawer. */
     var LIMIT_KEYS = {
         subscription: "acp",
         api_key: "own_key",
@@ -47,12 +35,6 @@
 
     function pt() { return !!(A.locale && A.locale.startsWith("pt")); }
 
-    /**
-     * A.engineName(type, tier)
-     *   type: "local" | "free" | "own_key" | "acp"
-     *   tier: "short" | "group" | "detail"
-     * Returns the localised string; falls back to the type key.
-     */
     A.engineName = function (type, tier) {
         var entry = NAMES[type];
         if (!entry) { return type || ""; }
@@ -61,10 +43,6 @@
         return pt() ? pair[0] : pair[1];
     };
 
-    /**
-     * A.engineNameByLimitKind(kind, tier)
-     *   kind: the /api/llm/limits `kind` value ("subscription", "api_key", "local", "free")
-     */
     A.engineNameByLimitKind = function (kind, tier) {
         var mapped = LIMIT_KEYS[kind];
         return mapped ? A.engineName(mapped, tier) : (kind || "");

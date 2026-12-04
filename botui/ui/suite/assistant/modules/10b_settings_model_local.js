@@ -1,13 +1,4 @@
 "use strict";
-/**
- * 10b_settings_model_local.js - Local model management for Settings > Modelo.
- * Split from 10_settings_model.js for the 450-line limit.
- * Uses A._modelShared (exposed by 10_settings_model.js) for shared state.
- *
- * Layout of the "Neste computador" detail: the engine first (state, install
- * with progress), then the installed models, then the ones that can be
- * installed. A download runs in its own row; nothing changes tab.
- */
 (function () {
 var A = window.GBAssistant;
 function S() { return A._modelShared || {}; }
@@ -32,7 +23,6 @@ function renderLocalDetail(el) {
   loadLocalModels();
 }
 
-/* ---- Engine section ---- */
 var ENGINE_FAIL = {
   engine_in_use: ["O motor em uso não pôde ser parado para a troca. Feche outros programas que usem o modelo local e tente de novo.", "The engine in use could not be stopped for the swap. Close other programs that use the local model and try again."],
   engine_download_failed: ["O download do motor novo falhou. O motor anterior continua instalado.", "The download of the new engine failed. The previous engine is still installed."],
@@ -94,8 +84,6 @@ function engineSection(lr) {
   }
   return { state: state, body: body, quiet: !installing && lr.installed && !lr.update_available && !(job && job.state === "failed") };
 }
-/* The engine is only shown while it needs the person: not installed, an
-   update, an install running or one that failed. Its build is in the head. */
 function engineNotice(lr) {
   var e = engineSection(lr);
   if (e.quiet) { return ""; }
@@ -140,7 +128,6 @@ function bindEngine(container) {
   if (jobEl) { pollEngine(jobEl.getAttribute("data-job")); }
 }
 
-/* The engine job reports its stage and the time it has run, not bytes. */
 function pollEngine(jobId) {
   var key = "engine:" + jobId;
   if (jobPollers[key]) return;
@@ -162,7 +149,6 @@ function pollEngine(jobId) {
   }, 2000);
 }
 
-/* ---- Model lists ---- */
 async function loadLocalModels() {
   var container = document.getElementById("gbLocalContent");
   if (!container) return;
@@ -178,7 +164,6 @@ async function loadLocalModels() {
   var hw = localModels.hardware || {};
   var all = [];
   (localModels.tiers || []).forEach(function (tier) { (tier.models || []).forEach(function (m) { all.push(m); }); });
-  /* The model in use (or the first installed one) starts open, as in the reference. */
   if (openId === null) { openId = (all.filter(function (m) { return m.active; })[0] || all.filter(isInstalled)[0] || {}).id || ""; }
   var fit = all.filter(function (m) { return isInstalled(m) || runsHere(m, hw); });
   var shown = filter === "all" ? all : fit;
@@ -226,7 +211,6 @@ async function loadLocalModels() {
 }
 
 var filter = "fit", openId = null, launch = null;
-/* "Choose a smaller model": the list of the ones that fit, scrolled to and focused. */
 async function showSmaller() {
   filter = "fit";
   await loadLocalModels();
@@ -235,7 +219,6 @@ async function showSmaller() {
   sec.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   if (seg) { seg.focus({ preventScroll: true }); }
 }
-/* "Restart the model": POST /api/llm/local/restart, then re-fetch models. */
 async function doRestartModel() {
   var box = document.querySelector(".gb-of-placen");
   var msg = document.getElementById("gbPlaceMsg");
@@ -268,7 +251,6 @@ function gbs(n) { return A._modelMachine ? A._modelMachine.gb(n) : n + " GB"; }
 var ICON = { dl: "M12 4v11M7 10l5 5 5-5M5 20h14", ok: "M20 6 9 17l-5-5", play: "M7 4l12 8-12 8z" };
 function ic(d) { return A._modelGarage ? A._modelGarage.svg(d, 13, 2.2) : ""; }
 
-/* What the model does, as chips; the last one says what it cannot do. */
 function capsChips(m) {
   var idx = A.locale && A.locale.startsWith("pt") ? 0 : 1;
   var words = (m.capabilities || []).map(function (c) { return CAPS[c] ? CAPS[c][idx] : ""; }).filter(Boolean);
@@ -285,7 +267,6 @@ function progressText(p) {
     (p.speed_bps ? " · " + fmtSpeed(p.speed_bps) : "") + (p.eta_secs ? " · " + fmtEta(p.eta_secs) : "");
 }
 
-/* Recommended, this card and what is missing (or the comfortable size). */
 function reqCells(m, hw) {
   var need = Number(m.min_vram_gb) || 0, cuda = !!(hw.cuda_usable && hw.vram_gb > 0);
   var have = cuda ? Number(hw.vram_gb) : Number(hw.ram_gb) || 0;
@@ -381,8 +362,6 @@ async function doActivate(id) {
 }
 
 async function doDelete(id) {
-  // Best-effort: a failed DELETE is reflected by the refreshed list below,
-  // which re-reads authoritative server state; no toast needed here.
   try { await A.apiFetch("/api/llm/local/models/" + encodeURIComponent(id), { method: "DELETE" }); } catch (e) {}
   loadLocalModels();
 }
@@ -403,8 +382,6 @@ async function doDownload(id, btn) {
 }
 
 async function doCancelJob(jobId) {
-  // Best-effort: the poller and list refresh below converge on server state,
-  // so a failed cancel request surfaces as the job still appearing in the list.
   try { await A.apiFetch("/api/llm/local/jobs/" + encodeURIComponent(jobId) + "/cancel", { method: "POST" }); } catch (e) {}
   stopJobPoller(jobId);
   loadLocalModels();
@@ -438,7 +415,6 @@ function stopJobPoller(jobId) {
   if (jobPollers[jobId]) { clearInterval(jobPollers[jobId]); delete jobPollers[jobId]; }
 }
 
-/* Expose to parent module */
 A._modelLocal = {
   renderLocalDetail: renderLocalDetail,
   activate: function (id) { return doActivate(id); },

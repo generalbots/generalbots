@@ -1,4 +1,3 @@
-/* Mail app — split from mail/mail.js for #1731 */
 
   function archiveSelected() {
     if (selectedEmails.size === 0) return;
@@ -137,7 +136,7 @@
     if (!nameInput || !nameInput.value.trim()) return;
 
     var name = nameInput.value.trim();
-    var color = colorInput ? colorInput.value : "#3b82f6"; // literal resolves --palette-3b82f6
+    var color = colorInput ? colorInput.value : "#3b82f6";  
 
     fetch("/api/email/labels", {
       method: "POST",

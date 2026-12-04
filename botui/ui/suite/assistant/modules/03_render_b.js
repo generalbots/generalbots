@@ -1,23 +1,18 @@
 "use strict";
-/* 03_render.js — message rendering, WS handler, history replay.
-   Sanitizer/markdown/code/citations: 03c_markdown.js.
-   Streaming/scroll/thinking: 03a_stream.js. Per-message actions: 03b_actions.js. */
 (function () {
     var A = window.GBAssistant;
     var DEDUP_WINDOW = 60000;
-    A.hasUserSent = false;      // true after the first user message in this session
-    A.greetingReceived = false; // at most one frame per empty-state cycle is a greeting
+    A.hasUserSent = false;       
+    A.greetingReceived = false;  
 
-    /* Shared error-card markup (renderError and renderErrorCode). */
     function errorCardHtml(msg) {
         return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
             '<span>' + A.escapeHtml(msg) + '</span>';
     }
 
-    /* User message */
     A.renderUserMessage = function (text, files) {
         A.hasUserSent = true;
-        A.lastCompletedContent = ""; A.lastCompletedTime = 0; // reset dedup
+        A.lastCompletedContent = ""; A.lastCompletedTime = 0;  
         A.showConversation(); A.hideThinking(); hideDockSuggestions();
         var el = document.createElement("div");
         el.className = "gb-msg-user"; el.dataset.originalContent = text;
@@ -41,22 +36,18 @@
         }
         A.addMessageHeading(el, true, Date.now());
         addUserActions(el, text);
-        /* #2562 — sequential index for truncation. */
         var allMsgs = document.querySelectorAll("#gbMessages > .gb-msg-user, #gbMessages > .gb-msg-assistant");
         el.dataset.messageIndex = String(allMsgs.length);
         document.getElementById("gbMessages").appendChild(el);
         if (!A.isUserScrolledUp()) { A.scrollToBottom(false); }
     };
 
-    /* Assistant message (final) */
     A.renderAssistantMessage = function (text, reasoning, opts) {
         opts = opts || {};
         A.showConversation(); A.hideThinking();
         var raw = text || "";
         var leaked = typeof A.detectLeakedProtocol === "function" ? A.detectLeakedProtocol(raw) : null;
         var msgs = document.getElementById("gbMessages");
-        /* Adopt the current turn's activity stack: look only AFTER the last
-           user message so a previous turn's element is never adopted. */
         var el = null;
         if (msgs) {
             var children = msgs.children, lastUserIdx = -1;
@@ -109,7 +100,6 @@
         if (opts.citations && opts.citations.length) { el.insertAdjacentHTML("beforeend", A.citationsHtml(opts.citations)); }
         el.dataset.originalContent = raw;
         el.dataset.originalReasoning = reasoning || "";
-        /* #2562 — index for truncation. */
         if (!el.dataset.messageIndex) {
             var allLive = document.querySelectorAll("#gbMessages > .gb-msg-user, #gbMessages > .gb-msg-assistant");
             for (var mi = 0; mi < allLive.length; mi++) {
@@ -124,7 +114,6 @@
         A.resetThinkingTimer();
     };
 
-    /* Error card */
     A.renderError = function (text) {
         A.showConversation(); A.hideThinking();
         var el = document.createElement("div");
@@ -144,7 +133,6 @@
         if (!A.isUserScrolledUp()) { A.scrollToBottom(true); }
     };
 
-    /* Classified error card (#2562) */
     A.renderErrorCode = function (code, fallbackMsg) {
         A.showConversation(); A.hideThinking(); A._finalizeStreaming();
         var msgs = document.getElementById("gbMessages");
@@ -163,9 +151,9 @@
         card.className = "gb-error-card"; card.setAttribute("role", "alert");
         card.innerHTML = errorCardHtml(msg);
         el.appendChild(card);
-        var bar = document.createElement("div"); // action buttons
+        var bar = document.createElement("div");  
         bar.className = "gb-error-actions";
-        var retryBtn = document.createElement("button"); // Retry
+        var retryBtn = document.createElement("button");  
         retryBtn.className = "gb-btn-retry";
         retryBtn.textContent = A.t("assistant.retry", "Tentar novamente");
         retryBtn.addEventListener("click", function () {
@@ -180,7 +168,7 @@
             if (!A.sendMessage(text)) { A.hideThinking(); A.renderErrorCode("model_unreachable"); }
         });
         bar.appendChild(retryBtn);
-        if (code === "model_unreachable" || code === "model_auth") { // settings link
+        if (code === "model_unreachable" || code === "model_auth") {  
             var settingsBtn = document.createElement("button");
             settingsBtn.className = "gb-btn-settings";
             settingsBtn.textContent = A.t("assistant.open-model-settings", "Abrir configurações do modelo");
@@ -194,7 +182,6 @@
         if (!A.isUserScrolledUp()) { A.scrollToBottom(true); }
     };
 
-    /* History replay */
     A.renderHistory = function (messages) {
         var msgs = document.getElementById("gbMessages");
         if (!msgs) { return; }
@@ -204,8 +191,6 @@
         for (var h = 0; h < messages.length; h++) {
             if (messages[h].role === "user") { A.hasUserSent = true; break; }
         }
-        /* #2562 — merge activities from _lastHistoryActivities into messages,
-           grouped by the preceding assistant message. */
         var activities = A._lastHistoryActivities || [];
         if (activities.length) {
             var assistantIndices = [];
@@ -215,7 +200,7 @@
             if (assistantIndices.length && !messages[assistantIndices[0]].activities) {
                 for (var aj = 0; aj < assistantIndices.length; aj++) { messages[assistantIndices[aj]].activities = []; }
                 activities.forEach(function (act) {
-                    var target = assistantIndices[assistantIndices.length - 1]; // best-effort
+                    var target = assistantIndices[assistantIndices.length - 1];  
                     if (act.message_index != null) {
                         for (var ak = 0; ak < assistantIndices.length; ak++) {
                             if (assistantIndices[ak] >= act.message_index) { target = assistantIndices[ak]; break; }
@@ -248,15 +233,12 @@
                 el.dataset.originalContent = m.content || "";
                 el.dataset.originalReasoning = m.reasoning || "";
                 el.dataset.messageIndex = String(i);
-                /* #2562 — reconstruct activity step cards and reasoning from history */
                 if (m.activities && m.activities.length && typeof A.renderBlockStack === "function") {
                     var stk = A.renderBlockStack(m.activities);
                     if (stk) { el.appendChild(stk); }
                 }
                 if (m.reasoning && typeof A.blockThinking === "function") {
                     var thinkStack = el.querySelector(".gb-block-stack");
-                    /* The stored turn carries no duration unless the server adds
-                       `reasoning_ms`; without it the card shows no time. */
                     var thinkEl = A.blockThinking(m.reasoning_ms > 0 ? Math.floor(m.reasoning_ms / 1000) : null, m.reasoning);
                     if (thinkStack) {
                         thinkStack.appendChild(thinkEl);
@@ -286,7 +268,6 @@
         if (typeof A.reviveConsentCards === "function") { A.reviveConsentCards(msgs); }
     };
 
-    /* Per-message action hooks (delegated to 03b_actions.js) */
     function addAssistantActions(el, content, retryable) {
         if (typeof A.addAssistantToolbar === "function") { A.addAssistantToolbar(el, content, retryable); }
         else if (typeof A.addMsgToolbar === "function") { A.addMsgToolbar(el, content, retryable); }
@@ -295,22 +276,18 @@
         if (typeof A.addUserToolbar === "function") { A.addUserToolbar(el, content); }
     }
 
-    /* Suggestion chips: hide in dock once conversation has messages */
     function hideDockSuggestions() {
         var dock = document.getElementById("gbSuggestionsDock");
         if (dock) { dock.innerHTML = ""; }
     }
     A._hideDockSuggestions = hideDockSuggestions;
 
-    /* WS message handler */
     A.onBotMessage = function (data) {
         var content = data.content || "", reasoning = data.reasoning || "";
         var isComplete = data.is_complete === true;
         if (typeof A.onConsentFrame === "function") { A.onConsentFrame(data); }
         var isError = !!(data.is_error || data.error || data.status === "failed" ||
             data.turn_status === "failed" || data.turn_status === "error");
-        /* Suppress ALL frames after a cancel so partial text stays and the
-           composer is not re-locked by a late streaming chunk (#2562). */
         if (A._cancelledAt && (Date.now() - A._cancelledAt) < 5000) {
             if (isComplete) { A._cancelledAt = 0; A._finalizeStreaming(); A.hideThinking(); }
             return;
@@ -328,8 +305,6 @@
         if (isComplete) {
             var fc = content || A.streamingContent || A._greetingBuffer || "";
             var fr = reasoning || A.streamingReasoning || "";
-            // Clear streaming leftovers so a later complete frame (e.g.
-            // suggestions-only) does not re-render the same answer (#2562).
             A.streamingContent = ""; A.streamingReasoning = ""; A._greetingBuffer = "";
             if (!fc && !fr && !A.isStreaming) { return; }
             var now = Date.now();
@@ -349,7 +324,6 @@
                 return;
             }
             if (fc || fr) {
-                /* #2562 — classified error from the server: show the right card. */
                 if (isError && data.error_code) {
                     if (!A.renderEngineError || !A.renderEngineError(data.error_code, data.error_params)) {
                     A.renderErrorCode(data.error_code, fc); }

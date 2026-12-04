@@ -1,13 +1,4 @@
 "use strict";
-/**
- * 09d_settings_shell.js - Settings section for switching shells.
- *
- * Assistant stays the product default. "Windowed suite" is a per-browser
- * preview that opens the classic suite window manager with Chat in a window.
- * The choice is stored locally and honoured by the desktop hand-off and by
- * the login redirect, so it survives a reload without changing the product
- * file for everyone.
- */
 (function () {
     var A = window.GBAssistant;
     if (!A || typeof A.registerSettingsSection !== "function") { return; }
@@ -21,11 +12,9 @@
     function openWindowedSuite() {
         try {
             localStorage.setItem("gb-shell-override", "desktop");
-            // The windowed suite is a full preview: every app, including the
-            // ones this edition hides, must be reachable from its launchers.
             localStorage.setItem("gb-preview-mode", "1");
         }
-        catch (e) { /* storage disabled: the URL parameters still apply */ }
+        catch (e) {   }
         window.location.replace("/suite/desktop.html?app=chat&shell=desktop&preview=all");
     }
 

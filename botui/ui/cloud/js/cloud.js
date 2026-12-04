@@ -1,14 +1,11 @@
 const API_BASE = '/api/cloud';
 
-// ── Configurable URLs (override via env or build step) ──
 const CLOUD_CONFIG = {
   baseUrl: 'https://generalbots.org',
   contactUrl: 'https://generalbots.org/contact',
   docsUrl: 'https://docs.generalbots.org',
 };
 
-// #2812 — one-time fragment handoff; a bearer token never enters a query
-// string. The state cookie is cleared on first read, so a replayed URL fails.
 var GB_SSO_KEY = 'gb_sso_state';
 function gbConsumeSso(state, ts) {
   var raw = null, h = location.hostname;
@@ -28,7 +25,6 @@ function gbConsumeSso(state, ts) {
     try { localStorage.setItem('management_token', tok); localStorage.setItem('management_email', f.get('email') || ''); localStorage.setItem('management_name', f.get('name') || ''); } catch (_) {}
     changed = true;
   }
-  // Legacy ?token= links are scrubbed but never trusted for authentication.
   ['token', 'email', 'name', 'gb_token', 'gb_state', 'gb_ts'].forEach(function (k) { if (u.searchParams.has(k)) { u.searchParams.delete(k); changed = true; } });
   if (u.hash) { u.hash = ''; changed = true; }
   if (changed) window.history.replaceState({}, '', u.pathname + u.search);
@@ -54,8 +50,6 @@ const SVG = {
 };
 
 
-// ── Shell mount: pages declare only <main class="mgmt-main">; the wrapper is
-//    created here so the layout structure lives in one place, not in 19 pages. ──
 function ensureShell() {
   let shell = document.querySelector('.mgmt-shell');
   if (shell) return shell;
@@ -68,11 +62,10 @@ function ensureShell() {
   return shell;
 }
 
-// ── Sidebar: loaded from /cloud/partials/sidebar.html (single source of truth) ──
 async function loadSidebar() {
   const shell = ensureShell();
   if (!shell) return;
-  if (shell.querySelector('.mgmt-sidebar')) return; // already present
+  if (shell.querySelector('.mgmt-sidebar')) return;  
 
   try {
     const res = await fetch('/cloud/partials/sidebar.html');
@@ -80,16 +73,14 @@ async function loadSidebar() {
     if (html) {
       const temp = document.createElement('div');
       temp.innerHTML = html;
-      // Insert all sidebar partial children (menu FAB, backdrop, sidebar nav)
       Array.from(temp.children).forEach(child => shell.insertBefore(child, shell.firstChild));
       const sidebar = shell.querySelector('.mgmt-sidebar');
       if (!sidebar && temp.firstElementChild) shell.insertBefore(temp.firstElementChild, shell.firstChild);
       initMobileSidebar();
     }
-  } catch (_) { /* sidebar unavailable, page still works */ }
+  } catch (_) {   }
 }
 
-// Mobile floating menu button: toggles the off-canvas sidebar + backdrop
 function initMobileSidebar() {
   const fab = document.getElementById('mgmt-menu-fab');
   const sidebar = document.getElementById('mgmt-sidebar');
@@ -132,7 +123,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const email = localStorage.getItem('management_email') || '';
     const isAdmin = localStorage.getItem('management_is_admin') === 'true';
 
-    // Fill user email + avatar
     const emailEl = document.getElementById('sidebar-email');
     if (emailEl) emailEl.textContent = email;
 
@@ -145,7 +135,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const userEmail = document.getElementById('user-email');
     if (userEmail) userEmail.textContent = email;
 
-    // Show logout button
     const logoutBtn = document.getElementById('sidebar-logout');
     if (logoutBtn) logoutBtn.style.display = '';
     const signupBtn = document.getElementById('sidebar-signup');
@@ -154,7 +143,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { loadDashboardOrgs(token).catch(() => {}); } catch (_) { window.gbLogError ? gbLogError(_, "initNavActive") : console.error("initNavActive", _); }
     try { loadDashboardPlans(token).catch(() => {}); } catch (_) { window.gbLogError ? gbLogError(_, "initNavActive") : console.error("initNavActive", _); }
 
-    // Check super-admin status from server
     try {
       const res = await fetch(`${API_BASE}/organizations`, {
         headers: { 'Authorization': `Bearer ${token}` },
@@ -172,7 +160,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     } catch (_) { window.gbLogError ? gbLogError(_, "initNavActive") : console.error("initNavActive", _); }
   } else {
-    // Anonymous: show sign-up prompt in sidebar
     const emailEl = document.getElementById('sidebar-email');
     if (emailEl) emailEl.textContent = gbT('cloud-anon-browse', 'Browse anonymously');
     const avatarEl = document.getElementById('sidebar-avatar');
@@ -182,8 +169,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const signupBtn = document.getElementById('sidebar-signup');
     if (signupBtn) signupBtn.style.display = '';
 
-    // Anonymous: invite to create an account on account pages — content stays
-    // visible for browsing (same pattern as the organizations page)
     const isAccountPage = location.pathname.match(/^\/(dashboard|services|invoices|payment-cards|profile|settings|organizations|machines|print3d|llm|domains)(\/|$)/);
     if (isAccountPage) {
       const main = document.querySelector('.mgmt-main');
@@ -320,7 +305,6 @@ function doLogout() {
   sessionStorage.setItem('gb-signed-out', 'true');
   window.location.href = '/';
 }
-/* escapeHtml comes from /cloud/js/gb-shared.js (loaded before this file). */
 function getToken() { return localStorage.getItem('management_token'); }
 function isAuthenticated() {
   return !!getToken();
@@ -329,10 +313,6 @@ function isAuthenticated() {
 function requireAuth() {
   let t = getToken();
   if (!t) {
-    // Anonymous browsing allowed — return null instead of redirecting.
-    // On localhost, devAutoLogin runs in background to get a real token
-    // for subsequent page navigations. No reload needed — the token
-    // persists in localStorage and is picked up on next page load.
     if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
       if (sessionStorage.getItem('gb-signed-out') !== 'true') {
         devAutoLogin();
@@ -356,11 +336,9 @@ async function devAutoLogin() {
       localStorage.setItem('management_token', data.token);
       localStorage.setItem('management_email', data.email || 'admin@localhost');
     }
-  } catch (_) { /* silent */ }
+  } catch (_) {   }
 }
 
-// Self-healing fetch: re-authenticate on stale/expired tokens (401) and retry once.
-// In production, stale tokens redirect to the login server instead.
 async function cloudFetch(url, options) {
   options = options || {};
   const attempt = async (allowRetry) => {
@@ -380,8 +358,6 @@ async function cloudFetch(url, options) {
         token = getToken();
         if (token) return attempt(false);
       } else if (hadToken) {
-        // Expired session: re-authenticate. Never-logged-in users browse
-        // anonymously and are invited via the CTA banner instead.
         const loginUrl = (window.GB_LOGIN_URL || '/login') + '?return=' + encodeURIComponent(location.pathname + location.search);
         window.location.href = loginUrl;
         return res;
@@ -392,7 +368,6 @@ async function cloudFetch(url, options) {
   return attempt(true);
 }
 
-// ── Calculator: scroll to calc-panel if on store page, else navigate to store ──
 function openCalculator() {
   var p = window.location.pathname;
   if (p === '/store' || p.indexOf('/store/') === 0) {
@@ -401,10 +376,9 @@ function openCalculator() {
   }
   window.location.href = '/store';
 }
-function calcUpdate() { /* defined in 02_calc.js */ }
-function submitCalculator() { /* defined in 02_calc.js */ }
+function calcUpdate() {   }
+function submitCalculator() {   }
 
-// ── Toast notification system ──
 function showToast(message, type) {
   type = type || 'info';
   let container = document.getElementById('cloud-toast');

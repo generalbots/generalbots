@@ -1,29 +1,10 @@
 "use strict";
 
-/* Agent Skills packages in Settings (#1681) and the learning loop (#3099).
-
-   Two API surfaces feed one card:
-   - /api/sources/skills           — installed packages, with agent_authored.
-   - /api/sources/skills/learned   — the agent-authored ones, with the version
-                                     and the run id each came from.
-
-   This module owns the shared helpers, the list and the import/enable/disable/
-   delete actions. The learned half — the agent-authored badge, the line-level
-   diff and the accept flow — lives in the sibling settings-skills-learned.js,
-   loaded at the end of this file so the card keeps working when it is absent.
-
-   A deep link (app://settings?section=integrations&skill_id=…) focuses one
-   skill, either as the gb:deep-link event or as a query parameter, and a
-   learned skill opens its review panel directly.
-
-   Packages are data; the imported instructions are advertised as guidance and
-   never executed. */
 
 (function (ns) {
   var BASE = "/api/sources/skills";
   var LEARNED = BASE + "/learned";
 
-  // Shared with the sibling: learned entries by id and the open review panel.
   var state = { learned: {}, openId: "" };
 
   function t(key, fallback, params) {
@@ -79,7 +60,6 @@
     node.setAttribute("aria-atomic", "true");
   }
 
-  /// One JSON request. A 2xx body with `ok: false` is an error payload.
   function request(url, options) {
     var settings = options || {};
     return fetch(url, {
@@ -105,7 +85,6 @@
     return edition === "os";
   }
 
-  /* ——— loaded data ——————————————————————————————————————————————— */
 
   var load = function load() {
     var list = document.getElementById("settings-skills-list");
@@ -165,15 +144,11 @@
       });
   };
 
-  /* ——— rendering ——————————————————————————————————————————————— */
 
   function render(skills, learnedCount) {
     var list = document.getElementById("settings-skills-list");
     if (!list) return;
     list.setAttribute("aria-busy", "false");
-    // An open review panel survives a re-render: the reviewer typed into its
-    // draft and the list must not throw that away. The node is detached and
-    // re-attached, so its listeners and its text stay.
     var panel = state.openId
       ? document.getElementById("settings-skill-review-" + state.openId)
       : null;
@@ -193,14 +168,9 @@
     } else {
       list.innerHTML = skills.map(row).join("");
     }
-    // The learned controls are only mounted once the sibling module answered;
-    // without it the list degrades to the plain package surface.
     if (ns.learned && typeof ns.learned.mount === "function") {
       ns.learned.mount(list);
     }
-    // #1884 — same split as MCP: status + deep link where the app can open,
-    // embedded controls only in the OS edition. Review stays: the diff it opens
-    // is how a learned skill is accepted, and a chat deep link focuses it.
     if (!embeddedEdition()) {
       list
         .querySelectorAll(".settings-skill-toggle, .settings-skill-remove")
@@ -273,7 +243,6 @@
     );
   }
 
-  /* ——— write actions ———————————————————————————————————————————— */
 
   function toggleSkill(id, enabled) {
     return request(
@@ -365,7 +334,6 @@
       });
   }
 
-  /* ——— events ——————————————————————————————————————————————————— */
 
   function bind() {
     var list = document.getElementById("settings-skills-list");
@@ -385,13 +353,11 @@
         toggleSkill(id, enabled);
         return;
       }
-      // The review panel renders Remove too and lives inside this list.
       var remove = event.target.closest(".settings-skill-remove");
       if (remove) {
         removeSkill(remove.getAttribute("data-skill"));
       }
     });
-    // A deep link may focus one skill: app://settings?section=integrations&skill_id=…
     document.addEventListener("gb:deep-link", function (event) {
       var detail = (event && event.detail) || {};
       if (detail.appId !== "settings") return;
@@ -403,7 +369,6 @@
     });
   }
 
-  /// Rows of the last render, so a deep link finds the skill it names.
   var lastRows = [];
 
   function loadLearnedModule() {

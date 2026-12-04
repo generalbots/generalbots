@@ -1,15 +1,4 @@
 "use strict";
-/* #2548 — honest per-contact revenue-attribution panel for the CRM
- * Campaigns view. Self-contained plain-script IIFE (no build, no ES module,
- * no CDN). It reads the existing, read-only
- * GET /api/crm/revenue/attribution endpoint and never invents a number: a
- * missing API, a failed request or a null money field renders an explicit
- * "unavailable" state instead of zeros or made-up rows.
- *
- * Inert when the CRM window is absent. Tolerates HTMX window re-targeting by
- * re-mounting a missing panel on swap/deep-link events and by keeping all
- * delegated handlers on `document`. Uses only existing i18n keys with English
- * gbT fallbacks — it adds no catalog key and touches no existing CRM module. */
 (function () {
     var PANEL_ID = "crm-revenue-attribution-panel";
     var STYLE_ID = "crm-revenue-attribution-style";
@@ -46,8 +35,6 @@
         return "";
     }
 
-    /* The CRM app lives in the desktop shell. Without it there is nothing to
-     * decorate, so the script is a strict no-op (no style, no DOM, no fetch). */
     function findHost() {
         var app = document.querySelector(APP_SELECTOR);
         if (!app) return null;
@@ -131,8 +118,6 @@
         setStatus(panel, tr("crm-loading", "Loading…"), "loading");
     }
 
-    /* Format only numbers the API actually supplied. An absent or non-finite
-     * amount becomes an honest "no data" label, never 0. */
     function formatAmount(value, currency) {
         if (value === null || value === undefined || value === "") {
             return tr("label-no-data", "No data available");
@@ -144,7 +129,6 @@
             try {
                 return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(number);
             } catch (error) {
-                /* Unknown currency code — fall through to a plain amount. */
             }
         }
         return (cur ? cur + " " : "") + String(number);
@@ -166,10 +150,6 @@
         };
     }
 
-    /* Real endpoint shape: aggregate touches, each carrying `source`. Group
-     * them into one row per contact/address; money stays "no data" because a
-     * touch carries no amount. Explicit row arrays (if a newer API returns
-     * them) take precedence and may carry their own amount. */
     function rowsFromTouches(touches) {
         var grouped = {};
         var order = [];
@@ -297,8 +277,6 @@
         });
     }
 
-    /* `force` = user pressed Refresh; `reload` = fresh script instance or a
-     * re-mounted panel after an HTMX swap, so cached data is not trusted. */
     function mount(force, reload) {
         var host = findHost();
         if (!host) return;
@@ -340,7 +318,5 @@
         window[BOUND_KEY] = true;
         bindListeners();
     }
-    /* A freshly executed script can never rely on module state from a previous
-     * window instance, so the first mount always performs a real fetch. */
     mount(false, true);
 })();

@@ -1,4 +1,3 @@
-// Single owner of document.documentElement's data-theme; other modules subscribe.
 const ThemeManager = (() => {
   const STORAGE_KEY = "gb-theme";
   const LIGHT_ID = "light";
@@ -9,7 +8,6 @@ const ThemeManager = (() => {
   let subscribers = [];
   let mediaQuery = null;
 
-  // Bot ID to theme mapping (config.csv theme-base)
   const botThemeMap = { default: "default", cristo: "typewriter", salesianos: "light" };
 
   function getCurrentBotId() {
@@ -53,7 +51,6 @@ const ThemeManager = (() => {
     { id: "xtreegold", name: "XTree", file: "xtreegold.css" },
   ];
 
-  // scheme helpers are state-free; only this module writes data-theme.
   const scheme = window.GBThemeScheme || {
     sync: () => {}, watch: () => {}, clearInline: () => {}, bridge: () => {},
   };
@@ -68,7 +65,6 @@ const ThemeManager = (() => {
     syncColorScheme();
   }
 
-  /* Read one key. */
   function storedPreference() {
     let value = null;
     try {
@@ -84,7 +80,7 @@ const ThemeManager = (() => {
         }
         if (value) localStorage.setItem(STORAGE_KEY, value);
       }
-    } catch (e) { /* storage unavailable */ }
+    } catch (e) {   }
     if (VALID_PREF[value] || known(value)) return value;
     return SYSTEM;
   }
@@ -98,8 +94,6 @@ const ThemeManager = (() => {
   }
 
   function resolve(pref) {
-    // A named theme id is already a concrete choice — never collapse it to
-    // SYSTEM just because it is not one of the three preference keywords.
     if (known(pref)) return pref;
     if (!VALID_PREF[pref]) return SYSTEM;
     if (pref === SYSTEM) return osDark() ? DARK_ID : LIGHT_ID;
@@ -107,10 +101,9 @@ const ThemeManager = (() => {
     return LIGHT_ID;
   }
 
-  /* The preference is one key. */
   function setPreference(pref) {
     const value = VALID_PREF[pref] || known(pref) ? pref : SYSTEM;
-    try { localStorage.setItem(STORAGE_KEY, value); } catch (e) { /* */ }
+    try { localStorage.setItem(STORAGE_KEY, value); } catch (e) {   }
     loadTheme(resolve(value));
   }
 
@@ -122,8 +115,6 @@ const ThemeManager = (() => {
     }
     applyThemeId(theme.id);
     const old = document.getElementById("theme-css");
-    // #2933 — repeated init() calls must not remove and re-fetch the stylesheet
-    // (each load re-ran the bridge after a full-document style resolution).
     if (theme.file && old && old.getAttribute("data-gb-theme-id") === theme.id) {
       currentThemeId = theme.id;
       updateDropdown();
@@ -140,12 +131,7 @@ const ThemeManager = (() => {
     link.rel = "stylesheet";
     link.href = `/suite/public/themes/${theme.file}?v=3`;
     link.setAttribute("data-gb-theme-id", theme.id);
-    // Keep the outgoing stylesheet applied until the new one has loaded, then
-    // hand over its id so the onload guard below targets this link.
     if (old) old.removeAttribute("id");
-    // #2933 — the stylesheet's load event already guarantees style resolution;
-    // the old 50 ms timer only delayed the batched read/compute/write bridge
-    // onto a later task and left the newly loaded theme unbridged for 50 ms.
     link.id = "theme-css";
     link.onload = () => {
       if (document.getElementById("theme-css") !== link) return;
@@ -230,7 +216,6 @@ const ThemeManager = (() => {
     }
   }
 
-  // Read-only cache of server customizations; never supplies a theme choice.
   function loadSavedTheme() {
     const botId = getCurrentBotId();
     let saved = null;
@@ -255,7 +240,7 @@ const ThemeManager = (() => {
       mediaQuery.addEventListener("change", () => {
         if (storedPreference() === SYSTEM) loadTheme(resolve(SYSTEM));
       });
-    } catch (e) { /* matchMedia or addEventListener not supported */ }
+    } catch (e) {   }
   }
 
   scheme.watch();

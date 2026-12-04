@@ -1,28 +1,3 @@
-/**
- * #2925 — deterministic static coverage for desktop-only Drive surfaces.
- *
- * On a cloud/multi-tenant host (`no_security:false`, `shell_mode:false`) Drive
- * must not advertise Home / Connected / Removable, and must not issue the OS /
- * connector probes those surfaces own. The authoritative capability is the
- * /api/product config already consumed by isDesktopLocal(); no host, port or
- * URL heuristics are allowed. Desktop-local must keep every surface intact.
- *
- * Probes (source assertions only — no server, browser, cargo or i18n change):
- *   (a) Home and Connected ship hidden in drive.html markup (no first-paint flash);
- *   (b) isDesktopLocal() reads product flags, never host/port/URL;
- *   (c) 99_init.js reveals both tabs only under the gate and re-applies on the
- *       async `gb-product-config` event, while keeping the shell bindings;
- *   (d) 12_removable.js guards panel creation, poll and eject, with a late-config
- *       retry and the exported desktop API preserved;
- *   (e) 11_external.js guards `/connections` and keeps the consent/scope literals;
- *   (f) no Drive module contains the LAN-exposure probe or an unguarded OS/connector
- *       URL, and the runner requires this guard.
- *
- * NON-VACUITY: every span is proved non-empty before its absence checks run.
- * Reverting any one of the shipped changes makes the matching case FAIL.
- * GB_DRIVE_GATE_PROBE_ROOT can point at a /tmp copy for the mutation probe
- * without touching the repository.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -86,7 +61,6 @@ h.staticTest("#2925 Home and Connected ship hidden before first paint", function
     h.assert(tag.indexOf("display:none") !== -1 || /\shidden(\s|>)/.test(tag),
       "desktop-only tab not hidden in markup :: " + tag);
   });
-  // Cloud has no OS/network shell tabs in Drive's own markup either.
   absent(html, "/api/os/", "drive.html must not probe OS endpoints");
 });
 
@@ -143,7 +117,6 @@ h.staticTest("#2925 external loader never requests /connections on cloud", funct
   h.assert(src.length > 5000, "non-vacuity: 11_external.js must be substantial");
   var loadFn = span(src, "async function loadExternalTab() {", "async function browseExternalProvider(");
   guardedBefore(loadFn, 'extApiRequest("/connections")', "connector listing");
-  // Desktop consent/scope behaviour pinned by the GB7 guard stays intact.
   ["showConnectorConsent", "requested_scopes", "scope_descriptions", "Granted scopes",
     "Visibility:", "consented_at"].forEach(function (literal) {
     contains(src, literal, "desktop connector literal removed: " + literal);

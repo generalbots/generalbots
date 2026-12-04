@@ -1,8 +1,4 @@
 "use strict";
-/**
- * dev/fixtures.js - Sample activity events matching the server contract.
- * Loaded only with ?fixtures=1.
- */
 (function () {
     if (!/[?&]fixtures=1/.test(location.search)) return;
     var A = window.GBAssistant;

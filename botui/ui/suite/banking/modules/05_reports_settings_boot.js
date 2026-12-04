@@ -1,9 +1,7 @@
-/* Banking app — module 5/5: reports, settings, helpers and boot (split from banking/banking.js for #1731) */
 
 (function (app) {
 'use strict';
 Object.assign(app, {
-    // ---------------- Reports ----------------
     async loadReports() {
         try {
             const data = await this.api('/api/banking/reports');
@@ -41,7 +39,6 @@ Object.assign(app, {
         } catch (e) { this.toast('Failed: ' + e.message); }
     },
 
-    // ---------------- Settings ----------------
     async loadSettings() {
         try {
             this.state.settings = await this.api('/api/banking/settings');
@@ -79,7 +76,6 @@ Object.assign(app, {
         } catch (e) { this.toast('Reset failed: ' + e.message); }
     },
 
-    // ---------------- Helpers ----------------
     viewTransaction(id) {
         const tx = this.state.transactions.find(t => t.id === id);
         if (tx) this.toast('Transaction ' + id + ': ' + (tx.description || ''));

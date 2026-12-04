@@ -1,5 +1,4 @@
 "use strict";
-/* Template gallery and content-control inspector dialogs (#2427). */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;

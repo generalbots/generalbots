@@ -1,8 +1,4 @@
 "use strict";
-/* Sheet advanced module: 24_a11y_checker — workbook accessibility report (#2493).
-   Reports merged cells, colour-only conditional formats, images without alt
-   text and missing header rows. Pure helpers stay DOM-free for offline tests.
-   Loaded last so every other module is available. */
 
 (function () {
   function t(key, fallback, params) {
@@ -73,7 +69,6 @@
     return !dataBelow || rowZero;
   }
 
-  // Pure, defensive: a malformed worksheet is logged and skipped, never thrown.
   function collectFindings(workbook, sheetIndex) {
     var findings = [];
     var book = asObject(workbook);

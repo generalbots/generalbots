@@ -1,14 +1,5 @@
 "use strict";
 
-// GB Calculator Engine: safe arithmetic expression evaluator shared by the
-// calculator widget and the Calculator app. Tokenizer + shunting-yard +
-// RPN evaluation; no eval/Function construction. Supports + - * / ^, unary
-// minus, parentheses, postfix percent and factorial, constants (pi, e),
-// functions (sin cos tan asin acos atan sqrt ln log abs exp floor ceil round)
-// and implicit multiplication for forms like 2(3+1) or 2pi. Percent is a
-// strict divide-by-100 postfix; non-finite results (e.g. 1/0) raise errors.
-//
-// Angle unit: trig functions accept {angle:"deg"} in options (default rad).
 
 (function () {
   if (window.GBCalcEngine) return;
@@ -39,7 +30,6 @@
       if (isDigit(ch) || ch === ".") {
         var start = i;
         while (i < src.length && (isDigit(src[i]) || src[i] === ".")) i++;
-        // Scientific notation: 1.2e3 (only when e is followed by digits/sign).
         if (
           src[i] === "e" &&
           (isDigit(src[i + 1]) ||
@@ -93,8 +83,6 @@
     return tokens;
   }
 
-  // Insert implicit multiplication between number/')'/postfix and a value
-  // starter ('(', number, constant or function).
   function withImplicitMultiplication(tokens) {
     var out = [];
     for (var i = 0; i < tokens.length; i++) {
@@ -203,7 +191,6 @@
     }
     if (name === "u-") { var v = pop(); stack.push(-v); return; }
     if (name === "!") { var f = pop(); stack.push(factorial(f)); return; }
-    // Percent is a plain divide-by-100 postfix (strict semantics).
     if (name === "%") { var p = pop(); stack.push(p / 100); return; }
     var b = pop();
     var a = pop();
@@ -261,8 +248,6 @@
     return evaluateRpn(toRpn(tokens), opts);
   }
 
-  // Human-friendly formatting: up to 12 significant digits, trailing zeros
-  // trimmed, exponential notation for extreme magnitudes.
   function format(value) {
     if (typeof value !== "number" || !isFinite(value)) return String(value);
     var abs = Math.abs(value);

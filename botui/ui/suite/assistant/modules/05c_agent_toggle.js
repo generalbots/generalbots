@@ -1,17 +1,8 @@
 "use strict";
-/**
- * 05c_agent_toggle.js — Agent mode toggle in the composer.
- *
- * Off by default: the assistant answers from its knowledge and the API
- * command catalog. When turned on, the assistant can run commands in an
- * isolated workspace on this computer (requires WSL2 + Incus on Windows).
- * The state is remembered per conversation in localStorage.
- */
 (function () {
     var A = window.GBAssistant;
     var STORAGE_PREFIX = "gb-agent-mode:";
 
-    /* ---- persistence (per conversation) ---- */
     function storageKey() {
         var sid = A.currentSessionId || A.sessionId || "global";
         return STORAGE_PREFIX + (A.botName || "default") + ":" + sid;
@@ -21,21 +12,18 @@
         try {
             var raw = localStorage.getItem(storageKey());
             if (raw === "true") { return true; }
-        } catch (e) { /* private window */ }
+        } catch (e) {   }
         return false;
     }
 
     function writeStored(value) {
         try { localStorage.setItem(storageKey(), value ? "true" : "false"); }
-        catch (e) { /* */ }
+        catch (e) {   }
     }
 
-    /* ---- availability ---- */
     function backendAvailable() {
         var cfg = A.productConfig;
         if (!cfg) { return false; }
-        /* The server reports agent_backend_unavailable as null when the
-           backend is usable, or a reason string when it is not. */
         var reason = cfg.agent_backend_unavailable;
         return reason === null || reason === undefined;
     }
@@ -46,12 +34,9 @@
         return cfg.agent_backend_unavailable || null;
     }
 
-    /* ---- UI ---- */
     function createToggle(containerId) {
         var container = document.getElementById(containerId);
         if (!container) { return null; }
-        /* The toggle goes in the .gb-composer-row (or the footer row in the
-           empty-state card), next to the model picker. */
         var row = container.querySelector(".gb-engine-toggles");
         if (!row) { return null; }
 
@@ -61,7 +46,6 @@
         btn.setAttribute("aria-pressed", "false");
         btn.title = A.t("assistant.agent-label", "Agente");
 
-        /* Icon: a simple terminal/command prompt glyph */
         btn.innerHTML =
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" ' +
             'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
@@ -81,7 +65,6 @@
         return btn;
     }
 
-    /** Is the selected model a subscription agent? */
     function impliedByModel() {
         return /^sub:/.test(A.selectedModel || "");
     }
@@ -93,8 +76,6 @@
         btn.setAttribute("aria-pressed", on ? "true" : "false");
         btn.classList.toggle("gb-agent-on", on);
         btn.classList.toggle("gb-agent-locked", locked);
-        /* Held on by the chosen agent: it stays a live, focusable control
-           that explains itself on click. Only a missing backend disables it. */
         btn.disabled = locked && !backendAvailable();
         if (locked && !btn.disabled) { btn.setAttribute("aria-disabled", "true"); }
         else { btn.removeAttribute("aria-disabled"); }
@@ -106,7 +87,6 @@
             : A.t("assistant.agent-off-tip", "Agente desativado: o assistente responde apenas com texto");
     }
 
-    /* ---- hint shown when the held-on switch is pressed ---- */
     var hint = null;
     var hintTimer = 0;
 
@@ -147,7 +127,6 @@
         hint.setAttribute("role", "tooltip");
         hint.textContent = text;
         document.body.appendChild(hint);
-        /* Client coordinates are divided by the app zoom: left/top are CSS pixels. */
         var zoom = window.GBZoom ? window.GBZoom.factor() : 1;
         var r = btn.getBoundingClientRect();
         var w = hint.offsetWidth, h = hint.offsetHeight;
@@ -157,7 +136,6 @@
         if (y < 8) { y = Math.min(vh - h - 8, r.bottom / zoom + 8); hint.classList.add("gb-agent-hint--below"); }
         hint.style.left = x + "px";
         hint.style.top = y + "px";
-        /* The pointer of the bubble sits over the switch's track. */
         var track = btn.querySelector(".gb-toggle-track") || btn;
         var tr = track.getBoundingClientRect();
         hint.style.setProperty("--gb-hint-arrow", Math.max(10, Math.min(w - 10, (tr.left + tr.width / 2) / zoom - x)) + "px");
@@ -168,9 +146,7 @@
         document.addEventListener("pointerdown", onHintPointer, true);
     }
 
-    /* ---- init ---- */
     A.initAgentToggle = function () {
-        /* The toggle is only meaningful when the server compiled agent-vm. */
         var features = A.compiledFeatures || [];
         var hasFeature = features.indexOf("agent-vm") !== -1;
         if (!hasFeature) { return; }
@@ -182,8 +158,6 @@
         var emptyBtn = createToggle("gbComposerCardEmpty") ?
             document.querySelector("#gbComposerCardEmpty .gb-agent-toggle") : null;
 
-        /* When the backend is not available, show the reason on click
-           instead of toggling. */
         function handleClick(e) {
             if (impliedByModel()) { showLockedHint(e.currentTarget); return; }
             if (typeof A.agentRuntimeReady === "function" && !A.agentRuntimeReady()) {
@@ -216,17 +190,11 @@
         }
     };
 
-    /* Called from the refusal card's "Ligar Agente" action so the
-       person can turn the agent on without reaching the toggle.
-       Writes the value to storage and syncs the UI. */
     A.setAgentEnabled = function (value) {
         writeStored(!!value);
         A.syncAgentToggle();
     };
 
-    /* Called when switching conversations so the toggle reflects the
-       stored state for the new conversation. Also called after model
-       selection changes so the implied-on rule is re-evaluated. */
     A.syncAgentToggle = function () {
         var stored = readStored();
         A.agentEnabled = impliedByModel() || stored;

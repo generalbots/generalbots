@@ -1,15 +1,3 @@
-/**
- * Deterministic vm sandbox for two real shipped Slides modules.
- *
- * MODULES are loaded UNMODIFIED:
- *   01_state.js  constants + SlideCanvas shell (no auto-run DOM binding)
- *   13_delta.js  incremental-save / gb-doc-delta op application
- *
- * Stubs cover window/document/fetch/timers/console with a synchronous
- * thenable so every promise chain settles inside the same test tick. No
- * production logic is reimplemented: fixtures only feed real shipped code and
- * observe the calls it makes.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -19,7 +7,6 @@ var MODULES = [
   "slides/modules/13_delta.js",
 ];
 
-/** A thenable that settles synchronously; `failed` propagates to .catch(). */
 function thenable(value, failed) {
   var isFailed = failed === true;
   return {
@@ -48,10 +35,6 @@ function defaultResponse() {
   };
 }
 
-/**
- * Fresh sandbox. `options.response` may simulate an HTTP failure;
- * `options.nodes` seeds document.getElementById results.
- */
 function fixture(options) {
   options = options || {};
   var calls = { fetch: [], refresh: [], toast: [], registered: [], listeners: [] };
@@ -97,7 +80,6 @@ function fixture(options) {
   };
 }
 
-/** Parse the JSON body of the Nth recorded fetch call. */
 function bodyAt(fx, index) {
   var raw = fx.calls.fetch[index].opts.body;
   return JSON.parse(raw);

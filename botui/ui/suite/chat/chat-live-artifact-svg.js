@@ -1,30 +1,9 @@
-/* #2005 — incremental SVG engine behind the live drawing preview.
- *
- * The model streams a fenced ```svg block token by token. Re-parsing the whole
- * document on every chunk (the #1693 iframe behaviour) can only produce a
- * static picture at the end, so this module keeps a persistent surface and
- * appends only what finished:
- *
- *   tokenize   → scans complete tags, holding back an unterminated tail
- *   buildTree  → elements still streaming keep `end = -1`
- *   render     → closed subtrees are appended once; an open wrapper is created
- *                once and receives its children as they complete
- *   animateIn  → each new node draws itself in (dash draw-on for stroked
- *                paths, fade+scale for shapes and text)
- *
- * Generated markup is inserted into the suite document, so `sanitize` strips
- * scripts, inline handlers, foreignObject and external references first.
- */
 "use strict";
 
 window.GBLiveSvg = window.GBLiveSvg || (function () {
   var SVG_NS = "http://www.w3.org/2000/svg";
 
-  /* ------------------------------------------------------------- tokenizer */
 
-  // Scans one markup token at `at`. Returns null when the token has not fully
-  // streamed yet (an unterminated tag or comment), which is what keeps a
-  // half-written <rect x="1 during the stream from being rendered.
   function scanTag(s, at) {
     if (s.charAt(at) !== "<") return null;
     if (s.slice(at, at + 4) === "<!--") {
@@ -49,7 +28,6 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
       i++;
     }
     if (!name) return null;
-    // Quotes matter: an attribute may legitimately contain ">".
     var quote = null;
     for (; i < s.length; i++) {
       var ch = s.charAt(i);
@@ -78,7 +56,7 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
       }
       if (lt > i) tokens.push({ kind: "text", start: i, end: lt });
       var tag = scanTag(source, lt);
-      if (!tag) break; // incomplete tail: hold it back until more arrives
+      if (!tag) break;  
       if (tag.kind === "open") {
         tokens.push({
           kind: tag.selfClosing ? "self" : "open",
@@ -94,9 +72,6 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
     return tokens;
   }
 
-  // Turns the token list into a tree. `end` stays -1 while an element is still
-  // open, which is exactly the flag the renderer needs to decide "append the
-  // finished subtree" vs "create the wrapper and descend".
   function buildTree(tokens, source) {
     var root = { children: [] };
     var stack = [root];
@@ -119,10 +94,6 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
         for (var d = stack.length - 1; d > 0; d--) {
           if (stack[d].name === t.name) {
             stack[d].end = t.end;
-            // Pop the closed element itself: the next sibling belongs to its
-            // parent. Keeping it on the stack nested every following element
-            // inside the last closed one (a stripped <script> swallowed the
-            // rest of the scene).
             stack.length = d;
             break;
           }
@@ -139,12 +110,7 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
     return root;
   }
 
-  /* -------------------------------------------------------------- security */
 
-  // Generated markup is inserted into the suite document (never the iframe the
-  // HTML path uses), so it must carry no script, no inline handler and no
-  // network reference. innerHTML does not execute <script>, but on* handlers
-  // do fire, and hrefs can exfiltrate or phone home.
   function sanitize(markup) {
     return String(markup || "")
       .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
@@ -156,7 +122,6 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
       .replace(/(?:href|xlink:href)\s*=\s*("|')\s*(?:https?:)?\/\/[^"']*\1/gi, "");
   }
 
-  /* --------------------------------------------------------------- helpers */
 
   function createElementFromTag(openTag) {
     var tag = /^<\s*([a-zA-Z][\w:.-]*)/.exec(openTag);
@@ -166,10 +131,6 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
     return probe.firstElementChild || null;
   }
 
-  // An <svg> without a viewBox cannot be scaled: shrinking the element clips
-  // the drawing instead of resizing it (a 512px circle previewed as its top
-  // left quarter). Numeric width/height give the same box, so derive the
-  // missing viewBox from them.
   function ensureViewBox(root) {
     if (root.hasAttribute("viewBox")) return;
     var w = parseFloat(root.getAttribute("width"));
@@ -196,9 +157,6 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
     return added;
   }
 
-  // A whole closed subtree arrives as one markup slice; the badge must report
-  // the same number of parts it would have reported while streaming that
-  // subtree element by element. Structural wrappers are not parts.
   var STRUCTURAL = /^(g|svg|defs|symbol|marker|mask|pattern|clippath|lineargradient|radialgradient|style|title|desc|metadata)$/;
 
   function countDrawable(el) {
@@ -233,7 +191,7 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
           };
           return;
         }
-      } catch (e) { /* geometry with no measurable length falls back */ }
+      } catch (e) {   }
     }
     el.style.transformBox = "fill-box";
     el.style.transformOrigin = "center";
@@ -246,7 +204,6 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
     );
   }
 
-  /* --------------------------------------------------------------- renderer */
 
   function syncChildren(nodes, parentEl, prefix, state, source) {
     for (var i = 0; i < nodes.length; i++) {
@@ -270,34 +227,25 @@ window.GBLiveSvg = window.GBLiveSvg || (function () {
       }
       if (!node.name) continue;
       if (node.end >= 0) {
-        // Closed subtree.
         if (!state.applied[key]) {
           state.applied[key] = true;
           state.parts += appendMarkup(parentEl, source.slice(node.start, node.end));
           continue;
         }
-        // The container was already created while this element streamed open:
-        // its last children may have arrived in the same chunk as the closing
-        // tag, so finish them here instead of skipping the subtree.
         var open = state.containers[key];
         if (open) {
           syncChildren(node.children, open, key + ".", state, source);
         }
         continue;
       }
-      // Still streaming: create the wrapper, then fill its finished children.
       var wrap = state.containers[key];
       if (!wrap) {
         wrap = createElementFromTag(sanitize(node.openTag));
         if (!wrap) continue;
         parentEl.appendChild(wrap);
         state.containers[key] = wrap;
-        // A <g> is structural; popping it in would animate the whole scene
-        // twice. Its children animate individually instead.
         if (node.name !== "g") animateIn(wrap);
       }
-      // Remember the key: once this element closes it must not be appended a
-      // second time from its raw slice (that would duplicate the subtree).
       state.applied[key] = true;
       syncChildren(node.children, wrap, key + ".", state, source);
     }

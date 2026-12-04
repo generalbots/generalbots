@@ -1,13 +1,3 @@
-/**
- * Sheets print, reporting and scheduled delivery (#2438) — offline harness.
- * Run with: node botui/ui/suite/tests/webtest-sheet-reporting.js
- *
- * The six shipped reporting IIFEs (53..58) are read verbatim and executed in a
- * single shared `vm` context with stubbed window/document/localStorage/clock/
- * uid/gbT. No production logic is reimplemented: the namespaces under test are
- * the real ones the browser builds. DOM sentinels are code-like tokens so the
- * i18n hardcoded-literal scanner has nothing to report.
- */
 "use strict";
 
 var fs = require("fs");
@@ -71,8 +61,6 @@ function makeStorage() {
   };
 }
 
-/* Minimal DOM double: enough for createElement, appendChild, attribute reads,
- * focus, delegated listeners and the diagnostic selectors the modules use. */
 function makeDom() {
   var allNodes = [];
   var documentEvents = {};
@@ -200,8 +188,6 @@ function makeDom() {
   };
 }
 
-/* gbT stand-in: resolves the fallback and interpolates {name} placeholders so
- * fieldText/lineFor results are meaningful without shipping locale catalogs. */
 function gbT(key, fallback, params) {
   var out = fallback == null ? String(key) : String(fallback);
   if (params && typeof params === "object") {

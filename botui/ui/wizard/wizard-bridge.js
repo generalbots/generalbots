@@ -1,11 +1,3 @@
-/*
- * Bridge between the static wizard and the desktop shell (Tauri commands in
- * botapp/src/desktop/wizard.rs).
- *
- * The page must render with no botserver, no network and no Tauri runtime, so
- * every command has a deterministic in-memory fallback. The fallback is also
- * what the headless acceptance check (selftest.html) exercises.
- */
 (function () {
   "use strict";
 
@@ -36,11 +28,8 @@
 
   var listeners = {};
 
-  /* ---------------- in-browser harness (no Tauri) ---------------- */
 
   var now = function () { return Date.now(); };
-  /* ?slow=1 makes the in-memory bridge pause between install steps so the
-     headless harness can capture the install screen mid-progress. */
   var slowParam = false;
   try { slowParam = new URLSearchParams(location.search).get("slow") === "1"; } catch (e) {}
 
@@ -91,8 +80,6 @@
         reason: writable ? "" : "The folder is not writable. Choose another location."
       });
     },
-    /* Deterministic host report for the headless harness: everything the
-       desktop shell needs is present, so the installer starts as before. */
     hostCheck: function () {
       return Promise.resolve({
         platform: "linux",
@@ -142,9 +129,6 @@
       mock.completed = [];
       var comps = mock.context().components;
       var i = 0;
-      // Resolve only when the run is actually over. Returning immediately made
-      // the wizard jump to Finish before a single progress event could paint,
-      // which hid the install screen from the headless acceptance harness.
       return new Promise(function (resolve, reject) {
         mock.resolveProvision = resolve;
         mock.rejectProvision = reject;
@@ -275,7 +259,6 @@
       return Promise.resolve({ success: true, provider: provider });
     },
 
-    /* -- agent runtime mock -- */
     agentRuntimeStatus: function () {
       return Promise.resolve({
         state: "not_installed",
@@ -296,7 +279,6 @@
     agentRuntimeCancel: function () { return Promise.resolve(); }
   };
 
-  /* ---------------- public API ---------------- */
 
   var api = {
     isDesktop: isDesktop,
@@ -350,8 +332,6 @@
       return isDesktop ? invoke("wizard_reset_stack", { confirmation: confirmation }) : mock.resetStack();
     },
 
-    // #2689 — the opaque receipt is minted only after the native dialog, so
-    // clicking the button can never supply the confirmation itself.
     requestResetStackConfirmation: function () {
       return isDesktop
         ? invoke("request_reset_stack_confirmation")
@@ -419,7 +399,6 @@
       });
     },
 
-    /* -- agent runtime -- */
     agentRuntimeStatus: function () { return isDesktop ? invoke("agent_runtime_status") : mock.agentRuntimeStatus(); },
     agentRuntimeInstall: function () { return isDesktop ? invoke("agent_runtime_install") : mock.agentRuntimeInstall(); },
     agentRuntimeCancel: function () { return isDesktop ? invoke("agent_runtime_cancel") : mock.agentRuntimeCancel(); },

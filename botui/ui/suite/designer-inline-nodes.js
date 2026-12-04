@@ -11,7 +11,6 @@
             return node;
         }
 
-        // Render Node
         function renderNode(node) {
             const template = GBDesignerTemplates[node.type];
             const typeClass = node.type.toLowerCase().replace(/\s+/g, '-');
@@ -43,9 +42,6 @@
             nodeEl.style.top = node.y + 'px';
             nodeEl.innerHTML = `<div class="node-header ${typeClass}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">${getNodeIcon(node.type)}</svg>${node.type}${overflowBtn}</div><div class="node-body">${fieldsHtml}</div>${portsHtml}`;
 
-            // Pointer events with capture. Mouse drags immediately (desktop
-            // behaviour unchanged); touch nodes wait for a long press so a
-            // finger moving over the canvas pans instead of moving a node.
             nodeEl.style.touchAction = 'none';
             nodeEl.addEventListener('pointerdown', (e) => {
                 if (e.target.classList.contains('node-port') || !e.isPrimary) return;
@@ -75,7 +71,6 @@
                 }
             }
 
-            // Field change handlers
             nodeEl.querySelectorAll('.node-field-input, .node-field-select').forEach(input => {
                 input.addEventListener('change', (e) => {
                     node.fields[e.target.dataset.field] = e.target.value;
@@ -83,8 +78,6 @@
                 });
             });
 
-            // Port handlers for connections. Capture keeps pointerup on the
-            // source port; elementFromPoint resolves the actual target port.
             nodeEl.querySelectorAll('.node-port').forEach(port => {
                 port.style.touchAction = 'none';
                 let activePortPointer = null;
@@ -136,8 +129,6 @@
             return icons[type] || '<circle cx="12" cy="12" r="10"/>';
         }
 
-        // Node dragging — pointer capture keeps the gesture alive outside the
-        // node and works with both mouse and touch (#2419).
         function startNodeDrag(e, node, el) {
             const nodeEl = el || document.getElementById(node.id);
             if (!nodeEl) return;
@@ -173,7 +164,6 @@
             nodeEl.addEventListener('pointercancel', onUp);
         }
 
-        // Node selection
         function selectNode(id) {
             if (GBDesignerState.selectedNode) {
                 const prevEl = document.getElementById(GBDesignerState.selectedNode);
@@ -195,7 +185,6 @@
             updatePropertiesPanel();
         }
 
-        // Connections
         function startConnection(nodeId, portType) {
             GBDesignerState.isConnecting = true;
             GBDesignerState.connectionStart = { nodeId, portType };
@@ -209,7 +198,6 @@
                 return;
             }
 
-            // Only allow output to input connections
             if (GBDesignerState.connectionStart.portType === 'input' || portType !== 'input') {
                 GBDesignerState.isConnecting = false;
                 GBDesignerState.connectionStart = null;
@@ -268,7 +256,6 @@
             `;
         }
 
-        // Properties Panel
         function updatePropertiesPanel() {
             const content = document.getElementById('properties-content');
             const empty = document.getElementById('properties-empty');
@@ -324,13 +311,11 @@
             html += '</div>';
             content.innerHTML = html;
 
-            // Add change handlers
             content.querySelectorAll('.property-input:not([readonly]), .property-textarea').forEach(input => {
                 input.addEventListener('change', (e) => {
                     const n = GBDesignerState.nodes.get(e.target.dataset.node);
                     if (n) {
                         n.fields[e.target.dataset.field] = e.target.value;
-                        // Update node view
                         const nodeInput = document.querySelector(`#${n.id} [data-field="${e.target.dataset.field}"]`);
                         if (nodeInput) nodeInput.value = e.target.value;
                         saveToHistory();
@@ -339,7 +324,6 @@
             });
         }
 
-        // History (Undo/Redo)
         function saveToHistory() {
             const snapshot = {
                 nodes: Array.from(GBDesignerState.nodes.entries()).map(([id, node]) => ({...node})),
@@ -367,24 +351,20 @@
         window.redo = redo;
 
         function restoreSnapshot(snapshot) {
-            // Clear canvas
             document.getElementById('canvas-inner').innerHTML = '';
             GBDesignerState.nodes.clear();
             GBDesignerState.connections = [];
 
-            // Restore nodes
             snapshot.nodes.forEach(node => {
                 GBDesignerState.nodes.set(node.id, {...node});
                 renderNode(node);
             });
 
-            // Restore connections
             GBDesignerState.connections = [...snapshot.connections];
             updateConnections();
             updateStatusBar();
         }
 
-        // Keyboard Shortcuts
         function initKeyboardShortcuts() {
             document.addEventListener('keydown', (e) => {
                 if (e.ctrlKey || e.metaKey) {

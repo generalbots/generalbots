@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — parsed-grid preview, table-structure tags and the
- * per-cell provenance panel. Local-only rendering of a simulated parse. */
 
 (function () {
   var C = window.SheetIngestCore;

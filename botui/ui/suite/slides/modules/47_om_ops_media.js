@@ -1,7 +1,4 @@
 "use strict";
-/* Slides canvas object model — connectors, freeform, image and slide-size
- * mutations (#2430). Extends the single object created by 47_om_ops.js so every
- * operation shares the same one-checkpoint undo semantics. Pure logic, no DOM. */
 
 (function () {
   var OM = window.GBSlidesOM;

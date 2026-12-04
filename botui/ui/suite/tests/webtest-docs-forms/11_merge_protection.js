@@ -1,10 +1,3 @@
-/**
- * #2427 offline verification of the shipped mail-merge, dialog-shell,
- * signature/redaction, protection and boot modules (61..67). Pure helpers are
- * called directly; DOM-bound helpers run against the shared fake DOM. STATIC
- * checks document scope that the shipped code explicitly defers to a server or
- * a future implementation — they never fabricate a runtime result.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -14,7 +7,6 @@ var readFile = h.readFile;
 var loadForms = h.loadForms;
 var makeArticle = h.makeArticle;
 
-// ── Mail merge (61) ────────────────────────────────────────────────────
 
 var CSV = "name,email,note\r\nAda,ada@example.test,\"hello, world\"\r\n" +
   "Bob,bob@example.test,\"line \"\"quoted\"\"\"\r\n\r\n";
@@ -87,7 +79,6 @@ test("RUNTIME #2427: merge.load stores CSV, resets navigation and auto-maps", fu
   assert(f.window.localStorage.getItem(f.NS.docKey("state")) !== null, "state persisted");
 });
 
-// ── Dialog shell (62, 63) ─────────────────────────────────────────────
 
 test("RUNTIME #2427: dialog primitives emit data-i18n metadata, not baked text", function () {
   var f = loadForms();
@@ -140,7 +131,6 @@ test("RUNTIME #2427: template gallery dialog renders real template cards", funct
   assert(f.doc.body.querySelectorAll("[data-form-template]").length === 0, "close tears down the dialog");
 });
 
-// ── Signature, redaction and protection (65, 66) ──────────────────────
 
 test("RUNTIME #2427: signature preview escapes the signer and stays labelled", function () {
   var html = loadForms().NS.security.signaturePreview("<signer>");
@@ -227,7 +217,6 @@ test("RUNTIME #2427: protect banner is inserted before the article and removed a
   assert(f.doc.getElementById("docs-forms-protect-banner") === null, "banner removed on disable");
 });
 
-// ── Boot wiring (67) ───────────────────────────────────────────────────
 
 test("RUNTIME #2427: boot installs guards and delegates every forms action", function () {
   var f = loadForms();
@@ -255,7 +244,6 @@ test("RUNTIME #2427: boot installs guards and delegates every forms action", fun
   });
 });
 
-// ── Clearly-labelled STATIC guards for deferred / source-level scope ───
 
 test("STATIC #2427: production comments disclaim backend-only capabilities", function () {
   var state = readFile("docs/modules/58_forms_state.js");

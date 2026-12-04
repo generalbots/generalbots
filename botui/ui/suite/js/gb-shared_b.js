@@ -1,4 +1,3 @@
-/* Split from gb-shared.js for #2305 (450-line limit). */
 (function () {
   "use strict";
   var _I = window.__GBSharedInternal || {};
@@ -13,10 +12,7 @@
   var download = _I.download;
   var saveBlob = _I.saveBlob;
 
-  // Shared internals for split module (#2305).
   _I = window.__GBSharedInternal = window.__GBSharedInternal || {};
-  // Re-export what gb-shared_a.js (if loaded) provided, without referencing
-  // undeclared identifiers that would abort this module and break gbLog.
   ["escapeHtml","storeGet","copyText","printHtml","format","read","runtimeToken","token","headers","isDesktop","tauriInvoke","absoluteUrl","notify","anchorDownload","reportSaved","download","saveBlob"].forEach(function (k) {
     if (_I[k] == null) {
       try { if (typeof eval(k) !== "undefined") _I[k] = eval(k); } catch (_e) { window.gbLogError ? gbLogError(_e, "js") : console.error("js", _e); }
@@ -33,14 +29,6 @@
   download = download || _I.download;
   saveBlob = saveBlob || _I.saveBlob;
 
-  /* #2329 — suite-wide date/time/number formatters.
-   *
-   * Raw locale-formatting API calls outside formatter modules make the same
-   * record render differently per browser/collaborator. These helpers use the
-   * suite locale (gb-locale / i18n / navigator) and GBDateTime preferences by
-   * default; callers may pass explicit Intl options and/or locale overrides.
-   * Raw Intl formatting is intentionally centralized in formatter modules.
-   */
   function suiteLocale() {
     try {
       return (window.i18n && typeof window.i18n.getLocale === "function" && window.i18n.getLocale()) ||
@@ -134,7 +122,7 @@
 
   var _F = window.__GBSharedInternal = window.__GBSharedInternal || {};
   ["suiteLocale","toDate","resolveLocale","intlDateTime","gbFormatDate","gbFormatTime","gbFormatDateTime","gbFormatNumber","gbFormatCurrency"].forEach(function (k) {
-    try { if (typeof eval(k) !== "undefined") _F[k] = eval(k); } catch (_e) { /* formatter not loaded */ }
+    try { if (typeof eval(k) !== "undefined") _F[k] = eval(k); } catch (_e) {   }
   });
 
   function gbDebugEnabled() {
@@ -165,13 +153,6 @@
     isDebugEnabled: gbDebugEnabled,
   };
 
-  // #2301 — one way to report a failure that was caught. The suite used to
-  // have ~350 `catch (e) { window.gbLogError ? gbLogError(e, "error") : console.error("error", e); }` blocks: the error vanished, the UI silently did
-  // nothing, and nothing reached the server log. Every one of those now calls
-  // this, which logs once per context per 30 s (a failing poll or keystroke
-  // handler must not flood the console) and forwards to the client error
-  // reporter when it is loaded. Returns the error so `return gbLogError(...)`
-  // keeps the caller's flow.
   var reportedAt = {};
   var REPORT_WINDOW_MS = 30000;
 
@@ -233,9 +214,6 @@
   window.GBShared.formatNumber = gbFormatNumber;
   window.GBShared.formatCurrency = gbFormatCurrency;
   window.GBDownload = window.GBDownload || downloadKit;
-  // auth-service.js owns the rest of window.GBAuth; only add our two helpers.
   window.GBAuth = Object.assign(window.GBAuth || {}, auth);
-  // Legacy global used by few remaining call sites; a page-local declaration
-  // still hoists over this and wins, which is the pre-existing behaviour.
   if (typeof window.escapeHtml !== "function") window.escapeHtml = escapeHtml;
 })();

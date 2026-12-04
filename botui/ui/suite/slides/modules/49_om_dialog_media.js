@@ -1,7 +1,4 @@
 "use strict";
-/* Slides object model — media, link and slide-size dialog sections (#2430).
- * Registers into the shell created by 49_om_dialog.js. No hardcoded UI strings:
- * every label, placeholder and aria-label resolves through gbT. */
 
 (function () {
   var OM = window.GBSlidesOM;

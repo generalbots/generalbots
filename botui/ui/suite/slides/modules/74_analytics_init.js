@@ -1,7 +1,4 @@
 "use strict";
-/* Slides analytics (#2489) — layer 8, dialog entry points and toolbar wiring.
- * Two local-only buttons are added next to the delivery controls; the existing
- * share and presenter controls are left untouched. */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
   var bound = false;

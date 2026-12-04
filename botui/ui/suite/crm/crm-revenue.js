@@ -1,11 +1,3 @@
-/* #2548 — enhance the server-rendered revenue summary with the full typed
-   breakdown and honest handling of missing numbers. The no-JS fragment in
-   botcontacts/revenue/fragment.rs embeds the report as JSON; this script turns
-   it into readable lines. Every visible string goes through gbT with an
-   authored English fallback; only EXISTING catalog keys are used. Counts are
-   rendered as their own text nodes because the five crm-revenue-note-* catalog
-   entries carry no { $count } placeholder. "use strict" first, plain script,
-   no ES modules — matches the CRM app. */
 "use strict";
 (function () {
     var container = document.getElementById('crm-revenue-summary');
@@ -16,8 +8,6 @@
         return typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
     }
 
-    /* #2548 — machine-readable data_quality.notes -> existing catalog key,
-       authored fallback and (where the API reports one) the count field. */
     var NOTES = {
         unattributed_touches: {
             key: 'crm-revenue-note-unattributed',
@@ -44,8 +34,6 @@
         }
     };
 
-    /* A null metric is shown as N/A together with the note that explains why,
-       rather than as 0. Each nullable API field maps to its reason note. */
     var METRIC_REASON = {
         conversion_rate: 'no_deal_cohort',
         revenue_influenced: 'incomplete_deal_money',
@@ -60,8 +48,6 @@
         return node;
     }
 
-    /* Localized label + count in separate text nodes. The count is a number,
-       not a translatable string, so it never depends on a catalog placeholder. */
     function appendNote(desc, quality) {
         var line = document.createElement('p');
         line.className = 'crm-revenue-detail crm-revenue-note';
@@ -78,8 +64,6 @@
         container.appendChild(line);
     }
 
-    /* "N/A — reason": the unavailable label plus the matching note, reused
-       from the same NOTES table so wording stays identical to the notes list. */
     function appendUnavailable(metric, notesPresent) {
         var reasonCode = METRIC_REASON[metric];
         var line = document.createElement('p');
@@ -119,7 +103,6 @@
         var notesPresent = {};
         notes.forEach(function (code) { notesPresent[code] = true; });
 
-        // Event breakdown — crm-revenue-detail has { $reply } … placeholders.
         appendLine(localized('crm-revenue-detail',
             'Replies: { $reply } · Unsubscribes: { $unsubscribe } · Bounces: { $bounce } · Complaints: { $complaint } · Skips: { $skip }',
             {
@@ -130,13 +113,10 @@
                 skip: counts.skip || 0
             }));
 
-        // Influenced deals (attributed only).
         appendLine(localized('crm-revenue-influenced',
             'Influenced deals: { $deals } · won: { $won }',
             { deals: report.deals_influenced, won: report.won_deals_influenced }));
 
-        // Unattributed bucket — distinct styling + its own count. The catalog
-        // key already contains { $count }, so gbT params fill it in-place.
         var unattributed = report.unattributed_recipients || 0;
         var bucket = appendLine(localized('crm-revenue-unattributed',
             'Unattributed touches: { $count }',
@@ -144,14 +124,12 @@
             'crm-revenue-detail crm-revenue-unattributed-bucket');
         bucket.setAttribute('data-unattributed', String(unattributed));
 
-        // Nullable metrics: never print 0; print N/A plus the reason note.
         ['conversion_rate', 'revenue_influenced', 'roi'].forEach(function (metric) {
             if (report[metric] === null || report[metric] === undefined) {
                 appendUnavailable(metric, notesPresent);
             }
         });
 
-        // Data-quality notes: localized label + count for each reported note.
         notes.forEach(function (code) {
             if (NOTES[code]) appendNote(NOTES[code], quality);
         });

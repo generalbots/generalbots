@@ -1,7 +1,3 @@
-/* #2006/#2155 — accept a drawing streamed/sent from chat. Prefer importing as
- * editable elements when possible (flowcharts); fall back to the background
- * layer so the drawing is always visible.
- */
 (function () {
     "use strict";
 
@@ -48,7 +44,7 @@
                 window.GBToasts.show("Canvas", "Drawing loaded from chat", "success");
             }
             if (typeof detail.focus === "function") {
-                try { detail.focus(); } catch (e) { /* optional callback */ }
+                try { detail.focus(); } catch (e) {   }
             }
         });
     }

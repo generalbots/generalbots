@@ -1,5 +1,4 @@
 "use strict";
-/* Advanced charting — combo and stacked/clustered bar variants (#2490). */
 
 (function () {
   const registry = window.SheetChartingTypes.renderers;

@@ -1,8 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — local-only state, helpers and accessible
- * dialog shell. Everything this layer owns lives in deck-scoped localStorage
- * and is labelled "Local only — not saved to the server". No server writes,
- * no media capture, no audience sync is attempted here. */
 (function (window) {
   var D = (window.GBSlidesDelivery = window.GBSlidesDelivery || {});
   var dialogSeq = 0;
@@ -181,8 +177,6 @@
     ));
   }
 
-  /* Accessible modal: labelled dialog, focus trap, Esc close, focus restore,
-   * and a polite status region. No native alert/confirm/prompt anywhere. */
   D.openDialog = function (options) {
     options = options || {};
     var previous = document.activeElement;

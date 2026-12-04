@@ -1,7 +1,5 @@
 "use strict";
 
-// #3043 — the event popup shipped Edit/Delete buttons with no listeners.
-// Wire them to the existing modal and to the calendar PATCH/DELETE routes.
 (function () {
     var currentId = null;
 
@@ -81,17 +79,12 @@
             window.GBModal.confirm(message, function () { removeEvent(id); }, function () {});
             return;
         }
-        // No GBModal means the shell's modal layer never loaded: refusing the
-        // action is safer than opening a native dialog the design system does
-        // not own.
         if (typeof window.gbLogError === "function") {
             window.gbLogError(new Error("GBModal unavailable"), "removeEvent");
         }
         return;
     }
 
-    // The "Add calendar" button targets #calendar-modal-content, which the
-    // shell never creates. Fetch the fragment and host it in a real modal.
     function showCalendarForm() {
         var host = document.getElementById("calendar-modal-content");
         if (!host) {
@@ -131,8 +124,6 @@
         window.CalendarModule.showEventPopup = function (e, id) {
             currentId = id;
             var result = baseShow(e, id);
-            // #3041 — show the invited guests in the popup instead of hiding
-            // the attendees array behind the API only.
             var evt = eventById(id);
             var popup = document.getElementById("event-popup");
             var existing = popup && popup.querySelector(".attendee-badge");
@@ -148,9 +139,6 @@
         };
     }
 
-    // Chips are wired to the module's private showEventPopup(), so the
-    // exported wrapper above is not enough. Capture the chip click and
-    // resolve its event from the shared calendar state by title.
     document.addEventListener("click", function (e) {
         var chip = e.target.closest && e.target.closest(".event-chip-week");
         if (chip) {
@@ -177,8 +165,6 @@
         if (e.target.closest("#delete-event")) confirmDelete(currentId);
     });
 
-    // The shipped submit handler always POSTs; intercept edits before it so
-    // editing an existing event does not create a duplicate.
     document.addEventListener("submit", function (e) {
         var form = e.target;
         if (!form || form.id !== "event-form") return;

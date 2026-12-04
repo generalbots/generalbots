@@ -1,16 +1,4 @@
 "use strict";
-/* GBAuthGuard — front-end auth check + login redirect for Zitadel-protected apps.
- * Public API (window.GBAuthGuard):
- *   require()          — async; resolves to { id, name, email, color, token } if logged in,
- *                        or redirects to GB_LOGIN_URL?return_to=<current-url> otherwise
- *   getUser()          — sync; returns parsed user from localStorage or null
- *   getToken()         — sync; returns JWT or ""
- *   isAuthenticated()  — sync; boolean
- *   logout(returnTo)   — clears storage, redirects to login
- *   loginUrl(returnTo) — builds GB_LOGIN_URL URL with return_to
- *
- * Depends on auth-service.js (loaded before this file in suite_app.js order).
- */
 
 (function (window) {
   const KEYS = {

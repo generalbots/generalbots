@@ -1,11 +1,4 @@
 "use strict";
-/**
- * Chat — thumbs up/down feedback on assistant answers.
- *
- * Stored per conversation in localStorage, keyed by the bubble's
- * `data-message-id`, so a reload restores the vote. The control is appended to
- * the bubble itself (not to `.message-content`, which streaming rewrites).
- */
 
 (function () {
   var STORE_KEY = "gb-chat-feedback";
@@ -28,7 +21,6 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(store));
     } catch (error) {
-      /* quota or private mode: the vote still shows for this session */
     }
   }
 
@@ -175,13 +167,10 @@
     return row;
   }
 
-  /** Attach feedback to a finished assistant bubble (idempotent). */
   function attach(bubble) {
     if (!bubble || !bubble.dataset || bubble.dataset.gbFeedbackBound === "1") return;
     if (!bubble.classList || !bubble.classList.contains("bot")) return;
     if (!bubbleId(bubble)) return;
-    // Streaming previews are re-rendered constantly; the final bubble is the
-    // one that gets the vote controls.
     if (String(bubble.id || "").indexOf("streaming-") === 0) return;
     if (!bubble.querySelector(".message-content")) return;
     bubble.dataset.gbFeedbackBound = "1";

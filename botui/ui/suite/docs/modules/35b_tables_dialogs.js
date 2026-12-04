@@ -1,11 +1,8 @@
 "use strict";
-/* Docs table dialogs (#2482): width, text-to-table, style picker and the
- * shared focus-trapped modal used by the accessibility panel. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var UI = (window.DocsTablesUI = window.DocsTablesUI || {});
 
-  /* ---- accessible modal: focus trap, Esc, focus restore ---- */
   UI.openDialog = function (config) {
     var host = document.getElementById("docs-modal-container") || document.body;
     var restore = document.activeElement;

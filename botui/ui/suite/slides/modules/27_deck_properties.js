@@ -1,7 +1,4 @@
 "use strict";
-/* Slides deck properties (#2433): accessible local-only dialog for title,
- * author, subject, keywords, language and tags. PPTX core-property round-trip
- * requires a server compile gate and is deliberately not implemented here. */
 (function () {
   var O = window.GBSlidesOutline;
   var STORE = "props";

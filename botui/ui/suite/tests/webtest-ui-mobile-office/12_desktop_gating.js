@@ -1,11 +1,3 @@
-/**
- * RUNTIME gating assertions for the two shipped mobile IIFEs (#2515).
- *
- * Proves the touch model is installed only on a coarse pointer or a narrow
- * viewport, that desktop apps without the mobile root are inert, and that a
- * broken matchMedia degrades safely. Drawer wiring intentionally lives before
- * the gate in shipped code, so those handlers remain available on desktop.
- */
 "use strict";
 
 var h = require("./00_harness");

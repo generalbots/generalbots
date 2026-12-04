@@ -1,6 +1,5 @@
 
 function buildProgressTreeHTML(manifest, totalSteps) {
-  // Detailed logging to debug children/items
   const totalChildren = manifest.sections?.reduce(
     (sum, s) => sum + (s.children?.length || 0),
     0,
@@ -28,10 +27,8 @@ function buildProgressTreeHTML(manifest, totalSteps) {
   let html = '<div class="taskmd-tree">';
 
   for (const section of manifest.sections) {
-    // Normalize status - backend sends "Running", "Completed", etc.
     const rawStatus = section.status || "Pending";
     const statusClass = rawStatus.toLowerCase();
-    // ALWAYS expand all sections by default for visibility
     const shouldExpand = true;
     const globalCurrent =
       section.progress?.global_current || section.progress?.current || 0;
@@ -61,7 +58,6 @@ function buildProgressTreeHTML(manifest, totalSteps) {
         </div>
         <div class="tree-children">`;
 
-    // Children (e.g., "Database Schema Design" under "Database & Models")
     if (section.children && section.children.length > 0) {
       gbLog.debug(
         "[BUILD_TREE]   -> Adding",
@@ -72,7 +68,6 @@ function buildProgressTreeHTML(manifest, totalSteps) {
       for (const child of section.children) {
         const childRawStatus = child.status || "Pending";
         const childStatus = childRawStatus.toLowerCase();
-        // ALWAYS expand all children by default for visibility
         const childShouldExpand = true;
 
         const childItemCount =
@@ -96,7 +91,6 @@ function buildProgressTreeHTML(manifest, totalSteps) {
             </div>
             <div class="tree-items">`;
 
-        // Items within child (e.g., "email, password_hash, email_verified")
         const childItems = [
           ...(child.item_groups || []),
           ...(child.items || []),
@@ -117,7 +111,6 @@ function buildProgressTreeHTML(manifest, totalSteps) {
       }
     }
 
-    // Section-level items (items directly under section, not in children)
     const sectionItems = [
       ...(section.item_groups || []),
       ...(section.items || []),
@@ -131,7 +124,6 @@ function buildProgressTreeHTML(manifest, totalSteps) {
 
   html += "</div>";
 
-  // Final verification
   const hasChildren = html.includes("tree-child");
   const hasItems = html.includes("tree-item");
   console.warn(
@@ -166,19 +158,16 @@ function buildItemHTML(item) {
     </div>`;
 }
 
-// Incremental update - only change what's different (prevents flicker)
 function updateProgressTreeInPlace(tree, manifest, totalSteps) {
   for (const section of manifest.sections) {
     let sectionEl = tree.querySelector(`[data-section-id="${section.id}"]`);
 
-    // If section not found by ID, try to find by name (backend may regenerate IDs)
     if (!sectionEl) {
       const allSections = tree.querySelectorAll(".tree-section");
       for (const el of allSections) {
         const nameEl = el.querySelector(":scope > .tree-row .tree-name");
         if (nameEl && nameEl.textContent === section.name) {
           sectionEl = el;
-          // Update the data-section-id to the new ID for future lookups
           sectionEl.setAttribute("data-section-id", section.id);
           gbLog.debug(
             "[Manifest] Found section by name, updated ID:",
@@ -191,7 +180,6 @@ function updateProgressTreeInPlace(tree, manifest, totalSteps) {
       }
     }
 
-    // If section still doesn't exist, create it dynamically (new section arrived!)
     if (!sectionEl) {
       gbLog.debug("[Manifest] Creating new section:", section.name);
       const rawStatus = section.status || "Pending";
@@ -220,14 +208,12 @@ function updateProgressTreeInPlace(tree, manifest, totalSteps) {
       section.progress?.global_current || section.progress?.current || 0;
     const isExpanded = sectionEl.classList.contains("expanded");
 
-    // ALWAYS keep sections expanded for visibility
     const shouldExpand = true;
     const newClasses = `tree-section ${statusClass}${shouldExpand ? " expanded" : ""}`;
     if (sectionEl.className !== newClasses) {
       sectionEl.className = newClasses;
     }
 
-    // Update step badge text only if changed
     const stepBadge = sectionEl.querySelector(
       ":scope > .tree-row .tree-step-badge",
     );
@@ -236,7 +222,6 @@ function updateProgressTreeInPlace(tree, manifest, totalSteps) {
       stepBadge.textContent = stepText;
     }
 
-    // Update status text and class only if changed
     const statusEl = sectionEl.querySelector(":scope > .tree-row .tree-status");
     if (statusEl) {
       if (statusEl.textContent !== rawStatus) {
@@ -248,7 +233,6 @@ function updateProgressTreeInPlace(tree, manifest, totalSteps) {
       }
     }
 
-    // Update section dot
     const sectionDot = sectionEl.querySelector(
       ":scope > .tree-row .tree-section-dot",
     );
@@ -259,14 +243,12 @@ function updateProgressTreeInPlace(tree, manifest, totalSteps) {
       }
     }
 
-    // Update children
     if (section.children) {
       for (const child of section.children) {
         updateChildInPlace(sectionEl, child);
       }
     }
 
-    // Update section-level items
     const childrenContainer = sectionEl.querySelector(".tree-children");
     if (childrenContainer) {
       updateItemsInPlace(childrenContainer, [
@@ -280,14 +262,12 @@ function updateProgressTreeInPlace(tree, manifest, totalSteps) {
 function updateChildInPlace(sectionEl, child) {
   let childEl = sectionEl.querySelector(`[data-child-id="${child.id}"]`);
 
-  // If child not found by ID, try to find by name (backend may regenerate IDs)
   if (!childEl) {
     const allChildren = sectionEl.querySelectorAll(".tree-child");
     for (const el of allChildren) {
       const nameEl = el.querySelector(":scope > .tree-row .tree-name");
       if (nameEl && nameEl.textContent === child.name) {
         childEl = el;
-        // Update the data-child-id to the new ID for future lookups
         childEl.setAttribute("data-child-id", child.id);
         gbLog.debug(
           "[Manifest] Found child by name, updated ID:",
@@ -300,17 +280,15 @@ function updateChildInPlace(sectionEl, child) {
     }
   }
 
-  // If child still doesn't exist in DOM, create it (and auto-expand new children!)
   if (!childEl) {
     const childrenContainer = sectionEl.querySelector(".tree-children");
     if (!childrenContainer) return;
 
     const rawStatus = child.status || "Pending";
     const statusClass = rawStatus.toLowerCase();
-    // NEW: Always expand newly created children so they're visible immediately
     const childHasItems =
       (child.item_groups?.length || 0) + (child.items?.length || 0) > 0;
-    const shouldExpand = true; // Always expand new children for visibility
+    const shouldExpand = true;  
 
     gbLog.debug(
       "[Manifest] Creating new child:",
@@ -335,7 +313,6 @@ function updateChildInPlace(sectionEl, child) {
     childrenContainer.insertAdjacentHTML("beforeend", childHtml);
     childEl = sectionEl.querySelector(`[data-child-id="${child.id}"]`);
 
-    // Add items to the newly created child
     const itemsContainer = childEl.querySelector(".tree-items");
     if (itemsContainer) {
       const allItems = [...(child.item_groups || []), ...(child.items || [])];
@@ -350,14 +327,12 @@ function updateChildInPlace(sectionEl, child) {
   const statusClass = rawStatus.toLowerCase();
   const isExpanded = childEl.classList.contains("expanded");
 
-  // ALWAYS keep children expanded for visibility
   const shouldExpand = true;
   const newClasses = `tree-child ${statusClass}${shouldExpand ? " expanded" : ""}`;
   if (childEl.className !== newClasses) {
     childEl.className = newClasses;
   }
 
-  // Update step badge
   const stepBadge = childEl.querySelector(
     ":scope > .tree-row .tree-step-badge",
   );
@@ -366,7 +341,6 @@ function updateChildInPlace(sectionEl, child) {
     stepBadge.textContent = stepText;
   }
 
-  // Update status
   const statusEl = childEl.querySelector(":scope > .tree-row .tree-status");
   if (statusEl) {
     if (statusEl.textContent !== rawStatus) {
@@ -378,7 +352,6 @@ function updateChildInPlace(sectionEl, child) {
     }
   }
 
-  // Update child dot
   const childDot = childEl.querySelector(":scope > .tree-row .tree-item-dot");
   if (childDot) {
     const dotClasses = `tree-item-dot ${statusClass}`;
@@ -387,7 +360,6 @@ function updateChildInPlace(sectionEl, child) {
     }
   }
 
-  // Update items within child
   const itemsContainer = childEl.querySelector(".tree-items");
   if (itemsContainer) {
     updateItemsInPlace(itemsContainer, [

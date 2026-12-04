@@ -1,10 +1,4 @@
 "use strict";
-/**
- * 09_settings.js - Settings frame for the assistant shell: the numbered section
- * list in the rail, the page heading and the section router. The pages live in
- * 09c (Persona), 09f (Memória), 09d (Conta, Sobre), 09e (Idioma, Atalhos), 10* (Modelo) and
- * 10i (Limites). Appearance is a window next to the gear (09b_patterns.js).
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -33,7 +27,6 @@
     }
     A.settingsEsc = esc;
 
-    /* Stroke icon used by the settings pages: one path, Mantis line weight. */
     A.settingsIcon = function (path, size, stroke) {
         return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
             (stroke || 1.7) + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
@@ -90,9 +83,6 @@
         return '<svg class="gb-set-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' + (icons[name] || '') + '</svg>';
     }
 
-    /* ================================================================
-       Section renderers
-       ================================================================ */
     function renderSection(id) {
         var scroller = document.getElementById("gbSettingsScroll");
         if (!scroller) { return; }
@@ -141,7 +131,6 @@
             esc(A.t("settings.retry", "Tentar novamente")) + '</button></div>';
     }
 
-    /* Open settings at a section. "appearance" opens the Appearance window. */
     A.openSettings = function (section) {
         if (section === "appearance") {
             var opener = document.getElementById("gbNavAppearance");
@@ -154,13 +143,12 @@
         else { A.switchView("settings"); }
     };
 
-    /* Accent boot: restore from server or localStorage */
     A.restoreAccent = function () {
         var serverAccent = A.productConfig && A.productConfig.accent;
         if (serverAccent && window.GBIdentity) { window.GBIdentity.apply(serverAccent); return; }
         try {
             var stored = localStorage.getItem("gb-accent");
             if (stored && window.GBIdentity) { window.GBIdentity.apply(stored); }
-        } catch (e) { /* storage unavailable */ }
+        } catch (e) {   }
     };
 })();

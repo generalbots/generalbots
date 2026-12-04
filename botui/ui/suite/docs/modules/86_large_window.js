@@ -1,10 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), viewport windowing.
- *
- * Pure range math + a mount plan. Only the visible block range is mounted and
- * only those blocks are contenteditable; the container never is. The mounted
- * count is bounded by the viewport (plus overscan), independent of document
- * size. Block ids are stable because they are derived from the block index. */
 (function (window) {
   var NS = window.DocsLarge;
   if (!NS) return;
@@ -41,7 +35,6 @@
   }
   W.mountPlan = mountPlan;
 
-  /* Render into a host with createElement + textContent only. */
   function mount(host, plan, editable) {
     if (!host) return plan;
     host.textContent = "";

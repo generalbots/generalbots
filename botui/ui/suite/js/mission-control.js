@@ -1,7 +1,4 @@
 "use strict";
-/* Mission Control — overview of all open windows, virtual desktops, and running apps.
- * Activated via the Mission Control button in the taskbar or Ctrl+Up.
- * Part of #1155 multitasking. */
 
 const MissionControl = (() => {
   const MODULE = "mission-control";
@@ -98,8 +95,6 @@ const MissionControl = (() => {
   return { open, close, toggle, isOpen, render };
 })();
 
-// #1433 — the tray button calls window.MissionControl.toggle(); expose the
-// module or the button stays a silent no-op.
 window.MissionControl = MissionControl;
 
 window.MissionControl = MissionControl;

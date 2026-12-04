@@ -1,15 +1,8 @@
 "use strict";
-/**
- * 03c_markdown.js - Sanitizer, markdown conversion, code block enhancement.
- * Split from 03_render.js to stay under 450 lines each.
- */
 
 (function () {
     var A = window.GBAssistant;
 
-    /* ================================================================
-       Sanitizer (template-based, mirrors legacy GBSanitize)
-       ================================================================ */
     var DROP = "script,style,iframe,frame,frameset,object,embed,applet,link,meta,base,form,input,textarea,select,option,button,foreignObject,use,set";
     var URI_ATTRS = ["href","src","xlink:href","action","formaction","poster","background","data","srcset","srcdoc"];
 
@@ -41,7 +34,6 @@
                     el.removeAttribute(attrs[k].name);
                 }
             }
-            /* Generated-file links open the file panel (18_file_panel.js). */
             if (el.tagName && el.tagName.toLowerCase() === "a" && /^vmfile:/i.test(el.getAttribute("href") || "")) {
                 el.classList.add("gb-file-link");
             } else if (el.tagName && el.tagName.toLowerCase() === "a") {
@@ -53,9 +45,6 @@
     }
     A.sanitizeHtml = sanitizeHtml;
 
-    /* ================================================================
-       Markdown
-       ================================================================ */
     if (window.marked) {
         window.marked.setOptions({ breaks: true, gfm: true, headerIds: false, mangle: false });
     }
@@ -79,9 +68,6 @@
     }
     A.mdToHtml = mdToHtml;
 
-    /* Some models answer with HTML lists and still write `code` spans in
-       them. Markdown is not parsed inside HTML blocks, so the backticks would
-       show: turn those spans into code elements, outside code and pre only. */
     function inlineCodeInHtml(html) {
         if (html.indexOf("`") === -1) { return html; }
         var box = document.createElement("template");
@@ -110,9 +96,6 @@
         return box.innerHTML;
     }
 
-    /* ================================================================
-       Code block enhancement
-       ================================================================ */
     function enhanceCodeBlocks(container) {
         var pres = container.querySelectorAll("pre");
         for (var i = 0; i < pres.length; i++) {
@@ -126,8 +109,6 @@
             hdr.className = "gb-code-header";
             var lbl = document.createElement("span");
             lbl.className = "gb-code-lang";
-            /* A real language name stays as written; no name or plain text
-               gets the person's words. */
             lbl.textContent = !lang ? A.t("assistant.code-lang", "Code")
                 : (/^(text|txt|plain|plaintext)$/i.test(lang) ? A.t("assistant.text-lang", "Text") : lang);
             hdr.appendChild(lbl);
@@ -162,9 +143,6 @@
     }
     A.enhanceCodeBlocks = enhanceCodeBlocks;
 
-    /* ================================================================
-       Syntax highlighting (highlight.js, if loaded)
-       ================================================================ */
     A.highlightCodeBlocks = function (container) {
         if (!window.hljs) { return; }
         var codes = container.querySelectorAll("pre code[class*='language-']");
@@ -173,9 +151,8 @@
             try {
                 window.hljs.highlightElement(codes[i]);
                 codes[i].dataset.highlighted = "1";
-            } catch (e) { /* unsupported language, skip */ }
+            } catch (e) {   }
         }
-        /* Also try auto-detect on untagged code blocks */
         var plain = container.querySelectorAll("pre code:not([class*='language-']):not([data-highlighted])");
         for (var j = 0; j < plain.length; j++) {
             var text = plain[j].textContent || "";
@@ -187,17 +164,11 @@
                         plain[j].classList.add("hljs");
                         plain[j].dataset.highlighted = "1";
                     }
-                } catch (e) { /* skip */ }
+                } catch (e) {   }
             }
         }
     };
 
-    /* ================================================================
-       Reasoning disclosure
-       ================================================================ */
-    /* `live`: the model is still thinking, no answer text has arrived yet.
-       While live the icon is a turning ring; once the thought ends it
-       becomes the reasoning card's brain. */
     var LIVE_ICON = '<svg class="gb-reasoning-icon gb-reasoning-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity=".22"/><path d="M21 12a9 9 0 0 0-9-9"/></svg>';
     function doneIcon() {
         return window.GBIcon ? window.GBIcon("brain", 14, "gb-reasoning-icon")
@@ -217,9 +188,6 @@
     }
     A.reasoningHtml = reasoningHtml;
 
-    /** Brings the streaming reasoning card `el` (null: none yet) up to date
-        without rebuilding it, so the icon keeps turning and an opened card
-        stays open. Returns the card. */
     A.updateReasoning = function (host, el, text, elapsed, live) {
         if (!el) {
             var tmp = document.createElement("div");
@@ -247,9 +215,6 @@
         return el;
     };
 
-    /* ================================================================
-       Notice card (leaked/unavailable tool)
-       ================================================================ */
     function leakedNoticeHtml(raw) {
         var msg = A.t("assistant.tool-unavailable", "Tool unavailable in this edition");
         return '<div class="gb-notice-card">' +
@@ -261,9 +226,6 @@
     }
     A.leakedNoticeHtml = leakedNoticeHtml;
 
-    /* ================================================================
-       Citations / sources
-       ================================================================ */
     function citationsHtml(citations) {
         if (!citations || !citations.length) { return ""; }
         var items = "";
@@ -285,7 +247,6 @@
     }
     A.citationsHtml = citationsHtml;
 
-    /** Sources that arrive after the answer go under the last answer. */
     A.onCitations = function (citations) {
         var all = document.querySelectorAll("#gbMessages > .gb-msg-assistant");
         var el = all.length ? all[all.length - 1] : null;

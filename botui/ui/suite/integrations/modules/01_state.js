@@ -59,16 +59,12 @@
     };
 
     namespace.currentToken = function () {
-        // #1322 — the desktop session keeps the live token in the
-        // security-bootstrap module; storage copies can be missing or stale
-        // (for example right after an SSO hop), which made the app show
-        // "Sign in" while the user was already authenticated.
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
                 var live = window.GBSecurity.getToken();
                 if (live) return live;
             }
-        } catch (ignore) { /* fall through to storage */ }
+        } catch (ignore) {   }
         return localStorage.getItem("gb-access-token") ||
             sessionStorage.getItem("gb-access-token") ||
             localStorage.getItem("management_token") || "";
@@ -89,7 +85,7 @@
                 var live = window.GBSecurity.getCsrfToken();
                 if (live) return live;
             }
-        } catch (ignore) { /* fall through to cookie */ }
+        } catch (ignore) {   }
         var cookies = String(document.cookie || "").split(";");
         for (var i = 0; i < cookies.length; i++) {
             var c = cookies[i].trim();
@@ -101,8 +97,6 @@
         return meta && meta.content ? String(meta.content) : "";
     };
 
-    /* Resolve once a usable token exists — either immediately, on the next
-       `gb:security:ready` event, or after a short bounded wait. */
     namespace.waitForToken = function () {
         if (namespace.currentToken()) return Promise.resolve(true);
         return new Promise(function (resolve) {
@@ -142,9 +136,6 @@
             body: config.body === undefined ? undefined : JSON.stringify(config.body)
         });
         if (!response.ok) {
-            // #1322 — a single 401 is not proof the user is signed out: the
-            // first request can race the security bootstrap. Wait briefly for
-            // a token, then retry once before surfacing the error.
             if ((response.status === 401 || response.status === 403) && !config.__retried) {
                 var waited = await namespace.waitForToken();
                 if (waited || namespace.currentToken()) {
@@ -230,13 +221,6 @@
         });
     }
 
-    /* #2100 — Preview OFF keeps Explore focused on production-ready
-       connectors (#1542), but the filter must never be able to hide the whole
-       catalog: a payload without `priority` (an older catalog, a slimmed
-       build, a proxy that rewrote the body) defaults every provider to
-       "standard", the "must" filter then matches nothing and the pane reads as
-       empty even though the backend answered. Resolve the default from the
-       payload instead of assuming the field is there. */
     namespace.hasMustProviders = function (providers) {
         return Array.isArray(providers) && providers.some(function (provider) {
             return String(provider && provider.priority).toLowerCase() === "must";
@@ -287,8 +271,6 @@
                     updated_at: namespace.text(record.updated_at, ""),
                     created_at: namespace.text(record.created_at, ""),
                     last_test_detail: detail,
-                    // GB7-18 — "see exactly what is shared" needs the scopes and
-                    // visibility the provider granted, not just a status badge.
                     granted_scopes: Array.isArray(record.granted_scopes)
                         ? record.granted_scopes.filter(function (scope) { return typeof scope === "string"; })
                         : [],
@@ -349,10 +331,6 @@
             contextStatus: "idle",
             search: "",
             category: "all",
-            // Resolved from the catalog payload once it arrives
-            // (`preferredStatusFilter`): starting on "all" keeps the first
-            // paint honest, and #2100 makes the "must" default conditional on
-            // the payload actually carrying priorities.
             statusFilter: "all",
             view: "grid",
             exploreTouched: false,
@@ -387,9 +365,6 @@
             namespace.context.botId = namespace.text(payload.bot_id, "");
             namespace.context.botName = namespace.text(payload.bot_name, "");
             namespace.context.loaded = !!namespace.context.botId;
-            // #2100 — the context endpoint documents a no-workspace answer
-            // (`bot_id: null` + `reason`) so the app can say "no bot yet"
-            // instead of presenting a status failure.
             namespace.context.reason = namespace.text(payload.reason, "");
             namespace.context.error = "";
             state.contextStatus = "ready";

@@ -1,10 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), page setup + layout inspector.
- *
- * Section geometry, computed page count, per-page line counts and fired keep
- * rules are read from the last layout pass. Section breaks restart numbering.
- * Real print/PDF fidelity, PDF/UA, benchmarks and CI image comparison are
- * explicitly deferred. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;

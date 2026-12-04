@@ -1,32 +1,10 @@
 "use strict";
-/**
- * 12b_block_live.js - Live run frames into blocks.
- *
- * gb.activity frames become one block per activity id (updated in place).
- * Workspace stages arrive as AG-UI step frames (botserver
- * pipeline/workspace_progress.rs):
- *   { gb_event, type:"STEP_STARTED",  run_id, data:{ step_id:"tool:execute",
- *     name, phase, step, detail, started_at } }
- *   { gb_event, type:"STEP_FINISHED", run_id, data:{ step_id, status:"ok"|"error",
- *     elapsed_ms, duration_ms, phase, step, detail, name } }
- * plus CUSTOM gb.tool_progress { tool:"vm_exec", phase:"start"|"done", ok }
- * and RUN_FINISHED { state }. A run gets a "Machine run" block with steps
- * and a bar only when something really ran in the Machine; a plain model
- * turn (phase "agent" only) shows no block.
- */
 (function () {
 var A = window.GBAssistant;
 var B = A._blk;
 var esc = B.esc, t = B.t;
-/* Phases that run in the Machine; "agent" is the model writing, which a
-   plain answer also sends. Labels: done (pt, en), then running (pt, en). */
 var VM_PHASES = { infra: 1, tool: 1 };
-/* Steps that belong to the virtual machine (not: local_engine_start, generate). */
 var VM_STEPS = { queued: 1, image_pull: 1, container_start: 1, bootstrap: 1, package_install: 1, execute: 1, repair: 1, save: 1, publish: 1, vm_action: 1 };
-/* Start-up checks the server sends before every agent turn. They show only
-   when the machine really had to start (the step runs past QUIET_MS or
-   fails, the same quiet window as the server's workspace start); a machine
-   that is already on stays out of the answer. */
 var STARTUP = { queued: 1, image_pull: 1, container_start: 1, bootstrap: 1 };
 var QUIET_MS = 2000;
 var STEP_LABELS = {
@@ -45,17 +23,12 @@ var STEP_LABELS = {
     web_fetch: ["Leu a página", "Read the web page", "Lendo a página", "Reading the web page"],
     web_search: ["Pesquisou na web", "Searched the web", "Pesquisando na web", "Searching the web"]
 };
-/* Web steps carry data, not words: the query or the site, shown as sent. */
 var WEB_STEPS = { web_fetch: 1, web_search: 1 };
 var SITES_SHOWN = 4;
-/* A step id the shell does not know: a neutral line, never the server's
-   own (English) name or detail. */
 var OTHER_STEP = ["Concluiu uma etapa", "Finished a step", "Executando uma etapa", "Running a step"];
-/* Agent actions (vm_consent): labels and details in 12d_block_vm.js. */
 function vm() { return A._vmStep; }
 var runs = {};
 
-/* The activity stack of the current turn (after the last user message). */
 function turnStack() {
     var msgs = document.getElementById("gbMessages");
     if (!msgs) { return null; }
@@ -89,11 +62,8 @@ function place(el) {
 }
 A.placeInTurn = place;
 
-/* Where a Virtual Machine permission card goes: in the answer that waits
-   for it, right after its steps (08_consent.js mounts the card). */
 A.consentSlot = function (requestId) {
     var msgs = document.getElementById("gbMessages");
-    /* Not while the conversation is being drawn: the history comes first. */
     if (!msgs || !msgs.children.length || msgs.getAttribute("aria-busy") === "true") { return null; }
     var record = msgs.querySelector('.gb-block[data-permission-id="' + CSS.escape(requestId) + '"]');
     if (record) { record.style.display = "none"; }
@@ -104,13 +74,11 @@ A.consentSlot = function (requestId) {
     return slot.isConnected ? slot : null;
 };
 
-/* ---- gb.activity ---- */
 function onActivity(payload) {
     var permission = payload.summary || {};
     if (payload.kind === "permission" && permission.request_id && A.queueConsentCard) {
         if (payload.status === "needs_input") { A.reviveConsentCards(permission.request_id); }
         else if (payload.status === "completed" || payload.status === "failed") { A.removeConsentCard(permission.request_id); }
-        /* A Virtual Machine action: the card and its step row tell it all. */
         if (vm().verbs[permission.action]) { return; }
     }
     var ev = { id: payload.id, kind: payload.kind, status: payload.status,
@@ -122,8 +90,6 @@ function onActivity(payload) {
         if (fresh) { place(fresh); }
         return;
     }
-    /* The completed frame carries the final summary: rebuild the block; it
-       folds like a fresh one unless the person opened or closed it. */
     var touched = existing.dataset.userToggled === "1";
     var wasOpen = existing.classList.contains("open");
     var rebuilt = A.renderSingleBlock(ev);
@@ -141,12 +107,8 @@ function onActivity(payload) {
     existing.replaceWith(rebuilt);
 }
 
-/* ---- Workspace run ----
-   Steps are tracked per run without drawing anything; the card appears only
-   once a step really runs in the virtual machine (infra/tool phase or vm_exec). */
 function stepLabel(step) {
     if (step.key === "vm_action" && step.action) { return vm().label(step); }
-    /* A stage the program itself names (vm_trace markers): its own words. */
     if (step.key.indexOf("trace:") === 0 && step.name) { return t("Etapa do programa: ", "Program step: ") + step.name; }
     var l = STEP_LABELS[step.key] || OTHER_STEP;
     var label = step.state === "running" ? t(l[2], l[3]) : t(l[0], l[1]);
@@ -156,8 +118,6 @@ function stepLabel(step) {
     return label + ": " + step.detail + (sites.length ? " (" + sites.slice(0, SITES_SHOWN).join(", ") + more + ")" : "");
 }
 
-/* The run header's second line: the shell's label; package names and the
-   site of a page read are the only server details shown (data, not words). */
 function stepSummary(step) {
     var label = stepLabel(step);
     return step.key === "package_install" && step.detail ? label + ": " + step.detail : label;
@@ -170,7 +130,6 @@ function runFor(runId) {
 }
 
 function runTitle(run, status) {
-    /* Pages read from the web (phase "web"): not the virtual machine. */
     if (run.web && !run.vm && !run.local) {
         var searchedOnly = run.steps.every(function (s) { return s.key === "web_search"; });
         if (searchedOnly) {
@@ -208,8 +167,6 @@ function showRun(run) {
             var again = run.el.querySelector('.gb-run-more[data-step-id="' + CSS.escape(step.id) + '"]');
             if (again) { again.focus(); }
         });
-        /* A card that waits (also one restored after a reload) keeps its
-           run in the same answer, right above it. */
         var slots = document.querySelectorAll("#gbMessages .gb-consent-slot");
         var slot = slots.length ? slots[slots.length - 1] : null;
         if (slot && slot.parentNode) { slot.parentNode.insertBefore(run.el, slot); } else { place(run.el); }
@@ -218,8 +175,6 @@ function showRun(run) {
     paintRun(run);
 }
 
-/* A finished run whose answer arrives later with a file link: the header
-   is read again once (18_file_panel.js calls this). */
 A.repaintRunsIn = function (root) {
     (root || document).querySelectorAll(".gb-block[data-run-id]").forEach(function (el) {
         if (!el._gbRun || el.dataset.fileSeen === "1" || !answerHasFile(el)) { return; }
@@ -237,8 +192,6 @@ function wakeStep(run, step) {
     run.vm = true;
 }
 
-/* A step that failed and was followed by a later action that worked was
-   corrected within the run (a retried command, a repaired program). */
 var ACTION_STEPS = { vm_action: 1, execute: 1, repair: 1, package_install: 1, save: 1, publish: 1 };
 function fixedSteps(steps) {
     var fixed = {};
@@ -251,7 +204,6 @@ function fixedSteps(steps) {
     return fixed;
 }
 
-/* The answer of this run links a file it made. */
 function answerHasFile(el) {
     var node = el.closest(".gb-msg-assistant") || el.closest(".gb-block-stack");
     var sel = 'a[href^="vmfile:"]';
@@ -268,8 +220,6 @@ function paintRun(run) {
     var done = steps.filter(function (s) { return s.state !== "running"; }).length;
     var fixed = fixedSteps(steps);
     var saved = steps.some(function (s) { return s.state === "ok" && s.files && s.files.length; }) || answerHasFile(run.el);
-    /* The header tells the outcome: a run that recovered and saved its file
-       succeeded; the corrected step keeps its own mark in the list. */
     var failed = steps.some(function (s) { return s.state === "failed" && !fixed[s.id]; }) || (run.ok === false && !saved);
     var current = steps.filter(function (s) { return s.waiting && s.state === "running"; })[0] ||
         steps.filter(function (s) { return s.state === "running"; })[0];
@@ -294,7 +244,6 @@ function paintRun(run) {
         var chip = vm().chip[last.denied] || vm().chip.denied;
         el.querySelector(".gb-block-chip").textContent = t(chip[0], chip[1]);
     }
-    /* A run with an agent action stays open: what ran, and how, stays in view. */
     var acted = steps.some(function (s) { return s.key === "vm_action"; });
     if (acted && el.dataset.userToggled !== "1" && !el.classList.contains("open")) {
         el.classList.add("open");
@@ -317,8 +266,6 @@ function paintRun(run) {
         esc(t("Progresso", "Progress")) + '"><span style="width:' + pct + '%"></span></div></div>';
 }
 
-/* STEP_FINISHED may come without phase/step (the model step sends only
-   step_id): it is matched to the started step by step_id. */
 function onStep(frame) {
     var data = frame.data || {};
     var run = runFor(frame.run_id);
@@ -341,8 +288,6 @@ function onStep(frame) {
     if (data.action) { step.action = data.action; }
     if (data.allowed_by) { step.allowedBy = data.allowed_by; }
     if (data.waiting != null) { step.waiting = !!data.waiting; }
-    /* Withdrawn by the server (turn stopped or a new turn): the card is
-       gone from the pending list, a full read closes it. */
     if (data.denied) { step.denied = data.denied; if (A.reviveConsentCards) { A.reviveConsentCards(); } }
     if (Array.isArray(data.output)) { step.output = data.output; }
     if (Array.isArray(data.files)) { step.files = data.files; }
@@ -352,7 +297,6 @@ function onStep(frame) {
     if (frame.type === "STEP_STARTED") {
         step.state = "running";
     }
-    /* STEP_FINISHED may repeat the detail or leave it out: keep the start's. */
     if (data.detail) { step.detail = data.detail; }
     if (frame.type !== "STEP_STARTED") {
         step.state = data.status === "ok" || data.status === "completed" || data.status === "succeeded" ? "ok" : "failed";
@@ -379,7 +323,6 @@ function onToolProgress(frame) {
     if (p.phase === "done") { closeRun(run, p.ok !== false); } else { showRun(run); }
 }
 
-/* RUN_FINISHED { state:"succeeded"|"failed"|... } closes what is still open. */
 function onRunFinished(frame) {
     var run = runs[frame.run_id || "run"];
     if (!run) { return; }
@@ -387,7 +330,6 @@ function onRunFinished(frame) {
     delete runs[run.key];
 }
 
-/* ---- Live frame entry point (02_api routes every gb_event here) ---- */
 A.onActivityEvent = function (frame) {
     var type = frame.type || frame.event_type || "";
     var data = frame.data || {};

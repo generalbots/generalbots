@@ -1,11 +1,3 @@
-/* Host prerequisite panel (#1742, #1937).
- *
- * The desktop shell runs `PROD-DEPENDENCIES.sh --check` (Linux) or
- * `PROD-DEPENDENCIES.ps1 -Check` (Windows) before provisioning and renders the
- * result here. Desktop-shell failures always lock setup. On Windows, WSL2 is
- * required for agentic work and blocks agent-related setup unless the user
- * explicitly chooses "Skip ALL Agentic Work" (Chat/Drive-only). Media gaps
- * remain optional and expose "Continue anyway". */
 (function () {
   "use strict";
 
@@ -26,8 +18,6 @@
     return !!(result && result.platform === "windows" && !result.agent_ready && result.desktop_ready && !skipAgentic());
   }
 
-  // The desktop edition reads text in images with the system's own engine and
-  // offers no barcode reading, so the generic media tools are not required.
   function mediaRequired() {
     var app = window.GBWizardApp;
     return !(app && app.state && app.state.context && app.state.context.desktop_local);
@@ -37,8 +27,6 @@
     return !!result && (result.media_ready || !mediaRequired());
   }
 
-  // A host whose only gaps are the skipped agent (Chat/Drive-only mode, #1961)
-  // or media tools this edition does not use is ready: no "Continue anyway".
   function skippedAgentOnlyGap(result) {
     return !!(result && result.desktop_ready && mediaOk(result) &&
       (result.agent_ready || skipAgentic()));
@@ -48,9 +36,6 @@
     return !!result && (result.status === "ready" || skippedAgentOnlyGap(result));
   }
 
-  /* One sentence for the summary row: the setup run when there is one
-     (running, stopped, ready), otherwise the host check. "Ready" is said
-     only once every component the provisioner announced is done. */
   function summaryState(state) {
     var host = state.host;
     var result = host.result;
@@ -112,10 +97,7 @@
     if (!state.host.checked || !result) { return false; }
     if (result.status === "desktop-blocked") { return true; }
     if (windowsAgentBlocked(result)) { return true; }
-    // Media-only / other optional gaps: allow explicit continue.
     if (result.status === "limited" && !state.host.acknowledged) {
-      // Any remaining optional gap needs acknowledgement, unless it is only
-      // the skipped agent or media tools this edition does not use.
       return !skippedAgentOnlyGap(result);
     }
     return false;
@@ -132,9 +114,6 @@
     return platform.indexOf("win") === 0;
   }
 
-  // #1961 — a desktop-local install is a Chat/Drive product; agent mode is an
-  // explicit opt-in there, so the toggle (not a blocking WSL2 error) is the
-  // control the user sees first.
   function showAgentToggle(state) {
     return !!(state.context && state.context.desktop_local) && isWindowsHost(state);
   }
@@ -203,16 +182,10 @@
       agentToggle.disabled = host.checking || state.provisioning.running || state.provisioning.ready;
     }
     if (skipAgent) {
-      // With the opt-in toggle present, the standalone skip button would be a
-      // second, contradictory control for the same draft flag.
       skipAgent.hidden = withToggle ||
         !(agentBlocked && !state.provisioning.running && !state.provisioning.ready);
     }
     if (proceed) {
-      // Continue anyway remains for non-agent optional gaps (e.g. media). It
-      // must not bypass Windows WSL2 agent requirements (#1937), and a
-      // Chat/Drive-only install whose only gap is the skipped agent is already
-      // startable (#1961).
       var showContinue = !!result && result.status === "limited" && result.desktop_ready &&
         !state.host.acknowledged && !state.provisioning.running && !state.provisioning.ready &&
         !agentBlocked && !skippedAgentOnlyGap(result);
@@ -246,7 +219,6 @@
       state.host.result = null;
       state.host.error = String(e && e.message ? e.message : e);
       render(state);
-      // A broken check must never trap the first run: continue without it.
       if (autoStart) { onStart(); }
     });
   }

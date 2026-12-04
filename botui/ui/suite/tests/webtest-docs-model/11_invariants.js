@@ -1,8 +1,3 @@
-/**
- * Additional runtime invariants plus clearly-labelled STATIC source assertions.
- * Static checks never claim a runtime result: they only inspect shipped source
- * for private/DOM-only contracts and explicitly deferred backend behaviour.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -16,7 +11,6 @@ var readRepo = h.readRepo;
 
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
-// ── runtime invariants ─────────────────────────────────────────────────
 
 test("RUNTIME fuzz: 200 deterministic ops keep the shipped schema valid", function () {
   var NS = loadModel().NS;
@@ -69,7 +63,6 @@ test("RUNTIME inverse preview is a pure probe of the pre-op document", function 
   equal(NS.state.ops.length, 0, "probe did not write the log");
 });
 
-// ── STATIC source assertions (private/DOM contracts + deferred scope) ──
 
 function sources() {
   var out = {};

@@ -1,10 +1,5 @@
 (function () {
   "use strict";
-  /* #2504/#2305 — WebKit media-grant tray indicator, split from the main
-   * tray module to keep the file under the 450-line module limit. */
-  // #2504 — the WebKit permission handler publishes one structured event per
-  // media grant. Show a red tray dot while a grant is live, with the origin
-  // in the accessible label; the audit log keeps the same origin server-side.
   function showMediaGrant(payload) {
     var el = document.getElementById("trayMedia");
     if (!el) return;
@@ -24,8 +19,6 @@
   }
 
   function installMediaIndicator() {
-    // DOM custom event also lets the web shell render the same indicator in
-    // tests and in non-Tauri builds where the permission plugin is absent.
     document.addEventListener("gb-media-grant", function (e) { showMediaGrant(e); });
     try {
       var tauri = window.GBTAURI || window.__TAURI_INTERNALS__;
@@ -33,10 +26,8 @@
       if (typeof listen === "function") {
         listen("gb-media-grant", function (e) { showMediaGrant(e && e.payload); });
       }
-    } catch (ignore) { /* web shell: DOM event path already installed */ }
+    } catch (ignore) {   }
   }
 
-  // #2504 — the indicator is not edition-gated: a Tauri WebView can grant
-  // the microphone or camera too.
   installMediaIndicator();
 })();

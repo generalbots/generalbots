@@ -1,10 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), view modes + in-document markup.
- *
- * View modes only toggle a class on the article; the CSS decides how each
- * `<span data-review-change>` and its margin balloon is displayed. That makes
- * "all markup / simple / none / original / final" a pure state change and
- * keeps neighbouring text nodes untouched. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;
@@ -67,8 +61,6 @@
   }
   NS.toggleProtectMode = toggleProtectMode;
 
-  /* Pure proposal gate: in protect mode nothing is written; in suggestion mode
-   * the edit becomes an open change; otherwise the caller applies it directly. */
   function proposeEdit(fields) {
     if (NS.state.protectMode) {
       NS.statusKey("docs-review-suggest-blocked", "Document is protected — comments only");

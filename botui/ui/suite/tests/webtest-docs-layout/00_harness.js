@@ -1,11 +1,3 @@
-/**
- * Offline harness for #2424 docs layout/pagination helper verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-layout.js
- *
- * Mirrors webtest-docs-find/00_harness.js structure (ordered modules, counters,
- * assertions, file helpers, report). A local logger is defined because the
- * browser-side gbLog global is not present in a bare Node process.
- */
 "use strict";
 
 var fs = require("fs");
@@ -51,12 +43,6 @@ function loadScript(relPath, sandbox) {
   return context;
 }
 
-/**
- * Load several ordered scripts into ONE shared vm context. The five layout
- * modules are IIFEs that extend the same window.DocsLayout namespace, so they
- * must observe one another's exports at load time (76 needs 75's NS, 78 calls
- * 79's resolvePageChrome during paginate, etc.).
- */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {
@@ -65,7 +51,6 @@ function loadModules(relPaths, sandbox) {
   return context;
 }
 
-/** Deterministic structural equality for plain data returned by the helpers. */
 function deepEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }

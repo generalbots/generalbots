@@ -1,15 +1,4 @@
 "use strict";
-/**
- * 05h_model_menu_body.js - What the engine menu ("// Motores") lists.
- *
- * 05b_model_picker.js opens and closes the menu and switches the engine;
- * this module draws it: the engine in use first, then Assinaturas (linked
- * subscription agents), Chaves próprias (one sub-group per provider account
- * with the models switched on in Settings > Modelo, tagged API), Modelos
- * locais (installed models with their size), the free model, and the footer
- * to Settings > Modelo. It draws at once from what is known and again once
- * the accounts, agents and local models are read.
- */
 (function () {
     var A = window.GBAssistant;
     function tr(pt, en) { return (A.locale || "").startsWith("pt") ? pt : en; }
@@ -23,14 +12,12 @@
         return n;
     }
 
-    /* Which groups the person opened or closed stays for this session. */
     var openState = {};
 
     function current() { return A.selectedModel || A.defaultModel || ""; }
     function destination() { return A.destination || A.engineEndpoint || {}; }
     function hostOf(url) { try { return new URL(url).hostname; } catch (e) { return ""; } }
 
-    /** "external · api.example.com", "on this computer", "subscription · Anthropic". */
     function whereLabel(value) {
         var v = String(value || "");
         if (/^sub:/.test(v)) {
@@ -56,7 +43,6 @@
         return ((A.locale || "").startsWith("pt") ? txt.replace(".", ",") : txt) + " GB";
     }
 
-    /* ---- Rows ---- */
     function row(item, ctx) {
         var b = el("button", "gb-model-menu-item gb-mm-row" + (item.active ? " active" : ""));
         b.type = "button";
@@ -93,7 +79,6 @@
         return g;
     }
 
-    /* ---- Data ---- */
     function subscriptionItems() {
         return (A.linkedAgents || []).map(function (x) {
             var value = "sub:" + x.id;
@@ -147,7 +132,6 @@
         return out;
     }
 
-    /* ---- Build ---- */
     function body(ctx) {
         var box = el("div", "gb-mm-body");
         var count = 0;
@@ -204,7 +188,6 @@
         return n + " " + (n === 1 ? tr("DISPONÍVEL", "AVAILABLE") : tr("DISPONÍVEIS", "AVAILABLE"));
     }
 
-    /** Where the focus was, so a redraw puts it back on the same entry. */
     function focusKey(node) {
         if (!node) { return null; }
         if (node.hasAttribute("data-value")) { return '[data-value="' + node.getAttribute("data-value").replace(/"/g, '\\"') + '"]'; }
@@ -213,7 +196,6 @@
         return node.classList.contains("gb-mm-foot") ? ".gb-mm-foot" : null;
     }
 
-    /** Draws the menu into `menu`; `ctx` = {pick, switchTo, close, isOpen}. */
     A.buildEngineMenu = function (menu, ctx) {
         menu.classList.add("gb-mm");
         menu.setAttribute("aria-label", tr("Motores", "Engines"));
@@ -231,12 +213,11 @@
         foot.addEventListener("click", function (e) { e.stopPropagation(); ctx.close(); A.openModelSettings(); });
         menu.append(head, built.node, foot);
 
-        /* Read what may have changed since the page opened, then draw again. */
         var reads = [
             A.refreshAccounts ? A.refreshAccounts() : null,
             A.loadLinkedAgents ? A.loadLinkedAgents() : null,
             A.apiFetch("/api/llm/local/models").then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (d) { if (d) { A._localModels = d; } }).catch(function () { /* keeps what it has */ })
+                .then(function (d) { if (d) { A._localModels = d; } }).catch(function () {   })
         ];
         Promise.all(reads.map(function (p) { return Promise.resolve(p).catch(function () { return null; }); })).then(function () {
             if (!ctx.isOpen()) { return; }
@@ -249,9 +230,6 @@
         });
     };
 
-    /** Keeps the open menu inside the window. It always opens upward, above
-     *  the engine panel; when the room above is short its height is capped
-     *  and the list scrolls inside. */
     A.fitEngineMenu = function (menu) {
         var anchor = menu.previousElementSibling;
         if (!anchor || !menu.isConnected) { return; }
@@ -269,7 +247,6 @@
         menu.style.maxHeight = Math.max(120, Math.floor((box.bottom - top) / zoom)) + "px";
     };
 
-    /** Settings > Modelo, from the menu footer. */
     A.openModelSettings = function () {
         A.switchView("settings");
         setTimeout(function () {

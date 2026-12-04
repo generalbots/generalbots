@@ -1,7 +1,3 @@
-/**
- * webtest_gb7 — behavioural tests that execute the shipped functions
- * Split from webtest_gb7.js for #1731; keeps the original test order.
- */
 "use strict";
 
 const {
@@ -12,9 +8,6 @@ const {
   memoryStorage,
 } = require("./00_harness");
 
-// ═══════════════════════════════════════════════════════════════════
-// BEHAVIOURAL TESTS (execute the shipped functions, not just source text)
-// ═══════════════════════════════════════════════════════════════════
 
 test("BEHAVE GB7-09: artifact detector classifies prose, markdown, HTML and code", function () {
   var window = {};
@@ -140,11 +133,6 @@ test("BEHAVE #1638: Drive search asks for every bucket and file content", async 
   });
 });
 
-// #2143 gap A — `drive_save` used to emit [name](drive:bucket/key), a scheme no
-// client resolves, so every saved artifact was a dead link. The Rust helper
-// (`native_drive::drive_link`) now emits the app:// form below; this test pins
-// the renderer half of that contract: the anchor becomes an "Open in Drive"
-// button whose params the desktop shell hands to the Drive app.
 test("BEHAVE #2143: drive_save app:// link renders as an Open in Drive button", function () {
   var context = loadScript("chat/chat-render.js", {
     window: { WindowManager: {}, openDeepLink: function () {} },

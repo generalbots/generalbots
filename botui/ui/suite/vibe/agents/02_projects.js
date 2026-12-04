@@ -1,4 +1,3 @@
-/* Vibe Agents sidebar — split from vibe/vibe-agents.js for #1731 */
 
 "use strict";
 
@@ -8,28 +7,17 @@ function applyProjectSelection(p, persist) {
     var name = p.name || "Unnamed project";
     if (typeof currentProject !== "undefined") currentProject = name;
     if (typeof currentProjectId !== "undefined") currentProjectId = id;
-    // #1386 follow-up — the toolbar Chat button needs the project kind to
-    // decide between a { bot: slug } deep-link (bot projects run as their
-    // own bot) and the @project mention (website/apps agent contexts).
     window.currentProjectKind = String(p.project_type || "").toLowerCase();
-    // Keep the explicit window properties synchronized for shell modules that
-    // read state through window.VibeShell.
     window.currentProject = name;
     window.currentProjectId = id;
     if (persist !== false) {
         try {
-            // Persist to BOTH storage backends: localStorage so the last-used
-            // project is restored on a fresh tab/session (otherwise the shell
-            // falls back to projects[0], which may have no web app yet and
-            // shows "No web app in this project yet"), and sessionStorage for
-            // the in-window sync used by loadProjects today.
             localStorage.setItem("gb-vibe-project-id", String(id || ""));
             localStorage.setItem("gb-vibe-project-name", String(name));
             localStorage.setItem("gb-vibe-project-kind", String(p.project_type || ""));
             sessionStorage.setItem("gb-vibe-project-id", String(id || ""));
             sessionStorage.setItem("gb-vibe-project-name", String(name));
         } catch (_) {
-            // Storage can be disabled; the in-memory selection remains valid.
         }
     }
     var trail = document.querySelector(".vibe-trail");
@@ -137,9 +125,6 @@ function loadVibeProjects() {
 
 function selectProject(p) {
     applyProjectSelection(p, true);
-    // User-initiated project switch: close every floating accessory so
-    // project-scoped content (canvas, graph, metrics, run dock, dialogs)
-    // from the previous project never lingers.
     if (window.VibeWindows && typeof window.VibeWindows.closeVibeSubwindows === "function") {
         window.VibeWindows.closeVibeSubwindows();
     }

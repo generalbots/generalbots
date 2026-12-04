@@ -1,8 +1,3 @@
-/**
- * Slides review tools (#2433) — notes workspace, accessibility panel, deck
- * properties and the Review-menu bootstrap. RUNTIME cases drive the real
- * shipped DOM handlers; STATIC cases only confirm shipped source hooks.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -34,7 +29,6 @@ function noteRows() {
   return doc.querySelectorAll(".slides-notes-row");
 }
 
-// ── notes workspace ─────────────────────────────────────────────────────
 test("[RUNTIME] notes workspace renders an empty state and a local badge", function () {
   h.resetUndo();
   h.clearStorage();
@@ -134,7 +128,6 @@ test("[RUNTIME] rich-note save copies the modal text into the local workspace", 
   equal(stored[1].rich, true, "rich marker");
 });
 
-// ── accessibility panel ─────────────────────────────────────────────────
 function a11yDeck() {
   var app = h.fixture();
   var host = doc.createElement("div");
@@ -251,10 +244,6 @@ test("[RUNTIME] collect() only sees app slide elements, not a raw injected img",
   var panel = h.A.open();
   equal(listRows().length, 0, "raw img outside the slide model is not collected");
   assert(panel.querySelector(".slides-a11y-warnings .slides-tools-empty"), "no contrast warnings");
-  // Reported as a real potential bug: 26_accessibility.js:16-60 calls
-  // O.slides(), which derives decks from .sl-thumb/.sl-element. An image added
-  // straight to the DOM (e.g. by a third-party editor) is invisible to the
-  // audit. No production change is made here.
 });
 
 test("[STATIC] contrast helpers and collect are shipped in the accessibility module", function () {
@@ -266,7 +255,6 @@ test("[STATIC] contrast helpers and collect are shipped in the accessibility mod
   });
 });
 
-// ── deck properties ─────────────────────────────────────────────────────
 test("[RUNTIME] properties dialog exposes six labelled local-only fields", function () {
   h.resetUndo();
   h.clearStorage();
@@ -312,7 +300,6 @@ test("[RUNTIME] properties cancel leaves the stored values untouched", function 
   equal(O.load("props", {}).title, "<kept>", "cancel did not mutate store");
 });
 
-// ── review bootstrap ────────────────────────────────────────────────────
 function toolbarFixture() {
   var app = h.fixture();
   var main = doc.createElement("div");

@@ -1,17 +1,9 @@
 "use strict";
-/* Docs templates / content controls / mail merge / protection (#2427).
- *
- * Local-only browser layer. Every object lives in document-scoped localStorage
- * (the same pattern as the language/tables/structure/review slices). Nothing
- * here talks to the server, claims real DOCX content-control round-trip,
- * cryptographic signing, irreversible redaction or server-enforced permissions.
- * Each surface is labelled "Local only — not saved to the server". */
 (function (window) {
   var NS = (window.DocsForms = window.DocsForms || {});
   var PREFIX = "docs2427:";
   NS.PREFIX = PREFIX;
 
-  /* ---- i18n -------------------------------------------------------------- */
   function substitute(text, params) {
     var out = String(text == null ? "" : text);
     if (!params || typeof params !== "object") return out;
@@ -42,7 +34,6 @@
   NS.localNote = function () { return tr("docs-forms-note-local", "Local only — not saved to the server"); };
   NS.previewNote = function () { return tr("docs-forms-note-preview", "Preview only — no real signature or redaction"); };
 
-  /* ---- identity + storage ------------------------------------------------ */
   function uid(prefix) {
     var tail = "";
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -92,7 +83,6 @@
   }
   NS.writeStore = writeStore;
 
-  /* ---- state ------------------------------------------------------------- */
   function defaultState() {
     return {
       selectedTemplate: "",
@@ -134,7 +124,6 @@
   function persist() { return writeStore("state", NS.state); }
   NS.persist = persist;
 
-  /* ---- status region ----------------------------------------------------- */
   function ensureStatus() {
     var host = document.getElementById ? document.getElementById("docs-forms-status") : null;
     if (host) return host;
@@ -156,7 +145,6 @@
   NS.status = status;
   NS.statusKey = function (key, fallback, params) { status(tr(key, fallback, params)); };
 
-  /* ---- a11y focus trap (pure, harness-testable) -------------------------- */
   function focusMove(keys, current, event) {
     var ev = event || {};
     if (ev.key === "Escape") return { action: "close" };

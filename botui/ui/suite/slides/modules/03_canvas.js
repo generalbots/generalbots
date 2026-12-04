@@ -1,5 +1,4 @@
 "use strict";
-/* slides canvas — selection, drag, insert, persistence, keyboard, scroll, rotation input */
 
 SlideCanvas.bindCanvasClick = function () {
   var self = this;
@@ -58,9 +57,6 @@ SlideCanvas.bindElement = function (el) {
     self.selectElement(el);
     var rect = el.getBoundingClientRect();
     var cRect = self.canvas.getBoundingClientRect();
-    // #2515 — the fitted phone canvas is zoomed; client rects are in screen
-    // pixels while `style.left/top` are canvas pixels. Divide once here so a
-    // one-finger drag keeps the element under the finger at any zoom.
     var z = self.scale || 1;
     var start = {
       x: e.clientX,
@@ -120,8 +116,6 @@ SlideCanvas.deleteElement = function (el) {
   this.selectedId = null;
   var rg = document.getElementById("rotation-group");
   if (rg) rg.style.display = "none";
-  // The old handler only removed the node client-side and re-posted the
-  // element list, so a refresh brought the element back.
   fetch("/api/slides/element/delete", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -268,17 +262,12 @@ SlideCanvas.persistElement = function (el, text) {
     height: el.offsetHeight,
     rotation: parseFloat(el.dataset.rotation || "0")
   };
-  // Inline text edits must reach the server; geometry-only updates used to
-  // overwrite nothing and the typed text vanished on reload.
   if (typeof text === "string") payload.text = text;
   fetch("/api/slides/element/update", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   }).then(function (response) {
-    // #3059 — a commenter/viewer grant is refused server-side (403). Leaving
-    // the refused text on screen convinced the user the edit was saved, so
-    // say it and discard the local change by reloading the server copy.
     if (response.status === 403 || response.status === 401) {
       if (window.GBToasts && window.GBToasts.show) {
         window.GBToasts.show(

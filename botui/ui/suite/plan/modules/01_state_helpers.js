@@ -1,16 +1,12 @@
-/* Plan app — module 1/4: constants, helpers and store (split from plan/plan.js for #1731) */
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
 
-/* plan shell — Kanban + Gantt + List hybrid project planner with real-time collab */
 
 (function (app) {
   "use strict";
   const APP = "plan";
   const DEFAULT_PLAN_ID = "default";
   const STORAGE_KEY = "gb-plan-data";
-  /* Plan ids are minted by the server (#2136); `DEFAULT_PLAN_ID` only marks a
-     local draft that has no server plan yet. */
   const SERVER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   function isServerPlanId(id) { return SERVER_ID_RE.test(String(id || "")); }
   function authToken() {
@@ -18,8 +14,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
       return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
     } catch (_) { return ""; }
   }
-  /* Every plan route requires a verified credential: the same token the rest
-     of the suite sends. */
   function authHeaders(extra) {
     const headers = Object.assign({ "Content-Type": "application/json" }, extra || {});
     const token = authToken();

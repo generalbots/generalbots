@@ -1,7 +1,4 @@
 "use strict";
-/* Slides follow-along (#2489) — layer 5, DOM-free simulation of audience
- * devices tracking a presenter slide, including a 30 s disconnect/reconnect.
- * There is no WebSocket, no real audience device and no server session here. */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
   var F = A.follow = A.follow || {};

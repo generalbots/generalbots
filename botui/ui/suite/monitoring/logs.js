@@ -1,6 +1,4 @@
-/* Logs page JavaScript */
 
-// Logs State - guard against duplicate declarations on HTMX reload
 if (typeof window.logsModuleInitialized === "undefined") {
   window.logsModuleInitialized = true;
   var isStreaming = true;
@@ -25,7 +23,6 @@ function initLogsWebSocket() {
 
   logsWs.onclose = function () {
     updateLogsConnectionStatus("disconnected", "Disconnected");
-    // Reconnect after 3 seconds
     setTimeout(initLogsWebSocket, 3000);
   };
 
@@ -80,17 +77,14 @@ function appendLog(log) {
         </button>
     `;
 
-  // Store full log data for detail view
   entry._logData = log;
 
-  // Apply current filters
   if (!matchesLogFilters(entry)) {
     entry.classList.add("hidden");
   }
 
   stream.appendChild(entry);
 
-  // Update counts
   const level = log.level || "info";
   if (logCounts[level] !== undefined) {
     logCounts[level]++;
@@ -102,12 +96,10 @@ function appendLog(log) {
     totalEl.textContent = Object.values(logCounts).reduce((a, b) => a + b, 0);
   }
 
-  // Auto-scroll to bottom
   if (autoScroll) {
     stream.scrollTop = stream.scrollHeight;
   }
 
-  // Limit log entries to prevent memory issues
   const maxEntries = 1000;
   while (stream.children.length > maxEntries) {
     const removed = stream.firstChild;
@@ -134,7 +126,6 @@ function escapeLogHtml(text) {
 }
 
 function matchesLogFilters(entry) {
-  // Level filter
   if (
     currentFilters.level !== "all" &&
     entry.dataset.level !== currentFilters.level
@@ -142,7 +133,6 @@ function matchesLogFilters(entry) {
     return false;
   }
 
-  // Service filter
   if (
     currentFilters.service !== "all" &&
     entry.dataset.service !== currentFilters.service
@@ -150,7 +140,6 @@ function matchesLogFilters(entry) {
     return false;
   }
 
-  // Search filter
   if (currentFilters.search) {
     const text = entry.textContent.toLowerCase();
     if (!text.includes(currentFilters.search.toLowerCase())) {
@@ -244,7 +233,6 @@ async function clearLogs() {
             </div>
         `;
 
-  // Reset counts
   logCounts = { debug: 0, info: 0, warn: 0, error: 0, fatal: 0 };
   Object.keys(logCounts).forEach((level) => {
     const el = document.getElementById(`${level}-count`);
@@ -362,9 +350,7 @@ function closeLogDetail() {
   if (panel) panel.classList.remove("open");
 }
 
-// Initialize on page load
 (function(){ var __cb = function () {
-  // Initialize WebSocket connection if on logs page
   if (document.getElementById("log-stream")) {
     initLogsWebSocket();
   }
