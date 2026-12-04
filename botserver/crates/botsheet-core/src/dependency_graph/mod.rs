@@ -3,10 +3,12 @@
 pub mod extract;
 pub mod incremental;
 pub mod order;
+pub mod workbook;
 
-pub use extract::extract_referenced_cells;
+pub use extract::{extract_cross_sheet_cells, extract_referenced_cells};
 pub use incremental::{DepGraph, RecalcOutcome};
 pub use order::collect_dependents;
+pub use workbook::{WorkbookCell, WorkbookDepGraph, WorkbookRecalcOutcome};
 
 use std::collections::{HashMap, HashSet};
 

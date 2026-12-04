@@ -276,11 +276,7 @@ pub fn build_cash_flow_sheet(owner_id: &str, req: &CashFlowRequest) -> Result<Sp
         .filter_map(|key| key_from_string(key))
         .collect();
     let graph = DepGraph::build(&sheet.worksheets[0]);
-    graph.recalc_cascade_typed_many(
-        &mut sheet.worksheets[0],
-        &keys,
-        max_recalc_cells(),
-    );
+    graph.recalc_cascade_typed_many(&mut sheet.worksheets[0], &keys, max_recalc_cells());
 
     add_balance_rules(&mut sheet, req, FIRST_DATA_COL + months.len() as u32 - 1);
     sheet.updated_at = Utc::now();

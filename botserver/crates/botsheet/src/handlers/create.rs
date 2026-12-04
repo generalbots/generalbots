@@ -262,8 +262,8 @@ pub async fn handle_create_sheet(
 ) -> Result<Json<Spreadsheet>, SheetError> {
     let user_id = resolve_user_id(user.as_deref())?;
     let rows = parse_grid_value(req.rows.as_ref()).map_err(bad_request)?;
-    let mut sheet = build_spreadsheet(&user_id, req.title.as_deref(), rows.as_ref())
-        .map_err(bad_request)?;
+    let mut sheet =
+        build_spreadsheet(&user_id, req.title.as_deref(), rows.as_ref()).map_err(bad_request)?;
     let sheet_id = sheet.id.clone();
     if let Some(ws) = sheet.worksheets.get_mut(0) {
         apply_block_presentation(ws, &req.styles, &req.formats);

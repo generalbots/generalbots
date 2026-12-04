@@ -3,7 +3,7 @@
 
 use crate::auth::{resolve_user_id, SheetError, SheetUser};
 use crate::scale::{
-    CellRect, FetchTile, MemoryBudget, WindowPlanRequest, WorkbookTier, plan_window,
+    plan_window, CellRect, FetchTile, MemoryBudget, WindowPlanRequest, WorkbookTier,
 };
 use crate::state::SheetState;
 use crate::ui_fragments::Lang;
@@ -433,7 +433,12 @@ mod tests {
         let range = parse_window_range("A1:Z200").expect("valid range");
         let tiles = bounded_window_tiles(range).expect("in-budget range");
         assert_eq!(tiles.len(), 1);
-        let expected = CellRect { first_row: 0, first_col: 0, last_row: 199, last_col: 25 };
+        let expected = CellRect {
+            first_row: 0,
+            first_col: 0,
+            last_row: 199,
+            last_col: 25,
+        };
         assert_eq!(tiles[0].rect, expected);
         let rects: Vec<CellRect> = tiles.iter().map(|tile| tile.rect).collect();
         // CellData has no PartialEq; compare rendered display values instead.

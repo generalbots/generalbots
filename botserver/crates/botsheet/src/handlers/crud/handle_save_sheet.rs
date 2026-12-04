@@ -90,7 +90,9 @@ pub async fn handle_save_sheet(
                     if let Err(e) = save_sheet_to_drive(&state, &user_id, &sheet).await {
                         return Err((
                             StatusCode::INTERNAL_SERVER_ERROR,
-                            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None) })),
+                            Json(
+                                serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None) }),
+                            ),
                         ));
                     }
                     return Ok(Json(SaveResponse {
@@ -102,7 +104,8 @@ pub async fn handle_save_sheet(
             };
             {
                 let mut sheet = session.sheet.write().await;
-                if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name) {
+                if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name)
+                {
                     return Err(acl_denied());
                 }
                 if let Some(name) = req.name.as_deref() {
@@ -155,7 +158,12 @@ pub async fn handle_save_sheet(
         Ok(existing) => {
             // A view-only or comment-only grant must not become a write just
             // because the save body is a full snapshot (#3053).
-            if !crate::auth::acl_allows_edit(&existing.owner_id, &existing.acl, &user_id, &user_name) {
+            if !crate::auth::acl_allows_edit(
+                &existing.owner_id,
+                &existing.acl,
+                &user_id,
+                &user_name,
+            ) {
                 return Err(acl_denied());
             }
             existing

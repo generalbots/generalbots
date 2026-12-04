@@ -162,18 +162,20 @@ pub async fn handle_load_from_drive(
         )
     })?;
 
-    let bytes = drive
-        .get_object(&bucket, &req.path)
-        .await
-        .map_err(|e| {
-            // The drive error names the bucket and object path — log it and answer
-            // with the lookup result only.
-            log::warn!("sheet load: drive read of {}/{} failed: {}", bucket, req.path, e);
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": "File not found" })),
-            )
-        })?;
+    let bytes = drive.get_object(&bucket, &req.path).await.map_err(|e| {
+        // The drive error names the bucket and object path — log it and answer
+        // with the lookup result only.
+        log::warn!(
+            "sheet load: drive read of {}/{} failed: {}",
+            bucket,
+            req.path,
+            e
+        );
+        (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "File not found" })),
+        )
+    })?;
 
     let mut ext = req.path.rsplit('.').next().unwrap_or("").to_lowercase();
     // Detect actual format from magic bytes for misnamed files

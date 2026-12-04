@@ -127,8 +127,14 @@ fn recalc_uses_cached_topology() {
     let outcome = g.recalc_cascade_typed(&mut w, (0, 0), 1000);
     assert!(outcome.is_complete());
     assert_eq!(outcome.evaluated, 2);
-    assert_eq!(w.data.get("0,1").and_then(|c| c.value.as_deref()), Some("101"));
-    assert_eq!(w.data.get("0,2").and_then(|c| c.value.as_deref()), Some("102"));
+    assert_eq!(
+        w.data.get("0,1").and_then(|c| c.value.as_deref()),
+        Some("101")
+    );
+    assert_eq!(
+        w.data.get("0,2").and_then(|c| c.value.as_deref()),
+        Some("102")
+    );
 }
 
 #[test]
@@ -214,7 +220,10 @@ fn cap_skips_and_reports_the_remainder_of_the_fan_out() {
     let g = DepGraph::build(&w);
     let outcome = g.recalc_cascade_typed(&mut w, (0, 0), 4);
 
-    assert!(outcome.hit_cap, "a fan-out above the cap must report the cap");
+    assert!(
+        outcome.hit_cap,
+        "a fan-out above the cap must report the cap"
+    );
     assert_eq!(outcome.evaluated, 4, "the cap bounds evaluated formulas");
     assert_eq!(
         outcome.skipped_by_cap,

@@ -200,41 +200,46 @@ impl DepGraph {
 
 /// Kahn-style cycle detection over a `referenced -> dependents` map: nodes
 /// that survive full stripping take part in at least one cycle (#784).
-pub fn find_cycles_in(graph: &HashMap<CellKey, HashSet<CellKey>>) -> Vec<CellKey> {
-    let mut in_degree: HashMap<CellKey, usize> = HashMap::new();
+///
+/// Generic over the key so the workbook graph reuses it (#3203).
+pub fn find_cycles_in<K>(graph: &HashMap<K, HashSet<K>>) -> Vec<K>
+where
+    K: Clone + std::hash::Hash + Eq + Ord,
+{
+    let mut in_degree: HashMap<K, usize> = HashMap::new();
     for node in graph.keys() {
-        in_degree.entry(*node).or_insert(0);
+        in_degree.entry(node.clone()).or_insert(0);
     }
     for dependents in graph.values() {
         for d in dependents {
-            *in_degree.entry(*d).or_insert(0) += 1;
+            *in_degree.entry(d.clone()).or_insert(0) += 1;
         }
     }
-    let mut queue: VecDeque<CellKey> = in_degree
+    let mut queue: VecDeque<K> = in_degree
         .iter()
         .filter(|(_, &d)| d == 0)
-        .map(|(&k, _)| k)
+        .map(|(k, _)| k.clone())
         .collect();
-    let mut removed: HashSet<CellKey> = HashSet::new();
+    let mut removed: HashSet<K> = HashSet::new();
     while let Some(node) = queue.pop_front() {
-        removed.insert(node);
+        removed.insert(node.clone());
         if let Some(dependents) = graph.get(&node) {
             for d in dependents {
                 if let Some(deg) = in_degree.get_mut(d) {
                     *deg = deg.saturating_sub(1);
                     if *deg == 0 && !removed.contains(d) {
-                        queue.push_back(*d);
+                        queue.push_back(d.clone());
                     }
                 }
             }
         }
     }
-    let mut cyclic: Vec<CellKey> = in_degree
+    let mut cyclic: Vec<K> = in_degree
         .keys()
-        .filter(|k| !removed.contains(k))
-        .copied()
+        .filter(|k| !removed.contains(*k))
+        .cloned()
         .collect();
-    cyclic.sort_unstable();
+    cyclic.sort();
     cyclic
 }
 

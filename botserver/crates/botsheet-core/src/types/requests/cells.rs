@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::core::*;
-use crate::dependency_graph::RecalcOutcome;
+use crate::dependency_graph::{RecalcOutcome, WorkbookRecalcOutcome};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CellUpdateRequest {
@@ -127,6 +127,10 @@ pub struct SkippedCell {
     pub key: String,
     pub row: u32,
     pub col: u32,
+    /// Worksheet the cell lives on when it is not the edited one (#3203);
+    /// absent means the edited worksheet, the pre-existing wire shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sheet: Option<String>,
     pub reason: SkippedReason,
 }
 
@@ -152,6 +156,7 @@ impl RecalcReport {
                 key: format!("{row},{col}"),
                 row,
                 col,
+                sheet: None,
                 reason: SkippedReason::Cap,
             });
         }
@@ -160,6 +165,7 @@ impl RecalcReport {
                 key: format!("{row},{col}"),
                 row,
                 col,
+                sheet: None,
                 reason: SkippedReason::Cycle,
             });
         }
@@ -168,6 +174,61 @@ impl RecalcReport {
             hit_cap: outcome.hit_cap,
             skipped,
         }
+    }
+
+    /// Converts a workbook-wide pass into the wire shape (#3203). Cells on a
+    /// worksheet other than `edited_sheet` carry that worksheet's display name
+    /// so the editor can address them; the edited sheet keeps the historical
+    /// shape (no `sheet`).
+    pub fn from_workbook_outcome(
+        outcome: &WorkbookRecalcOutcome,
+        worksheets: &[Worksheet],
+        edited_sheet: &str,
+    ) -> Self {
+        let mut skipped: Vec<SkippedCell> = Vec::with_capacity(outcome.skipped_total());
+        for (sheet, row, col) in &outcome.skipped_by_cap {
+            skipped.push(SkippedCell {
+                key: format!("{row},{col}"),
+                row: *row,
+                col: *col,
+                sheet: foreign_sheet(sheet, worksheets, edited_sheet),
+                reason: SkippedReason::Cap,
+            });
+        }
+        for (sheet, row, col) in &outcome.skipped_cycles {
+            skipped.push(SkippedCell {
+                key: format!("{row},{col}"),
+                row: *row,
+                col: *col,
+                sheet: foreign_sheet(sheet, worksheets, edited_sheet),
+                reason: SkippedReason::Cycle,
+            });
+        }
+        Self {
+            evaluated: outcome.evaluated,
+            hit_cap: outcome.hit_cap,
+            skipped,
+        }
+    }
+}
+
+/// Worksheet name to report for a skipped cell, or `None` when it is the
+/// edited worksheet (whose name the client already knows).
+///
+/// The graph keys worksheets by their lowercased name, so the name is mapped
+/// back to the worksheet's own spelling before it reaches the client.
+fn foreign_sheet(sheet: &str, worksheets: &[Worksheet], edited_sheet: &str) -> Option<String> {
+    let name = match worksheets
+        .iter()
+        .find(|worksheet| worksheet.name.eq_ignore_ascii_case(sheet))
+    {
+        Some(worksheet) => worksheet.name.clone(),
+        None => sheet.to_string(),
+    };
+    if name.eq_ignore_ascii_case(edited_sheet) {
+        None
+    } else {
+        Some(name)
     }
 }
 
@@ -192,6 +253,22 @@ impl CellUpdateResponse {
             success: true,
             message,
             recalc: RecalcReport::from_outcome(outcome),
+        }
+    }
+
+    /// Response for an edit whose cascade spanned the workbook (#3203).
+    pub fn new_workbook(
+        id: String,
+        message: Option<String>,
+        worksheets: &[Worksheet],
+        edited_sheet: &str,
+        outcome: &WorkbookRecalcOutcome,
+    ) -> Self {
+        Self {
+            id,
+            success: true,
+            message,
+            recalc: RecalcReport::from_workbook_outcome(outcome, worksheets, edited_sheet),
         }
     }
 }
@@ -222,6 +299,7 @@ mod tests {
                 key: "4,0".to_string(),
                 row: 4,
                 col: 0,
+                sheet: None,
                 reason: SkippedReason::Cap,
             }
         );
@@ -262,6 +340,42 @@ mod tests {
         assert_eq!(json["recalc"]["skipped"][0]["key"], "4,0");
         assert_eq!(json["recalc"]["skipped"][0]["reason"], "cap");
         assert_eq!(json["recalc"]["skipped"][2]["reason"], "cycle");
+        // Same-sheet skips keep the historical shape: no `sheet` field.
+        assert!(json["recalc"]["skipped"][0].get("sheet").is_none());
+    }
+
+    #[test]
+    fn workbook_report_names_the_foreign_worksheet() {
+        let outcome = WorkbookRecalcOutcome {
+            evaluated: 2,
+            skipped_by_cap: vec![("Sheet1".to_string(), 3, 0)],
+            skipped_cycles: vec![("Sheet2".to_string(), 1, 1)],
+            hit_cap: true,
+        };
+        let response = CellUpdateResponse::new_workbook(
+            "sheet-1".to_string(),
+            None,
+            &[
+                Worksheet {
+                    name: "Sheet1".to_string(),
+                    ..Default::default()
+                },
+                Worksheet {
+                    name: "Sheet2".to_string(),
+                    ..Default::default()
+                },
+            ],
+            "Sheet1",
+            &outcome,
+        );
+        assert_eq!(response.recalc.skipped.len(), 2);
+        // A cell on the edited worksheet is addressed without repeating the name.
+        assert_eq!(response.recalc.skipped[0].sheet, None);
+        assert_eq!(response.recalc.skipped[0].reason, SkippedReason::Cap);
+        // A cell on another worksheet carries the name the client must target.
+        assert_eq!(response.recalc.skipped[1].sheet, Some("Sheet2".to_string()));
+        assert_eq!(response.recalc.skipped[1].reason, SkippedReason::Cycle);
+        assert_eq!(response.recalc.evaluated, 2);
+        assert!(response.recalc.hit_cap);
     }
 }
-

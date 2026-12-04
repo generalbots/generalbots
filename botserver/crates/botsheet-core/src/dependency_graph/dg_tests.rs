@@ -215,7 +215,10 @@ fn typed_recalc_skips_cycles() {
         ..Worksheet::default()
     };
     let outcome = recalc_cascade_typed(&mut w, (0, 0), 1000);
-    assert_eq!(w.data.get("0,1").and_then(|c| c.value.as_deref()), Some("11"));
+    assert_eq!(
+        w.data.get("0,1").and_then(|c| c.value.as_deref()),
+        Some("11")
+    );
     assert!(outcome.is_complete(), "no reachable cycle in this pass");
     // Cycle members are reported but not re-evaluated.
     let cycles = find_cycles(&w);
@@ -225,10 +228,7 @@ fn typed_recalc_skips_cycles() {
 
 /// Reverse walk over `referenced -> dependents`: every cell read by
 /// `cell`, directly or through any number of intermediate formulas.
-fn precedents_of(
-    graph: &HashMap<CellKey, HashSet<CellKey>>,
-    cell: CellKey,
-) -> HashSet<CellKey> {
+fn precedents_of(graph: &HashMap<CellKey, HashSet<CellKey>>, cell: CellKey) -> HashSet<CellKey> {
     let mut found = HashSet::new();
     let mut queue = vec![cell];
     while let Some(node) = queue.pop() {
@@ -252,15 +252,9 @@ fn traces_five_level_precedent_chain_in_both_directions() {
     ]);
     let graph = build_dependency_graph(&w);
     let dependents = collect_dependents(&[(0, 0)], &graph);
-    assert_eq!(
-        dependents,
-        vec![(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)]
-    );
+    assert_eq!(dependents, vec![(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)]);
     let precedents = precedents_of(&graph, (0, 4));
-    assert_eq!(
-        precedents,
-        HashSet::from([(0, 0), (0, 1), (0, 2), (0, 3)])
-    );
+    assert_eq!(precedents, HashSet::from([(0, 0), (0, 1), (0, 2), (0, 3)]));
     assert!(graph[&(0, 0)].contains(&(0, 1)));
     assert!(graph[&(0, 3)].contains(&(0, 4)));
     assert!(find_cycles(&w).is_empty());
@@ -340,7 +334,10 @@ fn typed_recalc_skips_reachable_cycle_members() {
         ..Worksheet::default()
     };
     recalc_cascade_typed(&mut w, (0, 0), 1000);
-    assert_eq!(w.data.get("0,3").and_then(|c| c.value.as_deref()), Some("12"));
+    assert_eq!(
+        w.data.get("0,3").and_then(|c| c.value.as_deref()),
+        Some("12")
+    );
     assert_eq!(w.data.get("0,1").and_then(|c| c.value.as_deref()), None);
     assert_eq!(w.data.get("0,2").and_then(|c| c.value.as_deref()), None);
     assert_eq!(find_cycles(&w), vec![(0, 1), (0, 2)]);
