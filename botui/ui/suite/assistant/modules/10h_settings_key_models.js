@@ -246,8 +246,8 @@ function refreshPickers() {
 
 /** Look up an agent's display metadata by provider id. */
 A._agentMeta = function (provider) { return catalog().filter(function (a) { return a.id === provider; })[0] || null; };
-if (A._modelProviders) { A._modelProviders.renderAcp = renderAgents; }
-else { A._acpRenderPending = renderAgents; }
+if (A._modelProviders) { A._modelProviders.renderAcp = A.renderAgents; }
+else { A._acpRenderPending = A.renderAgents; }
 /* The chat's model menu lists the connected agents (05b_model_picker.js). */
 A.loadLinkedAgents = function () {
   return api("/api/ai-accounts").then(function (data) {
