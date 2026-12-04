@@ -94,6 +94,9 @@ pub struct NewAutoTask {
 pub struct CreateTaskRequest {
     pub title: String,
     pub description: Option<String>,
+    /// Assignee user id. Validated against the caller's branch before the
+    /// insert (issue #3211); an unknown or foreign id is refused with 400.
+    pub assignee_id: Option<Uuid>,
     pub schedule: Option<String>,
     pub enabled: Option<bool>,
 }

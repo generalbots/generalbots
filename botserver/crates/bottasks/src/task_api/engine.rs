@@ -5,6 +5,7 @@ use diesel::prelude::*;
 use uuid::Uuid;
 
 use crate::state::TasksState;
+use crate::task_api::assignee;
 use crate::types::{NewTask, Task, UpdateTaskRequest};
 
 /// Sentinel returned when a task id does not resolve inside the caller's
@@ -34,16 +35,47 @@ pub struct TaskEngine {
     state: Arc<TasksState>,
 }
 
+/// Builds the insert row for a new task (issue #3211).
+///
+/// Kept pure so the "create with an assignee persists the assignee" contract
+/// is a unit test even though the insert itself needs a database.
+fn new_task_row(
+    task_id: Uuid,
+    task_branch_id: Uuid,
+    task_title: &str,
+    task_description: Option<&str>,
+    task_assignee_id: Option<Uuid>,
+) -> NewTask {
+    NewTask {
+        id: task_id,
+        branch_id: task_branch_id,
+        title: task_title.to_string(),
+        description: task_description.map(|s| s.to_string()),
+        status: "todo".to_string(),
+        priority: "medium".to_string(),
+        assignee_id: task_assignee_id,
+        due_date: None,
+        completed_at: None,
+        parent_id: None,
+    }
+}
+
 impl TaskEngine {
     pub fn new(state: Arc<TasksState>) -> Self {
         Self { state }
     }
 
+    /// Creates a task inside the caller's branch (issue #3211).
+    ///
+    /// The assignee is stored as given; the handler validates it first with
+    /// [`TaskEngine::resolve_assignee`], so an untrusted id never reaches the
+    /// insert.
     pub fn create_task(
         &self,
         task_branch_id: Uuid,
         task_title: &str,
         task_description: Option<&str>,
+        task_assignee_id: Option<Uuid>,
     ) -> Result<Task, String> {
         use crate::schema::tasks::dsl::*;
 
@@ -53,18 +85,13 @@ impl TaskEngine {
             .get()
             .map_err(|e| format!("Pool error: {}", e))?;
 
-        let new_task = NewTask {
-            id: Uuid::new_v4(),
-            branch_id: task_branch_id,
-            title: task_title.to_string(),
-            description: task_description.map(|s| s.to_string()),
-            status: "todo".to_string(),
-            priority: "medium".to_string(),
-            assignee_id: None,
-            due_date: None,
-            completed_at: None,
-            parent_id: None,
-        };
+        let new_task = new_task_row(
+            Uuid::new_v4(),
+            task_branch_id,
+            task_title,
+            task_description,
+            task_assignee_id,
+        );
 
         diesel::insert_into(tasks)
             .values(&new_task)
@@ -77,7 +104,15 @@ impl TaskEngine {
             .map_err(|e| format!("Fetch error: {}", e))
     }
 
-    pub fn list_tasks(&self, filter_branch_id: Option<Uuid>) -> Result<Vec<Task>, String> {
+    /// Lists tasks inside a branch, optionally narrowed to one assignee.
+    ///
+    /// Both predicates are ANDed: the branch scope is never dropped, so
+    /// `assigned_to=me` cannot reach another tenant's inbox (issue #3211).
+    pub fn list_tasks(
+        &self,
+        filter_branch_id: Option<Uuid>,
+        filter_assignee_id: Option<Uuid>,
+    ) -> Result<Vec<Task>, String> {
         use crate::schema::tasks::dsl::*;
 
         let mut conn = self
@@ -86,16 +121,30 @@ impl TaskEngine {
             .get()
             .map_err(|e| format!("Pool error: {}", e))?;
 
-        let query = tasks.into_boxed();
-        match filter_branch_id {
-            Some(bid) => query
-                .filter(branch_id.eq(bid))
-                .load::<Task>(&mut conn)
-                .map_err(|e| format!("Query error: {}", e)),
-            None => query
-                .load::<Task>(&mut conn)
-                .map_err(|e| format!("Query error: {}", e)),
+        let mut query = tasks.into_boxed();
+        if let Some(bid) = filter_branch_id {
+            query = query.filter(branch_id.eq(bid));
         }
+        if let Some(aid) = filter_assignee_id {
+            query = query.filter(assignee_id.eq(aid));
+        }
+        query
+            .load::<Task>(&mut conn)
+            .map_err(|e| format!("Query error: {}", e))
+    }
+
+    /// Proves `candidate` may own a task of `task_branch_id` (issue #3211).
+    ///
+    /// Returns the assignee id on success or a caller-facing refusal message
+    /// (unknown user, inactive user, user of another branch).
+    pub fn resolve_assignee(&self, task_branch_id: Uuid, candidate: Uuid) -> Result<Uuid, String> {
+        let mut conn = self
+            .state
+            .pool
+            .get()
+            .map_err(|e| format!("Pool error: {}", e))?;
+        assignee::resolve_assignee(&mut conn, task_branch_id, candidate)
+            .map_err(|rejection| rejection.message().to_string())
     }
 
     pub fn get_task(&self, task_id: Uuid, task_branch_id: Uuid) -> Result<Task, String> {
@@ -278,7 +327,25 @@ impl TaskEngine {
 
 #[cfg(test)]
 mod tests {
-    use super::{status_update_outcome, task_owned_by_branch, TASK_NOT_FOUND};
+    use super::{new_task_row, status_update_outcome, task_owned_by_branch, TASK_NOT_FOUND};
+    use uuid::Uuid;
+
+    #[test]
+    fn a_new_task_keeps_the_assignee_it_was_created_with() {
+        let branch = Uuid::new_v4();
+        let assignee = Uuid::new_v4();
+        let row = new_task_row(Uuid::new_v4(), branch, "Ship the inbox", None, Some(assignee));
+        assert_eq!(row.assignee_id, Some(assignee));
+        assert_eq!(row.branch_id, branch);
+        assert_eq!(row.status, "todo");
+    }
+
+    #[test]
+    fn a_new_task_without_an_assignee_stays_unassigned() {
+        let row = new_task_row(Uuid::new_v4(), Uuid::new_v4(), "Triage", Some("later"), None);
+        assert_eq!(row.assignee_id, None);
+        assert_eq!(row.description.as_deref(), Some("later"));
+    }
 
     #[test]
     fn zero_rows_affected_is_reported_as_not_found() {

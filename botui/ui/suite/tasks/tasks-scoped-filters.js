@@ -97,6 +97,18 @@
     closeDecisionModal();
   }
 
+  // #3211 — the list re-reads itself every 20s with the URL stored on
+  // `#task-list`, so the pill the user picked must become that URL; otherwise
+  // the periodic refresh silently reverts the list to "all".
+  function syncListQuery(pill) {
+    var list = byId("task-list");
+    var url = pill && pill.getAttribute ? pill.getAttribute("hx-get") : null;
+    if (!list || !url) return;
+    // htmx resolves `hx-get` at request time, so updating the attribute is
+    // enough for the next refresh (no re-processing that would re-fire `load`).
+    list.setAttribute("hx-get", url);
+  }
+
   function initFilterPills() {
     var tasksRoot = byId("window-tasks") || root();
     if (!tasksRoot || !tasksRoot.querySelectorAll) return;
@@ -104,10 +116,14 @@
       if (pill.dataset && pill.dataset.gbFilterBound === "1") return;
       if (pill.dataset) pill.dataset.gbFilterBound = "1";
       pill.addEventListener("click", function () {
+        // The "New task" affordance shares the pill look but is an action, not
+        // a filter: it must not steal the active state from the current filter.
+        if (!pill.getAttribute("hx-get")) return;
         tasksRoot.querySelectorAll(".filter-pill").forEach(function (p) {
           p.classList.remove("active");
         });
         pill.classList.add("active");
+        syncListQuery(pill);
       });
     });
   }
@@ -247,6 +263,16 @@
     var emptyState = byId("empty-state");
     if (taskList && emptyState) {
       emptyState.style.display = taskList.querySelector(".task-card") ? "none" : "flex";
+    }
+    // #3211 — the list refreshes on a timer as well, so the card of the task
+    // open in the detail panel must keep its selection highlight.
+    if (taskList && typeof TasksState !== "undefined" && TasksState.selectedTaskId) {
+      var openId = String(TasksState.selectedTaskId).toLowerCase();
+      Array.prototype.forEach.call(taskList.querySelectorAll(".task-card"), function (card) {
+        if (String(card.getAttribute("data-task-id") || "").toLowerCase() === openId) {
+          card.classList.add("selected");
+        }
+      });
     }
   }
 

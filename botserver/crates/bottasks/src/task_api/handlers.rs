@@ -1,32 +1,29 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::{HeaderMap, StatusCode},
-    response::{Html, IntoResponse, Json, Response},
+    response::{IntoResponse, Json, Response},
 };
-use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::state::TasksState;
 use crate::task_api::engine::{TaskEngine, TASK_NOT_FOUND};
 use crate::task_api::engine_persist::EnginePersistence;
-use crate::task_api::html_renderers_cards::render_cards;
-use crate::task_api::html_renderers_terminal::render_terminal;
-use crate::task_api::utils::get_user_id_from_headers;
 use crate::types::{CreateTaskRequest, TaskManifest, UpdateTaskRequest};
 use crate::scheduler_exec;
 
-#[derive(Deserialize)]
-pub struct ListQuery {
-    pub branch_id: Option<String>,
-}
+// The list and per-task projections live in `handlers_read` (issue #3211).
+pub use crate::task_api::handlers_read::{
+    handle_get_cards, handle_get_log, handle_get_manifest, handle_get_task, handle_get_terminal,
+    handle_list_tasks, ListQuery,
+};
 
 /// Resolves the tenant branch. The server-minted `branch_id` JWT claim wins
 /// (issue #734); unknown/unauthenticated callers fall back to the configured
 /// default branch so legacy calls still work — every mutation is additionally
 /// constrained by the branch, so a tenant can never touch another tenant's
 /// task.
-fn resolve_branch(state: &Arc<TasksState>, headers: &HeaderMap) -> Uuid {
+pub(crate) fn resolve_branch(state: &Arc<TasksState>, headers: &HeaderMap) -> Uuid {
     botsecurity_core::tenant::branch_from_claims(headers)
         .or_else(|| botsecurity_core::scope::branch_from_jwt_pool(headers, &state.pool))
         .or_else(|| {
@@ -57,26 +54,14 @@ fn engine_error_response(error: String) -> Response {
     }
 }
 
-pub async fn handle_list_tasks(
-    State(state): State<Arc<TasksState>>,
-    _query: Query<ListQuery>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let _session = match get_user_id_from_headers(&state, &headers) {
-        Ok(id) => id,
-        Err(e) => return Json(serde_json::json!({"error": e})).into_response(),
-    };
-
-    let engine = TaskEngine::new(state.clone());
-    // Tenant scope comes from the authenticated token; the client-supplied
-    // branch_id query param is ignored (issue #734) so a tenant can never
-    // list another tenant's tasks by spoofing it.
-    let branch_id = resolve_branch(&state, &headers);
-
-    match engine.list_tasks(Some(branch_id)) {
-        Ok(tasks) => Json(serde_json::json!({"tasks": tasks})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
-    }
+/// A rejected assignee (unknown, inactive or foreign user) is the caller's
+/// fault: 400 with the refusal message, never a silent unassigned task.
+pub(crate) fn bad_request_response(message: String) -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({"error": message})),
+    )
+        .into_response()
 }
 
 pub async fn handle_create_task(
@@ -93,7 +78,23 @@ pub async fn handle_create_task(
 
     let engine = TaskEngine::new(state.clone());
 
-    match engine.create_task(branch_id, &payload.title, payload.description.as_deref()) {
+    // #3211 — an assignee is accepted only after it proves to be an active
+    // user of this branch; a refused id must not create an unassigned task
+    // behind the caller's back.
+    let assignee_id = match payload.assignee_id {
+        None => None,
+        Some(candidate) => match engine.resolve_assignee(branch_id, candidate) {
+            Ok(id) => Some(id),
+            Err(reason) => return bad_request_response(reason),
+        },
+    };
+
+    match engine.create_task(
+        branch_id,
+        &payload.title,
+        payload.description.as_deref(),
+        assignee_id,
+    ) {
         Ok(task) => {
             let manifest = TaskManifest::new(&payload.title);
             let persistence = EnginePersistence::new(state.clone());
@@ -115,24 +116,6 @@ pub async fn handle_create_task(
 
             Json(serde_json::json!({"task": task})).into_response()
         }
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
-    }
-}
-
-pub async fn handle_get_task(
-    State(state): State<Arc<TasksState>>,
-    headers: HeaderMap,
-    Path(task_id): Path<String>,
-) -> impl IntoResponse {
-    let engine = TaskEngine::new(state.clone());
-    let branch_id = resolve_branch(&state, &headers);
-    let id = match task_id.parse::<Uuid>() {
-        Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
-    };
-
-    match engine.get_task(id, branch_id) {
-        Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
         Err(e) => Json(serde_json::json!({"error": e})).into_response(),
     }
 }
@@ -237,6 +220,14 @@ pub async fn handle_update_task(
     let branch_id = resolve_branch(&state, &headers);
     let engine = TaskEngine::new(state.clone());
 
+    // #3211 — the edit modal can reassign a task, so a new assignee must clear
+    // the same membership gate as create. `Some(None)` still means "unassign".
+    if let Some(Some(candidate)) = payload.assignee_id {
+        if let Err(reason) = engine.resolve_assignee(branch_id, candidate) {
+            return bad_request_response(reason);
+        }
+    }
+
     match engine.update_task(id, branch_id, &payload) {
         Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
         Err(e) => Json(serde_json::json!({"error": e})).into_response(),
@@ -298,119 +289,4 @@ pub async fn handle_delete_task(
         Ok(()) => Json(serde_json::json!({"status": "deleted"})).into_response(),
         Err(e) => Json(serde_json::json!({"error": e})).into_response(),
     }
-}
-
-pub async fn handle_get_manifest(
-    State(state): State<Arc<TasksState>>,
-    headers: HeaderMap,
-    Path(task_id): Path<String>,
-) -> impl IntoResponse {
-    let id = match task_id.parse::<Uuid>() {
-        Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
-    };
-
-    let branch_id = resolve_branch(&state, &headers);
-    let engine = TaskEngine::new(state.clone());
-    if engine.get_task(id, branch_id).is_err() {
-        return Json(serde_json::json!({"error": "Task not found"})).into_response();
-    }
-
-    let persistence = EnginePersistence::new(state.clone());
-    match persistence.load_manifest(id).await {
-        Ok(Some(manifest)) => Json(serde_json::json!({"manifest": manifest})).into_response(),
-        Ok(None) => Json(serde_json::json!({"error": "Manifest not found"})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
-    }
-}
-
-pub async fn handle_get_cards(
-    State(state): State<Arc<TasksState>>,
-    headers: HeaderMap,
-    Path(task_id): Path<String>,
-) -> impl IntoResponse {
-    let id = match task_id.parse::<Uuid>() {
-        Ok(id) => id,
-        Err(_) => return Html("<div class='error'>Invalid task ID</div>".to_string()).into_response(),
-    };
-
-    let branch_id = resolve_branch(&state, &headers);
-    let engine = TaskEngine::new(state.clone());
-    if engine.get_task(id, branch_id).is_err() {
-        return Html("<div class='error'>Task not found</div>".to_string()).into_response();
-    }
-
-    let persistence = EnginePersistence::new(state.clone());
-    match persistence.load_manifest(id).await {
-        Ok(Some(manifest)) => Html(render_cards(&manifest)).into_response(),
-        Ok(None) => Html("<div class='error'>Manifest not found</div>".to_string()).into_response(),
-        Err(e) => Html(format!("<div class='error'>{}</div>", html_escape(&e))).into_response(),
-    }
-}
-
-pub async fn handle_get_terminal(
-    State(state): State<Arc<TasksState>>,
-    headers: HeaderMap,
-    Path(task_id): Path<String>,
-) -> impl IntoResponse {
-    let id = match task_id.parse::<Uuid>() {
-        Ok(id) => id,
-        Err(_) => return Html("<div class='error'>Invalid task ID</div>".to_string()).into_response(),
-    };
-
-    let branch_id = resolve_branch(&state, &headers);
-    let engine = TaskEngine::new(state.clone());
-    if engine.get_task(id, branch_id).is_err() {
-        return Html("<div class='error'>Task not found</div>".to_string()).into_response();
-    }
-
-    let persistence = EnginePersistence::new(state.clone());
-    match persistence.load_manifest(id).await {
-        Ok(Some(manifest)) => Html(render_terminal(&manifest)).into_response(),
-        Ok(None) => Html("<div class='error'>Manifest not found</div>".to_string()).into_response(),
-        Err(e) => Html(format!("<div class='error'>{}</div>", html_escape(&e))).into_response(),
-    }
-}
-
-pub async fn handle_get_log(
-    State(state): State<Arc<TasksState>>,
-    headers: HeaderMap,
-    Path(task_id): Path<String>,
-) -> impl IntoResponse {
-    let id = match task_id.parse::<Uuid>() {
-        Ok(id) => id,
-        Err(_) => return Json(serde_json::json!({"error": "Invalid task ID"})).into_response(),
-    };
-
-    let branch_id = resolve_branch(&state, &headers);
-    let engine = TaskEngine::new(state.clone());
-    if engine.get_task(id, branch_id).is_err() {
-        return Json(serde_json::json!({"error": "Task not found"})).into_response();
-    }
-
-    let persistence = EnginePersistence::new(state.clone());
-    match persistence.load_manifest(id).await {
-        Ok(Some(manifest)) => {
-            let log_entries: Vec<serde_json::Value> = manifest
-                .terminal_output
-                .iter()
-                .map(|line| {
-                    serde_json::json!({
-                        "text": line.text,
-                        "type": line.line_type
-                    })
-                })
-                .collect();
-            Json(serde_json::json!({"log": log_entries})).into_response()
-        }
-        Ok(None) => Json(serde_json::json!({"error": "Manifest not found"})).into_response(),
-        Err(e) => Json(serde_json::json!({"error": e})).into_response(),
-    }
-}
-
-fn html_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }

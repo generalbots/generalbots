@@ -35,12 +35,13 @@
 <script src="/suite/tasks/tasks-scoped-progress.js?v=1"></script>
 <script src="/suite/tasks/tasks-scoped-decisions.js?v=1"></script>
 <script src="/suite/tasks/tasks-scoped-actions.js?v=1"></script>
-<script src="/suite/tasks/tasks-scoped-filters.js?v=3"></script>
+<script src="/suite/tasks/tasks-scoped-filters.js?v=4"></script>
+<script src="/suite/tasks/tasks-assignees.js?v=1"></script>
 <script src="/suite/tasks/tasks-pending-fill.js?v=1"></script>
 <script src="/suite/tasks/tasks-autotask-api.js?v=1"></script>
 <div class="gb-app tasks-app" data-gb-app="tasks">
 <!-- Hidden element to load stats on page load -->
-<div hx-get="/api/ui/tasks/stats" hx-trigger="load, taskCreated from:div" hx-swap="innerHTML" style="display: none" ></div>
+<div hx-get="/api/ui/tasks/stats" hx-trigger="load, taskCreated from:body" hx-swap="innerHTML" style="display: none" ></div>
 <!-- Status Filter Pills Row -->
 <div class="status-filter-row" aria-label="Task filters" data-i18n-aria-label="tasks-filters">
 <button class="filter-pill" data-filter="complete" hx-get="/api/ui/tasks?filter=complete" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
@@ -83,6 +84,18 @@
 <span class="pill-label" data-i18n="tasks-due-soon">Due soon</span>
 <span class="pill-count" id="count-due-soon" aria-live="polite" aria-atomic="true">-</span>
 </button>
+<!-- #3211 — the per-user inbox: branch-scoped and narrowed to the signed-in
+     assignee so a "task assigned to me" filter actually exists. -->
+<button class="filter-pill" data-filter="assigned-to-me" hx-get="/api/ui/tasks?assigned_to=me" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<span class="pill-icon" data-icon="user"></span>
+<span class="pill-label" data-i18n="tasks-assigned-to-me">Assigned to me</span>
+</button>
+<!-- #3211 — Tasks had no create affordance at all; a task could only be born
+     from a chat intent. This opens the title + person picker modal. -->
+<button class="filter-pill tasks-new-task" type="button" id="tasks-new-task-btn" onclick="openTaskCreate()" >
+<span class="pill-icon" data-icon="plus" aria-hidden="true"></span>
+<span class="pill-label" data-i18n="tasks-new-task">New task</span>
+</button>
 <div class="time-saved-badge">
 <span class="time-label" data-i18n="tasks-time-saved" >Active Time Saved:</span >
 <span class="time-value" id="time-saved-value" aria-live="polite" aria-atomic="true">-</span>
@@ -112,7 +125,7 @@
 <main class="tasks-main gb-panes" data-gb-panes data-gb-panes-primary=".tasks-list-panel" data-gb-panes-detail=".task-detail-panel" data-gb-panes-rows=".task-card">
 <!-- Left Panel: Task Cards List -->
 <section class="tasks-list-panel gb-pane gb-pane-primary">
-<div class="tasks-list-scroll" id="task-list" hx-get="/api/ui/tasks?filter=all" hx-trigger="load, taskCreated from:div throttle:2s" hx-swap="innerHTML transition:false" aria-live="polite" aria-busy="true"
+<div class="tasks-list-scroll" id="task-list" hx-get="/api/ui/tasks?filter=all" hx-trigger="load, taskCreated from:body throttle:2s, every 20s" hx-swap="innerHTML transition:false" aria-live="polite" aria-busy="true"
      data-gb-states="list"
      data-gb-empty-icon="check"
      data-gb-empty-title="tasks-state-empty-title"
@@ -359,8 +372,10 @@ Confirm Decision
 </div>
 </div>
 <div class="form-group">
-<label for="task-edit-assignee" data-i18n="tasks-assignee-user-id">Assignee (user ID)</label>
-<input id="task-edit-assignee" name="assignee_id" type="text" data-i18n-placeholder="tasks-assignee-placeholder" />
+<label for="task-edit-assignee" data-i18n="tasks-assignee">Assignee</label>
+<!-- #3211 — a person picker (populated by tasks-assignees.js from the suite
+     user directory), never a raw UUID text field. -->
+<select id="task-edit-assignee" name="assignee_id" data-i18n-aria-label="tasks-assignee"></select>
 </div>
 <div class="form-group">
 <label for="task-edit-parent" data-i18n="tasks-parent-task-subtask-of">Parent task (subtask of…)</label>
@@ -383,6 +398,33 @@ Confirm Decision
 Cancel
 </button>
 <button class="btn-primary" onclick="saveTaskEdit()" data-i18n="action-save">Save</button>
+</div>
+</div>
+</div>
+<!-- Task Create Modal (issue #3211) -->
+<div class="modal" id="task-create-modal" style="display: none">
+<div class="modal-backdrop" onclick="closeTaskCreate()"></div>
+<div class="modal-content">
+<div class="modal-header">
+<h3 data-i18n="tasks-new-task">New task</h3>
+<button class="btn-close" onclick="closeTaskCreate()">×</button>
+</div>
+<div class="modal-div">
+<form id="task-create-form" onsubmit="event.preventDefault(); submitTaskCreate()">
+<div class="form-group">
+<label for="task-create-title" data-i18n="label-title">Title</label>
+<input id="task-create-title" name="title" type="text" required data-i18n-placeholder="tasks-new-task-title-placeholder" />
+</div>
+<div class="form-group">
+<label for="task-create-assignee" data-i18n="tasks-assignee">Assignee</label>
+<select id="task-create-assignee" name="assignee_id" data-i18n-aria-label="tasks-assignee"></select>
+<div class="status-text" id="task-create-assignee-hint" role="status" aria-live="polite"></div>
+</div>
+</form>
+</div>
+<div class="modal-footer">
+<button class="btn-secondary" onclick="closeTaskCreate()" data-i18n="action-cancel">Cancel</button>
+<button class="btn-primary" id="task-create-submit" onclick="submitTaskCreate()" data-i18n="tasks-new-task-create">Create task</button>
 </div>
 </div>
 </div>

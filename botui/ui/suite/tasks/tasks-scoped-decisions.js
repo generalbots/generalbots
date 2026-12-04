@@ -233,8 +233,8 @@ function editTask(taskId) {
       document.getElementById("task-edit-due").value = task.due_date
         ? toDatetimeLocal(task.due_date)
         : "";
-      document.getElementById("task-edit-assignee").value =
-        task.assignee_id || "";
+      // #3211 — person picker, not a raw UUID field.
+      setAssigneePicker("task-edit-assignee", task.assignee_id || "");
       document.getElementById("task-edit-parent").value = task.parent_id || "";
 
       const done = isDoneStatus(task.status);
@@ -260,16 +260,15 @@ function closeTaskEditor() {
 }
 
 function saveTaskEdit() {
-  const taskId =
-    TasksState.editingTaskId ||
-    document.getElementById("task-edit-id").value;
+  const taskId = TasksState.editingTaskId || document.getElementById("task-edit-id").value;
   if (!taskId) return;
 
   const title = document.getElementById("task-edit-title").value.trim();
-  const description = document
-    .getElementById("task-edit-description")
-    .value.trim();
+  const description = document.getElementById("task-edit-description").value.trim();
   const priorityIdx = document.getElementById("task-edit-priority").value;
+  // #3211 — `tasks.priority` is a text column ("low".."urgent"); the old code
+  // posted the index as a number, which the API rejects, so no edit ever saved.
+  const priorityValues = ["low", "medium", "high", "urgent"];
   const due = document.getElementById("task-edit-due").value;
   const assignee = document.getElementById("task-edit-assignee").value.trim();
   const parent = document.getElementById("task-edit-parent").value.trim();
@@ -277,7 +276,7 @@ function saveTaskEdit() {
   const payload = {
     title: title || undefined,
     description: description ? description : null,
-    priority: priorityIdx === "" ? null : parseInt(priorityIdx, 10),
+    priority: priorityIdx === "" ? null : priorityValues[parseInt(priorityIdx, 10)] || null,
     assignee_id: assignee ? assignee : null,
     due_date: due ? new Date(due).toISOString() : null,
     parent_id: parent ? parent : null,

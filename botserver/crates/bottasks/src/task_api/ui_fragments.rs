@@ -17,12 +17,17 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::state::TasksState;
+use crate::task_api::viewer::{parse_assignee_filter, AssigneeFilter};
 
 #[derive(Deserialize)]
 pub struct UiListQuery {
     pub filter: Option<String>,
     pub stage: Option<String>,
     pub priority: Option<String>,
+    /// `assigned_to=me` — the signed-in user's inbox (issue #3211).
+    pub assigned_to: Option<String>,
+    /// Explicit assignee id; wins over `assigned_to`.
+    pub assignee_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -150,9 +155,24 @@ pub async fn handle_ui_tasks_list(
     // user, not the global default bot branch, or it renders "No tasks yet"
     // while the REST API has rows for the caller.
     let caller_branch = botsecurity_core::scope::branch_from_jwt_pool(&headers, &pool);
+    // #3211 — resolve `assigned_to=me` from the verified token inside the
+    // blocking task; the headers must be cloned across the thread boundary.
+    let viewer_headers = headers.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| e.to_string())?;
         let branch_id = caller_branch.unwrap_or_else(|| resolve_branch(&mut conn, None));
+
+        let assignee_id = match parse_assignee_filter(
+            query.assigned_to.as_deref(),
+            query.assignee_id.as_deref(),
+        ) {
+            AssigneeFilter::Any => None,
+            AssigneeFilter::Id(id) => Some(id),
+            // An unresolvable caller yields an empty inbox rather than the
+            // whole branch: the filter must never widen on failure.
+            AssigneeFilter::Me => crate::task_api::viewer::viewer_user_id(&mut conn, &viewer_headers),
+            AssigneeFilter::Invalid => return Err("Invalid assignee filter".to_string()),
+        };
 
         let filter = query.filter.as_deref().unwrap_or("all");
         let not_done = "status NOT IN ('done','complete','completed','resolved')";
@@ -160,6 +180,9 @@ pub async fn handle_ui_tasks_list(
             "SELECT id, title, description, status, priority, progress, parent_id, due_date \
              FROM tasks WHERE branch_id = $1",
         );
+        if assignee_id.is_some() {
+            sql.push_str(" AND assignee_id = $2");
+        }
         match filter {
             "complete" | "completed" | "done" => sql.push_str(" AND status IN ('done','complete','completed','resolved')"),
             "active" | "running" | "in_progress" => sql.push_str(" AND status IN ('active','running','in_progress','in-progress')"),
@@ -193,10 +216,16 @@ pub async fn handle_ui_tasks_list(
         }
         sql.push_str(" ORDER BY created_at DESC LIMIT 100");
 
-        let rows: Vec<TaskRow> = diesel::sql_query(&sql)
-            .bind::<diesel::sql_types::Uuid, _>(branch_id)
-            .load(&mut conn)
-            .map_err(|e| e.to_string())?;
+        let rows: Vec<TaskRow> = match assignee_id {
+            Some(assignee) => diesel::sql_query(&sql)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .bind::<diesel::sql_types::Uuid, _>(assignee)
+                .load::<TaskRow>(&mut conn),
+            None => diesel::sql_query(&sql)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .load::<TaskRow>(&mut conn),
+        }
+        .map_err(|e| e.to_string())?;
 
         Ok::<Vec<TaskRow>, String>(rows)
     })
