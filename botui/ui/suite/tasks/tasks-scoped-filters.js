@@ -104,9 +104,27 @@
     var list = byId("task-list");
     var url = pill && pill.getAttribute ? pill.getAttribute("hx-get") : null;
     if (!list || !url) return;
-    // htmx resolves `hx-get` at request time, so updating the attribute is
-    // enough for the next refresh (no re-processing that would re-fire `load`).
+    // The 20 s refresh is driven from here (hx-trigger no longer schedules it),
+    // because htmx captures the request path when it processes the element:
+    // rewriting hx-get alone left the poll on the old filter.
     list.setAttribute("hx-get", url);
+    list.setAttribute("data-gb-list-url", url);
+    if (window.htmx && typeof window.htmx.ajax === "function") {
+      window.htmx.ajax("GET", url, { target: list, swap: "innerHTML" });
+    }
+  }
+
+  function startListPolling() {
+    var list = byId("task-list");
+    if (!list || list.dataset.gbPollBound === "1") return;
+    list.dataset.gbPollBound = "1";
+    window.setInterval(function () {
+      var current = byId("task-list");
+      if (!current || !current.isConnected) return;
+      var url = current.getAttribute("data-gb-list-url") || current.getAttribute("hx-get");
+      if (!url || !window.htmx || typeof window.htmx.ajax !== "function") return;
+      window.htmx.ajax("GET", url, { target: current, swap: "innerHTML" });
+    }, 20000);
   }
 
   function initFilterPills() {
@@ -328,6 +346,7 @@
 
   function init() {
     initFilterPills();
+    startListPolling();
     initSplitter();
     updateFilterCounts();
     scheduleTaskListFallback();

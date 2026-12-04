@@ -44,49 +44,49 @@
 <div hx-get="/api/ui/tasks/stats" hx-trigger="load, taskCreated from:body" hx-swap="innerHTML" style="display: none" ></div>
 <!-- Status Filter Pills Row -->
 <div class="status-filter-row" aria-label="Task filters" data-i18n-aria-label="tasks-filters">
-<button class="filter-pill" data-filter="complete" hx-get="/api/ui/tasks?filter=complete" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="complete" hx-get="/api/ui/tasks?filter=complete" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="check"></span>
 <span class="pill-label" data-i18n="tasks-completed">Complete</span>
 <span class="pill-count" id="count-complete" aria-live="polite" aria-atomic="true">-</span>
 </button>
-<button class="filter-pill active" data-filter="all" hx-get="/api/ui/tasks?filter=all" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill active" data-filter="all" hx-get="/api/ui/tasks?filter=all" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="clipboard"></span>
 <span class="pill-label" data-i18n="tasks-all">All Tasks</span>
 <span class="pill-count" id="count-all" aria-live="polite" aria-atomic="true">-</span>
 </button>
-<button class="filter-pill" data-filter="active" hx-get="/api/ui/tasks?filter=active" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="active" hx-get="/api/ui/tasks?filter=active" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="bolt"></span>
 <span class="pill-label" data-i18n="tasks-active" >Active Intents</span >
 <span class="pill-count" id="count-active" aria-live="polite" aria-atomic="true">-</span>
 </button>
-<button class="filter-pill" data-filter="awaiting" hx-get="/api/ui/tasks?filter=awaiting" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="awaiting" hx-get="/api/ui/tasks?filter=awaiting" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="clock"></span>
 <span class="pill-label" data-i18n="tasks-awaiting" >Awaiting Decision</span >
 <span class="pill-count" id="count-awaiting" aria-live="polite" aria-atomic="true">-</span>
 </button>
-<button class="filter-pill" data-filter="paused" hx-get="/api/ui/tasks?filter=paused" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="paused" hx-get="/api/ui/tasks?filter=paused" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="pause"></span>
 <span class="pill-label" data-i18n="tasks-paused">Paused</span>
 <span class="pill-count" id="count-paused" aria-live="polite" aria-atomic="true">-</span>
 </button>
-<button class="filter-pill" data-filter="blocked" hx-get="/api/ui/tasks?filter=blocked" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="blocked" hx-get="/api/ui/tasks?filter=blocked" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="alert"></span>
 <span class="pill-label" data-i18n="tasks-blocked" >Blocked/Issues</span >
 <span class="pill-count" id="count-blocked" aria-live="polite" aria-atomic="true">-</span>
 </button>
-<button class="filter-pill" data-filter="overdue" hx-get="/api/ui/tasks?filter=overdue" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="overdue" hx-get="/api/ui/tasks?filter=overdue" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="alert"></span>
 <span class="pill-label" data-i18n="billing-overdue">Overdue</span>
 <span class="pill-count" id="count-overdue" aria-live="polite" aria-atomic="true">-</span>
 </button>
-<button class="filter-pill" data-filter="due-soon" hx-get="/api/ui/tasks?filter=due-soon" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="due-soon" hx-get="/api/ui/tasks?filter=due-soon" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="clock"></span>
 <span class="pill-label" data-i18n="tasks-due-soon">Due soon</span>
 <span class="pill-count" id="count-due-soon" aria-live="polite" aria-atomic="true">-</span>
 </button>
 <!-- #3211 — the per-user inbox: branch-scoped and narrowed to the signed-in
      assignee so a "task assigned to me" filter actually exists. -->
-<button class="filter-pill" data-filter="assigned-to-me" hx-get="/api/ui/tasks?assigned_to=me" hx-target="closest .window-body #task-list" hx-swap="innerHTML" >
+<button class="filter-pill" data-filter="assigned-to-me" hx-get="/api/ui/tasks?assigned_to=me" hx-target="#task-list" hx-swap="innerHTML" >
 <span class="pill-icon" data-icon="user"></span>
 <span class="pill-label" data-i18n="tasks-assigned-to-me">Assigned to me</span>
 </button>
@@ -125,7 +125,7 @@
 <main class="tasks-main gb-panes" data-gb-panes data-gb-panes-primary=".tasks-list-panel" data-gb-panes-detail=".task-detail-panel" data-gb-panes-rows=".task-card">
 <!-- Left Panel: Task Cards List -->
 <section class="tasks-list-panel gb-pane gb-pane-primary">
-<div class="tasks-list-scroll" id="task-list" hx-get="/api/ui/tasks?filter=all" hx-trigger="load, taskCreated from:body throttle:2s, every 20s" hx-swap="innerHTML transition:false" aria-live="polite" aria-busy="true"
+<div class="tasks-list-scroll" id="task-list" hx-get="/api/ui/tasks?filter=all" hx-trigger="load, taskCreated from:body throttle:2s" hx-swap="innerHTML transition:false" aria-live="polite" aria-busy="true"
      data-gb-states="list"
      data-gb-empty-icon="check"
      data-gb-empty-title="tasks-state-empty-title"
