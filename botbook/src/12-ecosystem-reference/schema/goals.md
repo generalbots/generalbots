@@ -25,23 +25,6 @@ Part of the [generated database reference](./index.md).
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 
-### okr_alignments
-
-- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/goals.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| child_objective_id | UUID | no | — | FK | okr_objectives.id |
-| parent_objective_id | UUID | no | — | FK | okr_objectives.id |
-| alignment_type | VARCHAR(255) | no | 'supports' | — | — |
-| weight | NUMERIC | no | 1.0 | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
 ### okr_checkins
 
 - Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.5.23-branch-scope-cleanup`

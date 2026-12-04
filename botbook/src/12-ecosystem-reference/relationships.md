@@ -6,7 +6,7 @@ Every edge below comes from a `joinable!` in `botschema` or an explicit SQL
 `REFERENCES` in `botserver/migrations`. A `_id` suffix alone is never a
 foreign key. Each domain page carries the Mermaid graph and the edge table.
 
-Total edges: **526** · tables with at least one edge: **269** · tables without edges: **38**
+Total edges: **522** · tables with at least one edge: **268** · tables without edges: **38**
 
 | Domain | Edges | Graph and edges |
 |---|---|---|
@@ -25,7 +25,7 @@ Total edges: **526** · tables with at least one edge: **269** · tables without
 | `desktop` | 1 | [`desktop`](./schema/relationships-desktop.md) |
 | `drive` | 1 | [`drive`](./schema/relationships-drive.md) |
 | `email_integration` | 7 | [`email_integration`](./schema/relationships-email_integration.md) |
-| `goals` | 24 | [`goals`](./schema/relationships-goals.md) |
+| `goals` | 20 | [`goals`](./schema/relationships-goals.md) |
 | `integrations` | 7 | [`integrations`](./schema/relationships-integrations.md) |
 | `learn` | 8 | [`learn`](./schema/relationships-learn.md) |
 | `mail` | 35 | [`mail`](./schema/relationships-mail.md) |

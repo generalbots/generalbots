@@ -11,10 +11,6 @@ graph LR
   okr_activity_log -.->|key_result_id| okr_key_results
   okr_activity_log -.->|objective_id| okr_objectives
   okr_activity_log -->|org_id| organizations
-  okr_alignments -.->|branch_id| branches
-  okr_alignments -->|child_objective_id| okr_objectives
-  okr_alignments -->|org_id| organizations
-  okr_alignments -->|parent_objective_id| okr_objectives
   okr_checkins -.->|branch_id| branches
   okr_checkins -->|key_result_id| okr_key_results
   okr_checkins -->|org_id| organizations
@@ -39,10 +35,6 @@ graph LR
 | `okr_activity_log` | `key_result_id` | `okr_key_results` | yes | migrations |
 | `okr_activity_log` | `objective_id` | `okr_objectives` | yes | migrations |
 | `okr_activity_log` | `org_id` | `organizations` | no | migrations |
-| `okr_alignments` | `branch_id` | `branches` | yes | joinable! |
-| `okr_alignments` | `child_objective_id` | `okr_objectives` | no | migrations |
-| `okr_alignments` | `org_id` | `organizations` | no | migrations |
-| `okr_alignments` | `parent_objective_id` | `okr_objectives` | no | migrations |
 | `okr_checkins` | `branch_id` | `branches` | yes | joinable! |
 | `okr_checkins` | `key_result_id` | `okr_key_results` | no | joinable! |
 | `okr_checkins` | `org_id` | `organizations` | no | migrations |
