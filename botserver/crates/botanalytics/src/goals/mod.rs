@@ -1,13 +1,17 @@
-pub(crate) use axum::{ extract::{Path, Query, State}, routing::{get, post, put}, Json, Router, };
+pub(crate) use crate::goals_types::*;
+pub(crate) use crate::schema::{okr_checkins, okr_key_results, okr_objectives, okr_templates};
+pub(crate) use crate::{AuthenticatedUser, DbPool, GetBotContextFn};
+pub(crate) use axum::{
+    extract::{Path, Query, State},
+    routing::{get, post, put},
+    Json, Router,
+};
 pub(crate) use bigdecimal::{BigDecimal, ToPrimitive};
 pub(crate) use chrono::Utc;
 pub(crate) use diesel::prelude::*;
 pub(crate) use log::info;
 pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
-pub(crate) use crate::goals_types::*;
-pub(crate) use crate::schema::{okr_checkins, okr_key_results, okr_objectives, okr_templates};
-pub(crate) use crate::{AuthenticatedUser, DbPool, GetBotContextFn};
 
 pub(crate) fn bot_for_branch(pool: &DbPool, branch_id: Uuid) -> Uuid {
     let Ok(mut conn) = pool.get() else {
@@ -120,12 +124,16 @@ mod tests {
     }
 }
 
+mod ai_suggest;
+mod alignment;
+mod alignment_tree;
+mod check_in_form;
 mod list_objectives;
 mod update_key_result;
-mod ai_suggest;
-mod check_in_form;
 
+pub use ai_suggest::*;
+pub(crate) use alignment::ensure_parent_assignment;
+pub use alignment::get_alignment;
+pub use check_in_form::*;
 pub use list_objectives::*;
 pub use update_key_result::*;
-pub use ai_suggest::*;
-pub use check_in_form::*;

@@ -1,9 +1,9 @@
+pub(crate) use crate::schema::{okr_checkins, okr_key_results, okr_objectives, okr_templates};
 pub(crate) use bigdecimal::{BigDecimal, ToPrimitive};
 pub(crate) use chrono::{DateTime, NaiveDate, Utc};
 pub(crate) use diesel::prelude::*;
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use uuid::Uuid;
-pub(crate) use crate::schema::{okr_checkins, okr_key_results, okr_objectives, okr_templates};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
 #[diesel(table_name = okr_objectives)]
@@ -283,6 +283,10 @@ pub struct CreateObjectiveRequest {
     pub period_end: Option<NaiveDate>,
     pub parent_id: Option<Uuid>,
     pub visibility: Option<Visibility>,
+    /// Share of the parent's progress this objective carries (#3220). Must be
+    /// positive; absent means `1`.
+    #[serde(default)]
+    pub weight: Option<f32>,
     pub tags: Option<Vec<String>>,
     pub owner_id: Option<Uuid>,
 }
@@ -293,6 +297,18 @@ pub struct UpdateObjectiveRequest {
     pub description: Option<String>,
     pub status: Option<ObjectiveStatus>,
     pub visibility: Option<Visibility>,
+    /// Re-parent the objective. Absent leaves the alignment untouched; the
+    /// edge is validated against cycles before it is stored (#3220).
+    #[serde(default)]
+    pub parent_id: Option<Uuid>,
+    /// Share of the parent's progress this objective carries (#3220). Must be
+    /// positive; absent keeps the stored weight.
+    #[serde(default)]
+    pub weight: Option<f32>,
+    /// Own progress of a leaf objective, 0–100 (#3220). A parent's progress is
+    /// recomputed from its children when the alignment tree is read.
+    #[serde(default)]
+    pub progress: Option<f32>,
     pub period_start: Option<NaiveDate>,
     pub period_end: Option<NaiveDate>,
     pub tags: Option<Vec<String>>,
@@ -355,13 +371,13 @@ pub enum GoalsError {
     Database(String),
 }
 
-mod from_label;
-mod to_str;
-mod metric_type;
-mod krstatus;
 mod confidence;
-mod record_to_objective;
+mod from_label;
 mod into_response;
+mod krstatus;
+mod metric_type;
+mod record_to_objective;
+mod to_str;
 
 pub(crate) use record_to_objective::*;
 

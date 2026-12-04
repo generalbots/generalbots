@@ -1,6 +1,6 @@
 use super::*;
 use axum::body::Bytes;
-use axum::http::{HeaderMap, header};
+use axum::http::{header, HeaderMap};
 
 #[derive(QueryableByName)]
 struct ViewerIdRow {
@@ -188,6 +188,17 @@ pub async fn create_objective(
     };
 
     let bot_id = bot_for_branch(&pool, branch_id);
+    let weight = match req.weight {
+        Some(weight) if weight > 0.0 => {
+            BigDecimal::try_from(f64::from(weight)).unwrap_or_else(|_| BigDecimal::from(1))
+        }
+        Some(_) => {
+            return Err(GoalsError::Validation(
+                "objective weight must be greater than zero".to_string(),
+            ))
+        }
+        None => BigDecimal::from(1),
+    };
     let new_objective = ObjectiveRecord {
         id: Uuid::new_v4(),
         org_id,
@@ -207,7 +218,7 @@ pub async fn create_objective(
             .map(|v| v.to_str())
             .unwrap_or("team")
             .to_string(),
-        weight: BigDecimal::from(1),
+        weight,
         tags,
         created_at: now,
         updated_at: now,
@@ -215,11 +226,18 @@ pub async fn create_objective(
     };
 
     let record = new_objective.clone();
+    let child_id = new_objective.id;
+    let parent_id = new_objective.parent_id;
 
     tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
+        // A parent outside this org/branch, or one that would close an
+        // alignment cycle (A → B → A), is rejected before the row exists.
+        if let Some(parent_id) = parent_id {
+            ensure_parent_assignment(&mut conn, parent_id, org_id, branch_id, child_id)?;
+        }
         diesel::insert_into(okr_objectives::table)
             .values(&new_objective)
             .execute(&mut conn)
@@ -298,6 +316,37 @@ pub async fn update_objective(
         if let Some(tags) = req.tags {
             objective.tags = tags.into_iter().map(Some).collect();
         }
+        // Re-parenting is the only way a cycle can enter the tree (the new row
+        // of `create_objective` cannot already be an ancestor), so the guard
+        // lives here too.
+        if let Some(parent_id) = req.parent_id {
+            ensure_parent_assignment(
+                &mut conn,
+                parent_id,
+                objective.org_id,
+                objective.branch_id,
+                objective_id,
+            )?;
+            objective.parent_id = Some(parent_id);
+        }
+        if let Some(weight) = req.weight {
+            if weight <= 0.0 {
+                return Err(GoalsError::Validation(
+                    "objective weight must be greater than zero".to_string(),
+                ));
+            }
+            objective.weight =
+                BigDecimal::try_from(f64::from(weight)).unwrap_or_else(|_| BigDecimal::from(1));
+        }
+        if let Some(progress) = req.progress {
+            if !(0.0..=100.0).contains(&progress) {
+                return Err(GoalsError::Validation(
+                    "objective progress must be between 0 and 100".to_string(),
+                ));
+            }
+            objective.progress =
+                BigDecimal::try_from(f64::from(progress)).unwrap_or_else(|_| BigDecimal::from(0));
+        }
         objective.updated_at = Utc::now();
 
         diesel::update(okr_objectives::table.find(objective_id))
@@ -338,82 +387,4 @@ pub async fn delete_objective(
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
     Ok(Json(serde_json::json!({ "success": true })))
-}
-pub async fn list_key_results(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-    Path(objective_id): Path<Uuid>,
-) -> Result<Json<Vec<KeyResult>>, GoalsError> {
-    let (pool, _) = state;
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        okr_key_results::table
-            .filter(okr_key_results::objective_id.eq(objective_id))
-            .order(okr_key_results::created_at.asc())
-            .load::<KeyResultRecord>(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    let key_results: Vec<KeyResult> = result.into_iter().map(record_to_key_result).collect();
-    Ok(Json(key_results))
-}
-pub async fn create_key_result(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-    user: AuthenticatedUser,
-    Path(objective_id): Path<Uuid>,
-    Json(req): Json<CreateKeyResultRequest>,
-) -> Result<Json<KeyResult>, GoalsError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
-    let owner_id = user.user_id;
-    let now = Utc::now();
-
-    let start_value = req.start_value.unwrap_or(0.0);
-
-    let bot_id = bot_for_branch(&pool, branch_id);
-    let new_kr = KeyResultRecord {
-        id: Uuid::new_v4(),
-        org_id,
-        bot_id,
-        objective_id,
-        owner_id,
-        title: req.title.clone(),
-        description: req.description.clone(),
-        metric_type: req.metric_type.to_str().to_string(),
-        start_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
-        target_value: BigDecimal::try_from(req.target_value)
-            .unwrap_or_else(|_| BigDecimal::from(0)),
-        current_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
-        unit: req.unit.clone(),
-        weight: BigDecimal::try_from(req.weight.unwrap_or(1.0) as f64)
-            .unwrap_or_else(|_| BigDecimal::from(1)),
-        status: "not_started".to_string(),
-        due_date: req.due_date,
-        scoring_type: "linear".to_string(),
-        created_at: now,
-        updated_at: now,
-        branch_id,
-    };
-
-    let record = new_kr.clone();
-
-    tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        diesel::insert_into(okr_key_results::table)
-            .values(&new_kr)
-            .execute(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        Ok::<_, GoalsError>(())
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    info!("Created key result: {} ({})", record.title, record.id);
-    Ok(Json(record_to_key_result(record)))
 }

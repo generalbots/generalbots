@@ -8,7 +8,9 @@ pub async fn update_key_result(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
         let mut kr = okr_key_results::table
             .find(key_result_id)
@@ -24,10 +26,12 @@ pub async fn update_key_result(
             kr.description = Some(description);
         }
         if let Some(target_value) = req.target_value {
-            kr.target_value = BigDecimal::try_from(target_value).unwrap_or_else(|_| BigDecimal::from(0));
+            kr.target_value =
+                BigDecimal::try_from(target_value).unwrap_or_else(|_| BigDecimal::from(0));
         }
         if let Some(current_value) = req.current_value {
-            kr.current_value = BigDecimal::try_from(current_value).unwrap_or_else(|_| BigDecimal::from(0));
+            kr.current_value =
+                BigDecimal::try_from(current_value).unwrap_or_else(|_| BigDecimal::from(0));
         }
         if let Some(weight) = req.weight {
             kr.weight = BigDecimal::try_from(weight as f64).unwrap_or_else(|_| BigDecimal::from(1));
@@ -60,7 +64,9 @@ pub async fn delete_key_result(
     let (pool, _) = state;
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         let deleted = diesel::delete(okr_key_results::table.find(key_result_id))
             .execute(&mut conn)
             .map_err(|e| GoalsError::Database(e.to_string()))?;
@@ -121,7 +127,9 @@ pub async fn create_check_in(
     let new_val = req.new_value;
 
     tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
         diesel::insert_into(okr_checkins::table)
             .values(&new_checkin)
@@ -130,7 +138,8 @@ pub async fn create_check_in(
 
         diesel::update(okr_key_results::table.find(key_result_id))
             .set((
-                okr_key_results::current_value.eq(BigDecimal::try_from(new_val).unwrap_or_else(|_| BigDecimal::from(0))),
+                okr_key_results::current_value
+                    .eq(BigDecimal::try_from(new_val).unwrap_or_else(|_| BigDecimal::from(0))),
                 okr_key_results::updated_at.eq(Utc::now()),
             ))
             .execute(&mut conn)
@@ -151,7 +160,9 @@ pub async fn get_check_in_history(
     let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
         okr_checkins::table
             .filter(okr_checkins::key_result_id.eq(key_result_id))
             .order(okr_checkins::created_at.desc())
@@ -171,7 +182,9 @@ pub async fn get_dashboard(
     let (org_id, branch_id) = get_bot_context();
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
         let total: i64 = okr_objectives::table
             .filter(okr_objectives::org_id.eq(org_id))
@@ -246,14 +259,15 @@ pub async fn get_dashboard(
             }
         };
 
-        let upcoming_check_ins: Vec<UpcomingCheckIn> = upcoming_krs.into_iter().map(|kr| {
-            UpcomingCheckIn {
+        let upcoming_check_ins: Vec<UpcomingCheckIn> = upcoming_krs
+            .into_iter()
+            .map(|kr| UpcomingCheckIn {
                 key_result_id: kr.id,
                 key_result_title: kr.title,
                 objective_title: String::new(),
                 due_date: kr.due_date,
-            }
-        }).collect();
+            })
+            .collect();
 
         Ok::<_, GoalsError>(GoalsDashboard {
             total_objectives: total,
@@ -271,48 +285,82 @@ pub async fn get_dashboard(
 
     Ok(Json(result))
 }
-pub async fn get_alignment(
+
+pub async fn list_key_results(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-) -> Result<Json<Vec<AlignmentNode>>, GoalsError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    Path(objective_id): Path<Uuid>,
+) -> Result<Json<Vec<KeyResult>>, GoalsError> {
+    let (pool, _) = state;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        let objectives = okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .filter(okr_objectives::parent_id.is_null())
-            .load::<ObjectiveRecord>(&mut conn)
+        let mut conn = pool
+            .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        let nodes: Vec<AlignmentNode> = objectives.into_iter().map(|obj| {
-            let key_results = match okr_key_results::table
-                .filter(okr_key_results::objective_id.eq(obj.id))
-                .load::<KeyResultRecord>(&mut conn)
-            {
-                Ok(key_results) => key_results,
-                Err(error) => {
-                    log::warn!("alignment key results query failed: {error}");
-                    Vec::new()
-                }
-            }
-            .into_iter()
-                .map(record_to_key_result)
-                .collect();
-
-            AlignmentNode {
-                objective: record_to_objective(obj),
-                key_results,
-                children: vec![],
-            }
-        }).collect();
-
-        Ok::<_, GoalsError>(nodes)
+        okr_key_results::table
+            .filter(okr_key_results::objective_id.eq(objective_id))
+            .order(okr_key_results::created_at.asc())
+            .load::<KeyResultRecord>(&mut conn)
+            .map_err(|e| GoalsError::Database(e.to_string()))
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
-    Ok(Json(result))
+    let key_results: Vec<KeyResult> = result.into_iter().map(record_to_key_result).collect();
+    Ok(Json(key_results))
+}
+pub async fn create_key_result(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
+    Path(objective_id): Path<Uuid>,
+    Json(req): Json<CreateKeyResultRequest>,
+) -> Result<Json<KeyResult>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let owner_id = user.user_id;
+    let now = Utc::now();
+
+    let start_value = req.start_value.unwrap_or(0.0);
+
+    let bot_id = bot_for_branch(&pool, branch_id);
+    let new_kr = KeyResultRecord {
+        id: Uuid::new_v4(),
+        org_id,
+        bot_id,
+        objective_id,
+        owner_id,
+        title: req.title.clone(),
+        description: req.description.clone(),
+        metric_type: req.metric_type.to_str().to_string(),
+        start_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
+        target_value: BigDecimal::try_from(req.target_value)
+            .unwrap_or_else(|_| BigDecimal::from(0)),
+        current_value: BigDecimal::try_from(start_value).unwrap_or_else(|_| BigDecimal::from(0)),
+        unit: req.unit.clone(),
+        weight: BigDecimal::try_from(req.weight.unwrap_or(1.0) as f64)
+            .unwrap_or_else(|_| BigDecimal::from(1)),
+        status: "not_started".to_string(),
+        due_date: req.due_date,
+        scoring_type: "linear".to_string(),
+        created_at: now,
+        updated_at: now,
+        branch_id,
+    };
+
+    let record = new_kr.clone();
+
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
+        diesel::insert_into(okr_key_results::table)
+            .values(&new_kr)
+            .execute(&mut conn)
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
+        Ok::<_, GoalsError>(())
+    })
+    .await
+    .map_err(|e| GoalsError::Database(e.to_string()))??;
+
+    info!("Created key result: {} ({})", record.title, record.id);
+    Ok(Json(record_to_key_result(record)))
 }
