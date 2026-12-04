@@ -8,13 +8,10 @@ export default defineConfig({
     format: "file",
   },
   markdown: {
-    shikiConfig: {
-      themes: {
-        light: "github-light",
-        dark: "github-dark",
-      },
-      wrap: true,
-    },
+    // The recovered reference has ~766 pages of BASIC and shell fences; Shiki
+    // resolving every unknown info string dominated the build. Code stays mono
+    // and copyable, styled by the design system instead.
+    syntaxHighlight: false,
   },
   devToolbar: {
     enabled: false,

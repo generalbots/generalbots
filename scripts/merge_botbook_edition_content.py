@@ -53,7 +53,7 @@ def merge(book: str) -> int:
         print(f"merge[{book}]: missing pages: {missing}", file=sys.stderr)
         return 1
 
-    backup = toc_path.with_suffix(".json.bak")
+    backup = Path("/tmp") / f"botbook-{book}-toc.json.bak"
     shutil.copyfile(toc_path, backup)
 
     page_content = data.setdefault("page_content", {})
@@ -74,7 +74,7 @@ def merge(book: str) -> int:
         f"merge[{book}]: {len(bodies)} pages ({changed} changed), "
         f"words {words_before} -> {words_after}, "
         f"min {counts[0]} / median {counts[len(counts) // 2]} / max {counts[-1]} "
-        f"(backup: {backup.name})"
+        f"(backup: {backup})"
     )
     return 0
 

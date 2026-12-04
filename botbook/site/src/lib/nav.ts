@@ -33,6 +33,8 @@ const nav = data as { locale: string; books: Record<BookId, BookNav> };
 
 export const bookNav = nav.books;
 
+export const legacyNav: BookNav = (nav.books as Record<string, BookNav>)["legacy"];
+
 export function getBook(id: string): BookNav {
   return bookNav[id as BookId];
 }

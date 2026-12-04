@@ -1,20 +1,50 @@
 ---
 import { books } from "../lib/books";
 import { bookNav } from "../lib/nav";
+const live = books.reduce((sum, book) => sum + bookNav[book.id].pageCount, 0);
 ---
 
 <main id="main">
-  <section class="portal-hero">
-    <p class="eyebrow">// BOTBOOK · DOCUMENTATION</p>
-    <h1>Four books.<br />One platform.</h1>
-    <p>
-      The same General Bots, explained at four depths: a friendly guide for first-time
-      users, a day-to-day manual, an operator's runbook, and a source-level map for
-      developers. All four are now in English in the new shell.
-    </p>
-    <div class="hero-actions">
-      <a class="btn btn-dark" href="/lite/en/">Open GB Lite</a>
-      <a class="btn btn-ghost" href="/standard/en/">Open Standard</a>
+  <section class="portal-hero" aria-label="BotBook">
+    <div class="hero-card">
+      <div class="hero-card-head">
+        <span class="hero-eyebrow"><b>//</b> GENERAL BOTS BOOK</span>
+        <span class="hero-version">v7.1.2 · ENGLISH</span>
+      </div>
+      <div class="hero-card-body">
+        <div class="hero-rule" aria-hidden="true"></div>
+        <div class="hero-copy">
+          <h1 class="hero-headline">
+            <span class="sweep">Four books.</span><br />
+            One platform.
+          </h1>
+          <p class="hero-lede">
+            The same General Bots, explained at four depths: a friendly guide for
+            first-time users, a day-to-day manual, an operator's runbook, and a
+            source-level map for developers. Rebuilt from the shipped code — every
+            claim traceable, every screen drawn from the real UI.
+          </p>
+        </div>
+      </div>
+      <div class="hero-card-foot">
+        <div class="hero-rule" aria-hidden="true"></div>
+        <div class="hero-actions">
+          <a class="hero-btn" href="/lite/en/">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5V6a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 21.5"></path>
+            </svg>
+            Read GB Lite
+          </a>
+          <a class="hero-btn ghost" href="#editions">All four books</a>
+          <span class="hero-meta">{live} pages · English · Pagefind search</span>
+        </div>
+      </div>
+    </div>
+    <div class="hero-stats">
+      <span><b>{live}</b> pages</span>
+      <span><b>4</b> editions</span>
+      <span><b>10</b> new atlas screens</span>
+      <span><b>MIT</b> open source</span>
     </div>
   </section>
 
@@ -24,17 +54,17 @@ import { bookNav } from "../lib/nav";
         const nav = bookNav[book.id];
         return (
           <a class="edition-card" href={`/${book.id}/en/`}>
-            <span class="mono">{book.number}</span>
-            <div>
-              <h2>{book.name}</h2>
-              <p>{book.description}</p>
-              <div class="meta">
-                <span>{nav.pageCount} pages</span>
-                <span>{nav.parts.length} parts</span>
-                <span>English live</span>
-              </div>
+            <div class="card-top">
+              <span class="mono">{book.number}</span>
+              <span class="badge live">Live</span>
             </div>
-            <span class="badge live">Live</span>
+            <h2>{book.name}</h2>
+            <p>{book.description}</p>
+            <div class="meta">
+              <span>{nav.pageCount} pages</span>
+              <span>{nav.parts.length} parts</span>
+            </div>
+            <span class="card-arrow">Open book →</span>
           </a>
         );
       })
@@ -44,12 +74,13 @@ import { bookNav } from "../lib/nav";
   <section class="section">
     <div class="section-head">
       <div>
-        <p class="eyebrow">// WHAT IS LIVE NOW</p>
-        <h2>Every page, every book, in English.</h2>
+        <p class="eyebrow"><b>//</b> WHAT IS INSIDE</p>
+        <h2>Start with Lite. Go as deep as you need.</h2>
       </div>
       <p>
-        The four books keep their own table of contents and their own voice. Search
-        covers all of them; the sidebar always shows where you are.
+        Lite is the first-ten-minutes guide: Chat, Drive, the agent workspace and
+        privacy in plain language. Standard is the working day. Ops is the
+        runbook. Dev reads the machine.
       </p>
     </div>
 
@@ -57,27 +88,55 @@ import { bookNav } from "../lib/nav";
       <a class="part-card" href="/lite/en/">
         <span class="n">01 · USE IT</span>
         <span class="t">GB Lite</span>
-        <span class="p">Chat, Drive, the agent, privacy and recovery — in plain language.</span>
-        <span class="more">Open book →</span>
+        <span class="p">Install, sign in, talk to the assistant, keep files in Drive, watch the agent — and recover when something looks wrong.</span>
+        <span class="more">Open the friendly guide →</span>
       </a>
       <a class="part-card" href="/standard/en/">
         <span class="n">02 · WORK IN IT</span>
         <span class="t">Standard</span>
-        <span class="p">The suite, Documents, Sheets, Mail, Calendar, Knowledge and Automations.</span>
-        <span class="more">Open book →</span>
+        <span class="p">Chat, Explorer, Documents, Sheets, Mail, Calendar, People, Knowledge and Automations — the suite as a person uses it.</span>
+        <span class="more">Open the manual →</span>
       </a>
       <a class="part-card" href="/ops/en/">
         <span class="n">03 · RUN IT</span>
         <span class="t">Ops</span>
-        <span class="p">Install, services, identity, storage, backups, quotas and recovery.</span>
-        <span class="more">Open book →</span>
+        <span class="p">Install paths, services, identity, storage, backups, quotas, upgrades and the runbooks for the bad days.</span>
+        <span class="more">Open the runbook →</span>
       </a>
       <a class="part-card" href="/dev/en/">
         <span class="n">04 · BUILD IT</span>
         <span class="t">Dev</span>
-        <span class="p">Rust crates, the BASIC runtime, AI pipelines, channels and APIs.</span>
-        <span class="more">Open book →</span>
+        <span class="p">The Rust workspace, BASIC runtime, AI pipelines, channel adapters, app registry, APIs and extension points.</span>
+        <span class="more">Open the map →</span>
       </a>
+    </div>
+  </section>
+
+  <section class="section section-alt">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><b>//</b> RECOVERED</p>
+        <h2>The old reference book, at its old addresses.</h2>
+      </div>
+      <p>
+        The previous book's chapter tree is still here, page for page, at the
+        original URLs — now rendered by the same Astro shell and indexed by the
+        same search.
+      </p>
+    </div>
+    <div class="parts-grid two">
+      <a class="part-card" href="/reference/index.html">
+        <span class="n">LEGACY · 777 PAGES</span>
+        <span class="t">Reference</span>
+        <span class="p">Getting started, architecture, BASIC, channels, security, configuration, scaling and the ecosystem reference, recovered at their original paths.</span>
+        <span class="more">Open the old book →</span>
+      </a>
+      <div class="part-card static">
+        <span class="n">STATUS</span>
+        <span class="t">English first</span>
+        <span class="p">All four editions and the recovered reference are live in English. Localized editions keep their existing translated pages; the new chapters are English-first.</span>
+        <span class="more muted">More languages next</span>
+      </div>
     </div>
   </section>
 </main>

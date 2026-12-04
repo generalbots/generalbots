@@ -1,0 +1,34 @@
+---
+import Shell from "../../layouts/Shell.astro";
+import { legacyNav } from "../../lib/nav";
+---
+
+<Shell title="Reference · The recovered book" description="The previous BotBook chapter tree, recovered at its original URLs." active="legacy">
+  <main id="main" class="portal-hero" style="padding-bottom:48px">
+    <p class="eyebrow"><b>//</b> RECOVERED REFERENCE</p>
+    <h1 class="hero-headline" style="margin-top:14px">The old book,<br /><span class="sweep">at its old addresses.</span></h1>
+    <p class="hero-lede" style="color:var(--muted)">
+      The previous BotBook chapter tree is recovered page for page — {legacyNav.pageCount} pages
+      across {legacyNav.parts.length} parts — rendered by this Astro shell at the original URLs.
+    </p>
+
+    <div class="parts-grid" style="margin-top:28px">
+      {
+        legacyNav.parts.map((part) => (
+          <section class="part-card static" id={`part-${part.index}`} style="gap:12px">
+            <span class="n">{String(part.index).padStart(2, "0")} · {part.pages.length} PAGES</span>
+            <span class="t">{part.title.replace(/^Part\s+[IVXLCDM]+\s*[—–-]\s*/i, "")}</span>
+            <span class="p" style="display:flex;flex-direction:column;gap:6px">
+              {part.pages.slice(0, 8).map((page) => (
+                <a href={page.href} style="color:var(--text);text-decoration:none">{page.title} →</a>
+              ))}
+              {part.pages.length > 8 && (
+                <span style="color:var(--muted)">+ {part.pages.length - 8} more in this part</span>
+              )}
+            </span>
+          </section>
+        ))
+      }
+    </div>
+  </main>
+</Shell>

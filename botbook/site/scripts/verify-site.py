@@ -56,16 +56,19 @@ class Page(HTMLParser):
             self.body_text.append(data)
 
 
-def resolve(href: str) -> Path | None:
+def resolve(href: str, base: Path | None = None) -> Path | None:
     parsed = urlparse(href)
     if parsed.scheme or parsed.netloc or href.startswith("#"):
         return None
     path = parsed.path
     if not path:
         return None
+    if path.startswith("/"):
+        target = DIST / path.lstrip("/")
+    else:
+        target = (DIST / (base or Path()) / path).resolve()
     if path.endswith("/"):
-        return DIST / path.lstrip("/") / "index.html"
-    target = DIST / path.lstrip("/")
+        return target / "index.html"
     if target.suffix == "":
         return target / "index.html"
     return target
@@ -110,7 +113,7 @@ def main() -> int:
             titles.setdefault(name, str(rel))
 
         for href in set(parser.hrefs):
-            target = resolve(href)
+            target = resolve(href, rel.parent)
             if target is not None and not target.exists():
                 errors.append(f"{rel}: broken link {href}")
 
@@ -122,6 +125,21 @@ def main() -> int:
         if not landing.exists():
             errors.append(f"{book}: missing en landing page")
 
+    reference = DIST / "reference" / "index.html"
+    if not reference.exists():
+        errors.append("reference/index.html missing")
+    special = {"lite", "standard", "ops", "dev", "assets", "pagefind", "books", "reference"}
+    legacy = []
+    for path in pages:
+        rel = path.relative_to(DIST)
+        if rel.parts[0] in special:
+            continue
+        if len(rel.parts) == 1 and rel.name == "index.html":
+            continue
+        legacy.append(path)
+    if len(legacy) < 700:
+        errors.append(f"legacy reference has only {len(legacy)} pages")
+
     pagefind = DIST / "pagefind" / "pagefind.js"
     if not pagefind.exists():
         errors.append("pagefind/pagefind.js missing")
@@ -132,6 +150,7 @@ def main() -> int:
     print(f"verify-site: {len(pages)} HTML pages, {len(titles)} unique page titles")
     for book, expected in BOOKS.items():
         print(f"verify-site: {book}: {len(chapters[book])}/{expected} chapters")
+    print(f"verify-site: legacy reference: {len(legacy)} recovered pages")
     if errors:
         print(f"verify-site: FAILED with {len(errors)} error(s)")
         for error in errors[:40]:

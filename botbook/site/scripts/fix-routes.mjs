@@ -21,6 +21,7 @@ const candidates = [
   ["ops/en.html", "ops/en/index.html"],
   ["dev/en.html", "dev/en/index.html"],
   ["books.html", "books/index.html"],
+  ["reference.html", "reference/index.html"],
 ];
 
 for (const [from, to] of candidates) {

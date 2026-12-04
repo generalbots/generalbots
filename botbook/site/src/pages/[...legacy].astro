@@ -1,0 +1,56 @@
+---
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import Shell from "../layouts/Shell.astro";
+import LegacySidebar from "../components/LegacySidebar.astro";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
+  return entries.map((entry) => ({
+    params: { legacy: entry.data.pageSlug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
+const { Content } = await render(entry);
+const data = entry.data;
+---
+
+<Shell title={`${data.title} · Reference`} description={data.description} active="legacy">
+  <div class="docs-shell">
+    <aside class="sidebar">
+      <LegacySidebar current={data.pageSlug} />
+    </aside>
+
+    <main id="main" class="doc-grid no-rail">
+      <div class="doc-main">
+        <article class="prose">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="/">BotBook</a>
+            <span class="sep">/</span>
+            <a href="/reference/index.html">Reference</a>
+            <span class="sep">/</span>
+            <span>{data.part}</span>
+          </nav>
+
+          <span hidden data-pagefind-meta="book">Reference</span>
+          <span hidden data-pagefind-meta="part">{data.part}</span>
+
+          <p class="eyebrow">// RECOVERED REFERENCE</p>
+          <h1 class="page-title" data-pagefind-meta="title">{data.title}</h1>
+
+          <div class="page-meta">
+            <span>Chapter {String(data.order).padStart(2, "0")}</span>
+            <span>{data.minutes} min read</span>
+            <span>English</span>
+            <span class="spacer">Original URL preserved</span>
+          </div>
+
+          <div class="prose-body" data-pagefind-body>
+            <Content />
+          </div>
+        </article>
+      </div>
+    </main>
+  </div>
+</Shell>
