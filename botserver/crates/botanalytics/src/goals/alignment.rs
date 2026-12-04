@@ -8,9 +8,9 @@
 //! maintains (`create_objective`, `list_objectives?parent_id=`) — and every
 //! parent's progress is the weighted average of its children.
 //!
-//! `okr_alignments` (the many-to-many alignment model) is not read here. It has
-//! no consumer in the workspace; removing it needs a migration plus a
-//! `botschema` change, tracked on the Goals epic (#3213).
+//! `okr_alignments` (the many-to-many alignment model) was dropped in #3231:
+//! nothing read it, and `okr_objectives.parent_id` is the single alignment
+//! model. Migration `6.9.14-drop-okr-alignments` is the one that removes it.
 
 use super::alignment_tree::build_alignment_forest;
 use super::*;

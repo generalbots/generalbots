@@ -1,4 +1,5 @@
 use crate::auth::{resolve_user_id, SheetUser};
+use crate::handlers::cascade::batch_response;
 use crate::handlers::cell_ops::preflight_recalc;
 use crate::handlers::paste_html::{parse_html_table, style_for};
 use crate::state::SheetState;
@@ -107,12 +108,13 @@ pub async fn handle_resize(
 /// Pastes clipboard content into a sheet (#787). The primary flavor is the
 /// HTML table Excel/Sheets put on the clipboard; `mode` controls Paste
 /// Special semantics: "values" writes values only, "formats" applies styles,
-/// "all" (default) writes values plus style hints.
+/// "all" (default) writes values plus style hints. The answer reports the
+/// recalculation, so a capped paste names its stale cells (#3231).
 pub async fn handle_paste(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<PasteRequest>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<crate::types::CellUpdateResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
     if req.html.trim().is_empty() {
@@ -246,7 +248,7 @@ pub async fn handle_paste(
         }
     }
 
-    {
+    let recalc_outcome = {
         // Refresh the cached dependency graph for every written cell and
         // recalculate dependents in one topological pass (#784).
         let mut graphs = match session.dep_graphs.lock() {
@@ -262,8 +264,8 @@ pub async fn handle_paste(
             &mut sheet.worksheets[index],
             &pasted_keys,
             max_recalc_cells(),
-        );
-    }
+        )
+    };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
     record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
@@ -282,11 +284,8 @@ pub async fn handle_paste(
         }),
     );
 
-    Ok(Json(SaveResponse {
-        id: req.sheet_id,
-        success: true,
-        message: Some(format!("Pasted {written} cells")),
-    }))
+    let message = format!("Pasted {written} cells");
+    Ok(Json(batch_response(req.sheet_id, message, &recalc_outcome)))
 }
 
 /// Creates a table over the given range (#790). Tables live in

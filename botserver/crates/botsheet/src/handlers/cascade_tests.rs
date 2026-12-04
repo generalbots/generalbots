@@ -286,3 +286,35 @@ fn missing_sheet_reference_keeps_ref_and_is_not_recalculated() {
     assert_eq!(evaluated, 0, "no worksheet owns the missing-sheet edge");
     assert_eq!(value_of(&worksheets[1], 0, 0).as_deref(), Some("#REF!"));
 }
+
+/// #3231: a paste or block write answers with the same recalculation report as
+/// a single cell update, so a batch that exceeds the cap names the stale cells.
+#[test]
+fn batch_response_carries_the_skipped_cells() {
+    let outcome = RecalcOutcome {
+        evaluated: 2,
+        skipped_by_cap: vec![(3, 1)],
+        skipped_cycles: Vec::new(),
+        hit_cap: true,
+    };
+
+    let response = batch_response(
+        "sheet-1".to_string(),
+        "Pasted 4 cells".to_string(),
+        &outcome,
+    );
+    let json = serde_json::to_value(&response).unwrap_or_default();
+
+    assert_eq!(json["id"], serde_json::json!("sheet-1"));
+    assert_eq!(json["success"], serde_json::json!(true));
+    assert_eq!(json["recalc"]["evaluated"], serde_json::json!(2));
+    assert_eq!(json["recalc"]["hit_cap"], serde_json::json!(true));
+    assert_eq!(
+        json["recalc"]["skipped"][0]["key"],
+        serde_json::json!("3,1")
+    );
+    assert_eq!(
+        json["recalc"]["skipped"][0]["reason"],
+        serde_json::json!("cap")
+    );
+}

@@ -12,7 +12,7 @@ use botsheet_core::dependency_graph::{
     build_dependency_graph, collect_dependents, DepGraph, RecalcOutcome, WorkbookDepGraph,
     WorkbookRecalcOutcome,
 };
-use botsheet_core::types::Worksheet;
+use botsheet_core::types::{CellUpdateResponse, Worksheet};
 
 use crate::scale::{
     estimate_recalc, BudgetError, MemoryBudget, RecalcEstimate, RecalcRequest, WorkbookTier,
@@ -121,6 +121,18 @@ pub(crate) fn preflight_recalc_workbook(
 pub(crate) enum CascadeOutcome {
     Sheet(RecalcOutcome),
     Workbook(WorkbookRecalcOutcome),
+}
+
+/// Answer of a batch write (paste, block set): the save envelope plus the cells
+/// the cascade left stale, the same shape a single cell update returns (#3231).
+/// A batch that exceeds the cap therefore names the stale cells instead of
+/// silently answering `success`.
+pub(crate) fn batch_response(
+    id: String,
+    message: String,
+    outcome: &RecalcOutcome,
+) -> CellUpdateResponse {
+    CellUpdateResponse::new(id, Some(message), outcome)
 }
 
 /// Recalculates every dependent of `edited` (cells of worksheet `index`),

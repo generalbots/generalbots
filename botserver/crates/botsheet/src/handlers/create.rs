@@ -5,10 +5,11 @@
 //! commands create a real artifact (with an id) instead of only opening the app.
 
 use crate::auth::{resolve_user_id, SheetError, SheetUser};
+use crate::handlers::cascade::batch_response;
 use crate::handlers::cell_ops::{MAX_COLS, MAX_ROWS};
 use crate::handlers::data_ops::apply_inline_conditional_rules;
 use crate::state::{save_sheet_to_drive, SheetState};
-use crate::types::{CellData, MergedCell, SaveResponse, Spreadsheet, Worksheet};
+use crate::types::{CellData, MergedCell, Spreadsheet, Worksheet};
 use axum::extract::{Extension, State};
 use axum::http::StatusCode;
 use axum::Json;
@@ -299,12 +300,14 @@ pub async fn handle_create_sheet(
     Ok(Json(sheet))
 }
 
-/// `POST /api/sheet/cells` — write a block of values from an A1 range.
+/// `POST /api/sheet/cells` — write a block of values from an A1 range. The
+/// answer reports the recalculation (#3231) so a block over the cap names the
+/// cells it left stale, like a single cell update.
 pub async fn handle_set_cells(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<SetCellsRequest>,
-) -> Result<Json<SaveResponse>, SheetError> {
+) -> Result<Json<crate::types::CellUpdateResponse>, SheetError> {
     let user_id = resolve_user_id(user.as_deref())?;
     let ((start_row, start_col), _) =
         botsheet_core::formulas::refs::parse_range_or_single(&req.range)
@@ -321,7 +324,7 @@ pub async fn handle_set_cells(
         .await
         .map_err(not_found)?;
 
-    let written = {
+    let (written, recalc_outcome) = {
         let mut sheet = session.sheet.write().await;
         if let Err(e) = botsheet_core::state::ensure_write_allowed(&user_id, &sheet) {
             return Err((StatusCode::FORBIDDEN, Json(json!({ "error": e }))));
@@ -391,7 +394,7 @@ pub async fn handle_set_cells(
             }
         }
 
-        {
+        let recalc_outcome = {
             // A block write invalidates every formula that reads the block:
             // without this pass `SUM(C2:C4)` keeps the total it had before the
             // edit (#2150 SHEET-04 step 3).
@@ -408,11 +411,11 @@ pub async fn handle_set_cells(
                 &mut sheet.worksheets[index],
                 &written_keys,
                 max_recalc_cells(),
-            );
-        }
+            )
+        };
 
         sheet.updated_at = Utc::now();
-        written
+        (written, recalc_outcome)
     };
 
     state.sessions.record(
@@ -432,11 +435,8 @@ pub async fn handle_set_cells(
         .await
         .map_err(|e| internal(&e))?;
 
-    Ok(Json(SaveResponse {
-        id: req.sheet_id,
-        success: true,
-        message: Some(format!("{written} cells updated")),
-    }))
+    let message = format!("{written} cells updated");
+    Ok(Json(batch_response(req.sheet_id, message, &recalc_outcome)))
 }
 
 #[cfg(test)]
