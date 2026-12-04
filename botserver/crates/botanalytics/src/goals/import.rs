@@ -169,6 +169,12 @@ pub async fn import_goals(
         if dry_run {
             return Ok::<_, GoalsError>((plan, None));
         }
+        // A re-import of the same document changes nothing. Writing a batch
+        // row for it would create an undo token with no targets and make the
+        // idempotent path look like a commit, so the transaction is skipped.
+        if plan.summary.writes == 0 {
+            return Ok::<_, GoalsError>((plan, None));
+        }
         let context = super::activity::ActivityContext::new(org_id, bot_id, branch_id, actor_id);
         let applied =
             conn.transaction::<super::import_apply::AppliedBatch, GoalsError, _>(|conn| {

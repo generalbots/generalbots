@@ -36,10 +36,21 @@ pub(crate) fn undo_batch(
     caller_id: Uuid,
     is_admin: bool,
 ) -> Result<UndoReport, GoalsError> {
+    // The undo token is the batch id written into the activity metadata, not
+    // the activity row's own primary key: `apply_plan` mints a separate row id
+    // (`build_activity_record`) so the commit response can carry a stable
+    // token that is independent of the audit row. Query the metadata field
+    // instead of `find(id)`, which always missed.
     let record = okr_activity_log::table
-        .find(undo_token)
         .filter(okr_activity_log::org_id.eq(org_id))
         .filter(okr_activity_log::branch_id.eq(branch_id))
+        .filter(okr_activity_log::activity_type.eq(OkrActivityType::GoalsImported.as_str()))
+        .filter(
+            diesel::dsl::sql::<diesel::sql_types::Nullable<diesel::sql_types::Text>>(
+                "metadata ->> 'batch_id'",
+            )
+            .eq(undo_token.to_string()),
+        )
         .first::<super::activity::ActivityRecord>(conn)
         .optional()?
         .ok_or_else(|| GoalsError::NotFound("Import batch not found".to_string()))?;
