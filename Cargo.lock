@@ -1145,6 +1145,7 @@ dependencies = [
  "botschema",
  "botsecurity-auth",
  "chrono",
+ "csv",
  "diesel",
  "log",
  "r2d2",

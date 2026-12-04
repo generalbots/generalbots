@@ -96,4 +96,8 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/alignment", get(get_alignment))
         .route("/api/goals/templates", get(list_templates))
         .route("/api/goals/ai/suggest", post(ai_suggest))
+        // #3214 — CSV/JSON import with a dry-run report, idempotent upsert by
+        // source key, and an undo token that deletes only what the batch made.
+        .route("/api/goals/import", post(import_goals))
+        .route("/api/goals/import/undo", post(undo_import))
 }

@@ -26,6 +26,10 @@ pub(crate) enum OkrActivityType {
     AlignmentChanged,
     CommentAdded,
     CommentDeleted,
+    /// One committed import batch (#3214). Its row id is the undo token, so
+    /// the row deliberately carries no `objective_id` and survives the undo.
+    GoalsImported,
+    GoalsImportUndone,
 }
 
 impl OkrActivityType {
@@ -41,6 +45,8 @@ impl OkrActivityType {
             Self::AlignmentChanged => "alignment_changed",
             Self::CommentAdded => "comment_added",
             Self::CommentDeleted => "comment_deleted",
+            Self::GoalsImported => "goals_imported",
+            Self::GoalsImportUndone => "goals_import_undone",
         }
     }
 }

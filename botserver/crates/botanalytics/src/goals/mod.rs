@@ -133,6 +133,16 @@ mod check_in;
 mod check_in_form;
 mod comments;
 mod dashboard;
+mod import;
+mod import_apply;
+mod import_model;
+mod import_parse;
+mod import_plan;
+mod import_plan_links;
+mod import_plan_rows;
+mod import_state;
+mod import_types;
+mod import_undo;
 mod list_objectives;
 mod objective_write;
 mod update_key_result;
@@ -146,6 +156,12 @@ pub use check_in::*;
 pub use check_in_form::*;
 pub use comments::*;
 pub use dashboard::*;
+pub use import::*;
+pub use import_types::*;
 pub use list_objectives::*;
 pub use objective_write::*;
 pub use update_key_result::*;
+
+#[cfg(test)]
+#[path = "import_tests.rs"]
+mod import_tests;
