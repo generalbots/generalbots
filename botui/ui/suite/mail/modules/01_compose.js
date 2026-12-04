@@ -13,6 +13,18 @@
     }
     var status = document.getElementById("compose-status");
     if (status) status.textContent = "";
+    // A reply or forward fills these right after this call; clearing first
+    // stops the previous draft's body/recipient from leaking into the new one.
+    ["compose-to", "compose-subject", "compose-in-reply-to"].forEach(function (id) {
+      var field = document.getElementById(id);
+      if (field) field.value = "";
+    });
+    var ccField = document.querySelector('#compose-form input[name="cc"]');
+    if (ccField) ccField.value = "";
+    var hiddenBody = document.getElementById("compose-body-hidden");
+    if (hiddenBody) hiddenBody.value = "";
+    var visibleBody = document.getElementById("compose-body");
+    if (visibleBody) visibleBody.innerHTML = "";
     loadMailAccounts();
   }
 
@@ -410,7 +422,13 @@
       .catch(function () { notifySendFailure(); });
   }
 
-  document.addEventListener("submit", onComposeSubmit, true);
+  // The mail fragment is re-injected every time the app opens, which re-runs
+  // this module; without the guard the document kept one submit listener per
+  // open and one Send click posted the message 3 times.
+  if (!window.__mailComposeSubmitBound) {
+    window.__mailComposeSubmitBound = true;
+    document.addEventListener("submit", onComposeSubmit, true);
+  }
 
   window.loadMailAccounts = loadMailAccounts;
   window.connectAccountOAuth = connectAccountOAuth;
