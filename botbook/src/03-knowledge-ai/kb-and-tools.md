@@ -193,7 +193,7 @@ The vector database keeps knowledge in per-collection isolation, one collection 
 
 ### File Processing Pipeline
 
-When USE KB processes files, it follows a systematic pipeline. The system scans the specified directory to identify all files. Text is extracted based on each file's type using the appropriate parser. The extracted text is embedded as a whole document — there is no chunk splitting at this time — and the vector is stored with metadata about its source (path, type, bucket, tags). Finally, the session context is updated to reflect the newly available knowledge base. Retrieval then runs in the mode selected by `rag-mode`, described in [Retrieval and RAG](./hybrid-search.md).
+When USE KB processes files, it follows a systematic pipeline. The system scans the specified directory to identify all files. Text is extracted based on each file's type using the appropriate parser. The extracted text is split into chunks of about 1,000 characters with a 200-character overlap, each chunk is embedded separately, and the vector is stored with metadata about its source (path, type, bucket, tags). Finally, the session context is updated to reflect the newly available knowledge base. Retrieval then runs in the mode selected by `rag-mode`, described in [Retrieval and RAG](./hybrid-search.md).
 
 ### Tool Execution Engine
 
@@ -294,7 +294,7 @@ Follow the principle of least privilege by loading only the resources needed for
 
 ## Configuration
 
-Knowledge base behaviour is configured per bot. The `rag-mode` setting selects the retrieval strategy (see [Retrieval and RAG](./hybrid-search.md)), the embedding endpoint determines vector quality and dimension, and the vector database address determines where embeddings are stored. There is no chunk-size or overlap setting, because documents are not chunked. Tool execution is bounded by timeouts so a slow tool cannot block a conversation.
+Knowledge base behaviour is configured per bot. The `rag-mode` setting selects the retrieval strategy (see [Retrieval and RAG](./hybrid-search.md)), the embedding endpoint determines vector quality and dimension, and the vector database address determines where embeddings are stored. Chunk size and overlap are hardcoded (1,000 and 200 characters) — there is no setting to change either. Tool execution is bounded by timeouts so a slow tool cannot block a conversation.
 
 
 ## Troubleshooting
@@ -303,7 +303,7 @@ Knowledge base behaviour is configured per bot. The `rag-mode` setting selects t
 
 If a knowledge base is not loading, first verify that the folder exists at the expected path within `work/{bot_name}/{bot_name}.gbkb/`. Check file permissions to ensure the system can read the documents. Verify the vector database connection is healthy. Review logs for any embedding errors during processing.
 
-If search results are poor quality, consider adjusting the chunk overlap to provide more context at boundaries. Experiment with different chunk sizes for your content type. Ensure your embedding model is appropriate for the content language. Pre-process documents to remove noise and improve text quality before indexing.
+If search results are poor quality, split long documents into focused files so each chunk stays on one topic, make sure the embedding model suits the content language, and pre-process documents to remove noise before indexing. Chunk size and overlap are not tunable settings.
 
 ### Tool Issues
 

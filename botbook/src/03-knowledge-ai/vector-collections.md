@@ -8,11 +8,11 @@ This chapter explains how botserver organizes knowledge into vector collections,
 
 Vector collections emerge automatically from the folder structure within your .gbkb directory. Each folder you create becomes a distinct collection, indexed separately and activated independently. This direct mapping between physical organization and logical collections makes knowledge management intuitive—organize files into folders by topic, and those folders become the collections you reference in your scripts.
 
-When botserver encounters a .gbkb folder, it scans for documents in supported formats including PDF, DOCX, TXT, HTML, and Markdown. Each file's content is extracted, converted to a vector embedding, and stored in the vector database as a record carrying the file path, type, bucket and tags. The folder name becomes the collection identifier you use with the USE KB keyword.
+When botserver encounters a .gbkb folder, it scans for documents in supported formats including PDF, DOCX, TXT, HTML, and Markdown. Each file's text is extracted, split into overlapping chunks, and each chunk is converted to a vector embedding and stored in the vector database as a record carrying the file path, type, bucket and tags. The folder name becomes the collection identifier you use with the USE KB keyword.
 
 This automatic process means no manual indexing configuration is required. Add files to a folder, and they become searchable. Remove files, and they disappear from search results.
 
-> **Accuracy note (September 2026).** Documents are indexed as whole-file records. There is no text chunking step and no overlap between chunks, which is why long documents can lose precision — see [Retrieval and RAG](./hybrid-search.md#limits-what-these-modes-are-not).
+> **Accuracy note (December 2026).** Documents on the `.gbkb` indexing path are split into chunks of 1,000 characters with a 200-character overlap (`botcore/src/kb/document_processor/document_processor.rs:3-9`, `fallback_text_extraction.rs:106-190`), and each chunk is embedded and stored as its own record. The Drive/office file index is the exception: it stores one whole-file embedding per file (`botqdrant/src/vectordb_indexer/index_user_files.rs:24-41`). Chunk size and overlap are hardcoded constants — there is no user-facing setting for either (see [Retrieval and RAG](./hybrid-search.md#limits-what-these-modes-are-not)).
 
 ## The Indexing Pipeline
 

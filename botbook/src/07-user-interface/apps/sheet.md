@@ -112,8 +112,7 @@ These are real and will bite immediately. Each is tracked in [Sheet Parity Plan]
 
 | Limitation | Example | Result today |
 |---|---|---|
-| Legacy dispatcher upper-cases string literals | `=CONCATENATE("Total: ",A1)` | `TOTAL: 7` — use `="Total: "&A1`, which preserves case |
-| Cross-sheet refs not satisfied by the single-worksheet evaluator | `=Sheet2!A1` | `#REF!` (parsed and rendered, but not resolved) |
+| Cross-worksheet dependents are not recalculated on edit | `Sheet1!B1` holds `=Sheet2!A1`; edit `Sheet2!A1` | The reference resolves when entered, but a later edit on the other worksheet does not refresh `Sheet1!B1`; it keeps its previous value until that cell is edited itself |
 | Recalculation capped at 1000 dependent cells | a large model | cycles logged and skipped; the cap still applies |
 
 ### Formula auditing
@@ -374,7 +373,7 @@ Canvas rendering of the grid remains the open part of [Sheet Parity Plan](./shee
 
 ### A formula returns `#ERROR!`
 
-Check it against the limitations table above first — `=SUM(A1:A3)+1`, `=A1&B1`, `=A1^2` and any nested call return `#ERROR!` by design of the current evaluator, not because of anything wrong with your sheet. Otherwise:
+Check it against the limitations table above first. `#ERROR!` is what the evaluator returns when a function name is not in the implemented set, or when neither the typed parser nor the legacy dispatcher can evaluate the formula (`formulas/mod.rs:291`). Operator-precedence expressions and nested calls — `=SUM(A1:A3)+1`, `=A1&B1`, `=A1^2` — are evaluated by the typed engine and are not a source of `#ERROR!`. Otherwise:
 
 1. Confirm the formula starts with `=`.
 2. Confirm the function name is in the implemented set.

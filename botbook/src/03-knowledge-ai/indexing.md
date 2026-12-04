@@ -19,10 +19,10 @@ Document → Extract Text → Embed → Store in Qdrant
 | Stage | Description |
 |-------|-------------|
 | **Extract** | Pull text from PDF, DOCX, DOC, XLSX, XLS, ODS, PPTX, PPT, ODP, EPUB, ODT, HTML, MD, TXT, CSV, JSON, YAML, TOML, and more |
-| **Embed** | Generate one vector per document with the configured embedding model |
-| **Store** | Save to Qdrant with the file path, type, bucket and tag metadata that retrieval filters on |
+| **Embed** | Split the text into 1,000-character chunks with 200 characters of overlap and generate one vector per chunk with the configured embedding model |
+| **Store** | Save each chunk to Qdrant with the file path, type, bucket and tag metadata that retrieval filters on |
 
-> **`.gbkb` file indexing stores whole-file records.** The pipeline above does not split a document into segments or overlap windows, so precision degrades on long files; this is a limitation of that path, not a setting. Saved Docs documents take a separate structure-aware path — see "Structure-aware indexing of saved Docs documents" below.
+> **`.gbkb` file indexing chunks by character count.** The split is 1,000 characters with 200 characters of overlap (`botcore/src/kb/document_processor/document_processor.rs:3-9`), and both values are hardcoded — there is no setting. Only the Drive/office file index embeds a file as one record. Saved Docs documents take a separate structure-aware path — see "Structure-aware indexing of saved Docs documents" below.
 
 ## Supported File Types
 

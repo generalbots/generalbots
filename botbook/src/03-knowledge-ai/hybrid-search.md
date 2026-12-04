@@ -112,7 +112,7 @@ Being precise here matters more than looking advanced:
 | Late-interaction retrieval (ColBERT-style multi-vector) | **Not implemented** |
 | Learned fusion weights | **Not implemented.** Fusion is fixed-weight RRF at `k = 60` |
 | Contextual chunking (chunk-aware summaries or surrounding context) | **Not implemented** |
-| Semantic chunking of files | **Not implemented.** Files are streamed and indexed as whole records; the 16 MB constant in the ingester is a *read buffer*, not a chunk size |
+| Semantic chunking of files | **Not implemented.** Chunking splits on character count and the nearest line or whitespace boundary, not on meaning (`fallback_text_extraction.rs:106-190`) |
 | Multi-hop retrieval with verification between hops | **Not implemented.** `agentic` decomposes once, then merges — it does not iterate on its own results |
 | Retrieval evaluation harness (MRR, Recall@k, golden sets) | **Not implemented.** There is no measured retrieval-quality number to quote |
 
@@ -126,7 +126,7 @@ The 2026–2027 direction of retrieval is less about the search call and more ab
 - **Re-ranking is the cheapest quality win available.** A cross-encoder re-ranker over the top 50 candidates typically beats any query-rewriting trick, and the configuration surface for it already exists in the unwired crate.
 - **Graph retrieval needs a graph.** Entity expansion is not a substitute; anything advertised as GraphRAG requires an actual graph index and traversal, which does not exist here yet.
 - **Evaluation is the gap that blocks everything else.** Without a golden set and a measured metric, mode selection is guesswork. This is the first thing worth building.
-- **Chunking strategy is unexplored.** Whole-file records mean long documents lose precision. Chunking with overlap is standard practice and is not done yet.
+- **Chunking is fixed-size.** `.gbkb` documents are split at 1,000 characters with 200 characters of overlap and no way to tune either value, so a section that spans a boundary is split across two records.
 
 ## Troubleshooting
 
