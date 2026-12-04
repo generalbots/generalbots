@@ -146,7 +146,10 @@ fn zip_error(
 
 /// Collects the export entry list, enforcing the entry budget while listing so
 /// an over-budget folder is refused before any object is downloaded.
-fn push_entry(entries: &mut Vec<String>, entry: String) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+fn push_entry(
+    entries: &mut Vec<String>,
+    entry: String,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
     if !entry_budget_allows(entries.len()) {
         return Err(payload_too_large(&format!(
             "Export has more than {EXPORT_MAX_ENTRIES} files; split the selection"

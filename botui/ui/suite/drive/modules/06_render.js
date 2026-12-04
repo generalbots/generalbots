@@ -232,6 +232,8 @@ function bindSharedListEvents(el) {
 function openSharedFile(bucket, path) {
     currentBucket = bucket;
     currentPath = path;
-    openFile(path);
+    // #3207 — the row carries the owner's bucket; pass it explicitly so a
+    // workspace bucket remembered from another tab cannot override it.
+    openFile(path, bucket || undefined);
 }
 

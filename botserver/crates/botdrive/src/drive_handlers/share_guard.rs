@@ -18,7 +18,7 @@ struct AllowedRow {
 
 /// Identity strings a `drive_shares.recipient_id` may carry: the email the
 /// share dialog stores, and the platform user id.
-fn recipient_candidates(caller: &AuthenticatedUser) -> (String, String) {
+pub(super) fn recipient_candidates(caller: &AuthenticatedUser) -> (String, String) {
     let email = caller.email.clone().unwrap_or_else(Default::default);
     let id = if caller.user_id.is_nil() {
         String::new()

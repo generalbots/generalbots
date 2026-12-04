@@ -77,7 +77,9 @@ mod export_archive;
 mod list_files;
 mod list_trash;
 mod move_file;
+mod open_file;
 mod public_link_url;
+mod read_scope;
 mod search_files;
 mod share_email;
 mod share_email_send;
@@ -104,6 +106,9 @@ mod public_link_tests;
 #[cfg(test)]
 #[path = "quota_cache_tests.rs"]
 mod quota_cache_tests;
+#[cfg(test)]
+#[path = "read_scope_tests.rs"]
+mod read_scope_tests;
 
 pub use ai_chat_handler::*;
 pub use bucket_scope::*;
@@ -113,7 +118,9 @@ pub use export_archive::*;
 pub use list_files::*;
 pub use list_trash::*;
 pub use move_file::*;
+pub use open_file::*;
 pub use public_link_url::*;
+use read_scope::*;
 pub use search_files::*;
 pub use share_email::*;
 pub use share_guard::*;

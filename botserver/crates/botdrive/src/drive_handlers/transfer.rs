@@ -39,6 +39,38 @@ fn desktop_local_fallback() -> Option<AuthenticatedUser> {
     no_security.then(AuthenticatedUser::desktop_local)
 }
 
+/// Bytes behind a read/download request.
+///
+/// `backend=local` reads the allowlisted local root; every other request goes
+/// through the owner-aware resolver, which serves the caller's own tree,
+/// the owner's tree for a `drive_shares` recipient, and refuses the rest
+/// (#3207). Errors are 404 so a missing object and a missing grant look alike.
+async fn read_request_bytes(
+    state: &AppState,
+    user: &AuthenticatedUser,
+    req: &DownloadFileBody,
+) -> Result<Vec<u8>, (StatusCode, Json<serde_json::Value>)> {
+    if crate::local_fs::is_local_backend(req.backend.as_deref(), req.bucket.as_deref()) {
+        let root = crate::local_fs::requested_root(req.root.as_deref(), req.bucket.as_deref());
+        return crate::local_fs::read_local_file(root, &req.path)
+            .await
+            .map_err(|e| err(StatusCode::NOT_FOUND, &e));
+    }
+    let target = resolve_read_source(
+        state,
+        user,
+        req.bucket.as_deref(),
+        &req.path,
+        req.scope.as_ref(),
+        req.user_id.as_deref(),
+    )?;
+    let drive = get_drive(state)?;
+    drive
+        .get_object(&target.bucket, &target.key)
+        .await
+        .map_err(|e| err(StatusCode::NOT_FOUND, &format!("File not found: {e}")))
+}
+
 pub async fn upload_file_to_drive(
     State(state): State<Arc<AppState>>,
     user: Option<Extension<AuthenticatedUser>>,
@@ -71,8 +103,7 @@ pub async fn upload_file_to_drive(
     // the owner's bucket instead of silently falling back to the caller's own
     // tree. Without the grant the request is refused, fail closed.
     if let Some(requested) = req.user_id.as_deref() {
-        if !requested.eq_ignore_ascii_case(&get_user_id(&user))
-            && !is_platform_admin(&state, &user)
+        if !requested.eq_ignore_ascii_case(&get_user_id(&user)) && !is_platform_admin(&state, &user)
         {
             let owner_bucket = resolve_bucket(
                 &state,
@@ -82,12 +113,10 @@ pub async fn upload_file_to_drive(
                 None,
                 &user,
             )?;
-            let mut conn = state.conn.get().map_err(|e| {
-                err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &format!("db pool: {e}"),
-                )
-            })?;
+            let mut conn = state
+                .conn
+                .get()
+                .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
             if !share_guard::caller_may_write_shared(
                 &mut conn,
                 requested,
@@ -236,30 +265,7 @@ pub async fn read_file(
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<DownloadFileBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let data = if crate::local_fs::is_local_backend(req.backend.as_deref(), req.bucket.as_deref()) {
-        let root = crate::local_fs::requested_root(req.root.as_deref(), req.bucket.as_deref());
-        crate::local_fs::read_local_file(root, &req.path)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &e))?
-    } else {
-        let drive = get_drive(&state)?;
-        let scope = req.scope.unwrap_or_else(FileScope::default);
-        let uid = effective_uid(&state, &user, req.user_id.as_deref());
-        let bucket = resolve_bucket(
-            &state,
-            req.bucket.as_deref(),
-            &scope,
-            Some(uid.as_str()),
-            None,
-            &user,
-        )?;
-        let prefix = resolve_scope_prefix(&scope, &uid);
-        let key = scoped_key(&prefix, &req.path);
-        drive
-            .get_object(&bucket, &key)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &format!("File not found: {e}")))?
-    };
+    let data = read_request_bytes(&state, &user, &req).await?;
 
     let content = String::from_utf8_lossy(&data).to_string();
     Ok(Json(serde_json::json!({ "content": content })))
@@ -269,30 +275,7 @@ pub async fn download_file(
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<DownloadFileBody>,
 ) -> Result<Json<DownloadFileResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let data = if crate::local_fs::is_local_backend(req.backend.as_deref(), req.bucket.as_deref()) {
-        let root = crate::local_fs::requested_root(req.root.as_deref(), req.bucket.as_deref());
-        crate::local_fs::read_local_file(root, &req.path)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &e))?
-    } else {
-        let drive = get_drive(&state)?;
-        let scope = req.scope.unwrap_or_else(FileScope::default);
-        let uid = effective_uid(&state, &user, req.user_id.as_deref());
-        let bucket = resolve_bucket(
-            &state,
-            req.bucket.as_deref(),
-            &scope,
-            Some(uid.as_str()),
-            None,
-            &user,
-        )?;
-        let prefix = resolve_scope_prefix(&scope, &uid);
-        let key = scoped_key(&prefix, &req.path);
-        drive
-            .get_object(&bucket, &key)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &format!("File not found: {e}")))?
-    };
+    let data = read_request_bytes(&state, &user, &req).await?;
 
     let content = base64::engine::general_purpose::STANDARD.encode(&data);
     let file_name = req
@@ -309,30 +292,7 @@ pub async fn download_file_binary(
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<DownloadFileBody>,
 ) -> Result<axum::response::Response, (StatusCode, Json<serde_json::Value>)> {
-    let data = if crate::local_fs::is_local_backend(req.backend.as_deref(), req.bucket.as_deref()) {
-        let root = crate::local_fs::requested_root(req.root.as_deref(), req.bucket.as_deref());
-        crate::local_fs::read_local_file(root, &req.path)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &e))?
-    } else {
-        let drive = get_drive(&state)?;
-        let scope = req.scope.unwrap_or_else(FileScope::default);
-        let uid = effective_uid(&state, &user, req.user_id.as_deref());
-        let bucket = resolve_bucket(
-            &state,
-            req.bucket.as_deref(),
-            &scope,
-            Some(uid.as_str()),
-            None,
-            &user,
-        )?;
-        let prefix = resolve_scope_prefix(&scope, &uid);
-        let key = scoped_key(&prefix, &req.path);
-        drive
-            .get_object(&bucket, &key)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &format!("File not found: {e}")))?
-    };
+    let data = read_request_bytes(&state, &user, &req).await?;
 
     let file_name = req
         .path
@@ -366,30 +326,7 @@ pub async fn download_file_inline(
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<DownloadFileBody>,
 ) -> Result<axum::response::Response, (StatusCode, Json<serde_json::Value>)> {
-    let data = if crate::local_fs::is_local_backend(req.backend.as_deref(), req.bucket.as_deref()) {
-        let root = crate::local_fs::requested_root(req.root.as_deref(), req.bucket.as_deref());
-        crate::local_fs::read_local_file(root, &req.path)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &e))?
-    } else {
-        let drive = get_drive(&state)?;
-        let scope = req.scope.unwrap_or_else(FileScope::default);
-        let uid = effective_uid(&state, &user, req.user_id.as_deref());
-        let bucket = resolve_bucket(
-            &state,
-            req.bucket.as_deref(),
-            &scope,
-            Some(uid.as_str()),
-            None,
-            &user,
-        )?;
-        let prefix = resolve_scope_prefix(&scope, &uid);
-        let key = scoped_key(&prefix, &req.path);
-        drive
-            .get_object(&bucket, &key)
-            .await
-            .map_err(|e| err(StatusCode::NOT_FOUND, &format!("File not found: {e}")))?
-    };
+    let data = read_request_bytes(&state, &user, &req).await?;
 
     let file_name = req
         .path
