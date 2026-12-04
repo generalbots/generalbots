@@ -146,6 +146,23 @@
     }, 20000);
   }
 
+  function initFilterPills() {
+    var tasksRoot = byId("window-tasks") || root();
+    if (!tasksRoot || !tasksRoot.querySelectorAll) return;
+    tasksRoot.querySelectorAll(".filter-pill").forEach(function (pill) {
+      if (pill.dataset && pill.dataset.gbFilterBound === "1") return;
+      if (pill.dataset) pill.dataset.gbFilterBound = "1";
+      pill.addEventListener("click", function () {
+        if (!pill.getAttribute("hx-get")) return;
+        tasksRoot.querySelectorAll(".filter-pill").forEach(function (p) {
+          p.classList.remove("active");
+        });
+        pill.classList.add("active");
+        syncListQuery(pill);
+      });
+    });
+  }
+
   function initSplitter() {
     var splitter = byId("tasks-splitter");
     var tasksRoot = byId("window-tasks") || root();
