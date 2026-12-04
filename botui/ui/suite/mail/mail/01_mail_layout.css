@@ -382,6 +382,67 @@
     color: var(--text-secondary);
 }
 
+/* #3206 — the cached list is labelled when the mailbox could not be reached:
+   account, last successful sync and the reason, with a one-shot retry. */
+.mail-sync-error {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+    font-size: var(--id-text-xs);
+}
+
+.mail-sync-error-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.mail-sync-account {
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.mail-sync-error-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    color: var(--text-secondary);
+}
+
+.mail-sync-error-detail {
+    margin: 2px 0 4px;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.mail-sync-retry {
+    align-self: flex-start;
+    padding: 3px 10px;
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    color: var(--id-on-accent);
+    background: var(--id-accent);
+    border: 0;
+    border-radius: var(--id-radius-pill);
+    cursor: pointer;
+}
+
+.mail-sync-retry:hover {
+    background: var(--id-accent-hover);
+}
+
+.mail-sync-retry:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
 .spinner {
     width: 24px;
     height: 24px;
