@@ -241,16 +241,9 @@ function hideAllDetailSections() {
   });
 }
 
-// Fill pending info form submission
-document.addEventListener("htmx:afterRequest", function (event) {
-  if (!event || !event.detail || !event.detail.elt) return;
-  if (event.detail.elt.id === "pending-fill-form" && event.detail.successful) {
-    if (typeof htmx !== "undefined" && htmx.trigger) htmx.trigger(document.body, "taskCreated");
-    var pendingValue = document.getElementById("pending-fill-value");
-    if (pendingValue) pendingValue.value = "";
-    if (typeof addAgentLog === "function") addAgentLog("success", "[OK] Pending info filled successfully");
-  }
-});
+// #3189 — the pending-fill form is not htmx-managed (`htmx:afterRequest` can
+// never fire for it), so its submit/key handling and success path now live in
+// tasks-pending-fill.js (`window.submitPendingFill`).
 
 // Update counts for new filters
 function updateFilterCounts() {

@@ -284,6 +284,30 @@ function escHtml(s) {
 
 var t = function(k,d){return (typeof window.gbT==='function')?window.gbT(k,d):d;};
 
+// #3186 — this fragment's external scripts are injected asynchronously by the
+// desktop shell, so loadLists()/loadTemplates() below can run before
+// js/campaigns/00_api.js has executed and published `window.apiFetch`.
+// campaignsApi() waits for that helper (up to ~5 s) instead of throwing
+// ReferenceError and painting the hard "Failed to load" states.
+function campaignsApi(path, opts) {
+    if (typeof window.apiFetch === 'function') return window.apiFetch(path, opts);
+    return new Promise(function (resolve, reject) {
+        var attempts = 0;
+        var timer = setInterval(function () {
+            if (typeof window.apiFetch === 'function') {
+                clearInterval(timer);
+                try { resolve(window.apiFetch(path, opts)); } catch (err) { reject(err); }
+                return;
+            }
+            attempts += 1;
+            if (attempts >= 100) {
+                clearInterval(timer);
+                reject(new Error('campaigns api helper unavailable'));
+            }
+        }, 50);
+    });
+}
+
 function showListModal() {
     document.getElementById('list-modal').style.display = 'flex';
     document.getElementById('list-modal-title').textContent = t('campaigns-new-list','New List');
@@ -303,7 +327,7 @@ async function saveList() {
         query_text: document.getElementById('list-query').value || null,
     };
     try {
-        await apiFetch('/api/crm/lists', { method: 'POST', body: JSON.stringify(payload) });
+        await campaignsApi('/api/crm/lists', { method: 'POST', body: JSON.stringify(payload) });
         closeListModal();
         loadLists();
     } catch (err) {
@@ -315,7 +339,7 @@ async function saveList() {
 async function deleteList(id) {
     if (!confirm(t('campaigns-delete-list-confirm','Delete this list?'))) return;
     try {
-        await apiFetch('/api/crm/lists/' + id, { method: 'DELETE' });
+        await campaignsApi('/api/crm/lists/' + id, { method: 'DELETE' });
         loadLists();
     } catch (err) { console.error('Delete list failed:', err); alert(t('campaigns-failed-delete-list','Failed to delete list')); }
 }
@@ -324,7 +348,7 @@ async function loadLists() {
     var grid = document.getElementById('listsList');
     if (!grid) return;
     try {
-        var lists = await apiFetch('/api/crm/lists');
+        var lists = await campaignsApi('/api/crm/lists');
         if (!Array.isArray(lists) || !lists.length) {
             grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-no-lists-yet','No lists yet — create your first one.')) + '</div></div>';
             return;
@@ -358,7 +382,7 @@ async function saveTemplate() {
         body: document.getElementById('template-body').value || null,
     };
     try {
-        await apiFetch('/api/crm/templates', { method: 'POST', body: JSON.stringify(payload) });
+        await campaignsApi('/api/crm/templates', { method: 'POST', body: JSON.stringify(payload) });
         closeTemplateModal();
         loadTemplates();
     } catch (err) {
@@ -370,7 +394,7 @@ async function saveTemplate() {
 async function deleteTemplate(id) {
     if (!confirm(t('campaigns-delete-template-confirm','Delete this template?'))) return;
     try {
-        await apiFetch('/api/crm/templates/' + id, { method: 'DELETE' });
+        await campaignsApi('/api/crm/templates/' + id, { method: 'DELETE' });
         loadTemplates();
     } catch (err) { console.error('Delete template failed:', err); alert(t('campaigns-failed-delete-template','Failed to delete template')); }
 }
@@ -379,13 +403,13 @@ async function loadTemplates() {
     var grid = document.getElementById('templatesList');
     if (!grid) return;
     try {
-        var templates = await apiFetch('/api/crm/templates');
+        var templates = await campaignsApi('/api/crm/templates');
         if (!Array.isArray(templates) || !templates.length) {
             grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-no-templates-yet','No templates yet — create your first one.')) + '</div></div>';
             return;
         }
-        grid.innerHTML = templates.map(function (t) {
-            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(t.name) + '</span><span class="campaign-card-badge">' + escHtml(t.channel || 'email') + '</span></div><div class="campaign-card-meta">' + escHtml(t.subject || '') + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteTemplate(\'' + t.id + '\')">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
+        grid.innerHTML = templates.map(function (tpl) {
+            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(tpl.name) + '</span><span class="campaign-card-badge">' + escHtml(tpl.channel || 'email') + '</span></div><div class="campaign-card-meta">' + escHtml(tpl.subject || '') + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteTemplate(\'' + tpl.id + '\')">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
         }).join('');
     } catch (err) {
         grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-failed-load-templates','Failed to load templates')) + '</div></div>';

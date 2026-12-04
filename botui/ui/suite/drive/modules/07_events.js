@@ -156,11 +156,31 @@ function bindUploadButton() {
     }
 }
 
+// #3187 — "Open selected" was an inline onclick whose quote escaping was
+// doubled (`\\'`), so the attribute never compiled and the button threw
+// SyntaxError. The action now lives here and the button only carries an id.
+function openSelectedFile() {
+    const selected = Array.from(selectedFiles || []);
+    if (!selected.length) return;
+    const path = selected[0];
+    const escaped = window.CSS && typeof CSS.escape === "function"
+        ? CSS.escape(path)
+        : String(path).replace(/["\\]/g, "\\$&");
+    const el = document.querySelector('[data-path="' + escaped + '"]');
+    const bucket = el ? el.dataset.bucket : "";
+    if (el && el.dataset.type === "folder") loadFiles(path, bucket);
+    else openFile(path, bucket);
+}
+
+function bindOpenSelectedButton() {
+    const openSelectedBtn = document.getElementById("drive-open-selected-btn");
+    if (openSelectedBtn) openSelectedBtn.addEventListener("click", openSelectedFile);
+}
+
 function triggerUpload() {
     const input = document.getElementById("file-input");
     if (input) input.click();
 }
-
 function triggerCameraUpload() {
     const explainedKey = "gb-drive-camera-explained-v1";
     let explained = false;

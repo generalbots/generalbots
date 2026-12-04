@@ -112,8 +112,9 @@
         skipPrompt();
       }
     });
+    // #3184 — the layer is click-through (tour.css); only the card is a hit
+    // target, so the prompt never blocks the desktop shell underneath.
     document.body.appendChild(overlay);
-    document.body.classList.add("gb-tour-active");
     R.layer = { root: overlay, callout: null, spotlight: null };
     bindGlobalListeners();
     focusFirst(actions, '[data-tour-action="start-tour"]');
@@ -129,7 +130,9 @@
     options = options || {};
     var def = T.definitions[appId];
     if (!def || !def.steps || !def.steps.length) return false;
-    var root = options.root || document.querySelector(def.root || "[data-gb-app]");
+    // #3185 — a tour may only run inside its own app's DOM (the window body of
+    // <appId>), never against whatever node the selector happens to match.
+    var root = options.root || T.appRoot(appId);
     if (!root) return false;
 
     clearLayer();
@@ -139,7 +142,6 @@
     }
     R.state = { appId: appId, def: def, root: root, index: 0, currentTarget: null };
     if (!T.isComplete(appId)) T.mark(appId, "seen");
-    document.body.classList.add("gb-tour-active");
     bindGlobalListeners();
     renderStep(0, 1);
     return true;
@@ -343,7 +345,6 @@
 
   function close() {
     clearLayer();
-    document.body.classList.remove("gb-tour-active");
     R.state = null;
     R.promptState = null;
     if (R.lastFocused && typeof R.lastFocused.focus === "function") {

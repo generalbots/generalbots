@@ -53,6 +53,28 @@ function initCampStudio() {
   window.CampStudio.monitor.load();
 }
 
+// #3186 — the desktop shell injects these modules asynchronously (htmx
+// re-creates every <script>), so this file can be evaluated before the modules
+// it binds to. Wait for the CampStudio contract (up to ~5 s) instead of
+// throwing "Cannot read properties of undefined" and leaving the studio inert.
+function campStudioReady() {
+  var cs = window.CampStudio;
+  return !!cs && !!cs.state && !!cs.events && !!cs.api && !!cs.preview && !!cs.actions && !!cs.monitor;
+}
+
+function whenCampStudioReady(run) {
+  if (campStudioReady()) { run(); return; }
+  var attempts = 0;
+  var timer = setInterval(function () {
+    attempts += 1;
+    if (campStudioReady()) { clearInterval(timer); run(); return; }
+    if (attempts >= 100) {
+      clearInterval(timer);
+      console.error("Campaign Studio modules did not load");
+    }
+  }, 50);
+}
+
 (function(){ var __cb = function () {
   initCampStudio();
   var campaignsView = document.getElementById("campaigns-view");
@@ -64,4 +86,4 @@ function initCampStudio() {
     });
     observer.observe(campaignsView, { attributes: true, attributeFilter: ["class"] });
   }
-}; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
+}; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", function () { whenCampStudioReady(__cb); }); } else { whenCampStudioReady(__cb); } })();

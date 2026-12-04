@@ -26,9 +26,16 @@ function campaignsAccessToken() {
 window.campaignsAccessToken = campaignsAccessToken;
 
 function apiFetch(path, opts) {
+    // The suite's shared auth helper is the canonical source of the bearer
+    // header (it resolves the runtime accessor, both storage areas and the
+    // management token). The local accessor stays as the standalone fallback.
     var headers = { 'Content-Type': 'application/json' };
-    var token = campaignsAccessToken();
-    if (token) headers['Authorization'] = 'Bearer ' + token;
+    if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === 'function') {
+        headers = window.GBShared.auth.headers(headers);
+    } else {
+        var token = campaignsAccessToken();
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+    }
     var init = Object.assign({ credentials: 'include' }, opts || {});
     init.headers = Object.assign(headers, init.headers || {});
     return fetch(path, init).then(function (res) {
@@ -36,3 +43,10 @@ function apiFetch(path, opts) {
         return res.status === 204 ? null : res.json();
     });
 }
+
+// #3186 — htmx injects the fragment's external scripts asynchronously, so the
+// inline bootstrap in campaigns.html can run before this file has executed.
+// The helper must therefore be published on `window`, which also settles the
+// contract the Campaigns-adjacent apps were told to reuse (#3100, #3095), and
+// `campaignsApi()` in the fragment waits for it instead of throwing.
+window.apiFetch = apiFetch;

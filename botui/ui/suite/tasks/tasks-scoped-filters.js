@@ -166,14 +166,8 @@
         return;
       }
     }
-    var elt = evt.detail.elt;
-    if (elt && elt.id === "pending-fill-form" && evt.detail.successful) {
-      if (typeof htmx !== "undefined" && htmx.trigger) htmx.trigger(document.body, "taskCreated");
-      var pendingValue = byId("pending-fill-value");
-      if (pendingValue) pendingValue.value = "";
-      if (typeof addAgentLog === "function") addAgentLog("success", "[OK] Pending info filled successfully");
-      return;
-    }
+    // #3189 — `pending-fill-form` is not htmx-managed, so its submit, success
+    // and failure paths live in tasks-pending-fill.js; no branch here.
 
     var pathInfo = evt.detail.pathInfo || {};
     var requestPath = pathInfo.requestPath || "";

@@ -124,7 +124,9 @@
     // style on each lock was the 2 s forced reflow. The opaque fixed backdrop
     // in chrome.css already covers the shell; only the node's own flag flips.
     style.textContent = [
-      "#gb-lock-screen[hidden]{display:none!important}",
+      // #3190 — the hidden guard is a fallback: chrome.css carries the static
+      // rule, and ensureStyles() now runs before the node is appended.
+      "#gb-lock-screen[hidden]{display:none!important;pointer-events:none!important}",
       ".gb-lock-screen{cursor:default!important}.gb-lock-widget{max-width:380px;width:calc(100% - 40px)}",
       ".gb-lock-reason{font-size:var(--text-xs,12px);color:#94a3b8;margin-top:10px}", ".gb-lock-form{margin-top:28px;display:flex;flex-direction:column;gap:12px;text-align:left}",
       ".gb-lock-field{display:block}.gb-lock-label{display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px}",
@@ -205,7 +207,13 @@
     if (overlayEl && overlayEl.isConnected) return overlayEl;
     if (!document.body) return null;
     var existing = document.getElementById("gb-lock-screen");
-    if (existing) { overlayEl = existing; wireOverlay(existing); return existing; }
+    if (existing) { ensureStyles(); overlayEl = existing; wireOverlay(existing); return existing; }
+    // #3190 — the hidden guard must be in the document BEFORE the node paints.
+    // Deferring ensureStyles() through the idle chunk queue left a
+    // full-viewport, pointer-events:auto overlay on screen (swallowing every
+    // click) for 6-508 ms on 76% of cold loads. The static chrome.css rule is
+    // the primary guard; this call removes the ordering dependency entirely.
+    ensureStyles();
     var overlay = document.createElement("div");
     overlay.id = "gb-lock-screen";
     overlay.className = "gb-lock-screen";
@@ -213,7 +221,6 @@
     document.body.appendChild(overlay);
     overlayEl = overlay;
     // One step per idle task — never one callback doing all four jobs.
-    queueOverlayChunk(function () { ensureStyles(); });
     queueOverlayChunk(function () {
       pendingShell = overlay;
       buildOverlay(lastReason);

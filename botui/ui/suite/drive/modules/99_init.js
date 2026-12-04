@@ -25,6 +25,7 @@ async function init() {
     bindContextMenu();
     bindKeyboardShortcuts();
     bindUploadButton();
+    bindOpenSelectedButton();
     bindNewFolderButton();
     bindSearchInput();
     bindRefreshBotsBtn();
@@ -114,6 +115,7 @@ window.DriveModule = {
     downloadFile: downloadFile,
     useInChat: useInChat,
     downloadSelected: downloadSelected,
+    openSelectedFile: openSelectedFile,
     previewFile: previewFile,
     toggleStar: toggleStar,
     toggleStarFromButton: toggleStarFromButton,

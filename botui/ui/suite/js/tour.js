@@ -98,8 +98,12 @@
     return wizard.getBoundingClientRect().height > 0;
   }
 
+  // #3185 — a step target is only valid inside the root that belongs to the
+  // tour's own app. Without a root there is nothing to resolve: never fall back
+  // to a document-wide lookup, which is how a Chat tour used to reach a Drive
+  // node (and the other way round).
   function resolveTarget(step, root) {
-    if (!step) return null;
+    if (!step || !root) return null;
     var target = null;
     if (typeof step.target === "function") {
       try {
@@ -108,10 +112,57 @@
         return null;
       }
     } else if (step.target) {
-      target = root ? root.querySelector(step.target) : document.querySelector(step.target);
+      target = root.querySelector(step.target);
     }
     if (!target || !document.documentElement.contains(target)) return null;
+    if (!root.contains(target)) return null;
     return target;
+  }
+
+  // #3185 — every app window owns exactly one body (#window-body-<appId>), so
+  // that body is the only DOM a tour for <appId> may spotlight. Standalone app
+  // pages (no window manager) fall back to the app's declared root.
+  function appRoot(appId) {
+    var def = T.definitions[appId];
+    if (!def) return null;
+    var body = document.getElementById("window-body-" + appId);
+    if (body) {
+      var inner = def.root ? body.querySelector(def.root) : null;
+      return inner || body.querySelector("[data-gb-app]") || body;
+    }
+    return def.root ? document.querySelector(def.root) : null;
+  }
+
+  // The app the user is actually looking at: the window manager's focused
+  // window, or (outside the desktop shell) no app at all.
+  function foregroundApp() {
+    var wm = window.WindowManager;
+    var id = wm && wm.activeWindowId ? String(wm.activeWindowId) : "";
+    if (id && document.getElementById("window-" + id)) return id;
+    var focused = document.querySelector(".window-focused");
+    if (focused && focused.id && focused.id.indexOf("window-") === 0) {
+      return focused.id.slice("window-".length);
+    }
+    return null;
+  }
+
+  function windowRecord(appId) {
+    var wm = window.WindowManager;
+    var windows = wm && wm.openWindows ? wm.openWindows : [];
+    for (var i = 0; i < windows.length; i += 1) {
+      if (windows[i] && windows[i].id === appId) return windows[i];
+    }
+    return null;
+  }
+
+  // A prompt may only be raised for the app in front. Tool/popup windows that
+  // belong to the same app (ownerId) keep that app in front.
+  function isAppInFront(appId) {
+    var fg = foregroundApp();
+    if (!fg) return true;
+    if (fg === appId) return true;
+    var record = windowRecord(fg);
+    return !!(record && record.ownerId === appId);
   }
 
   function mark(appId, value) {
@@ -155,17 +206,56 @@
       removeWaiter(waiter);
       return;
     }
-    if (T.runtime.state || T.runtime.promptState) return;
-
-    var root = document.querySelector(waiter.def.root || "[data-gb-app]");
-    var first = waiter.def.steps && waiter.def.steps[0];
-    if (root && resolveTarget(first, root) && !setupWizardOpen()) {
-      removeWaiter(waiter);
-      if (waiter.force) T.start(waiter.appId, { force: true });
-      else T.showPrompt(waiter.appId, waiter.def);
+    // #3185 — never drop a waiter: while a tour or another app's prompt owns
+    // the overlay, keep the request pending so it is retried (and, for the
+    // foreground app, replaces the stale prompt) instead of being stranded.
+    if (T.runtime.state) {
+      scheduleWaiter(waiter);
       return;
     }
-    scheduleWaiter(waiter);
+
+    var root = appRoot(waiter.appId);
+    var first = waiter.def.steps && waiter.def.steps[0];
+    if (!root || !resolveTarget(first, root) || setupWizardOpen() ||
+        !(waiter.force || isAppInFront(waiter.appId))) {
+      scheduleWaiter(waiter);
+      return;
+    }
+    if (waiter.force) {
+      removeWaiter(waiter);
+      T.start(waiter.appId, { force: true });
+      return;
+    }
+    replaceStalePrompt(waiter.appId);
+    var shown = T.showPrompt(waiter.appId, waiter.def);
+    if (shown || (T.runtime.promptState && T.runtime.promptState.appId === waiter.appId)) {
+      removeWaiter(waiter);
+      return;
+    }
+    if (T.runtime.promptState) scheduleWaiter(waiter);
+    else removeWaiter(waiter);
+  }
+
+  // #3185 — an open prompt for another app is stale once a different app owns
+  // the foreground. Close it so the foreground app's own prompt can take its
+  // place; the prompt was on screen, so it keeps its "seen" bookkeeping.
+  function replaceStalePrompt(appId) {
+    var prompt = T.runtime.promptState;
+    if (!prompt || prompt.appId === appId) return false;
+    if (typeof T.close !== "function") return false;
+    T.close();
+    return true;
+  }
+
+  // #3185 — follow the foreground app: a prompt or a running tour that belongs
+  // to a window the user has left is closed (never spotlighting a hidden app),
+  // and the waiters of the app that just came forward are retried.
+  function onWindowFocus() {
+    var prompt = T.runtime.promptState;
+    var state = T.runtime.state;
+    if (prompt && !isAppInFront(prompt.appId) && typeof T.close === "function") T.close();
+    else if (state && !isAppInFront(state.appId) && typeof T.close === "function") T.close();
+    window.setTimeout(pokeWaiters, 60);
   }
 
   function autoStart(appId, options) {
@@ -197,6 +287,18 @@
     });
   }
 
+  // Retry only the waiters that have no retry scheduled (e.g. one that was
+  // deferred behind another app's prompt). Keeps `elapsed` so a waiter still
+  // expires; used on window focus changes.
+  function pokeWaiters() {
+    Object.keys(T.waiters).forEach(function (appId) {
+      var waiter = T.waiters[appId];
+      if (!waiter || waiter.done || waiter.timer) return;
+      waiter.delay = 150;
+      attemptWaiter(waiter);
+    });
+  }
+
   T.storageGet = storageGet;
   T.storageSet = storageSet;
   T.storageRemove = storageRemove;
@@ -207,6 +309,9 @@
   T.translate = translate;
   T.setupWizardOpen = setupWizardOpen;
   T.resolveTarget = resolveTarget;
+  T.appRoot = appRoot;
+  T.foregroundApp = foregroundApp;
+  T.isAppInFront = isAppInFront;
   T.mark = mark;
   T.define = define;
   T.reset = reset;
@@ -215,6 +320,7 @@
   T.attemptWaiter = attemptWaiter;
   T.autoStart = autoStart;
   T.drainWaiters = drainWaiters;
+  T.pokeWaiters = pokeWaiters;
   // #1861 — apps that actually ship a tour, for the replay surface (command
   // palette "Show tour: <App>").
   T.definitionIds = function () {
@@ -268,7 +374,11 @@
     queue.length = 0;
   };
 
-  var modules = ["/suite/js/tour/02_overlay.js", "/suite/js/tour/99_init.js"];
+  // #3185 — the window manager broadcasts focus changes; the tour scopes its
+  // prompt and its spotlight to whichever app is in front.
+  document.addEventListener("gb-window-focus", onWindowFocus);
+
+  var modules = ["/suite/js/tour/02_overlay.js?v=2", "/suite/js/tour/99_init.js"];
 
   function loadNext() {
     var src = modules.shift();

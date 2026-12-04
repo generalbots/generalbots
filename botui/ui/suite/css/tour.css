@@ -2,15 +2,21 @@
  *
  * The callout surfaces are intentionally fully opaque: tour copy has to stay
  * readable on top of any app background, including glass and gradient themes.
+ *
+ * #3184 — hit-testing invariant: the full-viewport layers below are NEVER a
+ * click target (`pointer-events: none`). Only the card surfaces
+ * (`.gb-tour-callout`, `.gb-tour-prompt`) opt back in with
+ * `pointer-events: auto`, so a prompt on screen may dim the shell but can
+ * never swallow a click meant for an app window, the taskbar, the sidebar or
+ * the launcher. Keep the pair together: giving a layer `pointer-events: auto`
+ * without taking it away from the card (or vice versa) reintroduces the
+ * whole-desktop block.
  */
 .gb-tour-layer,
 .gb-tour-prompt-layer {
   position: fixed;
   inset: 0;
   z-index: var(--z-blocker);
-}
-
-.gb-tour-layer {
   pointer-events: none;
 }
 
@@ -151,6 +157,8 @@
   color: var(--text);
   box-shadow: 0 28px 80px color-mix(in srgb, var(--id-overlay) 50%, transparent);
   opacity: 1;
+  /* #3184 — the only hit target inside the click-through prompt layer. */
+  pointer-events: auto;
 }
 
 .gb-tour-eyebrow {

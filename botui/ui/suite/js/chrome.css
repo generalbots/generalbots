@@ -129,6 +129,18 @@
   justify-content: center;
   cursor: pointer;
 }
+/* #3190 — a hidden lock screen must never paint nor hit-test. The guard is
+ * keyed on the element's own `hidden` flag with id specificity, so it wins
+ * over the `display: flex` above from the first paint — before lock-screen.js
+ * can inject anything. Invariant: while `hidden` is set, computed `display`
+ * is `none` and `pointer-events` is `none`; only the locked state may cover
+ * the viewport. Reintroducing an opacity/visibility transition on
+ * `.gb-lock-screen` is forbidden: a painted-but-invisible overlay is still a
+ * full-viewport click target. */
+#gb-lock-screen[hidden] {
+  display: none;
+  pointer-events: none;
+}
 .gb-lock-widget { text-align: center; color: var(--id-muted); }
 .gb-lock-time { font-size: var(--text-6xl); font-weight: 200; letter-spacing: 2px; }
 .gb-lock-date { font-size: var(--text-lg); color: var(--id-muted); margin-top: 6px; }
