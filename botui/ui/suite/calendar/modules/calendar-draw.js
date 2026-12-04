@@ -75,7 +75,7 @@
                     chip.className = 'event-chip-week';
                     chip.style.cssText = 'position:absolute; top:' + top + 'px; left:4px; right:4px; height:' + height + 'px; background:' + color + '20; border-left:3px solid ' + color + '; color:' + color + '; font-size: var(--id-text-xs); padding:4px; border-radius: var(--id-radius-sm); cursor:pointer; overflow:hidden; z-index:2;';
                     chip.innerHTML = '<b>' + escapeHtml(evt.title) + '</b>';
-                    chip.onclick = function (e) { e.stopPropagation(); showEventPopup(e, evt.id); };
+                    chip.onclick = function (e) { e.stopPropagation(); (window.CalendarModule && window.CalendarModule.showEventPopup ? window.CalendarModule.showEventPopup : showEventPopup)(e, evt.id); };
                     col.appendChild(chip);
                 }
             }
@@ -108,7 +108,7 @@
             chip.className = 'event-chip-day';
             chip.style.cssText = 'position:absolute; top:' + top + 'px; left:4px; right:4px; height:' + height + 'px; background:' + color + '20; border-left:3px solid ' + color + '; color:' + color + '; font-size: var(--id-text-xs); padding:6px; border-radius: var(--id-radius-sm); cursor:pointer; overflow:hidden; z-index:2;';
             chip.innerHTML = '<b>' + escapeHtml(evt.title) + '</b><br><span style="font-size: var(--id-text-xs);">' + escapeHtml(evt.location || '') + '</span>';
-            chip.onclick = function (e) { e.stopPropagation(); showEventPopup(e, evt.id); };
+            chip.onclick = function (e) { e.stopPropagation(); (window.CalendarModule && window.CalendarModule.showEventPopup ? window.CalendarModule.showEventPopup : showEventPopup)(e, evt.id); };
             container.appendChild(chip);
         });
     }
