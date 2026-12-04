@@ -10,6 +10,91 @@
         "botui/ui/suite/assistant/modules/05_composer.js",
         "botui/ui/suite/assistant/modules/09_settings.js"
       ]
+    },
+    {
+      "id": "lite-drive",
+      "template": "templates/lite-drive.svg",
+      "book": "lite",
+      "source": [
+        "botui/ui/suite/drive/drive.html",
+        "botui/ui/suite/assistant/i18n/en.js"
+      ]
+    },
+    {
+      "id": "lite-settings",
+      "template": "templates/lite-settings.svg",
+      "book": "lite",
+      "source": [
+        "botui/ui/suite/settings/index.html",
+        "botui/ui/suite/assistant/i18n/en.js"
+      ]
+    },
+    {
+      "id": "standard-suite",
+      "template": "templates/standard-suite.svg",
+      "book": "standard",
+      "source": [
+        "botui/ui/suite/desktop.html",
+        "botui/ui/suite/assistant/assistant.html",
+        "botserver/src/apps/registry/entries.rs",
+        "botserver/src/apps/registry/entries_extra.rs"
+      ]
+    },
+    {
+      "id": "standard-chat",
+      "template": "templates/standard-chat.svg",
+      "book": "standard",
+      "source": [
+        "botui/ui/suite/assistant/assistant.html",
+        "botui/ui/suite/assistant/i18n/en.js"
+      ]
+    },
+    {
+      "id": "standard-sheet",
+      "template": "templates/standard-sheet.svg",
+      "book": "standard",
+      "source": [
+        "botui/ui/suite/sheet/sheet.html",
+        "botserver/src/apps/registry/entries.rs"
+      ]
+    },
+    {
+      "id": "ops-services",
+      "template": "templates/ops-services.svg",
+      "book": "ops",
+      "source": [
+        "botserver/3rdparty.toml",
+        "botserver/src/apps/registry/mod.rs"
+      ]
+    },
+    {
+      "id": "ops-first-boot",
+      "template": "templates/ops-first-boot.svg",
+      "book": "ops",
+      "source": [
+        "botui/ui/suite/desktop.html",
+        "botserver/.product.gblite"
+      ]
+    },
+    {
+      "id": "dev-pipeline",
+      "template": "templates/dev-pipeline.svg",
+      "book": "dev",
+      "source": [
+        "scripts/botbook_reindex.sh",
+        "scripts/botbook_guards.py",
+        "scripts/deploy_botbook.py"
+      ]
+    },
+    {
+      "id": "dev-app-structure",
+      "template": "templates/dev-app-structure.svg",
+      "book": "dev",
+      "source": [
+        "botserver/src/apps/registry/entries.rs",
+        "botserver/src/apps/registry/entries_extra.rs",
+        "botui/ui/suite/"
+      ]
     }
   ]
 }
