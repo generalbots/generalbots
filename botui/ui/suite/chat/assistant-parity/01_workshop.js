@@ -427,6 +427,10 @@
   function mount() {
     var host = document.getElementById("chatHeaderActions");
     if (!host || host.querySelector(".gb-parity-workshop-btn")) return;
+    /* The styles used to be installed only when the dialog opened, so until the
+       first click the header showed an unstyled default button. Install them
+       with the button itself. */
+    ensureStyles();
     var label = T("chat-parity-workshop", "Assistant workshop"), button = document.createElement("button");
     button.type = "button";
     button.className = "gb-parity-workshop-btn";
