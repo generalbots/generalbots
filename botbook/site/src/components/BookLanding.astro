@@ -18,6 +18,13 @@ const middle = nav.parts[Math.floor(nav.parts.length / 2)];
 const support =
   nav.parts.find((part) => /help|troubleshoot|support|appendices|reference/i.test(part.title)) ??
   nav.parts[nav.parts.length - 1];
+const screens: Record<BookId, string> = {
+  lite: "lite-assistant-chat.svg",
+  standard: "standard-suite.svg",
+  ops: "ops-services.svg",
+  dev: "dev-app-structure.svg",
+};
+const screen = `/assets/screen-atlas/en/${screens[book]}`;
 ---
 
 <main id="main">
@@ -36,6 +43,7 @@ const support =
           <div class="hero-actions">
             <a class="btn btn-dark" href={first.href}>{meta.cta}</a>
             <a class="btn btn-ghost" href="#contents">See all {nav.parts.length} parts ↓</a>
+            <a class="btn btn-ghost" href="/reference/index.html">Complete reference →</a>
           </div>
           <div class="hero-meta">
             <span>{nav.pageCount} pages</span>
@@ -68,6 +76,23 @@ const support =
           <div class="panel-foot">{nav.pageCount} chapters · ≈ {minutes} min · no account required</div>
         </aside>
       </div>
+    </section>
+
+    <section class="section screen-section" id="screen">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">// THE SCREEN</p>
+          <h2>What it looks like.</h2>
+        </div>
+        <p>
+          A wireframe drawn from the shipped interface — the real labels, panes and
+          actions, not marketing art. Every screen in this book comes from the app.
+        </p>
+      </div>
+      <figure class="screen-figure">
+        <img src={screen} alt={`${meta.name} screen`} />
+        <figcaption>{meta.name} · English · screen atlas</figcaption>
+      </figure>
     </section>
 
     <section class="section" id="contents">

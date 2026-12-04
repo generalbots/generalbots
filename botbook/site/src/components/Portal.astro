@@ -2,6 +2,12 @@
 import { books } from "../lib/books";
 import { bookNav } from "../lib/nav";
 const live = books.reduce((sum, book) => sum + bookNav[book.id].pageCount, 0);
+const screens: Record<string, string> = {
+  lite: "lite-assistant-chat.svg",
+  standard: "standard-suite.svg",
+  ops: "ops-services.svg",
+  dev: "dev-app-structure.svg",
+};
 ---
 
 <main id="main">
@@ -64,6 +70,7 @@ const live = books.reduce((sum, book) => sum + bookNav[book.id].pageCount, 0);
               <span>{nav.pageCount} pages</span>
               <span>{nav.parts.length} parts</span>
             </div>
+            <img class="card-screen" src={`/assets/screen-atlas/en/${screens[book.id]}`} alt={`${book.name} screen`} />
             <span class="card-arrow">Open book →</span>
           </a>
         );
@@ -115,26 +122,26 @@ const live = books.reduce((sum, book) => sum + bookNav[book.id].pageCount, 0);
   <section class="section section-alt">
     <div class="section-head">
       <div>
-        <p class="eyebrow"><b>//</b> RECOVERED</p>
-        <h2>The old reference book, at its old addresses.</h2>
+        <p class="eyebrow"><b>//</b> COMPLETE REFERENCE</p>
+        <h2>Every chapter, behind the four books.</h2>
       </div>
       <p>
-        The previous book's chapter tree is still here, page for page, at the
-        original URLs — now rendered by the same Astro shell and indexed by the
-        same search.
+        The editions carry the guided path; the reference keeps the complete chapter
+        library behind them, at stable URLs and indexed by the same search. Nothing
+        is lost between the two.
       </p>
     </div>
     <div class="parts-grid two">
       <a class="part-card" href="/reference/index.html">
-        <span class="n">LEGACY · 777 PAGES</span>
-        <span class="t">Reference</span>
-        <span class="p">Getting started, architecture, BASIC, channels, security, configuration, scaling and the ecosystem reference, recovered at their original paths.</span>
-        <span class="more">Open the old book →</span>
+        <span class="n">REFERENCE · 766 PAGES</span>
+        <span class="t">Complete library</span>
+        <span class="p">Getting started, architecture, BASIC, channels, security, configuration, scaling and the ecosystem reference — the full chapter tree the editions draw from.</span>
+        <span class="more">Open the reference →</span>
       </a>
       <div class="part-card static">
         <span class="n">STATUS</span>
         <span class="t">English first</span>
-        <span class="p">All four editions and the recovered reference are live in English. Localized editions keep their existing translated pages; the new chapters are English-first.</span>
+        <span class="p">All four editions and the complete reference are live in English. Localized editions keep their existing translated pages; the new chapters are English-first.</span>
         <span class="more muted">More languages next</span>
       </div>
     </div>

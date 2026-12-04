@@ -2028,3 +2028,37 @@ dialog.search::backdrop {
     margin-inline-start: 0;
   }
 }
+
+/* Screen atlas in the landings and homepage cards (2026-12) */
+.screen-section {
+  padding-top: 8px;
+}
+.screen-figure {
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #050505;
+  overflow: hidden;
+}
+.screen-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.screen-figure figcaption {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font: 600 9.5px/1.4 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.edition-card .card-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #050505;
+}
