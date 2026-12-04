@@ -155,6 +155,10 @@ pub struct EmailResponse {
     pub read: bool,
     pub folder: String,
     pub has_attachments: bool,
+    /// `In-Reply-To` of the live message, so a client can group the thread
+    /// without a second request (#3206).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub in_reply_to: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

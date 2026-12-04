@@ -1,85 +1,5 @@
+use super::send_mail_error::delivery_failed;
 use super::*;
-
-/// Why a `SEND MAIL` did not reach the wire (#3083).
-///
-/// The transport detail stays in the server log; the catalogued message in
-/// [`SendMailError::user_message`] is what the chat shows. A missing relay is a
-/// configuration problem, so it is reported by field name instead of pretending
-/// the message was saved as a draft.
-#[derive(Debug)]
-pub enum SendMailError {
-    #[cfg(feature = "mail")]
-    NotConfigured {
-        keys: Vec<&'static str>,
-    },
-    DeliveryFailed {
-        detail: String,
-    },
-    #[cfg(not(feature = "mail"))]
-    Disabled,
-}
-
-impl SendMailError {
-    /// True when nothing was attempted because the mailbox is incomplete. The
-    /// chat catalogue reports this as `success: false` with the field names, so
-    /// the model can name the settings instead of claiming a send.
-    pub fn is_not_configured(&self) -> bool {
-        match self {
-            #[cfg(feature = "mail")]
-            Self::NotConfigured { .. } => true,
-            Self::DeliveryFailed { .. } => false,
-            #[cfg(not(feature = "mail"))]
-            Self::Disabled => false,
-        }
-    }
-
-    /// The SMTP fields that must be filled in; empty for any other failure.
-    pub fn missing_keys(&self) -> &[&'static str] {
-        match self {
-            #[cfg(feature = "mail")]
-            Self::NotConfigured { keys } => keys.as_slice(),
-            Self::DeliveryFailed { .. } => &[],
-            #[cfg(not(feature = "mail"))]
-            Self::Disabled => &[],
-        }
-    }
-
-    /// Internal reason for the server log. Never shown to the user.
-    pub fn detail(&self) -> &str {
-        match self {
-            Self::DeliveryFailed { detail } => detail.as_str(),
-            #[cfg(feature = "mail")]
-            Self::NotConfigured { .. } => "missing mail configuration",
-            #[cfg(not(feature = "mail"))]
-            Self::Disabled => "mail feature not compiled into this build",
-        }
-    }
-
-    /// The one catalogued sentence the user reads, in their language.
-    pub fn user_message(&self, locale: &botlib::i18n::Locale) -> String {
-        use botlib::i18n::translate;
-        match self {
-            #[cfg(feature = "mail")]
-            Self::NotConfigured { keys } => {
-                let keys = keys.join(", ");
-                translate(
-                    locale,
-                    "mail-send-not-configured",
-                    &[("keys", keys.as_str())],
-                )
-            }
-            Self::DeliveryFailed { .. } => translate(locale, "mail-send-delivery-failed", &[]),
-            #[cfg(not(feature = "mail"))]
-            Self::Disabled => translate(locale, "mail-send-disabled", &[]),
-        }
-    }
-}
-
-fn delivery_failed(detail: impl Into<String>) -> SendMailError {
-    SendMailError::DeliveryFailed {
-        detail: detail.into(),
-    }
-}
 
 pub(super) async fn execute_send_mail(
     runtime: &Arc<dyn BasicRuntime>,
@@ -117,38 +37,33 @@ pub(super) async fn execute_send_mail(
     #[cfg(feature = "mail")]
     {
         let pool = runtime.db_pool().clone();
-        match smtp_config::configured_for_bot(user.bot_id).await {
-            smtp_config::SmtpDecision::Configured(config) => {
-                smtp::deliver(&config, to, subject, body, &attachments).map_err(delivery_failed)?;
-                track_email(
-                    &pool,
-                    user.user_id,
-                    user.bot_id,
-                    &message_id,
-                    to,
-                    subject,
-                    "sent",
-                );
-                crm_activity::record_outbound(
-                    &pool,
-                    user.bot_id,
-                    user.user_id,
-                    &message_id,
-                    to,
-                    subject,
-                );
-                info!("Email sent over SMTP: {message_id} to {to}");
-                Ok(format!("Email sent: {message_id}"))
-            }
-            smtp_config::SmtpDecision::Missing(keys) => {
-                log::error!(
-                    "SEND MAIL refused for bot {}: missing {}",
-                    user.bot_id,
-                    keys.join(", ")
-                );
-                Err(SendMailError::NotConfigured { keys })
-            }
-        }
+        // #3206 — the sender is the signed-in user's mailbox, never the bot's
+        // shared relay. A user without a usable account is a typed refusal: a
+        // fallback would deliver the message as `uat-bot@` on their behalf.
+        let mailbox = user_mailbox::resolve_user_mailbox(&pool, user.user_id).await?;
+        smtp::deliver(&mailbox.config, to, subject, body, &attachments).map_err(delivery_failed)?;
+        track_email(
+            &pool,
+            user.user_id,
+            user.bot_id,
+            &message_id,
+            to,
+            subject,
+            "sent",
+        );
+        crm_activity::record_outbound(
+            &pool,
+            user.bot_id,
+            user.user_id,
+            &message_id,
+            to,
+            subject,
+        );
+        info!(
+            "Email sent over SMTP from {} ({message_id}) to {to}",
+            mailbox.account
+        );
+        Ok(format!("Email sent: {message_id}"))
     }
 
     #[cfg(not(feature = "mail"))]

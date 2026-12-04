@@ -11,7 +11,7 @@ use crate::search_handler;
 use crate::draft_handler;
 
 pub fn configure(state: Arc<crate::models::AppState>) -> Router {
-    Router::new()
+    let router = Router::new()
         .route("/api/email/accounts", get(accounts::list_email_accounts))
         .route("/api/email/accounts/add", post(accounts::add_email_account))
         .route("/api/email/accounts/:account_id/oauth", post(accounts::connect_account_oauth))
@@ -77,6 +77,16 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/flag/clear", post(flags::clear_flag))
         .route("/api/email/signatures", get(signatures::list_signatures).post(signatures::create_signature))
         .route("/api/email/signatures/default", get(signatures::get_default_signature))
-        .route("/api/email/signatures/:id", get(signatures::get_signature).put(signatures::update_signature).delete(signatures::delete_signature))
-        .with_state(state)
+        .route("/api/email/signatures/:id", get(signatures::get_signature).put(signatures::update_signature).delete(signatures::delete_signature));
+
+    // #3206 — the stale-list banner's Retry action: one sync pass for the
+    // caller's mailbox, then the same list fragment. The sync worker only
+    // exists in the `mail` build.
+    #[cfg(feature = "mail")]
+    let router = router.route(
+        "/api/email/accounts/:account_id/sync",
+        post(messages::sync_account_now),
+    );
+
+    router.with_state(state)
 }

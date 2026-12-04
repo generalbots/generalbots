@@ -65,22 +65,26 @@ use uuid::Uuid;
 mod addresses;
 mod crm_activity;
 mod execute_send_mail;
+mod send_mail_error;
 mod send_mail_keyword;
 #[cfg(feature = "mail")]
 mod smtp;
 #[cfg(feature = "mail")]
 mod smtp_config;
+#[cfg(feature = "mail")]
+mod user_mailbox;
 
 use addresses::split_recipients;
-pub use execute_send_mail::SendMailError;
+pub use send_mail_error::SendMailError;
 use execute_send_mail::*;
 pub use send_mail_keyword::*;
 
 /// One transactional send on behalf of the chat catalogue command (`mail.send`).
 ///
-/// It shares the `SEND MAIL` keyword's relay resolution, tracking, CRM activity
-/// and typed failure, so a chat e-mail request can never invent its own SMTP
-/// setup nor report a send that did not happen (#3083).
+/// It shares the `SEND MAIL` keyword's user-mailbox resolution, tracking, CRM
+/// activity and typed failure, so a chat e-mail request can never invent its own
+/// SMTP setup nor report a send that did not happen (#3083, #3206). The sender
+/// is the signed-in user's mailbox: there is no fallback to the shared relay.
 #[cfg(feature = "mail")]
 pub async fn send_for_bot(
     pool: &DbPool,
@@ -90,17 +94,13 @@ pub async fn send_for_bot(
     subject: &str,
     body: &str,
 ) -> Result<String, SendMailError> {
-    match smtp_config::configured_for_bot(bot_id).await {
-        smtp_config::SmtpDecision::Configured(config) => {
-            smtp::deliver(&config, to, subject, body, &[])
-                .map_err(|detail| SendMailError::DeliveryFailed { detail })?;
-            let message_id = Uuid::new_v4().to_string();
-            track_email(pool, user_id, bot_id, &message_id, to, subject, "sent");
-            crm_activity::record_outbound(pool, bot_id, user_id, &message_id, to, subject);
-            Ok(message_id)
-        }
-        smtp_config::SmtpDecision::Missing(keys) => Err(SendMailError::NotConfigured { keys }),
-    }
+    let mailbox = user_mailbox::resolve_user_mailbox(pool, user_id).await?;
+    smtp::deliver(&mailbox.config, to, subject, body, &[])
+        .map_err(|detail| SendMailError::DeliveryFailed { detail })?;
+    let message_id = Uuid::new_v4().to_string();
+    track_email(pool, user_id, bot_id, &message_id, to, subject, "sent");
+    crm_activity::record_outbound(pool, bot_id, user_id, &message_id, to, subject);
+    Ok(message_id)
 }
 
 /// `SEND MAIL … USING <account>`: the same send through a connected Gmail or
@@ -143,8 +143,9 @@ pub async fn send_for_bot(
 }
 
 /// One-off transactional send used by the channel keywords (`SEND FILE` to an
-/// e-mail recipient). It shares the `SEND MAIL` mailbox resolution and the same
-/// honest "not configured" answer, so no channel invents its own SMTP setup.
+/// e-mail recipient). It uses the bot/deployment relay because there is no
+/// signed-in user behind the send; a user-facing send must go through
+/// `user_mailbox` instead (#3206).
 #[cfg(feature = "mail")]
 pub(crate) async fn send_transactional(
     bot_id: Uuid,

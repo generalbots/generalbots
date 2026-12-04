@@ -12,70 +12,7 @@ pub async fn list_emails_htmx(
         Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3>Authentication required</h3><p>Please sign in to view your emails</p></div>"#.to_string()),
     };
 
-    let pool = state.pool.clone();
-    let folder_db = match folder.as_str() {
-        "sent" => "Sent".to_string(),
-        "drafts" => "Drafts".to_string(),
-        "trash" => "Trash".to_string(),
-        _ => "INBOX".to_string(),
-    };
-    let emails_result = tokio::task::spawn_blocking(move || {
-        use diesel::sql_query;
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-        sql_query(
-            "SELECT m.id::text AS id, m.from_address AS from_name, \
-                    m.from_address AS from_email, m.subject, \
-                    COALESCE(m.body_text, '') AS preview, \
-                    m.received_at::text AS date, m.is_read AS read, \
-                    m.has_attachments AS has_attachments \
-             FROM email_messages m \
-             JOIN user_email_accounts a ON a.id = m.account_id \
-             WHERE a.user_id = $1 AND m.folder = $2 \
-             ORDER BY m.received_at DESC LIMIT 50",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .bind::<diesel::sql_types::Text, _>(&folder_db)
-        .load::<EmailSummary>(&mut db_conn)
-        .map_err(|e| format!("Emails query failed: {e}"))
-    }).await;
-
-    let emails = match emails_result {
-        Ok(Ok(list)) => list,
-        Ok(Err(e)) => {
-            log::error!("Email list query error: {}", e);
-            return axum::response::Html(r#"<div class="empty-state"><h3>Unable to load emails</h3><p>There was an error. Please try again later.</p></div>"#.to_string());
-        }
-        Err(e) => {
-            log::error!("Email list task error: {}", e);
-            return axum::response::Html(r#"<div class="empty-state"><h3>Unable to load emails</h3><p>There was an error. Please try again later.</p></div>"#.to_string());
-        }
-    };
-
-    let mut html = String::new();
-    use std::fmt::Write;
-    for email in &emails {
-        let unread_class = if !email.read { "unread" } else { "" };
-        let attachment_marker = if email.has_attachments {
-            r#"<span class="mail-item-attachment" data-i18n-title="mail-has-attachment" title="Has attachments" aria-hidden="true">&#128206;</span>"#
-        } else {
-            ""
-        };
-        // Headers and previews are attacker-controlled text; escape them before
-        // they become markup (the previous template interpolated them raw).
-        let from_safe = botsecurity_core::validation::sanitize_html(&email.from_name);
-        let subject_safe = botsecurity_core::validation::sanitize_html(&email.subject);
-        let preview_safe = botsecurity_core::validation::sanitize_html(&email.preview);
-        let date_safe = botsecurity_core::validation::sanitize_html(&email.date);
-        if let Err(e) = write!(html, r##"<div class="mail-item {}" hx-get="/api/ui/email/content/{}" hx-target="#mail-content" hx-swap="innerHTML"><input type="checkbox" class="mail-item-checkbox" data-id="{}" onclick="event.stopPropagation()" style="margin-right: 8px; cursor: pointer;" /><div class="mail-header"><span>{}</span><span class="text-sm text-gray">{}</span></div><div class="mail-subject">{}{}</div><div class="mail-preview">{}</div></div>"##, unread_class, email.id, email.id, from_safe, date_safe, subject_safe, attachment_marker, preview_safe) {
-            log::warn!("Failed to render email list row: {e}");
-        }
-    }
-
-    if html.is_empty() {
-        html = format!(r#"<div class="empty-state"><h3>No emails in {}</h3><p>This folder is empty</p></div>"#, folder);
-    }
-
-    axum::response::Html(html)
+    super::mail_list_render::render_mail_list(&state, user_id, &folder).await
 }
 #[cfg(not(feature = "mail"))]
 pub async fn list_emails_htmx(

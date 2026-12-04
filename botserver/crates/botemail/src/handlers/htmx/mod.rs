@@ -4,8 +4,6 @@ pub(crate) use log::{info, warn};
 pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
 pub(crate) use crate::models::{AppState, EmailError, extract_user_from_session};
-#[cfg(feature = "mail")]
-pub(crate) use crate::models::EmailSummary;
 
 #[derive(Debug, QueryableByName, serde::Serialize)]
 pub struct SignatureRow {
@@ -48,9 +46,13 @@ use axum::http::StatusCode;
 mod list_emails_htmx;
 mod list_labels_htmx;
 mod list_templates_htmx;
+#[cfg(feature = "mail")]
+mod mail_list_render;
 mod search_emails_htmx;
 
 pub use list_emails_htmx::*;
+#[cfg(feature = "mail")]
+pub(crate) use mail_list_render::render_mail_list;
 pub use list_labels_htmx::*;
 pub use list_templates_htmx::*;
 pub use search_emails_htmx::*;

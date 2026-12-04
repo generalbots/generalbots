@@ -52,8 +52,11 @@ mod create_label;
 mod decrypt_password;
 mod list_folders;
 mod list_messages;
+mod reply_headers;
 mod send_email;
 mod smtp_settings;
+#[cfg(feature = "mail")]
+mod sync_account;
 
 pub use add_label_to_emails_bulk::*;
 pub use archive_emails_bulk::*;
@@ -62,3 +65,5 @@ pub use decrypt_password::*;
 pub use list_folders::*;
 pub use list_messages::*;
 pub use send_email::*;
+#[cfg(feature = "mail")]
+pub use sync_account::*;

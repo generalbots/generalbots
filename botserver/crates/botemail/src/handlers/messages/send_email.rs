@@ -5,6 +5,7 @@
 //! `smtp_port`, `username`, `password_encrypted`) and reports a configuration
 //! gap by field name instead of the old generic connection message.
 
+use super::reply_headers::{reply_headers, resolve_thread};
 use super::*;
 use lettre::message::header::ContentType;
 use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
@@ -62,15 +63,22 @@ pub async fn send_email(
             .and_then(|value| value.to_str().ok()),
     );
 
+    // #3206 — send only from a mailbox the caller owns; the account id used to
+    // be trusted on its own.
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| EmailError("Authentication required".to_string()))?;
+
     let pool = state.pool.clone();
     let account_info = tokio::task::spawn_blocking(move || {
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
 
         let result: SmtpCredentialsRow = diesel::sql_query(
             "SELECT email, display_name, smtp_port, smtp_server, username, password_encrypted, auth_mode
-             FROM user_email_accounts WHERE id = $1 AND is_active = true"
+             FROM user_email_accounts
+             WHERE id = $1 AND user_id = $2 AND is_active = true"
         )
             .bind::<diesel::sql_types::Uuid, _>(account_uuid)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
             .get_result(&mut db_conn)
             .map_err(|e| format!("Account not found: {e}"))?;
 
@@ -198,6 +206,23 @@ pub async fn send_email(
     };
 
     let tracking_id = Uuid::new_v4();
+    // #3206 — a reply must answer the original Message-ID and keep its
+    // conversation. The composer sends `in_reply_to`; when it does not, the
+    // original is looked up from the `Re:` subject within this account.
+    let thread = resolve_thread(
+        &state.pool,
+        account_uuid,
+        request.in_reply_to.clone(),
+        &request.subject,
+    )
+    .await;
+    let reply = reply_headers(
+        &request.subject,
+        thread.in_reply_to.as_deref(),
+        request.references.as_deref(),
+        thread.parent_in_reply_to.as_deref(),
+    );
+    let subject = reply.subject;
     // A stable Message-ID makes the local Sent copy and the IMAP append the
     // same message, and lets the recipient thread the reply (#3075 D1).
     let message_id = format!("<{tracking_id}@{}>", mail_domain(&from_email));
@@ -212,13 +237,15 @@ pub async fn send_email(
     };
     let stored_body = final_body.clone();
 
+    let from_mailbox = from_addr
+        .parse::<Mailbox>()
+        .map_err(|e| EmailError(format!("Invalid from address: {e}")))?;
     let mut email_builder = Message::builder()
-        .from(
-            from_addr
-                .parse::<Mailbox>()
-                .map_err(|e| EmailError(format!("Invalid from address: {e}")))?,
-        )
-        .subject(request.subject.clone())
+        .from(from_mailbox.clone())
+        // #3206 — an answer goes to the signed-in user's own address, never to
+        // the shared relay identity that may still sit in an older message.
+        .reply_to(from_mailbox)
+        .subject(subject.clone())
         .message_id(Some(message_id.clone()));
 
     for recipient in &to {
@@ -230,20 +257,12 @@ pub async fn send_email(
     for recipient in &bcc {
         email_builder = email_builder.bcc(recipient.clone());
     }
-    // #3075 — reply headers keep the reply in the original conversation.
-    if let Some(reply_to) = request
-        .in_reply_to
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        email_builder = email_builder.in_reply_to(reply_to.trim().to_string());
+    // #3075/#3206 — reply headers keep the reply in the original conversation.
+    if let Some(reply_to) = reply.in_reply_to.as_deref() {
+        email_builder = email_builder.in_reply_to(reply_to.to_string());
     }
-    if let Some(references) = request
-        .references
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        email_builder = email_builder.references(references.trim().to_string());
+    if let Some(references) = reply.references.as_deref() {
+        email_builder = email_builder.references(references.to_string());
     }
 
     let email = if request.attachments.is_empty() {
@@ -311,7 +330,7 @@ pub async fn send_email(
     if pixel_enabled {
         let pool = state.pool.clone();
         let to_email = request.to.clone();
-        let subject = request.subject.clone();
+        let subject = subject.clone();
         let cc_clone = request.cc.clone();
         let bcc_clone = request.bcc.clone();
         let from_email_clone = from_email.clone();
@@ -346,7 +365,7 @@ pub async fn send_email(
             request.cc.as_deref(),
             request.bcc.as_deref(),
         );
-        let subject = request.subject.clone();
+        let subject = subject.clone();
         let from_email = from_email.clone();
         let crm_message_id = tracking_id.to_string();
         if let Err(error) = tokio::task::spawn_blocking(move || {
@@ -392,12 +411,12 @@ pub async fn send_email(
             from_email: from_email.clone(),
             to: forward_to,
             cc: forward_cc,
-            subject: request.subject.clone(),
+            subject: subject.clone(),
             body: stored_body,
             is_html: request.is_html,
             has_attachments: !request.attachments.is_empty(),
             message_id: message_id.clone(),
-            in_reply_to: request.in_reply_to.clone(),
+            in_reply_to: reply.in_reply_to.clone(),
         };
         let raw_message = email.formatted();
         if let Err(error) = tokio::task::spawn_blocking(move || {

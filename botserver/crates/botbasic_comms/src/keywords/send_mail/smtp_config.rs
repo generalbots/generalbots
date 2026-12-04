@@ -1,4 +1,9 @@
-//! SMTP configuration resolution for the chat `SEND MAIL` keyword (#3083).
+//! SMTP configuration resolution for the system-generated mail paths (#3083).
+//!
+//! The chat `SEND MAIL` keyword does **not** use this precedence any more: it
+//! sends from the signed-in user's own mailbox (`user_mailbox`, #3206). What
+//! remains here is the deployment mailbox used by system notices (`SEND FILE`
+//! to an e-mail recipient) and the pure parser both paths share.
 //!
 //! Configuration precedence is the same one the deployment mailbox uses
 //! (`botcoresecrets`):
@@ -24,6 +29,17 @@ pub(super) enum TlsMode {
     Plain,
 }
 
+/// How the SMTP submission authenticates.
+///
+/// A mailbox account added with `auth_mode = oauth2` carries a bearer token, not
+/// a password, and the server rejects it unless `AUTHENTICATE XOAUTH2` is
+/// declared explicitly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SmtpAuth {
+    Password,
+    Xoauth2,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct SmtpConfig {
     pub(super) host: String,
@@ -31,6 +47,10 @@ pub(super) struct SmtpConfig {
     pub(super) username: String,
     pub(super) password: String,
     pub(super) from: String,
+    /// Set for a per-user mailbox so a reply answers the sender's own address
+    /// instead of the relay identity (#3206).
+    pub(super) reply_to: Option<String>,
+    pub(super) auth: SmtpAuth,
     pub(super) tls: TlsMode,
 }
 
@@ -51,13 +71,13 @@ impl SmtpDecision {
     }
 }
 
-struct Parts<'a> {
-    host: &'a str,
-    port: &'a str,
-    username: &'a str,
-    password: &'a str,
-    from: &'a str,
-    tls: &'a str,
+pub(super) struct Parts<'a> {
+    pub(super) host: &'a str,
+    pub(super) port: &'a str,
+    pub(super) username: &'a str,
+    pub(super) password: &'a str,
+    pub(super) from: &'a str,
+    pub(super) tls: &'a str,
 }
 
 fn usable(value: &str) -> bool {
@@ -92,7 +112,7 @@ fn parse_port(raw: &str) -> Option<u16> {
 }
 
 /// Pure decision used by the resolver and by the unit tests: no I/O, no Vault.
-fn resolve(parts: Parts<'_>) -> SmtpDecision {
+pub(super) fn resolve(parts: Parts<'_>) -> SmtpDecision {
     let mut missing: Vec<&'static str> = Vec::new();
 
     if !usable(parts.host) {
@@ -137,6 +157,8 @@ fn resolve(parts: Parts<'_>) -> SmtpDecision {
         username: parts.username.trim().to_string(),
         password: parts.password.to_string(),
         from: parts.from.trim().to_string(),
+        reply_to: None,
+        auth: SmtpAuth::Password,
         tls,
     })
 }

@@ -20,6 +20,12 @@ pub mod sent_store;
 pub mod imap_auth;
 #[cfg(feature = "mail")]
 pub mod poller;
+/// One-shot mailbox sync for the Mail app's retry action (#3206).
+#[cfg(feature = "mail")]
+#[path = "poller_manual.rs"]
+mod poller_manual;
+#[cfg(feature = "mail")]
+pub(crate) use poller_manual::sync_account_now;
 #[cfg(feature = "mail")]
 mod poller_replies;
 

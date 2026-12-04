@@ -9,9 +9,10 @@ license = "MIT"
 default = []
 cache = ["botcore/cache"]
 chat = []
-# `SEND MAIL` needs an SMTP client and the per-bot Vault mailbox resolution;
-# a build without `mail` answers with an explicit "mail not available" notice.
-mail = ["dep:lettre", "dep:botcoresecrets"]
+# `SEND MAIL` needs an SMTP client, the per-bot Vault mailbox resolution and the
+# signed-in user's mailbox account (decrypted through `botemail`); a build
+# without `mail` answers with an explicit "mail not available" notice.
+mail = ["dep:lettre", "dep:botcoresecrets", "dep:botemail"]
 social = []
 automation = []
 meet = []
@@ -44,6 +45,10 @@ num-format = { workspace = true }
 bigdecimal = { workspace = true }
 
 botcoresecrets = { workspace = true, optional = true }
+# #3206 — the chat `SEND MAIL` path resolves the signed-in user's
+# `user_email_accounts` row and decrypts its credential with the same code the
+# Mail app uses, so the message is never sent as the shared relay identity.
+botemail = { workspace = true, optional = true }
 botcore = { workspace = true }
 botsecurity = { workspace = true }
 lettre = { workspace = true, optional = true }

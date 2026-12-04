@@ -39,19 +39,19 @@ pub fn spawn_imap_sync_worker(pool: DbPool) {
 }
 
 #[derive(Debug, QueryableByName)]
-struct SyncAccount {
+pub(crate) struct SyncAccount {
     #[diesel(sql_type = SqlUuid)]
-    id: Uuid,
+    pub(crate) id: Uuid,
     /// Owner of the mailbox: the only source of the tenant scope an inbound
     /// scheduling reply is applied in (#3117).
     #[diesel(sql_type = SqlUuid)]
-    user_id: Uuid,
+    pub(crate) user_id: Uuid,
     #[diesel(sql_type = Text)]
-    imap_server: String,
+    pub(crate) imap_server: String,
     #[diesel(sql_type = Integer)]
-    imap_port: i32,
+    pub(crate) imap_port: i32,
     #[diesel(sql_type = Text)]
-    username: String,
+    pub(crate) username: String,
 }
 
 #[derive(Debug, QueryableByName)]
@@ -112,7 +112,7 @@ async fn sync_all_accounts(pool: &DbPool) -> Result<(), String> {
 ///
 /// Without this the Mail application cannot tell an unreachable mailbox from an
 /// empty one: the failure existed only as a warning in the server log.
-async fn record_sync_outcome(pool: &DbPool, account_id: Uuid, error: Option<&str>) {
+pub(crate) async fn record_sync_outcome(pool: &DbPool, account_id: Uuid, error: Option<&str>) {
     let pool = pool.clone();
     let error = error.map(str::to_string);
 
@@ -146,7 +146,7 @@ async fn record_sync_outcome(pool: &DbPool, account_id: Uuid, error: Option<&str
     }
 }
 
-async fn sync_account(pool: DbPool, account: &SyncAccount) -> Result<(), String> {
+pub(crate) async fn sync_account(pool: DbPool, account: &SyncAccount) -> Result<(), String> {
     // INBOX is the mandatory folder: its failure means the account is
     // unreachable and has to be reported on the account row.
     let inserted = sync_folder(pool.clone(), account, "INBOX", "INBOX", true).await?;

@@ -19,14 +19,27 @@ fn color_for_index(idx: usize) -> &'static str {
     ACCOUNT_COLORS[idx % ACCOUNT_COLORS.len()]
 }
 
+/// Strips every reply/forward prefix so a reply of a reply still groups with the
+/// original: "Re: Re: UAT" and "AW: Re: UAT" both normalise to "UAT" (#3206).
 pub(crate) fn normalize_subject(subj: &str) -> String {
-    let s = subj.trim();
-    for prefix in &["Re: ", "Re:", "Fwd: ", "Fwd:", "FW: ", "FW:"] {
-        if let Some(rest) = s.strip_prefix(prefix) {
-            return rest.trim().to_string();
+    let mut current = subj.trim();
+    loop {
+        let lower = current.to_ascii_lowercase();
+        let mut stripped: Option<&str> = None;
+        for prefix in ["re:", "fwd:", "fw:", "aw:", "sv:"] {
+            if lower.starts_with(prefix) {
+                let rest = current[prefix.len()..].trim_start();
+                if !rest.is_empty() {
+                    stripped = Some(rest);
+                }
+                break;
+            }
+        }
+        match stripped {
+            Some(rest) => current = rest,
+            None => return current.to_string(),
         }
     }
-    s.to_string()
 }
 
 #[derive(QueryableByName)]
@@ -250,6 +263,16 @@ mod tests {
     #[test]
     fn test_normalize_subject_strips_whitespace() {
         assert_eq!(normalize_subject("  Re:  Hello  "), "Hello");
+    }
+
+    /// #3206 — a reply of a reply repeats the prefix; both sides must still
+    /// resolve to one thread.
+    #[test]
+    fn test_normalize_subject_strips_repeated_prefixes() {
+        assert_eq!(normalize_subject("Re: Re: UAT email"), "UAT email");
+        assert_eq!(normalize_subject("AW: Re: UAT email"), "UAT email");
+        assert_eq!(normalize_subject("Re:"), "Re:");
+        assert_eq!(normalize_subject("Re: Fwd: UAT email"), "UAT email");
     }
 
     #[test]
