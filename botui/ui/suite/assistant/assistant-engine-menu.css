@@ -60,7 +60,7 @@
     grid-area: mark; width: 44px; height: 44px; padding: 10px;
     border: 1px solid var(--id-line); border-radius: var(--id-radius-panel); background: var(--id-surface-solid);
 }
-.gb-mm .gb-mm-current .gb-model-menu-name { grid-area: name; align-self: end; color: var(--id-ink); font-weight: 600; font-size: --text-xs; }
+.gb-mm .gb-mm-current .gb-model-menu-name { grid-area: name; align-self: end; color: var(--id-ink); font-weight: 600; font-size: var(--id-text-sm); }
 .gb-mm .gb-mm-current .gb-model-menu-meta {
     grid-area: meta; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font: 400 var(--id-text-sm)/1.3 var(--id-font-sans); letter-spacing: 0;
@@ -110,26 +110,34 @@
 /* The workshop entry is the one action in the menu, so it reads as a button:
    accent icon, soft accent wash, a real hit area and a quiet pill label. */
 .gb-mm .gb-mm-foot {
-    flex: none; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; margin: 0;
+    flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 14px; margin: 0;
     border: 0; border-top: 1px solid var(--id-line); border-radius: 0;
     background: var(--id-accent-soft); color: var(--id-text); cursor: pointer;
-    font: 600 var(--id-text-sm)/1.3 var(--id-font-sans); text-align: start;
+    font: 600 var(--id-text-base)/1.3 var(--id-font-sans); text-align: start;
     transition: background var(--id-dur-fast) var(--id-ease);
 }
 .gb-mm .gb-mm-foot:hover { background: var(--id-accent-glow); }
 .gb-mm .gb-mm-foot:active { background: var(--id-accent-soft); }
 .gb-mm .gb-mm-foot-ico {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
-    width: 26px; height: 26px; border-radius: 50%;
+    width: 30px; height: 30px; border-radius: var(--id-radius-sm);
     background: var(--id-accent); color: var(--id-on-accent);
     box-shadow: var(--id-shadow-btn-pri);
 }
-.gb-mm .gb-mm-foot-ico svg { width: 15px; height: 15px; }
+.gb-mm .gb-mm-foot-ico svg { width: 16px; height: 16px; }
 .gb-mm .gb-mm-foot-hint {
-    margin-inline-start: auto; padding: 4px 9px; border-radius: 999px;
-    background: var(--id-surface-solid); color: var(--id-accent-text);
-    font: 600 var(--id-text-xs)/1 var(--id-font-sans); letter-spacing: .03em;
+    margin-inline-start: auto; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--id-line);
+    background: color-mix(in srgb, var(--id-surface-solid) 72%, transparent);
+    color: var(--id-accent-text);
+    font: 600 var(--id-text-xs)/1.2 var(--id-font-sans); letter-spacing: .03em;
 }
+.gb-mm .gb-mm-foot-go {
+    flex: none; display: inline-flex; align-items: center; color: var(--id-accent-text);
+    transition: transform var(--id-dur-fast) var(--id-ease);
+}
+.gb-mm .gb-mm-foot-go svg { width: 14px; height: 14px; transform: rotate(-90deg); }
+.gb-mm .gb-mm-foot:hover .gb-mm-foot-go { transform: translateX(2px); }
 .gb-mm button:focus-visible { outline: 2px solid transparent; outline-offset: -2px; box-shadow: var(--id-focus); }
 
 /* ---- Marks next to engine names elsewhere ---- */

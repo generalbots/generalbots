@@ -225,7 +225,8 @@
         countEl.textContent = headCount(built.count);
         var foot = el("button", "gb-model-menu-action gb-mm-foot",
             '<span class="gb-mm-foot-ico">' + icon("gear") + '</span><span>' + esc(tr("Trocar modelo…", "Switch model…")) + '</span>' +
-            '<span class="gb-mm-foot-hint">' + esc(tr("Oficina", "Workshop")) + '</span>');
+            '<span class="gb-mm-foot-hint">' + esc(tr("Oficina", "Workshop")) + '</span>' +
+            '<span class="gb-mm-foot-go" aria-hidden="true">' + icon("chevron") + '</span>');
         foot.type = "button";
         foot.addEventListener("click", function (e) { e.stopPropagation(); ctx.close(); A.openModelSettings(); });
         menu.append(head, built.node, foot);
