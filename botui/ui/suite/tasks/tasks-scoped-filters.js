@@ -100,18 +100,38 @@
   // #3211 — the list re-reads itself every 20s with the URL stored on
   // `#task-list`, so the pill the user picked must become that URL; otherwise
   // the periodic refresh silently reverts the list to "all".
+  // #3211 — the list must follow the pill the user picked, both for the
+  // immediate click and for the 20 s refresh. `htmx.ajax` silently no-ops for
+  // this element (the shell re-parents it), so the fragment is fetched and
+  // swapped here; htmx.process() re-binds whatever the fragment carries.
+  function loadTaskList(url) {
+    var list = byId("task-list");
+    if (!list || !url) return;
+    list.setAttribute("aria-busy", "true");
+    fetch(url, { credentials: "include", headers: { "HX-Request": "true" } })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.text();
+      })
+      .then(function (html) {
+        list.innerHTML = html;
+        list.setAttribute("aria-busy", "false");
+        if (window.htmx && typeof window.htmx.process === "function") window.htmx.process(list);
+        if (typeof window.updateFilterCounts === "function") window.updateFilterCounts();
+      })
+      .catch(function (error) {
+        list.setAttribute("aria-busy", "false");
+        console.warn("task list refresh failed: " + error.message);
+      });
+  }
+
   function syncListQuery(pill) {
     var list = byId("task-list");
     var url = pill && pill.getAttribute ? pill.getAttribute("hx-get") : null;
     if (!list || !url) return;
-    // The 20 s refresh is driven from here (hx-trigger no longer schedules it),
-    // because htmx captures the request path when it processes the element:
-    // rewriting hx-get alone left the poll on the old filter.
     list.setAttribute("hx-get", url);
     list.setAttribute("data-gb-list-url", url);
-    if (window.htmx && typeof window.htmx.ajax === "function") {
-      window.htmx.ajax("GET", url, { target: list, swap: "innerHTML" });
-    }
+    loadTaskList(url);
   }
 
   function startListPolling() {
@@ -122,28 +142,8 @@
       var current = byId("task-list");
       if (!current || !current.isConnected) return;
       var url = current.getAttribute("data-gb-list-url") || current.getAttribute("hx-get");
-      if (!url || !window.htmx || typeof window.htmx.ajax !== "function") return;
-      window.htmx.ajax("GET", url, { target: current, swap: "innerHTML" });
+      if (url) loadTaskList(url);
     }, 20000);
-  }
-
-  function initFilterPills() {
-    var tasksRoot = byId("window-tasks") || root();
-    if (!tasksRoot || !tasksRoot.querySelectorAll) return;
-    tasksRoot.querySelectorAll(".filter-pill").forEach(function (pill) {
-      if (pill.dataset && pill.dataset.gbFilterBound === "1") return;
-      if (pill.dataset) pill.dataset.gbFilterBound = "1";
-      pill.addEventListener("click", function () {
-        // The "New task" affordance shares the pill look but is an action, not
-        // a filter: it must not steal the active state from the current filter.
-        if (!pill.getAttribute("hx-get")) return;
-        tasksRoot.querySelectorAll(".filter-pill").forEach(function (p) {
-          p.classList.remove("active");
-        });
-        pill.classList.add("active");
-        syncListQuery(pill);
-      });
-    });
   }
 
   function initSplitter() {
