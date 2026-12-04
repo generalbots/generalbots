@@ -283,6 +283,7 @@ curl -s http://localhost:8080/api/product \
 - [Files API](./files-api.md) — `/api/files/*`
 - [Users API](./users-api.md) — user management
 - [Groups API](./groups-api.md) — groups and membership
+- [SCIM API](./scim-api.md) — SCIM 2.0 provisioning against Zitadel
 - [Conversations API](./conversations-api.md) — chat sessions
 - [Admin routes](./generated/api-admin.md) — the 43 `/api/admin/*` routes, generated from the code
 - [AI API](./ai-api.md) — LLM endpoints

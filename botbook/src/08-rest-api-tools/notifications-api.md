@@ -1,489 +1,219 @@
-# Notifications API 🟡 BETA
+# Notifications API 🟡 PREVIEW
 
-botserver provides RESTful endpoints for managing notifications across multiple channels including push notifications, in-app alerts, and message broadcasting.
+General Bots has no notification resource. There is no endpoint that sends,
+lists, reads or deletes a notification, no broadcast, no template and no
+delivery webhook. What exists instead is three narrow mechanisms:
 
-## Overview
+| Mechanism | Transport | Route |
+|---|---|---|
+| Web-push subscription store | none yet (see below) | `POST /api/notifications/push/register`, `/unregister` |
+| Per-user notification preferences | HTMX/JSON | `GET`/`PUT /api/user/notifications/preferences` |
+| Comment `@mention` and unread feed | JSON | `/api/collab/mentions/me`, `/api/collab/comments/unread`, `/api/collab/comments/read` |
 
-The Notifications API enables:
-- Push notifications to users
-- Broadcast messages to groups
-- Alert management
-- Notification preferences
-- Delivery tracking
+Delivery itself happens outside any HTTP request: `@mention` email and the
+weekly digest are background paths over SMTP, and SMS is a BASIC keyword. The
+earlier version of this page described a notification service object
+(`ntf_…` ids, broadcasts, templates, delivery tracking, webhooks) that does not
+exist in the repository.
 
-## Base URL
+## Where it runs
 
-```
-http://localhost:8080/api/notifications
-```
+| Surface | Mount | Source |
+|---|---|---|
+| Push subscriptions | merged unconditionally into the platform channel router | `main_module/routes/feature_merge_platform/channels.rs:93-98`, `api/push/mod.rs:62-78` |
+| Notification preferences | `botsettings` Settings API router | `botsettings/src/settings_api/saas_jwt_secret.rs:214-217` |
+| Mentions / unread | cross-app collaboration router, merged in the base API router | `main_module/routes/api_setup.rs:361`, `routes/collab_routes/mod.rs:80-110` |
+| Weekly digest job | background loop, `digest` feature | `main_module/background.rs:161-162`, `main_module/settings_digest.rs:36-52` |
+| Mention email | `mail` feature, inside `POST /api/collab/comments` | `routes/collab_routes/comments/handlers.rs:288-310` |
+
+## The generated reference
+
+`generated/api-misc-2.md:162-167` lists the two push routes;
+`generated/api-user.md:47-49` lists the preferences route; and
+`generated/api-collab.md:23-43` lists the mention/unread routes. One row in the
+generated pages is not live: `generated/api-users.md:21-24` shows
+`/users/:user_id/notifications/preferences/update` "registered in
+`botcoredirectory/src/router.rs`", but `router::configure()` has no caller
+anywhere in the server, so that handler is unreachable. Its body only echoes the
+request with default values and persists nothing
+(`botcoredirectory/src/users/update_notification_preferences.rs:1-19`).
 
 ## Authentication
 
-All Notifications API requests require authentication:
-
-```http
-Authorization: Bearer <token>
-```
-
-## Endpoints
-
-### Send Notification
-
-**POST** `/send`
-
-Send a notification to one or more recipients.
-
-**Request Body:**
-```json
-{
-  "recipients": ["user123", "user456"],
-  "title": "System Update",
-  "message": "Maintenance scheduled for tonight",
-  "priority": "normal",
-  "channels": ["web", "email"],
-  "data": {
-    "action": "view_details",
-    "url": "/maintenance"
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "notification_id": "ntf_abc123",
-  "recipients_count": 2,
-  "status": "queued",
-  "delivery": {
-    "web": "pending",
-    "email": "pending"
-  }
-}
-```
-
-### Broadcast Message
-
-**POST** `/broadcast`
-
-Send a message to all users or a specific group.
-
-**Request Body:**
-```json
-{
-  "target": "all",
-  "filters": {
-    "channel": "web",
-    "last_active": "7d"
-  },
-  "message": {
-    "title": "New Feature Available",
-    "body": "Check out our latest update!",
-    "image_url": "https://example.com/feature.png"
-  },
-  "schedule": "2024-01-15T14:00:00Z"
-}
-```
-
-**Response:**
-```json
-{
-  "broadcast_id": "brd_xyz789",
-  "target_count": 1250,
-  "scheduled_for": "2024-01-15T14:00:00Z",
-  "status": "scheduled"
-}
-```
-
-### Get Notification Status
-
-**GET** `/notifications/{notification_id}`
-
-Get the status of a sent notification.
-
-**Response:**
-```json
-{
-  "notification_id": "ntf_abc123",
-  "created_at": "2024-01-15T10:00:00Z",
-  "status": "delivered",
-  "delivery_details": [
-    {
-      "recipient": "user123",
-      "channel": "web",
-      "status": "delivered",
-      "delivered_at": "2024-01-15T10:00:05Z"
-    },
-    {
-      "recipient": "user123",
-      "channel": "email",
-      "status": "delivered",
-      "delivered_at": "2024-01-15T10:00:10Z"
-    }
-  ]
-}
-```
-
-### List Notifications
-
-**GET** `/notifications`
-
-List sent notifications with optional filters.
-
-**Query Parameters:**
-- `page` - Page number (default: 1)
-- `limit` - Items per page (default: 20)
-- `status` - Filter by status
-- `channel` - Filter by channel
-- `start_date` - Start date filter
-- `end_date` - End date filter
-
-**Response:**
-```json
-{
-  "notifications": [
-    {
-      "notification_id": "ntf_abc123",
-      "title": "System Update",
-      "status": "delivered",
-      "created_at": "2024-01-15T10:00:00Z",
-      "recipients_count": 2
-    }
-  ],
-  "total": 150,
-  "page": 1,
-  "limit": 20
-}
-```
-
-### Mark as Read
-
-**PATCH** `/notifications/{notification_id}/read`
-
-Mark a notification as read by the current user.
-
-**Response:**
-```json
-{
-  "notification_id": "ntf_abc123",
-  "marked_as_read": true,
-  "read_at": "2024-01-15T10:05:00Z"
-}
-```
-
-### Delete Notification
-
-**DELETE** `/notifications/{notification_id}`
-
-Delete a notification from the system.
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "notification_id": "ntf_abc123"
-}
-```
-
-## User Preferences
-
-### Get Preferences
-
-**GET** `/users/{user_id}/preferences`
-
-Get notification preferences for a user.
-
-**Response:**
-```json
-{
-  "user_id": "user123",
-  "preferences": {
-    "email": {
-      "enabled": true,
-      "frequency": "immediate"
-    },
-    "push": {
-      "enabled": true,
-      "quiet_hours": {
-        "enabled": true,
-        "start": "22:00",
-        "end": "08:00"
-      }
-    },
-    "sms": {
-      "enabled": false
-    },
-    "categories": {
-      "system": true,
-      "marketing": false,
-      "updates": true
-    }
-  }
-}
-```
-
-### Update Preferences
-
-**PATCH** `/users/{user_id}/preferences`
-
-Update notification preferences.
-
-**Request Body:**
-```json
-{
-  "email": {
-    "enabled": false
-  },
-  "push": {
-    "quiet_hours": {
-      "enabled": true,
-      "start": "23:00",
-      "end": "07:00"
-    }
-  }
-}
-```
-
-## Notification Templates
-
-### Create Template
-
-**POST** `/templates`
-
-Create a reusable notification template.
-
-**Request Body:**
-```json
-{
-  "name": "welcome_message",
-  "title": "Welcome to {{app_name}}",
-  "body": "Hi {{user_name}}, welcome to our platform!",
-  "channels": ["email", "push"],
-  "variables": ["app_name", "user_name"]
-}
-```
-
-### Use Template
-
-**POST** `/send/template`
-
-Send notification using a template.
-
-**Request Body:**
-```json
-{
-  "template": "welcome_message",
-  "recipients": ["user789"],
-  "variables": {
-    "app_name": "botserver",
-    "user_name": "John"
-  }
-}
-```
-
-## Notification Types
-
-### System Notifications
-
-Critical system messages and alerts.
-
-```json
-{
-  "type": "system",
-  "priority": "high",
-  "persistent": true,
-  "require_acknowledgment": true
-}
-```
-
-### User Notifications
-
-Personal messages and updates.
-
-```json
-{
-  "type": "user",
-  "priority": "normal",
-  "expires_at": "2024-01-22T10:00:00Z"
-}
-```
-
-### Broadcast Notifications
-
-Mass communications to multiple users.
-
-```json
-{
-  "type": "broadcast",
-  "target": "segment",
-  "segment_id": "active_users"
-}
-```
-
-## Delivery Channels
-
-### Web Push
-
-Browser push notifications.
-
-```json
-{
-  "channel": "web",
-  "options": {
-    "icon": "https://example.com/icon.png",
-    "badge": "https://example.com/badge.png",
-    "vibrate": [200, 100, 200],
-    "require_interaction": false
-  }
-}
-```
-
-### Email
-
-Email notifications with rich content.
-
-```json
-{
-  "channel": "email",
-  "options": {
-    "from": "noreply@example.com",
-    "reply_to": "support@example.com",
-    "attachments": [],
-    "html": true
-  }
-}
-```
-
-### SMS
-
-Text message notifications.
-
-```json
-{
-  "channel": "sms",
-  "options": {
-    "sender_id": "BOTSERV",
-    "unicode": true
-  }
-}
-```
-
-### In-App
-
-Notifications within the application.
-
-```json
-{
-  "channel": "in_app",
-  "options": {
-    "persist": true,
-    "category": "updates"
-  }
-}
-```
-
-## Webhook Events
-
-### Delivery Events
-
-Configure webhooks to receive delivery updates.
-
-```json
-{
-  "event": "notification.delivered",
-  "notification_id": "ntf_abc123",
-  "recipient": "user123",
-  "channel": "email",
-  "delivered_at": "2024-01-15T10:00:10Z"
-}
-```
-
-### Interaction Events
-
-Track user interactions with notifications.
-
-```json
-{
-  "event": "notification.clicked",
-  "notification_id": "ntf_abc123",
-  "user_id": "user123",
-  "clicked_at": "2024-01-15T10:05:00Z",
-  "action": "view_details"
-}
-```
-
-## Error Responses
-
-### 400 Bad Request
-```json
-{
-  "error": "invalid_recipients",
-  "message": "One or more recipients are invalid",
-  "invalid_recipients": ["unknown_user"]
-}
-```
-
-### 429 Rate Limit
-```json
-{
-  "error": "rate_limit_exceeded",
-  "message": "Notification send limit exceeded",
-  "limit": 100,
-  "window": "1h",
-  "retry_after": 3600
-}
-```
-
-## Usage Examples
-
-### Send Simple Notification
-
-```bash
-curl -X POST \
-  -H "Authorization: Bearer token123" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "recipients": ["user123"],
-    "title": "Hello",
-    "message": "This is a test notification"
-  }' \
-  http://localhost:8080/api/notifications/send
-```
-
-### Schedule Broadcast
-
-```bash
-curl -X POST \
-  -H "Authorization: Bearer token123" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "target": "all",
-    "message": {
-      "title": "Scheduled Maintenance",
-      "body": "System will be unavailable from 2 AM to 4 AM"
-    },
-    "schedule": "2024-01-20T02:00:00Z"
-  }' \
-  http://localhost:8080/api/notifications/broadcast
-```
-
-## Best Practices
-
-1. **Batch Notifications**: Send to multiple recipients in one request
-2. **Use Templates**: Maintain consistent messaging
-3. **Respect Preferences**: Check user settings before sending
-4. **Handle Failures**: Implement retry logic
-5. **Track Delivery**: Monitor delivery rates
-6. **Avoid Spam**: Rate limit and deduplicate messages
-
-## Rate Limits
-
-| Operation | Limit | Window |
-|-----------|-------|--------|
-| Send Notification | 100/hour | Per user |
-| Broadcast | 10/day | Per account |
-| Template Creation | 20/day | Per account |
-
-## Related APIs
-
-- [User API](./user-security.md) - User management
-- [Email API](../04-basic-scripting/keyword-send-mail.md) - Email notifications
+| Route | Requirement | Failure |
+|---|---|---|
+| `POST /api/notifications/push/*` | `Extension<AuthenticatedUser>` | rejected by the auth middleware before the handler |
+| `GET`/`PUT /api/user/notifications/preferences` | `Authorization: Bearer <token>` resolved against `user_sessions` | 401 HTML `Missing bearer token` |
+| `/api/collab/mentions/me`, `/api/collab/comments/unread`, `/api/collab/comments/read` | authenticated user; resource access re-checked from verified claims | 401/403 from the collab gate |
+
+The preferences resolution is its own check: `resolve_user_id` reads the bearer
+token, looks the session up and returns the user id
+(`botsettings/src/settings_api/saas_jwt_secret.rs:40-95`). A missing header
+produces an HTML 401 body, not JSON. Store scoping is by `user_id` alone —
+`user_preferences` is keyed `(user_id, preference_key)` and has no org or branch
+column (`botserver/migrations/6.5.15.1-consolidated/up.sql:2883-2890`).
+
+## Push subscriptions
+
+The table is created by the router itself on first mount, not by a migration:
+`push_subscriptions (id, user_id, org_id, branch_id, endpoint UNIQUE, p256dh,
+auth, created_at, updated_at)` (`api/push/mod.rs:24-38`, `:62-67`). `org_id` and
+`branch_id` default to the nil UUID and are never written by the handlers.
+
+`POST /api/notifications/push/register` accepts the browser `PushSubscription`
+shape — `{endpoint, expiration_time?, keys:{p256dh,auth}}` — rejects anything
+that is not an `https://` endpoint with 400 `invalid push endpoint`, and upserts
+on `endpoint`. It returns `{"registered":true}`; database failures answer 503 or
+500 (`api/push/mod.rs:40-55,80-125`).
+
+`POST /api/notifications/push/unregister` deletes by `endpoint` **and**
+`user_id` and returns `{"unregistered":true}` (`api/push/mod.rs:127-149`).
+
+Nothing reads the table. A repository-wide search for `push_subscriptions`
+outside `api/push/mod.rs` returns no hits, and the module's own header says the
+rows exist "so a future push-delivery service can fan out notifications from
+them" (`api/push/mod.rs:1-9`). There is therefore no web-push delivery today.
+
+The Settings toggle cannot even create a subscription: it first fetches
+`GET /api/notifications/push/vapid-key` and skips subscribing when the answer is
+not `{key}` (`botui/ui/suite/settings/main/07_appearance.js:305-311`). No such
+route and no VAPID key configuration exist in the server, so the request 404s,
+`fetchVapidKey` resolves `null`, and the UI shows "Push notifications are not yet
+available in the desktop edition" (`07_appearance.js:304-330`).
+
+## Notification preferences
+
+`GET /api/user/notifications/preferences` answers **HTML** by default — a
+checkbox list for the Settings panel — and JSON only when `?format=json` is set
+or `Accept: application/json` is sent
+(`botsettings/src/settings_api/html_escape.rs:121-162`).
+
+| JSON field | Default | Written by PUT | Read by a delivery path |
+|---|---|---|---|
+| `email_mentions` | `true` | yes | yes — `@mention` email gate |
+| `email_digest` | `false` | yes | yes — digest recipient query |
+| `email_recipient` | `""` | yes | yes — first recipient precedence |
+| `email_marketing` | `false` | yes | no |
+| `push_enabled` | `false` | yes | no |
+| `push_sound` | `true` | yes | no |
+| `desktop_notifications` | `true` | yes | no (the shell uses `localStorage`) |
+| `badge_count` | `true` | yes | no |
+
+Plus three read-only fields taken from the `digest_status` preference:
+`digest_last_sent`, `digest_last_error`, `digest_next_run`
+(`html_escape.rs:59-94`, `settings_digest.rs:17,83-105`).
+
+`PUT` accepts either a JSON object or a form body
+(`html_escape.rs:24-43`) and always answers 200 HTML text
+`Notification preferences saved`. It is a **full replace**: a key absent from
+the body is stored as `false`, which is why the Settings form must submit every
+checkbox (`html_escape.rs:11-23,198-214`). `email_recipient` is stored trimmed
+and is not validated as an address here; the delivery path validates it.
+
+The Settings page loads the JSON form on open, copies the values onto the
+checkboxes and renders the digest health line from the three status fields
+(`botui/ui/suite/settings/main/07_appearance.js:215-290`).
+
+## `@mention` email
+
+`POST /api/collab/comments` extracts `@tokens` from the body and, when the
+`mail` feature is compiled in, spawns a blocking thread that emails each
+mentioned user (`comments/handlers.rs:150-310`,
+`comments/mentions.rs:76-200`). Delivery requires all of the following; any
+missing condition is a logged warning, never an error to the caller:
+
+1. the caller's verified token carries an organization — the recipient lookup is
+   tenant-scoped and fails closed without one (`mentions.rs:92-97`,
+   `notification_email.rs:106-131`);
+2. a platform sender is configured (`NotificationSender::configured`);
+3. the recipient's `email_mentions` preference is not `false`
+   (`mentions.rs:5-29`, default `true`);
+4. the recipient differs from the author (`mentions.rs:150-160`).
+
+Sender precedence is Vault `secret/gbo/email` and then the `MAIL_*`/`SMTP_*`/
+`EMAIL_*` environment variables; a user's Gmail/Outlook account is never a
+sender (`notification_email.rs:206-289`). Recipient precedence is
+`notifications.email_recipient`, then the primary `user_email_accounts` mailbox,
+then a linked Google/Microsoft account, then `users.email`
+(`notification_email.rs:32-104`). Subject and body are localised per recipient
+(`email-mention-subject`, `email-mention-body`) and the body preview is capped
+at 400 characters (`mentions.rs:170-198`).
+
+## In-app feed: mentions and unread
+
+There is no notifications table. The in-app surface is derived from comments:
+
+| Route | Answer | Source |
+|---|---|---|
+| `GET /api/collab/mentions/me?limit=` | `[CommentItem]` — comments whose `mentions` JSON contains the caller's name or id; `limit` clamped to 1–100, default 20 | `collab_routes/versions.rs:370-428`, `dto.rs:180-184` |
+| `GET /api/collab/comments/unread?resource_type=&resource_id=&include_children=` | `{"count":n}` — non-deleted comments by others since the caller's `last_read_at`; no scope answers `{"count":0}` | `collab_routes/engagement/comments.rs:262-369` |
+| `POST /api/collab/comments/read` | `{"success":true}` — upserts `collab_comment_reads` for the resource | `engagement/comments.rs:228-260` |
+
+Both reads are tenant-gated: a foreign resource yields a zero count instead of a
+leak or an error (`engagement/comments.rs:300-340`). No suite module calls these
+three routes at present — they are API-only surfaces for a client to poll.
+
+## Email digest
+
+The weekly digest is the only scheduled notification. It runs when the `digest`
+feature is on, polls every 900 s after a 60 s warm-up, and selects users whose
+`notifications.email_digest` is truthy (`main_module/settings_digest.rs:28-52`,
+`:169-190`).
+
+| Rule | Value | Source |
+|---|---|---|
+| Cadence | one per 7 days | `botsettings/src/settings_digest.rs:20` |
+| Send time | next Monday 09:00 in the user's `timezone` preference (default `UTC`) | `settings_digest.rs:72-105` |
+| Failed-send retry | at most every 6 h | `settings_digest.rs:25,60-70` |
+| State | `digest_status` preference: `last_sent_at`, `last_attempt_at`, `last_error` | `settings_digest.rs:17,46-56`, `main_module/settings_digest.rs:240-260` |
+
+The body counts messages, conversations, Drive files, active tasks, task runs
+and mentions since the last send (`DigestSummary`, `settings_digest.rs:34-44`,
+`:107-145`). With no platform sender the delivery is recorded as an error rather
+than silently skipped (`main_module/settings_digest.rs:220-235`).
+
+## SMS channel
+
+SMS is not an HTTP notification channel; it is the `SEND SMS` BASIC keyword
+(`botbasic_comms/src/keywords/sms/register_sms_keywords.rs:3-6`). The provider is
+read from bot config `sms-provider` (default `twilio`), with adapters for Twilio,
+AWS SNS, Vonage, MessageBird and a custom webhook; each performs a real HTTP
+call from the per-bot credentials (`sms/register_send_sms_full_keyword.rs:190-280`,
+`sms/send_via_twilio.rs:17-60`). Priority `high`/`urgent` prefixes the message
+text; it does not change routing (`register_send_sms_full_keyword.rs:215-236`).
+
+## Not present
+
+| Claimed by the earlier page | Reality |
+|---|---|
+| `POST /api/notifications/send` | no such route |
+| `POST /api/notifications/broadcast` | no such route |
+| `GET`/`DELETE /api/notifications/:id`, `PATCH …/read` | no notification resource exists |
+| `GET /api/notifications` with `page`, `limit`, `status`, `channel`, dates | no route |
+| `GET`/`PATCH /api/users/:user_id/preferences` | only the self-service `/api/user/notifications/preferences`; the directory variant is dead code |
+| `POST /api/notifications/templates`, `/send/template` | no route |
+| Push/email/SMS option objects per send | options belong to the fixed delivery paths above |
+| Delivery events, `notification.delivered`, `notification.clicked` webhooks | nothing emits them |
+| Per-operation quotas (100/h send, 10/day broadcast) | none; only the global request limiter |
+| Server-side delivery tracking per notification | only the digest's `digest_status` preference |
+
+## Defects worth knowing
+
+| Symptom | Cause | Source |
+|---|---|---|
+| Push toggle always reports "not yet available" | frontend fetches `/api/notifications/push/vapid-key`; no route and no key configuration | `07_appearance.js:304-311`, `api/push/mod.rs:62-78` |
+| A stored push subscription is never used | no consumer of `push_subscriptions` | `api/push/mod.rs:1-9` |
+| `push_enabled`, `push_sound`, `desktop_notifications`, `badge_count`, `email_marketing` do nothing on the server | written to `user_preferences`, read only back into the Settings form | `html_escape.rs:100-140` |
+| `PUT` silently turns omitted preferences off | full-replace body handling | `html_escape.rs:11-23,198-207` |
+| Admin "update notification preferences" answers success and saves nothing | handler echoes defaults; its router is never mounted | `botcoredirectory/src/users/update_notification_preferences.rs:1-19`, `generated/api-users.md:21-24` |
+| Mention email silently not delivered | no org claim, no platform sender, or recipient opted out — each only logs a warning | `mentions.rs:92-106` |
+| Generated reference lists an unreachable route | generator parses declarations, not whether the router is merged | `generated/api-users.md:21-24` |
+
+## Related
+
+- [Collaboration API](./collab-api.md) — comments, reactions and presence that produce the mention feed
+- [Generated user reference](generated/api-user.md) — the preferences row
+- [Generated misc reference](generated/api-misc-2.md) — the push rows
+- [Generated collaboration reference](generated/api-collab.md) — mentions, unread and read
+- [Channels overview](../06-channels/channels.md) — how delivery channels are configured
+- [Tasks API](./tasks-api.md) — the other family with assignment notifications absent

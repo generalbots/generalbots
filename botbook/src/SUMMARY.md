@@ -610,7 +610,6 @@
    - [Document Processing API](./08-rest-api-tools/document-processing.md)
    - [API Examples](./08-rest-api-tools/examples.md)
    - [GET Keyword Integration](./08-rest-api-tools/get-integration.md)
-   - [Group Membership API](./08-rest-api-tools/group-membership.md)
    - [ML API](./08-rest-api-tools/ml-api.md)
    - [Notifications API](./08-rest-api-tools/notifications-api.md)
    - [NVIDIA GPU Setup for Incus Containers](./08-rest-api-tools/nvidia-gpu-setup.md)

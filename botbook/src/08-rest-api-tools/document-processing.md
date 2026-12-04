@@ -1,585 +1,310 @@
 # Document Processing API 🟡 BETA
 
-botserver provides RESTful endpoints for processing, extracting, and analyzing various document formats including PDFs, Office documents, and images.
-
-## Overview
-
-The Document Processing API enables:
-- Text extraction from documents
-- OCR for scanned documents
-- Metadata extraction
-- Document conversion
-- Content analysis and summarization
-
-## Base URL
-
-```
-http://localhost:8080/api/documents
-```
-
-## Authentication
-
-All Document Processing API requests require authentication:
-
-```http
-Authorization: Bearer <token>
-```
-
-## Endpoints
-
-### Upload Document
-
-**POST** `/upload`
-
-Upload a document for processing.
-
-**Request:**
-- Method: `POST`
-- Content-Type: `multipart/form-data`
-
-**Form Data:**
-- `file` - The document file
-- `process_options` - JSON string of processing options
-
-**Example Request:**
-```bash
-curl -X POST \
-  -H "Authorization: Bearer token123" \
-  -F "file=@document.pdf" \
-  -F 'process_options={"extract_text":true,"extract_metadata":true}' \
-  http://localhost:8080/api/documents/upload
-```
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "filename": "document.pdf",
-  "size_bytes": 2048576,
-  "mime_type": "application/pdf",
-  "status": "processing",
-  "uploaded_at": "2024-01-15T10:00:00Z"
-}
-```
-
-### Process Document
-
-**POST** `/process`
-
-Process an already uploaded document.
-
-**Request Body:**
-```json
-{
-  "document_id": "doc_abc123",
-  "operations": [
-    "extract_text",
-    "extract_metadata",
-    "generate_summary",
-    "extract_entities"
-  ],
-  "options": {
-    "language": "en",
-    "ocr_enabled": true,
-    "chunk_size": 1000
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "process_id": "prc_xyz789",
-  "status": "processing",
-  "estimated_completion": "2024-01-15T10:02:00Z"
-}
-```
-
-### Get Processing Status
-
-**GET** `/process/{process_id}/status`
-
-Check the status of document processing.
-
-**Response:**
-```json
-{
-  "process_id": "prc_xyz789",
-  "document_id": "doc_abc123",
-  "status": "completed",
-  "progress": 100,
-  "completed_at": "2024-01-15T10:01:30Z",
-  "results_available": true
-}
-```
-
-### Get Extracted Text
-
-**GET** `/documents/{document_id}/text`
-
-Retrieve extracted text from a processed document.
-
-**Query Parameters:**
-- `page` - Specific page number (optional)
-- `format` - Output format: `plain`, `markdown`, `html`
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "text": "This is the extracted text from the document...",
-  "pages": 10,
-  "word_count": 5420,
-  "language": "en"
-}
-```
-
-### Get Document Metadata
-
-**GET** `/documents/{document_id}/metadata`
-
-Retrieve metadata from a document.
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "metadata": {
-    "title": "Annual Report 2024",
-    "author": "John Doe",
-    "created_date": "2024-01-10T08:00:00Z",
-    "modified_date": "2024-01-14T16:30:00Z",
-    "pages": 10,
-    "producer": "Microsoft Word",
-    "keywords": ["annual", "report", "finance"],
-    "custom_properties": {
-      "department": "Finance",
-      "confidentiality": "Internal"
-    }
-  }
-}
-```
-
-### Generate Summary
-
-**POST** `/documents/{document_id}/summarize`
-
-Generate an AI summary of the document.
-
-**Request Body:**
-```json
-{
-  "type": "abstractive",
-  "length": "medium",
-  "focus_areas": ["key_points", "conclusions"],
-  "language": "en"
-}
-```
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "summary": "This document discusses the annual financial performance...",
-  "key_points": [
-    "Revenue increased by 15%",
-    "New market expansion successful",
-    "Operating costs reduced"
-  ],
-  "summary_length": 250
-}
-```
-
-### Extract Entities
-
-**POST** `/documents/{document_id}/entities`
-
-Extract named entities from the document.
-
-**Request Body:**
-```json
-{
-  "entity_types": ["person", "organization", "location", "date", "money"],
-  "confidence_threshold": 0.7
-}
-```
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "entities": [
-    {
-      "text": "John Smith",
-      "type": "person",
-      "confidence": 0.95,
-      "occurrences": 5
-    },
-    {
-      "text": "New York",
-      "type": "location",
-      "confidence": 0.88,
-      "occurrences": 3
-    },
-    {
-      "text": "$1.5 million",
-      "type": "money",
-      "confidence": 0.92,
-      "occurrences": 2
-    }
-  ]
-}
-```
-
-### Convert Document
-
-**POST** `/documents/{document_id}/convert`
-
-Convert document to another format.
-
-**Request Body:**
-```json
-{
-  "target_format": "pdf",
-  "options": {
-    "compress": true,
-    "quality": "high",
-    "page_size": "A4"
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "converted_id": "doc_def456",
-  "original_format": "docx",
-  "target_format": "pdf",
-  "download_url": "/api/documents/doc_def456/download"
-}
-```
-
-### Search Within Document
-
-**POST** `/documents/{document_id}/search`
-
-Search for text within a document.
-
-**Request Body:**
-```json
-{
-  "query": "revenue growth",
-  "case_sensitive": false,
-  "whole_words": false,
-  "regex": false
-}
-```
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "matches": [
-    {
-      "page": 3,
-      "line": 15,
-      "context": "...the company achieved significant revenue growth in Q4...",
-      "position": 1247
-    },
-    {
-      "page": 7,
-      "line": 8,
-      "context": "...projecting continued revenue growth for next year...",
-      "position": 3892
-    }
-  ],
-  "total_matches": 2
-}
-```
-
-### Split Document
-
-**POST** `/documents/{document_id}/split`
-
-Split a document into multiple parts.
-
-**Request Body:**
-```json
-{
-  "method": "by_pages",
-  "pages_per_split": 5
-}
-```
-
-**Response:**
-```json
-{
-  "document_id": "doc_abc123",
-  "parts": [
-    {
-      "part_id": "part_001",
-      "pages": "1-5",
-      "download_url": "/api/documents/part_001/download"
-    },
-    {
-      "part_id": "part_002",
-      "pages": "6-10",
-      "download_url": "/api/documents/part_002/download"
-    }
-  ],
-  "total_parts": 2
-}
-```
-
-### Merge Documents
-
-**POST** `/documents/merge`
-
-Merge multiple documents into one.
-
-**Request Body:**
-```json
-{
-  "document_ids": ["doc_abc123", "doc_def456", "doc_ghi789"],
-  "output_format": "pdf",
-  "preserve_metadata": true
-}
-```
-
-**Response:**
-```json
-{
-  "merged_document_id": "doc_merged_xyz",
-  "source_count": 3,
-  "total_pages": 30,
-  "download_url": "/api/documents/doc_merged_xyz/download"
-}
-```
-
-## Supported Formats
-
-### Input Formats
-- **Documents**: PDF, DOCX, DOC, ODT, RTF, TXT
-- **Spreadsheets**: XLSX, XLS, ODS, CSV
-- **Presentations**: PPTX, PPT, ODP
-- **Images**: PNG, JPG, JPEG, GIF, BMP, TIFF
-- **Web**: HTML, XML, MARKDOWN
-
-### Output Formats
-- PDF
-- Plain Text
-- Markdown
-- HTML
-- JSON
-- CSV (for tabular data)
-
-## Office interoperability and coexistence (status)
-
-General Bots converts Office/ODF formats locally and preserves original OOXML
-packages where it can. It is **not** an Office for the web or Google Workspace
-client. This section records what exists in the source today; the remaining
-items are open work tracked in issue #2463, not shipped features.
-
-| Capability | Status | Source evidence |
+> **The OCR and layout surface for scanned documents.** `botvision` reads a PDF
+> or a still image into ordered blocks, tables, formulas and a flattened text
+> that the knowledge base and Drive search can index. The route list is
+> generated from the router — [API / vision](./generated/api-vision.md) — and
+> this page explains the body, the answer, the limits and the paths that consume
+> a layout.
+
+The previous version of this page described a document service at
+`/api/documents` (`upload`, `process`, `process/{id}/status`, `summarize`,
+`entities`, `convert`, `search`, `split`, `merge`, `batch`, webhooks and
+per-user quotas). None of those routes exists: `api/documents` appears once in
+the tree, as a fixture in the compliance classifier's own tests
+(`botserver/crates/botcompliance/src/sop_middleware/categorize_tests.rs:52`),
+never as a router. The JSON samples on that page were invented and are removed.
+
+## Where it runs
+
+| Item | Value | Source |
 |---|---|---|
-| DOCX / ODT import into the Docs model | Implemented (HTML intermediate) | `botserver/crates/botdocs/src/handlers_api/import.rs` maps `docx` to `convert_docx_to_html` and `odt` to `odt_zip_to_html`. |
-| DOCX / XLSX round-trip package preservation | Implemented | `botserver/crates/botdocs/src/storage_docx_source.rs` (`DocxFidelity::Preserved`, falls back to `Regenerated`) and the `x-gb-docx-fidelity` export header in `handlers_api/export.rs`; zip-level passthrough in `botserver/crates/botsheet/src/storage/xlsx_passthrough.rs` copies unmodelled parts byte-for-byte. |
-| ODF exports: ODT, ODS, ODP | Implemented as hand-built ODF 1.2 packages | `botserver/crates/botdocs/src/utils_ooxml.rs` (ODT), `botserver/crates/botsheet/src/export/ods.rs` (ODS), `botserver/crates/botslides/src/ui/odp.rs` (ODP). Each writes a ZIP with a stored `mimetype` and a manifest declaring version 1.2. There is no ODF 1.3 conformance claim and no LibreOffice round-trip validator in the repository. |
-| PDF export | Implemented, built-in Helvetica only | `botserver/crates/botdocs/src/pdf/writer.rs` states that only the built-in Helvetica family is used, so no font embedding is required. Routes are registered in `botserver/crates/botdocs/src/lib.rs`. |
-| Google Sheets clipboard paste | Implemented, clipboard HTML table only | `botserver/crates/botsheet/src/handlers/paste_html.rs` parses the HTML table flavour that Excel and Google Sheets place on the clipboard. This is not a Google Docs/Sheets/Slides API import connector. |
-| WOPI / Office for the web / Office Online | Not implemented | No `wopi` reference exists in `botserver/src`, `botserver/crates`, `botlib/src` or `botui/ui`. |
-| Google Workspace import/export connector with a conversion report | Not implemented | No Google API import handler and no conversion-report producer in the docs, sheet or slides crates. |
-| Font substitution, metric-compatible fallback, font embedding on export | Not implemented | No substitution code found; the PDF writer uses only built-in Helvetica and embeds no fonts. |
-| Embedded objects / OLE round-trip | Not implemented | No embedded-object handling found. `botserver/crates/botdocs/src/import_security.rs` explicitly never reads non-XML parts such as images and embedded fonts. |
-| PDF form fill and save | Not implemented | No form-fill code found. |
-| Cross-format compare built on the review engine | Not implemented | No such handler found; tracked in issue #2463. |
+| Cargo feature | `vision = ["automation", "drive", "cache", "dep:botvision"]`, in the default feature list | `botserver/Cargo.toml:170,300` |
+| Router mount | merged into the API router under `#[cfg(feature = "vision")]` | `botserver/src/main_module/routes/feature_merge_office/api_surfaces.rs:86-89` |
+| Crate | `botserver/crates/botvision/` | — |
+| Parser | `botvision::layout`, issue #3091 | `botserver/crates/botvision/src/layout/mod.rs:1-15` |
+| Request size | knowledge-base upload class: 50 MiB | `botserver/crates/botsecurity-core/src/upload_policy.rs:139-145` |
+| Parser limit | 32 MiB per document, 8 bytes minimum | `botserver/crates/botvision/src/layout/images.rs:8`, `layout/mod.rs:48` |
 
-Practical consequence: a DOCX or XLSX that is patched in place keeps its
-original package, and ODT/ODS/ODP output is produced locally. However, a file
-cannot be opened and saved in Office for the web through WOPI, a Google Docs
-file cannot be imported through a connector, a missing corporate font is not
-substituted with a metric-compatible fallback, and an embedded workbook inside
-a PPTX is not preserved as an object. Those are the coexistence gaps described
-in issue #2463.
+## Authentication and tenant
 
-## Processing Options
+`/api/vision/*` is **not** in the anonymous allowlist
+(`botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs:21-203`), so
+the global middleware requires a session: `Authorization: Bearer <token>`,
+`X-API-Key`, the session cookie or `?token=` for WebSocket-style callers
+(`auth_api_utils/extracted.rs:22-124`). Without one the request is refused
+before any handler runs (`auth_api/middleware.rs:50-151`).
 
-### OCR Options
-```json
-{
-  "ocr_enabled": true,
-  "ocr_language": "eng",
-  "ocr_engine": "tesseract",
-  "preprocessing": {
-    "deskew": true,
-    "remove_noise": true,
-    "enhance_contrast": true
-  }
-}
-```
+The handler then reads the tenant from the token's branch claim and falls back
+to the nil UUID when the claim is absent
+(`botvision/src/handlers.rs:15-18`). A valid token without a branch therefore
+writes and reads the nil branch, which is the same scope every anonymous
+caller would use — the layout jobs of such tokens are not separated.
 
-### Text Extraction Options
-```json
-{
-  "preserve_formatting": false,
-  "extract_tables": true,
-  "extract_images": false,
-  "chunk_text": true,
-  "chunk_size": 1000,
-  "chunk_overlap": 100
-}
-```
+## The four layout routes
 
-### Summary Options
-```json
-{
-  "summary_type": "extractive",
-  "summary_length": "medium",
-  "bullet_points": true,
-  "include_keywords": true,
-  "max_sentences": 5
-}
-```
+Every layout route takes a **JSON** body; there is no multipart parser here
+(`botvision/src/layout_handlers.rs:1-8`). The file travels as base64.
 
-## Batch Processing
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| POST | `/api/vision/layout/parse` | `LayoutSubmitRequest` | `DocumentLayout`, 200 |
+| POST | `/api/vision/layout` | `LayoutSubmitRequest` | `{"job_id": "…", "status": "queued"}`, 202 |
+| GET | `/api/vision/layout/jobs` | — | `{"items": [LayoutJobSummary, …]}`, newest first |
+| GET | `/api/vision/layout/jobs/{job_id}` | — | `LayoutJob`, and `outputs` once completed |
 
-### Submit Batch
+Sources: `botvision/src/routes.rs:13-29`, `layout_handlers.rs:36-121`.
 
-**POST** `/batch/process`
+The generated page lists ten rows instead of six because its route scanner
+collects every HTTP verb found in the 400 characters after a `.route("…")`
+literal, so a neighbouring route's `get`/`post` attaches to the previous path
+(`scripts/gen_api_reference.py:99-118`). `GET /api/vision/analyze`,
+`POST /api/vision/history`, `GET /api/vision/layout` and
+`GET /api/vision/layout/parse` are artefacts of that window; only the six rows
+of the table above answer.
 
-Process multiple documents in batch.
+## Submit body
 
-**Request Body:**
-```json
-{
-  "documents": [
-    {
-      "document_id": "doc_001",
-      "operations": ["extract_text", "summarize"]
-    },
-    {
-      "document_id": "doc_002",
-      "operations": ["extract_entities"]
-    }
-  ],
-  "notify_on_completion": true,
-  "webhook_url": "https://example.com/webhook"
-}
-```
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `file_name` | string | yes | Name handed to the OCR engine, e.g. `receipt.jpg` |
+| `mime_type` | string | yes | Declared media type; the magic bytes still decide |
+| `data_base64` | string | yes | File bytes, standard base64, no data-URL prefix |
+| `document_id` | string | no | Caller identifier; a job id is generated when absent |
+| `options` | object | no | `ParseOptions`, below |
 
-### Get Batch Status
+Source: `layout_handlers.rs:21-35`. The decoder refuses a payload larger than
+`MAX_DOCUMENT_BYTES / 3 * 4 + 8` characters **before** it allocates
+(`layout_handlers.rs:124-145`), which is why an oversized upload answers `413`
+with the parser's own sentence rather than the body-limit rejection.
 
-**GET** `/batch/{batch_id}/status`
+## Parse options
 
-Check batch processing status.
+| Field | Default | Effect |
+|---|---|---|
+| `ocr` | `true` | Ask the engine for pages without a text layer |
+| `language` | none | Language hint handed to the engine |
+| `max_pages` | `50` (`DEFAULT_MAX_PAGES`) | Page budget; a longer document is truncated with a warning |
+| `tables` | `true` | Group aligned lines into table cells |
+| `formulas` | `true` | Mark formula lines and transliterate them to LaTeX |
 
-**Response:**
-```json
-{
-  "batch_id": "batch_abc123",
-  "total_documents": 10,
-  "processed": 7,
-  "failed": 1,
-  "pending": 2,
-  "completion_percentage": 70
-}
-```
+Source: `botvision/src/layout/options.rs:6,39-64`. Only the chat verb clamps
+`max_pages` (1–200, `layout_verbs.rs:332-334`); the REST routes use the value
+as sent.
 
-## Error Responses
+## What the parser reads
 
-### 400 Bad Request
-```json
-{
-  "error": "unsupported_format",
-  "message": "File format .xyz is not supported",
-  "supported_formats": ["pdf", "docx", "txt"]
-}
-```
+| Container | Accepted | How |
+|---|---|---|
+| PDF | `%PDF-` signature, born-digital or scanned | Text layer read with real glyph positions; pages without text go to the engine |
+| Image | PNG, JPEG, GIF, WebP, BMP, TIFF | Header sniffed for dimensions; the bytes go to the engine |
 
-### 413 Payload Too Large
-```json
-{
-  "error": "file_too_large",
-  "message": "File size exceeds maximum limit",
-  "max_size_bytes": 52428800,
-  "provided_size_bytes": 104857600
-}
-```
+Source: `layout/mod.rs:147-159`, `layout/images.rs:5-45`. Anything else is
+`400` `"unsupported file type: expected a PDF or an image"`. A PDF is never
+unlocked: an encrypted file answers `400` `"file is password protected; remove
+the password and try again"` (`layout/pdf.rs:21-24`, `layout/errors.rs:25-38`).
 
-### 422 Unprocessable Entity
-```json
-{
-  "error": "corrupted_file",
-  "message": "The document appears to be corrupted and cannot be processed"
-}
-```
+## The answer (`DocumentLayout`)
 
-## Webhooks
+| Field | Type | Meaning |
+|---|---|---|
+| `document_id` | string | Caller value or a generated UUID |
+| `source` | `pdf` \| `image` | Container the magic bytes selected |
+| `page_count` | integer | Pages actually parsed |
+| `pages` | array | `PageLayout`, in document order |
+| `warnings` | array of strings | Non-fatal notes: page cap reached, OCR skipped, engine failure |
+| `markdown` | string | Human rendering; tables become pipe tables, formulas `$$…$$` |
+| `searchable_text` | string | Flattened text in reading order — what search indexes |
 
-Configure webhooks to receive processing notifications:
+Source: `layout/types.rs:198-214`, `layout/render.rs:1-70`.
 
-```json
-{
-  "event": "document.processed",
-  "document_id": "doc_abc123",
-  "status": "completed",
-  "results": {
-    "text_extracted": true,
-    "summary_generated": true,
-    "entities_extracted": true
-  }
-}
-```
+A `PageLayout` carries `page` (one-based), `width`/`height` in the visual frame,
+`rotation_deg` (applied before blocks were built), `status`, `blocks` in reading
+order and a sanitized `error` when the page failed
+(`layout/types.rs:182-196`).
 
-## Rate Limits
+A `Block` carries `id` (`p{page}-b{reading_order}`), `kind`, `text`, `bbox`,
+`reading_order`, `confidence` (1.0 for text measured from the PDF text layer),
+`bbox_source` (`text_layer`, `engine` or `reconstructed`), `cells` for a table
+and `latex` for a formula (`layout/types.rs:163-178`). Geometry is normalised to
+`0.0..=1.0`, origin top-left, `y` growing downwards, so a consumer never has to
+reason about `/Rotate` (`layout/types.rs:1-6,68-95`).
 
-| Operation | Limit | Window |
-|-----------|-------|--------|
-| Upload Document | 50/hour | Per user |
-| Process Document | 100/hour | Per user |
-| Generate Summary | 20/hour | Per user |
-| Batch Processing | 5/hour | Per user |
+Block kinds: `title`, `heading`, `text`, `list_item`, `table`, `formula`,
+`image`, `handwriting`, `stamp`, `header`, `footer`, `caption`, `unknown`
+(`layout/types.rs:36-55`). A table cell is `row`/`column` (zero-based), `text`,
+`bbox`, `row_span`, `column_span` (`layout/types.rs:152-160`).
 
-## Best Practices
+## Page status and failures
 
-1. **Preprocess Documents**: Clean scanned documents before OCR
-2. **Use Appropriate Formats**: Choose the right output format for your use case
-3. **Batch Similar Documents**: Process similar documents together for efficiency
-4. **Handle Large Files**: Use chunking for large documents
-5. **Cache Results**: Store processed results to avoid reprocessing
-6. **Monitor Processing**: Use webhooks for long-running operations
+| `status` | Meaning |
+|---|---|
+| `completed` | Blocks were produced from the text layer |
+| `ocr_completed` | The page had no text layer and the engine answered |
+| `failed` | Nothing readable; `error` carries a sanitized reason |
 
-## Integration Examples
+A page without text and without an OCR answer fails on its own
+(`"page has no readable text and the OCR engine returned nothing"`); the rest of
+the document still parses (`layout/analyze.rs:44-50`). A machine without an OCR
+engine is **not** an error: the answer carries the warning
+`"OCR engine is not configured; pages without a text layer were skipped"`
+(`layout/mod.rs:171-184`).
 
-### Python Example
+| Condition | Status | Body |
+|---|---|---|
+| Unsupported container | 400 | `"unsupported file type: expected a PDF or an image"` |
+| Truncated or corrupt file | 400 | `"file is corrupt or truncated"` |
+| Password-protected PDF | 400 | `"file is password protected; remove the password and try again"` |
+| Payload over 32 MiB | 413 | `"file is too large to parse"` |
+| Engine answered unusably | 500 | `"document layout OCR engine failed"` |
 
-```python
-import requests
+Source: `layout/errors.rs:12-70`, `layout_handlers.rs:147-155`. File problems
+are the caller's to fix (400); engine problems are the server's (500). Error
+bodies are the sanitizer's plain message, not a stack trace.
 
-# Upload and process document
-with open('document.pdf', 'rb') as f:
-    response = requests.post(
-        'http://localhost:8080/api/documents/upload',
-        headers={'Authorization': 'Bearer token123'},
-        files={'file': f},
-        data={'process_options': '{"extract_text": true}'}
-    )
-    
-document_id = response.json()['document_id']
+## OCR engine configuration
 
-# Get extracted text
-text_response = requests.get(
-    f'http://localhost:8080/api/documents/{document_id}/text',
-    headers={'Authorization': 'Bearer token123'}
-)
+The parser builds its engine from the process environment
+(`layout/ocr.rs:142-181`):
 
-print(text_response.json()['text'])
-```
+| Variable | Use |
+|---|---|
+| `BOTMODELS_HOST` / `BOTMODELS_URL` | Base address; a bare host gets `BOTMODELS_PORT` (default `8085`) |
+| `BOTMODELS_API_KEY` | Sent as `X-API-Key`; empty is treated as absent |
 
-## Related APIs
+The engine call is `POST {base}/api/vision/ocr`, multipart with `file`, optional
+`page` and `lang`, and a 180-second timeout per call
+(`layout/ocr.rs:140,184-235`,
+`botserver/crates/botcore/src/urls/botmodels_vision_qrcode.rs:11`). It is called
+only for pages that have no text layer, so a born-digital PDF never pays for a
+round-trip (`layout/mod.rs:55-63,161-169`).
 
-- [Storage API](./files-api.md) - Document storage
-- [ML API](./ml-api.md) - Advanced text analysis
-- [Knowledge Base API](../03-knowledge-ai/kb-and-tools.md) - Document indexing
+## Jobs
+
+`POST /api/vision/layout` parses on the server's async runtime and answers
+`202` with `{job_id, status}` (`layout_handlers.rs:36-57`). A job record carries
+`id`, `branch_id`, `document_id`, `file_name`, `status` (`queued`, `running`,
+`completed`, `failed`), `page_count`, `pages[]` with
+`{page, status, blocks, error}`, `error`, `created_at`, `updated_at` and — once
+completed — `outputs` with `markdown`, `searchable_text` and the JSON layout
+(`queue.rs:28-101`, `layout_handlers.rs:76-106`).
+
+The queue is process-local and holds at most 200 jobs; the oldest **finished**
+job is dropped when it fills up (`queue.rs:26,214-232`). A restart loses every
+job, running or finished (`queue.rs:1-10`). `GET …/jobs` answers the caller's
+100 newest summaries `{id, document_id, file_name, status, page_count,
+failed_pages, created_at}` (`queue.rs:191-201`, `layout_handlers.rs:108-113`).
+A job id from another branch is treated as unknown and answers a sanitized
+`404` (`queue.rs:183-189`, `layout_handlers.rs:82-95`).
+
+## The chat path
+
+A chat turn cannot base64 a multi-megabyte scan, so the API command catalog
+offers one executable verb, `vision.layout.parse`
+(`botserver/src/core/bot/api_catalog/layout_verbs.rs:3-10,118-158`):
+
+| Parameter | Meaning |
+|---|---|
+| `path` | Document already in the bot's Drive, e.g. `docs/scan.pdf` |
+| `max_pages` | Optional page budget, clamped to 1–200 |
+| `ocr` | Optional switch for pages without a text layer |
+
+The path is resolved inside the bot's own Drive location, the answer is a
+bounded summary (page status, table shapes, failed pages, a 2 000-character
+excerpt) and never a generated file (`layout_verbs.rs:236-352`).
+
+## Consumers of a layout
+
+| Consumer | What it does | Source |
+|---|---|---|
+| Drive search | When the plain extractors return nothing, reads the same bytes with the parser so a scan-only phrase is still a hit | `botdrive/src/drive_handlers/search_files.rs:300-320` |
+| Knowledge-base sidecar | `index_scanned_layout` writes the text into a sidecar document — **no caller today** | `botdrive/src/layout_ingest.rs:141` |
+
+## Import and conversion that already exist
+
+`botvision` only reads documents. Turning one into an editable document or
+another format is owned by `botdocs`:
+
+| Route | Contract | Limit |
+|---|---|---|
+| `POST /api/docs/import` | multipart `file`; DOCX, ODT, RTF, MD, HTML, TXT, PDF → editor HTML, answered as a `Document` | 25 MiB (`DocumentImport` class) |
+| `GET /api/docs/export/{pdf,docx,odt,md,html,txt}` | current document as a file | — |
+| `POST /api/sources/kb` | knowledge-base ingestion upload | 50 MiB (`KnowledgeBase` class) |
+
+Sources: `botdocs/src/lib.rs:140-153`, `handlers_api/import.rs:94-296`,
+`upload_policy.rs:139-154`, `botsources/src/routes.rs:18-30`. The Docs import
+reads the PDF **text layer only**: an image-only PDF answers `400` with
+`"The PDF has no extractable text: it may contain only scanned images"`
+(`botdocs/src/import_pdf.rs:31-57`). A scan must go through the layout routes
+first; the two paths do not chain automatically.
+
+The full Docs contract is [Docs API](./docs-api.md); the KB side is
+[Indexing](../03-knowledge-ai/indexing.md).
+
+### Office conversion and coexistence
+
+| Capability | Status | Source |
+|---|---|---|
+| DOCX / ODT import into the Docs model | Implemented (HTML intermediate) | `botdocs/src/handlers_api/import.rs` maps `docx` to `convert_docx_to_html` and `odt` to `odt_zip_to_html` |
+| DOCX / XLSX round-trip package preservation | Implemented | `botdocs/src/storage_docx_source.rs`, the `x-gb-docx-fidelity` export header and `botsheet/src/storage/xlsx_passthrough.rs` |
+| ODF exports: ODT, ODS, ODP | Implemented as hand-built ODF 1.2 packages | `botdocs/src/utils_ooxml.rs`, `botsheet/src/export/ods.rs`, `botslides/src/ui/odp.rs` |
+| PDF export | Implemented, built-in Helvetica only | `botdocs/src/pdf/writer.rs`; routes in `botdocs/src/lib.rs` |
+| Google Sheets clipboard paste | Implemented, clipboard HTML table only | `botsheet/src/handlers/paste_html.rs` |
+| WOPI / Office for the web / Office Online | Not implemented | No `wopi` reference in `botserver/src`, `botserver/crates`, `botlib/src` or `botui/ui` |
+| Google Workspace import/export connector | Not implemented | No Google API import handler in the docs, sheet or slides crates |
+| Font substitution, metric fallback, font embedding | Not implemented | The PDF writer embeds no fonts |
+| Embedded objects / OLE round-trip | Not implemented | `botdocs/src/import_security.rs` never reads non-XML parts |
+| PDF form fill and save | Not implemented | No form-fill handler |
+| Cross-format compare | Not implemented | Tracked in issue #2463 |
+
+A DOCX or XLSX patched in place keeps its original package, and ODT/ODS/ODP
+output is produced locally. A file cannot be opened and saved in Office for the
+web, a Google Docs file cannot be imported through a connector, and a missing
+corporate font is not substituted. Those gaps are tracked in #2463, not shipped
+features.
+
+## Drive handlers that are not mounted
+
+`botserver/crates/botdrive/src/document_processing/` contains
+`export_document`, `import_document`, `merge_documents`, `convert_document` and
+`fill_document`. They accept `{bucket, source_path, output_path, format, …}`
+and convert **text formats only** (`txt`↔`md`, `json`→`csv`). The module is
+declared (`botdrive/src/lib.rs:3`) but no `configure`/`route` references any of
+these functions, so no URL reaches them. The old page's `POST /documents/merge`,
+`/convert` and `/split` were modelled on this dead code.
+
+## Not present
+
+| Claim from the old page | Reality |
+|---|---|
+| `/api/documents/*` family | No such router |
+| Multipart upload on the layout routes | JSON with base64 only |
+| `process/{id}/status` with a percentage | Jobs report per-page status, never a percentage |
+| Summarize, entities, convert, search-within-document, split, merge | No handler |
+| Batch processing and webhooks | No table, no dispatcher |
+| Per-user quotas (50 uploads/hour, …) | Only the shared HTTP limiter: 100 req/s, burst 200 per client (`rate_limiter.rs:43-44`) |
+| DOCX, XLSX, PPTX, HTML, XML parsing by the layout parser | PDF and six image containers only |
+| Output formats PDF/Text/Markdown/HTML/JSON/CSV from a conversion API | Docs export produces PDF/DOCX/ODT/MD/HTML/TXT from an existing document |
+
+## Defects worth knowing
+
+| Behaviour | Why it matters | Source |
+|---|---|---|
+| A 33–50 MiB body passes the route limit and then answers `413` from the decoder | Two limits, two messages; a client sizing against 50 MiB still fails | `upload_policy.rs:139`, `layout/images.rs:8` |
+| `max_pages` is unclamped on the REST routes | A large PDF is truncated at the sent value instead of a server cap | `layout/options.rs:47,54-63` |
+| Jobs are lost on restart | A long scan cannot be resumed; the client must resubmit | `queue.rs:1-10` |
+| Branch falls back to the nil UUID | A token without a branch claim shares the nil scope with every other such token | `botvision/src/handlers.rs:15-18` |
+| `index_scanned_layout` is unwired | Scans are searchable through Drive search but are not indexed into the knowledge base by this module | `botdrive/src/layout_ingest.rs:141` |
+| `POST /api/vision/analyze` is a stub | It stores `labels: ["detected"]` and confidence `0.95` for every image; it is not OCR | `botvision/src/handlers.rs:38-89` |
+
+## See also
+
+- [API / vision](./generated/api-vision.md) — generated route table
+- [Docs API](./docs-api.md) — import, export and the editor contract
+- [Files API](./files-api.md) — storage for the uploaded originals
+- [Vision](../07-user-interface/apps/vision.md) — the suite app
+- [Indexing](../03-knowledge-ai/indexing.md) — knowledge-base ingestion
+
+> The Vision app page still lists `/api/vision/ocr`, `/objects`, `/damage`,
+> `/license-plate`, `/models` and a per-id history export. None of them is
+> mounted; this page is the accurate contract for the OCR surface.

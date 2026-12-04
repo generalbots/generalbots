@@ -13,6 +13,7 @@
   "/08-rest-api-tools/admin-api-full.html": "/08-rest-api-tools/generated/api-admin.html",
   "/08-rest-api-tools/admin-api.html": "/08-rest-api-tools/generated/api-admin.html",
   "/08-rest-api-tools/db-api.html": "/08-rest-api-tools/database-admin-api.html",
+  "/08-rest-api-tools/group-membership.html": "/08-rest-api-tools/groups-api.html",
   "/08-rest-api-tools/security-api.html": "/08-rest-api-tools/user-security.html",
   "/08-rest-api-tools/storage-api.html": "/08-rest-api-tools/files-api.html",
   "/09-security/permissions-matrix.html": "/09-security/permissions-reference.html",
