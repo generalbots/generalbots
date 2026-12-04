@@ -21,14 +21,18 @@ pub(super) async fn handle_overview(State(pool): State<Arc<DbPool>>) -> impl Int
 
         let passing: i64 = compliance_checks::table
             .filter(compliance_checks::branch_id.eq(branch))
-            .filter(compliance_checks::status.eq("pass"))
+            .filter(compliance_checks::status.eq_any(
+                ComplianceStatus::Compliant.stored_labels().to_vec(),
+            ))
             .count()
             .get_result(&mut db_conn)
             .unwrap_or(0);
 
         let failing: i64 = compliance_checks::table
             .filter(compliance_checks::branch_id.eq(branch))
-            .filter(compliance_checks::status.eq("fail"))
+            .filter(compliance_checks::status.eq_any(
+                ComplianceStatus::NonCompliant.stored_labels().to_vec(),
+            ))
             .count()
             .get_result(&mut db_conn)
             .unwrap_or(0);

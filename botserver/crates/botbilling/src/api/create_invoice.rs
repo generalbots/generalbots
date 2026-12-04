@@ -202,37 +202,63 @@ pub async fn update_invoice(
 
     let now = Utc::now();
 
-    diesel::update(billing_invoices::table.filter(billing_invoices::id.eq(id)).filter(billing_invoices::branch_id.eq(branch_id)))
-        .set(billing_invoices::updated_at.eq(now))
-        .execute(&mut conn)
-        .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
-
-    if let Some(customer_name) = req.customer_name {
-        diesel::update(billing_invoices::table.filter(billing_invoices::id.eq(id)).filter(billing_invoices::branch_id.eq(branch_id)))
-            .set(billing_invoices::customer_name.eq(customer_name))
-            .execute(&mut conn)
-            .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
-    }
-
-    if let Some(customer_email) = req.customer_email {
-        diesel::update(billing_invoices::table.filter(billing_invoices::id.eq(id)).filter(billing_invoices::branch_id.eq(branch_id)))
-            .set(billing_invoices::customer_email.eq(customer_email))
-            .execute(&mut conn)
-            .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
-    }
-
-    if let Some(notes) = req.notes {
-        diesel::update(billing_invoices::table.filter(billing_invoices::id.eq(id)).filter(billing_invoices::branch_id.eq(branch_id)))
-            .set(billing_invoices::notes.eq(notes))
-            .execute(&mut conn)
-            .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
-    }
-
-    let invoice: BillingInvoice = billing_invoices::table
+    // #3199 — load first so an unknown or foreign id answers 404 before any
+    // write, then rewrite the row through the branch-scoped statement. The
+    // request fields that used to be accepted and silently ignored
+    // (`due_date`, `customer_address`, `tax_rate`, `discount_percent`,
+    // `terms`) are now stored and the money columns are recomputed from them.
+    let mut invoice: BillingInvoice = billing_invoices::table
         .filter(billing_invoices::id.eq(id))
         .filter(billing_invoices::branch_id.eq(branch_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?;
+
+    if let Some(customer_name) = req.customer_name {
+        invoice.customer_name = customer_name;
+    }
+    if let Some(customer_email) = req.customer_email {
+        invoice.customer_email = Some(customer_email);
+    }
+    if let Some(customer_address) = req.customer_address {
+        invoice.customer_address = Some(customer_address);
+    }
+    if let Some(notes) = req.notes {
+        invoice.notes = Some(notes);
+    }
+    if let Some(terms) = req.terms {
+        invoice.terms = Some(terms);
+    }
+    if let Some(due_date) = req.due_date {
+        invoice.due_date = NaiveDate::parse_from_str(&due_date, "%Y-%m-%d")
+            .map_err(|_| (StatusCode::BAD_REQUEST, "due_date must be YYYY-MM-DD".to_string()))?;
+    }
+    if let Some(tax_rate) = req.tax_rate {
+        invoice.tax_rate = bd(tax_rate);
+    }
+    if let Some(discount_percent) = req.discount_percent {
+        invoice.discount_percent = bd(discount_percent);
+    }
+
+    // A rate change must not leave `tax_amount`/`total`/`amount_due`
+    // describing the previous rates; recompute the same way `create_invoice` does.
+    let discount_amount = &invoice.subtotal * &invoice.discount_percent / bd(100.0);
+    let taxable = &invoice.subtotal - &discount_amount;
+    let tax_amount = &taxable * &invoice.tax_rate / bd(100.0);
+    let total = &taxable + &tax_amount;
+    invoice.discount_amount = discount_amount;
+    invoice.tax_amount = tax_amount;
+    invoice.amount_due = &total - &invoice.amount_paid;
+    invoice.total = total;
+    invoice.updated_at = now;
+
+    diesel::update(
+        billing_invoices::table
+            .filter(billing_invoices::id.eq(id))
+            .filter(billing_invoices::branch_id.eq(branch_id)),
+    )
+    .set(&invoice)
+    .execute(&mut conn)
+    .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
 
     Ok(Json(invoice))
 }

@@ -12,25 +12,24 @@ pub(super) async fn handle_failing_controls(State(pool): State<Arc<DbPool>>) -> 
                 return Vec::new();
             }
         };
-        #[derive(diesel::QueryableByName)]
-        #[diesel(check_for_backend(diesel::pg::Pg))]
-        struct Row {
-            #[diesel(sql_type = diesel::sql_types::Uuid)]
-            id: Uuid,
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            check_type: String,
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            status: String,
-        }
-        diesel::sql_query(
-            "SELECT id, check_type, status FROM compliance_checks WHERE branch_id = $1 AND (status = 'fail' OR status IS NULL) ORDER BY updated_at DESC LIMIT 25",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .load::<Row>(&mut db_conn)
-        .unwrap_or_else(|e| {
-            log::warn!("Failed to load compliance dashboard rows: {e}");
-            Vec::new()
-        })
+        // #3199 — the reader goes through the same vocabulary as the writer:
+        // `NonCompliant` covers the canonical label and the legacy `fail`, and
+        // a NULL status still counts as a control that needs attention.
+        let rows: Vec<DbComplianceCheck> = compliance_checks::table
+            .filter(compliance_checks::branch_id.eq(branch))
+            .filter(
+                compliance_checks::status
+                    .eq_any(ComplianceStatus::NonCompliant.stored_labels().to_vec())
+                    .or(compliance_checks::status.is_null()),
+            )
+            .order(compliance_checks::updated_at.desc())
+            .limit(25)
+            .load::<DbComplianceCheck>(&mut db_conn)
+            .unwrap_or_else(|e| {
+                log::warn!("Failed to load compliance dashboard rows: {e}");
+                Vec::new()
+            });
+        rows
     })
     .await
     .unwrap_or_else(|e| {
@@ -43,11 +42,15 @@ pub(super) async fn handle_failing_controls(State(pool): State<Arc<DbPool>>) -> 
         html.push_str("<div class=\"empty-state\"><p>All controls are passing</p></div>");
     }
     for r in &rows {
+        let status = r
+            .status
+            .as_deref()
+            .and_then(|stored| stored.parse::<ComplianceStatus>().ok())
+            .unwrap_or(ComplianceStatus::InProgress);
         html.push_str(&format!(
             "<div class=\"control-item\" data-control-id=\"{id}\"><span class=\"control-name\">{name}</span><span class=\"badge badge-danger\">{status}</span></div>",
             id = r.id,
             name = html_escape(&r.check_type),
-            status = html_escape(if r.status.is_empty() { "pending" } else { &r.status }),
         ));
     }
     html.push_str("</div>");

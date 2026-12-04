@@ -3,18 +3,22 @@ use super::*;
 /// `GET /api/compliance/frameworks/:framework_id` — framework + controls + coverage
 pub async fn handle_get_framework(
     State(pool): State<Arc<crate::DbPool>>,
+    headers: HeaderMap,
     Path(framework_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ComplianceError> {
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| ComplianceError::Database(e.to_string()))?;
+        let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
 
-        let fw: DbComplianceFramework = compliance_frameworks::table
-            .find(framework_id)
+        // #3199 — a by-id read carries the caller's branch like the mutations
+        // do; before this, any tenant's framework id was served in full.
+        let fw: DbComplianceFramework = super::scope::scoped_framework(framework_id, branch_id)
             .first(&mut conn)
             .map_err(|_| ComplianceError::NotFound("Framework not found".to_string()))?;
 
         let controls: Vec<DbComplianceControl> = compliance_controls::table
             .filter(compliance_controls::framework_id.eq(framework_id))
+            .filter(compliance_controls::branch_id.eq(branch_id))
             .order(compliance_controls::control_id.asc())
             .load(&mut conn)
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
@@ -26,6 +30,7 @@ pub async fn handle_get_framework(
         } else {
             compliance_control_evidence::table
                 .filter(compliance_control_evidence::control_id.eq_any(&control_ids))
+                .filter(compliance_control_evidence::branch_id.eq(branch_id))
                 .load(&mut conn)
                 .map_err(|e| ComplianceError::Database(e.to_string()))?
         };
@@ -217,8 +222,7 @@ pub async fn handle_attach_evidence(
         let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
 
         // Control must exist and belong to the branch scope.
-        let _control: DbComplianceControl = compliance_controls::table
-            .find(req.control_id)
+        let _control: DbComplianceControl = super::scope::scoped_control(req.control_id, branch_id)
             .first(&mut conn)
             .map_err(|_| ComplianceError::NotFound("Control not found".to_string()))?;
 

@@ -43,18 +43,22 @@ pub async fn handle_delete_evidence(
 /// evidence status and coverage, plus framework header rows.
 pub async fn handle_export_framework_csv(
     State(pool): State<Arc<crate::DbPool>>,
+    headers: HeaderMap,
     Path(framework_id): Path<Uuid>,
 ) -> Result<axum::response::Response, ComplianceError> {
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| ComplianceError::Database(e.to_string()))?;
+        let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
 
-        let fw: DbComplianceFramework = compliance_frameworks::table
-            .find(framework_id)
+        // #3199 — the export is a by-id read and must carry the branch
+        // predicate, exactly like the mutations on the same row.
+        let fw: DbComplianceFramework = super::scope::scoped_framework(framework_id, branch_id)
             .first(&mut conn)
             .map_err(|_| ComplianceError::NotFound("Framework not found".to_string()))?;
 
         let controls: Vec<DbComplianceControl> = compliance_controls::table
             .filter(compliance_controls::framework_id.eq(framework_id))
+            .filter(compliance_controls::branch_id.eq(branch_id))
             .order(compliance_controls::control_id.asc())
             .load(&mut conn)
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
@@ -65,6 +69,7 @@ pub async fn handle_export_framework_csv(
         } else {
             compliance_control_evidence::table
                 .filter(compliance_control_evidence::control_id.eq_any(&control_ids))
+                .filter(compliance_control_evidence::branch_id.eq(branch_id))
                 .load(&mut conn)
                 .map_err(|e| ComplianceError::Database(e.to_string()))?
         };
@@ -147,18 +152,24 @@ pub async fn handle_export_framework_csv(
 /// page without leaving the desktop shell.
 pub async fn handle_framework_detail_page(
     State(pool): State<Arc<crate::DbPool>>,
+    headers: HeaderMap,
     Path(name): Path<String>,
 ) -> Html<String> {
     let result = tokio::task::spawn_blocking(move || -> Result<String, ComplianceError> {
         let mut conn = pool
             .get()
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
+        let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
 
+        // #3199 — the page resolves the framework by name; the branch predicate
+        // keeps a same-named framework from another tenant out of the page.
         let fw: DbComplianceFramework = compliance_frameworks::table
+            .filter(compliance_frameworks::branch_id.eq(branch_id))
             .filter(compliance_frameworks::name.eq(&name))
             .first(&mut conn)
             .or_else(|_| -> Result<DbComplianceFramework, diesel::result::Error> {
                 compliance_frameworks::table
+                    .filter(compliance_frameworks::branch_id.eq(branch_id))
                     .filter(compliance_frameworks::framework_key.eq(&name))
                     .first(&mut conn)
             })
@@ -166,6 +177,7 @@ pub async fn handle_framework_detail_page(
 
         let controls: Vec<DbComplianceControl> = compliance_controls::table
             .filter(compliance_controls::framework_id.eq(fw.id))
+            .filter(compliance_controls::branch_id.eq(branch_id))
             .order(compliance_controls::control_id.asc())
             .load(&mut conn)
             .map_err(|e| ComplianceError::Database(e.to_string()))?;
@@ -177,6 +189,7 @@ pub async fn handle_framework_detail_page(
         } else {
             compliance_control_evidence::table
                 .filter(compliance_control_evidence::control_id.eq_any(&control_ids))
+                .filter(compliance_control_evidence::branch_id.eq(branch_id))
                 .load(&mut conn)
                 .map_err(|e| ComplianceError::Database(e.to_string()))?
         };

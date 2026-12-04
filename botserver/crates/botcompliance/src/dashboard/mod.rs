@@ -6,6 +6,8 @@ pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
 pub(crate) use crate::DbPool;
 pub(crate) use crate::schema::{compliance_checks, compliance_evidence};
+pub(crate) use crate::storage::DbComplianceCheck;
+pub(crate) use crate::types::ComplianceStatus;
 
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")

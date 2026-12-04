@@ -194,12 +194,15 @@ pub fn db_check_to_result(
     issues: Vec<ComplianceIssueResult>,
 ) -> ComplianceCheckResult {
     let framework: ComplianceFramework = db.check_type.parse().unwrap_or(ComplianceFramework::Gdpr);
-    let status: ComplianceStatus = db
-        .status
-        .as_deref()
-        .unwrap_or("in_progress")
-        .parse()
-        .unwrap_or(ComplianceStatus::InProgress);
+    // #3199 — one vocabulary: the stored label (canonical or a legacy
+    // `pass`/`fail` written by the old scan) maps through `ComplianceStatus`.
+    let status: ComplianceStatus = match db.status.as_deref() {
+        Some(stored) => stored.parse().unwrap_or_else(|error| {
+            log::warn!("compliance: unrecognised stored check status: {error}");
+            ComplianceStatus::InProgress
+        }),
+        None => ComplianceStatus::InProgress,
+    };
     let score: f64 = db
         .result
         .as_ref()
@@ -402,5 +405,7 @@ mod score_tests {
         let (id, name) = control_fields(Some(&serde_json::json!({ "score": 12.0 })));
         assert!(id.is_empty());
         assert!(name.is_empty());
+        // The scanned-row round trip lives in `types/tests.rs`, next to the
+        // enum contract it verifies (#3199).
     }
 }

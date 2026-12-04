@@ -2,9 +2,10 @@
 //!
 //! Every enum here is a wire format: the `Display`/`FromStr` labels and the
 //! `snake_case` serde labels are read by API clients, SQL filters
-//! (`compliance_checks.status = "pass"`, issue severity counters in
-//! `handle_get_report`) and CSV exports. The tables below are the published
-//! labels, not whatever the implementation happens to produce.
+//! (`compliance_checks.status`) and CSV exports. The tables below are the
+//! published labels, not whatever the implementation happens to produce.
+//! `ComplianceStatus` additionally accepts the legacy `pass`/`fail` labels the
+//! old scan wrote; those aliases are tested separately below.
 
 use super::*;
 use std::fmt::Debug;
@@ -147,6 +148,52 @@ fn review_status_labels_round_trip() {
     ];
     assert_labels(&pairs);
     assert_serde_labels(&pairs);
+}
+
+fn stored_check(stored_status: &str) -> crate::storage::DbComplianceCheck {
+    crate::storage::DbComplianceCheck {
+        id: Uuid::new_v4(),
+        branch_id: Uuid::new_v4(),
+        status: Some(stored_status.to_string()),
+        checked_at: Some(Utc::now()),
+        checked_by: None,
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+        org_id: None,
+        bot_id: None,
+        check_type: "vulnerability".to_string(),
+        target_type: None,
+        target_id: None,
+        result: Some(serde_json::json!({ "score": 100.0 })),
+    }
+}
+
+/// #3199 — the dashboard scan used to store `pass`/`fail`, which the parser
+/// did not recognise, so a freshly scanned row read back as `in_progress`.
+/// A scanned row must round-trip through the one canonical vocabulary.
+#[test]
+fn a_scanned_row_round_trips_through_the_canonical_vocabulary() {
+    for (status, stored) in [
+        (ComplianceStatus::Compliant, "compliant"),
+        (ComplianceStatus::NonCompliant, "non_compliant"),
+    ] {
+        let result = crate::storage::db_check_to_result(stored_check(stored), vec![]);
+        assert_eq!(result.status, status, "stored {stored}");
+        assert_eq!(result.status.to_string(), stored);
+    }
+}
+
+/// Rows written before the fix keep their verdict: the legacy labels are
+/// aliases of the canonical state, not unknown values.
+#[test]
+fn legacy_pass_and_fail_rows_still_read_back_as_their_verdict() {
+    for (stored, expected) in [
+        ("pass", ComplianceStatus::Compliant),
+        ("fail", ComplianceStatus::NonCompliant),
+    ] {
+        let result = crate::storage::db_check_to_result(stored_check(stored), vec![]);
+        assert_eq!(result.status, expected, "stored {stored}");
+    }
 }
 
 #[test]

@@ -20,6 +20,21 @@ pub async fn record_payment(
     let org_id = branch_id;
     let id = Uuid::new_v4();
     let now = Utc::now();
+
+    // #3199 — resolve the invoice before inserting anything. A bad or foreign
+    // `invoice_id` must answer 404 while the table is still untouched; the
+    // handler used to insert the payment first and leave an orphan row behind.
+    let invoice: Option<BillingInvoice> = match req.invoice_id {
+        Some(invoice_id) => Some(
+            billing_invoices::table
+                .filter(billing_invoices::id.eq(invoice_id))
+                .filter(billing_invoices::branch_id.eq(branch_id))
+                .first(&mut conn)
+                .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?,
+        ),
+        None => None,
+    };
+
     let payment_number = generate_payment_number(&mut conn, branch_id);
 
     let payment = BillingPayment {
@@ -48,13 +63,7 @@ pub async fn record_payment(
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
 
-    if let Some(invoice_id) = req.invoice_id {
-        let invoice: BillingInvoice = billing_invoices::table
-            .filter(billing_invoices::id.eq(invoice_id))
-            .filter(billing_invoices::branch_id.eq(branch_id))
-            .first(&mut conn)
-            .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?;
-
+    if let (Some(invoice_id), Some(invoice)) = (req.invoice_id, invoice) {
         let new_paid = &invoice.amount_paid + bd(req.amount);
         let total_val = invoice.total.clone();
         let new_due = &total_val - &new_paid;
@@ -69,16 +78,20 @@ pub async fn record_payment(
 
         let paid_at = if new_status == "paid" { Some(now) } else { invoice.paid_at };
 
-        diesel::update(billing_invoices::table.filter(billing_invoices::id.eq(invoice_id)))
-            .set((
-                billing_invoices::amount_paid.eq(new_paid),
-                billing_invoices::amount_due.eq(new_due),
-                billing_invoices::status.eq(new_status),
-                billing_invoices::paid_at.eq(paid_at),
-                billing_invoices::updated_at.eq(now),
-            ))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+        diesel::update(
+            billing_invoices::table
+                .filter(billing_invoices::id.eq(invoice_id))
+                .filter(billing_invoices::branch_id.eq(branch_id)),
+        )
+        .set((
+            billing_invoices::amount_paid.eq(new_paid),
+            billing_invoices::amount_due.eq(new_due),
+            billing_invoices::status.eq(new_status),
+            billing_invoices::paid_at.eq(paid_at),
+            billing_invoices::updated_at.eq(now),
+        ))
+        .execute(&mut conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
 
     Ok(Json(payment))

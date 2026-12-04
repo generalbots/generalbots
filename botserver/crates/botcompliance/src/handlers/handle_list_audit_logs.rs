@@ -157,8 +157,24 @@ pub async fn handle_create_audit_log(
         let now = Utc::now();
         let branch_id = crate::branch_scope::resolve_branch(&headers, &pool);
 
-        let metadata = serde_json::to_value(req.metadata.unwrap_or_else(std::collections::HashMap::new))
-            .unwrap_or(serde_json::json!({}));
+        // #3199 — the row stores one `resource_type`/`resource_id` pair. The
+        // request names it twice (`resource_*` and the legacy `target_*`), so
+        // resolve both instead of overwriting one with the other, and keep the
+        // alias that the columns cannot hold in `metadata`.
+        let (resource_type, resource_id) = super::audit_target::audit_target(
+            req.resource_type,
+            req.resource_id,
+            req.target_type.clone(),
+            req.target_id,
+        );
+        let mut metadata = req.metadata.unwrap_or_default();
+        if !req.target_type.trim().is_empty() && req.target_type != resource_type {
+            metadata.insert("target_type".to_string(), req.target_type);
+        }
+        if let Some(target_id) = req.target_id {
+            metadata.insert("target_id".to_string(), target_id.to_string());
+        }
+        let metadata = serde_json::to_value(metadata).unwrap_or(serde_json::json!({}));
 
         let db_log = DbAuditLog {
             id: Uuid::new_v4(),
@@ -167,8 +183,8 @@ pub async fn handle_create_audit_log(
             branch_id,
             event_type: req.event_type.to_string(),
             user_id: Some(actor_id),
-            resource_type: req.target_type,
-            resource_id: req.resource_id,
+            resource_type,
+            resource_id,
             action: req.action,
             result: req.result.to_string(),
             ip_address: req.ip_address,
@@ -338,7 +354,9 @@ pub async fn handle_run_check_by_id(
         };
 
         db_check.checked_at = Some(now);
-        db_check.status = Some("in_progress".to_string());
+        // #3199 — a re-run marks the check in progress using the same
+        // canonical vocabulary every reader parses.
+        db_check.status = Some(ComplianceStatus::InProgress.to_string());
 
         diesel::update(compliance_checks::table.find(check_id))
             .set(&db_check)
@@ -354,86 +372,5 @@ pub async fn handle_run_check_by_id(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use botsecurity_auth::Role;
-
-    #[test]
-    fn administrators_and_internal_principals_may_append_audit_events() {
-        let admin =
-            AuthenticatedUser::new(Uuid::new_v4(), "admin".to_string()).with_role(Role::Admin);
-        let super_admin =
-            AuthenticatedUser::new(Uuid::new_v4(), "root".to_string()).with_role(Role::SuperAdmin);
-        let service = AuthenticatedUser::service("internal");
-        let bot = AuthenticatedUser::bot_user(Uuid::new_v4(), "worker");
-
-        assert!(may_create_audit_log(&admin));
-        assert!(may_create_audit_log(&super_admin));
-        assert!(may_create_audit_log(&service));
-        assert!(may_create_audit_log(&bot));
-    }
-
-    #[test]
-    fn ordinary_and_anonymous_users_cannot_append_audit_events() {
-        let regular = AuthenticatedUser::new(Uuid::new_v4(), "alice".to_string());
-        let moderator =
-            AuthenticatedUser::new(Uuid::new_v4(), "mod".to_string()).with_role(Role::Moderator);
-        let anonymous = AuthenticatedUser::anonymous();
-
-        assert!(!may_create_audit_log(&regular));
-        assert!(!may_create_audit_log(&moderator));
-        assert!(!may_create_audit_log(&anonymous));
-    }
-
-    #[test]
-    fn actor_is_always_the_authenticated_principal_id() {
-        let user_id = Uuid::new_v4();
-        let user = AuthenticatedUser::new(user_id, "admin".to_string()).with_role(Role::Admin);
-
-        assert_eq!(audit_actor_id(&user), user_id);
-        assert_eq!(audit_actor_id(&AuthenticatedUser::anonymous()), Uuid::nil());
-    }
-
-    #[test]
-    fn non_admin_cannot_widen_scope_with_all_tenants_flag() {
-        let org = Uuid::new_v4();
-        let branch = Uuid::new_v4();
-        let regular = AuthenticatedUser::new(Uuid::new_v4(), "alice".to_string());
-        let moderator =
-            AuthenticatedUser::new(Uuid::new_v4(), "mod".to_string()).with_role(Role::Moderator);
-
-        for user in [&regular, &moderator] {
-            let scope = audit_log_scope(user.is_admin(), true, Some(org), branch);
-            assert_eq!((scope.branch_id, scope.org_id), (Some(branch), Some(org)));
-        }
-
-        // No org claim still leaves the verified branch as a hard boundary.
-        let scope = audit_log_scope(regular.is_admin(), true, None, branch);
-        assert_eq!((scope.branch_id, scope.org_id), (Some(branch), None));
-    }
-
-    #[test]
-    fn admin_is_tenant_scoped_unless_broad_scope_is_explicit() {
-        let org = Uuid::new_v4();
-        let branch = Uuid::new_v4();
-        let admin =
-            AuthenticatedUser::new(Uuid::new_v4(), "admin".to_string()).with_role(Role::Admin);
-
-        let scoped = audit_log_scope(admin.is_admin(), false, Some(org), branch);
-        assert_eq!((scoped.branch_id, scoped.org_id), (Some(branch), Some(org)));
-
-        let super_admin =
-            AuthenticatedUser::new(Uuid::new_v4(), "root".to_string()).with_role(Role::SuperAdmin);
-        let broad = audit_log_scope(super_admin.is_admin(), true, Some(org), branch);
-        assert_eq!((broad.branch_id, broad.org_id), (None, None));
-    }
-
-    #[test]
-    fn page_size_is_capped_and_always_positive() {
-        assert_eq!(audit_log_limit(None), DEFAULT_AUDIT_LOG_LIMIT);
-        assert_eq!(audit_log_limit(Some(i64::MAX)), MAX_AUDIT_LOG_LIMIT);
-        assert_eq!(audit_log_limit(Some(0)), 1);
-        assert_eq!(audit_log_limit(Some(-25)), 1);
-        assert_eq!(audit_log_limit(Some(50)), 50);
-    }
-}
+#[path = "audit_logs_tests.rs"]
+mod tests;

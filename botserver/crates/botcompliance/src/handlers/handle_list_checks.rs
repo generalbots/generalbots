@@ -28,8 +28,14 @@ pub async fn handle_list_checks(
             db_query = db_query.filter(compliance_checks::check_type.eq(check_type));
         }
 
-        if let Some(status) = query.status {
-            db_query = db_query.filter(compliance_checks::status.eq(Some(status)));
+        if let Some(status) = query.status.as_deref() {
+            // #3199 — accept both the canonical label and the legacy aliases;
+            // the filter expands to every label the state was stored under.
+            let labels = status
+                .parse::<ComplianceStatus>()
+                .map(|parsed| parsed.stored_labels().to_vec())
+                .unwrap_or_else(|_| vec![status]);
+            db_query = db_query.filter(compliance_checks::status.eq_any(labels));
         }
 
         let db_checks: Vec<DbComplianceCheck> = db_query
@@ -110,7 +116,7 @@ pub async fn handle_run_check(
                 bot_id: None,
                 branch_id,
                 check_type: req.framework.to_string(),
-                status: Some("compliant".to_string()),
+                status: Some(ComplianceStatus::Compliant.to_string()),
                 target_type: Some("control".to_string()),
                 target_id: None,
                 result: Some(serde_json::json!({
